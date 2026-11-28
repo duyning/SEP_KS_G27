@@ -1,0 +1,22 @@
+# Core API
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+python-multipart==0.0.17
+pydantic==2.10.3
+pydantic-settings==2.6.1
+jsonschema==4.23.0
+
+# Computer Vision & Image Quality
+opencv-python-headless==4.10.0.84
+numpy==1.26.4
+Pillow==11.0.0
+
+# OCR & Document Layout Analysis (PaddleOCR + PP-StructureV3)
+# For GPU (NVIDIA RTX 3050 CUDA 12.4), install paddlepaddle-gpu per official PaddlePaddle matrix.
+paddlepaddle==3.0.0
+paddleocr==3.0.0
+
+# PDF rendering & Testing
+pypdfium2==4.30.0
+pytest==8.3.4
+httpx==0.28.1

@@ -38,7 +38,11 @@ public class RoomTenancyService {
     public record Profile(LocalDate today, Tenancy current, List<Tenancy> history) {}
     public record Tenancy(String key, LocalDate startDate, LocalDate endDate, LocalDate closedDate,
                           BigDecimal monthlyRent, BigDecimal deposit, Long contractId,
-                          boolean landlordSigned, boolean tenantSigned, List<Occupant> occupants) {}
+                          boolean landlordSigned, boolean tenantSigned, String contractSource,
+                          boolean externalSignedConfirmed, String contractStatus,
+                          BigDecimal initialElectricityReading, BigDecimal finalElectricityReading,
+                          BigDecimal initialWaterReading, BigDecimal finalWaterReading,
+                          List<Occupant> occupants) {}
     public record Occupant(Long id, String name, String phone, LocalDate joinedOn, LocalDate leftOn, boolean primaryTenant) {}
 
     static LocalDate today() {
@@ -74,29 +78,117 @@ public class RoomTenancyService {
     }
 
     void requireNoCurrent(Room room) {
-        if (current(room) != null || !contracts.findByRoomIdAndOwnerIdAndStatus(
-                room.getRoomId(), ownerId(room), "ACTIVE").isEmpty()) {
-            throw new AppException("Phòng đã có hồ sơ đợt thuê. Vui lòng tải lại thông tin phòng.", HttpStatus.CONFLICT);
+        if (current(room) != null || !contracts.findByRoomIdAndOwnerIdAndStatusIn(
+                room.getRoomId(), ownerId(room), List.of("ACTIVE", "SCHEDULED")).isEmpty()) {
+            throw new AppException("Phòng đã có hồ sơ đợt thuê hoặc hợp đồng hiệu lực. Vui lòng tải lại thông tin phòng.", HttpStatus.CONFLICT);
+        }
+    }
+
+    void checkNoOverlappingPeriod(Room room, LocalDate start, LocalDate end) {
+        if (start == null || end == null) return;
+        var existing = tenancies.findByRoomIdAndOwnerIdOrderByIdDesc(room.getRoomId(), ownerId(room));
+        for (var lease : existing) {
+            if (lease.getClosedDate() == null && lease.getContractId() != null) {
+                if (!end.isBefore(lease.getStartDate()) && !start.isAfter(lease.getEndDate())) {
+                    throw new AppException("Phòng " + room.getRoomNumber() + " đã có đợt thuê trùng khoảng thời gian ("
+                            + lease.getStartDate() + " – " + lease.getEndDate() + ").", HttpStatus.CONFLICT);
+                }
+            }
+        }
+        var openContracts = contracts.findByRoomIdAndOwnerIdAndStatusIn(room.getRoomId(), ownerId(room), List.of("ACTIVE", "SCHEDULED"));
+        for (var c : openContracts) {
+            if (!end.isBefore(c.getStartDate()) && !start.isAfter(c.getEndDate())) {
+                throw new AppException("Phòng " + room.getRoomNumber() + " đã có hợp đồng trùng thời gian thuê ("
+                        + c.getStartDate() + " – " + c.getEndDate() + ").", HttpStatus.CONFLICT);
+            }
         }
     }
 
     void attach(Room room, RentalContract contract, RentalContractRequest details) {
+        attach(room, contract, details.tenantName(), details.tenantPhone(),
+                details.rent(), details.deposit(), details.paymentDay(), details.paymentCycle(),
+                contract.getStartDate(), contract.getEndDate(), details.additionalOccupants(),
+                details.initialElectricityReading() != null ? details.initialElectricityReading() : contract.getInitialElectricityReading(),
+                details.initialWaterReading() != null ? details.initialWaterReading() : contract.getInitialWaterReading());
+    }
+
+    void attach(Room room, RentalContract contract, String tenantName, String tenantPhone,
+                BigDecimal rent, BigDecimal deposit, Integer paymentDay, String paymentCycle,
+                LocalDate startDate, LocalDate endDate) {
+        attach(room, contract, tenantName, tenantPhone, rent, deposit, paymentDay, paymentCycle, startDate, endDate, List.of(),
+                contract.getInitialElectricityReading(), contract.getInitialWaterReading());
+    }
+
+    void attach(Room room, RentalContract contract, String tenantName, String tenantPhone,
+                BigDecimal rent, BigDecimal deposit, Integer paymentDay, String paymentCycle,
+                LocalDate startDate, LocalDate endDate, List<RentalContractRequest.AdditionalOccupant> additionalOccupants,
+                BigDecimal initialElectricityReading, BigDecimal initialWaterReading) {
         var lease = current(room);
         if (lease == null) {
-            lease = newTenancy(room);
-            lease.addOccupant(details.tenantName().trim(), details.tenantPhone().trim(), lease.getStartDate(), true);
+            lease = newTenancy(room, startDate, endDate);
+            lease.addOccupant(tenantName.trim(), tenantPhone.trim(), startDate, true);
         } else {
+            if (lease.getContractId() != null && !lease.getContractId().equals(contract.getId())) {
+                throw new AppException("Đợt thuê hiện tại của phòng " + room.getRoomNumber() + " đã được liên kết với một hợp đồng khác.", HttpStatus.CONFLICT);
+            }
             var primary = lease.getOccupants().get(0);
-            if (!primary.getName().equalsIgnoreCase(details.tenantName().trim()) ||
-                    !phoneDigits(primary.getPhone()).equals(phoneDigits(details.tenantPhone()))) {
+            if (!primary.getName().equalsIgnoreCase(tenantName.trim()) ||
+                    !phoneDigits(primary.getPhone()).equals(phoneDigits(tenantPhone))) {
                 throw new AppException("Tên hoặc số điện thoại người thuê trong hợp đồng chưa khớp với hồ sơ đợt thuê.", HttpStatus.CONFLICT);
             }
+            if (startDate != null && endDate != null) {
+                lease.setStartDate(startDate);
+                lease.setEndDate(endDate);
+            }
+        }
+        if (additionalOccupants != null && !additionalOccupants.isEmpty()) {
+            attachAdditionalOccupants(lease, additionalOccupants);
         }
         lease.setContractId(contract.getId());
-        lease.setMonthlyRent(details.rent());
-        lease.setDeposit(details.deposit());
+        lease.setMonthlyRent(rent);
+        lease.setDeposit(deposit);
+        if (initialElectricityReading != null) {
+            lease.setInitialElectricityReading(initialElectricityReading);
+        }
+        if (initialWaterReading != null) {
+            lease.setInitialWaterReading(initialWaterReading);
+        }
+        if (paymentDay != null) lease.setRentDueDay(paymentDay);
+        Integer cycleMonths = parseCycleMonths(paymentCycle);
+        if (cycleMonths != null) lease.setRentCycleMonths(cycleMonths);
+        if (lease.getFirstRentDueDate() == null && lease.getRentCycleMonths() != null && lease.getStartDate() != null) {
+            int day = lease.getRentDueDay() != null ? Math.max(1, Math.min(31, lease.getRentDueDay())) : 5;
+            var ym = java.time.YearMonth.from(lease.getStartDate());
+            LocalDate first = ym.atDay(Math.min(day, ym.lengthOfMonth()));
+            if (first.isBefore(lease.getStartDate())) first = lease.getStartDate();
+            lease.setFirstRentDueDate(first);
+        }
         if (lease.getId() == null) tenancies.save(lease);
         tenancies.flush();
+    }
+
+    private void attachAdditionalOccupants(RoomTenancy lease, List<RentalContractRequest.AdditionalOccupant> occupants) {
+        for (var occupant : occupants) {
+            if (occupant.occupantId() != null) {
+                var existing = lease.getOccupants().stream()
+                        .filter(person -> occupant.occupantId().equals(person.getId())
+                                && !person.isPrimaryTenant() && person.getLeftOn() == null)
+                        .findFirst().orElseThrow(() -> new BadRequestException("Danh sách người ở đã thay đổi. Vui lòng mở lại hợp đồng."));
+                existing.setName(checkedName(occupant.name()));
+                if (occupant.phone() != null) existing.setPhone(checkedPhone(occupant.phone()));
+            } else {
+                var joinedOn = lease.getId() == null || lease.getStartDate().isAfter(today()) ? lease.getStartDate() : today();
+                if (joinedOn.isAfter(lease.getEndDate())) throw new BadRequestException("Kỳ thuê đã kết thúc, không thể thêm người ở.");
+                lease.addOccupant(checkedName(occupant.name()),
+                        occupant.phone() == null ? null : checkedPhone(occupant.phone()), joinedOn, false);
+            }
+        }
+    }
+
+    private Integer parseCycleMonths(String cycle) {
+        if (cycle == null || cycle.isBlank()) return null;
+        var matcher = java.util.regex.Pattern.compile("([1-9]|1[0-2])\\s*tháng", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(cycle);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : null;
     }
 
     void syncDates(Room room) {
@@ -116,11 +208,15 @@ public class RoomTenancyService {
         lease.getOccupants().get(0).setJoinedOn(lease.getStartDate());
     }
 
-    void close(Room room, LocalDate date) {
+    RoomTenancy close(Room room, LocalDate date) {
+        return close(room, date, null, null);
+    }
+
+    RoomTenancy close(Room room, LocalDate date, BigDecimal finalElectricityReading, BigDecimal finalWaterReading) {
         var lease = current(room);
         if (lease == null) {
             var legacy = lockLegacyContract(room);
-            if (legacy == null) return;
+            if (legacy == null) return null;
             lease = importContract(room, legacy);
         }
         if (lease.getOccupants().stream().anyMatch(person -> person.getLeftOn() != null && person.getLeftOn().isAfter(date))) {
@@ -129,12 +225,25 @@ public class RoomTenancyService {
         if (utilityReadings.existsByTenancyIdAndReadOnAfter(lease.getId(), date)) {
             throw new BadRequestException("Ngày trả phòng sớm hơn chỉ số điện nước đã ghi. Kiểm tra lại ngày trả phòng hoặc chỉnh ngày ghi chỉ số.");
         }
+        if (finalElectricityReading != null) {
+            if (finalElectricityReading.signum() < 0) {
+                throw new BadRequestException("Chỉ số điện cuối khi trả phòng phải lớn hơn hoặc bằng 0.");
+            }
+            lease.setFinalElectricityReading(finalElectricityReading);
+        }
+        if (finalWaterReading != null) {
+            if (finalWaterReading.signum() < 0) {
+                throw new BadRequestException("Chỉ số nước cuối khi trả phòng phải lớn hơn hoặc bằng 0.");
+            }
+            lease.setFinalWaterReading(finalWaterReading);
+        }
         lease.setActiveRoomId(null);
         lease.setClosedDate(date);
         for (var person : lease.getOccupants()) {
             if (person.getLeftOn() == null && !person.getJoinedOn().isAfter(date)) person.setLeftOn(date);
         }
         tenancies.flush();
+        return lease;
     }
 
     void checkClose(Room room, String key, LocalDate date) {
@@ -188,6 +297,18 @@ public class RoomTenancyService {
         lease.setContractId(contract.getId());
         lease.setMonthlyRent(details.rent());
         lease.setDeposit(details.deposit());
+        BigDecimal handoverElec = contract.getInitialElectricityReading() != null
+                ? contract.getInitialElectricityReading()
+                : details.initialElectricityReading();
+        if (handoverElec != null) {
+            lease.setInitialElectricityReading(handoverElec);
+        }
+        BigDecimal handoverWater = contract.getInitialWaterReading() != null
+                ? contract.getInitialWaterReading()
+                : details.initialWaterReading();
+        if (handoverWater != null) {
+            lease.setInitialWaterReading(handoverWater);
+        }
         lease.addOccupant(details.tenantName(), details.tenantPhone(), lease.getStartDate(), true);
         if (contract.getClosedAt() != null) {
             lease.setActiveRoomId(null);
@@ -198,12 +319,16 @@ public class RoomTenancyService {
     }
 
     private RoomTenancy newTenancy(Room room) {
+        return newTenancy(room, room.getLeaseStartDate(), room.getLeaseEndDate());
+    }
+
+    private RoomTenancy newTenancy(Room room, LocalDate startDate, LocalDate endDate) {
         var lease = new RoomTenancy();
         lease.setRoomId(room.getRoomId());
         lease.setOwnerId(ownerId(room));
         lease.setActiveRoomId(room.getRoomId());
-        lease.setStartDate(room.getLeaseStartDate());
-        lease.setEndDate(room.getLeaseEndDate());
+        lease.setStartDate(startDate);
+        lease.setEndDate(endDate);
         lease.setMonthlyRent(room.getCustomPrice() == null ? room.getRoomType().getPrice() : room.getCustomPrice());
         lease.setDeposit(room.getRoomType().getDeposit());
         return lease;
@@ -226,8 +351,23 @@ public class RoomTenancyService {
     }
 
     private Tenancy view(RoomTenancy lease, RentalContract contract) {
+        BigDecimal handoverElec = lease.getInitialElectricityReading();
+        if (handoverElec == null && contract != null) {
+            handoverElec = contract.getInitialElectricityReading();
+        }
+        BigDecimal handoverWater = lease.getInitialWaterReading();
+        if (handoverWater == null && contract != null) {
+            handoverWater = contract.getInitialWaterReading();
+        }
         return new Tenancy(tenancyKey(lease), lease.getStartDate(), lease.getEndDate(), lease.getClosedDate(),
                 lease.getMonthlyRent(), lease.getDeposit(), lease.getContractId(), signedByOwner(contract), signedByTenant(contract),
+                contract == null ? null : contract.effectiveSourceType().name(),
+                contract != null && Boolean.TRUE.equals(contract.getExternalSignedConfirmed()),
+                contract == null ? null : contract.getStatus(),
+                handoverElec,
+                lease.getFinalElectricityReading(),
+                handoverWater,
+                lease.getFinalWaterReading(),
                 lease.getOccupants().stream().map(person -> new Occupant(person.getId(), person.getName(), person.getPhone(),
                         person.getJoinedOn(), person.getLeftOn(), person.isPrimaryTenant())).toList());
     }
@@ -235,8 +375,21 @@ public class RoomTenancyService {
     private Tenancy fromContract(RentalContract contract) {
         var details = details(contract);
         var closed = contract.getClosedAt() == null ? null : contract.getClosedAt().toLocalDate();
+        BigDecimal handoverElec = contract.getInitialElectricityReading() != null
+                ? contract.getInitialElectricityReading()
+                : details.initialElectricityReading();
+        BigDecimal handoverWater = contract.getInitialWaterReading() != null
+                ? contract.getInitialWaterReading()
+                : details.initialWaterReading();
         return new Tenancy(contractKey(contract), contract.getStartDate(), contract.getEndDate(), closed,
                 details.rent(), details.deposit(), contract.getId(), signedByOwner(contract), signedByTenant(contract),
+                contract.effectiveSourceType().name(),
+                Boolean.TRUE.equals(contract.getExternalSignedConfirmed()),
+                contract.getStatus(),
+                handoverElec,
+                null,
+                handoverWater,
+                null,
                 List.of(new Occupant(null, details.tenantName(), details.tenantPhone(), contract.getStartDate(), closed, true)));
     }
 

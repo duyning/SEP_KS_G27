@@ -124,10 +124,10 @@ class RoomBillingTests {
         var schedRes = call(token, "PUT", "/api/host/room-billing/schedule", Map.of("period", period, "cycleMonths", 1, "dueDay", 31, "firstDueDate", "2026-11-21"));
         assertEquals(200, schedRes.statusCode(), schedRes.body());
 
-        // Save the draft with the reading and additional charges.
+        // Save the RENT_AND_SERVICE draft (separated from utilities) and also a separate UTILITIES draft.
         var draftBody = Map.of(
-                "period", period, "kind", "MAIN", "dueDate", "2026-11-21",
-                "rentAmount", 2200000, "includeUtilities", true,
+                "period", period, "kind", "MAIN", "invoiceType", "RENT_AND_SERVICE", "dueDate", "2026-11-21",
+                "rentAmount", 2200000, "includeUtilities", false,
                 "charges", List.of(Map.of("label", "Internet", "amount", 100000), Map.of("label", "Phí dịch vụ", "amount", 50000)));
         var draftRes = call(token, "PUT", "/api/host/room-billing/draft", draftBody);
         assertEquals(200, draftRes.statusCode(), draftRes.body());
@@ -135,9 +135,21 @@ class RoomBillingTests {
         long billId = billNode.path("id").asLong();
         long rev = billNode.path("revision").asLong();
         assertEquals("DRAFT", billNode.path("status").asText());
-        assertEquals("70000", billNode.path("electricityAmount").asText());
-        assertEquals("30000", billNode.path("waterAmount").asText());
-        assertEquals("2450000", billNode.path("totalAmount").asText());
+        assertEquals("RENT_AND_SERVICE", billNode.path("invoiceType").asText());
+        assertEquals("0", billNode.path("electricityAmount").asText());
+        assertEquals("0", billNode.path("waterAmount").asText());
+        assertEquals("2350000", billNode.path("totalAmount").asText());
+
+        // Separate UTILITIES draft captures Electricity (70k) + Water (30k) = 100k independently
+        var utilDraftRes = call(token, "PUT", "/api/host/room-billing/draft", Map.of(
+                "period", period, "kind", "UTILITIES", "invoiceType", "UTILITIES", "dueDate", "2026-11-25",
+                "rentAmount", 0, "includeUtilities", true, "charges", List.of()));
+        assertEquals(200, utilDraftRes.statusCode(), utilDraftRes.body());
+        var utilNode = json.readTree(utilDraftRes.body()).path("data");
+        assertEquals("UTILITIES", utilNode.path("invoiceType").asText());
+        assertEquals("70000", utilNode.path("electricityAmount").asText());
+        assertEquals("30000", utilNode.path("waterAmount").asText());
+        assertEquals("100000", utilNode.path("totalAmount").asText());
 
         // 5. Issue bill -> UNPAID; cannot re-draft issued bill (409)
         var issueRes = call(token, "POST", "/api/host/room-billing/" + billId + "/issue", Map.of("revision", rev));
@@ -153,7 +165,7 @@ class RoomBillingTests {
         var payData1 = json.readTree(payRes1.body()).path("data");
         assertEquals("PARTIAL", payData1.path("bill").path("status").asText());
         assertEquals("200000", payData1.path("bill").path("paidAmount").asText());
-        assertEquals("2250000", payData1.path("bill").path("outstanding").asText());
+        assertEquals("2150000", payData1.path("bill").path("outstanding").asText());
         assertEquals(1, payData1.path("payments").size());
 
         // Retry with same requestKey -> idempotent, NO duplicate payment!
@@ -162,12 +174,12 @@ class RoomBillingTests {
         assertEquals("200000", json.readTree(payRetry.body()).path("data").path("bill").path("paidAmount").asText());
         assertEquals(1, json.readTree(payRetry.body()).path("data").path("payments").size());
 
-        // Overpayment rejected (2.300.000 > 2.250.000)
-        var overPay = Map.of("requestKey", UUID.randomUUID().toString(), "amount", 2300000, "paidOn", "2026-11-21", "method", "CASH", "note", "");
+        // Overpayment rejected (2.200.000 > 2.150.000)
+        var overPay = Map.of("requestKey", UUID.randomUUID().toString(), "amount", 2200000, "paidOn", "2026-11-21", "method", "CASH", "note", "");
         assertEquals(400, call(token, "POST", "/api/host/room-billing/" + billId + "/payments", overPay).statusCode());
 
         // Second payment completes balance -> PAID with 2 distinct payment rows
-        var pay2 = Map.of("requestKey", UUID.randomUUID().toString(), "amount", 2250000, "paidOn", "2026-11-21", "method", "CASH", "note", "Thu đủ");
+        var pay2 = Map.of("requestKey", UUID.randomUUID().toString(), "amount", 2150000, "paidOn", "2026-11-21", "method", "CASH", "note", "Thu đủ");
         var payRes2 = call(token, "POST", "/api/host/room-billing/" + billId + "/payments", pay2);
         assertEquals(200, payRes2.statusCode(), payRes2.body());
         var payData2 = json.readTree(payRes2.body()).path("data");

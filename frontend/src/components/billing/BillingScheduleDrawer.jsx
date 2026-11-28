@@ -53,8 +53,8 @@ export default function BillingScheduleDrawer({
     if (busy) return;
     const cycle = Number(cycleMonths);
     const day = Number(dueDay);
-    if (!Number.isInteger(cycle) || cycle < 1 || cycle > 12) {
-      setLocalError('Chọn chu kỳ thu tiền phòng từ 1 đến 12 tháng.');
+    if (!Number.isInteger(cycle) || cycle < 1 || cycle > 24) {
+      setLocalError('Chọn chu kỳ thu tiền phòng từ 1 đến 24 tháng.');
       return;
     }
     if (!Number.isInteger(day) || day < 1 || day > 31) {
@@ -184,7 +184,9 @@ export default function BillingScheduleDrawer({
           <div className="hb-info-note">
             <Info size={15} aria-hidden="true" />
             <span>
-              Lưu chu kỳ chỉ thiết lập lịch tính tiền phòng cho đợt thuê; hệ thống <strong>không tự tạo phiếu thu</strong> và <strong>không ghi nhận thanh toán</strong>.
+              {candidate.scheduleLocked
+                ? 'Hợp đồng đã có hóa đơn phát hành trước đó. Chu kỳ mới sẽ chỉ áp dụng cho các kỳ thu tiếp theo và không làm thay đổi các hóa đơn hoặc khoản đã đóng trước.'
+                : 'Lưu chu kỳ chỉ thiết lập lịch tính tiền phòng cho đợt thuê; hệ thống không tự tạo phiếu thu và không ghi nhận thanh toán.'}
             </span>
           </div>
 

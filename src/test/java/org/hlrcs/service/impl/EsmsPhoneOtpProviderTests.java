@@ -24,7 +24,7 @@ class EsmsPhoneOtpProviderTests {
             byte[] bytes=response.getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","application/json");
             exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });server.start();
-        provider=new EsmsPhoneOtpProvider("fake-api","fake-secret","Baotrixemay","Ma xac nhan cua ban la {code}",json,encoder,HttpClient.newHttpClient(),URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/sms"));
+        provider=new EsmsPhoneOtpProvider("fake-api","fake-secret","Baotrixemay","","Ma xac nhan cua ban la {code}",json,encoder,HttpClient.newHttpClient(),URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/sms"));
     }
     @AfterEach void close(){server.stop(0);}
     @Test void postsRealDeliveryContractAndStoresOnlyHash()throws Exception{
@@ -50,8 +50,21 @@ class EsmsPhoneOtpProviderTests {
         status=429;assertEquals(429,assertThrows(AppException.class,()->provider.send("0934567812")).getStatus().value());
     }
     @Test void missingCredentialsFailBeforeNetworkCall(){
-        var missing=new EsmsPhoneOtpProvider("","","","Ma xac nhan cua ban la {code}",json,encoder);
+        var missing=new EsmsPhoneOtpProvider("","","","","Ma xac nhan cua ban la {code}",json,encoder);
         assertEquals(503,assertThrows(AppException.class,()->missing.send("0934567812")).getStatus().value());assertNull(requestBody);
+    }
+
+    @Test void usesAnApprovedInvitationBrandAndDoesNotSendLinksWithTheDemoBrand() {
+        assertThrows(org.hlrcs.service.PhoneOtpProvider.TemplateRejected.class,
+                () -> provider.sendInvitation("0934567812","Mo hop dong https://nesthub.example"));
+        assertNull(requestBody);
+        var approved = new EsmsPhoneOtpProvider("fake-api","fake-secret","Baotrixemay","NestHubTest",
+                "Ma xac nhan cua ban la {code}",json,encoder,HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/sms"));
+        approved.sendInvitation("0934567812","Mo hop dong https://nesthub.example");
+        assertEquals("NestHubTest", json.readTree(requestBody).path("Brandname").asString());
+        approved.send("0934567812");
+        assertEquals("Baotrixemay", json.readTree(requestBody).path("Brandname").asString());
     }
     @Test void springSelectsExactlyOneProviderAndPreservesOtpPlaceholder(){
         var runner=new org.springframework.boot.test.context.runner.ApplicationContextRunner()

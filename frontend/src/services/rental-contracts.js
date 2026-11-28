@@ -3,6 +3,11 @@ import {ROOM_AMENITIES} from './room-types.js';
 
 const basePath='/api/host/rental-contracts';
 export const HOUSE_RENTAL_TEMPLATE='HOUSE_RENTAL';
+export const LANDLORD_IDENTITY_FIELDS=[
+  'landlordName','landlordIdentity','landlordAddress','landlordBirthDate','landlordIdentityDate',
+];
+export const MAX_ADDITIONAL_OCCUPANTS=199;
+export const contractOccupants=draft=>draft.includeOccupants===false?[]:draft.additionalOccupants??[];
 
 export const CONTRACT_LABELS={
   contractDate:'Ngày lập hợp đồng',
@@ -20,13 +25,16 @@ export const CONTRACT_LABELS={
   tenantIdentityDate:'Ngày cấp CMND / CCCD bên B',
   tenantIdentityPlace:'Nơi cấp CMND / CCCD bên B',
   tenantPhone:'Số điện thoại người thuê',
+  tenantEmail:'Email người thuê',
   rent:'Tiền thuê mỗi tháng',
   deposit:'Tiền đặt cọc',
   paymentDay:'Ngày thanh toán hằng tháng',
   paymentMethod:'Hình thức thanh toán',
   electricityPrice:'Tiền điện (đ/kWh)',
+  initialElectricityReading:'Chỉ số điện khi bàn giao (kWh)',
   waterPrice:'Tiền nước',
   waterUnit:'Đơn vị tính tiền nước',
+  initialWaterReading:'Chỉ số nước khi bàn giao (m³)',
   internetPrice:'Internet / Wifi',
   servicePrice:'Dịch vụ chung',
   startDate:'Ngày bắt đầu thuê',
@@ -57,12 +65,12 @@ export const STEP_CONTRACT_FIELDS={
   [CONTRACT_STEP.PARTIES]:[
     'landlordName','landlordPhone','landlordBirthDate','landlordAddress',
     'landlordIdentity','landlordIdentityDate','landlordIdentityPlace',
-    'tenantName','tenantPhone','tenantBirthDate','tenantIdentity',
-    'tenantIdentityDate','tenantIdentityPlace','tenantAddress','tenantCurrentAddress','occupantCount','blankValues',
+    'tenantName','tenantPhone','tenantEmail','tenantBirthDate','tenantIdentity',
+    'tenantIdentityDate','tenantIdentityPlace','tenantAddress','additionalOccupants','blankValues',
   ],
   [CONTRACT_STEP.LEASE]:[
     'contractDate','rent','deposit','paymentDay','paymentMethod',
-    'electricityPrice','waterPrice','waterUnit','internetPrice','servicePrice',
+    'electricityPrice','initialElectricityReading','waterPrice','waterUnit','initialWaterReading','internetPrice','servicePrice',
     'rentalScope','includedEquipment','firstPaymentDate','paymentCycle',
   ],
   [CONTRACT_STEP.REVIEW]:['terms','reviewed'],
@@ -84,11 +92,51 @@ const toDigitString=value=>{
 };
 
 const isValidIsoDate=value=>{
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
-  const [y,m,d]=value.split('-').map(Number);
-  const dt=new Date(Date.UTC(y,m-1,d));
-  return dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||value.startsWith('0000'))return false;
+  const date=new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 };
+
+const validLeaseMonths=value=>/^\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
+
+function leaseEndAfterMonths(startDate,months){
+  const end=new Date(`${startDate}T00:00:00Z`);
+  const startDay=end.getUTCDate();
+  // Move to the target month's last day before clamping the original day.
+  end.setUTCMonth(end.getUTCMonth()+months+1,0);
+  if(!Number.isFinite(end.getTime())||end.getUTCFullYear()>9999)return '';
+  end.setUTCDate(Math.min(startDay,end.getUTCDate()));
+  return end.toISOString().slice(0,10);
+}
+
+export function newContractLease(leaseStartDate='',recordedLeaseEndDate=''){
+  const dates={leaseStartDate,minimumLeaseMonths:'',recordedLeaseEndDate:''};
+  if(!isValidIsoDate(leaseStartDate)||!isValidIsoDate(recordedLeaseEndDate)||recordedLeaseEndDate<leaseStartDate)return dates;
+
+  const start=new Date(`${leaseStartDate}T00:00:00Z`);
+  const end=new Date(`${recordedLeaseEndDate}T00:00:00Z`);
+  const months=(end.getUTCFullYear()-start.getUTCFullYear())*12+end.getUTCMonth()-start.getUTCMonth();
+  return months>0&&leaseEndAfterMonths(leaseStartDate,months)===recordedLeaseEndDate
+    ?{...dates,minimumLeaseMonths:String(months)}
+    :{...dates,recordedLeaseEndDate};
+}
+
+export function resolveContractLease(lease){
+  const {leaseStartDate,minimumLeaseMonths,recordedLeaseEndDate}=lease;
+  const errors={};
+  const startValid=isValidIsoDate(leaseStartDate);
+  const monthsValid=validLeaseMonths(minimumLeaseMonths);
+  let leaseEndDate=recordedLeaseEndDate;
+  if(!startValid)errors.leaseStartDate='Chọn ngày bắt đầu thuê hợp lệ.';
+  if(!recordedLeaseEndDate){
+    if(!monthsValid)errors.minimumLeaseMonths='Nhập số tháng thuê nguyên từ 1 trở lên.';
+    else if(startValid){
+      leaseEndDate=leaseEndAfterMonths(leaseStartDate,Number(minimumLeaseMonths));
+      if(!leaseEndDate)errors.minimumLeaseMonths='Thời gian thuê vượt quá ngày 31/12/9999.';
+    }
+  }
+  return {dates:{...lease,leaseEndDate},errors};
+}
 
 export function contractToday(now=new Date()){
   const parts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
@@ -110,6 +158,7 @@ export const newContract=(room,user={},roomType=null)=>({
   landlordIdentityPlace:'',
   tenantName:'',
   tenantPhone:'',
+  tenantEmail:'',
   tenantBirthDate:'',
   tenantIdentity:'',
   tenantIdentityDate:'',
@@ -120,8 +169,10 @@ export const newContract=(room,user={},roomType=null)=>({
   paymentDay:'5',
   paymentMethod:'',
   electricityPrice:toDigitString(roomType?.electricityPrice),
+  initialElectricityReading:'',
   waterPrice:toDigitString(roomType?.waterPrice),
   waterUnit:'người',
+  initialWaterReading:'',
   internetPrice:toDigitString(roomType?.internetPrice),
   servicePrice:toDigitString(roomType?.servicePrice),
   terms:'',
@@ -131,12 +182,18 @@ export const newContract=(room,user={},roomType=null)=>({
   blankValues:{},
   rentalScope:(room.areaSqm??roomType?.areaSqm)==null?'':`${new Intl.NumberFormat('vi-VN').format(room.areaSqm??roomType.areaSqm)} m²`,
   includedEquipment:(room.amenities??roomType?.amenities??[]).map(key=>ROOM_AMENITIES.find(([value])=>value===key)?.[1]||key).join(', '),
-  occupantCount:'',
+  includeOccupants:false,
+  additionalOccupants:[],
   firstPaymentDate:'',
-  tenantCurrentAddress:'',
   paymentCycle:'',
   reviewed:false,
 });
+
+export function prefillLandlordIdentity(draft,identity){
+  if(!identity||draft.reviewed)return draft;
+  const fields=LANDLORD_IDENTITY_FIELDS.filter(key=>identity[key]&&!draft.editedLandlordFields?.[key]);
+  return fields.length?{...draft,...Object.fromEntries(fields.map(key=>[key,identity[key]]))}:draft;
+}
 
 export function contractBlanks(terms){
   const pattern=/\.(?:[ \t]*\.){2,}|[…‥]+|[_＿]{2,}/g;
@@ -168,6 +225,13 @@ export function fillContractBlanks(terms,values){
   return lines.join('\n');
 }
 
+function validateTenantEmail(email,errors){
+  const value=(email||'').trim();
+  if(value&&(value.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))){
+    errors.tenantEmail='Nhập địa chỉ email hợp lệ.';
+  }
+}
+
 export function validateContract(draft){
   const errors={};
   const scanSelected=draft.sourceMode==='scan';
@@ -185,8 +249,33 @@ export function validateContract(draft){
       errors[field]='Nhập số điện thoại hợp lệ, từ 8 đến 20 ký tự.';
     }
   }
+  validateTenantEmail(draft.tenantEmail,errors);
   if((draft.landlordIdentity||'').length>30)errors.landlordIdentity='Tối đa 30 ký tự.';
   if((draft.tenantIdentity||'').length>30)errors.tenantIdentity='Tối đa 30 ký tự.';
+  const occupants=contractOccupants(draft);
+  if(occupants.length){
+    const primaryIdentity=(draft.tenantIdentity||'').trim();
+    const idPattern=/^(?:[0-9]{9}|[0-9]{12})$/;
+    if(!idPattern.test(primaryIdentity))errors.tenantIdentity='Nhập số CMND (9 số) hoặc CCCD (12 số) của người thuê chính.';
+    const seen=new Set([primaryIdentity]);
+    const invalid={};
+    occupants.forEach((person,index)=>{
+      const fields={};
+      const name=(person.name||'').trim();
+      const identity=(person.identity||'').trim();
+      if(name.length<2||name.length>150)fields.name='Nhập họ tên, từ 2 đến 150 ký tự.';
+      if(!idPattern.test(identity))fields.identity='Nhập số CMND (9 số) hoặc CCCD (12 số).';
+      else if(seen.has(identity))fields.identity='Số CMND / CCCD đã được nhập cho người khác.';
+      seen.add(identity);
+      if(person.phone&&!/^[+0-9 ()-]{8,20}$/.test(person.phone.trim()))fields.phone='Nhập số điện thoại hợp lệ.';
+      if((person.address||'').length>300)fields.address='Tối đa 300 ký tự.';
+      for(const field of ['birthDate','identityDate']){
+        if(person[field]&&!isValidIsoDate(person[field]))fields[field]='Chọn ngày hợp lệ.';
+      }
+      if(Object.keys(fields).length)invalid[index]=fields;
+    });
+    if(Object.keys(invalid).length)errors.additionalOccupants=invalid;
+  }
   if((draft.landlordAddress||'').length>300)errors.landlordAddress='Tối đa 300 ký tự.';
   if((draft.tenantAddress||'').length>300)errors.tenantAddress='Tối đa 300 ký tự.';
   if((draft.landlordIdentityPlace||'').length>150)errors.landlordIdentityPlace='Tối đa 150 ký tự.';
@@ -212,6 +301,12 @@ export function validateContract(draft){
       errors[field]='Nhập số tiền VND nguyên hợp lệ, tối đa 999.999.999 đ.';
     }
   }
+  const initElecError=validateInitialElectricityReading(draft.initialElectricityReading,true);
+  if(initElecError)errors.initialElectricityReading=initElecError;
+  if(isMeteredWaterUnit(draft.waterUnit)){
+    const initWaterError=validateInitialWaterReading(draft.initialWaterReading,true);
+    if(initWaterError)errors.initialWaterReading=initWaterError;
+  }
   if(!/^([1-9]|1\d|2[0-8])$/.test(String(draft.paymentDay))){
     errors.paymentDay='Chọn ngày từ 1 đến 28.';
   }
@@ -225,10 +320,9 @@ export function validateContract(draft){
     errors.reviewed='Cần đối chiếu thông tin và xác nhận đã đọc bản xem trước.';
   }
   if(draft.template===HOUSE_RENTAL_TEMPLATE){
-    for(const [key,limit] of [['rentalScope',300],['includedEquipment',2000],['tenantCurrentAddress',300],['paymentCycle',100]]){
+    for(const [key,limit] of [['rentalScope',300],['includedEquipment',2000],['paymentCycle',100]]){
       if((draft[key]||'').length>limit)errors[key]=`Tối đa ${limit.toLocaleString('vi-VN')} ký tự.`;
     }
-    if(draft.occupantCount&&!/^[1-9]\d{0,8}$/.test(String(draft.occupantCount)))errors.occupantCount='Nhập số người ở lớn hơn 0.';
     if(draft.firstPaymentDate&&!isValidIsoDate(draft.firstPaymentDate))errors.firstPaymentDate='Chọn ngày thanh toán hợp lệ.';
   }
   return errors;
@@ -242,7 +336,7 @@ export function validateContractStep(step,draft){
 
 export function firstErrorStep(contractErrors={},leaseErrors={}){
   return CONTRACT_STEPS.find(({id})=>STEP_CONTRACT_FIELDS[id].some(key=>contractErrors[key])
-    ||(id===CONTRACT_STEP.LEASE&&(leaseErrors.leaseStartDate||leaseErrors.leaseEndDate)))?.id??null;
+    ||(id===CONTRACT_STEP.LEASE&&Object.values(leaseErrors).some(Boolean)))?.id??null;
 }
 
 const optText=value=>{
@@ -255,8 +349,222 @@ const optNumber=value=>{
   return Number(value);
 };
 
-export function contractPayload(draft){
+const METER_READING_PATTERN=/^\d{1,9}(?:\.\d{1,3})?$/;
+
+export function normalizeMeterReadingInput(value){
+  if(value===null||value===undefined)return '';
+  return String(value).trim().replace(',','.');
+}
+
+export function validateInitialElectricityReading(value,required=true){
+  const raw=normalizeMeterReadingInput(value);
+  if(raw===''){
+    return required?'Vui lòng nhập chỉ số điện khi bàn giao phòng (kWh).':'';
+  }
+  if(!METER_READING_PATTERN.test(raw)){
+    return 'Nhập chỉ số công tơ điện hợp lệ ≥ 0 (tối đa 3 chữ số thập phân).';
+  }
+  return '';
+}
+
+export function isMeteredWaterUnit(unit){
+  return /^m[³3]$/i.test(String(unit||'').trim());
+}
+
+export function validateInitialWaterReading(value,required=true){
+  const raw=normalizeMeterReadingInput(value);
+  if(raw===''){
+    return required?'Vui lòng nhập chỉ số nước khi bàn giao phòng (m³).':'';
+  }
+  if(!METER_READING_PATTERN.test(raw)){
+    return 'Nhập chỉ số đồng hồ nước hợp lệ ≥ 0 (tối đa 3 chữ số thập phân).';
+  }
+  return '';
+}
+
+export function formatMeterReadingDisplay(value,unit='kWh'){
+  const raw=normalizeMeterReadingInput(value);
+  if(!raw||!METER_READING_PATTERN.test(raw))return null;
+  const [intPart,fracPart]=raw.split('.');
+  const formattedInt=new Intl.NumberFormat('vi-VN').format(BigInt(intPart));
+  const cleanFrac=fracPart?fracPart.replace(/0+$/,''):'';
+  return cleanFrac?`${formattedInt},${cleanFrac} ${unit}`:`${formattedInt} ${unit}`;
+}
+
+export function formatWaterMeterReadingDisplay(value){
+  return formatMeterReadingDisplay(value,'m³');
+}
+
+const optMeterNumber=value=>{
+  const raw=normalizeMeterReadingInput(value);
+  if(!raw||!METER_READING_PATTERN.test(raw))return null;
+  return Number(raw);
+};
+
+export const CONTRACT_SOURCE={
+  SYSTEM_CREATED:'SYSTEM_CREATED',
+  EXTERNAL_UPLOADED:'EXTERNAL_UPLOADED',
+};
+
+export const CONTRACT_SOURCE_LABELS={
+  SYSTEM_CREATED:'Tạo trên NestHub',
+  EXTERNAL_UPLOADED:'Hợp đồng bên ngoài',
+};
+
+export const CONTRACT_STATUS_LABELS={
+  ACTIVE:'Đang hiệu lực',
+  SCHEDULED:'Đặt lịch hiệu lực',
+  CLOSED:'Đã kết thúc',
+};
+
+export function contractSourceLabel(sourceType){
+  return CONTRACT_SOURCE_LABELS[sourceType]||CONTRACT_SOURCE_LABELS.SYSTEM_CREATED;
+}
+
+export const newExternalContract=(room,user={},roomType=null,initialTenancy=null)=>{
+  const primaryTenant=initialTenancy?.occupants?.find(p=>p.primaryTenant);
+  return {
+    roomId:room.roomId,
+    contractNumber:'',
+    contractDate:'',
+    landlordName:user?.fullName||'',
+    landlordPhone:user?.phoneNumber||'',
+    landlordBirthDate:'',
+    landlordIdentity:'',
+    landlordIdentityDate:'',
+    landlordIdentityPlace:'',
+    landlordAddress:'',
+    tenantName:primaryTenant?.name||'',
+    tenantPhone:primaryTenant?.phone||'',
+    tenantEmail:'',
+    tenantBirthDate:'',
+    tenantIdentity:'',
+    tenantIdentityDate:'',
+    tenantIdentityPlace:'',
+    tenantAddress:'',
+    startDate:initialTenancy?.startDate||room.leaseStartDate||'',
+    endDate:initialTenancy?.endDate||room.leaseEndDate||'',
+    rent:initialTenancy?.monthlyRent!=null?String(Math.round(Number(initialTenancy.monthlyRent))):(room.price==null?'':String(Math.round(Number(room.price)))),
+    deposit:initialTenancy?.deposit!=null?String(Math.round(Number(initialTenancy.deposit))):(room.deposit!=null?String(Math.round(Number(room.deposit))):room.price!=null?String(Math.round(Number(room.price))):'0'),
+    paymentDay:'5',
+    paymentCycle:'1 tháng/lần',
+    paymentMethod:'',
+    electricityPrice:toDigitString(roomType?.electricityPrice),
+    initialElectricityReading:initialTenancy?.initialElectricityReading!=null?String(initialTenancy.initialElectricityReading):'',
+    waterPrice:toDigitString(roomType?.waterPrice),
+    waterUnit:initialTenancy?.initialWaterReading!=null?'m³':'người',
+    initialWaterReading:initialTenancy?.initialWaterReading!=null?String(initialTenancy.initialWaterReading):'',
+    internetPrice:toDigitString(roomType?.internetPrice),
+    servicePrice:toDigitString(roomType?.servicePrice),
+    terms:'',
+    ocrRawTranscript:'',
+    confirmedExternalSigned:false,
+  };
+};
+
+export function validateExternalContract(draft,files=[]){
+  const errors={};
+  const fileError=validateContractFiles(files);
+  if(fileError)errors.files=fileError;
+  for(const field of ['landlordName','tenantName']){
+    if(!draft[field]?.trim()||draft[field].trim().length>150){
+      errors[field]='Nhập họ tên, tối đa 150 ký tự.';
+    }
+  }
+  for(const field of ['landlordPhone','tenantPhone']){
+    if(!/^[+0-9 ()-]{8,20}$/.test(draft[field]?.trim()||'')){
+      errors[field]='Nhập số điện thoại hợp lệ, từ 8 đến 20 ký tự.';
+    }
+  }
+  validateTenantEmail(draft.tenantEmail,errors);
+  if(!isValidIsoDate(draft.startDate))errors.startDate='Chọn ngày bắt đầu thuê hợp lệ.';
+  if(!isValidIsoDate(draft.endDate))errors.endDate='Chọn ngày kết thúc thuê hợp lệ.';
+  if(!errors.startDate&&!errors.endDate&&draft.endDate<draft.startDate){
+    errors.endDate='Ngày kết thúc thuê phải bằng hoặc sau ngày bắt đầu thuê.';
+  }
+  for(const field of OPTIONAL_DATE_FIELDS){
+    const raw=(draft[field]||'').trim();
+    if(raw&&!isValidIsoDate(raw)){
+      errors[field]='Chọn ngày hợp lệ (YYYY-MM-DD).';
+    }
+  }
+  for(const field of ['rent','deposit']){
+    if(!/^\d{1,10}$/.test(String(draft[field]))||Number(draft[field])<(field==='rent'?1:0)){
+      errors[field]='Nhập số tiền VND nguyên hợp lệ, tối đa 9.999.999.999 đ.';
+    }
+  }
+  for(const field of OPTIONAL_MONEY_FIELDS){
+    const raw=draft[field]===null||draft[field]===undefined?'':String(draft[field]).trim();
+    if(raw&&!/^\d{1,9}$/.test(raw)){
+      errors[field]='Nhập số tiền VND nguyên hợp lệ, tối đa 999.999.999 đ.';
+    }
+  }
+  const initElecError=validateInitialElectricityReading(draft.initialElectricityReading,true);
+  if(initElecError)errors.initialElectricityReading=initElecError;
+  if(isMeteredWaterUnit(draft.waterUnit)){
+    const initWaterError=validateInitialWaterReading(draft.initialWaterReading,true);
+    if(initWaterError)errors.initialWaterReading=initWaterError;
+  }
+  if(!/^([1-9]|1\d|2[0-8])$/.test(String(draft.paymentDay))){
+    errors.paymentDay='Chọn ngày từ 1 đến 28.';
+  }
+  if((draft.contractNumber||'').length>80)errors.contractNumber='Tối đa 80 ký tự.';
+  if((draft.landlordIdentity||'').length>30)errors.landlordIdentity='Tối đa 30 ký tự.';
+  if((draft.tenantIdentity||'').length>30)errors.tenantIdentity='Tối đa 30 ký tự.';
+  if((draft.landlordIdentityPlace||'').length>150)errors.landlordIdentityPlace='Tối đa 150 ký tự.';
+  if((draft.tenantIdentityPlace||'').length>150)errors.tenantIdentityPlace='Tối đa 150 ký tự.';
+  if((draft.landlordAddress||'').length>300)errors.landlordAddress='Tối đa 300 ký tự.';
+  if((draft.tenantAddress||'').length>300)errors.tenantAddress='Tối đa 300 ký tự.';
+  if((draft.terms||'').length>30000)errors.terms='Tối đa 30.000 ký tự.';
+  if(!draft.confirmedExternalSigned){
+    errors.confirmedExternalSigned='Cần xác nhận hợp đồng đã được các bên ký kết và thông tin chính xác.';
+  }
+  return errors;
+}
+
+export function externalContractPayload(draft){
+  return {
+    roomId:draft.roomId,
+    contractNumber:optText(draft.contractNumber),
+    contractDate:optText(draft.contractDate),
+    landlordName:(draft.landlordName||'').trim(),
+    landlordPhone:(draft.landlordPhone||'').trim(),
+    landlordBirthDate:optText(draft.landlordBirthDate),
+    landlordIdentity:optText(draft.landlordIdentity),
+    landlordIdentityDate:optText(draft.landlordIdentityDate),
+    landlordIdentityPlace:optText(draft.landlordIdentityPlace),
+    landlordAddress:optText(draft.landlordAddress),
+    tenantName:(draft.tenantName||'').trim(),
+    tenantPhone:(draft.tenantPhone||'').trim(),
+    tenantEmail:optText(draft.tenantEmail),
+    tenantBirthDate:optText(draft.tenantBirthDate),
+    tenantIdentity:optText(draft.tenantIdentity),
+    tenantIdentityDate:optText(draft.tenantIdentityDate),
+    tenantIdentityPlace:optText(draft.tenantIdentityPlace),
+    tenantAddress:optText(draft.tenantAddress),
+    startDate:draft.startDate,
+    endDate:draft.endDate,
+    rent:Number(draft.rent),
+    deposit:Number(draft.deposit),
+    paymentDay:Number(draft.paymentDay),
+    paymentCycle:optText(draft.paymentCycle),
+    paymentMethod:optText(draft.paymentMethod),
+    electricityPrice:optNumber(draft.electricityPrice),
+    initialElectricityReading:optMeterNumber(draft.initialElectricityReading),
+    waterPrice:optNumber(draft.waterPrice),
+    waterUnit:optText(draft.waterUnit),
+    initialWaterReading:isMeteredWaterUnit(draft.waterUnit)?optMeterNumber(draft.initialWaterReading):null,
+    internetPrice:optNumber(draft.internetPrice),
+    servicePrice:optNumber(draft.servicePrice),
+    terms:optText(draft.terms),
+    ocrRawTranscript:draft.ocrRawTranscript||null,
+    confirmedExternalSigned:Boolean(draft.confirmedExternalSigned),
+  };
+}
+
+export function contractPayload(draft,dates=null){
   const terms=fillContractBlanks(draft.terms,draft.blankValues);
+  const occupants=contractOccupants(draft);
   return {
     roomId:draft.roomId,
     template:draft.template,
@@ -264,6 +572,7 @@ export function contractPayload(draft){
     landlordPhone:(draft.landlordPhone||'').trim(),
     tenantName:(draft.tenantName||'').trim(),
     tenantPhone:(draft.tenantPhone||'').trim(),
+    tenantEmail:optText(draft.tenantEmail),
     tenantIdentity:(draft.tenantIdentity||'').trim(),
     tenantAddress:(draft.tenantAddress||'').trim(),
     rent:Number(draft.rent),
@@ -281,20 +590,33 @@ export function contractPayload(draft){
     tenantBirthDate:optText(draft.tenantBirthDate),
     tenantIdentityDate:optText(draft.tenantIdentityDate),
     tenantIdentityPlace:optText(draft.tenantIdentityPlace),
+    occupantCount:occupants.length+1,
+    additionalOccupants:occupants.map(person=>({
+      occupantId:person.occupantId??null,
+      name:(person.name||'').trim(),
+      identity:(person.identity||'').trim(),
+      address:optText(person.address),
+      phone:optText(person.phone),
+      birthDate:optText(person.birthDate),
+      identityDate:optText(person.identityDate),
+    })),
     paymentMethod:optText(draft.paymentMethod),
     electricityPrice:optNumber(draft.electricityPrice),
+    initialElectricityReading:optMeterNumber(draft.initialElectricityReading),
     waterPrice:optNumber(draft.waterPrice),
     waterUnit:optText(draft.waterUnit),
+    initialWaterReading:isMeteredWaterUnit(draft.waterUnit)?optMeterNumber(draft.initialWaterReading):null,
     internetPrice:optNumber(draft.internetPrice),
     servicePrice:optNumber(draft.servicePrice),
     fullScannedTranscript:draft.template==='OWNER_SCAN'?draft.fullScannedTranscript||null:null,
+    ...(dates?.leaseStartDate?{startDate:dates.leaseStartDate}:draft.startDate?{startDate:draft.startDate}:{}),
+    ...(dates?.leaseEndDate?{endDate:dates.leaseEndDate}:draft.endDate?{endDate:draft.endDate}:{}),
+    ...(draft.contractNumber?{contractNumber:optText(draft.contractNumber)}:{}),
     scanFullDocument:draft.template==='OWNER_SCAN'&&Boolean(draft.scanFullDocument),
     ...(draft.template===HOUSE_RENTAL_TEMPLATE&&{
       rentalScope:optText(draft.rentalScope),
       includedEquipment:optText(draft.includedEquipment),
-      occupantCount:optNumber(draft.occupantCount),
       firstPaymentDate:optText(draft.firstPaymentDate),
-      tenantCurrentAddress:optText(draft.tenantCurrentAddress),
       paymentCycle:optText(draft.paymentCycle),
     }),
   };
@@ -423,6 +745,8 @@ function resolveUtilities(details,utilities){
 
 export function buildContractModel({
   details={},
+  initialElectricityReading=undefined,
+  initialWaterReading=undefined,
   propertyName='',
   propertyAddress='',
   roomNumber='',
@@ -442,6 +766,16 @@ export function buildContractModel({
   const electricity=normalizedUtilities.find(u=>u.key==='electricityPrice');
   const water=normalizedUtilities.find(u=>u.key==='waterPrice');
   const extraUtilities=normalizedUtilities.filter(u=>['internetPrice','servicePrice'].includes(u.key));
+  const rawInitialElec=details.initialElectricityReading!==undefined&&details.initialElectricityReading!==null&&details.initialElectricityReading!==''
+    ?details.initialElectricityReading
+    :initialElectricityReading;
+  const initialElectricityReadingDisplay=formatMeterReadingDisplay(rawInitialElec,'kWh');
+  const isMeteredWater=isMeteredWaterUnit(water?.unit);
+  const rawInitialWater=details.initialWaterReading!==undefined&&details.initialWaterReading!==null&&details.initialWaterReading!==''
+    ?details.initialWaterReading
+    :initialWaterReading;
+  const initialWaterReadingDisplay=(isMeteredWater||rawInitialWater!=null)?formatWaterMeterReadingDisplay(rawInitialWater):null;
+  const showInitialWaterReading=Boolean(initialWaterReadingDisplay||(!createdAt&&isMeteredWater));
 
   const cleanRoom=clean(roomNumber);
   const cleanProperty=clean(propertyName);
@@ -496,6 +830,7 @@ export function buildContractModel({
       identityDate:formatContractDate(details.tenantIdentityDate),
       identityPlace:clean(details.tenantIdentityPlace),
       phone:clean(details.tenantPhone),
+      email:clean(details.tenantEmail),
     },
     lease:{
       startDate:formatContractDate(startDate),
@@ -510,9 +845,13 @@ export function buildContractModel({
       paymentMethod:clean(details.paymentMethod),
     },
     electricity,
+    initialElectricityReading:initialElectricityReadingDisplay,
     water,
+    initialWaterReading:initialWaterReadingDisplay,
+    showInitialWaterReading,
     extraUtilities,
     utilities:normalizedUtilities,
+    isSavedContract:Boolean(createdAt),
     terms:details.template==='OWNER_SCAN'?filledTerms:termsClean,
     officialSections:isOfficialThreePart?{
       partyA:parsedSections[0],
@@ -520,10 +859,19 @@ export function buildContractModel({
       general:parsedSections[2],
     }:null,
     template:details.template||'BASIC',
+    additionalOccupants:contractOccupants(details).map(person=>({
+      name:clean(person.name),
+      identity:clean(person.identity),
+      address:clean(person.address),
+      phone:clean(person.phone),
+      birthDate:formatContractDate(person.birthDate),
+      identityDate:formatContractDate(person.identityDate),
+    })),
     houseRental:{
       rentalScope:clean(details.rentalScope),
       equipment:clean(details.includedEquipment),
-      occupants:details.occupantCount?String(details.occupantCount):null,
+      occupants:typeof details.includeOccupants==='boolean'?String(contractOccupants(details).length+1):
+        details.occupantCount?String(details.occupantCount):null,
       firstPayment:formatContractDate(details.firstPaymentDate),
       currentAddress:clean(details.tenantCurrentAddress),
       paymentCycle:clean(details.paymentCycle),
@@ -542,7 +890,8 @@ export function houseRentalSections(model){
     ['Điện thoại liên hệ',party.phone],
   ];
   const tenantFields=partyFields(model.tenant);
-  tenantFields.splice(3,0,['Chỗ ở hiện tại',model.houseRental.currentAddress]);
+  if(model.tenant.email)tenantFields.push(['Email liên hệ',model.tenant.email]);
+  if(model.houseRental.currentAddress)tenantFields.splice(3,0,['Chỗ ở hiện tại',model.houseRental.currentAddress]);
   const groups=[
     {title:'1.1 Nhà cho thuê',fields:[
       ['Địa chỉ và phòng cho thuê',model.rentalLocation],
@@ -554,6 +903,12 @@ export function houseRentalSections(model){
       ['Giá thuê',model.finance.rent?model.finance.rent+' / tháng':null],
       ['Tiền đặt cọc',model.finance.deposit],
       ...model.utilities.filter(item=>item.display).map(item=>[item.label,item.display]),
+      ...(model.initialElectricityReading||!model.isSavedContract
+        ?[['Chỉ số điện khi bàn giao',model.initialElectricityReading||'Chưa điền']]
+        :[]),
+      ...(model.showInitialWaterReading
+        ?[['Chỉ số nước khi bàn giao',model.initialWaterReading||'Chưa điền']]
+        :[]),
     ]},
     {title:'1.4 Thời hạn cho thuê',fields:[
       ['Thời hạn',model.lease.startDate&&model.lease.endDate?`Từ ${model.lease.startDate} đến ${model.lease.endDate}`:null],
@@ -588,7 +943,12 @@ export function houseRentalSections(model){
 
 export function contractText(params){
   const m=buildContractModel(params);
-  if(m.scanFullDocument)return m.terms;
+  const occupants=m.additionalOccupants.length?['','NGƯỜI Ở CÙNG',...m.additionalOccupants.map((person,index)=>
+    [`${index+1}. ${person.name||'Chưa điền họ tên'}`,person.identity&&`CMND/CCCD: ${person.identity}`,
+      person.birthDate&&`Ngày sinh: ${person.birthDate}`,person.identityDate&&`Ngày cấp: ${person.identityDate}`,
+      person.address&&`Địa chỉ: ${person.address}`,person.phone&&`Điện thoại: ${person.phone}`].filter(Boolean).join(' · ')
+  )]:[];
+  if(m.scanFullDocument)return occupants.length?[m.terms,...occupants].join('\n'):m.terms;
   if(m.template===HOUSE_RENTAL_TEMPLATE){
     const fieldLines=fields=>fields.map(([label,value])=>`${label}: ${value}`);
     return [
@@ -600,6 +960,7 @@ export function contractText(params){
         ...section.groups.flatMap(group=>[group.title,...fieldLines(group.fields),...(group.body?[group.body]:[])]),
         ...(section.body?[section.body]:[]),
       ]),
+      ...occupants,
       '','BÊN THUÊ NHÀ                              BÊN CHO THUÊ NHÀ',
       '(Ký, ghi rõ họ tên)                       (Ký, ghi rõ họ tên)',
     ].join('\n');
@@ -632,13 +993,20 @@ export function contractText(params){
     `Nơi đăng ký HK thường trú: ${m.tenant.address||'Chưa cung cấp'}`,
     `Số CMND/CCCD: ${m.tenant.identity||'Chưa cung cấp'}   cấp ngày: ${m.tenant.identityDate||'Chưa cung cấp'}   tại: ${m.tenant.identityPlace||'Chưa cung cấp'}`,
     `Số điện thoại: ${m.tenant.phone||missing}`,
+    ...occupants,
     '',
     'Sau khi bàn bạc trên tinh thần dân chủ, hai bên cùng có lợi, cùng thống nhất như sau:',
     `Bên A đồng ý cho bên B thuê 01 phòng ở tại địa chỉ: ${m.rentalLocation||'Chưa cập nhật'}`,
     `Giá thuê: ${m.finance.rent?`${m.finance.rent}/tháng`:missing}`,
     `Hình thức thanh toán: ${paymentMethodLine}`,
     `Tiền điện: ${m.electricity?.display?`${m.electricity.display} ${m.electricity.basis}.`:'Chưa thiết lập'}`,
+    ...(m.initialElectricityReading||!m.isSavedContract
+      ?[`Chỉ số điện khi bàn giao: ${m.initialElectricityReading||'Chưa điền'}`]
+      :[]),
     `Tiền nước: ${m.water?.display?`${m.water.display} ${m.water.basis}.`:'Chưa thiết lập'}`,
+    ...(m.showInitialWaterReading
+      ?[`Chỉ số nước khi bàn giao: ${m.initialWaterReading||'Chưa điền'}`]
+      :[]),
   ];
 
   for(const extra of m.extraUtilities){
@@ -681,18 +1049,42 @@ export function contractText(params){
 
 const signingBasePath = '/api/rental-contract-signing';
 
+async function signingSms(path, options) {
+  const receipt = await request(path, { method: 'POST', ...options });
+  if (typeof receipt?.maskedPhone !== 'string' || !Number.isFinite(Date.parse(receipt.expiresAt))
+      || !Number.isFinite(Date.parse(receipt.resendAt))
+      || (receipt.shareUrl != null && (typeof receipt.shareUrl !== 'string'
+          || !/^https:\/\//i.test(receipt.shareUrl) || typeof receipt.deliveryError !== 'string'))) {
+    throw new ApiError('Chưa xác nhận được trạng thái gửi SMS. Vui lòng thử lại.', 502);
+  }
+  return receipt;
+}
+
 export const rentalContractsApi={
-  signOwner(id, body) {
-    return request(`/${id}/signature`, { basePath, method: 'POST', body });
+  requestOwnerOtp(id, documentHash, signal) {
+    return signingSms(`/${id}/signature/otp`, { basePath, body: { documentHash }, signal });
   },
-  createSigningLink(id) {
-    return request(`/${id}/signing-link`, { basePath, method: 'POST' });
+  signOwner(id, body, signal) {
+    return request(`/${id}/signature`, { basePath, method: 'POST', body, signal });
+  },
+  sendSigningLink(id, signal) {
+    return signingSms(`/${id}/signing-link`, { basePath, signal });
+  },
+  async createLocalSigningLink(id, signal) {
+    const link = await request(`/${id}/signing-link/local`, { basePath, method: 'POST', signal });
+    if (!/^local\.[A-Za-z0-9_-]{43}$/.test(link?.token) || !Number.isFinite(Date.parse(link.expiresAt))) {
+      throw new ApiError('Chưa nhận được link ký trên máy này. Vui lòng thử lại.', 502);
+    }
+    return link;
   },
   openSigningLink(token, signal) {
     return request('/open', { basePath: signingBasePath, method: 'POST', body: { token }, signal });
   },
-  signTenant(token, signature) {
-    return request('/signature', { basePath: signingBasePath, method: 'POST', body: { token, signature } });
+  requestTenantOtp(token, documentHash, signal) {
+    return signingSms('/signature/otp', { basePath: signingBasePath, body: { token, documentHash }, signal });
+  },
+  signTenant(token, signature, signal) {
+    return request('/signature', { basePath: signingBasePath, method: 'POST', body: { token, signature }, signal });
   },
   async templates(signal){
     const value=await request('/templates',{basePath,signal});
@@ -701,12 +1093,80 @@ export const rentalContractsApi={
     }
     return value;
   },
+  async landlordIdentity(roomId,signal){
+    const value=await request(`/rooms/${roomId}/landlord-identity`,{basePath,signal});
+    if(value==null)return null;
+    if(!LANDLORD_IDENTITY_FIELDS.every(key=>typeof value[key]==='string')||
+        !/^[0-9]{12}$/.test(value.landlordIdentity)||
+        !isValidIsoDate(value.landlordBirthDate)||!isValidIsoDate(value.landlordIdentityDate)){
+      throw new ApiError('Chưa đọc được thông tin CCCD đã nộp.',502);
+    }
+    return value;
+  },
+  async electricityHandoverHint(roomId,signal){
+    return request(`/rooms/${roomId}/electricity-handover-hint`,{basePath,signal});
+  },
+  async scanTenantIdentity(roomId,images,signal){
+    const body=new FormData();
+    body.append('consent','true');
+    images.forEach((image,index)=>body.append('files',image,`cccd-${index+1}.jpg`));
+    const value=await request(`/rooms/${roomId}/tenant-identity`,{basePath,method:'POST',body,signal});
+    if(!value||typeof value!=='object'||Array.isArray(value)){
+      throw new ApiError('Chưa nhận được kết quả quét CCCD. Vui lòng thử lại.',502);
+    }
+    return value;
+  },
   async list(roomId,signal){
     const value=await request(`/rooms/${roomId}`,{basePath,signal});
-    if(!Array.isArray(value)||!value.every(v=>Number.isInteger(v.id)&&v.details&&['ACTIVE','CLOSED'].includes(v.status)&&typeof v.details.terms==='string')){
+    if(!Array.isArray(value)||!value.every(v=>Number.isInteger(v.id)&&v.details&&['ACTIVE','SCHEDULED','CLOSED'].includes(v.status)&&typeof v.details.terms==='string')){
       throw new ApiError('Chưa tải được hợp đồng. Vui lòng thử lại.',502);
     }
     return value;
+  },
+  async extractExternalFields(roomId,transcript,signal,consent=false){
+    const value=await request('/scan/extract',{basePath,method:'POST',body:{roomId,transcript,consent},signal});
+    if(!value||typeof value.fields!=='object'){
+      throw new ApiError('Không trích xuất được trường dữ liệu từ văn bản OCR.',502);
+    }
+    return value;
+  },
+  async uploadExternalContract(roomId,details,files,signal){
+    const body=new FormData();
+    body.append('details',new Blob([JSON.stringify(details)],{type:'application/json'}));
+    files.forEach(file=>body.append('files',file));
+    const value=await request(`/rooms/${roomId}/external`,{basePath,method:'POST',body,signal});
+    if(!value||!value.room||!value.contract||!Number.isInteger(value.contract.id)){
+      throw new ApiError('Chưa xác nhận được hợp đồng đã lưu trữ. Vui lòng tải lại danh sách.',502);
+    }
+    return value;
+  },
+  async downloadDocument(contractId,documentId,signal){
+    const blob=await request(`/${contractId}/documents/${documentId}`,{basePath,signal,responseType:'blob'});
+    if(!blob||!blob.size){
+      throw new ApiError('Không tải được tệp hợp đồng gốc.',502);
+    }
+    return blob;
+  },
+  async scanVlm(roomId,files,signal){
+    const body=new FormData();
+    body.append('roomId',String(roomId));
+    body.append('consent','true');
+    files.forEach(file=>body.append('files',file));
+    const value=await request('/scan/vlm',{basePath,method:'POST',body,signal});
+    if(!value||typeof value.fields!=='object'||!Array.isArray(value.pages)){
+      throw new ApiError('Chưa nhận được kết quả phân tích VLM hợp lệ.',502);
+    }
+    return value;
+  },
+  async compilePdf(roomId,files,signal){
+    const body=new FormData();
+    body.append('roomId',String(roomId));
+    files.forEach(file=>body.append('files',file));
+    const blob=await request('/scan/compile-pdf',{basePath,method:'POST',body,signal,responseType:'blob'});
+    if(!blob||!blob.size){
+      throw new ApiError('Không tạo được bản PDF từ các trang đã tải lên.',502);
+    }
+    return blob;
   },
   async inspectScan(roomId,files,signal){
     const body=new FormData();

@@ -197,7 +197,7 @@ export function RoomCurrentTenancyPanel({
             onPress={() => onOpenBilling()}
           >
             <Feather name="credit-card" size={14} color={c.primary} />
-            <Text style={s.quickLinkText}>Phiếu thu & Công nợ</Text>
+            <Text style={s.quickLinkText}>Hóa đơn &amp; công nợ</Text>
           </AnimatedPressable>
         </View>
       </View>
@@ -579,7 +579,7 @@ export function RoomTenancyHistoryPanel({
                       onPress={() => onOpenBilling(closedMonth)}
                     >
                       <Feather name="credit-card" size={13} color={c.primary} />
-                      <Text style={s.historyLinkText}>Phiếu thu & Công nợ</Text>
+                      <Text style={s.historyLinkText}>Hóa đơn &amp; công nợ</Text>
                     </AnimatedPressable>
                   </View>
                 </View>

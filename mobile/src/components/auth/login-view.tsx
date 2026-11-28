@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { type Href, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import {
@@ -38,7 +38,7 @@ export function LoginView() {
   const { height } = useWindowDimensions();
   const isCompact = height < 720;
   const params = useLocalSearchParams<{ redirect?: string | string[] }>();
-  const postLoginTarget = resolveSafeRedirect(params.redirect) as '/home' | '/become-host';
+  const postLoginTarget = resolveSafeRedirect(params.redirect) as Href;
 
   const { user, loading, signIn, signInWithGoogle, signInWithGoogleCode } = useAuth();
 

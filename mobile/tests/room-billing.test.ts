@@ -178,12 +178,42 @@ test('anti-duplicate utilities validation blocks double billing and allows valid
   assert.equal(validSupp.totalAmount, 850000n);
 });
 
-test('schedule validation, month-end rule for 29-31, UUID requestKey, and CSV export match backend contracts', () => {
+test('schedule validation, month-end rule for 29-31, prepaid candidate detection, UUID requestKey, and CSV export match backend contracts', () => {
   assert.equal(api.validateScheduleInput({ cycleMonths: 3, dueDay: 5, firstDueDate: '2026-11-21' }), null);
-  assert.ok(api.validateScheduleInput({ cycleMonths: 13, dueDay: 5, firstDueDate: '2026-11-21' }));
+  assert.equal(api.validateScheduleInput({ cycleMonths: 12, dueDay: 5, firstDueDate: '2026-11-21' }), null);
+  assert.ok(api.validateScheduleInput({ cycleMonths: 25, dueDay: 5, firstDueDate: '2026-11-21' }));
   assert.ok(api.validateScheduleInput({ cycleMonths: 1, dueDay: 32, firstDueDate: '2026-11-21' }));
   assert.ok(api.describeDueDayRule(31).includes('ngày cuối cùng'));
   assert.equal(api.describeDueDayRule(15), '');
+
+  // Prepaid room without pending utilities must NOT be flagged as needing a duplicate rent bill
+  assert.equal(
+    api.candidateNeedsBilling({
+      roomId: 101,
+      roomNumber: '101',
+      tenantName: 'Nguyễn Văn A',
+      floor: 'Tầng 1',
+      tenancyKey: 't-101',
+      startDate: '2026-11-01',
+      ended: false,
+      issue: null,
+      schedule: { cycleMonths: 3, dueDay: 5, firstDueDate: '2026-11-05' },
+      scheduleLocked: true,
+      rent: null,
+      dueDate: null,
+      utilityDueDate: null,
+      utilities: null,
+      suggestedCharges: [],
+      mainBillId: null,
+      mainIssued: false,
+      utilityBillId: null,
+      utilitiesAlreadyBilled: false,
+      monthlyBillingStatus: 'PREPAID',
+      rentPrepaid: true,
+      canCreateServiceOnlyBill: false,
+    }),
+    false
+  );
 
   const uuid = api.generatePaymentRequestKey();
   assert.match(uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);

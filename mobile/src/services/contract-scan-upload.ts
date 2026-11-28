@@ -157,3 +157,74 @@ export async function scanContractFilesNative(
   }
   return result.data as ContractScanResult;
 }
+
+export interface StructuredExtractedField {
+  fieldName: string;
+  rawValue: string | null;
+  normalizedValue: unknown;
+  sources: string[];
+  ocrConfidence: number | null;
+  verificationStatus:
+    | 'MATCHED'
+    | 'CONFLICT'
+    | 'SINGLE_SOURCE'
+    | 'INVALID'
+    | 'MISSING'
+    | 'USER_CONFIRMED';
+  requiresReview: boolean;
+  note?: string | null;
+}
+
+export interface ContractExtractNativeResult {
+  documentId: string;
+  jobId: string;
+  pipelineMode: string;
+  extractionMethod: string;
+  pageCount: number;
+  processingMs: number;
+  fields: Record<string, StructuredExtractedField>;
+  legacyFlatFields: Record<string, string>;
+  rawTranscript: string;
+  terms: string;
+  warnings: string[];
+}
+
+export async function extractContractStructuredNative(
+  roomId: number,
+  files: readonly ScanLocalFile[],
+  token: string,
+  signal: AbortSignal
+): Promise<ContractExtractNativeResult> {
+  if (!token) throw new HostError('Phiên đăng nhập đã hết hạn.', 401);
+  const form = new FormData();
+  form.append('roomId', String(roomId));
+  form.append('consent', 'true');
+
+  for (let i = 0; i < files.length; i += 1) {
+    const item = files[i];
+    const file = new File(item.uri);
+    if (!file.exists) {
+      throw new HostError(`Tệp "${item.fileName}" không còn khả dụng. Vui lòng chọn lại.`, 400);
+    }
+    const body =
+      file.type === item.mimeType
+        ? file
+        : new Blob([await file.bytes()], { type: item.mimeType });
+    form.append('files', body, item.fileName);
+  }
+
+  const response = await fetch(`${getApiBase()}/api/contracts/extract`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+    signal,
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.success !== true || !result.data?.fields) {
+    throw new HostError(
+      result?.message || 'Chưa thể trích xuất cấu trúc hợp đồng. Vui lòng thử lại.',
+      response.status
+    );
+  }
+  return result.data as ContractExtractNativeResult;
+}

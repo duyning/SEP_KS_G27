@@ -24,6 +24,7 @@ import {
   type ScanLocalFile,
 } from '@/services/contract-scan-upload';
 import {
+  SCAN_DOCX_MIME,
   SCAN_MAX_FILES,
   validateScanUploadFiles,
 } from '@/services/contract-wizard';
@@ -107,19 +108,24 @@ function ContractScanSheetContent({
     setError(null);
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/jpeg', 'image/png'],
+        type: ['application/pdf', 'image/jpeg', 'image/png', SCAN_DOCX_MIME],
         multiple: true,
         copyToCacheDirectory: true,
       });
       if (res.canceled || !res.assets?.length) return;
-      const mapped: ScanLocalFile[] = res.assets.map((a, idx) => ({
-        id: `doc-${Date.now()}-${idx}`,
-        uri: a.uri,
-        fileName: a.name || `mau-hop-dong-${idx + 1}.pdf`,
-        mimeType: a.mimeType || 'application/pdf',
-        fileSize: a.size || 0,
-        file: (a as unknown as { file?: globalThis.File }).file,
-      }));
+      const mapped: ScanLocalFile[] = res.assets.map((a, idx) => {
+        const lowerName = (a.name || '').toLowerCase();
+        const resolvedMime =
+          a.mimeType || (lowerName.endsWith('.docx') ? SCAN_DOCX_MIME : 'application/pdf');
+        return {
+          id: `doc-${Date.now()}-${idx}`,
+          uri: a.uri,
+          fileName: a.name || `mau-hop-dong-${idx + 1}.pdf`,
+          mimeType: resolvedMime,
+          fileSize: a.size || 0,
+          file: (a as unknown as { file?: globalThis.File }).file,
+        };
+      });
       addFile(mapped);
     } catch {
       setError('Không thể chọn tệp từ thiết bị. Vui lòng thử lại.');
@@ -268,7 +274,7 @@ function ContractScanSheetContent({
               <View style={s.card}>
                 <Text style={s.cardTitle}>1. Chọn tệp hoặc chụp trang hợp đồng</Text>
                 <Text style={s.cardSub}>
-                  Hỗ trợ JPG, PNG hoặc PDF (mỗi tệp tối đa 5 MB, tổng tối đa 10 MB, tối đa 5 tệp).
+                  Hỗ trợ JPG, PNG, PDF hoặc Word (.docx) (mỗi tệp tối đa 5 MB, tổng tối đa 10 MB, tối đa 5 tệp).
                 </Text>
 
                 <View style={s.pickGrid}>
@@ -281,7 +287,7 @@ function ContractScanSheetContent({
                     }}
                   >
                     <Feather name="file-text" size={16} color={c.primary} />
-                    <Text style={s.pickBtnText}>Chọn PDF / tệp</Text>
+                    <Text style={s.pickBtnText}>Chọn PDF / Word</Text>
                   </AnimatedPressable>
                   <AnimatedPressable
                     scaleTo={0.98}

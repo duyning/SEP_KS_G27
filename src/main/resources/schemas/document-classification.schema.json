@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nesthub.local/schemas/document-classification.schema.json",
+  "title": "NestHubDocumentClassification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["documentCategory", "subType", "language", "hasHandwriting", "pageQuality", "confidence"],
+  "properties": {
+    "documentCategory": {
+      "type": "string",
+      "enum": ["IDENTITY_CARD_FRONT", "IDENTITY_CARD_BACK", "RENTAL_CONTRACT", "CONTRACT_APPENDIX", "HANDOVER_MINUTES", "OTHER"]
+    },
+    "subType": { "type": ["string", "null"], "maxLength": 60 },
+    "language": { "type": "string", "enum": ["vi", "vi-en", "en", "other"] },
+    "hasHandwriting": { "type": "boolean" },
+    "pageQuality": { "type": "string", "enum": ["GOOD", "ACCEPTABLE", "POOR"] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}

@@ -1,46 +1,821 @@
-import { Feather } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
-import { useAuth } from '@/context/auth-context';
-import { useFavorites } from '@/context/favorites-context';
-import { authColors as c } from '@/components/auth/tokens';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import Animated, {
+  FadeInUp,
+  FadeOutDown,
+  LinearTransition,
+  ReduceMotion,
+} from 'react-native-reanimated';
 import { InlineError } from '@/components/auth/inline-error';
 import { PrimaryButton } from '@/components/auth/primary-button';
+import { authColors as c } from '@/components/auth/tokens';
+import { CompareSelectionBar } from '@/components/favorites/compare-selection-bar';
+import { SavedRoomCard } from '@/components/favorites/saved-room-card';
 import { AnimatedPressable } from '@/components/home/animated-pressable';
-import { RoomCard } from '@/components/home/room-card';
 import { CompactRoomSkeleton } from '@/components/listings/compact-room-skeleton';
-import { ProfileHeader } from '@/components/profile/profile-ui';
+import { triggerHaptic } from '@/constants/motion';
+import { useAuth } from '@/context/auth-context';
+import { useFavorites } from '@/context/favorites-context';
+import { useRoomSearch } from '@/context/room-search-context';
+import type { AccommodationSummary } from '@/services/accommodations';
+import type { FavoriteItem } from '@/services/favorites';
+import { MAX_COMPARE_ROOMS } from '@/services/room-comparison';
+import {
+  countEligibleForCompare,
+  filterAndSortSavedRooms,
+  SAVED_ROOM_SORTS,
+  type SavedRoomSortKey,
+} from '@/services/saved-rooms';
 
 export default function FavoritesScreen() {
+  const params = useLocalSearchParams<{ compare?: string }>();
+  const insets = useSafeAreaInsets();
   const { user, loading: authLoading, sessionError } = useAuth();
   const data = useFavorites();
-  const allowed = Boolean(user && ['USER', 'ROOM_HOST'].includes(user.role));
-  useFocusEffect(useCallback(() => { if (allowed) void data.store.refresh(); }, [allowed, data.store]));
-  const discover = () => { router.dismissAll(); router.navigate(user?.role === 'ROOM_HOST' ? '/host/discovery' : '/explore'); };
-  const remove = (id: number) => { void data.store.toggle(id).catch(() => undefined); };
-  const header = <View style={s.intro}><Text style={s.subtitle}>Những nơi ở bạn đang quan tâm</Text>{allowed && data.loaded && <Text style={s.count}>{data.total} loại phòng đã lưu</Text>}<InlineError message={data.mutationError} />{data.error && data.items.length > 0 && <View style={{ gap: 8 }}><InlineError message={data.error} /><AnimatedPressable accessibilityLabel="Thử lại" onPress={() => { void data.store.refresh(); }}><Text style={s.link}>Thử lại</Text></AnimatedPressable></View>}</View>;
-  return <SafeAreaView style={s.screen}>
-    <ProfileHeader title="Phòng đã lưu" />
-    {authLoading && !user ? <CompactRoomSkeleton /> : !user ? <ScrollView contentContainerStyle={s.empty}>
-      <View style={s.icon}><Feather name="heart" size={30} color={c.primary} /></View><Text style={s.emptyTitle}>Lưu lại nơi ở bạn yêu thích</Text><Text style={s.subtitle}>Đăng nhập để lưu phòng trọ và xem lại danh sách yêu thích của bạn.</Text><InlineError message={sessionError} /><PrimaryButton title="Đăng nhập" onPress={() => router.push('/login')} /><AnimatedPressable style={s.action} onPress={() => router.push('/register')}><Text style={s.link}>Tạo tài khoản</Text></AnimatedPressable>
-    </ScrollView> : !allowed ? <ScrollView contentContainerStyle={s.empty}><Text style={s.emptyTitle}>Tài khoản không có quyền truy cập</Text><Text style={s.subtitle}>Phòng đã lưu dành cho người thuê và chủ trọ theo quyền hiện tại của hệ thống.</Text></ScrollView> : <FlatList
-      data={data.items} keyExtractor={item => String(item.favoriteId)} ListHeaderComponent={header}
-      contentContainerStyle={{ paddingBottom: 24 }} refreshing={data.refreshing} onRefresh={() => { void data.store.refresh(); }}
-      onEndReached={() => { if (!data.moreError) void data.store.loadMore(); }} onEndReachedThreshold={0.3}
-      renderItem={({ item }) => <Animated.View layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
-        {item.available && item.accommodation ? <RoomCard item={item.accommodation} variant="compact" favoritePlacement="trailing" isFavorite={Boolean(data.states[item.roomTypeId])} favoritePending={Boolean(data.pending[item.roomTypeId])} onToggleFavorite={remove} onPressCard={room => router.push({ pathname: '/rooms/[roomTypeId]', params: { propertyId: room.propertyId, roomTypeId: room.roomTypeId } })} /> : <View style={s.unavailable}>
-          <View style={s.unavailableImage}><Feather name="home" size={28} color={c.textMuted} /></View><View style={{ flex: 1, gap: 6 }}><Text style={s.unavailableTitle}>Loại phòng không còn công khai</Text><Text style={s.subtitle}>Tham chiếu đã lưu #{item.roomTypeId}</Text><Text style={s.small}>Không thể mở chi tiết hoặc đặt lịch. Bạn vẫn có thể bỏ lưu.</Text><AnimatedPressable disabled={Boolean(data.pending[item.roomTypeId])} style={s.action} accessibilityLabel="Bỏ lưu phòng không khả dụng" onPress={() => remove(item.roomTypeId)}>{data.pending[item.roomTypeId] ? <ActivityIndicator color={c.primary} /> : <Text style={s.link}>Bỏ lưu phòng</Text>}</AnimatedPressable></View>
-        </View>}
-      </Animated.View>}
-      ListEmptyComponent={data.loading || !data.loaded && !data.error ? <CompactRoomSkeleton /> : data.error ? <View style={s.empty}><Feather name="wifi-off" size={30} color={c.primary} /><Text style={s.emptyTitle}>Không thể tải phòng yêu thích</Text><Text style={s.subtitle}>Vui lòng kiểm tra kết nối và thử lại.</Text><InlineError message={data.error} /><PrimaryButton title="Thử lại" onPress={() => { void data.store.refresh(); }} /></View> : <View style={s.empty}><View style={s.icon}><Feather name="heart" size={30} color={c.primary} /></View><Text style={s.emptyTitle}>Chưa có phòng yêu thích</Text><Text style={s.subtitle}>Lưu những phòng bạn quan tâm để dễ dàng quay lại xem sau.</Text><PrimaryButton title="Khám phá phòng trọ" onPress={discover} /></View>}
-      ListFooterComponent={data.loadingMore ? <ActivityIndicator color={c.primary} style={{ padding: 16 }} /> : data.moreError ? <View style={s.intro}><InlineError message={data.moreError} /><AnimatedPressable style={s.action} onPress={() => { void data.store.loadMore(); }}><Text style={s.link}>Thử tải thêm</Text></AnimatedPressable></View> : undefined}
-    />}
-  </SafeAreaView>;
-}
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.background }, intro: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 }, subtitle: { fontSize: 13, lineHeight: 21, color: c.textSecondary }, count: { color: c.primary, fontSize: 13, lineHeight: 20, fontWeight: '600' }, empty: { padding: 24, gap: 18 }, icon: { width: 64, height: 64, borderRadius: 22, backgroundColor: c.softMint, alignItems: 'center', justifyContent: 'center' }, emptyTitle: { fontSize: 23, lineHeight: 30, fontWeight: '700', color: c.forestInk }, action: { minHeight: 44, justifyContent: 'center' }, link: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: c.primary }, unavailable: { flexDirection: 'row', padding: 12, marginHorizontal: 20, marginBottom: 12, borderWidth: 1, borderColor: c.border, borderRadius: 18, backgroundColor: c.surface, gap: 12 }, unavailableImage: { width: 88, borderRadius: 12, backgroundColor: c.softMint, justifyContent: 'center', alignItems: 'center' }, unavailableTitle: { color: c.forestInk, fontSize: 15, lineHeight: 22, fontWeight: '600' }, small: { color: c.textSecondary, fontSize: 12, lineHeight: 18 },
-});
+  const {
+    compareItems,
+    toggleCompare,
+    removeCompare,
+    clearCompare,
+    isComparing,
+  } = useRoomSearch();
 
+  const allowed = Boolean(user && ['USER', 'ROOM_HOST'].includes(user.role));
+  const [selectionMode, setSelectionMode] = useState(() => params.compare === '1');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey] = useState<SavedRoomSortKey>('newest');
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
+
+  // Undo snackbar after unsaving a room
+  const [undoItem, setUndoItem] = useState<{
+    roomTypeId: number;
+    label: string;
+  } | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (allowed) {
+        void data.store.refresh();
+      }
+    }, [allowed, data.store])
+  );
+
+  // Ensure full saved list is loaded before filtering or sorting across multi-page favorites
+  const hasUnloadedPages = data.loaded && data.page + 1 < data.totalPages;
+  const needsFullList =
+    hasUnloadedPages && (searchQuery.trim().length > 0 || sortKey !== 'newest');
+
+  useEffect(() => {
+    if (allowed && needsFullList && !data.loadingMore && !data.moreError) {
+      void data.store.loadAll();
+    }
+  }, [allowed, data.loadingMore, data.moreError, data.store, needsFullList]);
+
+  const eligibleCount = useMemo(
+    () => countEligibleForCompare(data.items),
+    [data.items]
+  );
+
+  const visibleItems = useMemo(
+    () => filterAndSortSavedRooms(data.items, searchQuery, sortKey),
+    [data.items, searchQuery, sortKey]
+  );
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/home');
+  };
+
+  const handleDiscover = () => {
+    router.dismissAll();
+    router.navigate(user?.role === 'ROOM_HOST' ? '/host/discovery' : '/explore');
+  };
+
+  const handleUnsave = useCallback(
+    async (item: FavoriteItem) => {
+      try {
+        await data.store.toggle(item.roomTypeId);
+        // If room was selected for compare, remove it from selection cleanly
+        if (isComparing(item.roomTypeId)) {
+          removeCompare(item.roomTypeId);
+        }
+        void triggerHaptic('light');
+        if (undoTimer.current) clearTimeout(undoTimer.current);
+        setUndoItem({
+          roomTypeId: item.roomTypeId,
+          label: item.accommodation?.roomTypeName || `Phòng #${item.roomTypeId}`,
+        });
+        undoTimer.current = setTimeout(() => setUndoItem(null), 5000);
+      } catch (err) {
+        Alert.alert(
+          'Chưa thể bỏ lưu',
+          err instanceof Error ? err.message : 'Vui lòng kiểm tra kết nối và thử lại.'
+        );
+      }
+    },
+    [data.store, isComparing, removeCompare]
+  );
+
+  const handleUndoUnsave = async () => {
+    if (!undoItem || undoBusy) return;
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndoBusy(true);
+    try {
+      await data.store.toggle(undoItem.roomTypeId);
+      setUndoItem(null);
+      void triggerHaptic('success');
+    } catch (err) {
+      Alert.alert(
+        'Chưa thể hoàn tác',
+        err instanceof Error ? err.message : 'Vui lòng thử lại.'
+      );
+    } finally {
+      setUndoBusy(false);
+    }
+  };
+
+  const handleToggleSelect = useCallback(
+    (room: AccommodationSummary) => {
+      const outcome = toggleCompare(room);
+      if (outcome === 'limit') {
+        Alert.alert(
+          'Đã chọn đủ số lượng tối đa',
+          `Bạn chỉ có thể so sánh tối đa ${MAX_COMPARE_ROOMS} loại phòng cùng lúc. Hãy bỏ chọn một phòng trước khi thêm phòng mới.`
+        );
+      }
+    },
+    [toggleCompare]
+  );
+
+  const handleOpenDetail = useCallback((room: AccommodationSummary) => {
+    router.push({
+      pathname: '/rooms/[roomTypeId]',
+      params: { propertyId: room.propertyId, roomTypeId: room.roomTypeId },
+    });
+  }, []);
+
+  const currentSortLabel =
+    SAVED_ROOM_SORTS.find(opt => opt.id === sortKey)?.label || 'Mới lưu nhất';
+  const compareFull = compareItems.length >= MAX_COMPARE_ROOMS;
+
+  const listHeader = (
+    <View style={s.headerBody}>
+      {/* Compact Compare Intro Banner (hidden when empty or already selecting) */}
+      {!selectionMode && data.items.length > 0 && (
+        <View style={s.compareBanner}>
+          <View style={s.compareBannerIcon}>
+            <Feather name="columns" size={18} color={c.primary} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.compareBannerTitle}>Đâu là căn phòng phù hợp nhất?</Text>
+            <Text style={s.compareBannerSub}>
+              {eligibleCount >= 2
+                ? 'So sánh giá thuê, chi phí và tiện nghi của những phòng bạn quan tâm.'
+                : 'Cần lưu ít nhất 2 loại phòng còn công khai để bắt đầu so sánh.'}
+            </Text>
+          </View>
+          {eligibleCount >= 2 && (
+            <AnimatedPressable
+              style={s.compareStartBtn}
+              accessibilityLabel="Bắt đầu chọn phòng để so sánh"
+              onPress={() => {
+                void triggerHaptic('selection');
+                setSelectionMode(true);
+              }}
+            >
+              <Text style={s.compareStartText}>So sánh</Text>
+            </AnimatedPressable>
+          )}
+        </View>
+      )}
+
+      {selectionMode && (
+        <View style={s.selectHintBanner}>
+          <Feather name="check-square" size={14} color={c.primary} />
+          <Text style={s.selectHintText}>
+            {compareFull
+              ? `Đã đạt tối đa ${MAX_COMPARE_ROOMS} phòng. Bỏ chọn một phòng nếu muốn thay đổi.`
+              : `Chạm vào từng phòng để chọn từ 2 đến ${MAX_COMPARE_ROOMS} loại phòng so sánh.`}
+          </Text>
+        </View>
+      )}
+
+      {/* Search & Compact Sort Bar */}
+      {data.items.length > 0 && (
+        <View style={s.controlsRow}>
+          <View style={s.searchBox}>
+            <Feather name="search" size={16} color={c.textMuted} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Tìm trong phòng đã lưu..."
+              placeholderTextColor={c.placeholder}
+              style={s.searchInput}
+              returnKeyType="search"
+              accessibilityLabel="Tìm trong phòng đã lưu"
+            />
+            {searchQuery.length > 0 && (
+              <AnimatedPressable
+                accessibilityLabel="Xóa từ khóa tìm kiếm"
+                onPress={() => setSearchQuery('')}
+              >
+                <Feather name="x" size={15} color={c.textSecondary} />
+              </AnimatedPressable>
+            )}
+          </View>
+
+          <AnimatedPressable
+            style={s.sortBtn}
+            accessibilityLabel={`Sắp xếp: ${currentSortLabel}`}
+            onPress={() => setSortSheetOpen(true)}
+          >
+            <Feather name="bar-chart-2" size={14} color={c.primary} />
+            <Text style={s.sortBtnText} numberOfLines={1}>
+              {currentSortLabel}
+            </Text>
+          </AnimatedPressable>
+        </View>
+      )}
+
+      {needsFullList && data.loadingMore && (
+        <View style={s.syncNotice}>
+          <ActivityIndicator size="small" color={c.primary} />
+          <Text style={s.syncNoticeText}>Đang tải đầy đủ danh sách đã lưu để lọc chính xác...</Text>
+        </View>
+      )}
+
+      <InlineError message={data.mutationError} />
+      {data.error && data.items.length > 0 && (
+        <View style={s.inlineErrRow}>
+          <InlineError message={data.error} />
+          <AnimatedPressable onPress={() => void data.store.refresh()}>
+            <Text style={s.linkText}>Thử lại</Text>
+          </AnimatedPressable>
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
+      {/* Full-Screen Stack Header */}
+      <View style={s.topBar}>
+        <AnimatedPressable
+          style={s.iconBtn}
+          accessibilityLabel="Quay lại"
+          onPress={handleBack}
+        >
+          <Feather name="arrow-left" size={20} color={c.forestInk} />
+        </AnimatedPressable>
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.headerTitle} numberOfLines={1}>
+            {selectionMode ? 'Chọn phòng so sánh' : 'Phòng đã lưu'}
+          </Text>
+          {allowed && data.loaded && (
+            <Text style={s.headerSub} numberOfLines={1}>
+              {selectionMode
+                ? `Đã chọn ${compareItems.length}/${MAX_COMPARE_ROOMS} loại phòng`
+                : `${data.total} loại phòng yêu thích`}
+            </Text>
+          )}
+        </View>
+
+        {allowed && eligibleCount >= 2 && (
+          <AnimatedPressable
+            style={[s.headerActionBtn, selectionMode && s.headerCancelBtn]}
+            accessibilityLabel={selectionMode ? 'Hủy chế độ chọn so sánh' : 'Bắt đầu so sánh phòng'}
+            onPress={() => {
+              void triggerHaptic('selection');
+              setSelectionMode(prev => !prev);
+            }}
+          >
+            {!selectionMode && <Feather name="columns" size={14} color={c.primary} />}
+            <Text style={[s.headerActionText, selectionMode && { color: c.textSecondary }]}>
+              {selectionMode ? 'Hủy' : 'So sánh'}
+            </Text>
+          </AnimatedPressable>
+        )}
+      </View>
+
+      {/* Body States */}
+      {authLoading && !user ? (
+        <CompactRoomSkeleton />
+      ) : !user ? (
+        <ScrollView contentContainerStyle={s.emptyWrap}>
+          <View style={s.emptyIcon}>
+            <Ionicons name="heart-outline" size={34} color={c.primary} />
+          </View>
+          <Text style={s.emptyTitle}>Lưu lại nơi ở bạn yêu thích</Text>
+          <Text style={s.emptySub}>
+            Đăng nhập tài khoản NestHub để lưu những phòng bạn quan tâm và so sánh nhanh giá thuê, chi phí, tiện nghi.
+          </Text>
+          <InlineError message={sessionError} />
+          <View style={{ width: '100%', gap: 10, marginTop: 6 }}>
+            <PrimaryButton title="Đăng nhập" onPress={() => router.push('/login')} />
+            <AnimatedPressable
+              style={s.secondaryCenterBtn}
+              onPress={() => router.push('/register')}
+            >
+              <Text style={s.linkText}>Tạo tài khoản mới</Text>
+            </AnimatedPressable>
+          </View>
+        </ScrollView>
+      ) : !allowed ? (
+        <ScrollView contentContainerStyle={s.emptyWrap}>
+          <Text style={s.emptyTitle}>Tài khoản không hỗ trợ Phòng đã lưu</Text>
+          <Text style={s.emptySub}>
+            Tính năng Phòng đã lưu dành cho người thuê và chủ trọ theo phân quyền hiện tại.
+          </Text>
+        </ScrollView>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <FlatList
+            data={visibleItems}
+            keyExtractor={item => String(item.favoriteId)}
+            ListHeaderComponent={listHeader}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingBottom: selectionMode ? 24 : Math.max(insets.bottom, 24) + 64,
+            }}
+            refreshing={data.refreshing}
+            onRefresh={() => void data.store.refresh()}
+            onEndReached={() => {
+              if (!data.moreError && !needsFullList) void data.store.loadMore();
+            }}
+            onEndReachedThreshold={0.35}
+            renderItem={({ item }) => (
+              <Animated.View
+                layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}
+              >
+                <SavedRoomCard
+                  item={item}
+                  pending={Boolean(data.pending[item.roomTypeId])}
+                  selectionMode={selectionMode}
+                  selected={isComparing(item.roomTypeId)}
+                  selectionDisabled={compareFull}
+                  onToggleSelect={handleToggleSelect}
+                  onUnsave={handleUnsave}
+                  onOpenDetail={handleOpenDetail}
+                />
+              </Animated.View>
+            )}
+            ListEmptyComponent={
+              data.loading || (!data.loaded && !data.error) ? (
+                <CompactRoomSkeleton />
+              ) : data.error ? (
+                <View style={s.emptyWrap}>
+                  <View style={s.emptyIcon}>
+                    <Feather name="wifi-off" size={28} color={c.primary} />
+                  </View>
+                  <Text style={s.emptyTitle}>Không thể tải phòng yêu thích</Text>
+                  <Text style={s.emptySub}>{data.error}</Text>
+                  <PrimaryButton title="Thử lại" onPress={() => void data.store.refresh()} />
+                </View>
+              ) : searchQuery.trim().length > 0 ? (
+                <View style={s.emptyWrap}>
+                  <View style={s.emptyIcon}>
+                    <Feather name="search" size={28} color={c.primary} />
+                  </View>
+                  <Text style={s.emptyTitle}>Không tìm thấy phòng phù hợp</Text>
+                  <Text style={s.emptySub}>
+                    Không có phòng đã lưu nào khớp với từ khóa “{searchQuery.trim()}”.
+                  </Text>
+                  <AnimatedPressable
+                    style={s.secondaryPillBtn}
+                    onPress={() => setSearchQuery('')}
+                  >
+                    <Text style={s.linkText}>Xóa từ khóa</Text>
+                  </AnimatedPressable>
+                </View>
+              ) : (
+                <View style={s.emptyWrap}>
+                  <View style={s.emptyIcon}>
+                    <Ionicons name="heart-outline" size={34} color={c.primary} />
+                  </View>
+                  <Text style={s.emptyTitle}>Chưa có phòng yêu thích</Text>
+                  <Text style={s.emptySub}>
+                    Lưu những phòng bạn quan tâm để dễ dàng xem lại và so sánh.
+                  </Text>
+                  <View style={{ width: '100%', marginTop: 6 }}>
+                    <PrimaryButton title="Khám phá phòng trọ" onPress={handleDiscover} />
+                  </View>
+                </View>
+              )
+            }
+            ListFooterComponent={
+              data.loadingMore ? (
+                <ActivityIndicator color={c.primary} style={{ padding: 16 }} />
+              ) : data.moreError ? (
+                <View style={s.footerRetry}>
+                  <InlineError message={data.moreError} />
+                  <AnimatedPressable onPress={() => void data.store.loadMore()}>
+                    <Text style={s.linkText}>Thử tải thêm</Text>
+                  </AnimatedPressable>
+                </View>
+              ) : undefined
+            }
+          />
+
+          {/* Undo Snackbar after unsaving */}
+          {undoItem && !selectionMode && (
+            <Animated.View
+              entering={FadeInUp.duration(180).reduceMotion(ReduceMotion.System)}
+              exiting={FadeOutDown.duration(160).reduceMotion(ReduceMotion.System)}
+              style={[s.snackbar, { bottom: Math.max(insets.bottom, 12) + 8 }]}
+            >
+              <Text style={s.snackbarText} numberOfLines={1}>
+                Đã bỏ lưu {undoItem.label}.
+              </Text>
+              <AnimatedPressable
+                disabled={undoBusy}
+                style={s.undoBtn}
+                onPress={handleUndoUnsave}
+              >
+                {undoBusy ? (
+                  <ActivityIndicator size="small" color="#A7F3D0" />
+                ) : (
+                  <Text style={s.undoText}>Hoàn tác</Text>
+                )}
+              </AnimatedPressable>
+            </Animated.View>
+          )}
+
+          {/* Sticky Compare Bar when in selection mode */}
+          {selectionMode && (
+            <CompareSelectionBar
+              items={compareItems}
+              bottomInset={insets.bottom}
+              onRemove={removeCompare}
+              onClearAll={clearCompare}
+              onOpenCompare={() => router.push('/rooms/compare')}
+            />
+          )}
+        </View>
+      )}
+
+      {/* Compact Sort Bottom Sheet */}
+      <Modal
+        transparent
+        visible={sortSheetOpen}
+        animationType="fade"
+        onRequestClose={() => setSortSheetOpen(false)}
+      >
+        <View style={s.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSortSheetOpen(false)}
+          />
+          <View style={[s.sortSheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <View style={s.handle} />
+            <Text style={s.sortSheetTitle}>Sắp xếp phòng đã lưu</Text>
+            {SAVED_ROOM_SORTS.map(opt => {
+              const active = sortKey === opt.id;
+              return (
+                <AnimatedPressable
+                  key={opt.id}
+                  style={[s.sortOption, active && s.sortOptionActive]}
+                  onPress={() => {
+                    void triggerHaptic('selection');
+                    setSortKey(opt.id);
+                    setSortSheetOpen(false);
+                  }}
+                >
+                  <Text style={[s.sortOptionText, active && { color: c.primary, fontWeight: '700' }]}>
+                    {opt.label}
+                  </Text>
+                  {active && <Feather name="check" size={16} color={c.primary} />}
+                </AnimatedPressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: c.background,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: c.surface,
+    borderBottomWidth: 1,
+    borderColor: c.border,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: c.background,
+    borderWidth: 1,
+    borderColor: c.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '800',
+    color: c.forestInk,
+  },
+  headerSub: {
+    fontSize: 12.5,
+    color: c.primary,
+    fontWeight: '600',
+  },
+  headerActionBtn: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    backgroundColor: c.softMint,
+  },
+  headerCancelBtn: {
+    backgroundColor: c.background,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  headerActionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: c.primary,
+  },
+  headerBody: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 10,
+  },
+  compareBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: '#EEF7F4',
+    borderWidth: 1,
+    borderColor: '#CBE3DB',
+  },
+  compareBannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: c.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compareBannerTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: c.forestInk,
+  },
+  compareBannerSub: {
+    fontSize: 12,
+    lineHeight: 16.5,
+    color: c.textSecondary,
+  },
+  compareStartBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: c.primary,
+  },
+  compareStartText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  selectHintBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: c.softMint,
+  },
+  selectHintText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: c.forestInk,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchBox: {
+    flex: 1,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: c.forestInk,
+    height: '100%',
+    paddingVertical: 0,
+  },
+  sortBtn: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+    maxWidth: 148,
+  },
+  sortBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: c.primary,
+    flexShrink: 1,
+  },
+  syncNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: c.softMint,
+  },
+  syncNoticeText: {
+    fontSize: 12,
+    color: c.forestInk,
+  },
+  inlineErrRow: {
+    gap: 6,
+  },
+  linkText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: c.primary,
+  },
+  emptyWrap: {
+    padding: 28,
+    alignItems: 'center',
+    gap: 12,
+  },
+  emptyIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 24,
+    backgroundColor: c.softMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: c.forestInk,
+    textAlign: 'center',
+  },
+  emptySub: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: c.textSecondary,
+    textAlign: 'center',
+  },
+  secondaryCenterBtn: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryPillBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: c.softMint,
+  },
+  footerRetry: {
+    padding: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  snackbar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: c.forestInk,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  snackbarText: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  undoBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  undoText: {
+    color: '#A7F3D0',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(20, 45, 41, 0.36)',
+  },
+  sortSheet: {
+    backgroundColor: c.surface,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    gap: 8,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: c.border,
+    marginBottom: 6,
+  },
+  sortSheetTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: c.forestInk,
+    marginBottom: 4,
+  },
+  sortOption: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.background,
+  },
+  sortOptionActive: {
+    borderColor: c.primary,
+    backgroundColor: c.softMint,
+  },
+  sortOptionText: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: c.forestInk,
+  },
+});

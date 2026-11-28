@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -96,6 +96,7 @@ export default function HostBillingScreen() {
   const propertyId = property?.propertyId ?? null;
 
   const [month, setMonth] = useState(initialMonth);
+  const [invoiceTypeScope, setInvoiceTypeScope] = useState<'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL'>('RENT_AND_SERVICE');
   const [tab, setTab] = useState<'bills' | 'candidates'>(
     params.tab === 'candidates' ? 'candidates' : 'bills'
   );
@@ -180,14 +181,30 @@ export default function HostBillingScreen() {
     return Array.from(map.entries()).map(([roomId, roomNumber]) => ({ roomId, roomNumber }));
   }, [candidates, bills, earlierDebt]);
 
+  const scopedBills = useMemo(() => {
+    if (invoiceTypeScope === 'ALL') return bills;
+    return bills.filter(b => {
+      const t = b.invoiceType || (b.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE');
+      return invoiceTypeScope === 'UTILITIES' ? t === 'UTILITIES' : t !== 'UTILITIES';
+    });
+  }, [bills, invoiceTypeScope]);
+
+  const scopedEarlierDebt = useMemo(() => {
+    if (invoiceTypeScope === 'ALL') return earlierDebt;
+    return earlierDebt.filter(b => {
+      const t = b.invoiceType || (b.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE');
+      return invoiceTypeScope === 'UTILITIES' ? t === 'UTILITIES' : t !== 'UTILITIES';
+    });
+  }, [earlierDebt, invoiceTypeScope]);
+
   const filteredBills = useMemo(
     () =>
-      filterBills(bills, earlierDebt, {
+      filterBills(scopedBills, scopedEarlierDebt, {
         status: filters.status,
         roomId: filters.roomId,
         query: search,
       }),
-    [bills, earlierDebt, filters, search]
+    [scopedBills, scopedEarlierDebt, filters, search]
   );
 
   const filteredCandidates = useMemo(
@@ -200,8 +217,14 @@ export default function HostBillingScreen() {
     [candidates]
   );
 
-  // Totals computed from complete filtered bill set (excludes DRAFT)
+  // Totals computed from complete filtered bill set (excludes DRAFT) & authoritative backend monthly stats
   const totals = useMemo(() => billTotals(filteredBills), [filteredBills]);
+  const activeStats = useMemo(() => {
+    if (filters.status !== 'ALL' || filters.roomId != null || search.trim()) return null;
+    if (invoiceTypeScope === 'RENT_AND_SERVICE') return ledger?.rentServiceStats ?? null;
+    if (invoiceTypeScope === 'UTILITIES') return ledger?.utilityStats ?? null;
+    return null;
+  }, [ledger, invoiceTypeScope, filters, search]);
 
   const handleSaveDraft = async (payload: BillingDraftPayload) => {
     if (actionLockRef.current) return;
@@ -334,21 +357,36 @@ export default function HostBillingScreen() {
         </View>
       </View>
 
+      {/* Invoice Type Segmented Switcher (Phòng & dịch vụ | Điện & nước | Tất cả) */}
+      <Segments
+        items={[
+          ['RENT_AND_SERVICE', 'Phòng & dịch vụ'],
+          ['UTILITIES', 'Điện & nước'],
+          ['ALL', 'Tất cả'],
+        ]}
+        value={invoiceTypeScope}
+        onChange={next => setInvoiceTypeScope(next as 'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL')}
+      />
+
       {/* Financial Overview Hero Card */}
       <View style={s.financeCard}>
         <View style={s.rowBetween}>
-          <Text style={s.financeEyebrow}>CÒN PHẢI THU</Text>
+          <Text style={s.financeEyebrow}>CÔNG NỢ PHÁT SINH THÁNG</Text>
           {totals.overdueCount > 0 ? (
             <View style={s.overdueChip}>
               <Feather name="alert-circle" size={11} color="#FEF2F2" />
               <Text style={s.overdueChipText}>{totals.overdueCount} quá hạn</Text>
             </View>
+          ) : activeStats && activeStats.prepaidRoomCount > 0 ? (
+            <Text style={s.financePctText}>{activeStats.prepaidRoomCount} phòng đã đóng trước</Text>
           ) : (
             <Text style={s.financePctText}>{totals.paidPercent}% đã thu</Text>
           )}
         </View>
 
-        <Text style={s.financeHeroAmount}>{formatBillMoney(totals.outstanding)}</Text>
+        <Text style={s.financeHeroAmount}>
+          {formatBillMoney(activeStats ? activeStats.debtInMonthTotal : totals.outstanding)}
+        </Text>
 
         <View style={s.progressTrack}>
           <View style={[s.progressFill, { width: `${totals.paidPercent}%` }]} />
@@ -356,14 +394,16 @@ export default function HostBillingScreen() {
 
         <View style={s.financeGrid}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.financeSubLbl}>Tổng phải thu</Text>
-            <Text style={s.financeSubVal}>{formatBillMoney(totals.total)}</Text>
+            <Text style={s.financeSubLbl}>Phát hành tháng</Text>
+            <Text style={s.financeSubVal}>
+              {formatBillMoney(activeStats ? activeStats.issuedInMonthTotal : totals.total)}
+            </Text>
           </View>
           <View style={s.financeSep} />
           <View style={{ flex: 1, gap: 2, alignItems: 'flex-end' }}>
-            <Text style={s.financeSubLbl}>Đã thu</Text>
+            <Text style={s.financeSubLbl}>Thực thu tháng</Text>
             <Text style={[s.financeSubVal, { color: '#7EE2CE' }]}>
-              {formatBillMoney(totals.paid)}
+              {formatBillMoney(activeStats ? activeStats.collectedInMonthTotal : totals.paid)}
             </Text>
           </View>
         </View>
@@ -372,8 +412,8 @@ export default function HostBillingScreen() {
       {/* 2 Main Tabs (Segmented Control) */}
       <Segments
         items={[
-          ['bills', `Phiếu thu (${bills.length})`],
-          ['candidates', `Cần lập phiếu (${pendingCandidateCount})`],
+          ['bills', `Hóa đơn (${bills.length})`],
+          ['candidates', `Cần lập hóa đơn (${pendingCandidateCount})`],
         ]}
         value={tab}
         onChange={next => setTab(next as 'bills' | 'candidates')}
@@ -387,7 +427,7 @@ export default function HostBillingScreen() {
             style={s.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Tìm mã phiếu, phòng, người thuê..."
+            placeholder="Tìm mã hóa đơn, phòng, người thuê..."
             placeholderTextColor={c.textMuted}
             returnKeyType="search"
           />
@@ -400,7 +440,7 @@ export default function HostBillingScreen() {
 
         <AnimatedPressable
           scaleTo={0.97}
-          accessibilityLabel="Mở bộ lọc phiếu thu"
+          accessibilityLabel="Mở bộ lọc hóa đơn"
           style={[s.filterBtn, activeFilterCount > 0 && s.filterBtnActive]}
           onPress={() => setFilterSheetOpen(true)}
         >
@@ -510,6 +550,9 @@ export default function HostBillingScreen() {
     const utilBill = item.utilityBillId
       ? bills.find(b => b.id === item.utilityBillId) || null
       : null;
+    const cov = !mainBill ? item.coveringBill || null : null;
+    const isPrepaidOnly = !mainBill && item.monthlyBillingStatus === 'PREPAID';
+    const isServiceOnlyPrepaid = !mainBill && Boolean(item.canCreateServiceOnlyBill && item.rentPrepaid);
 
     return (
       <View style={s.billCard}>
@@ -518,28 +561,64 @@ export default function HostBillingScreen() {
             Phòng {item.roomNumber}
             {item.floor ? ` · ${item.floor}` : ''}
           </Text>
-          <View style={[s.badge, { backgroundColor: c.softMint }]}>
-            <Text style={[s.badgeText, { color: c.primary }]}>
-              {describeCycle(item.schedule?.cycleMonths)}
-            </Text>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            {isPrepaidOnly ? (
+              <View style={[s.badge, { backgroundColor: '#DCFCE7' }]}>
+                <Text style={[s.badgeText, { color: '#166534' }]}>Đã đóng trước</Text>
+              </View>
+            ) : null}
+            <View style={[s.badge, { backgroundColor: c.softMint }]}>
+              <Text style={[s.badgeText, { color: c.primary }]}>
+                {describeCycle(item.schedule?.cycleMonths)}
+              </Text>
+            </View>
           </View>
         </View>
 
         <Text style={s.metaText}>
-          Người thuê: <Text style={{ fontWeight: '600', color: c.forestInk }}>{item.tenantName || '—'}</Text> ·
-          Bắt đầu {formatIsoDateShort(item.startDate)}
+          Người thuê: <Text style={{ fontWeight: '600', color: c.forestInk }}>{item.tenantName || '—'}</Text>
+          {item.billingPeriodStart && item.billingPeriodEnd
+            ? ` · Kỳ ${formatIsoDateShort(item.billingPeriodStart)} – ${formatIsoDateShort(item.billingPeriodEnd)}`
+            : ` · Bắt đầu ${formatIsoDateShort(item.startDate)}`}
         </Text>
 
         {item.issue ? (
           <Text style={{ fontSize: 12.5, color: c.error, fontWeight: '600' }}>{item.issue}</Text>
         ) : (
           <View style={s.candMetrics}>
-            <Text style={s.candMetricLine}>
-              Tiền phòng kỳ này:{' '}
-              <Text style={s.candMetricBold}>
-                {item.rent ? formatBillMoney(item.rent.amount) : 'Không đến kỳ thu'}
+            {cov && !isServiceOnlyPrepaid ? (
+              <>
+                <Text style={s.candMetricLine}>
+                  Hóa đơn gốc {formatBillCode(cov.id)} (Kỳ {formatBillingMonthShort(cov.month)}):{' '}
+                  <Text style={[s.candMetricBold, { color: isPrepaidOnly ? '#15803D' : '#92400E' }]}>
+                    {isPrepaidOnly
+                      ? `Đã đóng đủ ${formatBillMoney(cov.paidAmount)}`
+                      : `Đã đóng ${formatBillMoney(cov.paidAmount)} · Còn nợ ${formatBillMoney(cov.outstanding)}`}
+                  </Text>
+                </Text>
+                <Text style={s.candMetricLine}>
+                  Đã TT đến:{' '}
+                  <Text style={s.candMetricBold}>
+                    {item.paidThroughDate ? formatIsoDateShort(item.paidThroughDate) : 'Chưa hoàn tất'}
+                  </Text>
+                  {' · '}Kỳ tới:{' '}
+                  <Text style={s.candMetricBold}>
+                    {item.nextBillingDate ? formatIsoDateShort(item.nextBillingDate) : 'Hết HĐ'}
+                  </Text>
+                </Text>
+              </>
+            ) : (
+              <Text style={s.candMetricLine}>
+                Tiền phòng kỳ này:{' '}
+                <Text style={s.candMetricBold}>
+                  {item.rent
+                    ? formatBillMoney(item.rent.amount)
+                    : isServiceOnlyPrepaid
+                      ? `Đã đóng trước đến ${formatIsoDateShort(item.paidThroughDate)} (có dịch vụ đến hạn)`
+                      : 'Chưa đến kỳ thu'}
+                </Text>
               </Text>
-            </Text>
+            )}
             <Text style={s.candMetricLine}>
               Điện nước:{' '}
               <Text style={[s.candMetricBold, item.utilities && { color: c.primary }]}>
@@ -554,19 +633,17 @@ export default function HostBillingScreen() {
         {/* Only valid contextual actions */}
         {!item.issue ? (
           <View style={s.candActions}>
-            {!item.scheduleLocked ? (
-              <AnimatedPressable
-                scaleTo={0.97}
-                style={s.candGhostBtn}
-                onPress={() => {
-                  setSheetError(null);
-                  setScheduleCandidate(item);
-                }}
-              >
-                <Feather name="calendar" size={13} color={c.forestInk} />
-                <Text style={s.candGhostText}>Chu kỳ thu</Text>
-              </AnimatedPressable>
-            ) : null}
+            <AnimatedPressable
+              scaleTo={0.97}
+              style={s.candGhostBtn}
+              onPress={() => {
+                setSheetError(null);
+                setScheduleCandidate(item);
+              }}
+            >
+              <Feather name="calendar" size={13} color={c.forestInk} />
+              <Text style={s.candGhostText}>Chu kỳ thu</Text>
+            </AnimatedPressable>
 
             {item.mainBillId && mainBill ? (
               <AnimatedPressable
@@ -588,6 +665,19 @@ export default function HostBillingScreen() {
                   {mainBill.status === 'DRAFT' ? 'Sửa nháp chính' : 'Xem phiếu chính'}
                 </Text>
               </AnimatedPressable>
+            ) : cov && !isServiceOnlyPrepaid ? (
+              <AnimatedPressable
+                scaleTo={0.97}
+                style={s.candGhostBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/host/bill-detail',
+                    params: { id: String(cov.id) },
+                  })
+                }
+              >
+                <Text style={s.candGhostText}>Xem hóa đơn gốc</Text>
+              </AnimatedPressable>
             ) : (
               <AnimatedPressable
                 scaleTo={0.97}
@@ -597,7 +687,9 @@ export default function HostBillingScreen() {
                   setDraftModal({ candidate: item, kind: 'MAIN', bill: null });
                 }}
               >
-                <Text style={s.candPrimaryText}>Lập phiếu chính</Text>
+                <Text style={s.candPrimaryText}>
+                  {isServiceOnlyPrepaid ? 'Lập HĐ dịch vụ' : 'Lập phiếu chính'}
+                </Text>
               </AnimatedPressable>
             )}
 
@@ -649,7 +741,7 @@ export default function HostBillingScreen() {
 
         <View style={s.headerCenter}>
           <Text style={s.headerTitle} numberOfLines={1}>
-            Phiếu thu & Công nợ
+            Hóa đơn &amp; công nợ
           </Text>
           <Text style={s.headerSub} numberOfLines={1}>
             {formatUtilityMonth(month)}
@@ -658,7 +750,7 @@ export default function HostBillingScreen() {
         </View>
 
         <AnimatedPressable
-          accessibilityLabel="Mở menu thao tác phiếu thu"
+          accessibilityLabel="Mở menu thao tác hóa đơn"
           style={s.iconBtn}
           onPress={() => setMenuOpen(true)}
         >
@@ -683,7 +775,7 @@ export default function HostBillingScreen() {
           </View>
         </View>
       ) : loading && !ledger ? (
-        <ContentLoading message="Đang tải phiếu thu & công nợ..." />
+        <ContentLoading message="Đang tải hóa đơn & công nợ..." />
       ) : loadError && !ledger ? (
         <View style={s.centerWrap}>
           <View style={s.emptyCard}>
@@ -711,9 +803,9 @@ export default function HostBillingScreen() {
           ListEmptyComponent={
             <View style={s.emptyCard}>
               <Feather name="file-text" size={26} color={c.primary} />
-              <Text style={s.emptyTitle}>Chưa có phiếu thu phù hợp</Text>
+              <Text style={s.emptyTitle}>Chưa có hóa đơn phù hợp</Text>
               <Text style={s.emptyDesc}>
-                Chuyển sang tab &quot;Cần lập phiếu&quot; để tạo phiếu mới hoặc đặt lại bộ lọc.
+                Chuyển sang tab &quot;Cần lập hóa đơn&quot; để tạo hóa đơn mới hoặc đặt lại bộ lọc.
               </Text>
               {activeFilterCount > 0 || search ? (
                 <PrimaryButton
@@ -837,9 +929,9 @@ export default function HostBillingScreen() {
               >
                 <Feather name="download" size={17} color={c.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.menuItemTitle}>Xuất báo cáo phiếu thu (CSV)</Text>
+                  <Text style={s.menuItemTitle}>Xuất báo cáo hóa đơn (CSV)</Text>
                   <Text style={s.menuItemSub}>
-                    Xuất {filteredBills.length} phiếu trong phạm vi đang xem
+                    Xuất {filteredBills.length} hóa đơn trong phạm vi đang xem
                   </Text>
                 </View>
               </AnimatedPressable>
@@ -859,6 +951,21 @@ export default function HostBillingScreen() {
                     Xem công nợ kỳ trước ({earlierDebt.length})
                   </Text>
                   <Text style={s.menuItemSub}>Các phiếu còn thiếu từ các tháng trước</Text>
+                </View>
+              </AnimatedPressable>
+
+              <AnimatedPressable
+                scaleTo={0.98}
+                style={s.menuItem}
+                onPress={() => {
+                  setMenuOpen(false);
+                  router.push('/host/payment-settings' as Href);
+                }}
+              >
+                <Feather name="credit-card" size={17} color={c.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.menuItemTitle}>Thiết lập thanh toán</Text>
+                  <Text style={s.menuItemSub}>Quản lý tài khoản ngân hàng nhận tiền VietQR</Text>
                 </View>
               </AnimatedPressable>
 

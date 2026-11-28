@@ -299,10 +299,16 @@ public class RoomUtilityService {
         }
         row.setPeriodStart(target.from());
         row.setReadOn(entry.readOn());
+        row.setElectricityReadOn(entry.readOn());
         row.setElectricityStart(entry.electricityStart());
         row.setElectricityEnd(entry.electricityEnd());
+        var electricityUsage = usage(entry.electricityStart(), entry.electricityEnd(), number, "điện");
+        row.setElectricityConsumption(electricityUsage);
         row.setElectricityRate(entry.electricityRate());
-        row.setElectricityAmount(amount(usage(entry.electricityStart(), entry.electricityEnd(), number, "điện"), entry.electricityRate()));
+        row.setElectricityAmount(amount(electricityUsage, entry.electricityRate()));
+        row.setElectricityStatus(RoomUtilityReading.ReadingStatus.FINALIZED);
+        row.setElectricityFinalizedAt(java.time.Instant.now());
+        row.setWaterReadOn(entry.readOn());
         row.setWaterMode(entry.waterMode());
         row.setWaterRate(entry.waterRate());
         boolean meter = entry.waterMode() == WaterMode.METER;
@@ -315,7 +321,10 @@ public class RoomUtilityService {
             case PER_PERSON -> BigDecimal.valueOf(row.getOccupantCount());
             case FIXED -> BigDecimal.ONE;
         };
+        row.setWaterConsumption(meter ? waterQuantity : null);
         row.setWaterAmount(amount(waterQuantity, entry.waterRate()));
+        row.setWaterStatus(RoomUtilityReading.ReadingStatus.FINALIZED);
+        row.setWaterFinalizedAt(java.time.Instant.now());
     }
 
     private int occupants(Target target, LocalDate until) {

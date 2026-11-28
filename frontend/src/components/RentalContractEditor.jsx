@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -16,15 +16,20 @@ import {
 } from 'lucide-react';
 import VndMoneyInput from './VndMoneyInput.jsx';
 import RentalContractScanPanel from './RentalContractScanPanel.jsx';
+import TenantIdentityUpload from './TenantIdentityUpload.jsx';
 import {MotionButton} from './motion/MotionUI.jsx';
 import {
   CONTRACT_LABELS,
   CONTRACT_STEP,
   CONTRACT_STEPS,
   HOUSE_RENTAL_TEMPLATE,
+  LANDLORD_IDENTITY_FIELDS,
+  MAX_ADDITIONAL_OCCUPANTS,
   contractBlanks,
+  contractOccupants,
   contractToday,
   formatContractDate,
+  isMeteredWaterUnit,
   parseSystemTermsSections,
   serializeSystemTermsSections,
 } from '../services/rental-contracts.js';
@@ -43,6 +48,8 @@ export default function RentalContractEditor({
   property={},
   user={},
   catalog,
+  landlordIdentityStatus,
+  electricityHandoverHint=null,
   catalogError,
   onRetryCatalog,
   onWorkingChange,
@@ -57,8 +64,10 @@ export default function RentalContractEditor({
   const [confirmCommon,setConfirmCommon]=useState(false);
   const [scanBusy,setScanBusy]=useState(false);
   const [scanAppliedNote,setScanAppliedNote]=useState('');
+  const nextOccupant=useRef(1);
 
   const draft=drafts[selected];
+  const occupants=contractOccupants(draft);
   const mode=draft.sourceMode;
   const isHouse=draft.template===HOUSE_RENTAL_TEMPLATE;
   const blanks=useMemo(()=>contractBlanks(draft.terms),[draft.terms]);
@@ -117,11 +126,63 @@ export default function RentalContractEditor({
       [selected]:{
         ...previous[selected],
         [key]:value,
+        ...(LANDLORD_IDENTITY_FIELDS.includes(key)
+          ? {editedLandlordFields:{...previous[selected].editedLandlordFields,[key]:true}}
+          : {}),
         ...(key==='reviewed'?{}:{reviewed:false}),
       },
     }));
     clearError?.(selected,key);
     if(key!=='reviewed')clearError?.(selected,'reviewed');
+  };
+
+  const updateOccupants=(change,include)=>{
+    setDrafts(previous=>({
+      ...previous,
+      [selected]:{
+        ...previous[selected],
+        includeOccupants:include??previous[selected].includeOccupants,
+        additionalOccupants:change(previous[selected].additionalOccupants),
+        reviewed:false,
+      },
+    }));
+    clearError?.(selected,'additionalOccupants');
+    clearError?.(selected,'reviewed');
+  };
+
+  const addOccupant=()=>{
+    const key=`new-${nextOccupant.current++}`;
+    updateOccupants(people=>[...people,{key,name:'',identity:''}],true);
+  };
+
+  const chooseOccupants=include=>{
+    if(include&&!draft.additionalOccupants.length)addOccupant();
+    else updateOccupants(people=>people,include);
+    clearError?.(selected,'tenantIdentity');
+  };
+
+  const applyIdentity=({name,identity,address,birthDate,identityDate,identityPlace},occupant=null)=>{
+    const fields={name,identity,address,birthDate,identityDate};
+    if(occupant){
+      updateOccupants(people=>people.map(person=>{
+        if(person.key!==occupant.key)return person;
+        const updates=Object.entries(fields).filter(([,value])=>Boolean(value&&String(value).trim()));
+        return {...person,...Object.fromEntries(updates)};
+      }));
+      return;
+    }
+    const values={tenantName:name,tenantIdentity:identity,tenantAddress:address,tenantBirthDate:birthDate,
+      tenantIdentityDate:identityDate,tenantIdentityPlace:identityPlace};
+    setDrafts(previous=>{
+      const current=previous[selected];
+      const updates=Object.entries(values).filter(([,value])=>Boolean(value&&String(value).trim()));
+      return {...previous,[selected]:{...current,...Object.fromEntries(updates),reviewed:false}};
+    });
+    if(birthDate||identityDate||identityPlace){
+      setTenantExtraOpen(true);
+    }
+    for(const key of Object.keys(values))clearError?.(selected,key);
+    clearError?.(selected,'reviewed');
   };
 
   const isTermsCustomized=()=>{
@@ -243,6 +304,7 @@ export default function RentalContractEditor({
         landlordIdentity:draft.landlordIdentity,
         landlordIdentityDate:draft.landlordIdentityDate,
         landlordIdentityPlace:draft.landlordIdentityPlace,
+        editedLandlordFields:draft.editedLandlordFields,
         paymentMethod:draft.paymentMethod,
         electricityPrice:draft.electricityPrice,
         waterPrice:draft.waterPrice,
@@ -255,9 +317,8 @@ export default function RentalContractEditor({
     setConfirmCommon(false);
   };
 
-  const renderField=(key,{required=false,maxLength=150,type='text',placeholder='',autoComplete='off',fullWidth=false,labelText,multiline=false,...props}={})=>{
-    const id=`contract-${selected}-${key}`;
-    const error=roomErrors[key];
+  const renderField=(key,{required=false,maxLength=150,type='text',placeholder='',autoComplete='off',fullWidth=false,labelText,multiline=false,
+    id=`contract-${selected}-${key}`,error=roomErrors[key],value=draft[key],onChange=value=>update(key,value),...props}={})=>{
     const Control=multiline?'textarea':'input';
     return (
       <div className={`rc-field ${fullWidth?'is-full':''}`} key={key}>
@@ -267,8 +328,8 @@ export default function RentalContractEditor({
         </label>
         <Control
           id={id}
-          value={draft[key]||''}
-          onChange={e=>update(key,e.target.value)}
+          value={value||''}
+          onChange={e=>onChange(e.target.value)}
           type={multiline?undefined:type}
           maxLength={maxLength}
           placeholder={placeholder}
@@ -343,6 +404,7 @@ export default function RentalContractEditor({
                 roomNumber={room.roomNumber}
                 currentTerms={isTermsCustomized()?draft.terms:''}
                 scanAvailable={Boolean(catalog?.scanAvailable)}
+                scanProvider={catalog?.scanProvider}
                 session={currentScanSession}
                 onSessionChange={updateScanSession}
                 onApply={handleApplyScannedTranscript}
@@ -383,7 +445,11 @@ export default function RentalContractEditor({
                 <UserCheck size={17} aria-hidden="true"/>
                 <div>
                   <h3 id={`rc-landlord-heading-${selected}`}>Bên cho thuê (Bên A)</h3>
-                  <p>Điền sẵn từ tài khoản chủ trọ. Bổ sung thông tin định danh nếu cần in lên hợp đồng; không ghi đè hồ sơ tài khoản.</p>
+                  <p role="status">
+                    {landlordIdentityStatus==='loading'?'Đang đọc thông tin CCCD đã nộp…':
+                      landlordIdentityStatus==='available'?'Đã đọc CCCD đã nộp. Kiểm tra thông tin Bên A trước khi lưu hợp đồng.':
+                      'Họ tên và số điện thoại lấy từ tài khoản. Bạn có thể nhập các mục định danh còn trống.'}
+                  </p>
                 </div>
               </div>
               {!landlordNeedsInput&&!isHouse&&(
@@ -452,17 +518,26 @@ export default function RentalContractEditor({
                 <Users size={17} aria-hidden="true"/>
                 <div>
                   <h3 id={`rc-tenant-heading-${selected}`}>Bên thuê (Bên B) — Phòng {room.roomNumber}</h3>
-                  <p>Nhập thông tin người đại diện thuê phòng này.</p>
+                  <p>Điền thông tin người thuê chính và từng người ở cùng.</p>
                 </div>
               </div>
             </div>
             <div className="rc-grid">
+              <TenantIdentityUpload key={selected} roomId={selected} available={catalog?.tenantIdentityScanAvailable===true}
+                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD người thuê chính" onRead={applyIdentity}/>
               {renderField('tenantName',{required:true,labelText:'Ông / Bà (Họ tên Bên B)',placeholder:'Nhập họ và tên người thuê'})}
               {renderField('tenantPhone',{required:true,maxLength:20,type:'tel',labelText:'Số điện thoại',placeholder:'Nhập số điện thoại liên hệ'})}
-              {renderField('tenantIdentity',{maxLength:30,labelText:'Số CMND / CCCD',placeholder:'Số CMND hoặc CCCD (không bắt buộc)'})}
+              {renderField('tenantEmail',{maxLength:255,type:'email',labelText:'Email người thuê',placeholder:'Nhập email để nhận hóa đơn'})}
+              {renderField('tenantIdentity',{required:occupants.length>0,maxLength:30,labelText:'Số CMND / CCCD',inputMode:'numeric'})}
               {renderField('tenantAddress',{maxLength:300,labelText:'Nơi đăng ký HK thường trú',placeholder:'Địa chỉ thường trú hoặc liên hệ'})}
-              {isHouse&&renderField('tenantCurrentAddress',{maxLength:300})}
-              {isHouse&&renderField('occupantCount',{inputMode:'numeric',maxLength:9})}
+              <div className="rc-field">
+                <label htmlFor={`contract-${selected}-occupants`}>Số người ở</label>
+                <select id={`contract-${selected}-occupants`} value={draft.includeOccupants?'multiple':'single'}
+                  onChange={event=>chooseOccupants(event.target.value==='multiple')}>
+                  <option value="single">1 người · Chỉ người thuê chính</option>
+                  <option value="multiple">{occupants.length ? `${occupants.length+1} người · Có người ở cùng` : 'Có người ở cùng'}</option>
+                </select>
+              </div>
             </div>
 
             {!isHouse&&<div className="rc-subtoggle-wrap">
@@ -484,6 +559,39 @@ export default function RentalContractEditor({
               )}
             </div>}
           </section>
+
+          {occupants.map((person,index)=>{
+            const personId=`contract-${selected}-${person.key}`;
+            const field=(key,labelText,options)=>renderField(key,{
+              id:`${personId}-${key}`,labelText,value:person[key]??'',
+              error:roomErrors.additionalOccupants?.[index]?.[key]??null,
+              onChange:value=>updateOccupants(people=>people.map(item=>item.key===person.key?{...item,[key]:value}:item)),
+              ...options,
+            });
+            return (
+              <section key={personId} className="rc-card" aria-labelledby={personId}>
+                <div className="rc-card-head">
+                  <h3 id={personId}>Người ở cùng {index+1}</h3>
+                  {occupants.length>1&&<MotionButton type="button" className="p-button rc-btn-compact"
+                    aria-label={`Bỏ người ở cùng ${index+1}`}
+                    onClick={()=>updateOccupants(people=>people.filter(item=>item.key!==person.key))}>Bỏ</MotionButton>}
+                </div>
+                <div className="rc-grid">
+                  <TenantIdentityUpload roomId={selected} available={catalog?.tenantIdentityScanAvailable===true}
+                    scanProvider={catalog?.tenantIdentityScanProvider} label={`Ảnh CCCD người ở cùng ${index+1}`}
+                    onRead={details=>applyIdentity(details,person)}/>
+                  {field('name','Họ và tên',{required:true})}
+                  {field('identity','Số CMND / CCCD',{required:true,maxLength:12,inputMode:'numeric'})}
+                  {field('phone','Số điện thoại',{type:'tel',maxLength:20})}
+                  {field('address','Nơi đăng ký HK thường trú',{maxLength:300})}
+                  {field('birthDate','Ngày sinh',{type:'date'})}
+                  {field('identityDate','Ngày cấp CMND / CCCD',{type:'date'})}
+                </div>
+              </section>
+            );
+          })}
+          {occupants.length>0&&occupants.length<MAX_ADDITIONAL_OCCUPANTS&&
+            <MotionButton type="button" className="p-button" onClick={addOccupant}>Thêm người ở cùng</MotionButton>}
 
           {blanks.length>0&&<section className="rc-card" aria-labelledby={`rc-blanks-${selected}`}>
             <div className="rc-card-head"><div className="rc-card-title-row"><div>
@@ -528,7 +636,6 @@ export default function RentalContractEditor({
                 <Calendar size={17} aria-hidden="true"/>
                 <div>
                   <h3 id={`rc-lease-heading-${selected}`}>Thời gian thuê</h3>
-                  <p>{rooms.length>1?'Khoảng ngày thuê áp dụng chung cho các phòng đã chọn.':'Xác định ngày bắt đầu, ngày kết thúc và ngày lập hợp đồng.'}</p>
                 </div>
               </div>
             </div>
@@ -551,20 +658,25 @@ export default function RentalContractEditor({
               </div>
 
               <div className="rc-field">
-                <label htmlFor="bulk-leaseEndDate">Ngày kết thúc thuê <span className="rc-req" aria-hidden="true">*</span></label>
+                <label htmlFor="bulk-minimumLeaseMonths">Thời gian thuê tối thiểu (tháng) {!dates.recordedLeaseEndDate&&<span className="rc-req" aria-hidden="true">*</span>}</label>
                 <input
-                  id="bulk-leaseEndDate"
-                  type="date"
-                  required
-                  min={dates.leaseStartDate||'0001-01-01'}
-                  max="9999-12-31"
-                  value={dates.leaseEndDate||''}
-                  onChange={e=>onDateChange('leaseEndDate',e.target.value)}
-                  aria-required="true"
-                  aria-invalid={Boolean(leaseErrors.leaseEndDate)}
-                  aria-describedby={leaseErrors.leaseEndDate?'bulk-leaseEndDate-error':undefined}
+                  id="bulk-minimumLeaseMonths"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  required={!dates.recordedLeaseEndDate}
+                  value={dates.minimumLeaseMonths}
+                  onChange={e=>onDateChange('minimumLeaseMonths',e.target.value)}
+                  aria-invalid={Boolean(leaseErrors.minimumLeaseMonths)}
+                  aria-describedby={leaseErrors.minimumLeaseMonths?'bulk-minimumLeaseMonths-error':'bulk-lease-end-summary'}
                 />
-                {leaseErrors.leaseEndDate&&<small id="bulk-leaseEndDate-error" className="rc-error" role="alert">{leaseErrors.leaseEndDate}</small>}
+                {leaseErrors.minimumLeaseMonths&&<small id="bulk-minimumLeaseMonths-error" className="rc-error" role="alert">{leaseErrors.minimumLeaseMonths}</small>}
+                <small id="bulk-lease-end-summary" role="status">
+                  {dates.leaseEndDate
+                    ?<>Ngày kết thúc thuê {dates.recordedLeaseEndDate?'đã ghi nhận ':''}là <strong>{formatContractDate(dates.leaseEndDate)}</strong>.</>
+                    :'Ngày kết thúc được tính từ ngày bắt đầu và số tháng thuê.'}
+                </small>
               </div>
 
               {isHouse
@@ -654,6 +766,44 @@ export default function RentalContractEditor({
               </div>
 
               <div className="rc-field">
+                <label htmlFor={`contract-${selected}-initialElectricityReading`}>
+                  Chỉ số điện khi bàn giao (kWh) <span className="rc-req" aria-hidden="true">*</span>
+                </label>
+                <div className="rc-unit-input">
+                  <input
+                    id={`contract-${selected}-initialElectricityReading`}
+                    type="text"
+                    inputMode="decimal"
+                    maxLength={13}
+                    placeholder="Nhập chỉ số công tơ điện hiện tại"
+                    value={draft.initialElectricityReading ?? ''}
+                    onChange={e=>update('initialElectricityReading', e.target.value.replace(',', '.'))}
+                    aria-required="true"
+                    aria-invalid={Boolean(roomErrors.initialElectricityReading)}
+                    aria-describedby={roomErrors.initialElectricityReading
+                      ? `contract-${selected}-initialElectricityReading-error`
+                      : `contract-${selected}-initialElectricityReading-hint`}
+                  />
+                  <span className="rc-unit-suffix" aria-hidden="true">kWh</span>
+                </div>
+                <small id={`contract-${selected}-initialElectricityReading-hint`}>
+                  Chỉ số thực tế trên công tơ khi người thuê nhận phòng. Hệ thống sẽ sử dụng làm chỉ số đầu của đợt thuê.
+                </small>
+                {electricityHandoverHint?.suggestedReading!=null && (
+                  <small className="rc-handover-source-note" role="status">
+                    Nguồn gợi ý: <strong>{electricityHandoverHint.sourceLabel}</strong>
+                    {electricityHandoverHint.recordedOn ? ` (${formatContractDate(electricityHandoverHint.recordedOn)})` : ''}
+                    {electricityHandoverHint.previousTenantName ? ` · ${electricityHandoverHint.previousTenantName}` : ''}.
+                  </small>
+                )}
+                {roomErrors.initialElectricityReading&&(
+                  <small id={`contract-${selected}-initialElectricityReading-error`} className="rc-error" role="alert">
+                    {roomErrors.initialElectricityReading}
+                  </small>
+                )}
+              </div>
+
+              <div className="rc-field">
                 <label htmlFor={`contract-${selected}-waterPrice`}>Tiền nước</label>
                 <div className="rc-input-group">
                   <VndMoneyInput
@@ -667,15 +817,62 @@ export default function RentalContractEditor({
                   <select
                     aria-label="Đơn vị tính tiền nước"
                     value={draft.waterUnit||'người'}
-                    onChange={e=>update('waterUnit',e.target.value)}
+                    onChange={e=>{
+                      const nextUnit=e.target.value;
+                      update('waterUnit',nextUnit);
+                      if(!isMeteredWaterUnit(nextUnit)){
+                        clearError?.(selected,'initialWaterReading');
+                      }
+                    }}
                   >
                     <option value="người">đ/người</option>
                     <option value="m³">đ/m³</option>
+                    <option value="phòng">đ/phòng</option>
                   </select>
                 </div>
-                <small>{(draft.waterUnit||'người')==='m³'?'Tính theo chỉ số đồng hồ, thanh toán vào cuối các tháng.':'Thanh toán vào đầu các tháng.'}</small>
+                <small>{isMeteredWaterUnit(draft.waterUnit)?'Tính theo chỉ số đồng hồ nước, thanh toán vào cuối các tháng.':(draft.waterUnit==='phòng'?'Thu cố định theo phòng hằng tháng.':'Thanh toán vào đầu các tháng.')}</small>
                 {roomErrors.waterPrice&&<small className="rc-error" role="alert">{roomErrors.waterPrice}</small>}
               </div>
+
+              {isMeteredWaterUnit(draft.waterUnit)&&(
+                <div className="rc-field">
+                  <label htmlFor={`contract-${selected}-initialWaterReading`}>
+                    Chỉ số nước khi bàn giao (m³) <span className="rc-req" aria-hidden="true">*</span>
+                  </label>
+                  <div className="rc-unit-input">
+                    <input
+                      id={`contract-${selected}-initialWaterReading`}
+                      type="text"
+                      inputMode="decimal"
+                      maxLength={13}
+                      placeholder="Nhập chỉ số đồng hồ nước hiện tại"
+                      value={draft.initialWaterReading ?? ''}
+                      onChange={e=>update('initialWaterReading', e.target.value.replace(',', '.'))}
+                      aria-required="true"
+                      aria-invalid={Boolean(roomErrors.initialWaterReading)}
+                      aria-describedby={roomErrors.initialWaterReading
+                        ? `contract-${selected}-initialWaterReading-error`
+                        : `contract-${selected}-initialWaterReading-hint`}
+                    />
+                    <span className="rc-unit-suffix" aria-hidden="true">m³</span>
+                  </div>
+                  <small id={`contract-${selected}-initialWaterReading-hint`}>
+                    Chỉ số thực tế trên đồng hồ nước khi người thuê nhận phòng. Hệ thống sẽ sử dụng làm chỉ số đầu của đợt thuê.
+                  </small>
+                  {electricityHandoverHint?.suggestedWaterReading!=null && (
+                    <small className="rc-handover-source-note" role="status">
+                      Nguồn gợi ý: <strong>{electricityHandoverHint.waterSourceLabel}</strong>
+                      {electricityHandoverHint.waterRecordedOn ? ` (${formatContractDate(electricityHandoverHint.waterRecordedOn)})` : ''}
+                      {electricityHandoverHint.previousTenantName ? ` · ${electricityHandoverHint.previousTenantName}` : ''}.
+                    </small>
+                  )}
+                  {roomErrors.initialWaterReading&&(
+                    <small id={`contract-${selected}-initialWaterReading-error`} className="rc-error" role="alert">
+                      {roomErrors.initialWaterReading}
+                    </small>
+                  )}
+                </div>
+              )}
 
               <div className="rc-field">
                 <label htmlFor={`contract-${selected}-internetPrice`}>Internet / Wifi (đ/phòng/tháng)</label>

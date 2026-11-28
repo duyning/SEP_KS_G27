@@ -1,17 +1,976 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Text, View } from 'react-native';
-import { useRef, useState } from 'react';
-import { HostPage, ResourceState, Badge, Action, h } from '@/components/host/host-ui';
-import { ConfirmDialog } from '@/components/profile/profile-ui';
-import { AuthInput } from '@/components/auth/auth-input';
-import { InlineError } from '@/components/auth/inline-error';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
+import { authColors as c } from '@/components/auth/tokens';
+import { AnimatedPressable } from '@/components/home/animated-pressable';
+import { ContentLoading } from '@/components/loading';
+import {
+  RejectViewingRequestSheet,
+  SingleConfirmViewingSheet,
+} from '@/components/host/host-viewing-sheets';
+import { triggerHaptic } from '@/constants/motion';
 import { useHost } from '@/context/host-context';
-import { formatHostDate } from '@/services/host';
-type Decision={status:'APPROVED'|'REJECTED';scheduledDate:string;roomType:string;propertyName:string};
-export default function Viewing(){
- const {id}=useLocalSearchParams<{id:string}>(),host=useHost();const request=host.data.viewings?.viewings.find(v=>String(v.bookingId)===id);
- const [decision,setDecision]=useState<Decision|null>(null),[reason,setReason]=useState(''),[error,setError]=useState<string|null>(null);const lock=useRef(false);
- const decide=async()=>{if(!request||!decision||lock.current)return;lock.current=true;try{await host.store.mutate(`/host/viewings/${request.bookingId}/decision`,{status:decision.status,reason:decision.status==='REJECTED'?reason.trim():undefined,expectedScheduledDate:decision.scheduledDate});setReason('');}catch{/* Store shows the error and refreshes conflicts without optimistic status changes. */}finally{lock.current=false;setDecision(null);}};
- const choose=(status:Decision['status'])=>{if(!request)return;if(status==='REJECTED'&&!reason.trim()){setError('Vui lòng nhập lý do từ chối.');return;}setError(null);setDecision({status,scheduledDate:request.scheduledDate,roomType:request.roomType,propertyName:request.propertyName});};
- return <HostPage title="Yêu cầu xem phòng"><ResourceState resource="viewings"/><InlineError message={error||host.mutationError}/>{request?<><Text style={h.title}>{request.roomType}</Text><Text style={h.secondary}>{request.propertyName}</Text><Badge value={request.status}/><View style={h.card}><Text style={h.itemTitle}>{request.renterName}</Text><Text style={h.secondary}>{request.renterPhone}</Text><Text style={h.secondary}>{formatHostDate(request.scheduledDate)} · Giờ Việt Nam</Text>{Boolean(request.note)&&<Text style={h.secondary}>{request.note}</Text>}{Boolean(request.decisionReason)&&<Text style={h.secondary}>{request.decisionReason}</Text>}</View>{request.status==='PENDING'&&<><Text style={h.heading}>Phản hồi yêu cầu</Text><Action label="Xác nhận lịch" icon="check" disabled={host.busy||host.loading} onPress={()=>choose('APPROVED')}/><AuthInput label="Lý do từ chối" accessibilityLabel="Lý do từ chối" hint="Bắt buộc khi từ chối, tối đa 500 ký tự." value={reason} onChangeText={value=>{setReason(value);setError(null);}} multiline maxLength={500} editable={!host.busy} error={error||undefined}/><Action label="Từ chối" icon="x" disabled={host.busy||host.loading} onPress={()=>choose('REJECTED')}/></>}</>:host.data.viewings&&<Text style={h.secondary}>Không tìm thấy yêu cầu trong tài khoản này.</Text>}{decision&&<ConfirmDialog title={decision.status==='APPROVED'?'Xác nhận lịch xem?':'Từ chối yêu cầu?'} description={`${decision.roomType} · ${decision.propertyName}\n${formatHostDate(decision.scheduledDate)} (GMT+7)`} confirmLabel="Xác nhận phản hồi" busy={host.busy} onCancel={()=>setDecision(null)} onConfirm={()=>{void decide();}}/>}</HostPage>;
+import type { HostViewing } from '@/services/host';
+import {
+  buildHostViewingTimeline,
+  buildPropertyColorMap,
+  extractDateKey,
+  extractTimeHHmm,
+  formatDayHeadingVi,
+  getHostViewingStatusMeta,
+  getTodayVietnamKey,
+  hostViewingApi,
+  isViewingEligibleForDecision,
+} from '@/services/host-viewings';
+
+function getInitials(name?: string | null): string {
+  const clean = (name || '').trim();
+  if (!clean) return 'K';
+  const parts = clean.split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
 }
+
+export default function HostViewingDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const host = useHost();
+
+  const [availability, setAvailability] = useState<number | null>(null);
+  const [availLoading, setAvailLoading] = useState(false);
+  const [availError, setAvailError] = useState<string | null>(null);
+  const [availRetryKey, setAvailRetryKey] = useState(0);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const request = useMemo(
+    () => host.data.viewings?.viewings.find(v => String(v.bookingId) === String(id)),
+    [host.data.viewings?.viewings, id]
+  );
+
+  const bookingId = request?.bookingId ?? null;
+
+  // Fetch live room vacancy availability for this booking
+  useEffect(() => {
+    if (!bookingId || !host.allowed) return;
+    const controller = new AbortController();
+    let active = true;
+
+    hostViewingApi
+      .availability(bookingId, controller.signal)
+      .then(count => {
+        if (!active) return;
+        setAvailability(count);
+        setAvailLoading(false);
+        setAvailError(null);
+      })
+      .catch(err => {
+        if (!active || controller.signal.aborted) return;
+        setAvailLoading(false);
+        setAvailError(err instanceof Error ? err.message : 'Không kiểm tra được số phòng trống.');
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [bookingId, host.allowed, availRetryKey]);
+
+  const managedProperties = useMemo(() => {
+    const fromViewings = host.data.viewings?.properties;
+    if (Array.isArray(fromViewings) && fromViewings.length > 0) return fromViewings;
+    return host.data.dashboard?.properties || [];
+  }, [host.data.viewings?.properties, host.data.dashboard?.properties]);
+
+  const propertyColor = useMemo(() => {
+    if (!request) return c.primary;
+    return buildPropertyColorMap(managedProperties).get(request.propertyId) || c.primary;
+  }, [managedProperties, request]);
+
+  const propertyRecord = useMemo(
+    () =>
+      request
+        ? host.data.properties?.records.find(p => p.propertyId === request.propertyId)
+        : undefined,
+    [host.data.properties?.records, request]
+  );
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/host/viewings');
+  };
+
+  const handleRefresh = useCallback(() => {
+    void host.store.refreshViewingsOnly(false);
+    if (bookingId) {
+      setAvailLoading(true);
+      setAvailError(null);
+      setAvailRetryKey(v => v + 1);
+    }
+  }, [host.store, bookingId]);
+
+  const handleCallGuest = () => {
+    const clean = (request?.renterPhone || '').replace(/[\s.()-]/g, '');
+    if (!clean) return;
+    triggerHaptic('selection');
+    void Linking.openURL(`tel:${clean}`);
+  };
+
+  const handleUpdated = (updated: HostViewing, message: string) => {
+    host.store.patchViewings([updated]);
+    void host.store.refreshViewingsOnly(true);
+    setBanner(message);
+  };
+
+  const statusMeta = request ? getHostViewingStatusMeta(request.status) : null;
+  const eligible = request ? isViewingEligibleForDecision(request, nowMs) : false;
+  const timeline = useMemo(
+    () => (request ? buildHostViewingTimeline(request, nowMs) : []),
+    [request, nowMs]
+  );
+
+  const showPendingFooter =
+    Boolean(request && request.status === 'PENDING' && host.allowed);
+  const showApprovedCallFooter =
+    Boolean(request && request.status === 'APPROVED' && request.renterPhone?.trim());
+  const hasStickyFooter = showPendingFooter || showApprovedCallFooter;
+
+  const isAvailLoading =
+    availLoading || (Boolean(bookingId && host.allowed) && availability === null && !availError);
+  const canApprove = eligible && (availability === null || availability > 0);
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {/* Compact Detail Header */}
+      <View style={styles.header}>
+        <AnimatedPressable
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại danh sách yêu cầu"
+          style={styles.backBtn}
+        >
+          <Feather name="arrow-left" size={20} color={c.forestInk} />
+        </AnimatedPressable>
+
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            Chi tiết yêu cầu
+          </Text>
+          {request && <Text style={styles.headerCode}>#{request.bookingId}</Text>}
+        </View>
+
+        <AnimatedPressable
+          onPress={handleRefresh}
+          accessibilityRole="button"
+          accessibilityLabel="Tải lại chi tiết"
+          style={styles.backBtn}
+        >
+          <Feather name="refresh-cw" size={17} color={c.forestInk} />
+        </AnimatedPressable>
+      </View>
+
+      {!host.allowed ? (
+        <View style={styles.stateWrap}>
+          <Text style={styles.emptyTitle}>Khu vực dành cho chủ trọ</Text>
+          <Text style={styles.emptySub}>
+            Tài khoản hiện tại không có quyền xem hoặc xử lý yêu cầu xem phòng.
+          </Text>
+        </View>
+      ) : !host.data.viewings && !host.errors.viewings ? (
+        <View style={styles.stateWrap}>
+          <ContentLoading variant="detail" message="Đang tải chi tiết yêu cầu..." />
+        </View>
+      ) : !request ? (
+        <View style={styles.stateWrap}>
+          <View style={styles.emptyIconCircle}>
+            <Feather name="calendar" size={24} color={c.textSecondary} />
+          </View>
+          <Text style={styles.emptyTitle}>Không tìm thấy yêu cầu xem phòng</Text>
+          <Text style={styles.emptySub}>
+            {host.errors.viewings ||
+              'Yêu cầu này không tồn tại hoặc không thuộc nhà trọ bạn quản lý.'}
+          </Text>
+          <AnimatedPressable onPress={handleBack} style={styles.primaryBtn}>
+            <Text style={styles.primaryBtnText}>Quay lại danh sách</Text>
+          </AnimatedPressable>
+        </View>
+      ) : (
+        <>
+          <ScrollView
+            contentContainerStyle={[
+              styles.content,
+              {
+                paddingBottom: hasStickyFooter
+                  ? 110 + Math.max(insets.bottom, 12)
+                  : 28 + Math.max(insets.bottom, 12),
+              },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={host.loading}
+                onRefresh={handleRefresh}
+                tintColor={c.primary}
+              />
+            }
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Transient Feedback Banner */}
+            {Boolean(banner) && (
+              <Animated.View
+                entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+                style={styles.successBanner}
+              >
+                <Feather name="check-circle" size={16} color={c.primary} />
+                <Text style={styles.successBannerText}>{banner}</Text>
+              </Animated.View>
+            )}
+
+            {/* Status Hero Card */}
+            {statusMeta && (
+              <View
+                style={[
+                  styles.statusBanner,
+                  { backgroundColor: statusMeta.bg, borderColor: statusMeta.border },
+                ]}
+              >
+                <View style={styles.statusHeaderRow}>
+                  <Feather name={statusMeta.icon} size={18} color={statusMeta.text} />
+                  <Text style={[styles.statusHeadline, { color: statusMeta.text }]}>
+                    {statusMeta.headline}
+                  </Text>
+                </View>
+                <Text style={styles.statusSubtitle}>{statusMeta.subtitle}</Text>
+              </View>
+            )}
+
+            {/* Highlighted Calendar Summary Card */}
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>Thông tin lịch hẹn</Text>
+
+              <View style={styles.calendarHero}>
+                <View style={[styles.timeBadge, { backgroundColor: `${propertyColor}18` }]}>
+                  <Text style={[styles.timeHeroText, { color: propertyColor }]}>
+                    {extractTimeHHmm(request.scheduledDate)}
+                  </Text>
+                  <Text style={[styles.tzTag, { color: propertyColor }]}>GMT+7</Text>
+                </View>
+                <View style={styles.calendarHeroMain}>
+                  <Text style={styles.dateHeroText}>
+                    {formatDayHeadingVi(
+                      extractDateKey(request.scheduledDate),
+                      getTodayVietnamKey(nowMs)
+                    )}
+                  </Text>
+                  <Text style={styles.roomTypeHero}>{request.roomType}</Text>
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.detailRow}>
+                <View style={[styles.propertyDot, { backgroundColor: propertyColor }]} />
+                <Text style={styles.detailLabel}>Nhà trọ</Text>
+                <Text style={styles.detailValue}>{request.propertyName}</Text>
+              </View>
+
+              {Boolean(propertyRecord?.address) && (
+                <View style={styles.detailRow}>
+                  <Feather name="map-pin" size={14} color={c.textSecondary} />
+                  <Text style={styles.detailLabel}>Địa chỉ</Text>
+                  <Text style={styles.detailValue}>{propertyRecord?.address}</Text>
+                </View>
+              )}
+
+              {Boolean(propertyRecord?.managerName) && (
+                <View style={styles.detailRow}>
+                  <Feather name="user-check" size={14} color={c.textSecondary} />
+                  <Text style={styles.detailLabel}>Người quản lý</Text>
+                  <Text style={styles.detailValue}>{propertyRecord?.managerName}</Text>
+                </View>
+              )}
+
+              {/* Live Room Vacancy Box */}
+              <View
+                style={[
+                  styles.vacancyBox,
+                  availability === 0 && styles.vacancyBoxEmpty,
+                ]}
+              >
+                {isAvailLoading ? (
+                  <ActivityIndicator size="small" color={c.primary} />
+                ) : (
+                  <Feather
+                    name={availability === 0 ? 'alert-triangle' : 'home'}
+                    size={15}
+                    color={availability === 0 ? c.error : c.primary}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.vacancyText,
+                    availability === 0 && styles.vacancyTextEmpty,
+                  ]}
+                >
+                  {isAvailLoading
+                    ? 'Đang kiểm tra số phòng trống thuộc loại này…'
+                    : availError
+                      ? availError
+                      : availability != null && availability > 0
+                        ? `Hiện còn ${availability} phòng trống thuộc loại phòng này.`
+                        : availability === 0
+                          ? 'Loại phòng này hiện đã hết phòng trống công khai.'
+                          : 'Chưa có thông tin phòng trống.'}
+                </Text>
+                {Boolean(availError) && (
+                  <AnimatedPressable
+                    onPress={() => {
+                      setAvailLoading(true);
+                      setAvailError(null);
+                      setAvailRetryKey(v => v + 1);
+                    }}
+                  >
+                    <Text style={styles.retryLink}>Kiểm tra lại</Text>
+                  </AnimatedPressable>
+                )}
+              </View>
+            </View>
+
+            {/* Guest Information Card */}
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>Thông tin khách xem phòng</Text>
+
+              <View style={styles.guestRow}>
+                <View style={[styles.avatar, { backgroundColor: `${propertyColor}1A` }]}>
+                  <Text style={[styles.avatarText, { color: propertyColor }]}>
+                    {getInitials(request.renterName)}
+                  </Text>
+                </View>
+                <View style={styles.guestMain}>
+                  <Text style={styles.guestName}>
+                    {request.renterName || 'Khách thuê'}
+                  </Text>
+                  <Text style={styles.guestPhone}>
+                    {request.renterPhone || 'Chưa cung cấp số điện thoại'}
+                  </Text>
+                </View>
+                {Boolean(request.renterPhone?.trim()) && (
+                  <AnimatedPressable
+                    onPress={handleCallGuest}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Gọi ${request.renterName || 'khách thuê'}`}
+                    style={styles.callChip}
+                  >
+                    <Feather name="phone" size={14} color={c.primary} />
+                    <Text style={styles.callChipText}>Gọi</Text>
+                  </AnimatedPressable>
+                )}
+              </View>
+
+              {Boolean(request.note?.trim()) && (
+                <View style={styles.noteBox}>
+                  <Text style={styles.noteLabel}>Ghi chú của khách</Text>
+                  <Text style={styles.noteValue}>{request.note?.trim()}</Text>
+                </View>
+              )}
+
+              {Boolean(request.decisionReason?.trim()) && (
+                <View
+                  style={[
+                    styles.reasonBox,
+                    request.status === 'REJECTED' && styles.reasonBoxDanger,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.noteLabel,
+                      request.status === 'REJECTED' && { color: c.error },
+                    ]}
+                  >
+                    {request.status === 'REJECTED' ? 'Lý do từ chối' : 'Lý do hủy'}
+                  </Text>
+                  <Text style={styles.noteValue}>{request.decisionReason?.trim()}</Text>
+                </View>
+              )}
+            </View>
+
+            {/* Vertical Progress Timeline */}
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>Tiến trình yêu cầu</Text>
+              <View style={styles.timelineList}>
+                {timeline.map((step, index) => {
+                  const isLast = index === timeline.length - 1;
+                  const dotColor =
+                    step.state === 'done'
+                      ? c.primary
+                      : step.state === 'active'
+                        ? '#D97706'
+                        : step.state === 'danger'
+                          ? c.error
+                          : '#C6D1CC';
+
+                  return (
+                    <View key={step.key} style={styles.timelineItem}>
+                      <View style={styles.timelineAxis}>
+                        <View
+                          style={[
+                            styles.timelineDot,
+                            { backgroundColor: dotColor },
+                          ]}
+                        />
+                        {!isLast && <View style={styles.timelineLine} />}
+                      </View>
+                      <View style={styles.timelineContent}>
+                        <Text style={styles.timelineTitle}>{step.title}</Text>
+                        <Text style={styles.timelineSub}>{step.subtitle}</Text>
+                        {Boolean(step.timestamp) && (
+                          <Text style={styles.timelineTime}>{step.timestamp}</Text>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </ScrollView>
+
+          {/* Sticky Footer */}
+          {showPendingFooter && (
+            <View
+              style={[
+                styles.stickyFooter,
+                { paddingBottom: Math.max(insets.bottom, 14) },
+              ]}
+            >
+              {!eligible ? (
+                <View style={styles.expiredFooterNotice}>
+                  <Feather name="clock" size={16} color="#9A6700" />
+                  <Text style={styles.expiredFooterText}>
+                    Yêu cầu đã qua hạn phản hồi trước giờ hẹn 15 phút và sẽ được hệ thống tự hủy.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.footerButtons}>
+                  <AnimatedPressable
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setRejectOpen(true);
+                    }}
+                    style={styles.rejectFooterBtn}
+                  >
+                    <Feather name="x" size={16} color={c.error} />
+                    <Text style={styles.rejectFooterText}>Từ chối</Text>
+                  </AnimatedPressable>
+                  <AnimatedPressable
+                    disabled={!canApprove}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setConfirmOpen(true);
+                    }}
+                    style={[
+                      styles.approveFooterBtn,
+                      !canApprove && styles.btnDisabled,
+                    ]}
+                  >
+                    <Feather name="check" size={16} color="#FFFFFF" />
+                    <Text style={styles.approveFooterText}>Xác nhận lịch</Text>
+                  </AnimatedPressable>
+                </View>
+              )}
+            </View>
+          )}
+
+          {showApprovedCallFooter && (
+            <View
+              style={[
+                styles.stickyFooter,
+                { paddingBottom: Math.max(insets.bottom, 14) },
+              ]}
+            >
+              <AnimatedPressable
+                onPress={handleCallGuest}
+                style={styles.approveFooterBtn}
+              >
+                <Feather name="phone" size={16} color="#FFFFFF" />
+                <Text style={styles.approveFooterText}>Gọi khách thuê</Text>
+              </AnimatedPressable>
+            </View>
+          )}
+
+          {/* Action Sheets */}
+          <SingleConfirmViewingSheet
+            item={confirmOpen ? request : null}
+            propertyColor={propertyColor}
+            onClose={() => setConfirmOpen(false)}
+            onConfirmed={updated =>
+              handleUpdated(
+                updated,
+                'Đã xác nhận lịch xem phòng và gửi thông báo tới khách thuê.'
+              )
+            }
+            onReloadRequested={() => {
+              void host.store.refreshViewingsOnly(true);
+            }}
+          />
+
+          <RejectViewingRequestSheet
+            item={rejectOpen ? request : null}
+            onClose={() => setRejectOpen(false)}
+            onRejected={updated =>
+              handleUpdated(
+                updated,
+                'Đã từ chối yêu cầu xem phòng và gửi lý do tới khách thuê.'
+              )
+            }
+            onReloadRequested={() => {
+              void host.store.refreshViewingsOnly(true);
+            }}
+          />
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F7F8F3',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenter: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: c.forestInk,
+  },
+  headerCode: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: c.primary,
+    backgroundColor: c.softMint,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    gap: 14,
+  },
+  stateWrap: {
+    flex: 1,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  emptyIconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: c.softMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: c.forestInk,
+    textAlign: 'center',
+  },
+  emptySub: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: c.textSecondary,
+    textAlign: 'center',
+  },
+  primaryBtn: {
+    marginTop: 6,
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    backgroundColor: c.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#E4F2E9',
+    borderWidth: 1,
+    borderColor: '#B4DFCE',
+  },
+  successBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: c.primaryDark,
+  },
+  statusBanner: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 5,
+  },
+  statusHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusHeadline: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  statusSubtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: c.forestInk,
+  },
+  card: {
+    backgroundColor: c.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 14,
+    gap: 12,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: c.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  calendarHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  timeBadge: {
+    minWidth: 74,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeHeroText: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  tzTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  calendarHeroMain: {
+    flex: 1,
+    gap: 3,
+  },
+  dateHeroText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: c.forestInk,
+  },
+  roomTypeHero: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: c.textSecondary,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#EFF3F0',
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  propertyDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 4,
+    marginHorizontal: 2,
+  },
+  detailLabel: {
+    fontSize: 13,
+    color: c.textSecondary,
+    minWidth: 88,
+  },
+  detailValue: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: c.forestInk,
+    textAlign: 'right',
+  },
+  vacancyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#EDF7F2',
+    borderWidth: 1,
+    borderColor: '#C5E3D5',
+  },
+  vacancyBoxEmpty: {
+    backgroundColor: c.errorLight,
+    borderColor: c.errorBorder,
+  },
+  vacancyText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: c.primaryDark,
+  },
+  vacancyTextEmpty: {
+    color: c.error,
+  },
+  retryLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: c.primary,
+  },
+  guestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  guestMain: {
+    flex: 1,
+    gap: 2,
+  },
+  guestName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: c.forestInk,
+  },
+  guestPhone: {
+    fontSize: 13,
+    color: c.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  callChip: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: c.primary,
+    backgroundColor: '#F0F9F5',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  callChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: c.primary,
+  },
+  noteBox: {
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: c.background,
+    borderWidth: 1,
+    borderColor: c.border,
+    gap: 3,
+  },
+  reasonBox: {
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: '#F2F4F3',
+    borderWidth: 1,
+    borderColor: '#DCE3DF',
+    gap: 3,
+  },
+  reasonBoxDanger: {
+    backgroundColor: c.errorLight,
+    borderColor: c.errorBorder,
+  },
+  noteLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: c.textSecondary,
+  },
+  noteValue: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: c.forestInk,
+  },
+  timelineList: {
+    gap: 0,
+  },
+  timelineItem: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  timelineAxis: {
+    width: 16,
+    alignItems: 'center',
+  },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 4,
+  },
+  timelineLine: {
+    flex: 1,
+    width: 2,
+    minHeight: 26,
+    backgroundColor: '#E2E8E4',
+    marginVertical: 3,
+  },
+  timelineContent: {
+    flex: 1,
+    paddingBottom: 14,
+    gap: 2,
+  },
+  timelineTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: c.forestInk,
+  },
+  timelineSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: c.textSecondary,
+  },
+  timelineTime: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: c.textMuted,
+    marginTop: 2,
+  },
+  stickyFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: c.surface,
+    borderTopWidth: 1,
+    borderColor: c.border,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  footerButtons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  rejectFooterBtn: {
+    flex: 0.85,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.errorBorder,
+    backgroundColor: c.errorLight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  rejectFooterText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: c.error,
+  },
+  approveFooterBtn: {
+    flex: 1.35,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: c.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  approveFooterText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  btnDisabled: {
+    opacity: 0.45,
+  },
+  expiredFooterNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#FEF6E4',
+    borderWidth: 1,
+    borderColor: '#F7DFAB',
+  },
+  expiredFooterText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: '#9A6700',
+  },
+});

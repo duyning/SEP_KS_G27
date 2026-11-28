@@ -16,19 +16,24 @@ import java.util.Base64;
 @Component
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.phone-otp.provider",havingValue="twilio")
 public class TwilioPhoneOtpProvider implements PhoneOtpProvider {
-    private final String account, token, service;
+    private final String account, token, service, messagingService;
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     public TwilioPhoneOtpProvider(@Value("${app.phone-otp.twilio.account-sid:}") String account,
             @Value("${app.phone-otp.twilio.auth-token:}") String token,
-            @Value("${app.phone-otp.twilio.service-sid:}") String service, ObjectMapper json) {
-        this.account=account; this.token=token; this.service=service; this.json=json;
+            @Value("${app.phone-otp.twilio.service-sid:}") String service,
+            @Value("${app.phone-otp.twilio.messaging-service-sid:}") String messagingService, ObjectMapper json) {
+        this.account=account; this.token=token; this.service=service; this.messagingService=messagingService; this.json=json;
     }
     private tools.jackson.databind.JsonNode post(String resource, String body, boolean checking) {
         if (!account.matches("AC[0-9a-fA-F]{32}") || token.isBlank() || !service.matches("VA[0-9a-fA-F]{32}"))
             throw new AppException("Dịch vụ SMS chưa được cấu hình. Vui lòng liên hệ quản trị viên để xác minh số điện thoại.", HttpStatus.SERVICE_UNAVAILABLE);
+        return post(URI.create("https://verify.twilio.com/v2/Services/"+service+"/"+resource),body,checking);
+    }
+
+    private tools.jackson.databind.JsonNode post(URI endpoint, String body, boolean checking) {
         try {
-            var request=HttpRequest.newBuilder(URI.create("https://verify.twilio.com/v2/Services/"+service+"/"+resource))
+            var request=HttpRequest.newBuilder(endpoint)
                 .timeout(Duration.ofSeconds(12)).header("Authorization", "Basic "+Base64.getEncoder().encodeToString((account+":"+token).getBytes(StandardCharsets.UTF_8)))
                 .header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build();
             var response=http.send(request,HttpResponse.BodyHandlers.ofString());
@@ -51,5 +56,20 @@ public class TwilioPhoneOtpProvider implements PhoneOtpProvider {
     @Override public boolean check(String sid, String code) {
         var result=post("VerificationCheck","VerificationSid="+URLEncoder.encode(sid,StandardCharsets.UTF_8)+"&Code="+URLEncoder.encode(code,StandardCharsets.UTF_8),true);
         return "approved".equals(result.path("status").asString()) && sid.equals(result.path("sid").asString());
+    }
+
+    @Override public String sendMessage(String phone, String content) {
+        if (!account.matches("AC[0-9a-fA-F]{32}") || token.isBlank() || !messagingService.matches("MG[0-9a-fA-F]{32}")) {
+            throw new AppException("Dịch vụ gửi SMS hợp đồng chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        var uri=URI.create("https://api.twilio.com/2010-04-01/Accounts/"+account+"/Messages.json");
+        var result=post(uri,"To="+URLEncoder.encode(phone,StandardCharsets.UTF_8)
+                +"&MessagingServiceSid="+messagingService+"&Body="+URLEncoder.encode(content,StandardCharsets.UTF_8),false);
+        String sid=result.path("sid").asString("");
+        if (!sid.matches("SM[0-9a-fA-F]{32}") || !java.util.Set.of("accepted","queued","sending","sent","delivered")
+                .contains(result.path("status").asString(""))) {
+            throw new AppException("Dịch vụ SMS chưa xác nhận gửi tin.", HttpStatus.BAD_GATEWAY);
+        }
+        return sid;
     }
 }

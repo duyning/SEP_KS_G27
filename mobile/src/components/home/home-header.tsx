@@ -1,10 +1,14 @@
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useAuth } from '@/context/auth-context';
 import { authColors, authRadius, authSpacing } from '@/components/auth/tokens';
+import { FavoriteHeaderButton } from '@/components/favorites/favorite-header-button';
 import { AnimatedPressable } from './animated-pressable';
+
+const NESTHUB_LOGO = require('@/assets/images/nesthub-icon.png');
 
 interface HomeHeaderProps {
   onLocationPress?: () => void;
@@ -52,38 +56,45 @@ export function HomeHeader({
 
   return (
     <Animated.View entering={FadeInDown.duration(260)} style={styles.container}>
-      {/* Left side: Location discovery info */}
+      {/* Left side: NestHub brand logo + active area */}
       <AnimatedPressable
         onPress={onLocationPress}
         style={styles.locationGroup}
-        accessibilityLabel="Khu vực tìm kiếm: Hòa Lạc, Hà Nội"
+        accessibilityLabel="NestHub — Khu vực tìm kiếm: Hòa Lạc, Hà Nội"
       >
-        <Text style={styles.locationSubtitle}>Khu vực tìm kiếm</Text>
-        <View style={styles.locationTitleRow}>
-          <Feather name="map-pin" size={13} color={authColors.primary} />
-          <Text style={styles.locationTitle} numberOfLines={1}>Hòa Lạc, Hà Nội</Text>
+        <Image
+          source={NESTHUB_LOGO}
+          style={styles.logoImg}
+          contentFit="contain"
+          accessibilityLabel="Logo NestHub"
+        />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.brandName} numberOfLines={1}>NestHub</Text>
+          <View style={styles.locationTitleRow}>
+            <Feather name="map-pin" size={12} color={authColors.primary} />
+            <Text style={styles.locationTitle} numberOfLines={1}>Hòa Lạc, Hà Nội</Text>
+          </View>
         </View>
       </AnimatedPressable>
 
-      {/* Right side: Login button (Guest) or Notification (Logged in) */}
+      {/* Right side: Favorite Header Button + Notification (Logged in) or Login (Guest) */}
       <View style={styles.rightGroup}>
+        <FavoriteHeaderButton />
         {user ? (
-          <>
-            <AnimatedPressable
-              onPress={handleNotificationPress}
-              style={styles.iconButton}
-              accessibilityLabel="Thông báo"
-            >
-              <Feather name="bell" size={19} color={authColors.forestInk} />
-              {unreadNotifications > 0 && (
-                <View style={styles.notificationBadge}>
-                  <Text style={styles.badgeText}>
-                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                  </Text>
-                </View>
-              )}
-            </AnimatedPressable>
-          </>
+          <AnimatedPressable
+            onPress={handleNotificationPress}
+            style={styles.iconButton}
+            accessibilityLabel="Thông báo"
+          >
+            <Feather name="bell" size={20} color={authColors.forestInk} />
+            {unreadNotifications > 0 && (
+              <View style={styles.notificationBadge}>
+                <Text style={styles.badgeText}>
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </Text>
+              </View>
+            )}
+          </AnimatedPressable>
         ) : (
           <AnimatedPressable
             onPress={handleNavigateLogin}
@@ -111,13 +122,20 @@ const styles = StyleSheet.create({
   locationGroup: {
     flex: 1,
     minWidth: 0,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  locationSubtitle: {
-    fontSize: 11,
-    lineHeight: 15,
-    color: authColors.textSecondary,
-    fontWeight: '500',
+  logoImg: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+  },
+  brandName: {
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: '800',
+    color: authColors.forestInk,
   },
   locationTitleRow: {
     flexDirection: 'row',

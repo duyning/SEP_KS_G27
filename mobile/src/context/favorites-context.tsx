@@ -9,7 +9,13 @@ export function FavoritesProvider({ children }: PropsWithChildren) {
   const enabled = Boolean(user && ['USER', 'ROOM_HOST'].includes(user.role));
   const onUnauthorized = useCallback(() => { void retry(); }, [retry]);
   const store = useMemo(() => new FavoritesStore(enabled, undefined, undefined, onUnauthorized, accountKey), [enabled, onUnauthorized, accountKey]);
-  useEffect(() => { store.start(); return store.stop; }, [store]);
+  useEffect(() => {
+    store.start();
+    if (enabled) {
+      void store.refresh();
+    }
+    return store.stop;
+  }, [enabled, store]);
   // Change only the context store, never remount the navigator on auth changes.
   return <FavoritesContext.Provider value={store}>{children}</FavoritesContext.Provider>;
 }

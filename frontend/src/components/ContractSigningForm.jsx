@@ -1,8 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, CircleDashed, LoaderCircle, PenLine } from 'lucide-react';
-
-const MAX_STROKES = 24;
-const MAX_POINTS = 180;
 
 const signingDate = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
@@ -41,103 +38,98 @@ export function ContractSigningStatus({ record }) {
   );
 }
 
-export default function ContractSigningForm({ name, documentHash, onSign, onCancel }) {
+export default function ContractSigningForm({ name, phoneLabel, documentHash, onRequestOtp, onSign, onCancel }) {
   const id = useId();
-  const drawing = useRef(null);
-  const [method, setMethod] = useState('TYPED');
-  const [strokes, setStrokes] = useState([]);
-  const [ink, setInk] = useState([]);
+  const codeInput = useRef(null);
+  const request = useRef(null);
+  const [code, setCode] = useState('');
   const [confirmed, setConfirmed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [challenge, setChallenge] = useState(null);
+  const [now, setNow] = useState(Date.now);
+  const [pending, setPending] = useState('');
   const [error, setError] = useState('');
-  const canSign = confirmed && (method === 'TYPED' || strokes.length > 0) && !saving && Boolean(documentHash);
+  const expired = Boolean(challenge && now >= Date.parse(challenge.expiresAt));
+  const resendSeconds = challenge ? Math.max(0, Math.ceil((Date.parse(challenge.resendAt) - now) / 1000)) : 0;
+  const canSign = Boolean(documentHash && challenge && !expired && confirmed && /^[0-9]{6}$/.test(code) && !pending);
 
-  function toPoint(event) {
-    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    const clamp = (pixel, available, scale) => Math.round(Math.max(0, Math.min(1, pixel / available)) * scale);
-    return { x: clamp(event.clientX - left, width, 600), y: clamp(event.clientY - top, height, 200) };
-  }
+  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (!challenge) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [challenge]);
 
-  function startStroke(event) {
-    if (event.button !== 0 || drawing.current || strokes.length >= MAX_STROKES || saving) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const points = [toPoint(event)];
-    drawing.current = { id: event.pointerId, points };
-    setInk(points);
-  }
-
-  function moveStroke(event) {
-    const current = drawing.current;
-    if (current?.id !== event.pointerId || current.points.length >= MAX_POINTS) return;
-    const point = toPoint(event);
-    const last = current.points.at(-1);
-    if (Math.abs(last.x - point.x) + Math.abs(last.y - point.y) < 3) return;
-    current.points = [...current.points, point];
-    setInk(current.points);
-  }
-
-  function endStroke(event) {
-    const current = drawing.current;
-    if (current?.id !== event.pointerId) return;
-    if (event.type !== 'pointercancel' && current.points.length > 1) {
-      setStrokes(previous => [...previous, current.points]);
-    }
-    drawing.current = null;
-    setInk([]);
-  }
-
-  async function submit(event) {
-    event.preventDefault();
-    if (!canSign) return;
-    setSaving(true);
+  async function run(kind, operation, fallback) {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(kind);
     setError('');
     try {
-      await onSign({ documentHash, method, confirmed, strokes: method === 'DRAWN' ? strokes : [] });
+      await operation(controller.signal);
     } catch (failure) {
-      setError(failure.message || 'Chưa lưu được chữ ký. Vui lòng thử lại.');
+      if (!controller.signal.aborted) setError(failure.message || fallback);
     } finally {
-      setSaving(false);
+      if (!controller.signal.aborted) {
+        request.current = null;
+        setPending('');
+      }
     }
+  }
+
+  function sendOtp() {
+    return run('send', async signal => {
+      const receipt = await onRequestOtp(documentHash, signal);
+      if (signal.aborted) return;
+      setChallenge(receipt);
+      setNow(Date.now());
+      setCode('');
+      requestAnimationFrame(() => { if (!signal.aborted) codeInput.current?.focus(); });
+    }, 'Chưa gửi được mã OTP. Vui lòng thử lại.');
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    if (!canSign || Date.now() >= Date.parse(challenge.expiresAt)) return;
+    return run('sign', signal => onSign({ documentHash, code, confirmed }, signal),
+      'Chưa lưu được chữ ký. Vui lòng thử lại.');
   }
 
   return (
     <form className="rc-sign-form" onSubmit={submit} aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}><PenLine size={19} aria-hidden="true" /> Ký hợp đồng</h3>
-      <p>Chữ ký được lưu cùng họ tên <strong>{name}</strong> và thời điểm ký.</p>
-      <fieldset disabled={saving}>
-        <legend>Cách ký</legend>
-        <div className="rc-sign-methods">
-          <label><input type="radio" name={id} checked={method === 'TYPED'} onChange={() => setMethod('TYPED')} /> Ký bằng họ tên</label>
-          <label><input type="radio" name={id} checked={method === 'DRAWN'} onChange={() => setMethod('DRAWN')} /> Vẽ chữ ký</label>
+      <h3 id={`${id}-title`}><PenLine size={19} aria-hidden="true" /> Chữ ký online bằng OTP</h3>
+      <p>Mã OTP được gửi qua SMS đến {phoneLabel}. Chữ ký lưu cùng họ tên <strong>{name}</strong> và thời điểm ký.</p>
+      <div className="rc-inline-actions">
+        <button type="button" className="p-button" onClick={sendOtp}
+          disabled={!documentHash || Boolean(pending) || resendSeconds > 0}>
+          {pending === 'send' && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
+          {pending === 'send' ? 'Đang gửi mã…' : resendSeconds > 0
+            ? `Gửi lại mã sau ${resendSeconds}s` : challenge ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}
+        </button>
+      </div>
+      {challenge && (
+        <div className="rc-field">
+          <p id={`${id}-otp-notice`} role="status">
+            {expired ? 'Mã đã hết hạn. Hãy gửi lại mã OTP.' : `Đã gửi mã đến số ${challenge.maskedPhone}. Mã có hiệu lực trong 5 phút.`}
+          </p>
+          <label htmlFor={`${id}-code`}>Mã OTP</label>
+          <input ref={codeInput} id={`${id}-code`} type="text" inputMode="numeric" autoComplete="one-time-code"
+            maxLength={6} value={code} disabled={Boolean(pending) || expired}
+            aria-describedby={`${id}-otp-notice`}
+            onChange={event => setCode(event.target.value.replace(/[^0-9]/g, ''))} />
         </div>
-        {method === 'TYPED' ? (
-          <div className="rc-sign-name-preview">{name}</div>
-        ) : (
-          <>
-            <svg
-              className="rc-sign-pad" viewBox="0 0 600 200" role="img" aria-label="Khung vẽ chữ ký"
-              onPointerDown={startStroke} onPointerMove={moveStroke}
-              onPointerUp={endStroke} onPointerCancel={endStroke} onLostPointerCapture={endStroke}
-            >
-              <SignatureStrokes strokes={ink.length ? [...strokes, ink] : strokes} />
-            </svg>
-            <div className="rc-sign-pad-actions">
-              <span>{strokes.length >= MAX_STROKES ? 'Đã đủ số nét. Có thể xóa để vẽ lại.' : 'Ký bằng chuột hoặc chạm vào khung.'}</span>
-              <button type="button" className="p-button" disabled={!strokes.length} onClick={() => setStrokes([])}>Xóa nét ký</button>
-            </div>
-          </>
-        )}
-        <label className="rc-sign-consent">
-          <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-          <span>Tôi đã đọc nội dung và đồng ý ký hợp đồng này.</span>
-        </label>
-      </fieldset>
+      )}
+      <label className="rc-sign-consent">
+        <input type="checkbox" checked={confirmed} disabled={Boolean(pending)}
+          onChange={event => setConfirmed(event.target.checked)} />
+        <span>Tôi đã đọc nội dung và đồng ý ký hợp đồng này.</span>
+      </label>
       {error && <p className="rc-error" role="alert">{error}</p>}
       <div className="rc-sign-buttons">
-        {onCancel && <button type="button" className="p-button" onClick={onCancel} disabled={saving}>Hủy</button>}
-        <button type="submit" className="p-button primary" disabled={!canSign} aria-busy={saving}>
-          {saving && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
-          {saving ? 'Đang lưu chữ ký…' : 'Xác nhận ký'}
+        {onCancel && <button type="button" className="p-button" onClick={onCancel} disabled={Boolean(pending)}>Hủy</button>}
+        <button type="submit" className="p-button primary" disabled={!canSign} aria-busy={pending === 'sign'}>
+          {pending === 'sign' && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
+          {pending === 'sign' ? 'Đang lưu chữ ký…' : 'Xác nhận ký'}
         </button>
       </div>
     </form>

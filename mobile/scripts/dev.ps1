@@ -1,9 +1,18 @@
-param([string]$LanIp, [switch]$CheckOnly, [string]$GoogleBrowserOrigin)
+param([string]$LanIp, [switch]$CheckOnly, [string]$GoogleBrowserOrigin, [switch]$DevClient)
 $ErrorActionPreference = 'Stop'
 $mobileRoot = Split-Path -Parent $PSScriptRoot
 $projectRoot = Split-Path -Parent $mobileRoot
 $envFile = Join-Path $mobileRoot '.env.local'
 $lines = if (Test-Path -LiteralPath $envFile) { @(Get-Content -LiteralPath $envFile) } else { @() }
+$googleWebClientId = $env:EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+if (-not $googleWebClientId) {
+    $savedClientId = $lines | Where-Object { $_ -match '^\s*EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID\s*=' } | Select-Object -Last 1
+    if ($savedClientId) { $googleWebClientId = ($savedClientId -split '=', 2)[1].Trim().Trim('"', "'") }
+}
+if ($googleWebClientId -and $googleWebClientId -notmatch '^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$') {
+    throw 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID must be the mobile project Web OAuth Client ID.'
+}
+
 $originKey = 'EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN'
 if (-not $PSBoundParameters.ContainsKey('GoogleBrowserOrigin')) {
     $savedOrigin = $lines | Where-Object { $_ -match '^\s*EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN\s*=' } | Select-Object -Last 1
@@ -34,10 +43,11 @@ function Update-MobileBackend {
     $running = Get-CimInstance Win32_Process -Filter "ProcessId = $($owners[0])"
     if (-not $running) { return }
     $runningOrigin = [regex]::Match([string]$running.CommandLine, '--app\.google\.mobile-browser-origin=([^\s"]+)').Groups[1].Value
+    $runningClientId = [regex]::Match([string]$running.CommandLine, '--app\.google\.client-id=([^\s"]+)').Groups[1].Value
     $changed = Get-ChildItem (Join-Path $projectRoot 'src/main') -Recurse -File |
         Where-Object { $_.LastWriteTimeUtc -gt $running.CreationDate.ToUniversalTime() } |
         Select-Object -First 1
-    if (-not $changed -and $runningOrigin -eq [string]$GoogleBrowserOrigin) { return }
+    if (-not $changed -and $runningOrigin -eq [string]$GoogleBrowserOrigin -and $runningClientId -ceq [string]$googleWebClientId) { return }
 
     $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($running.ParentProcessId)"
     $projectPattern = [regex]::Escape($projectRoot.Replace('\', '/'))
@@ -94,6 +104,9 @@ foreach ($target in @('web', 'mobile')) {
     $backendArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"", '-Target', $target)
     if ($target -eq 'mobile' -and $GoogleBrowserOrigin) {
         $backendArguments += @('-GoogleBrowserOrigin', $GoogleBrowserOrigin)
+    }
+    if ($target -eq 'mobile' -and $googleWebClientId) {
+        $backendArguments += @('-GoogleWebClientId', $googleWebClientId)
     }
     $backend = Start-Process powershell.exe -ArgumentList $backendArguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errorLog -PassThru
     $ready = $false
@@ -162,11 +175,12 @@ if (Get-NetTCPConnection -State Listen -LocalPort 8082 -ErrorAction SilentlyCont
     $status = Invoke-WebRequest 'http://127.0.0.1:8082/status' -UseBasicParsing -TimeoutSec 5
     $statusText = if ($status.Content -is [byte[]]) { [System.Text.Encoding]::UTF8.GetString($status.Content) } else { [string]$status.Content }
     if ($statusText -notmatch 'packager-status:running') { throw 'Port 8082 is occupied by another service. Stop it before running Expo.' }
-    Write-Host "[HL_RCS] Expo already running on 8082. Open exp://${LanIp}:8082 in Expo Go. If its API/IP is stale, stop the old Expo with Ctrl+C and run npm run dev again."
+    Write-Host '[HL_RCS] Metro is already running on 8082. Use the running terminal to open the app. To switch launch modes or reload settings, stop it with Ctrl+C and rerun your command.'
     return
 }
 Push-Location $mobileRoot
 try {
-    & node (Join-Path $mobileRoot 'node_modules/expo/bin/cli') start --go --lan --clear --port 8082
+    $launchMode = if ($DevClient) { '--dev-client' } else { '--go' }
+    & node (Join-Path $mobileRoot 'node_modules/expo/bin/cli') start $launchMode --lan --clear --port 8082
     if ($LASTEXITCODE -ne 0) { throw 'Expo stopped with an error. See output above.' }
 } finally { Pop-Location }

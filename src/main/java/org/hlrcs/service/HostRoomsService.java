@@ -30,6 +30,7 @@ public class HostRoomsService {
     private final RoomMapping mapper;
     private final RentalContractService rentalContracts;
     private final RoomTenancyService tenancies;
+    private final UtilityModuleService utilityModuleService;
 
     public record SetupResult(Map<Integer, Integer> createdTypes, List<HostRoomsResponse.RoomSummary> rooms) { }
     public record TenancyResult(HostRoomsResponse.RoomSummary room, RoomTenancyService.Profile profile) { }
@@ -68,7 +69,7 @@ public class HostRoomsService {
     public TenancyResult closeTenancy(Integer id, String key, RoomTenancyRequest.Dated request) {
         var room = ownedForTenancyUpdate(id);
         tenancies.checkClose(room, key, request.date());
-        finishLease(room, request.date());
+        finishLease(room, request.date(), request.finalElectricityReading(), request.finalWaterReading());
         invalidate(room.getRoomType());
         applyLease(room, "VACANT", null, null, false);
         room.setStatus("VACANT");
@@ -84,8 +85,18 @@ public class HostRoomsService {
     }
 
     private void finishLease(Room room, java.time.LocalDate date) {
-        tenancies.close(room, date);
+        finishLease(room, date, null, null);
+    }
+
+    private void finishLease(Room room, java.time.LocalDate date, java.math.BigDecimal finalElectricityReading, java.math.BigDecimal finalWaterReading) {
+        var closedLease = tenancies.close(room, date, finalElectricityReading, finalWaterReading);
         rentalContracts.close(room);
+        if (closedLease != null && finalElectricityReading != null) {
+            utilityModuleService.finalizeCheckoutElectricityIfPossible(room, closedLease, date, finalElectricityReading);
+        }
+        if (closedLease != null && finalWaterReading != null) {
+            utilityModuleService.finalizeCheckoutWaterIfPossible(room, closedLease, date, finalWaterReading);
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
@@ -130,9 +141,11 @@ public class HostRoomsService {
     public HostRoomsResponse list(Integer propertyId,Integer typeId) {
         var data=typeService.getRoomTypes(propertyId);
         if(typeId!=null&&data.roomTypes().stream().noneMatch(type->type.roomTypeId().equals(typeId)))throw new ResourceNotFoundException("Không tìm thấy loại phòng trong nhà trọ của bạn.");
-        var rows=rooms.findByProperty_Owner_UserIdOrderByRoomNumberAsc(auth.getCurrentUser().getUserId()).stream()
+        Integer ownerId = auth.getCurrentUser().getUserId();
+        var filteredRooms = rooms.findByProperty_Owner_UserIdOrderByRoomNumberAsc(ownerId).stream()
                 .filter(room->propertyId==null||room.getProperty().getPropertyId().equals(propertyId))
-                .map(mapper::summary).toList();
+                .toList();
+        var rows = mapper.summaries(ownerId, filteredRooms);
         return new HostRoomsResponse(data.properties(),data.pendingRegistrationCount(),data.roomTypes(),rows);
     }
     private Room owned(Integer id) {
@@ -154,6 +167,12 @@ public class HostRoomsService {
         // Existing duplicates can still be edited without changing their room numbers.
         if (id == null || !number.equalsIgnoreCase(room.getRoomNumber())) {
             RoomRules.reserveNumber(RoomRules.numberKeys(rooms.findRoomNumbers(property.getPropertyId(), id == null ? -1 : id)), number);
+        }
+        if (id == null && "OCCUPIED".equals(value.status())) {
+            throw new BadRequestException("Không thể tạo phòng ở trạng thái Đang thuê khi chưa có hợp đồng. Hãy tạo phòng ở trạng thái Còn trống rồi lập hoặc tải lên hợp đồng thuê phòng.");
+        }
+        if (id != null && !"OCCUPIED".equals(room.getStatus()) && "OCCUPIED".equals(value.status())) {
+            throw new BadRequestException("Mọi phòng chuyển sang Đang thuê bắt buộc phải có hợp đồng thuê phòng hợp lệ. Vui lòng sử dụng chức năng Cập nhật trạng thái phòng.");
         }
         var oldType = room.getRoomType();
         boolean inventoryChanged = id == null || oldType == null || !oldType.getRoomTypeId().equals(type.getRoomTypeId()) || !java.util.Objects.equals(room.getStatus(),value.status());
@@ -191,7 +210,7 @@ public class HostRoomsService {
         if(end.isBefore(start))throw new BadRequestException("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu thuê.");
         room.setLeaseStartDate(start);room.setLeaseEndDate(end);
     }
-    @Transactional(isolation=Isolation.READ_COMMITTED)
+    @Transactional(isolation=Isolation.READ_COMMITTED, rollbackFor=Exception.class)
     public java.util.List<HostRoomsResponse.RoomSummary> updateStatuses(org.hlrcs.dto.request.RoomStatusRequest value){
         var owner=users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
         var ids=new java.util.LinkedHashSet<>(value.roomIds());
@@ -201,26 +220,63 @@ public class HostRoomsService {
             throw new ResourceNotFoundException("Có phòng không tồn tại hoặc không thuộc nhà trọ của bạn. Chưa cập nhật phòng nào.");
         // Validate all targets before mutating the managed entities.
         for(var room:selected)active(room.getProperty());
-        applyLease(new Room(),value.status(),value.leaseStartDate(),value.leaseEndDate(),true);
         var drafts=new java.util.HashMap<Integer,org.hlrcs.dto.request.RentalContractRequest>();
-        if(value.contracts()!=null&&!value.contracts().isEmpty()){
-            if(!"OCCUPIED".equals(value.status())||value.contracts().size()!=ids.size())throw new BadRequestException("Cần một hợp đồng riêng cho mỗi phòng chuyển sang Đang thuê.");
-            for(var draft:value.contracts())if(!ids.contains(draft.roomId())||drafts.put(draft.roomId(),draft)!=null)throw new BadRequestException("Danh sách hợp đồng có phòng không khớp hoặc bị trùng.");
+        if ("OCCUPIED".equals(value.status())) {
+            if (value.contracts() == null || value.contracts().isEmpty()) {
+                throw new BadRequestException("Mọi phòng chuyển sang Đang thuê bắt buộc phải được liên kết với một hợp đồng thuê phòng hợp lệ trên NestHub.");
+            }
+            if (value.contracts().size() != ids.size()) {
+                throw new BadRequestException("Cần một hợp đồng riêng hợp lệ cho mỗi phòng chuyển sang Đang thuê.");
+            }
+            for (var draft : value.contracts()) {
+                if (!ids.contains(draft.roomId()) || drafts.put(draft.roomId(), draft) != null) {
+                    throw new BadRequestException("Danh sách hợp đồng có phòng không khớp hoặc bị trùng.");
+                }
+            }
+        } else if (value.contracts() != null && !value.contracts().isEmpty()) {
+            throw new BadRequestException("Không gửi kèm hợp đồng khi chuyển phòng sang Còn trống.");
         }
-        for(var room:selected)rentalContracts.validateDates(room,value.status(),value.leaseStartDate(),value.leaseEndDate());
-        var confirmed=LocalDateTime.now();
-        for(var room:selected){
-            if(!java.util.Objects.equals(room.getStatus(),value.status()))invalidate(room.getRoomType());
-            if ("VACANT".equals(value.status())) finishLease(room, RoomTenancyService.today());
-            applyLease(room,value.status(),value.leaseStartDate(),value.leaseEndDate(),true);
-            room.setStatus(value.status());room.setConfirmedAt(confirmed);
-            if ("OCCUPIED".equals(value.status())) {
-                tenancies.syncDates(room);
-                if(drafts.containsKey(room.getRoomId()))rentalContracts.record(room,drafts.get(room.getRoomId()));
+
+        var roomDates = new java.util.HashMap<Integer, java.time.LocalDate[]>();
+        if ("OCCUPIED".equals(value.status())) {
+            for (var room : selected) {
+                var draft = drafts.get(room.getRoomId());
+                var start = draft.startDate() != null ? draft.startDate() : value.leaseStartDate();
+                var end = draft.endDate() != null ? draft.endDate() : value.leaseEndDate();
+                applyLease(new Room(), "OCCUPIED", start, end, true);
+                rentalContracts.validateDates(room, "OCCUPIED", start, end);
+                tenancies.checkNoOverlappingPeriod(room, start, end);
+                roomDates.put(room.getRoomId(), new java.time.LocalDate[]{start, end});
+            }
+        }
+
+        var confirmed = LocalDateTime.now();
+        var today = RoomTenancyService.today();
+        for (var room : selected) {
+            if ("VACANT".equals(value.status())) {
+                if (!java.util.Objects.equals(room.getStatus(), "VACANT")) invalidate(room.getRoomType());
+                finishLease(room, today);
+                applyLease(room, "VACANT", null, null, false);
+                room.setStatus("VACANT");
+                room.setConfirmedAt(confirmed);
+            } else {
+                var draft = drafts.get(room.getRoomId());
+                var dates = roomDates.get(room.getRoomId());
+                var start = dates[0];
+                var end = dates[1];
+                boolean scheduled = start.isAfter(today) && !"OCCUPIED".equals(room.getStatus());
+                if (!scheduled) {
+                    if (!java.util.Objects.equals(room.getStatus(), "OCCUPIED")) invalidate(room.getRoomType());
+                    applyLease(room, "OCCUPIED", start, end, true);
+                    room.setStatus("OCCUPIED");
+                    room.setConfirmedAt(confirmed);
+                    tenancies.syncDates(room);
+                }
+                rentalContracts.record(room, draft, start, end);
             }
         }
         rooms.saveAllAndFlush(selected);
-        return selected.stream().map(mapper::summary).toList();
+        return mapper.summaries(owner.getUserId(), selected);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public java.util.List<HostRoomsResponse.RoomSummary> layout(org.hlrcs.dto.request.RoomLayoutRequest request) {

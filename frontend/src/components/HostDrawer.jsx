@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { X } from 'lucide-react';
 import { MotionButton, MotionSheet } from './motion/MotionUI.jsx';
+import '../styles/host-management-saas.css';
 
 export default function HostDrawer({
   title,

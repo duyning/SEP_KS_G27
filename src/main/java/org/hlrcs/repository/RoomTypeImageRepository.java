@@ -11,5 +11,6 @@ public interface RoomTypeImageRepository extends JpaRepository<RoomTypeImage,Int
     List<PublicImage> findPublicImageMetadata(@org.springframework.data.repository.query.Param("ids") List<Integer> ids);
     interface Metadata { Integer getImageId(); String getFileName(); }
     List<Metadata> findByRoomType_RoomTypeIdOrderByImageIdAsc(Integer id);
+    java.util.Optional<RoomTypeImage> findFirstByRoomType_Property_PropertyIdOrderByImageIdAsc(Integer propertyId);
     void deleteByRoomType_RoomTypeId(Integer id);
 }

@@ -35,9 +35,21 @@ public class RoomTenancy {
     private BigDecimal monthlyRent;
     @Column(precision = 12, scale = 2)
     private BigDecimal deposit;
+    @Column(name = "initial_electricity_reading", precision = 12, scale = 3)
+    private BigDecimal initialElectricityReading;
+    @Column(name = "final_electricity_reading", precision = 12, scale = 3)
+    private BigDecimal finalElectricityReading;
+    @Column(name = "initial_water_reading", precision = 12, scale = 3)
+    private BigDecimal initialWaterReading;
+    @Column(name = "final_water_reading", precision = 12, scale = 3)
+    private BigDecimal finalWaterReading;
     private Integer rentCycleMonths;
     private Integer rentDueDay;
     private LocalDate firstRentDueDate;
+    @Column(name = "rent_cycle_effective_from")
+    private LocalDate rentCycleEffectiveFrom;
+    @Column(name = "billing_email", length = 255)
+    private String billingEmail;
     @CreationTimestamp
     private LocalDateTime createdAt;
     @OneToMany(mappedBy = "tenancy", cascade = CascadeType.PERSIST)

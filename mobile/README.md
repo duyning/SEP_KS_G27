@@ -1,39 +1,40 @@
-# Welcome to your Expo app 👋
+# Chạy NestHub trên Windows
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Cài Git, JDK 17 trở lên, Node.js 22.13 trở lên trong dòng 22 hoặc Node.js 24.3 trở lên trong dòng 24, và MySQL. Chạy MySQL ở cổng 3306 rồi tạo database `hlrcs` trên máy của bạn.
 
-## Get started
+## Tải và chạy hệ thống
 
-1. Install dependencies
+Tải nhánh `main` từ [repository của nhóm](https://github.com/duyning/SEP_KS_G27/tree/main). Nếu repo yêu cầu quyền truy cập, chấp nhận lời mời GitHub trước khi clone. [Hướng dẫn mời thành viên](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository)
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+git clone --branch main https://github.com/duyning/SEP_KS_G27.git
+cd SEP_KS_G27
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Trong repo vừa tải, đặt thông tin kết nối MySQL và JWT secret trong `config/mysql-local.properties` theo [README của dự án](../README.md#dung-mysql). Sau đó chạy:
+
+```powershell
+npm.cmd ci --prefix frontend
+npm.cmd ci --prefix mobile
+cd mobile
+npx.cmd expo login
+npx.cmd expo whoami
+npm.cmd run dev
+```
+
+Launcher khởi động Vite ở cổng 5173, API web ở 8080, API mobile ở 8081 và Expo Metro ở 8082. Mở [NestHub Web](http://localhost:5173) trên máy tính. Lần đầu Maven cần tải các thư viện.
+
+## Mở app trên iPhone
+
+1. Kết nối iPhone vào cùng Wi-Fi với máy tính đang chạy dự án.
+2. Trong Expo Go, đăng nhập bằng chính tài khoản hiện ở lệnh `npx.cmd expo whoami` trên máy tính đó.
+3. Dùng Camera iPhone quét QR từ terminal của máy bạn đang chạy dự án. Giữ terminal mở trong khi thử app.
+
+Mỗi thành viên có thể chạy Metro trên máy tính của mình bằng tài khoản Expo riêng. Nếu Expo Go báo hai tài khoản không khớp, kiểm tra lại `whoami` và quét QR từ đúng máy. [Hướng dẫn khắc phục của Expo](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)
+
+Nếu mở được app nhưng màn hình không tải dữ liệu, thử mở `http://<IP-Wi-Fi-máy-tính>:8081/api/properties/search?page=0&size=1` trong Safari trên iPhone. Dùng địa chỉ mà launcher in sau dòng `Phone API`. Nếu Safari không kết nối được, kiểm tra Wi-Fi và quyền truy cập cổng 8081 trên mạng riêng.
+
+Để thử Google Sign-In native hoặc chia sẻ bản cài cho người chỉ có iPhone, xem [cấu hình Google Sign-In](GOOGLE_AUTH.md) và [chia sẻ bản cài iOS nội bộ](https://docs.expo.dev/build/internal-distribution/).
 
 ### Other setup steps
 

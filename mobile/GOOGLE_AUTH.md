@@ -17,8 +17,8 @@ The backend's existing `GoogleAuthTests` passed 3 tests on its isolated H2 test 
 
 ## Configure for a native development build
 
-1. In the same Google Cloud project as the existing Web Client ID, create an iOS OAuth client with the app's actual bundle identifier and/or an Android OAuth client with its actual package and signing SHA-1. Register every signing certificate used for debug/development/release. Do not replace the backend audience with the iOS or Android client ID.
-2. Keep `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` identical to backend `app.google.client-id`. The existing Web Client ID has been copied to `.env.local` and `.env.example`; it is public configuration.
+1. Create the Android, iOS and Web OAuth clients for mobile in the same Google Cloud project. Register the actual iOS bundle identifier and the Android package with the SHA-1 of each signing certificate used for development or release. The mobile Web OAuth client is the server audience.
+2. Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `.env.local` to the mobile Web Client ID. The Windows launcher uses the same value for `app.google.client-id` on port 8081. The local web API on port 8080 continues to read its own Spring configuration. Deployments with a shared API must configure the verifier to accept both approved Web Client IDs.
 3. For iOS set `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` and `HLRCS_IOS_BUNDLE_ID`. `app.config.ts` derives the reversed client URL scheme and applies the Google config plugin only when the real iOS client ID exists. No made-up client ID or URL scheme is installed.
 4. For Android set `HLRCS_ANDROID_PACKAGE` to the package registered with Google Cloud. Native autolinking provides the SDK; this project does not use Firebase or require a Google client secret.
 5. Create a development build using the Expo workflow, then start Metro with `npx expo start --dev-client --clear`. Adding this native SDK requires rebuilding the installed app; reloading Expo Go cannot supply it. iOS builds require EAS or macOS/Xcode; Android can use a configured Android toolchain or EAS. EAS project/signing setup has not been performed or charged.
@@ -32,10 +32,10 @@ The backend deliberately rejects an existing password-account email that has not
 3. For local development on Windows, stop the old Expo terminal and run this from `mobile`, substituting your registered origin:
 
    ```powershell
-   npm run dev -- -GoogleBrowserOrigin https://login.example.com
+   npm.cmd run dev -- -GoogleBrowserOrigin https://login.example.com
    ```
 
-   The launcher saves the origin in `mobile/.env.local` and applies it to the mobile API. Later runs can use `npm run dev`. Outside this launcher, set `GOOGLE_MOBILE_BROWSER_ORIGIN` on Spring Boot and `EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN` in the app.
+   The launcher saves the origin in `mobile/.env.local` and applies it to the mobile API. Later runs can use `npm.cmd run dev`. Outside this launcher, set `GOOGLE_MOBILE_BROWSER_ORIGIN` on Spring Boot and `EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN` in the app.
 4. Tap **Tiếp tục với Google**, select an account in the system browser, then enter the eight-digit confirmation code back in HL_RCS.
 
 The browser page and app each receive a separate part of the confirmation. A code is consumed once and the Google credential is verified on the backend with the matching nonce. Local HTTP over Wi-Fi remains available for password login.
@@ -76,7 +76,9 @@ No private Google account was used, no Google account was created/linked, and no
 Sources: https://docs.expo.dev/guides/google-authentication/ and https://react-native-google-signin.github.io/docs/setting-up/expo .
 
 
-Development-build prerequisite: install Expo Dev Client with `npx expo install expo-dev-client` before following the Expo development-build guide. It has not been added to the current Expo Go setup. The current task installed the Google SDK and prepared conditional configuration only; no signed native build was created.
+Expo Dev Client and the native Google SDK are already dependencies. On Windows, build and install the Android development app using `npx.cmd expo run:android --port 8082 --no-bundler` with a configured Android SDK and a Google Play emulator or device. After prebuild, run `.\gradlew.bat :app:signingReport` from `mobile/android` to find the signing SHA-1 of the installed build variant. Register that SHA-1 and package in Google Cloud before testing the Google chooser.
+
+Once the development app is installed, run `npm.cmd run dev:native` from `mobile` to start the local services and Metro on port 8082. Use the running Expo terminal or reopen the installed development app. Stop any existing Expo Go Metro process on 8082 before switching. For iOS, install a development build for the registered bundle identifier using macOS/Xcode or EAS before connecting to this launcher.
 
 Verification totals: 22 auth tests + 4 Google native/config guard tests + 7 listing tests passed. The existing backend GoogleAuthTests passed 3/3 against H2. Typecheck, lint and Expo public config resolution passed. Real mobile-service HTTP smoke test passed against the existing backend, including rejected invalid Google token. No actual Google account login on a device has been verified.
 

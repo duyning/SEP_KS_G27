@@ -176,7 +176,6 @@ export function VerificationOwnerInfo({ summary, submission: form }) {
         rows={[
           ['Số điện thoại tài khoản', summary.ownerPhone || null],
           ['Địa chỉ email', summary.ownerEmail || null],
-          ['Mã tài khoản chủ trọ', summary.ownerId != null ? `#${summary.ownerId}` : null],
           ['Người quản lý / Đại diện', form?.managerName || null],
           ['Hotline tiếp khách', form?.contactPhone || null],
           ['Zalo liên hệ', form?.zaloPhone || null],

@@ -1,6 +1,7 @@
 import { useRoomSearch } from '@/context/room-search-context';
 import { applyCategory, filterGroupCount } from '@/services/room-search';
-import { router, useFocusEffect } from 'expo-router';
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/auth-context';
 import { useHostMode } from '@/context/host-mode-context';
+import { useTroMay, useTroMaySuppress } from '@/context/tro-may-context';
 import { useListingFavorites } from '@/hooks/use-listing-favorites';
 import { authColors, authSpacing } from '@/components/auth/tokens';
 import { AnimatedPressable } from '@/components/home/animated-pressable';
@@ -51,9 +53,19 @@ export default function HomeScreen() {
   const [onboardingCurrent, setOnboardingCurrent] = useState<HostOnboardingCurrent | null>(null);
   const [hasLocalOnboardingDraft, setHasLocalOnboardingDraft] = useState(false);
 
-  const { query: searchQuery, setQuery: setSearchQuery, filters, setFilters, submit, reset } = useRoomSearch();
+  const {
+    query: searchQuery,
+    setQuery: setSearchQuery,
+    filters,
+    setFilters,
+    submit,
+    reset,
+    setViewMode,
+  } = useRoomSearch();
   const selectedCategory = filters.type || 'all';
   const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const { notifyScroll } = useTroMay();
+  useTroMaySuppress(filterModalVisible);
 
   const syncOnboardingBanner = useCallback(
     async (signal?: AbortSignal) => {
@@ -146,10 +158,20 @@ export default function HomeScreen() {
   };
 
   const handleNavigateExplore = () => {
+    setViewMode('list');
     router.navigate('/explore');
   };
 
-  const handleSeeAll = () => { reset(); router.navigate('/explore'); };
+  const handleOpenMapDiscovery = () => {
+    setViewMode('map');
+    router.navigate('/explore');
+  };
+
+  const handleSeeAll = () => {
+    reset();
+    setViewMode('list');
+    router.navigate('/explore');
+  };
 
   const handleSelectCategory = (catId: string) => {
     setFilters(previous => applyCategory(previous, catId));
@@ -244,7 +266,29 @@ export default function HomeScreen() {
       />
 
       {/* Map Discovery Banner */}
-      <MapDiscoveryBanner onOpenMap={handleNavigateExplore} />
+      <MapDiscoveryBanner onOpenMap={handleOpenMapDiscovery} />
+
+      {/* Compact Local Services Marketplace Entry */}
+      <AnimatedPressable
+        scaleTo={0.985}
+        style={styles.servicesBanner}
+        accessibilityRole="button"
+        accessibilityLabel="Khám phá dịch vụ sinh hoạt tại Hòa Lạc"
+        onPress={() => router.navigate('/services' as Href)}
+      >
+        <View style={styles.servicesBannerTop}>
+          <View style={styles.servicesIconBox}>
+            <Feather name="briefcase" size={18} color={authColors.primary} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.servicesBannerTitle}>Dịch vụ sinh hoạt Hòa Lạc</Text>
+            <Text style={styles.servicesBannerSub} numberOfLines={1}>
+              Chuyển phòng · Giặt là · Vệ sinh · Sửa chữa
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={authColors.primary} />
+        </View>
+      </AnimatedPressable>
 
       {/* Recommended Section Header */}
       <View style={styles.recommendedTitleRow}>
@@ -298,6 +342,7 @@ export default function HomeScreen() {
             />
           }
           contentContainerStyle={styles.listContentContainer}
+          onScrollBeginDrag={notifyScroll}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -326,7 +371,7 @@ const styles = StyleSheet.create({
     backgroundColor: authColors.background,
   },
   listContentContainer: {
-    paddingBottom: 40,
+    paddingBottom: 104,
   },
   recommendedTitleRow: {
     flexDirection: 'row',
@@ -346,6 +391,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: authColors.primary,
+  },
+  servicesBanner: {
+    marginHorizontal: authSpacing.xl,
+    marginTop: 12,
+    marginBottom: 4,
+    backgroundColor: authColors.surface,
+    borderWidth: 1,
+    borderColor: '#D6E6DF',
+    borderRadius: 16,
+    padding: 13,
+  },
+  servicesBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  servicesIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: authColors.softMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  servicesBannerTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: authColors.forestInk,
+  },
+  servicesBannerSub: {
+    fontSize: 12,
+    color: authColors.textSecondary,
+    marginTop: 2,
   },
 });
 

@@ -10,6 +10,17 @@ export const roomTenanciesApi = {
     request(`${path(roomId, key)}/occupants`, { basePath, method: 'POST', body, signal }),
   leave: (roomId, key, personId, date, signal) =>
     request(`${path(roomId, key)}/occupants/${personId}/leave`, { basePath, method: 'POST', body: { date }, signal }),
-  close: (roomId, key, date, signal) =>
-    request(`${path(roomId, key)}/close`, { basePath, method: 'POST', body: { date }, signal }),
+  close: (roomId, key, date, finalReadings, signal) => {
+    const body = { date };
+    const readings = finalReadings && typeof finalReadings === 'object'
+      ? finalReadings
+      : { finalElectricityReading: finalReadings };
+    if (readings.finalElectricityReading !== undefined && readings.finalElectricityReading !== null && String(readings.finalElectricityReading).trim() !== '') {
+      body.finalElectricityReading = Number(String(readings.finalElectricityReading).trim().replace(',', '.'));
+    }
+    if (readings.finalWaterReading !== undefined && readings.finalWaterReading !== null && String(readings.finalWaterReading).trim() !== '') {
+      body.finalWaterReading = Number(String(readings.finalWaterReading).trim().replace(',', '.'));
+    }
+    return request(`${path(roomId, key)}/close`, { basePath, method: 'POST', body, signal });
+  },
 };

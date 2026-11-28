@@ -1,6 +1,7 @@
 package org.hlrcs.dto.request;
 
 import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record RoomTenancyRequest(
@@ -15,5 +16,21 @@ public record RoomTenancyRequest(
             @NotNull LocalDate joinedOn
     ) {}
 
-    public record Dated(@NotNull LocalDate date) {}
+    public record Dated(
+            @NotNull LocalDate date,
+            @PositiveOrZero(message = "Chỉ số điện cuối kỳ phải lớn hơn hoặc bằng 0.")
+            @Digits(integer = 9, fraction = 3, message = "Chỉ số điện tối đa 3 chữ số thập phân.")
+            BigDecimal finalElectricityReading,
+            @PositiveOrZero(message = "Chỉ số nước cuối kỳ phải lớn hơn hoặc bằng 0.")
+            @Digits(integer = 9, fraction = 3, message = "Chỉ số nước tối đa 3 chữ số thập phân.")
+            BigDecimal finalWaterReading
+    ) {
+        public Dated(LocalDate date) {
+            this(date, null, null);
+        }
+
+        public Dated(LocalDate date, BigDecimal finalElectricityReading) {
+            this(date, finalElectricityReading, null);
+        }
+    }
 }

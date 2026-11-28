@@ -1,7 +1,7 @@
 import { AnimatePresence, MotionMenu, MotionButton } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ExternalLink, Flag, Globe, History, House, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, PlusCircle, Shield, Star, UserRound, Users, Wrench, X } from 'lucide-react';
+import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, Droplet, ExternalLink, Flag, Globe, History, House, Landmark, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, PlusCircle, Receipt, Shield, Star, UserRound, Users, Wrench, X, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleLabels } from '../routing/screens.js';
 import { adminDashboardViews, adminReportsLink, getAdminDashboardView } from '../routing/admin-navigation.js';
@@ -19,7 +19,21 @@ import { getHostWorkspaceMemory } from '../services/host-management.js';
 import '../styles/host-workspace.css';
 import '../styles/host-header.css';
 
-const hostFooterTitles = { '/host/property': 'Quản lý nhà trọ', '/host/room-types': 'Quản lý loại phòng', '/host/rooms': 'Danh sách phòng', '/host/viewings': 'Yêu cầu xem phòng', '/host/property/new': 'Đăng ký nhà trọ', '/host/property/edit':'Cập nhật hồ sơ nhà trọ' };
+const hostFooterTitles = {
+  '/host/property': 'Quản lý nhà trọ',
+  '/host/room-types': 'Quản lý loại phòng',
+  '/host/rooms': 'Danh sách phòng',
+  '/host/utilities/electricity': 'Quản lý điện',
+  '/host/utilities/electricity/settings': 'Cấu hình giá điện',
+  '/host/utilities/water': 'Quản lý nước',
+  '/host/utilities/water/settings': 'Cấu hình thu nước',
+  '/host/utilities/settings': 'Cấu hình điện nước',
+  '/host/billing': 'Hóa đơn & công nợ',
+  '/host/billing/settings': 'Thiết lập thanh toán',
+  '/host/viewings': 'Yêu cầu xem phòng',
+  '/host/property/new': 'Đăng ký nhà trọ',
+  '/host/property/edit': 'Cập nhật hồ sơ nhà trọ',
+};
 
 const menus = {
   host: [
@@ -29,6 +43,14 @@ const menus = {
       ['Đăng ký nhà trọ', '/host/property/new', PlusCircle],
       ['Loại phòng & Giá', '/host/room-types', Layers],
       ['Danh sách phòng', '/host/rooms', ClipboardCheck]
+    ]],
+    ['DỊCH VỤ TIỆN ÍCH', [
+      ['Điện', '/host/utilities/electricity', Zap],
+      ['Nước', '/host/utilities/water', Droplet]
+    ]],
+    ['QUẢN LÝ TÀI CHÍNH', [
+      ['Hóa đơn & công nợ', '/host/billing', Receipt],
+      ['Thiết lập thanh toán', '/host/billing/settings', Landmark]
     ]],
     ['LỊCH XEM PHÒNG', [
       ['Yêu cầu xem phòng', '/host/viewings', CalendarDays]
@@ -301,7 +323,7 @@ function OperationsLayout({ screen, children }) {
   );
 
   return (
-    <div className={`portal-app ${portal}-portal ${portal === 'host' && ['/host', '/host/property', '/host/property/new', '/host/room-types', '/host/rooms'].includes(screen.path) ? 'host-workspace' : ''} ${screen.path === '/host' ? 'host-dashboard-route' : ''} ${screen.path === '/host/property' ? 'host-property-route' : ''} ${screen.path === '/host/room-types' ? 'host-room-types-route' : ''} ${screen.path === '/host/rooms' ? 'host-rooms-route' : ''} ${screen.path === '/host/viewings' ? 'host-viewings-route' : ''} ${screen.path === '/host/property/new' ? 'host-property-create-route' : ''}`}>
+    <div className={`portal-app ${portal}-portal ${portal === 'host' && (['/host', '/host/property', '/host/property/new', '/host/room-types', '/host/rooms'].includes(screen.path) || screen.path.startsWith('/host/billing') || screen.path.startsWith('/host/utilities')) ? 'host-workspace' : ''} ${screen.path === '/host' ? 'host-dashboard-route' : ''} ${screen.path === '/host/property' ? 'host-property-route' : ''} ${screen.path === '/host/room-types' ? 'host-room-types-route' : ''} ${screen.path === '/host/rooms' ? 'host-rooms-route' : ''} ${screen.path.startsWith('/host/billing') ? 'host-billing-route' : ''} ${screen.path.startsWith('/host/utilities') ? 'host-utilities-route' : ''} ${screen.path === '/host/viewings' ? 'host-viewings-route' : ''} ${screen.path === '/host/property/new' ? 'host-property-create-route' : ''}`}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
 
       <header className={`portal-topbar${workspace ? ' workspace-header' : ''}${communityReports ? ' report-portal-topbar' : ''}`}>
@@ -348,8 +370,8 @@ function OperationsLayout({ screen, children }) {
               {links.map(([label, to, Icon]) => {
                 if (portal === 'host' && to === '/host/property/new' && !canRegister) return null;
                 const selectedPropertyId = new URLSearchParams(location.search).get('propertyId') || new URLSearchParams(location.search).get('id') || (portal === 'host' ? getHostWorkspaceMemory(user?.userId).selectedPropertyId : null);
-                const scopedLink = portal === 'host' && selectedPropertyId && ['/host/room-types','/host/rooms'].includes(to) ? `${to}?propertyId=${encodeURIComponent(selectedPropertyId)}` : to;
-                const active = portal === 'admin' ? to === adminDestination : to === '/staff' ? location.pathname === '/staff' && !new URLSearchParams(location.search).has('view') : location.pathname === to || `${location.pathname}${location.search}` === to || (!to.includes('?') && to !== `/${portal}` && location.pathname.startsWith(`${to}/`) && !(to === '/host/property' && location.pathname === '/host/property/new'));
+                const scopedLink = portal === 'host' && selectedPropertyId && ['/host/room-types', '/host/rooms', '/host/utilities/electricity', '/host/utilities/water', '/host/utilities/settings', '/host/billing'].includes(to) ? `${to}?propertyId=${encodeURIComponent(selectedPropertyId)}` : to;
+                const active = portal === 'admin' ? to === adminDestination : to === '/staff' ? location.pathname === '/staff' && !new URLSearchParams(location.search).has('view') : location.pathname === to || `${location.pathname}${location.search}` === to || (!to.includes('?') && to !== `/${portal}` && location.pathname.startsWith(`${to}/`) && !(to === '/host/property' && location.pathname === '/host/property/new') && !(to === '/host/billing' && location.pathname === '/host/billing/settings'));
                 return (
                   <Link key={to} to={scopedLink} className={`portal-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
                     <Icon size={19} />

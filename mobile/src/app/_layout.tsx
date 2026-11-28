@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
 import { useColorScheme, View } from 'react-native';
@@ -13,6 +13,14 @@ import { FavoritesProvider } from '@/context/favorites-context';
 import { HostProvider } from '@/context/host-context';
 import { HostModeProvider } from '@/context/host-mode-context';
 import { LoadingProvider } from '@/context/loading-context';
+import { RoomSearchProvider } from '@/context/room-search-context';
+import { TroMayProvider } from '@/context/tro-may-context';
+import { tokenStore } from '@/services/auth';
+import {
+  clearDevicePushToken,
+  subscribeBillNotificationTap,
+  syncDevicePushToken,
+} from '@/services/push-notifications';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -42,6 +50,35 @@ function AppBootstrapShell() {
     return () => clearTimeout(timer);
   }, []);
 
+  const lastTokenRef = useRef<string | null>(null);
+
+  // Sync Expo push token when signed in, and deactivate cleanly on sign-out
+  useEffect(() => {
+    const controller = new AbortController();
+    if (user) {
+      void tokenStore.get().then(token => {
+        if (!token || controller.signal.aborted) return;
+        lastTokenRef.current = token;
+        return syncDevicePushToken(user.userId, token, controller.signal);
+      }).catch(() => {
+        /* Permission denied or simulator — never fake registration */
+      });
+    } else if (lastTokenRef.current) {
+      const prevToken = lastTokenRef.current;
+      lastTokenRef.current = null;
+      void clearDevicePushToken(prevToken);
+    }
+    return () => controller.abort();
+  }, [user]);
+
+  // Open invoice detail directly when user taps a billing push notification
+  useEffect(() => {
+    if (!user) return;
+    return subscribeBillNotificationTap(billId => {
+      router.push(`/bills/${billId}` as Href);
+    });
+  }, [user]);
+
   const showStartupLoading = loading && !user && !guestBypass;
   const showStartupError = !loading && Boolean(sessionError) && !user && !guestBypass;
 
@@ -70,6 +107,17 @@ function AppBootstrapShell() {
           >
             <Stack.Screen name="(main)" />
             <Stack.Screen name="rooms/[roomTypeId]" />
+            <Stack.Screen name="rooms/compare" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="viewings/index" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="viewings/book" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="viewings/[bookingId]" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="services/[serviceId]" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="services/requests" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="services/register" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="services/reports" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="community/create" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="community/[postId]" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="community/mine" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="become-host" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="host/property-change" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="host/utilities" options={{ animation: 'slide_from_right' }} />
@@ -77,6 +125,8 @@ function AppBootstrapShell() {
             <Stack.Screen name="host/bill-detail" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="host/contract-create" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="host/contract-sign" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="bills/index" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="bills/[billId]" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
             <Stack.Screen name="register" options={{ animation: 'slide_from_right' }} />
           </Stack>
@@ -94,7 +144,11 @@ export default function RootLayout() {
         <FavoritesProvider>
           <HostProvider>
             <HostModeProvider>
-              <AppBootstrapShell />
+              <RoomSearchProvider>
+                <TroMayProvider>
+                  <AppBootstrapShell />
+                </TroMayProvider>
+              </RoomSearchProvider>
             </HostModeProvider>
           </HostProvider>
         </FavoritesProvider>

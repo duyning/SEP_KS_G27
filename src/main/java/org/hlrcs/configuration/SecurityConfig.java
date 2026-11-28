@@ -67,7 +67,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
+        configuration.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173" , "https://publications-constraint-builds-departure.trycloudflare.com"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
         configuration.setAllowCredentials(true);
@@ -96,6 +96,9 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
+                                "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
+                                "/api/webhooks/bank-reconciliation/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
                         .requestMatchers("/api/auth/profile/phone/**").authenticated()

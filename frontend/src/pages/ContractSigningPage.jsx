@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Download, FileText, LoaderCircle } from 'lucide-react';
 import ContractSigningForm, { ContractSigningStatus } from '../components/ContractSigningForm.jsx';
 import PhoneVerificationModal from '../components/HostPhoneVerificationModal.jsx';
@@ -24,7 +24,7 @@ function ContractSigningView({ token }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const [verifyingPhone, setVerifyingPhone] = useState(false);
-  const validToken = /^[A-Za-z0-9_-]{43}$/.test(token);
+  const validToken = /^(?:local\.)?[A-Za-z0-9_-]{43}$/.test(token);
 
   useEffect(() => {
     if (!validToken) return;
@@ -68,7 +68,9 @@ function ContractSigningView({ token }) {
       {!validToken && <p className="rc-sign-message" role="alert">Liên kết ký không hợp lệ. Hãy xin chủ trọ gửi lại liên kết.</p>}
       {failure && <div className="rc-sign-message">
         <p role="alert">{failure.message}</p>
-        {failure.status === 403 ? <button type="button" className="p-button primary" onClick={() => setVerifyingPhone(true)}>
+        {failure.status === 401 ? <Link to="/login" state={{ from: `/contracts/sign#${token}` }} className="p-button primary">
+          Đăng nhập để mở liên kết cũ
+        </Link> : failure.status === 403 && user ? <button type="button" className="p-button primary" onClick={() => setVerifyingPhone(true)}>
           Xác minh số điện thoại
         </button> : (
           <button type="button" className="p-button" onClick={() => {
@@ -89,8 +91,12 @@ function ContractSigningView({ token }) {
           <RentalContractDocument model={buildContractModel(contract)} />
         </div>
         {contract.tenantSignature ? <p className="rc-sign-message" role="status">Chữ ký của bạn đã được lưu.</p> : (
-          <ContractSigningForm name={contract.details.tenantName} documentHash={contract.documentHash}
-            onSign={async signature => setContract(await rentalContractsApi.signTenant(token, signature))} />
+          <ContractSigningForm name={contract.details.tenantName} phoneLabel="số điện thoại người thuê trên hợp đồng"
+            documentHash={contract.documentHash} onRequestOtp={(hash, signal) => rentalContractsApi.requestTenantOtp(token, hash, signal)}
+            onSign={async (signature, signal) => {
+              const signed = await rentalContractsApi.signTenant(token, signature, signal);
+              if (!signal.aborted) setContract(signed);
+            }} />
         )}
       </>}
       {verifyingPhone && <PhoneVerificationModal user={user} onClose={() => setVerifyingPhone(false)} onVerified={async () => {

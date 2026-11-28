@@ -1,5 +1,7 @@
 export type BillKind = 'MAIN' | 'UTILITIES';
-export type BillStatus = 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID';
+export type InvoiceType = 'RENT_AND_SERVICE' | 'UTILITIES' | 'LEGACY_COMBINED';
+export type BillStatus = 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'CANCELLED';
+export type EmailStatus = 'NOT_SENT' | 'PENDING' | 'SENT' | 'FAILED';
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'OTHER';
 export type BillingStatusFilter =
   | 'ALL'
@@ -8,6 +10,7 @@ export type BillingStatusFilter =
   | 'PAID'
   | 'OVERDUE'
   | 'DRAFT'
+  | 'CANCELLED'
   | 'EARLIER';
 
 export interface BillingSchedule {
@@ -41,6 +44,40 @@ export interface BillingCharge {
   amount: string | number;
 }
 
+export interface CoveringBillSummary {
+  id: number;
+  month: string;
+  status: BillStatus;
+  overdue: boolean;
+  dueDate: string;
+  rentFrom: string | null;
+  rentThrough: string | null;
+  totalAmount: string;
+  paidAmount: string;
+  outstanding: string;
+  pendingProofCount: number;
+  invoiceType?: InvoiceType;
+}
+
+export interface DashboardStats {
+  issuedInMonthTotal: string;
+  issuedInMonthCount: number;
+  draftInMonthCount: number;
+  collectedInMonthTotal: string;
+  collectedInMonthCount: number;
+  debtInMonthTotal: string;
+  debtInMonthCount: number;
+  overdueInMonthCount: number;
+  carryoverDebtTotal: string;
+  carryoverDebtCount: number;
+  totalOutstandingDebt: string;
+  unbilledDueTotal: string;
+  unbilledDueRoomCount: number;
+  missingConfigRoomCount: number;
+  prepaidRoomCount: number;
+  recognizedMonthlyAccrualTotal: string;
+}
+
 export interface BillingCandidate {
   roomId: number;
   roomNumber: string;
@@ -61,6 +98,15 @@ export interface BillingCandidate {
   mainIssued: boolean;
   utilityBillId: number | null;
   utilitiesAlreadyBilled: boolean;
+  billingCycleMonths?: number | null;
+  billingPeriodStart?: string | null;
+  billingPeriodEnd?: string | null;
+  paidThroughDate?: string | null;
+  nextBillingDate?: string | null;
+  monthlyBillingStatus?: string | null;
+  rentPrepaid?: boolean;
+  canCreateServiceOnlyBill?: boolean;
+  coveringBill?: CoveringBillSummary | null;
 }
 
 export interface BillingBill {
@@ -73,6 +119,7 @@ export interface BillingBill {
   tenantName: string | null;
   month: string;
   kind: BillKind;
+  invoiceType?: InvoiceType;
   dueDate: string;
   issuedAt: string | null;
   status: BillStatus;
@@ -87,6 +134,12 @@ export interface BillingBill {
   totalAmount: string;
   paidAmount: string;
   outstanding: string;
+  emailStatus?: EmailStatus | null;
+  emailRecipient?: string | null;
+  emailSentAt?: string | null;
+  emailSendCount?: number | null;
+  emailLastError?: string | null;
+  cancelledAt?: string | null;
 }
 
 export interface BillingPayment {
@@ -108,6 +161,8 @@ export interface BillingLedger {
   candidates: BillingCandidate[];
   bills: BillingBill[];
   earlierDebt: BillingBill[];
+  rentServiceStats?: DashboardStats | null;
+  utilityStats?: DashboardStats | null;
 }
 
 export interface BillingPeriodPayload {
@@ -142,11 +197,25 @@ export interface BillingPaymentPayload {
   note: string | null;
 }
 
+export const INVOICE_TYPE_LABELS: Record<InvoiceType, string> = {
+  RENT_AND_SERVICE: 'Tiền phòng & dịch vụ',
+  UTILITIES: 'Tiền điện & nước',
+  LEGACY_COMBINED: 'Hóa đơn trước đây',
+};
+
 export const BILL_STATUS_LABELS: Record<BillStatus, string> = {
   DRAFT: 'Bản nháp',
   UNPAID: 'Chưa thanh toán',
-  PARTIAL: 'Thu một phần',
+  PARTIAL: 'Thanh toán một phần',
   PAID: 'Đã thanh toán',
+  CANCELLED: 'Đã hủy',
+};
+
+export const EMAIL_STATUS_LABELS: Record<EmailStatus, string> = {
+  NOT_SENT: 'Chưa gửi email',
+  PENDING: 'Đang gửi email',
+  SENT: 'Đã gửi email',
+  FAILED: 'Gửi email lỗi',
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -201,7 +270,7 @@ export function formatIsoDateShort(iso?: string | null): string {
 }
 
 export function billPaidPercent(bill: Pick<BillingBill, 'status' | 'totalAmount' | 'paidAmount'> | null): number {
-  if (!bill || bill.status === 'DRAFT') return 0;
+  if (!bill || bill.status === 'DRAFT' || bill.status === 'CANCELLED') return 0;
   const total = vndValue(bill.totalAmount);
   if (total <= 0n) return 0;
   const paid = vndValue(bill.paidAmount);
@@ -238,6 +307,9 @@ export function billTotals(bills: readonly BillingBill[]): BillingTotals {
   for (const bill of bills) {
     if (bill.status === 'DRAFT') {
       draftCount++;
+      continue;
+    }
+    if (bill.status === 'CANCELLED') {
       continue;
     }
     const bTotal = vndValue(bill.totalAmount);
@@ -278,7 +350,6 @@ export function candidateNeedsSupplementalUtilities(candidate: BillingCandidate 
   return Boolean(
     candidate &&
       !candidate.issue &&
-      candidate.mainIssued &&
       candidate.utilities &&
       !candidate.utilitiesAlreadyBilled &&
       !candidate.utilityBillId &&
@@ -289,7 +360,15 @@ export function candidateNeedsSupplementalUtilities(candidate: BillingCandidate 
 export function candidateNeedsBilling(candidate: BillingCandidate | null | undefined): boolean {
   if (!candidate) return false;
   if (candidate.issue) return true;
-  if (!candidate.mainBillId) return true;
+  if (!candidate.mainBillId) {
+    if (candidate.monthlyBillingStatus === 'PREPAID') {
+      return candidateNeedsSupplementalUtilities(candidate);
+    }
+    if (candidate.coveringBill && !candidate.canCreateServiceOnlyBill) {
+      return candidateNeedsSupplementalUtilities(candidate);
+    }
+    return true;
+  }
   return candidateNeedsSupplementalUtilities(candidate);
 }
 
@@ -531,8 +610,8 @@ export function validateScheduleInput(input: {
   dueDay: number;
   firstDueDate: string;
 }): string | null {
-  if (!Number.isInteger(input.cycleMonths) || input.cycleMonths < 1 || input.cycleMonths > 12) {
-    return 'Chọn chu kỳ thu tiền từ 1 đến 12 tháng.';
+  if (!Number.isInteger(input.cycleMonths) || input.cycleMonths < 1 || input.cycleMonths > 24) {
+    return 'Chọn chu kỳ thu tiền từ 1 đến 24 tháng.';
   }
   if (!Number.isInteger(input.dueDay) || input.dueDay < 1 || input.dueDay > 31) {
     return 'Ngày thu dự định phải từ ngày 1 đến ngày 31.';

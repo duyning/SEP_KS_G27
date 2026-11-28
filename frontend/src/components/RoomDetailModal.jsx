@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import AvailabilityNotice from './AvailabilityNotice.jsx';
 import { roomAvailability } from '../services/availability.js';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
+  Droplets,
+  ExternalLink,
+  FilePlus2,
   Layers,
   LoaderCircle,
   Pencil,
   Ruler,
+  Settings,
   Trash2,
   Users,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import HostDrawer from './HostDrawer.jsx';
 import RoomContractsPanel from './RoomContractsPanel.jsx';
@@ -20,6 +27,7 @@ import { hostApi } from '../services/host.js';
 import { ROOM_AMENITIES, money } from '../services/room-types.js';
 import { editRoom, roomPayload, leaseDateLabel } from '../services/rooms.js';
 import { formatFloorHeading, getRoomVisualState } from '../services/host-management.js';
+import { WATER_METHOD_META, formatUtilityMonth, utilitiesApi, utilitiesPath } from '../services/utilities-v2.js';
 
 export default function RoomDetailModal({
   room,
@@ -35,6 +43,7 @@ export default function RoomDetailModal({
   const [quickBusy, setQuickBusy] = useState('');
   const [quickError, setQuickError] = useState('');
   const [section, setSection] = useState(initialSection);
+  const [utilityConfig, setUtilityConfig] = useState(null);
   const requestRef = useRef(null);
 
   useEffect(() => () => requestRef.current?.abort(), []);
@@ -42,6 +51,17 @@ export default function RoomDetailModal({
     setQuickError('');
     setQuickBusy('');
   }, [room?.roomId, room?.status, room?.confirmedAt]);
+
+  useEffect(() => {
+    if (!room?.propertyId) return;
+    const controller = new AbortController();
+    utilitiesApi.getConfig(room.propertyId, null, controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) setUtilityConfig(data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [room?.propertyId]);
 
   if (!room) return null;
 
@@ -135,9 +155,29 @@ export default function RoomDetailModal({
       </nav>
       {section !== 'room' ? <RoomTenancyPanel room={room} canManage={canManage} section={section}
         onSectionChange={setSection} onRoomSaved={onTenancySaved}
-        onCreateContract={onChangeStatus ? tenancy => onChangeStatus(room, 'OCCUPIED', true, tenancy) : undefined}
+        onCreateContract={onChangeStatus ? tenancy => onChangeStatus(room, 'OCCUPIED', false, tenancy) : undefined}
       /> : <div className="hm-drawer-sections">
-        {canManage&&<RoomContractsPanel room={room} onCreate={onChangeStatus?()=>onChangeStatus(room,'OCCUPIED',true):undefined}/>}
+        {room.missingContract && canManage && onChangeStatus && (
+          <div className="rsc-missing-contract-banner" role="alert">
+            <div className="rsc-missing-contract-copy">
+              <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <strong>Thiếu hợp đồng thuê phòng</strong>
+                <p>Phòng đang thuê từ trước nhưng chưa có hợp đồng lưu trữ trên NestHub. Bạn có thể tạo mới hoặc tải lên hợp đồng bên ngoài mà không làm mất lịch sử thanh toán/điện nước.</p>
+              </div>
+            </div>
+            <MotionButton type="button" className="hm-btn hm-btn-primary" onClick={() => onChangeStatus(room, 'OCCUPIED', false)}>
+              <FilePlus2 size={15} aria-hidden="true" />
+              <span>Bổ sung hợp đồng</span>
+            </MotionButton>
+          </div>
+        )}
+        {room.scheduledStartDate && (
+          <div className="rsc-info-banner" role="status">
+            <span>Phòng đã có hợp đồng <strong>đặt lịch hiệu lực</strong> từ ngày <strong>{leaseDateLabel(room.scheduledStartDate)}</strong>.</span>
+          </div>
+        )}
+        {canManage&&<RoomContractsPanel room={room} onCreate={onChangeStatus?()=>onChangeStatus(room,'OCCUPIED',false):undefined}/>}
         <dl className="hm-drawer-stat-grid is-three">
           <div className="hm-drawer-stat">
             <dt>
@@ -251,6 +291,50 @@ export default function RoomDetailModal({
             </div>
             {room.status==='OCCUPIED'&&<><div className="hm-kv-row"><dt>Ngày bắt đầu ở</dt><dd>{leaseDateLabel(room.leaseStartDate)}</dd></div><div className="hm-kv-row"><dt>Ngày kết thúc ở</dt><dd>{leaseDateLabel(room.leaseEndDate)}</dd></div></>}
           </dl>
+        </section>
+
+        <section className="hm-drawer-section ut-room-config-box" aria-label="Cấu hình điện nước kế thừa từ nhà trọ">
+          <header className="ut-room-config-head">
+            <h3>Điện nước kế thừa từ nhà trọ</h3>
+            <Link
+              className="ut-micro-link"
+              to={utilitiesPath('settings', { propertyId: room.propertyId })}
+              onClick={onClose}
+            >
+              <Settings size={12} aria-hidden="true" />
+              <span>Thay đổi tại Cấu hình điện nước</span>
+              <ExternalLink size={11} aria-hidden="true" />
+            </Link>
+          </header>
+          {utilityConfig?.activeConfig ? (
+            <dl className="hm-kv-list">
+              <div className="hm-kv-row">
+                <dt><Zap size={13} aria-hidden="true" /> Đơn giá điện đang áp dụng</dt>
+                <dd><strong>{money(utilityConfig.activeConfig.electricityUnitPrice)} đ/kWh</strong></dd>
+              </div>
+              <div className="hm-kv-row">
+                <dt><Droplets size={13} aria-hidden="true" /> Phương thức tính tiền nước</dt>
+                <dd>{WATER_METHOD_META[utilityConfig.activeConfig.waterCalculationMethod]?.label || 'Chưa cấu hình'}</dd>
+              </div>
+              <div className="hm-kv-row">
+                <dt>Đơn giá nước</dt>
+                <dd>
+                  <strong>
+                    {money(utilityConfig.activeConfig.waterUnitPrice)}{' '}
+                    {WATER_METHOD_META[utilityConfig.activeConfig.waterCalculationMethod]?.unit || ''}
+                  </strong>
+                </dd>
+              </div>
+              <div className="hm-kv-row">
+                <dt>Kỳ có hiệu lực</dt>
+                <dd>Từ {formatUtilityMonth(utilityConfig.activeConfig.effectiveFromMonth)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="hm-muted" style={{ margin: 0, fontSize: 13 }}>
+              Nhà trọ chưa cấu hình giá điện nước tập trung. Chọn <em>Thay đổi tại Cấu hình điện nước</em> để thiết lập một lần cho tất cả phòng.
+            </p>
+          )}
         </section>
 
         <section className="hm-drawer-section">

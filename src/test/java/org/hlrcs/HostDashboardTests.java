@@ -1074,7 +1074,19 @@ class HostDashboardTests {
         int first=json.readTree(roomWrite(auth,"POST",null,roomDetails(typeId,"P.101")).body()).path("data").path("roomId").asInt();
         int second=json.readTree(roomWrite(auth,"POST",null,roomDetails(typeId,"P.102")).body()).path("data").path("roomId").asInt();
         var type=roomTypes.findById(typeId).orElseThrow();type.setAvailabilityConfirmedAt(java.time.Instant.now());roomTypes.save(type);
-        var payload=new java.util.HashMap<String,Object>(Map.of("propertyId",property.getPropertyId(),"roomIds",java.util.List.of(first,second),"status","OCCUPIED","leaseStartDate","2026-11-14","leaseEndDate","2027-11-14"));
+        var contractA = Map.<String, Object>ofEntries(
+                Map.entry("roomId", first), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê 1"), Map.entry("tenantPhone", "0912345678"),
+                Map.entry("rent", 2200000), Map.entry("deposit", 2200000),
+                Map.entry("paymentDay", 5), Map.entry("terms", "Điều khoản thuê phòng"), Map.entry("reviewed", true));
+        var contractB = Map.<String, Object>ofEntries(
+                Map.entry("roomId", second), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê 2"), Map.entry("tenantPhone", "0912345679"),
+                Map.entry("rent", 2200000), Map.entry("deposit", 2200000),
+                Map.entry("paymentDay", 5), Map.entry("terms", "Điều khoản thuê phòng"), Map.entry("reviewed", true));
+        var payload=new java.util.HashMap<String,Object>(Map.of("propertyId",property.getPropertyId(),"roomIds",java.util.List.of(first,second),"status","OCCUPIED","leaseStartDate","2026-11-14","leaseEndDate","2027-11-14","contracts",java.util.List.of(contractA,contractB)));
         var response=bulkRooms(auth,payload);assertEquals(200,response.statusCode(),response.body());
         var saved=json.readTree(response.body()).path("data");assertEquals(2,saved.size());
         for(var id:java.util.List.of(first,second)){
@@ -1086,6 +1098,7 @@ class HostDashboardTests {
         assertEquals(0,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
         var reloaded=json.readTree(hostGet(auth,"/rooms?propertyId="+property.getPropertyId()).body()).path("data").path("rooms");
         assertEquals("2027-11-14",reloaded.get(0).path("leaseEndDate").asString());
+        payload.remove("contracts");
         payload.put("status","VACANT");assertEquals(200,bulkRooms(auth,payload).statusCode());
         assertEquals(2,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
         for(var id:java.util.List.of(first,second)){var room=physicalRooms.findById(id).orElseThrow();assertNull(room.getLeaseStartDate());assertNull(room.getLeaseEndDate());}
@@ -1123,8 +1136,18 @@ class HostDashboardTests {
         var typeData=json.readTree(hostGet(auth,"/room-types/"+typeId).body()).path("data");assertEquals(1,typeData.path("totalRooms").asInt());assertEquals(1,typeData.path("vacantRooms").asInt());assertEquals(id,typeData.path("rooms").get(0).path("roomId").asInt());
         var propertyData=json.readTree(propertyDetail(auth,"").body()).path("data").path("records").get(0);assertEquals(1,propertyData.path("totalRooms").asInt());assertEquals(1,propertyData.path("vacantRooms").asInt());
         assertEquals(1,json.readTree(dashboard(auth,"").body()).path("data").path("availableRoomCount").asInt());
-        var custom=roomDetails(typeId,"P.102");custom.put("customPrice",2800000);custom.put("status","OCCUPIED");custom.put("leaseStartDate","2026-11-14");custom.put("leaseEndDate","2027-11-14");
+        var custom=roomDetails(typeId,"P.102");custom.put("customPrice",2800000);
         var second=roomWrite(auth,"POST",null,custom);assertEquals(200,second.statusCode());assertEquals(2800000,json.readTree(second.body()).path("data").path("price").asInt());
+        int secondId=json.readTree(second.body()).path("data").path("roomId").asInt();
+        var secondContract = Map.<String, Object>ofEntries(
+                Map.entry("roomId", secondId), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê P102"), Map.entry("tenantPhone", "0912345678"),
+                Map.entry("rent", 2800000), Map.entry("deposit", 2800000),
+                Map.entry("paymentDay", 5), Map.entry("terms", "Điều khoản thuê phòng"), Map.entry("reviewed", true));
+        assertEquals(200, bulkRooms(auth, Map.of("propertyId", property.getPropertyId(), "roomIds", java.util.List.of(secondId),
+                "status", "OCCUPIED", "leaseStartDate", "2026-11-14", "leaseEndDate", "2027-11-14",
+                "contracts", java.util.List.of(secondContract))).statusCode());
         assertEquals(2,physicalRooms.countByProperty_PropertyId(property.getPropertyId()));assertEquals(1,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
     }
     @Test void roomsRejectMissingForeignTypesBadFieldsAndDuplicateNumbers() throws Exception {
@@ -1171,7 +1194,16 @@ class HostDashboardTests {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Room status").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
         int id=json.readTree(roomWrite(auth,"POST",null,roomDetails(typeId,"P.101")).body()).path("data").path("roomId").asInt();
-        var values=roomDetails(typeId,"P.101");values.put("status","OCCUPIED");values.put("leaseStartDate","2026-11-14");values.put("leaseEndDate","2027-11-14");assertEquals(200,roomWrite(auth,"PUT",id,values).statusCode());
+        var values=roomDetails(typeId,"P.101");values.put("status","OCCUPIED");values.put("leaseStartDate","2026-11-14");values.put("leaseEndDate","2027-11-14");
+        // Direct PUT VACANT -> OCCUPIED without contract is forbidden (400)
+        assertEquals(400,roomWrite(auth,"PUT",id,values).statusCode());
+        var roomContract = Map.<String, Object>ofEntries(
+                Map.entry("roomId", id), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê P101"), Map.entry("tenantPhone", "0912345678"),
+                Map.entry("rent", 2200000), Map.entry("deposit", 2200000),
+                Map.entry("paymentDay", 5), Map.entry("terms", "Điều khoản thuê phòng"), Map.entry("reviewed", true));
+        assertEquals(200,bulkRooms(auth,Map.of("propertyId",property.getPropertyId(),"roomIds",java.util.List.of(id),"status","OCCUPIED","leaseStartDate","2026-11-14","leaseEndDate","2027-11-14","contracts",java.util.List.of(roomContract))).statusCode());
         assertEquals(409,roomWrite(auth,"DELETE",id,null).statusCode());
         var other=token(account(UserRole.ROOM_HOST));assertEquals(404,roomWrite(other,"PUT",id,values).statusCode());assertEquals(404,roomWrite(other,"DELETE",id,null).statusCode());
         bookings.save(Booking.builder().renter(account(UserRole.USER)).roomType(roomTypes.findById(typeId).orElseThrow()).status(BookingStatus.PENDING).scheduledDate(LocalDateTime.now().plusDays(1)).build());

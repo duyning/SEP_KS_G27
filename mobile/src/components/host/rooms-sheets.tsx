@@ -345,7 +345,7 @@ export function RoomsMenuSheet({
                 scaleTo={0.98}
                 disabled={!hasRooms}
                 style={[s.menuOption, !hasRooms && { opacity: 0.45 }]}
-                accessibilityLabel="Phiếu thu và công nợ"
+                accessibilityLabel="Hóa đơn và công nợ"
                 onPress={() => {
                   onClose();
                   onOpenBilling();
@@ -355,9 +355,9 @@ export function RoomsMenuSheet({
                   <Feather name="file-text" size={18} color={c.primary} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={s.menuOptionTitle}>Phiếu thu & Công nợ</Text>
+                  <Text style={s.menuOptionTitle}>Hóa đơn &amp; công nợ</Text>
                   <Text style={s.menuOptionSub}>
-                    Lập phiếu thu, theo dõi công nợ, ghi nhận thanh toán và chu kỳ thu
+                    Lập hóa đơn, theo dõi công nợ, ghi nhận thanh toán và chu kỳ thu
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={c.textMuted} />

@@ -40,7 +40,7 @@
 .portal-nav-group{margin-bottom:28px}
 .portal-nav-group>p{font-size:10px;font-weight:750;color:#94a3b8;margin:10px 12px 12px}
 .portal-nav-link{display:flex;align-items:center;gap:12px;border:0;border-left:3px solid transparent;background:none;border-radius:6px;min-height:46px;padding:10px 12px;width:100%;color:#64748b;text-align:left;font-weight:600;font-size:13px;line-height:1.5}
-.portal-nav-link.active{background:#f0fdfa;color:#0f766e;border-left-color:#0f766e}
+.portal-nav-link.active{background:#e0f5f0;color:#0f766e;border-left-color:#0d9488;font-weight:650}
 .portal-nav-link:hover{background:#f8fafc;color:#0f766e}
 .portal-sidebar-footer{padding:16px;border-top:1px solid var(--p-border)}
 .staff-portal .portal-sidebar>nav{padding:16px 12px 24px;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;scrollbar-gutter:stable}

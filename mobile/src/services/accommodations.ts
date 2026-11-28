@@ -17,7 +17,10 @@ export interface AccommodationSummary {
   waterPrice?: number;
   latitude?: number;
   longitude?: number;
+  availabilityConfirmedAt?: string | null;
+  availabilityConfirmationStatus?: string | null;
   availabilityStale?: boolean;
+  distanceKm?: number | null;
 }
 
 export interface AccommodationPage {
@@ -28,16 +31,34 @@ export interface AccommodationPage {
   totalPages: number;
 }
 
+export type SearchSortOption =
+  | 'recommended'
+  | 'newest'
+  | 'price-asc'
+  | 'price-desc'
+  | 'area-desc'
+  | 'rating-desc'
+  | 'nearest';
+
 export interface SearchFilters {
   page?: number;
   size?: number;
   q?: string;
   location?: string;
   price?: string;
-  sort?: 'newest' | 'price-asc' | 'price-desc' | 'area-desc';
+  sort?: SearchSortOption;
   type?: string;
   amenities?: string;
   availableOnly?: boolean;
+  originLat?: number;
+  originLng?: number;
+  radiusKm?: number;
+  originLabel?: string;
+  verifiedOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  minArea?: number;
+  minCapacity?: number;
 }
 
 export function getApiBase(): string {
@@ -98,15 +119,38 @@ export interface AccommodationDetail {
   propertyAmenities: string[];
   selectedRules: string[];
   rules?: string;
+  publishedAt?: string | null;
   mapUrl?: string;
   nearby?: string;
+  reviews?: {
+    averageRating: number | null;
+    totalReviews: number;
+    ratingCounts: number[];
+  } | null;
   publicContact?: { phone?: string; zaloPhone?: string; hostName?: string };
   roomTypes: AccommodationSummary[];
 }
 
-export async function fetchAccommodationDetail(propertyId: number, roomTypeId: number, signal?: AbortSignal): Promise<AccommodationDetail> {
+export async function fetchAccommodationDetail(
+  propertyId: number,
+  roomTypeId: number,
+  signal?: AbortSignal,
+  origin?: { originLat: number; originLng: number } | null
+): Promise<AccommodationDetail> {
   if (![propertyId, roomTypeId].every(id => Number.isSafeInteger(id) && id > 0)) throw new Error('Đường dẫn phòng không hợp lệ.');
-  const { response, result } = await requestJson(`${getApiBase()}/api/properties/${propertyId}/room-types/${roomTypeId}/details`, { signal });
+  const params = new URLSearchParams();
+  if (
+    origin &&
+    Number.isFinite(origin.originLat) &&
+    Number.isFinite(origin.originLng) &&
+    Math.abs(origin.originLat) <= 90 &&
+    Math.abs(origin.originLng) <= 180
+  ) {
+    params.set('originLat', String(origin.originLat));
+    params.set('originLng', String(origin.originLng));
+  }
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  const { response, result } = await requestJson(`${getApiBase()}/api/properties/${propertyId}/room-types/${roomTypeId}/details${suffix}`, { signal });
   if (!response.ok || !result?.success || !result.data?.summary) throw new Error(result?.message || 'Không thể tải chi tiết. Phòng có thể đã ngừng công khai.');
   return result.data;
 }
@@ -168,6 +212,13 @@ export function formatPriceVND(amount?: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(amount)} đ/tháng`;
 }
 
+export function formatExactPriceVND(amount?: number): string {
+  if (amount == null || !Number.isFinite(amount) || amount <= 0) {
+    return 'Liên hệ giá';
+  }
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))}đ/tháng`;
+}
+
 export async function fetchAccommodations(
   filters: SearchFilters = {},
   signal?: AbortSignal
@@ -180,10 +231,34 @@ export async function fetchAccommodations(
   if (filters.q?.trim()) params.set('q', filters.q.trim());
   if (filters.location?.trim() && filters.location !== 'all') params.set('location', filters.location.trim());
   if (filters.price?.trim() && filters.price !== 'all') params.set('price', filters.price.trim());
-  if (filters.sort?.trim()) params.set('sort', filters.sort.trim());
+
+  const hasOrigin =
+    typeof filters.originLat === 'number' &&
+    typeof filters.originLng === 'number' &&
+    Number.isFinite(filters.originLat) &&
+    Number.isFinite(filters.originLng) &&
+    Math.abs(filters.originLat) <= 90 &&
+    Math.abs(filters.originLng) <= 180;
+
+  if (filters.sort?.trim()) {
+    const safeSort = filters.sort === 'nearest' && !hasOrigin ? 'recommended' : filters.sort.trim();
+    params.set('sort', safeSort);
+  }
   if (filters.type?.trim() && filters.type !== 'all') params.set('type', filters.type.trim());
   if (filters.amenities?.trim()) params.set('amenities', filters.amenities.trim());
   if (filters.availableOnly != null) params.set('availableOnly', String(filters.availableOnly));
+  if (hasOrigin) {
+    params.set('originLat', String(filters.originLat));
+    params.set('originLng', String(filters.originLng));
+    if (
+      typeof filters.radiusKm === 'number' &&
+      Number.isFinite(filters.radiusKm) &&
+      filters.radiusKm > 0 &&
+      filters.radiusKm <= 50
+    ) {
+      params.set('radiusKm', String(filters.radiusKm));
+    }
+  }
 
   const url = `${base}/api/properties/search?${params.toString()}`;
   const { response, result } = await requestJson(url, {

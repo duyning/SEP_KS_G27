@@ -31,7 +31,14 @@ export const SIGNATURE_CANVAS_HEIGHT = 200;
 export const SCAN_MAX_FILES = 5;
 export const SCAN_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const SCAN_MAX_TOTAL_BYTES = 10 * 1024 * 1024;
-export const SCAN_ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+export const SCAN_DOCX_MIME =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const SCAN_ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'application/pdf',
+  SCAN_DOCX_MIME,
+]);
 
 export interface ContractTemplateItem {
   id: string;

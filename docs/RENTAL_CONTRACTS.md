@@ -41,22 +41,74 @@ Không tự đổi trạng thái khi đến ngày kết thúc.
 
 ### Ký hợp đồng trên web
 
-1. Chủ trọ mở hợp đồng hiện hành rồi bấm **Ký hợp đồng**. Chọn ký bằng họ tên
-   hoặc vẽ chữ ký, tích ô đồng ý và bấm **Xác nhận ký**.
-2. Bấm **Tạo liên kết mời ký**, sao chép và gửi riêng cho người thuê. Liên kết
-   có hạn ký 7 ngày. Tạo liên kết mới sẽ thay thế liên kết cũ. Khi hai bên dùng
-   thiết bị khác nhau, gửi liên kết từ địa chỉ web mà cả hai truy cập được.
-3. Người thuê mở liên kết, đăng nhập, xác minh qua SMS nếu cần và dùng số điện
-   thoại đã ghi trong hợp đồng. Sau khi đọc hợp đồng, ký ở cuối trang.
-4. Chữ ký và thời điểm ký xuất hiện trong bản xem và PDF. Chủ trọ có thể mở lại
-   hợp đồng để xem chữ ký mới nhất. Sau khi ký, người thuê có thể dùng lại liên
-   kết để đọc hoặc tải PDF từ chính tài khoản đã ký.
+1. Chủ trọ mở hợp đồng rồi bấm **Ký hợp đồng → Gửi mã OTP**. Mã đến số điện thoại
+   tài khoản chủ trọ. Nhập mã, tích ô đồng ý và bấm **Xác nhận ký**.
+2. Bấm **Gửi cho người thuê** để gửi link qua SMS đến số ghi trên hợp đồng.
+   Link có hiệu lực 7 ngày. Gửi lại sẽ thay thế link trước.
+3. Người thuê mở link để đọc hợp đồng trực tiếp. Ở cuối trang, bấm **Gửi mã OTP**,
+   nhập mã đến số ghi trên hợp đồng và xác nhận ký.
+4. Bản hợp đồng và PDF hiển thị chữ ký cùng thời điểm ký của từng bên.
 
-Server lưu mã băm nội dung, người ký, chữ ký và thời điểm ký theo từng bên.
-Hợp đồng đã kết thúc giữ lại chữ ký đã lưu. Mã liên kết mời ký được lưu dưới
-dạng mã băm.
+Backend kiểm tra mã OTP riêng cho từng bên và phiên bản hợp đồng. Mã có hiệu lực
+5 phút và được dùng một lần. Nội dung hợp đồng, mã băm, số điện thoại đã xác minh
+và mã tham chiếu gửi tin được ghi nhận cùng chữ ký.
 
-## Đọc bản scan
+Đặt `CONTRACT_SIGNING_PUBLIC_URL` thành địa chỉ HTTPS mà người thuê có thể truy
+cập. Khi chạy NestHub từ `http://localhost:5173` hoặc `http://127.0.0.1:5173`,
+chủ trọ có thể tạo link ký để mở trên máy đó và thử luồng người thuê. Link này
+có hiệu lực 1 giờ. Thao tác tạo link cục bộ không gửi SMS mời ký. Bước gửi mã OTP
+vẫn dùng dịch vụ SMS và lưu chữ ký khi xác nhận thành công.
+
+Backend dùng cấu hình SMS hiện có. Với eSMS, mẫu nhận mã mặc định dùng cấu
+hình OTP hiện có. Để gửi SMS mời ký, dùng Brandname và mẫu chứa link đã được
+duyệt. Có thể đặt Brandname riêng bằng `CONTRACT_SIGNING_ESMS_BRANDNAME` và
+nội dung đã duyệt bằng `CONTRACT_SIGNING_INVITE_SMS_TEMPLATE` với một vị trí
+`{link}`. Nếu eSMS từ chối Brandname hoặc mẫu, dùng **Sao chép link ký** để
+chia sẻ riêng với người thuê. Nếu dùng Twilio, cấu hình thêm
+`TWILIO_MESSAGING_SERVICE_SID` cho tin nhắn hợp đồng.
+
+## Quét CCCD và hợp đồng qua HH Tech
+
+Khai báo trong `config/ai-local.properties` của backend và khởi động lại:
+
+```properties
+xai.grok.api-key=<khóa HH Tech>
+xai.grok.base-url=https://hhtechapi.com/v1
+xai.grok.model=claude-opus-5-5
+xai.grok.timeout-seconds=45
+xai.grok.identity-timeout-seconds=60
+xai.grok.page-timeout-seconds=60
+xai.grok.document-timeout-seconds=90
+```
+
+Khi có khóa HH Tech, backend ưu tiên cấu hình này cho CCCD của người thuê và
+người ở cùng, OCR từng trang và trích xuất hợp đồng. Các yêu cầu gọi
+`POST /v1/messages` bằng chuẩn Anthropic của HH Tech. Giao diện hiển thị tên
+HH Tech trước khi gửi tài liệu. PDF có lớp chữ rõ vẫn được trích xuất cục bộ
+ở chế độ quét từng trang. Khóa nằm trong cấu hình backend.
+
+`xai.grok.timeout-seconds` áp dụng khi trích xuất từ văn bản. Quét CCCD và
+mỗi trang hợp đồng lần lượt dùng `xai.grok.identity-timeout-seconds` và
+`xai.grok.page-timeout-seconds`, mặc định 60 giây cho mỗi yêu cầu.
+Hai luồng dùng chung bộ kết nối HTTP. Nếu bước mở kết nối vượt 10 giây, máy chủ
+thử kết nối lại một lần trong thời gian còn lại của yêu cầu.
+Luồng **Nhập hợp đồng có sẵn** với HH Tech đọc tối đa hai trang đồng thời và
+hiển thị số trang đã xử lý. Các trang đọc được vẫn xuất hiện ở bước đối chiếu
+khi một trang khác gặp lỗi. Hệ thống dùng văn bản đã đọc để trích xuất thông
+tin tại máy chủ. Người dùng có thể quét lại riêng trang lỗi. API quét nguyên
+tài liệu dùng `xai.grok.document-timeout-seconds` với mặc định 90 giây.
+
+## Quét CCCD người thuê khi chưa cấu hình HH Tech
+
+Đặt `TENANT_IDENTITY_CLAUDE_API_KEY` trong môi trường backend hoặc
+`tenant.identity.claude.key` trong `config/ai-local.properties` bằng khóa từ
+Claude Console. Nếu khóa không gắn với một workspace cụ thể, đặt thêm
+`TENANT_IDENTITY_CLAUDE_WORKSPACE_ID` hoặc `tenant.identity.claude.workspace-id`.
+Khởi động lại backend để giao diện hiển thị **Quét bằng Claude**. Claude mặc
+định dùng `claude-haiku-5-5` cho ảnh CCCD của người thuê và người ở cùng.
+Khi chưa khai báo khóa Claude, luồng đó dùng cấu hình Gemini hiện có.
+
+## Đọc bản scan khi chưa cấu hình HH Tech
 
 Dùng Gemini multimodal `generateContent`, inline JPG/PNG/PDF và JSON schema,
 không có OCR giả lập trong runtime. Cấu hình backend:

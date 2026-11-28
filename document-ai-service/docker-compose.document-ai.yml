@@ -1,0 +1,37 @@
+services:
+  document-ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nesthub-document-ai
+    ports:
+      - "8091:8091"
+    env_file:
+      - .env
+    environment:
+      DOC_AI_OCR_DEVICE: ${DOC_AI_OCR_DEVICE:-cpu}
+      DOC_AI_WARMUP_ON_STARTUP: ${DOC_AI_WARMUP_ON_STARTUP:-true}
+    restart: unless-stopped
+    volumes:
+      - paddle-models:/root/.paddleocr
+      - paddle-cache:/root/.paddlex
+
+  # Optional S3-compatible local storage for private document storage testing
+  minio:
+    image: minio/minio:latest
+    profiles: ["storage"]
+    container_name: nesthub-document-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${DOC_STORAGE_S3_ACCESS_KEY:-nesthub_dev}
+      MINIO_ROOT_PASSWORD: ${DOC_STORAGE_S3_SECRET_KEY:-nesthub_dev_secret_change_me}
+    volumes:
+      - minio-data:/data
+
+volumes:
+  paddle-models:
+  paddle-cache:
+  minio-data:

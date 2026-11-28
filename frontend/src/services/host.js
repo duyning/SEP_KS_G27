@@ -66,7 +66,16 @@ export const hostApi = {
   async updateRoomStatuses(data,signal){
     const result=await request('/rooms/status',{basePath:'/api/host',method:'PATCH',body:data,signal});
     const expected=new Set(data.roomIds);
-    if(!Array.isArray(result)||result.length!==expected.size||new Set(result.map(room=>room.roomId)).size!==expected.size||!result.every(room=>validRoom(room)&&expected.has(room.roomId)&&room.propertyId===data.propertyId&&room.status===data.status&&(data.status!=='OCCUPIED'||room.leaseStartDate===data.leaseStartDate&&room.leaseEndDate===data.leaseEndDate)))throw new ApiError('Chưa xác nhận được đầy đủ kết quả cập nhật. Vui lòng tải lại danh sách.',502);
+    const byContractRoom=new Map((data.contracts||[]).map(c=>[c.roomId,c]));
+    if(!Array.isArray(result)||result.length!==expected.size||new Set(result.map(room=>room.roomId)).size!==expected.size||!result.every(room=>{
+      if(!validRoom(room)||!expected.has(room.roomId)||room.propertyId!==data.propertyId)return false;
+      if(data.status!=='OCCUPIED')return room.status===data.status;
+      if(room.status==='VACANT'&&room.scheduledStartDate)return true;
+      const c=byContractRoom.get(room.roomId);
+      const expectedStart=c?.startDate||data.leaseStartDate;
+      const expectedEnd=c?.endDate||data.leaseEndDate;
+      return room.status==='OCCUPIED'&&(!expectedStart||room.leaseStartDate===expectedStart)&&(!expectedEnd||room.leaseEndDate===expectedEnd);
+    }))throw new ApiError('Chưa xác nhận được đầy đủ kết quả cập nhật. Vui lòng tải lại danh sách.',502);
     return result;
   },
   async registrationEligibility(signal) {

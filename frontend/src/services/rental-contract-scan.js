@@ -1,10 +1,22 @@
+import {rentalContractsApi} from './rental-contracts.js';
+
+const PARALLEL_PAGE_SCANS=2;
+
+export const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 export const SCAN_LIMITS={
   maxFiles:5,
   maxFileBytes:5*1024*1024,
   maxTotalBytes:10*1024*1024,
   maxTotalPages:20,
-  allowedTypes:['image/jpeg','image/png','application/pdf'],
+  allowedTypes:['image/jpeg','image/png','application/pdf',DOCX_MIME],
 };
+
+export function isSupportedScanFile(file){
+  if(!file)return false;
+  if(SCAN_LIMITS.allowedTypes.includes(file.type))return true;
+  return typeof file.name==='string'&&file.name.toLowerCase().endsWith('.docx');
+}
 
 export const SCAN_STEPS=[
   {id:1,key:'select',label:'Chọn tệp'},
@@ -29,14 +41,14 @@ export function formatFileSize(bytes){
 
 export function validateScanQueue(files){
   if(!Array.isArray(files)||files.length===0){
-    return 'Chọn từ 1 đến 5 ảnh JPG/PNG hoặc PDF theo đúng thứ tự trang.';
+    return 'Chọn từ 1 đến 5 ảnh JPG/PNG, PDF hoặc Word (.docx) theo đúng thứ tự trang.';
   }
   if(files.length>SCAN_LIMITS.maxFiles){
     return `Chỉ hỗ trợ tối đa ${SCAN_LIMITS.maxFiles} tệp (đang có ${files.length} tệp). Vui lòng gỡ bớt tệp thay vì bỏ bớt tự động.`;
   }
   for(const f of files){
-    if(!SCAN_LIMITS.allowedTypes.includes(f.type)){
-      return `Tệp "${f.name}" không đúng định dạng. Chỉ hỗ trợ JPG, PNG hoặc PDF.`;
+    if(!isSupportedScanFile(f)){
+      return `Tệp "${f.name}" không đúng định dạng. Chỉ hỗ trợ JPG, PNG, PDF hoặc Word (.docx).`;
     }
     if(!f.size||f.size>SCAN_LIMITS.maxFileBytes){
       return `Tệp "${f.name}" vượt quá giới hạn 5 MB mỗi tệp (${formatFileSize(f.size)}).`;
@@ -122,6 +134,43 @@ export function createPageState(apiPage){
     confirmed:false,
     rescanning:false,
   };
+}
+
+export async function scanExternalContractPages(roomId,files,{signal,provider,onProgress}){
+  const photoOnly=files.every(file=>file.type==='image/jpeg'||file.type==='image/png');
+  const manifest=photoOnly
+    ?{totalPages:files.length,pages:files.map((file,fileIndex)=>{
+      const fileId=`F${fileIndex+1}`;
+      return {fileId,pageId:`${fileId}-P1`,fileIndex,fileName:file.name,sourcePageIndex:1,
+        pageNumber:fileIndex+1,totalPages:files.length};
+    })}
+    :await rentalContractsApi.inspectScan(roomId,files,signal);
+  signal.throwIfAborted();
+
+  const pages=new Array(manifest.pages.length);
+  const extractionMethod=provider==='HH Tech'?'HHTECH_OCR':'GEMINI_OCR';
+  let next=0;
+  let completed=0;
+  onProgress(completed,manifest.totalPages);
+  async function scanNextPages(){
+    while(next<manifest.pages.length){
+      signal.throwIfAborted();
+      const index=next++;
+      const meta=manifest.pages[index];
+      try{
+        const result=await rentalContractsApi.scanPage(roomId,meta,files[meta.fileIndex],signal);
+        signal.throwIfAborted();
+        pages[index]=createPageState(result);
+      }catch(error){
+        signal.throwIfAborted();
+        pages[index]=createPageState({...meta,extractionMethod,pageStatus:'unreadable',
+          error:error.message||'Chưa đọc được trang này.'});
+      }
+      onProgress(++completed,manifest.totalPages);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(PARALLEL_PAGE_SCANS,pages.length)},scanNextPages));
+  return pages;
 }
 
 /**

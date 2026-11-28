@@ -1,0 +1,163 @@
+package org.hlrcs.service;
+
+import lombok.RequiredArgsConstructor;
+import org.hlrcs.entity.*;
+import org.hlrcs.entity.BankAccount.SetupMethod;
+import org.hlrcs.entity.BankAccount.Status;
+import org.hlrcs.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+/**
+ * Resolves the effective receiving payment account for a property strictly enforcing multi-tenant & fallback rules:
+ * 1. If property uses a custom payment account -> use it ONLY if ACTIVE & owned by same landlord; if INACTIVE, report INVALID_CUSTOM_INACTIVE (NEVER silently fall back!).
+ * 2. If property uses default account (or no explicit setting yet) -> use landlord's ACTIVE default BankAccount.
+ * 3. Backward compatibility: if no BankAccount exists yet, fall back to legacy PropertyBillingConfig if configured.
+ * 4. Otherwise -> MISSING_ACCOUNT.
+ */
+@Service
+@RequiredArgsConstructor
+public class PaymentAccountResolver {
+
+    public enum ResolutionStatus {
+        VALID_CUSTOM,
+        VALID_DEFAULT,
+        VALID_LEGACY,
+        INVALID_CUSTOM_INACTIVE,
+        MISSING_ACCOUNT
+    }
+
+    public record ResolvedAccount(
+            ResolutionStatus status,
+            Long bankAccountId,
+            SetupMethod setupMethod,
+            String bankBin,
+            String bankCode,
+            String bankName,
+            String bankShortName,
+            String bankLogoUrl,
+            String accountNumber,
+            String accountHolder,
+            String nickname,
+            String maskedAccountNumber,
+            String qrImageId,
+            String qrImageUrl,
+            boolean defaultAccount,
+            String message
+    ) {
+        public boolean isValid() {
+            return status == ResolutionStatus.VALID_CUSTOM
+                    || status == ResolutionStatus.VALID_DEFAULT
+                    || status == ResolutionStatus.VALID_LEGACY;
+        }
+
+        public boolean isUploadedQr() {
+            return setupMethod == SetupMethod.UPLOADED_QR;
+        }
+
+        public SetupMethod effectiveSetupMethod() {
+            return setupMethod != null ? setupMethod : SetupMethod.MANUAL_ACCOUNT;
+        }
+    }
+
+    private final PropertyPaymentSettingRepository propertySettings;
+    private final BankAccountRepository bankAccounts;
+    private final BankRepository banks;
+    private final PropertyBillingConfigRepository legacyConfigs;
+
+    @Transactional(readOnly = true)
+    public ResolvedAccount resolveForProperty(Integer propertyId, Integer landlordId) {
+        Optional<PropertyPaymentSetting> settingOpt = propertySettings.findByPropertyId(propertyId);
+        if (settingOpt.isPresent()) {
+            PropertyPaymentSetting setting = settingOpt.get();
+            if (!setting.getLandlordId().equals(landlordId)) {
+                return missing("Cấu hình nhận tiền không khớp quyền sở hữu nhà trọ.");
+            }
+            if (!setting.isUseDefaultAccount()) {
+                if (setting.getBankAccountId() == null) {
+                    return invalidCustom("Nhà trọ đang chọn tài khoản riêng nhưng chưa chỉ định tài khoản hợp lệ.");
+                }
+                Optional<BankAccount> customOpt = bankAccounts.findByIdAndLandlordId(setting.getBankAccountId(), landlordId);
+                if (customOpt.isEmpty() || !customOpt.get().isActive()) {
+                    return invalidCustom("Tài khoản riêng gán cho nhà trọ đã ngừng sử dụng. Vui lòng chọn thông tin nhận tiền khác trước khi phát hành hóa đơn chuyển khoản.");
+                }
+                return fromAccount(ResolutionStatus.VALID_CUSTOM, customOpt.get());
+            }
+        }
+
+        Optional<BankAccount> defaultOpt = bankAccounts.findByLandlordIdAndDefaultAccountTrueAndStatus(landlordId, Status.ACTIVE);
+        if (defaultOpt.isPresent()) {
+            return fromAccount(ResolutionStatus.VALID_DEFAULT, defaultOpt.get());
+        }
+
+        // Backward-compatibility bridge for properties previously configured via PropertyBillingConfig
+        Optional<PropertyBillingConfig> legacyOpt = legacyConfigs.findByPropertyIdAndOwnerId(propertyId, landlordId);
+        if (legacyOpt.isPresent() && legacyOpt.get().isBankConfigured()) {
+            PropertyBillingConfig legacy = legacyOpt.get();
+            Bank bank = banks.findByBin(legacy.getBankBin()).orElse(null);
+            return new ResolvedAccount(
+                    ResolutionStatus.VALID_LEGACY,
+                    null,
+                    SetupMethod.MANUAL_ACCOUNT,
+                    legacy.getBankBin(),
+                    legacy.getBankCode(),
+                    bank != null ? bank.getName() : legacy.getBankName(),
+                    bank != null ? bank.getShortName() : legacy.getBankCode(),
+                    bank != null ? bank.getLogoUrl() : null,
+                    legacy.getAccountNumber(),
+                    legacy.getAccountHolder(),
+                    null,
+                    BankAccount.maskAccountNumber(legacy.getAccountNumber()),
+                    null,
+                    null,
+                    true,
+                    "Đang sử dụng cấu hình ngân hàng theo nhà trọ."
+            );
+        }
+
+        return missing("Chưa thiết lập thông tin nhận tiền cho nhà trọ này.");
+    }
+
+    private ResolvedAccount fromAccount(ResolutionStatus status, BankAccount acc) {
+        Bank bank = acc.getBankBin() != null ? banks.findByBin(acc.getBankBin()).orElse(null) : null;
+        String bankCode = bank != null ? bank.getBankCode() : acc.getBankCode();
+        String bankName = bank != null ? bank.getName() : acc.getBankName();
+        String shortName = bank != null ? bank.getShortName()
+                : (acc.getBankName() != null ? acc.getBankName()
+                : (acc.isUploadedQr() ? "Ảnh mã QR nhận tiền" : bankCode));
+        String logoUrl = bank != null ? bank.getLogoUrl() : null;
+        String msg = status == ResolutionStatus.VALID_CUSTOM
+                ? "Đang áp dụng thông tin nhận tiền riêng của nhà trọ."
+                : "Đang áp dụng thông tin nhận tiền mặc định của chủ trọ.";
+        return new ResolvedAccount(
+                status,
+                acc.getId(),
+                acc.effectiveSetupMethod(),
+                acc.getBankBin(),
+                bankCode,
+                bankName,
+                shortName,
+                logoUrl,
+                acc.getAccountNumber(),
+                acc.getAccountHolder(),
+                acc.getNickname(),
+                BankAccount.maskAccountNumber(acc.getAccountNumber()),
+                acc.getQrImageId(),
+                acc.getQrImageUrl(),
+                acc.isDefaultAccount(),
+                msg
+        );
+    }
+
+    private static ResolvedAccount invalidCustom(String message) {
+        return new ResolvedAccount(ResolutionStatus.INVALID_CUSTOM_INACTIVE,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, false, message);
+    }
+
+    private static ResolvedAccount missing(String message) {
+        return new ResolvedAccount(ResolutionStatus.MISSING_ACCOUNT,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, false, message);
+    }
+}

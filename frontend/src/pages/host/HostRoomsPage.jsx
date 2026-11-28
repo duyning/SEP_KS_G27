@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import {
+  AlertTriangle,
   ArrowUpDown,
   CheckCircle2,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   DoorOpen,
   Droplets,
   Eye,
+  FilePlus2,
   Receipt,
   Filter,
   House,
@@ -37,6 +39,7 @@ import { Modal, StateView, useToast } from '../../components/PortalUI.jsx';
 import RoomDetailModal from '../../components/RoomDetailModal.jsx';
 import RoomEditorModal from '../../components/RoomEditorModal.jsx';
 import RoomStatusModal from '../../components/RoomStatusModal.jsx';
+import { RoomContractReader } from '../../components/RoomContractsPanel.jsx';
 import RoomPublicationPage from '../../components/RoomPublicationPage.jsx';
 import RoomUtilitiesPage from '../../components/RoomUtilitiesPage.jsx';
 import RoomBillingPage from '../../components/RoomBillingPage.jsx';
@@ -56,7 +59,7 @@ import {
   ROOM_TABLE_PAGE_SIZE,
   compareFloorNames,
   filterAndSortRooms,
-  formatFloorHeading,
+  formatRoomListFloor,
   getHostWorkspaceMemory,
   getRoomVisualState,
   groupRoomsByFloor,
@@ -92,11 +95,6 @@ function FloorAccordionSection({ group, expanded, onToggle, onSelectRoom, select
           />
           <h2 className="hm-floor-title">{group.floor}</h2>
           <span className="hm-floor-count">{group.total} phòng</span>
-          {group.roomTypeCount > 0 && (
-            <span className="hm-floor-types hm-hide-xs">
-              {group.roomTypeCount === 1 ? group.roomTypes[0] : `${group.roomTypeCount} loại phòng`}
-            </span>
-          )}
         </div>
 
         <div className="hm-floor-stats">
@@ -146,8 +144,8 @@ function FloorAccordionSection({ group, expanded, onToggle, onSelectRoom, select
                     type="button"
                     className={`hm-room-tile is-${visual.tone}`}
                     onClick={() => onSelectRoom(room)}
-                    aria-label={`Phòng ${room.roomNumber} · ${visual.fullLabel} · ${room.roomType || ''} · ${money(room.price)}`}
-                    title={`${room.roomNumber} · ${room.roomType} · ${money(room.price)}/tháng${visual.unconfirmed ? ' (Chưa xác nhận)' : ''}`}
+                    aria-label={`Phòng ${room.roomNumber} · ${visual.fullLabel} · ${money(room.price)}`}
+                    title={`${room.roomNumber} · ${money(room.price)}/tháng${visual.unconfirmed ? ' (Chưa xác nhận)' : ''}`}
                   >
                     <div className="hm-tile-top">
                       <strong className="hm-tile-number">{room.roomNumber}</strong>
@@ -163,8 +161,17 @@ function FloorAccordionSection({ group, expanded, onToggle, onSelectRoom, select
                       </span>
                     </div>
                     <span className="hm-tile-status">{visual.shortLabel}</span>
-                    <span className="hm-tile-meta">{room.publicVisible ? 'Công khai' : 'Riêng tư'}</span>
-                    <span className="hm-tile-meta">{room.roomType}</span>
+                    {room.missingContract ? (
+                      <span className="hm-missing-contract-pill" title="Phòng đang thuê chưa có hợp đồng lưu trữ">
+                        <AlertTriangle size={11} aria-hidden="true" /> Thiếu hợp đồng
+                      </span>
+                    ) : room.scheduledStartDate ? (
+                      <span className="hm-scheduled-pill" title={`Đặt lịch hợp đồng từ ${room.scheduledStartDate}`}>
+                        Đặt lịch
+                      </span>
+                    ) : (
+                      <span className="hm-tile-meta">{room.publicVisible ? 'Công khai' : 'Riêng tư'}</span>
+                    )}
                   </MotionButton>
                   </div>
                 );
@@ -185,7 +192,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   const [view, setView] = useState(memory.rooms.view || 'floors');
   const [search, setSearch] = useState(memory.rooms.search || '');
   const [typeFilter, setTypeFilter] = useState(roomTypeId || memory.rooms.typeFilter || 'ALL');
-  const [floor, setFloor] = useState(memory.rooms.floor || 'ALL');
+  const [floor, setFloor] = useState(() => formatRoomListFloor(memory.rooms.floor || 'ALL'));
   const [status, setStatus] = useState(memory.rooms.status || 'ALL');
   const [sort, setSort] = useState(memory.rooms.sort || 'ASC');
   const [page, setPage] = useState(1);
@@ -194,6 +201,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
 
   const [editor, setEditor] = useState(null);
   const [detailId, setDetailId] = useState(initialDetailRoomId || null);
+  const [signingRoom, setSigningRoom] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -254,7 +262,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   }, [types, typeFilter]);
 
   const floors = useMemo(
-    () => [...new Set(rows.map(room => formatFloorHeading(room.floor)))].sort(compareFloorNames),
+    () => [...new Set(rows.map(room => formatRoomListFloor(room.floor)))].sort(compareFloorNames),
     [rows]
   );
 
@@ -395,7 +403,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
 
   const headerActions = (
     <>
-      <Link className="hm-btn" to={roomBillingPath(property.propertyId)}><Receipt size={16} aria-hidden="true" /> Phiếu thu &amp; công nợ</Link>
+      <Link className="hm-btn" to={roomBillingPath(property.propertyId)}><Receipt size={16} aria-hidden="true" /> Hóa đơn &amp; công nợ</Link>
       <Link className="hm-btn" to={roomUtilitiesPath(property.propertyId)}><Droplets size={16} aria-hidden="true" /> Ghi điện nước</Link>
       <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}><Eye size={16}/>Chọn phòng công khai</Link>
       <Link
@@ -472,9 +480,16 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         disabled: !canManage || busy,
         onSelect: () => setEditor({ room }),
       },
+      canManage && room.missingContract && {
+        key: 'supplement-contract',
+        label: 'Bổ sung hợp đồng',
+        icon: FilePlus2,
+        disabled: busy,
+        onSelect: () => setStatusChange({ rooms: [room], initialStatus: 'OCCUPIED', initialCreateContract: false }),
+      },
       canManage && {
         key: 'toggle',
-        label: nextStatus === 'VACANT' ? 'Đánh dấu Còn trống' : 'Đánh dấu Đang thuê',
+        label: nextStatus === 'VACANT' ? 'Đánh dấu Còn trống' : 'Chuyển sang Đang thuê',
         icon: CheckCircle2,
         disabled: busy,
         onSelect: () => quickToggleFromMenu(room, nextStatus),
@@ -800,7 +815,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
                             )}
                           </UIButton>
                         </td>
-                        <td>{formatFloorHeading(room.floor)}</td>
+                        <td>{formatRoomListFloor(room.floor)}</td>
                         <td>{room.roomType}</td>
                         <td className="hm-tabular">
                           <strong className="hm-price-cell">{money(room.price)}</strong>
@@ -809,10 +824,20 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
                           )}
                         </td>
                         <td>
-                          <span className={`hm-room-pill is-${visual.tone}`}>
-                            <span className="hm-status-dot" aria-hidden="true" />
-                            <span>{visual.fullLabel}</span>
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span className={`hm-room-pill is-${visual.tone}`}>
+                              <span className="hm-status-dot" aria-hidden="true" />
+                              <span>{visual.fullLabel}</span>
+                            </span>
+                            {room.missingContract && (
+                              <span className="hm-missing-contract-pill">
+                                <AlertTriangle size={11} aria-hidden="true" /> Thiếu hợp đồng
+                              </span>
+                            )}
+                            {room.scheduledStartDate && (
+                              <span className="hm-scheduled-pill">Đặt lịch</span>
+                            )}
+                          </div>
                         </td>
                         <td className="is-right">{renderRowActions(room)}</td>
                       </tr>
@@ -905,7 +930,15 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         )}
       </AnimatePresence>
 
-      {statusChange&&<RoomStatusModal {...statusChange} propertyId={property.propertyId} property={property} roomTypes={types} onClose={()=>setStatusChange(null)} onSaved={updated=>{updated.forEach(onSaved);setSelectedIds(new Set());setStatusChange(null);notify?.(`Đã lưu thông tin và cập nhật trạng thái ${updated.length} phòng.`,'success');}}/>}
+      {statusChange&&<RoomStatusModal {...statusChange} propertyId={property.propertyId} property={property} roomTypes={types}
+        onClose={()=>setStatusChange(null)} onRoomUpdated={onSaved} onSaved={(updated,customMessage,newContractRoom)=>{
+          updated.forEach(onSaved);
+          setSelectedIds(new Set());
+          setStatusChange(null);
+          if(newContractRoom)setSigningRoom(newContractRoom);
+          notify?.(customMessage||`Đã lưu thông tin và cập nhật trạng thái ${updated.length} phòng.`,'success');
+        }}/>}
+      {signingRoom&&<RoomContractReader room={signingRoom} contractId={signingRoom.activeContractId} onClose={()=>setSigningRoom(null)}/>}
       <AnimatePresence>
         {deleting && (
           <Modal
@@ -985,10 +1018,26 @@ export default function HostRoomsPage() {
             </MotionButton>
           </StateView>
         </HostManagementShell>
-      ) : params.get('billing') === '1' && state.data.properties.some(item => String(item.propertyId) === propertyId) ? (
-        <RoomBillingPage key={propertyId} property={state.data.properties.find(item => String(item.propertyId) === propertyId)} properties={state.data.properties} />
-      ) : params.get('utilities') === '1' && state.data.properties.some(item => String(item.propertyId) === propertyId) ? (
-        <RoomUtilitiesPage key={propertyId} property={state.data.properties.find(item => String(item.propertyId) === propertyId)} properties={state.data.properties} />
+      ) : params.get('billing') === '1' ? (
+        <Navigate
+          to={roomBillingPath(
+            propertyId || state.data?.properties?.[0]?.propertyId,
+            params.get('roomId'),
+            params.get('month'),
+            params.get('tab')
+          )}
+          replace
+        />
+      ) : params.get('utilities') === '1' ? (
+        <Navigate
+          to={roomUtilitiesPath(
+            propertyId || state.data?.properties?.[0]?.propertyId,
+            params.get('roomId'),
+            params.get('month'),
+            params.get('tab') === 'water' ? 'water' : 'electricity'
+          )}
+          replace
+        />
       ) : params.get('publication')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) ? (
         <RoomPublicationPage key={propertyId} property={state.data.properties.find(p=>String(p.propertyId)===propertyId)} rooms={state.data.rooms.filter(r=>String(r.propertyId)===propertyId)} onSaved={rooms=>setState(previous=>({...previous,data:{...previous.data,rooms:[...previous.data.rooms.filter(r=>String(r.propertyId)!==propertyId),...rooms]}}))}/>
       ) : (

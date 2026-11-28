@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
-import {Bell,CalendarDays,Check,ChevronRight,FileText,MessageCircle,RefreshCw,Search,ShieldCheck} from 'lucide-react';
+import {Bell,CalendarDays,Check,ChevronRight,FileText,MessageCircle,Receipt,RefreshCw,Search,ShieldCheck} from 'lucide-react';
 import {Modal} from '../../components/PortalUI.jsx';
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';
 import CommunityNotificationInbox from '../../components/CommunityNotificationInbox.jsx';
@@ -17,9 +17,9 @@ import '../../styles/home-prototype.css';
 import '../../styles/home-prototype-integration.css';
 import '../../styles/notification-center.css';
 
-const categories={ALL:'Tất cả',UNREAD:'Chưa đọc',VIEWING:'Lịch xem phòng',APPLICATION:'Đơn duyệt',COMMUNITY:'Cộng đồng',ADMIN:'Từ Admin'};
-const kinds={APPROVED:'Đã duyệt',NEEDS_SUPPLEMENT:'Yêu cầu bổ sung',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',COMMENT:'Bình luận bài đăng',REPLY:'Phản hồi bình luận',REQUESTED:'Yêu cầu mới',EXPIRED:'Quá hạn',ANNOUNCEMENT:'Thông báo Admin'};
-const icons={VIEWING:CalendarDays,APPLICATION:FileText,COMMUNITY:MessageCircle,ADMIN:ShieldCheck};
+const categories={ALL:'Tất cả',UNREAD:'Chưa đọc',BILLING:'Phiếu thu & điện nước',VIEWING:'Lịch xem phòng',APPLICATION:'Đơn duyệt',COMMUNITY:'Cộng đồng',ADMIN:'Từ Admin'};
+const kinds={APPROVED:'Đã duyệt',NEEDS_SUPPLEMENT:'Yêu cầu bổ sung',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',COMMENT:'Bình luận bài đăng',REPLY:'Phản hồi bình luận',REQUESTED:'Yêu cầu mới',EXPIRED:'Quá hạn',ANNOUNCEMENT:'Thông báo Admin',INVOICE_ISSUED:'Phiếu thu mới',UTILITY_READING:'Thông báo chỉ số',PAYMENT_CONFIRMED:'Xác nhận thanh toán',PAYMENT_PROOF_SUBMITTED:'Minh chứng chuyển khoản',PAYMENT_PROOF_REJECTED:'Minh chứng chưa duyệt'};
+const icons={BILLING:Receipt,VIEWING:CalendarDays,APPLICATION:FileText,COMMUNITY:MessageCircle,ADMIN:ShieldCheck};
 const dayKey=value=>value.slice(0,10);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
 function NoticeViewing({item,onContactChange}){const load=useCallback(signal=>noticesApi.viewing(item.id,signal),[item.id]);const {data,error,reload}=useViewingData(load,item.id);return data?<ViewingDetails item={data} host={item.target?.startsWith('/host')} onContactChange={onContactChange} compact/>:<ViewingLoadState error={error} retry={reload}/>;}

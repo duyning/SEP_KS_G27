@@ -747,7 +747,7 @@ function TenancyCloseContent({
                 ) : debtSummary ? (
                   <Text style={[s.checkValue, { color: c.primary }]}>Không có nợ tồn đọng</Text>
                 ) : (
-                  <Text style={s.checkMuted}>Kiểm tra tại mục Phiếu thu</Text>
+                  <Text style={s.checkMuted}>Kiểm tra tại mục Hóa đơn</Text>
                 )}
               </View>
               <View style={[s.checkRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
@@ -762,7 +762,7 @@ function TenancyCloseContent({
                 <Feather name="alert-triangle" size={16} color="#9A5B0A" style={{ marginTop: 2 }} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={s.debtWarnText}>
-                    Phòng còn {debtSummary.unpaidBillCount} phiếu thu chưa tất toán (
+                    Phòng còn {debtSummary.unpaidBillCount} hóa đơn chưa tất toán (
                     {formatMoneyVnd(debtSummary.totalOutstandingVnd)}). Hãy đối soát tiền cọc và
                     công nợ trước khi hoàn tất bàn giao.
                   </Text>
@@ -774,7 +774,7 @@ function TenancyCloseContent({
                       onOpenBilling();
                     }}
                   >
-                    <Text style={s.debtLinkText}>Mở Phiếu thu & Công nợ →</Text>
+                    <Text style={s.debtLinkText}>Mở Hóa đơn &amp; công nợ →</Text>
                   </AnimatedPressable>
                 </View>
               </View>

@@ -7,6 +7,8 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.hlrcs.entity.Property;
+import org.hlrcs.entity.Room;
 import org.hlrcs.entity.User;
 import org.hlrcs.exception.AppException;
 import org.hlrcs.exception.BadRequestException;
@@ -23,8 +25,11 @@ import java.io.ByteArrayOutputStream;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +37,88 @@ import static org.mockito.Mockito.*;
 
 class RentalContractScanTests {
     final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void extractsRoomCodeWhenOpusInsertsWhitespaceAfterThePrefix() {
+        String transcript = """
+                HỢP ĐỒNG THUÊ PHÒNG - DỮ LIỆU GIẢ LẬP
+                Phòng: P. 104
+                Tiền thuê: 2.200.000 đồng/tháng
+                Bên A (Bên cho thuê)
+                Email: ben-a@example.com
+                Bên B (Bên thuê)
+                Email liên hệ: ben-b@example.com
+                """;
+        var parsed = ExternalContractOcrParser.parse(transcript, "P.104", "Nhà trọ mẫu", "Địa chỉ mẫu");
+
+        assertEquals("P.104", parsed.detectedRoomNumber());
+        assertEquals("2200000", parsed.fields().get("rent"));
+        assertEquals("ben-b@example.com", parsed.fields().get("tenantEmail"));
+        assertFalse(parsed.warnings().stream().anyMatch(warning -> warning.contains("Mã phòng đọc được")));
+    }
+
+    @Test
+    void contractImageAndMultiPageScansUseGatewayAndLocalExtractionRequiresConsent() throws Exception {
+        var owned = mock(RentalContractService.class);
+        var auth = mock(AuthService.class);
+        var http = mock(HttpClient.class);
+        var user = new User();
+        user.setUserId(42);
+        when(auth.getCurrentUser()).thenReturn(user);
+        var room = new Room();
+        var property = new Property();
+        property.setName("Nhà trọ mẫu");
+        property.setAddress("Địa chỉ mẫu");
+        room.setProperty(property);
+        room.setRoomNumber("P.102");
+        when(owned.owned(1)).thenReturn(room);
+
+        var gateway = new ContractVisionGateway(json, "gateway-test-key", "https://hhtechapi.com/v1",
+                "claude-opus-5-5", 1, 60, 60, 90);
+        var service = new RentalContractScanService(owned, auth, json, mock(TenantIdentityVlm.class),
+                "gemini-test-key", "gemini-test", http, gateway);
+        var image = new MockMultipartFile("files", "trang.png", "image/png", createPng(60, 60, Color.LIGHT_GRAY));
+        String transcript = "Phòng P.102. Tiền thuê 2.200.000 đ mỗi tháng.";
+        assertEquals("HH Tech", service.scanProvider());
+        assertThrows(BadRequestException.class, () -> service.scan(1, false, List.of(image)));
+        service.extractExternalFields(1, transcript, false);
+        verifyNoInteractions(http);
+
+        var pageReply = gatewayReply(Map.of("pageId", "F1-P1", "pageStatus", "readable",
+                "text", transcript, "uncertainSpans", List.of()));
+        var contractReply = gatewayReply(Map.of("detectedRoomNumber", "P.102", "rent", "2200000",
+                "terms", transcript, "rawTranscript", transcript));
+        when(http.sendAsync(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()))
+                .thenAnswer(invocation -> CompletableFuture.supplyAsync(() -> pageReply,
+                        CompletableFuture.delayedExecutor(1250, TimeUnit.MILLISECONDS)))
+                .thenAnswer(invocation -> CompletableFuture.supplyAsync(() -> contractReply,
+                        CompletableFuture.delayedExecutor(1250, TimeUnit.MILLISECONDS)))
+                .thenReturn(CompletableFuture.completedFuture(contractReply));
+        var page = service.scan(1, true, List.of(image)).pages().get(0);
+        assertEquals("HHTECH_OCR", page.extractionMethod());
+        assertEquals(transcript, page.text());
+        var extracted = service.scanWithVlm(1, true, List.of(image, image, image, image));
+        assertEquals("HHTECH_VLM", extracted.engine());
+        assertEquals(4, extracted.totalPages());
+        assertEquals("2200000", extracted.fields().get("rent"));
+        service.extractExternalFields(1, transcript, true);
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(3)).sendAsync(requests.capture(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
+        assertTrue(requests.getAllValues().stream()
+                .allMatch(request -> request.uri().toString().equals("https://hhtechapi.com/v1/messages")));
+        assertEquals(List.of(Duration.ofSeconds(60), Duration.ofSeconds(90), Duration.ofSeconds(1)),
+                requests.getAllValues().stream().map(request -> request.timeout().orElseThrow()).toList());
+    }
+
+    private HttpResponse<byte[]> gatewayReply(Map<String, Object> data) {
+        @SuppressWarnings("unchecked")
+        HttpResponse<byte[]> reply = mock(HttpResponse.class);
+        when(reply.statusCode()).thenReturn(200);
+        String fenced = "```json\n" + json.writeValueAsString(data) + "\n```";
+        when(reply.body()).thenReturn(json.writeValueAsBytes(Map.of("stop_reason", "end_turn",
+                "content", List.of(Map.of("type", "text", "text", fenced)))));
+        return reply;
+    }
 
     private byte[] geminiPageResponse(String finish, String pageId, String pageStatus, String text, List<Map<String, Object>> spans) {
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -173,7 +260,7 @@ class RentalContractScanTests {
         when(reply.body()).thenReturn(geminiPageResponse("STOP", "F1-P3", "readable", ocrTextPage3, List.of()));
         when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(reply);
 
-        var service = new RentalContractScanService(owned, auth, json, "private-key-only", "gemini-test", http);
+        var service = new RentalContractScanService(owned, auth, json, mock(TenantIdentityVlm.class), "private-key-only", "gemini-test", http);
         var result = service.scan(1, true, List.of(pdf));
 
         assertEquals(1, result.totalFiles());
@@ -223,7 +310,7 @@ class RentalContractScanTests {
         var user = new User();
         user.setUserId(7);
         when(auth.getCurrentUser()).thenReturn(user);
-        var service = new RentalContractScanService(owned, auth, json, "secret-key", "gemini-test", http);
+        var service = new RentalContractScanService(owned, auth, json, mock(TenantIdentityVlm.class), "secret-key", "gemini-test", http);
         var png = new MockMultipartFile("files", "p1.png", "image/png", createPng(40, 40, Color.WHITE));
 
         // Consent & ownership & file limit enforcement (never silently drops 6th file)
@@ -275,7 +362,7 @@ class RentalContractScanTests {
         when(reply.body()).thenReturn(geminiPageResponse("STOP", "F1-P2", "readable", rescanned, List.of()));
         when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(reply);
 
-        var service = new RentalContractScanService(owned, auth, json, "test-key", "gemini-test", http);
+        var service = new RentalContractScanService(owned, auth, json, mock(TenantIdentityVlm.class), "test-key", "gemini-test", http);
         var replacement = new MockMultipartFile("file", "trang-2-ro.png", "image/png", createPng(60, 60, Color.LIGHT_GRAY));
         var page = service.scanPage(1, true, "F1-P2", 2, 3, 0, 1, replacement);
 

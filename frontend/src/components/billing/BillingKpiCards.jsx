@@ -1,60 +1,132 @@
-import { CheckCircle2, Receipt, Wallet } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Receipt, Wallet } from 'lucide-react';
+import { vndValue } from '../../services/room-billing.js';
 import { money } from '../../services/room-types.js';
 
-export default function BillingKpiCards({ totals, draftCount = 0 }) {
-  const rate =
-    totals.total > 0n ? Number((totals.paid * 100n) / totals.total) : 0;
+export default function BillingKpiCards({
+  totals,
+  stats = null,
+  tabLabel = '',
+  isUtilitiesTab = false,
+  draftCount = 0,
+  readyRoomsCount = 0,
+  missingRoomsCount = 0,
+  onSelectReady,
+  onSelectDebt,
+}) {
+  // 1. Cần lập hóa đơn
+  const unbilledDueTotal = stats ? vndValue(stats.unbilledDueTotal) : 0n;
+  const unbilledDueRooms = stats ? stats.unbilledDueRoomCount : readyRoomsCount;
+  const missingRooms = stats ? stats.missingConfigRoomCount : missingRoomsCount;
+
+  // 2. Phát hành trong tháng
+  const issuedTotal = stats ? vndValue(stats.issuedInMonthTotal) : totals.total;
+  const issuedCount = stats ? stats.issuedInMonthCount : totals.issuedCount;
+  const effectiveDraftCount = stats ? stats.draftInMonthCount : draftCount;
+
+  // 3. Thực thu trong tháng (actual confirmed payments by paidOn in calendar month)
+  const collectedInMonth = stats ? vndValue(stats.collectedInMonthTotal) : totals.paid;
+  const collectedCount = stats ? stats.collectedInMonthCount : null;
+
+  // 4. Công nợ phát sinh tháng (remaining debt of invoices issued in this month)
+  const debtInMonth = stats ? vndValue(stats.debtInMonthTotal) : totals.outstanding;
+  const debtInMonthCount = stats ? stats.debtInMonthCount : totals.unpaidCount;
+  const overdueInMonthCount = stats ? stats.overdueInMonthCount : totals.overdueCount;
+
+  const readySubText =
+    unbilledDueRooms > 0
+      ? `${unbilledDueRooms} phòng đủ dữ liệu sẵn sàng${missingRooms > 0 ? ` · ${missingRooms} thiếu` : ''}`
+      : missingRooms > 0
+        ? `${missingRooms} phòng ${isUtilitiesTab ? 'thiếu chỉ số' : 'thiếu cấu hình'}`
+        : 'Không có khoản đến hạn chờ lập';
 
   return (
-    <section className="hb-kpi-grid" aria-label="Thống kê tài chính kỳ đang lọc">
-      <article className="hb-kpi-card is-total">
-        <div className="hb-kpi-head">
-          <span className="hb-kpi-label">Tổng phải thu</span>
-          <span className="hb-kpi-icon is-teal" aria-hidden="true">
-            <Receipt size={18} />
-          </span>
-        </div>
-        <strong className="hb-kpi-value">{money(totals.total)}</strong>
-        <span className="hb-kpi-meta">
-          {totals.issuedCount} phiếu đã phát hành
-          {draftCount > 0 ? ` · Không tính ${draftCount} bản nháp` : ''}
-        </span>
-      </article>
-
-      <article className="hb-kpi-card is-paid">
-        <div className="hb-kpi-head">
-          <span className="hb-kpi-label">Đã thu</span>
-          <span className="hb-kpi-icon is-success" aria-hidden="true">
-            <CheckCircle2 size={18} />
-          </span>
-        </div>
-        <strong className="hb-kpi-value is-success">{money(totals.paid)}</strong>
-        <span className="hb-kpi-meta">
-          {totals.total > 0n
-            ? `Đạt ${rate}% tổng phải thu trong phạm vi lọc`
-            : 'Chưa có giao dịch thanh toán'}
-        </span>
-      </article>
-
-      <article className="hb-kpi-card is-debt">
-        <div className="hb-kpi-head">
-          <span className="hb-kpi-label">Còn phải thu</span>
+    <section
+      className="hb-kpi-grid-v2"
+      aria-label={`Tổng quan tài chính ${tabLabel || 'hóa đơn và công nợ'}`}
+    >
+      {/* 1. Cần lập hóa đơn */}
+      <button
+        type="button"
+        className="hb-kpi-card-v2 is-clickable"
+        onClick={() => onSelectReady?.(unbilledDueRooms > 0 ? 'READY' : missingRooms > 0 ? 'MISSING_DATA' : 'ALL')}
+      >
+        <div className="hb-kpi-head-v2">
+          <span className="hb-kpi-title-v2">Cần lập hóa đơn</span>
           <span
-            className={`hb-kpi-icon ${totals.overdueCount > 0 ? 'is-danger' : 'is-warning'}`}
+            className={`hb-kpi-ico-v2 ${unbilledDueRooms > 0 ? 'is-teal' : missingRooms > 0 ? 'is-amber' : 'is-neutral'}`}
             aria-hidden="true"
           >
-            <Wallet size={18} />
+            <ClipboardList size={16} />
           </span>
         </div>
-        <strong className={`hb-kpi-value ${totals.outstanding > 0n ? (totals.overdueCount > 0 ? 'is-danger' : 'is-warning') : ''}`}>
-          {money(totals.outstanding)}
+        <strong className={`hb-kpi-val-v2 ${unbilledDueTotal > 0n ? 'is-teal' : ''}`}>
+          {money(unbilledDueTotal)}
         </strong>
-        <span className="hb-kpi-meta">
-          {totals.unpaidCount > 0
-            ? `${totals.unpaidCount} phiếu còn công nợ${totals.overdueCount > 0 ? ` · ${totals.overdueCount} quá hạn` : ''}`
-            : 'Không còn công nợ chưa thu'}
+        <span className="hb-kpi-sub-v2">{readySubText}</span>
+      </button>
+
+      {/* 2. Phát hành trong tháng */}
+      <article className="hb-kpi-card-v2">
+        <div className="hb-kpi-head-v2">
+          <span className="hb-kpi-title-v2">Phát hành trong tháng</span>
+          <span className="hb-kpi-ico-v2 is-neutral" aria-hidden="true">
+            <Receipt size={16} />
+          </span>
+        </div>
+        <strong className="hb-kpi-val-v2">{money(issuedTotal)}</strong>
+        <span className="hb-kpi-sub-v2">
+          {issuedCount} hóa đơn hợp lệ{effectiveDraftCount > 0 ? ` · ${effectiveDraftCount} nháp` : ''}
         </span>
       </article>
+
+      {/* 3. Thực thu trong tháng */}
+      <article className="hb-kpi-card-v2">
+        <div className="hb-kpi-head-v2">
+          <span className="hb-kpi-title-v2">Thực thu trong tháng</span>
+          <span className="hb-kpi-ico-v2 is-green" aria-hidden="true">
+            <CheckCircle2 size={16} />
+          </span>
+        </div>
+        <strong className={`hb-kpi-val-v2 ${collectedInMonth > 0n ? 'is-green' : ''}`}>
+          {money(collectedInMonth)}
+        </strong>
+        <span className="hb-kpi-sub-v2">
+          {collectedCount != null && collectedCount > 0
+            ? `${collectedCount} giao dịch đã xác nhận`
+            : 'Chưa có giao dịch xác nhận trong tháng'}
+        </span>
+      </article>
+
+      {/* 4. Công nợ phát sinh tháng */}
+      <button
+        type="button"
+        className="hb-kpi-card-v2 is-clickable"
+        onClick={() => onSelectDebt?.(overdueInMonthCount > 0 ? 'OVERDUE' : isUtilitiesTab ? 'UNPAID' : 'HAS_DEBT')}
+      >
+        <div className="hb-kpi-head-v2">
+          <span className="hb-kpi-title-v2">Công nợ phát sinh tháng</span>
+          <span
+            className={`hb-kpi-ico-v2 ${
+              overdueInMonthCount > 0 ? 'is-red' : debtInMonth > 0n ? 'is-amber' : 'is-neutral'
+            }`}
+            aria-hidden="true"
+          >
+            <Wallet size={16} />
+          </span>
+        </div>
+        <strong
+          className={`hb-kpi-val-v2 ${
+            overdueInMonthCount > 0 ? 'is-red' : debtInMonth > 0n ? 'is-amber' : ''
+          }`}
+        >
+          {money(debtInMonth)}
+        </strong>
+        <span className="hb-kpi-sub-v2">
+          {debtInMonthCount > 0
+            ? `${debtInMonthCount} hóa đơn còn nợ${overdueInMonthCount > 0 ? ` · ${overdueInMonthCount} quá hạn` : ''}`
+            : 'Không có công nợ phát sinh trong tháng'}
+        </span>
+      </button>
     </section>
   );
 }

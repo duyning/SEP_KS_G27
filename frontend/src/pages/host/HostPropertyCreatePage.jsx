@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
@@ -6,16 +7,34 @@ import { StateView } from '../../components/PortalUI.jsx';
 import { hostApi } from '../../services/host.js';
 import { BRAND } from '../../config/brand.js';
 import RegistrationWizard from '../../components/property-registration/RegistrationWizard.jsx';
+import PropertyApplicationStatusPage from '../../components/property-application/PropertyApplicationStatusPage.jsx';
 import '../../styles/host-empty-state.css';
 
 export function RegistrationForm(props) {
   return <RegistrationWizard {...props} />;
 }
 
+function parseRegistrationId(raw) {
+  if (!raw || !/^\d+$/.test(String(raw).trim())) return null;
+  const num = Number(raw);
+  return Number.isSafeInteger(num) && num >= 1 ? num : null;
+}
+
 export default function HostPropertyCreatePage() {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
   const [access, setAccess] = useState({ userId: null, loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
+  const [submittedApp, setSubmittedApp] = useState(null);
+  const [wizardInstance, setWizardInstance] = useState(0);
+
+  const requestedRegistrationId = parseRegistrationId(params.get('registrationId'));
+  const viewStatus = params.get('view') === 'status';
+  const showingStatus = Boolean(submittedApp || requestedRegistrationId || viewStatus);
+
+  useEffect(() => {
+    setSubmittedApp(null);
+  }, [user?.userId]);
 
   useEffect(() => {
     const recheck = () => {
@@ -30,6 +49,7 @@ export default function HostPropertyCreatePage() {
   }, []);
 
   useEffect(() => {
+    if (showingStatus) return undefined;
     const controller = new AbortController();
     // Rechecking after a file picker closes must not unmount the in-progress form.
     setAccess((previous) =>
@@ -50,7 +70,51 @@ export default function HostPropertyCreatePage() {
         }
       });
     return () => controller.abort();
-  }, [user?.userId, revision]);
+  }, [user?.userId, revision, showingStatus]);
+
+  function handleSubmitted(record) {
+    setSubmittedApp(record);
+    const next = new URLSearchParams(params);
+    next.delete('mode');
+    next.delete('view');
+    if (record?.registrationId != null) {
+      next.set('registrationId', String(record.registrationId));
+    } else {
+      next.set('view', 'status');
+    }
+    setParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleSelectApplication(id) {
+    const next = new URLSearchParams(params);
+    next.delete('mode');
+    next.delete('view');
+    next.set('registrationId', String(id));
+    setParams(next, { replace: true });
+  }
+
+  function handleRegisterAnother() {
+    setSubmittedApp(null);
+    setWizardInstance((v) => v + 1);
+    const next = new URLSearchParams(params);
+    next.delete('registrationId');
+    next.delete('view');
+    next.delete('mode');
+    setParams(next, { replace: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  if (showingStatus) {
+    return (
+      <PropertyApplicationStatusPage
+        initialApplication={submittedApp}
+        requestedRegistrationId={requestedRegistrationId}
+        onSelectApplication={handleSelectApplication}
+        onRegisterAnother={handleRegisterAnother}
+      />
+    );
+  }
 
   if (access.userId !== user?.userId || (access.loading && !access.data)) {
     return <StateView kind="loading" />;
@@ -112,11 +176,12 @@ export default function HostPropertyCreatePage() {
       )}
 
       <RegistrationWizard
-        key={user?.userId}
+        key={`${user?.userId || 'guest'}-${wizardInstance}`}
         user={user}
         accessBlocked={Boolean(access.error)}
         identityApplicationId={access.data.identityApplicationId}
         hasIdentityBackImage={access.data.hasIdentityBackImage}
+        onSubmitted={handleSubmitted}
       />
     </div>
   );

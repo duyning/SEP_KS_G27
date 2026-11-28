@@ -8,6 +8,7 @@ import org.hlrcs.entity.enums.UserStatus;
 import org.hlrcs.repository.CapabilityRepository;
 import org.hlrcs.repository.UserCapabilityRepository;
 import org.hlrcs.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +24,8 @@ public class DataInitializer {
     public CommandLineRunner initData(UserRepository userRepository,
                                       CapabilityRepository capabilityRepository,
                                       UserCapabilityRepository userCapabilityRepository,
-                                      PasswordEncoder passwordEncoder) {
+                                      PasswordEncoder passwordEncoder,
+                                      @Value("${app.seed.demo-accounts.enabled:true}") boolean seedDemoAccounts) {
         return args -> {
             // 1. Khởi tạo danh sách Capabilities nếu chưa có
             List<String[]> defaultCaps = List.of(
@@ -43,6 +45,8 @@ public class DataInitializer {
                     capabilityRepository.save(cap);
                 }
             }
+
+            if (!seedDemoAccounts) return;
 
             // 2. Khởi tạo tài khoản Quản trị viên (ADMIN) mặc định
             if (!userRepository.existsByEmail("admin@hlrcs.com")) {

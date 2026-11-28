@@ -17,7 +17,7 @@ function ContractSignatures({ model, tenantLabel = 'ĐẠI DIỆN BÊN B', owner
       ].map(([label, name, signature]) => (
         <div key={label}>
           <strong>{label}</strong>
-          <span>{signature ? 'Đã ký trên hệ thống' : '(Ký, ghi rõ họ tên)'}</span>
+          <span>{signature?.method === 'OTP' ? 'Đã ký online bằng OTP' : signature ? 'Đã ký trên hệ thống' : '(Ký, ghi rõ họ tên)'}</span>
           {signature?.method === 'DRAWN' ? (
             <svg className="rc-sig-image" xmlns="http://www.w3.org/2000/svg" width="600" height="200" viewBox="0 0 600 200" role="img" aria-label={`Nét ký của ${signature.name}`}>
               <SignatureStrokes strokes={signature.strokes} />
@@ -31,6 +31,23 @@ function ContractSignatures({ model, tenantLabel = 'ĐẠI DIỆN BÊN B', owner
       ))}
     </section>
   );
+}
+
+function ContractOccupantList({occupants}){
+  if(!occupants.length)return null;
+  return <section className="rc-official-section">
+    <h4>Người ở cùng</h4>
+    <ol>
+      {occupants.map((person,index)=><li key={index}>
+        <strong><DocValue value={person.name} required/></strong>
+        {' · '}CMND/CCCD: <DocValue value={person.identity} required/>
+        {person.birthDate&&<> · Ngày sinh: {person.birthDate}</>}
+        {person.identityDate&&<> · Ngày cấp: {person.identityDate}</>}
+        {person.address&&<> · Địa chỉ: {person.address}</>}
+        {person.phone&&<> · Điện thoại: {person.phone}</>}
+      </li>)}
+    </ol>
+  </section>;
 }
 
 function HouseRentalDocument({model}){
@@ -54,6 +71,7 @@ function HouseRentalDocument({model}){
       </div>)}
       {section.body&&<pre>{section.body.trim()}</pre>}
     </section>)}
+    <ContractOccupantList occupants={model.additionalOccupants}/>
     <ContractSignatures model={model} tenantLabel="BÊN THUÊ NHÀ" ownerLabel="BÊN CHO THUÊ NHÀ" />
   </article>;
 }
@@ -65,23 +83,55 @@ function formatPaymentMethod({paymentMethod,paymentDay}){
     :`Thanh toán vào ngày ${paymentDay} hằng tháng`;
 }
 
-export function RentalContractDocument({model,showDraftStatus=false}){
+function ExternalArchiveSignatures({ model }) {
+  return (
+    <section className="rc-archive-stamp" aria-label="Xác nhận lưu trữ hợp đồng bên ngoài">
+      <div className="rc-archive-stamp-head">
+        <strong>HỢP ĐỒNG BÊN NGOÀI · CHỈ DÙNG ĐỂ LƯU TRỮ</strong>
+        <span>Không mang chữ ký điện tử NestHub</span>
+      </div>
+      <p>
+        Bản số hóa này được lập từ tài liệu hợp đồng giấy/PDF đã ký kết bên ngoài hệ thống, chỉ phục vụ mục đích tra cứu và quản lý lưu trữ trên NestHub.
+      </p>
+      <div className="rc-archive-stamp-parties">
+        <div>
+          <strong>ĐẠI DIỆN BÊN B (NGƯỜI THUÊ)</strong>
+          <span>{model.tenant.name || 'Chưa điền họ tên'}</span>
+          <small>Đã ký trên bản gốc bên ngoài</small>
+        </div>
+        <div>
+          <strong>ĐẠI DIỆN BÊN A (CHỦ TRỌ)</strong>
+          <span>{model.landlord.name || 'Chưa điền họ tên'}</span>
+          <small>Đã ký trên bản gốc bên ngoài</small>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function RentalContractDocument({model,showDraftStatus=false,externalArchive=false}){
   if(model.scanFullDocument){
     return <article className="rc-paper rc-paper-full rc-official-doc rc-official-terms" aria-label="Nội dung mẫu đã quét">
       <pre>{model.terms}</pre>
-      {(model.ownerSignature || model.tenantSignature) && <ContractSignatures model={model} />}
+      <ContractOccupantList occupants={model.additionalOccupants}/>
+      {externalArchive ? <ExternalArchiveSignatures model={model} /> : ((model.ownerSignature || model.tenantSignature) && <ContractSignatures model={model} />)}
     </article>;
   }
   if(model.template===HOUSE_RENTAL_TEMPLATE)return <HouseRentalDocument model={model}/>;
 
   const paymentMethodDisplay=formatPaymentMethod(model.finance);
-  return <article className="rc-paper rc-paper-full rc-official-doc">
+  return <article className={`rc-paper rc-paper-full rc-official-doc ${externalArchive?'is-external-archive':''}`}>
     <header className="rc-official-head">
       <p className="rc-official-nation">{model.nationalHeader}</p>
       <p className="rc-official-motto">{model.nationalMotto}</p>
       <div className="rc-official-rule" aria-hidden="true"/>
       <h3>{model.title}</h3>
-      {showDraftStatus&&<div className="rc-paper-meta">
+      {externalArchive ? (
+        <div className="rc-paper-meta rc-archive-paper-meta">
+          {model.contractCode && <><span>Số hợp đồng: <strong>{model.contractCode}</strong></span><span aria-hidden="true">·</span></>}
+          <span className="rc-archive-meta-badge">Hợp đồng bên ngoài · Chỉ dùng để lưu trữ</span>
+        </div>
+      ) : showDraftStatus&&<div className="rc-paper-meta">
         <span>Mã hợp đồng: {model.contractCode||'Chưa cấp mã (chưa lưu)'}</span>
         <span aria-hidden="true">·</span>
         <span>Trạng thái: <strong>{model.contractStatus}</strong></span>
@@ -137,6 +187,7 @@ export function RentalContractDocument({model,showDraftStatus=false}){
         <p>
           <span>Số điện thoại: <DocValue value={model.tenant.phone} required/></span>
         </p>
+        {model.tenant.email && <p><span>Email liên hệ: <DocValue value={model.tenant.email}/></span></p>}
       </div>
     </section>
 
@@ -168,6 +219,12 @@ export function RentalContractDocument({model,showDraftStatus=false}){
           <span className="rc-doc-empty">Chưa thiết lập</span>
         )}
       </p>
+      {(model.initialElectricityReading || showDraftStatus || !model.isSavedContract) && (
+        <p>
+          <strong>Chỉ số điện khi bàn giao:</strong>{' '}
+          <DocValue value={model.initialElectricityReading} fallback="Chưa điền" required/>
+        </p>
+      )}
       <p>
         <strong>Tiền nước:</strong>{' '}
         {model.water?.display?(
@@ -179,6 +236,12 @@ export function RentalContractDocument({model,showDraftStatus=false}){
           <span className="rc-doc-empty">Chưa thiết lập</span>
         )}
       </p>
+      {model.showInitialWaterReading && (
+        <p>
+          <strong>Chỉ số nước khi bàn giao:</strong>{' '}
+          <DocValue value={model.initialWaterReading} fallback="Chưa điền" required/>
+        </p>
+      )}
       {model.extraUtilities.filter(item=>item.display).map(item=>(
         <p key={item.key}>
           <strong>{item.label}:</strong>{' '}
@@ -222,7 +285,8 @@ export function RentalContractDocument({model,showDraftStatus=false}){
       </section>
     )}
 
-    <ContractSignatures model={model} />
+    <ContractOccupantList occupants={model.additionalOccupants}/>
+    {externalArchive ? <ExternalArchiveSignatures model={model} /> : <ContractSignatures model={model} />}
 
   </article>;
 }
@@ -320,6 +384,7 @@ export default function RentalContractPreview({
             {model.landlord.identity&&<div><dt>CMND/CCCD Bên A</dt><dd>{model.landlord.identity}</dd></div>}
             <div><dt>Bên B (Người thuê)</dt><dd><DocValue value={model.tenant.name} required/></dd></div>
             <div><dt>SĐT Bên B</dt><dd><DocValue value={model.tenant.phone} required/></dd></div>
+            {model.tenant.email && <div><dt>Email Bên B</dt><dd>{model.tenant.email}</dd></div>}
             <div><dt>CMND/CCCD Bên B</dt><dd><DocValue value={model.tenant.identity} fallback="Chưa cung cấp"/></dd></div>
           </dl>
         </div>
@@ -350,6 +415,20 @@ export default function RentalContractPreview({
                 <dd className="rc-paper-num"><DocValue value={item.display} fallback="Chưa thiết lập"/></dd>
               </div>
             ))}
+            <div>
+              <dt>Chỉ số điện khi bàn giao</dt>
+              <dd className="rc-paper-num">
+                <DocValue value={model.initialElectricityReading} fallback="Chưa điền" required/>
+              </dd>
+            </div>
+            {model.showInitialWaterReading && (
+              <div>
+                <dt>Chỉ số nước khi bàn giao</dt>
+                <dd className="rc-paper-num">
+                  <DocValue value={model.initialWaterReading} fallback="Chưa điền" required/>
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
 

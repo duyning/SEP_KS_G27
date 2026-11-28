@@ -13,6 +13,7 @@ const MessagesPage = lazy(() => import('./MessagesPage.jsx'));
 const ServicesPage = lazy(() => import('./public/ServicesPage.jsx'));
 const ServiceDetailPage = lazy(() => import('./public/ServiceDetailPage.jsx'));
 const NotificationsPage = lazy(() => import('./public/NotificationsPage.jsx'));
+const TenantBillsPage = lazy(() => import('./public/TenantBillsPage.jsx'));
 const CollectedPostsPage = lazy(() => import('./public/CollectedPostsPage.jsx'));
 const StaffCollectedPostsPage = lazy(() => import('./staff/StaffCollectedPostsPage.jsx'));
 const CommunityReportsPage = lazy(() => import('./CommunityReportsPage.jsx'));
@@ -25,6 +26,13 @@ const HostPropertyEditPage = lazy(() => import('./host/HostPropertyEditPage.jsx'
 const HostViewingRequestsPage = lazy(() => import('./host/HostViewingRequestsPage.jsx'));
 const HostSupportPage = lazy(() => import('./host/HostSupportPage.jsx'));
 const HostNotificationsPage = lazy(() => import('./host/HostNotificationsPage.jsx'));
+const ElectricityManagementPage = lazy(() => import('./host/ElectricityManagementPage.jsx'));
+const ElectricitySettingsPage = lazy(() => import('./host/ElectricitySettingsPage.jsx'));
+const WaterManagementPage = lazy(() => import('./host/WaterManagementPage.jsx'));
+const WaterSettingsPage = lazy(() => import('./host/WaterSettingsPage.jsx'));
+const UtilityConfigurationPage = lazy(() => import('./host/UtilityConfigurationPage.jsx'));
+const HostBillingPage = lazy(() => import('./host/HostBillingPage.jsx'));
+const HostBillingSettingsPage = lazy(() => import('./host/HostBillingSettingsPage.jsx'));
 
 // Staff Pages (lazy-loaded per route)
 const StaffDashboardPage = lazy(() => import('./staff/StaffDashboardPage.jsx'));
@@ -79,6 +87,8 @@ export default function PortalScreens({ screen }) {
       return <ServiceDetailPage />;
     case '/notifications':
       return <NotificationsPage />;
+    case '/my-bills':
+      return <TenantBillsPage />;
 
     // Host Routes
     case '/host':
@@ -93,6 +103,20 @@ export default function PortalScreens({ screen }) {
       return <HostSupportPage />;
     case '/host/notifications':
       return <HostNotificationsPage />;
+    case '/host/utilities/electricity':
+      return <ElectricityManagementPage />;
+    case '/host/utilities/electricity/settings':
+      return <ElectricitySettingsPage />;
+    case '/host/utilities/water':
+      return <WaterManagementPage />;
+    case '/host/utilities/water/settings':
+      return <WaterSettingsPage />;
+    case '/host/utilities/settings':
+      return <UtilityConfigurationPage />;
+    case '/host/billing':
+      return <HostBillingPage />;
+    case '/host/billing/settings':
+      return <HostBillingSettingsPage />;
 
     // nhân viên Routes
     case '/staff':

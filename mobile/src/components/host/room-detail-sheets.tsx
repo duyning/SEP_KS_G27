@@ -104,7 +104,7 @@ export function RoomDetailMenuSheet({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.menuOption}
-                accessibilityLabel={`Phiếu thu và công nợ phòng ${room.roomNumber}`}
+                accessibilityLabel={`Hóa đơn và công nợ phòng ${room.roomNumber}`}
                 onPress={() => {
                   onClose();
                   onOpenBilling();
@@ -114,9 +114,9 @@ export function RoomDetailMenuSheet({
                   <Feather name="file-text" size={18} color={c.primary} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={s.menuOptionTitle}>Phiếu thu & Công nợ phòng này</Text>
+                  <Text style={s.menuOptionTitle}>Hóa đơn &amp; công nợ phòng này</Text>
                   <Text style={s.menuOptionSub} numberOfLines={1}>
-                    Xem công nợ, lập phiếu thu hoặc ghi nhận thanh toán phòng {room.roomNumber}
+                    Xem công nợ, lập hóa đơn hoặc ghi nhận thanh toán phòng {room.roomNumber}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={c.textMuted} />

@@ -46,6 +46,7 @@ export default function RentalContractScanPanel({
   roomNumber,
   currentTerms='',
   scanAvailable=false,
+  scanProvider='Gemini',
   session,
   onSessionChange,
   onApply,
@@ -147,7 +148,7 @@ export default function RentalContractScanPanel({
     const invalid=validateScanQueue(files);
     if(invalid){setQueueError(invalid);return;}
     if(!consent){
-      setScanError('Vui lòng đánh dấu đồng ý gửi tài liệu tới Gemini trước khi bắt đầu quét.');
+      setScanError(`Vui lòng đánh dấu đồng ý gửi tài liệu tới ${scanProvider} trước khi bắt đầu quét.`);
       return;
     }
     const controller=new AbortController();
@@ -450,8 +451,8 @@ export default function RentalContractScanPanel({
           >
             <Upload size={22} className="rc-dropzone-icon" aria-hidden="true"/>
             <div className="rc-dropzone-copy">
-              <strong>Kéo thả ảnh hoặc PDF hợp đồng vào đây</strong>
-              <p>Hỗ trợ JPG, PNG, PDF. Tối đa 5 tệp, mỗi tệp 5 MB, tổng 10 MB (tối đa 20 trang). Không bỏ bớt tệp tự động khi vượt giới hạn.</p>
+              <strong>Kéo thả ảnh, PDF hoặc Word (.docx) hợp đồng vào đây</strong>
+              <p>Hỗ trợ JPG, PNG, PDF và DOCX. Tối đa 5 tệp, mỗi tệp 5 MB, tổng 10 MB (tối đa 20 trang). Không bỏ bớt tệp tự động khi vượt giới hạn.</p>
             </div>
             <input
               ref={fileInputRef}
@@ -460,7 +461,7 @@ export default function RentalContractScanPanel({
               type="file"
               multiple
               disabled={busy}
-              accept="image/jpeg,image/png,application/pdf"
+              accept="image/jpeg,image/png,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               onChange={e=>{
                 handleIncomingFiles(e.target.files);
                 e.target.value='';
@@ -473,7 +474,7 @@ export default function RentalContractScanPanel({
               onClick={()=>fileInputRef.current?.click()}
             >
               <Upload size={15} aria-hidden="true"/>
-              <span>Chọn ảnh hoặc PDF</span>
+              <span>Chọn ảnh, PDF hoặc Word</span>
             </MotionButton>
           </div>
 
@@ -491,7 +492,7 @@ export default function RentalContractScanPanel({
                   <span className="rc-queue-order" aria-label={`Thứ tự ${idx+1}`}>{idx+1}</span>
                   <div className="rc-queue-info">
                     <strong>{file.name}</strong>
-                    <small>{file.type==='application/pdf'?'PDF':'Ảnh'} · {formatFileSize(file.size)}</small>
+                    <small>{file.type==='application/pdf'?'PDF':(file.name?.toLowerCase().endsWith('.docx')?'Word (.docx)':'Ảnh')} · {formatFileSize(file.size)}</small>
                   </div>
                   <div className="rc-queue-actions">
                     <button
@@ -542,14 +543,14 @@ export default function RentalContractScanPanel({
               }}
             />
             <span>
-              Tôi đồng ý gửi các tệp đã chọn tới Gemini để chép nguyên văn nội dung hợp đồng.
+              Tôi đồng ý gửi các tệp đã chọn tới {scanProvider} để chép nguyên văn nội dung hợp đồng.
               <small className="rc-consent-sub">Tài liệu chỉ gửi sau khi bạn bấm quét. Hệ thống không tự gửi khi vừa chọn tệp và không lưu nội dung vào log.</small>
             </span>
           </label>
 
           {!scanAvailable&&(
             <p className="rc-hint" role="status">
-              Lưu ý: Máy chủ chưa cấu hình khóa OCR Gemini (các trang PDF có lớp chữ chuẩn vẫn trích trực tiếp được; ảnh chụp/PDF scan cần cấu hình Gemini).
+              Máy chủ chưa cấu hình quét bằng {scanProvider}. Các trang PDF có lớp chữ chuẩn vẫn trích xuất trực tiếp được.
             </p>
           )}
 
@@ -730,7 +731,11 @@ export default function RentalContractScanPanel({
                   <strong>Bản chép OCR · Trang {activePage.pageNumber} / {pages.length}</strong>
                   <div className="rc-ocr-badges">
                     <span className="rc-pill is-room">
-                      {activePage.extractionMethod==='PDF_TEXT'?'Trích trực tiếp PDF':'OCR Gemini'}
+                      {activePage.extractionMethod==='DOCX_TEXT'
+                        ?'Trích trực tiếp Word (.docx)'
+                        :activePage.extractionMethod==='PDF_TEXT'
+                        ?'Trích trực tiếp PDF'
+                        :`OCR ${scanProvider}`}
                     </span>
                     {activeStatusMeta&&(
                       <span className={`rc-pill is-status-${activeStatusMeta.tone}`}>{activeStatusMeta.label}</span>

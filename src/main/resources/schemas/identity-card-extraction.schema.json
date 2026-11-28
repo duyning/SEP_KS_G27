@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nesthub.local/schemas/identity-card-extraction.schema.json",
+  "title": "NestHubIdentityCardExtraction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "documentType",
+    "idNumber",
+    "fullName",
+    "dateOfBirth",
+    "gender",
+    "nationality",
+    "placeOfOrigin",
+    "permanentAddress",
+    "issueDate",
+    "expiryDate",
+    "issuePlace",
+    "oldIdentityNumber",
+    "uncertainFields"
+  ],
+  "properties": {
+    "documentType": {
+      "type": "string",
+      "enum": ["CCCD_CHIP", "CCCD_BARCODE", "CMND_9", "UNKNOWN"]
+    },
+    "idNumber": { "type": ["string", "null"], "pattern": "^([0-9]{9}|[0-9]{12})$" },
+    "fullName": { "type": ["string", "null"], "maxLength": 150 },
+    "dateOfBirth": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "gender": { "type": ["string", "null"], "enum": ["Nam", "Nữ", null] },
+    "nationality": { "type": ["string", "null"], "maxLength": 80 },
+    "placeOfOrigin": { "type": ["string", "null"], "maxLength": 300 },
+    "permanentAddress": { "type": ["string", "null"], "maxLength": 300 },
+    "issueDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "expiryDate": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "issuePlace": { "type": ["string", "null"], "maxLength": 200 },
+    "oldIdentityNumber": { "type": ["string", "null"], "pattern": "^[0-9]{9}$" },
+    "uncertainFields": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

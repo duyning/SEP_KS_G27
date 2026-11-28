@@ -1,0 +1,156 @@
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
+import UtilityStatusBadge from './UtilityStatusBadge.jsx';
+import { meterRowKey } from '../../services/utilities-v2.js';
+import { formatFloorHeading } from '../../services/host-management.js';
+import { money } from '../../services/room-types.js';
+import { leaseDateLabel } from '../../services/rooms.js';
+
+export default function WaterFixedFeeTable({
+  propertyId,
+  rows = [],
+  selectedKeys,
+  editable = true,
+  onToggleRow,
+  onToggleAll,
+  footer = null,
+}) {
+  const selectableKeys = rows
+    .filter(r => r.status === 'UNRECORDED' || r.status === 'SAVED')
+    .map(meterRowKey);
+  const allSelected = selectableKeys.length > 0 && selectableKeys.every(k => selectedKeys.has(k));
+  const someSelected = selectableKeys.some(k => selectedKeys.has(k)) && !allSelected;
+
+  return (
+    <div className="ut-table-card">
+      <div className="ut-table-scroll">
+        <table className="ut-ref-table is-water">
+          <thead>
+            <tr>
+              <th className="is-check-col">
+                <input
+                  type="checkbox"
+                  className="ut-checkbox"
+                  aria-label="Chọn tất cả phòng"
+                  checked={allSelected}
+                  ref={el => { if (el) el.indeterminate = someSelected; }}
+                  disabled={!editable || selectableKeys.length === 0}
+                  onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
+                />
+              </th>
+              <th>Phòng</th>
+              <th>Tầng</th>
+              <th>Người thuê</th>
+              <th>Cách tính</th>
+              <th className="is-num">Mức thu cố định</th>
+              <th className="is-num">Thành tiền</th>
+              <th className="is-status-col">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => {
+              const key = meterRowKey(row);
+              const isFinal = row.status === 'FINALIZED';
+              const isIssue = row.status === 'ISSUE';
+              const isFuture = row.status === 'FUTURE_LEASE';
+              const canSelect = editable && !isFinal && !isIssue && !isFuture;
+              const checked = selectedKeys.has(key);
+
+              return (
+                <tr key={key} className={`${checked ? 'is-checked' : ''} ${isFinal ? 'is-finalized' : ''} ${isFuture ? 'is-muted' : ''}`}>
+                  <td className="is-check-col">
+                    <input
+                      type="checkbox"
+                      className="ut-checkbox"
+                      aria-label={`Chọn phòng ${row.roomNumber}`}
+                      checked={checked}
+                      disabled={!canSelect}
+                      onChange={() => onToggleRow?.(key)}
+                    />
+                  </td>
+                  <td>
+                    <div className="ut-room-compact">
+                      <strong>P.{row.roomNumber}</strong>
+                    </div>
+                  </td>
+                  <td><span className="ut-floor-text">{formatFloorHeading(row.floor)}</span></td>
+                  <td>
+                    <div className="ut-room-compact">
+                      <span>{row.tenantName || 'Chưa có hồ sơ'}</span>
+                      {row.periodStart && <small>{leaseDateLabel(row.periodStart)} – {leaseDateLabel(row.periodEnd)}</small>}
+                    </div>
+                  </td>
+                  <td><span className="ut-method-pill">Thu cố định</span></td>
+                  <td className="is-num">
+                    <span className="ut-mono-num ut-muted-num">
+                      {row.unitPrice != null ? money(row.unitPrice) : '—'}
+                    </span>
+                  </td>
+                  <td className="is-num">
+                    {isIssue ? (
+                      <div className="ut-issue-inline">
+                        <small><AlertTriangle size={12} /> {row.issue}</small>
+                        <Link className="ut-micro-link" to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
+                          Bổ sung hồ sơ <ExternalLink size={11} />
+                        </Link>
+                      </div>
+                    ) : isFuture ? (
+                      <span className="ut-dash">—</span>
+                    ) : (
+                      <strong className="ut-money-cell">
+                        {row.amount != null ? money(row.amount) : '—'}
+                      </strong>
+                    )}
+                  </td>
+                  <td className="is-status-col">
+                    <UtilityStatusBadge status={row.status} handover={row.handover} billedInBillId={row.billedInBillId} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile Compact Cards */}
+      <div className="ut-mobile-list" aria-label="Danh sách tiền nước cố định trên di động">
+        {rows.map(row => {
+          const key = meterRowKey(row);
+          const canSelect = editable && (row.status === 'UNRECORDED' || row.status === 'SAVED');
+          return (
+            <article key={`mf-${key}`} className="ut-mobile-card">
+              <header className="ut-mobile-card-head">
+                <div className="ut-mobile-title-check">
+                  <input
+                    type="checkbox"
+                    className="ut-checkbox"
+                    checked={selectedKeys.has(key)}
+                    disabled={!canSelect}
+                    onChange={() => onToggleRow?.(key)}
+                  />
+                  <div>
+                    <strong>P.{row.roomNumber}</strong>
+                    <small>{formatFloorHeading(row.floor)}{row.tenantName ? ` · ${row.tenantName}` : ''}</small>
+                  </div>
+                </div>
+                <UtilityStatusBadge status={row.status} handover={row.handover} billedInBillId={row.billedInBillId} />
+              </header>
+              {row.status === 'ISSUE' ? (
+                <small className="ut-cell-error">{row.issue}</small>
+              ) : row.status === 'FUTURE_LEASE' ? (
+                <small className="ut-muted-text">Chưa đến ngày thuê ({leaseDateLabel(row.periodStart)})</small>
+              ) : (
+                <div className="ut-mobile-card-foot">
+                  <span>Thu cố định</span>
+                  <strong className="ut-money-cell">{row.amount != null ? money(row.amount) : '—'}</strong>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {footer}
+    </div>
+  );
+}

@@ -117,7 +117,7 @@ function BillingFilterContent({
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '84%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
-            <Text style={s.sheetTitle}>Lọc phiếu thu & công nợ</Text>
+            <Text style={s.sheetTitle}>Lọc hóa đơn &amp; công nợ</Text>
             <AnimatedPressable accessibilityLabel="Đóng bộ lọc" style={s.closeBtn} onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
@@ -710,12 +710,12 @@ function BillingDraftContent({
               <View style={{ flex: 1 }}>
                 <Text style={s.sheetTitle}>
                   {confirmIssue
-                    ? 'Xác nhận phát hành phiếu'
+                    ? 'Xác nhận phát hành hóa đơn'
                     : isSupplemental
-                      ? 'Lập phiếu điện nước bổ sung'
+                      ? 'Lập hóa đơn điện nước bổ sung'
                       : bill
-                        ? 'Chỉnh sửa bản nháp phiếu thu'
-                        : 'Lập phiếu thu chính'}
+                        ? 'Chỉnh sửa hóa đơn nháp'
+                        : 'Tạo hóa đơn'}
                 </Text>
                 <Text style={s.sheetSub}>
                   {propertyName} · P.{candidate.roomNumber} · Kỳ {formatBillingMonthShort(month)}
@@ -749,7 +749,7 @@ function BillingDraftContent({
                     <View style={s.kvRow}>
                       <Text style={s.kvLbl}>Loại phiếu</Text>
                       <Text style={s.kvVal}>
-                        {isSupplemental ? 'Điện nước bổ sung' : 'Phiếu thu chính'}
+                        {isSupplemental ? 'Điện nước bổ sung' : 'Hóa đơn kỳ'}
                       </Text>
                     </View>
                     <View style={s.kvRow}>

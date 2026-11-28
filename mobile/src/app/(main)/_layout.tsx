@@ -1,8 +1,14 @@
-import { RoomSearchProvider } from '@/context/room-search-context';
+import { View } from 'react-native';
 import AppTabs from '@/components/app-tabs';
+import { TroMayFloatingAssistant } from '@/components/tro-may/tro-may-floating-assistant';
 
 // Discovery is public; account actions enforce authentication when used.
+// Single shared TroMayFloatingAssistant lives at tab layout level so it never duplicates across tabs.
 export default function MainLayout() {
-  return <RoomSearchProvider><AppTabs /></RoomSearchProvider>;
+  return (
+    <View style={{ flex: 1 }}>
+      <AppTabs />
+      <TroMayFloatingAssistant />
+    </View>
+  );
 }
-

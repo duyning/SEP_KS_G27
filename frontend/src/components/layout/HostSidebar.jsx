@@ -4,6 +4,7 @@ import {
   Bell,
   Calendar,
   CheckSquare,
+  Droplets,
   Globe,
   Home,
   LayoutDashboard,
@@ -11,8 +12,10 @@ import {
   LogOut,
   MessageSquare,
   PlusCircle,
+  Settings,
   User,
   X,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { BrandIcon, BRAND } from '../brand/index.js';
@@ -100,6 +103,23 @@ export default function HostSidebar({ isOpen, onClose, pendingViewingsCount = 1 
               <NavLink to="/host/rooms" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={onClose}>
                 <CheckSquare className="nav-icon" size={18} />
                 <span>Danh sách phòng</span>
+              </NavLink>
+            </li>
+          </ul>
+
+          {/* Group: DỊCH VỤ TIỆN ÍCH */}
+          <div className="nav-group-label">DỊCH VỤ TIỆN ÍCH</div>
+          <ul className="nav-list">
+            <li>
+              <NavLink to="/host/utilities/electricity" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={onClose}>
+                <Zap className="nav-icon" size={18} />
+                <span>Điện</span>
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/host/utilities/water" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={onClose}>
+                <Droplets className="nav-icon" size={18} />
+                <span>Nước</span>
               </NavLink>
             </li>
           </ul>

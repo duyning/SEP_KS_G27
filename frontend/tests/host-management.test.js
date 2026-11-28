@@ -8,6 +8,7 @@ import {
   filterAndSortRoomTypes,
   filterAndSortRooms,
   formatFloorHeading,
+  formatRoomListFloor,
   getHostWorkspaceMemory,
   getRoomVisualState,
   groupRoomsByFloor,
@@ -95,7 +96,6 @@ test('Scenario 3: Large property with 180 rooms paginates cleanly and groups by 
   assert.equal(groups[0].total, 18);
   assert.equal(groups[0].vacant, 6);
   assert.equal(groups[0].occupied, 12);
-  assert.equal(groups[0].roomTypeCount, 2);
 
   const page1 = paginateItems(sorted, 1, ROOM_TABLE_PAGE_SIZE);
   assert.equal(page1.pages, 9);
@@ -109,24 +109,26 @@ test('Scenario 3: Large property with 180 rooms paginates cleanly and groups by 
   assert.equal(page9.to, 180);
 });
 
-test('Scenario 4, 5 & 6: Non-consecutive odd rooms (105, 108, 110), multi-type floor, and multi-floor room type', () => {
+test('Rooms with equivalent floor labels share a group and filter across room types', () => {
   const rooms = [
     { roomId: 1, roomNumber: '101', floor: '1', roomTypeId: 11, roomType: 'Studio', status: 'VACANT', price: 3500000, confirmedAt: '2026-11-01T08:00:00' },
     { roomId: 2, roomNumber: '102', floor: 'Tầng 1', roomTypeId: 11, roomType: 'Studio', status: 'OCCUPIED', price: 3500000, confirmedAt: '2026-11-01T08:00:00' },
-    { roomId: 3, roomNumber: '105', floor: 'Tầng 1', roomTypeId: 12, roomType: 'Gác xép', status: 'VACANT', price: 2800000, confirmedAt: null },
-    { roomId: 4, roomNumber: '108', floor: 'Tầng 1', roomTypeId: 12, roomType: 'Gác xép', status: 'OCCUPIED', price: 2800000, confirmedAt: '2026-11-01T08:00:00' },
-    { roomId: 5, roomNumber: '110', floor: 'Tầng 1', roomTypeId: 12, roomType: 'Gác xép', status: 'VACANT', price: 2900000, confirmedAt: null },
-    { roomId: 6, roomNumber: '201', floor: 'Tầng 2', roomTypeId: 11, roomType: 'Studio', status: 'OCCUPIED', price: 3500000, confirmedAt: '2026-11-01T08:00:00' },
+    { roomId: 3, roomNumber: '105', floor: 'Tầng 01', roomTypeId: 12, roomType: 'Gác xép', status: 'VACANT', price: 2800000, confirmedAt: null },
+    { roomId: 4, roomNumber: '108', floor: '  TẦNG  001  ', roomTypeId: 12, roomType: 'Gác xép', status: 'OCCUPIED', price: 2800000, confirmedAt: '2026-11-01T08:00:00' },
+    { roomId: 5, roomNumber: '110', floor: '01', roomTypeId: 12, roomType: 'Gác xép', status: 'VACANT', price: 2900000, confirmedAt: null },
+    { roomId: 6, roomNumber: '201', floor: 'Tầng 02', roomTypeId: 11, roomType: 'Studio', status: 'OCCUPIED', price: 3500000, confirmedAt: '2026-11-01T08:00:00' },
     { roomId: 7, roomNumber: '205', floor: 'Tầng 2', roomTypeId: 11, roomType: 'Studio', status: 'VACANT', price: 3600000, confirmedAt: '2026-11-01T08:00:00' },
   ];
 
-  // Raw '1' and 'Tầng 1' normalize to the same 'Tầng 1' floor bucket
   const allFloors = groupRoomsByFloor(rooms);
-  assert.equal(allFloors.length, 2);
-  assert.equal(allFloors[0].floor, 'Tầng 1');
-  assert.equal(allFloors[0].total, 5);
-  assert.equal(allFloors[0].roomTypeCount, 2);
+  assert.deepEqual(allFloors.map(({ floor, total, vacant, occupied }) => ({ floor, total, vacant, occupied })), [
+    { floor: 'Tầng 1', total: 5, vacant: 3, occupied: 2 },
+    { floor: 'Tầng 2', total: 2, vacant: 1, occupied: 1 },
+  ]);
   assert.deepEqual(allFloors[0].rooms.map(r => r.roomNumber), ['101', '102', '105', '108', '110']);
+  assert.deepEqual(filterAndSortRooms(rooms, { floor: 'Tầng 01' }), rooms.slice(0, 5));
+  assert.deepEqual(filterAndSortRooms(rooms, { search: 'Tầng 1' }), rooms.slice(0, 5));
+  assert.deepEqual(filterAndSortRooms([...rooms].reverse(), { sort: 'FLOOR' }), rooms);
 
   // Single room type spanning multiple floors (Studio -> Tầng 1 & Tầng 2)
   const studioOnly = filterAndSortRooms(rooms, { typeFilter: '11' });
@@ -172,6 +174,8 @@ test('Scenario 7 & 8: Empty room types and room types with zero rooms', () => {
 });
 
 test('Natural Vietnamese floor ordering andworkspace memory isolation per user', () => {
+  assert.equal(formatRoomListFloor('Tầng 00'), 'Tầng 0');
+  assert.equal(formatRoomListFloor('Tầng 01 - Khu A'), 'Tầng 01 - Khu A');
   const messyFloors = ['Chưa phân tầng', 'Tầng 12', 'Tầng 2', 'Tầng trệt', 'Tầng hầm', 'Khu B', '1'];
   const ordered = messyFloors.map(formatFloorHeading).sort(compareFloorNames);
   assert.deepEqual(ordered, [

@@ -141,10 +141,10 @@ function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nh�
   </div>;
 }
 
-export function RoomLocationMap({ room }) {
+export function RoomLocationMap({ room, osmOnly = false }) {
   const point = roomCoordinates(room);
   if (!point) return <p className="accommodation-map-empty">Nhà trọ chưa cập nhật vị trí ghim trên bản đồ.</p>;
-  return <><MapCanvas points={[point]} markers={[{id:"property",point,title:room.propertyName,popup:<div>{room.address}</div>}]}><Marker position={point} icon={icon} title={room.propertyName}><Popup>{room.address}</Popup></Marker></MapCanvas>
+  return <><MapCanvas osmOnly={osmOnly} points={[point]} markers={[{id:"property",point,title:room.propertyName,popup:<div>{room.address}</div>}]}><Marker position={point} icon={icon} title={room.propertyName}><Popup>{room.address}</Popup></Marker></MapCanvas>
     <a className="accommodation-map-directions" href={directionsUrl(...point)} target="_blank" rel="noopener noreferrer">Chỉ đường</a></>;
 }
 

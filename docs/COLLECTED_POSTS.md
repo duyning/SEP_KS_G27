@@ -21,7 +21,7 @@ Python 3.11+ và Chromium của Playwright. Từ thư mục `scraper-python`:
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
 .venv/Scripts/python.exe -m playwright install chromium
-$env:SCRAPER_API_TOKEN='<chuỗi bí mật tự đặt, giống backend>'
+$env:SCRAPER_API_TOKEN='chuoibimat'
 $env:FB_SESSION_FILE='data/facebook-session.json'
 .venv/Scripts/python.exe -m uvicorn main:app --host 127.0.0.1 --port 8091 --workers 1
 ```

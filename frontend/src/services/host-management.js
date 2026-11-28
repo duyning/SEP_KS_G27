@@ -176,24 +176,27 @@ export function formatFloorHeading(floor) {
   return trimmed;
 }
 
+export function formatRoomListFloor(floor) {
+  const heading = formatFloorHeading(String(floor ?? ''));
+  const numericFloor = normalizeText(heading).match(/^tang\s*0*(\d+)$/);
+  return numericFloor ? `Tầng ${numericFloor[1]}` : heading;
+}
+
 export function groupRoomsByFloor(rooms = []) {
   const buckets = new Map();
   for (const room of rooms) {
-    const rawFloor = String(room?.floor || '').trim();
-    const key = formatFloorHeading(rawFloor);
+    const key = formatRoomListFloor(room?.floor);
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
         key,
         floor: key,
-        rawFloor: rawFloor || key,
         rooms: [],
         total: 0,
         vacant: 0,
         occupied: 0,
         maintenance: 0,
         unconfirmed: 0,
-        typeNames: new Set(),
       };
       buckets.set(key, bucket);
     }
@@ -203,37 +206,24 @@ export function groupRoomsByFloor(rooms = []) {
     else if (room?.status === 'OCCUPIED') bucket.occupied += 1;
     else if (room?.status === 'MAINTENANCE') bucket.maintenance += 1;
     if (!room?.confirmedAt) bucket.unconfirmed += 1;
-    if (room?.roomType) bucket.typeNames.add(room.roomType);
   }
 
   return [...buckets.values()]
-    .sort((left, right) => compareFloorNames(left.floor, right.floor))
-    .map(bucket => ({
-      key: bucket.key,
-      floor: bucket.floor,
-      rooms: bucket.rooms,
-      total: bucket.total,
-      vacant: bucket.vacant,
-      occupied: bucket.occupied,
-      maintenance: bucket.maintenance,
-      unconfirmed: bucket.unconfirmed,
-      roomTypes: [...bucket.typeNames],
-      roomTypeCount: bucket.typeNames.size,
-    }));
+    .sort((left, right) => compareFloorNames(left.floor, right.floor));
 }
 
 export function filterAndSortRooms(rooms = [], { search = '', typeFilter = 'ALL', floor = 'ALL', status = 'ALL', sort = 'ASC' } = {}) {
   const query = normalizeText(search);
   const filtered = rooms.filter(room => {
     if (typeFilter !== 'ALL' && String(room.roomTypeId) !== String(typeFilter)) return false;
-    if (floor !== 'ALL' && formatFloorHeading(room.floor) !== formatFloorHeading(floor)) return false;
+    if (floor !== 'ALL' && formatRoomListFloor(room.floor) !== formatRoomListFloor(floor)) return false;
     if (status === 'UNCONFIRMED') {
       if (room.confirmedAt) return false;
     } else if (status !== 'ALL' && room.status !== status) {
       return false;
     }
     if (query) {
-      const haystack = normalizeText(`${room.roomNumber} ${room.roomType} ${room.floor}`);
+      const haystack = normalizeText(`${room.roomNumber} ${room.roomType} ${room.floor} ${formatRoomListFloor(room.floor)}`);
       if (!haystack.includes(query)) return false;
     }
     return true;
@@ -243,7 +233,7 @@ export function filterAndSortRooms(rooms = [], { search = '', typeFilter = 'ALL'
     if (sort === 'PRICE_ASC' || sort === 'PRICE') return (Number(a.price) || 0) - (Number(b.price) || 0) || String(a.roomNumber).localeCompare(String(b.roomNumber), 'vi', { numeric: true });
     if (sort === 'PRICE_DESC') return (Number(b.price) || 0) - (Number(a.price) || 0) || String(a.roomNumber).localeCompare(String(b.roomNumber), 'vi', { numeric: true });
     if (sort === 'FLOOR') {
-      const floorDiff = compareFloorNames(a.floor, b.floor);
+      const floorDiff = compareFloorNames(formatRoomListFloor(a.floor), formatRoomListFloor(b.floor));
       if (floorDiff !== 0) return floorDiff;
       return String(a.roomNumber).localeCompare(String(b.roomNumber), 'vi', { numeric: true });
     }

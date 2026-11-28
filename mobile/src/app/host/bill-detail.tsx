@@ -21,12 +21,14 @@ import { tokenStore } from '@/services/auth';
 import { HostError } from '@/services/host';
 import {
   BILL_STATUS_LABELS,
+  EMAIL_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   billPaidPercent,
   formatBillCode,
   formatBillMoney,
   formatBillingMonthShort,
   formatIsoDateShort,
+  generatePaymentRequestKey,
   vndValue,
   type BillingDetail,
   type BillingPaymentPayload,
@@ -36,6 +38,8 @@ import {
   fetchBillingDetail,
   issueBillingBill,
   recordBillingPayment,
+  remindBillingEmail,
+  sendBillingEmail,
 } from '@/services/room-billing-api';
 import { todayIsoVietnam } from '@/services/host-rooms';
 
@@ -45,6 +49,8 @@ function statusPillColors(status: BillStatus) {
       return { bg: '#DCFCE7', fg: '#166534' };
     case 'PARTIAL':
       return { bg: '#FEF3C7', fg: '#92400E' };
+    case 'CANCELLED':
+      return { bg: '#F3F4F6', fg: '#4B5563' };
     case 'DRAFT':
       return { bg: '#F1F5F3', fg: c.textSecondary };
     default:
@@ -69,6 +75,7 @@ export default function BillDetailScreen() {
 
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [issueBusy, setIssueBusy] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
   const actionLockRef = useRef(false);
@@ -145,20 +152,48 @@ export default function BillDetailScreen() {
       if (!token) throw new Error('Phiên đăng nhập đã hết hạn.');
       await issueBillingBill(detail.bill.id, detail.bill.revision, token, controller.signal);
       setIssueConfirmOpen(false);
-      setNotice(`Đã phát hành phiếu ${formatBillCode(detail.bill.id)}.`);
+      setNotice(`Đã phát hành hóa đơn ${formatBillCode(detail.bill.id)}.`);
       setReloadTick(prev => prev + 1);
     } catch (cause) {
       setIssueConfirmOpen(false);
-      setError(cause instanceof Error ? cause.message : 'Chưa thể phát hành phiếu thu.');
+      setError(cause instanceof Error ? cause.message : 'Chưa thể phát hành hóa đơn.');
     } finally {
       actionLockRef.current = false;
       setIssueBusy(false);
     }
   };
 
+  const handleSendEmail = async (reminder: boolean) => {
+    if (actionLockRef.current || !detail?.bill) return;
+    actionLockRef.current = true;
+    setEmailBusy(true);
+    setError(null);
+    const controller = new AbortController();
+    try {
+      const token = await tokenStore.get();
+      if (!token) throw new Error('Phiên đăng nhập đã hết hạn.');
+      const key = generatePaymentRequestKey();
+      const res = reminder
+        ? await remindBillingEmail(detail.bill.id, key, token, controller.signal)
+        : await sendBillingEmail(detail.bill.id, key, token, controller.signal);
+      if (res && res.success === false) {
+        setError(res.message || 'Gửi email hóa đơn thất bại. Bạn có thể thử gửi lại.');
+      } else {
+        setNotice(reminder ? 'Đã gửi email nhắc thanh toán.' : 'Đã gửi email hóa đơn cho người thuê.');
+      }
+      setReloadTick(prev => prev + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể gửi email hóa đơn.');
+    } finally {
+      actionLockRef.current = false;
+      setEmailBusy(false);
+    }
+  };
+
   const bill = detail?.bill || null;
   const payments = detail?.payments || [];
   const isDraft = bill?.status === 'DRAFT';
+  const isCancelled = bill?.status === 'CANCELLED';
   const outstanding = bill ? vndValue(bill.outstanding) : 0n;
   const paidPct = bill ? billPaidPercent(bill) : 0;
   const pillColor = bill ? statusPillColors(bill.status) : statusPillColors('UNPAID');
@@ -168,7 +203,7 @@ export default function BillDetailScreen() {
       {/* Header */}
       <View style={s.header}>
         <AnimatedPressable
-          accessibilityLabel="Quay lại danh sách phiếu thu"
+          accessibilityLabel="Quay lại danh sách hóa đơn"
           style={s.iconBtn}
           onPress={() => {
             if (router.canGoBack()) router.back();
@@ -178,7 +213,7 @@ export default function BillDetailScreen() {
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
         <View style={s.headerCenter}>
-          <Text style={s.headerTitle}>Chi tiết phiếu thu</Text>
+          <Text style={s.headerTitle}>Chi tiết hóa đơn</Text>
           <Text style={s.headerSub}>{bill ? formatBillCode(bill.id) : `#${id || '—'}`}</Text>
         </View>
         <View style={{ width: 40 }} />
@@ -187,15 +222,15 @@ export default function BillDetailScreen() {
       {!host.allowed ? (
         <View style={s.centerWrap}>
           <View style={s.card}>
-            <Text style={s.sectionTitle}>Bạn không có quyền xem phiếu thu này.</Text>
+            <Text style={s.sectionTitle}>Bạn không có quyền xem hóa đơn này.</Text>
           </View>
         </View>
       ) : loading && !detail ? (
-        <ContentLoading message="Đang tải chi tiết phiếu thu..." />
+        <ContentLoading message="Đang tải chi tiết hóa đơn..." />
       ) : !bill ? (
         <View style={s.centerWrap}>
           <View style={s.card}>
-            <InlineError message={error || 'Không tìm thấy phiếu thu.'} />
+            <InlineError message={error || 'Không tìm thấy hóa đơn.'} />
             <PrimaryButton title="Thử tải lại" onPress={() => setReloadTick(prev => prev + 1)} />
           </View>
         </View>
@@ -230,8 +265,9 @@ export default function BillDetailScreen() {
               <View style={s.topRow}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={s.kicker}>
-                    {bill.kind === 'UTILITIES' ? 'PHIẾU ĐIỆN NƯỚC BỔ SUNG' : 'PHIẾU THU CHÍNH'} ·
-                    KỲ {formatBillingMonthShort(bill.month)}
+                    {bill.invoiceType === 'UTILITIES' || bill.kind === 'UTILITIES'
+                      ? 'HÓA ĐƠN TIỀN ĐIỆN & NƯỚC'
+                      : 'HÓA ĐƠN TIỀN PHÒNG & DỊCH VỤ'} · KỲ {formatBillingMonthShort(bill.month)}
                   </Text>
                   <Text style={s.roomHeading}>
                     Phòng {bill.roomNumber} — {formatBillCode(bill.id)}
@@ -351,6 +387,44 @@ export default function BillDetailScreen() {
               ) : null}
             </View>
 
+            {/* Email Delivery Card */}
+            {!isDraft && !isCancelled ? (
+              <View style={s.card}>
+                <View style={s.kvRow}>
+                  <Text style={s.sectionTitle}>Gửi email hóa đơn</Text>
+                  <Text style={s.lineItemSub}>
+                    {EMAIL_STATUS_LABELS[bill.emailStatus || 'NOT_SENT']}
+                  </Text>
+                </View>
+                <Text style={s.lineItemSub}>
+                  {bill.emailRecipient || 'Chưa có email người thuê'}
+                </Text>
+                {bill.emailLastError ? (
+                  <Text style={[s.lineItemSub, { color: c.error }]}>{bill.emailLastError}</Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      title={bill.emailStatus === 'FAILED' ? 'Gửi lại email' : 'Gửi email'}
+                      loading={emailBusy}
+                      disabled={emailBusy}
+                      onPress={() => void handleSendEmail(false)}
+                    />
+                  </View>
+                  {outstanding > 0n ? (
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton
+                        title="Nhắc thanh toán"
+                        loading={emailBusy}
+                        disabled={emailBusy}
+                        onPress={() => void handleSendEmail(true)}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+
             {/* Chronological Payment History */}
             {!isDraft ? (
               <View style={s.card}>
@@ -387,13 +461,13 @@ export default function BillDetailScreen() {
           {isDraft ? (
             <View style={s.footer}>
               <PrimaryButton
-                title="Phát hành phiếu"
+                title="Phát hành hóa đơn"
                 loading={issueBusy}
                 disabled={issueBusy}
                 onPress={() => setIssueConfirmOpen(true)}
               />
             </View>
-          ) : outstanding > 0n ? (
+          ) : !isCancelled && outstanding > 0n ? (
             <View style={s.footer}>
               <PrimaryButton
                 title="Ghi nhận thanh toán"

@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
-import { MotionButton } from '../motion/MotionUI.jsx';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../PortalUI.jsx';
 import { hostApi } from '../../services/host.js';
 import { applyLocationSuggestion } from '../../services/property-location.js';
@@ -16,7 +14,6 @@ import {
   validatePropertyStep,
   validateRegistrationFile
 } from '../../services/property-registration.js';
-import { BRAND } from '../../config/brand.js';
 import RegistrationProgress from './RegistrationProgress.jsx';
 import RegistrationHelpPanel from './RegistrationHelpPanel.jsx';
 import WizardNavigation from './WizardNavigation.jsx';
@@ -26,6 +23,7 @@ import PropertyAmenitiesStep from './PropertyAmenitiesStep.jsx';
 import PropertyImagesStep from './PropertyImagesStep.jsx';
 import PropertyVerificationStep from './PropertyVerificationStep.jsx';
 import PropertyReviewStep from './PropertyReviewStep.jsx';
+import PropertyApplicationStatusPage from '../property-application/PropertyApplicationStatusPage.jsx';
 import '../../styles/property-registration-wizard.css';
 
 const HINT_FIELDS = new Set([
@@ -493,72 +491,26 @@ export default function RegistrationWizard({
     }
   };
 
-  // Standalone /host/property/new post-submission confirmation view
+  // Standalone post-submission status dashboard fallback
   if (pending) {
-    const needsSupplement = pending.status === 'NEEDS_SUPPLEMENT';
     return (
-      <section className="prw-pending-card" role="status">
-        <span className="prw-pending-icon" aria-hidden="true">
-          <Clock3 size={30} />
-        </span>
-        <span className="prw-pending-badge">
-          {needsSupplement ? 'Cần bổ sung' : 'Chờ thẩm định'}
-        </span>
-        <h2>
-          {needsSupplement
-            ? 'Hồ sơ đăng ký nhà trọ cần bổ sung'
-            : 'Hồ sơ đăng ký nhà trọ đang chờ thẩm định'}
-        </h2>
-        <p>
-          Hệ thống {BRAND.name} đã tiếp nhận hồ sơ <strong>{pending.name}</strong>.
-          {needsSupplement
-            ? ' Vui lòng xem ghi chú yêu cầu bổ sung bên dưới.'
-            : ' Nhân viên sẽ kiểm tra và gửi kết quả trực tiếp tới tài khoản của bạn.'}
-        </p>
-        {pending.reasonNote && <div className="prw-pending-note">{pending.reasonNote}</div>}
-
-        <dl className="prw-pending-meta">
-          <div>
-            <dt>Mã hồ sơ</dt>
-            <dd>HS-{String(pending.registrationId).padStart(5, '0')}</dd>
-          </div>
-          <div>
-            <dt>Trạng thái</dt>
-            <dd>{needsSupplement ? 'Cần bổ sung' : 'Chờ thẩm định'}</dd>
-          </div>
-        </dl>
-
-        <p className="prw-pending-footnote">
-          Nhà trọ chưa được hiển thị công khai khi chưa được phê duyệt.
-        </p>
-
-        <div className="prw-pending-actions">
-          <Link className="prw-btn prw-btn-primary" to="/host/property">
-            <span>Nhà trọ của tôi</span>
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-          <MotionButton
-            type="button"
-            className="prw-btn prw-btn-secondary"
-            onClick={() => {
-              setPending(null);
-              setData(createPropertyForm(user));
-              setQuietTimeDraft(DEFAULT_QUIET_HOURS_TIME);
-              setStep(0);
-              setFurthestStep(0);
-              setReturnToReview(false);
-              setErrors({});
-              setStepErrors({});
-              setSubmitError('');
-              setDraftState('idle');
-              setDraftMessage('');
-              setNotice('');
-            }}
-          >
-            Đăng ký nhà trọ khác
-          </MotionButton>
-        </div>
-      </section>
+      <PropertyApplicationStatusPage
+        initialApplication={pending}
+        onRegisterAnother={() => {
+          setPending(null);
+          setData(createPropertyForm(user));
+          setQuietTimeDraft(DEFAULT_QUIET_HOURS_TIME);
+          setStep(0);
+          setFurthestStep(0);
+          setReturnToReview(false);
+          setErrors({});
+          setStepErrors({});
+          setSubmitError('');
+          setDraftState('idle');
+          setDraftMessage('');
+          setNotice('');
+        }}
+      />
     );
   }
 

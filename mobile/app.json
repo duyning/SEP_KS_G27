@@ -40,6 +40,20 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 84
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0D9488"
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Cho phép NestHub lưu ảnh mã VietQR vào thư viện ảnh của bạn.",
+          "isAccessMediaLocationEnabled": false
+        }
       ]
     ],
     "experiments": {

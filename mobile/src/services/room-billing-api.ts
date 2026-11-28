@@ -127,3 +127,54 @@ export async function recordBillingPayment(
   }
   return data;
 }
+
+export interface BillingEmailSendResult {
+  billId: number;
+  success: boolean;
+  message?: string | null;
+}
+
+export async function sendBillingEmail(
+  billId: number,
+  requestKey: string,
+  token: string,
+  signal: AbortSignal
+): Promise<BillingEmailSendResult> {
+  return hostRequest<BillingEmailSendResult>(
+    `/host/room-billing/${billId}/send-email`,
+    token,
+    signal,
+    { requestKey },
+    'POST'
+  );
+}
+
+export async function remindBillingEmail(
+  billId: number,
+  requestKey: string,
+  token: string,
+  signal: AbortSignal
+): Promise<BillingEmailSendResult> {
+  return hostRequest<BillingEmailSendResult>(
+    `/host/room-billing/${billId}/remind-email`,
+    token,
+    signal,
+    { requestKey },
+    'POST'
+  );
+}
+
+export async function cancelBillingBill(
+  billId: number,
+  reason: string | null,
+  token: string,
+  signal: AbortSignal
+): Promise<BillingBill> {
+  return hostRequest<BillingBill>(
+    `/host/room-billing/${billId}/cancel`,
+    token,
+    signal,
+    { reason },
+    'POST'
+  );
+}

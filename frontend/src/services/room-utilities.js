@@ -14,11 +14,18 @@ export function formatUtilityMonth(month) {
   return `Tháng ${Number(m)}/${year}`;
 }
 
-export function roomUtilitiesPath(propertyId, roomId, month) {
-  const params = new URLSearchParams({ propertyId, utilities: '1' });
-  if (roomId) params.set('roomId', roomId);
+export function roomUtilitiesPath(propertyId, roomId, month, type = 'electricity') {
+  const params = new URLSearchParams();
+  if (propertyId != null && propertyId !== '') params.set('propertyId', String(propertyId));
+  if (roomId != null && roomId !== '') params.set('roomId', String(roomId));
   if (month) params.set('month', month);
-  return `/host/rooms?${params}`;
+  const path = type === 'water'
+    ? '/host/utilities/water'
+    : type === 'settings'
+      ? '/host/utilities/settings'
+      : '/host/utilities/electricity';
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export const roomUtilitiesApi = {

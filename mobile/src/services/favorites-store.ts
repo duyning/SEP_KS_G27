@@ -67,6 +67,21 @@ export class FavoritesStore {
     if (this.dirtyList) { await this.load(false); return; }
     if (this.snapshot.page + 1 < this.snapshot.totalPages) await this.load(true);
   };
+  loadAll = async () => {
+    if (!this.enabled || this.listBusy) return;
+    if (!this.snapshot.loaded || this.dirtyList) {
+      await this.load(false);
+    }
+    while (
+      this.active &&
+      !this.listBusy &&
+      this.snapshot.loaded &&
+      this.snapshot.page + 1 < this.snapshot.totalPages &&
+      !this.snapshot.moreError
+    ) {
+      await this.load(true);
+    }
+  };
   private flushReload() {
     if (this.active && this.listNeedsReload && !this.listBusy && Object.keys(this.snapshot.pending).length === 0) {
       this.listNeedsReload = false; void this.refresh();
@@ -113,7 +128,25 @@ export class FavoritesStore {
       if (!this.active || version !== this.generation) return;
       this.mutationVersion++; this.dirtyList = true;
       const next = { ...this.snapshot.states }; if (saved) next[roomTypeId] = saved.favoriteId; else delete next[roomTypeId];
-      this.update({ states: next, ...(previous ? { items: this.snapshot.items.filter(value => value.roomTypeId !== roomTypeId), total: Math.max(0, this.snapshot.total - 1) } : {}) });
+      this.update({
+        states: next,
+        ...(previous
+          ? {
+              items: this.snapshot.items.filter(value => value.roomTypeId !== roomTypeId),
+              total: Math.max(0, this.snapshot.total - 1),
+            }
+          : saved
+            ? {
+                items: [
+                  saved,
+                  ...this.snapshot.items.filter(
+                    value => value.favoriteId !== saved.favoriteId && value.roomTypeId !== roomTypeId
+                  ),
+                ],
+                total: this.snapshot.total + 1,
+              }
+            : {}),
+      });
     } catch (error) {
       if (!this.active || version !== this.generation) return;
       this.mutationVersion++;

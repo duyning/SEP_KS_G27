@@ -8,7 +8,12 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const source = readFileSync(new URL('../src/services/google-sign-in.ts', import.meta.url), 'utf8');
 class AuthError extends Error { code: string; constructor(message: string, code: string) { super(message); this.code = code; } }
-function load(environment = 'bare', platform = 'android', response: unknown = { type: 'success', data: { idToken: 'google-id-token' } }) {
+function load(
+  environment = 'bare',
+  platform = 'android',
+  response: unknown = { type: 'success', data: { idToken: 'google-id-token' } },
+  expoConfig: { android?: { package: string }; ios?: { bundleIdentifier: string } } = { android: { package: 'com.hlrcs.test' } },
+) {
   const module = { exports: {} }; let nativeLoads = 0; let configuration: Record<string, unknown> | undefined; let signouts = 0;
   const env: Record<string, string> = { EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'web-client.apps.googleusercontent.com' };
   const urls: string[] = [];
@@ -19,7 +24,7 @@ function load(environment = 'bare', platform = 'android', response: unknown = { 
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     module, exports: module.exports, process: { env },
     require: (name: string) => {
-      if (name === 'expo-constants') return { __esModule: true, default: { executionEnvironment: environment, expoConfig: { android: { package: 'com.hlrcs.test' } } }, ExecutionEnvironment: { StoreClient: 'storeClient' } };
+      if (name === 'expo-constants') return { __esModule: true, default: { executionEnvironment: environment, expoConfig }, ExecutionEnvironment: { StoreClient: 'storeClient' } };
       if (name === 'react-native') return { Platform: { OS: platform } };
       if (name === 'expo-linking') return { openURL: async (url: string) => { urls.push(url); } };
       if (name === './auth') return {
@@ -49,8 +54,27 @@ test('Expo Go opens the browser handoff without sharing the redemption proof or 
   assert.equal(f.nativeLoads(), 0);
 });
 test('iOS requires its actual client ID before loading native code', async () => {
-  const f = load('bare', 'ios');
+  const f = load('bare', 'ios', undefined, { ios: { bundleIdentifier: 'com.hlrcs.test' } });
   await assert.rejects(f.api.requestGoogleIdToken(), { code: 'config' }); assert.equal(f.nativeLoads(), 0);
+});
+test('iOS requires a bundle identifier even if an iOS client ID was configured', async () => {
+  const f = load('bare', 'ios');
+  f.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = 'ios-client.apps.googleusercontent.com';
+  await assert.rejects(f.api.requestGoogleIdToken(), { code: 'config' });
+  assert.equal(f.nativeLoads(), 0);
+});
+test('iOS configures its own client ID and preserves the server audience', async () => {
+  const f = load('bare', 'ios', undefined, { ios: { bundleIdentifier: 'com.hlrcs.test' } });
+  f.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID = 'ios-client.apps.googleusercontent.com';
+  assert.equal(await f.api.requestGoogleIdToken(), 'google-id-token');
+  assert.equal(f.configuration()?.iosClientId, f.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+  assert.equal(f.configuration()?.webClientId, f.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+});
+test('native sign in rejects an invalid web client ID before loading the SDK', async () => {
+  const f = load();
+  f.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = 'replace-me';
+  await assert.rejects(f.api.requestGoogleIdToken(), { code: 'config' });
+  assert.equal(f.nativeLoads(), 0);
 });
 test('native sign in requests server audience and returns ID token, not provider profile', async () => {
   const f = load(); assert.equal(await f.api.requestGoogleIdToken(), 'google-id-token');

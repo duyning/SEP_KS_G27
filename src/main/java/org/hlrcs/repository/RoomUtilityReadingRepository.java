@@ -10,6 +10,10 @@ import java.util.List;
 public interface RoomUtilityReadingRepository extends JpaRepository<RoomUtilityReading, Long> {
     List<RoomUtilityReading> findByOwnerIdAndRoomIdInAndBillingMonthBetween(
             Integer ownerId, Collection<Integer> roomIds, LocalDate first, LocalDate last);
+    List<RoomUtilityReading> findByOwnerIdAndRoomIdInOrderByBillingMonthDescIdDesc(
+            Integer ownerId, Collection<Integer> roomIds);
+    List<RoomUtilityReading> findByOwnerIdAndRoomIdOrderByBillingMonthDescIdDesc(
+            Integer ownerId, Integer roomId);
     @Query("""
             select r from RoomUtilityReading r
             where r.tenancyId in :tenancyIds and (

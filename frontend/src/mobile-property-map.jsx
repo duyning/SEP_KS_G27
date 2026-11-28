@@ -38,10 +38,17 @@ function PropertyMap() {
   );
 }
 
-createRoot(document.getElementById('root'), {
-  onUncaughtError: () => sendToApp({ type: 'property-map-error' }),
-}).render(
-  <AppMotionProvider>
-    <PropertyMap />
-  </AppMotionProvider>,
-);
+const root = document.getElementById('root');
+if (new URLSearchParams(window.location.search).get('mode') === 'search') {
+  import('./mobile-search-map.jsx')
+    .then(({ mountSearchMap }) => mountSearchMap(root, sendToApp))
+    .catch(() => sendToApp({ type: 'map-error' }));
+} else {
+  createRoot(root, {
+    onUncaughtError: () => sendToApp({ type: 'property-map-error' }),
+  }).render(
+    <AppMotionProvider>
+      <PropertyMap />
+    </AppMotionProvider>,
+  );
+}

@@ -9,12 +9,18 @@ import java.util.Optional;
 import java.util.Collection;
 
 public interface RentalContractRepository extends JpaRepository<RentalContract,Long> {
+    List<RentalContract> findByRoomIdOrderByCreatedAtDesc(Integer roomId);
     List<RentalContract> findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(Integer roomId,Integer ownerId);
     List<RentalContract> findByRoomIdAndOwnerIdAndStatus(Integer roomId,Integer ownerId,String status);
+    List<RentalContract> findByRoomIdAndOwnerIdAndStatusIn(Integer roomId,Integer ownerId,Collection<String> statuses);
     List<RentalContract> findByOwnerIdAndRoomIdIn(Integer ownerId, Collection<Integer> roomIds);
+    List<RentalContract> findByOwnerIdAndRoomIdInAndStatusIn(Integer ownerId, Collection<Integer> roomIds, Collection<String> statuses);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RentalContract> findByIdAndOwnerId(Long id, Integer ownerId);
+
+    @Query("select c.detailsJson from RentalContract c where c.id = :id and c.ownerId = :ownerId")
+    Optional<String> findDetailsJsonByIdAndOwnerId(Long id, Integer ownerId);
 
     Optional<RentalContract> findBySigningTokenHash(String signingTokenHash);
 
@@ -22,6 +28,6 @@ public interface RentalContractRepository extends JpaRepository<RentalContract,L
     Optional<RentalContract> findForUpdateBySigningTokenHash(String signingTokenHash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select c from RentalContract c where c.roomId = :roomId and c.ownerId = :ownerId and c.status = 'ACTIVE'")
+    @Query("select c from RentalContract c where c.roomId = :roomId and c.ownerId = :ownerId and c.status in ('ACTIVE','SCHEDULED')")
     List<RentalContract> lockActiveForRoom(Integer roomId, Integer ownerId);
 }

@@ -35,6 +35,22 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="services" hidden={isHostMode}>
+        <NativeTabs.Trigger.Label>Dịch vụ</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={<NativeTabs.Trigger.VectorIcon family={Feather} name="briefcase" />}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="community" hidden={isHostMode}>
+        <NativeTabs.Trigger.Label>Cộng đồng</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={<NativeTabs.Trigger.VectorIcon family={Feather} name="users" />}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="host/room-types" hidden={!isHostMode}><NativeTabs.Trigger.Label>Loại &amp; giá</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={Feather} name="layers"/>} renderingMode="template"/></NativeTabs.Trigger>
 <NativeTabs.Trigger name="host/rooms" hidden={!isHostMode}><NativeTabs.Trigger.Label>Phòng</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={Feather} name="key"/>} renderingMode="template"/></NativeTabs.Trigger>
 <NativeTabs.Trigger name="host/viewings" hidden={!isHostMode}><NativeTabs.Trigger.Label>Yêu cầu</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={<NativeTabs.Trigger.VectorIcon family={Feather} name="calendar"/>} renderingMode="template"/></NativeTabs.Trigger><NativeTabs.Trigger name="account">

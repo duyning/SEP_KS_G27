@@ -1,6 +1,7 @@
 param(
     [ValidateSet('web', 'mobile')][string]$Target = 'mobile',
-    [ValidatePattern('^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$')][string]$GoogleBrowserOrigin
+    [ValidatePattern('^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$')][string]$GoogleBrowserOrigin,
+    [ValidatePattern('^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$')][string]$GoogleWebClientId
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -20,6 +21,9 @@ $apiPort = if ($Target -eq 'web') { 8080 } else { 8081 }
 $springArguments = "--server.address=0.0.0.0 --server.port=$apiPort"
 if ($Target -eq 'mobile' -and $GoogleBrowserOrigin) {
     $springArguments += " --app.google.mobile-browser-origin=$GoogleBrowserOrigin"
+}
+if ($Target -eq 'mobile' -and $GoogleWebClientId) {
+    $springArguments += " --app.google.client-id=$GoogleWebClientId"
 }
 & (Join-Path $projectRoot 'mvnw.cmd') spring-boot:run "-Dspring-boot.run.jvmArguments=$jvmArguments" "-Dspring-boot.run.arguments=$springArguments" '-Dspring-boot.run.profiles=mysql'
 exit $LASTEXITCODE

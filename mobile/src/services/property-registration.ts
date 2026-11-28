@@ -191,6 +191,24 @@ export function ruleLabel(key: string) {
   return quiet ? `Giờ trật tự từ ${quiet[1] || '23:00'}` : RULES.find(([id]) => id === key)?.[1] || key;
 }
 
+const legacyPublicRuleLabels = new Map([
+  ['noPets', 'Không nuôi thú cưng'],
+  ['noOvernightGuests', 'Hạn chế khách qua đêm'],
+  ['cleanCommonArea', 'Giữ vệ sinh khu vực chung'],
+]);
+
+export function formatPublicPropertyRules(selectedRules?: readonly string[] | null, notes?: string | null) {
+  const lines = new Set<string>();
+  for (const key of selectedRules ?? []) {
+    const code = key.trim();
+    const label = code === 'quietHours' ? 'Giữ yên lặng buổi tối' : ruleLabel(code);
+    const text = label !== code ? label : legacyPublicRuleLabels.get(code);
+    if (text) lines.add(text);
+  }
+  if (notes?.trim()) lines.add(notes.trim());
+  return [...lines].join('\n');
+}
+
 export function draftSnapshot(values: RegistrationValues, files: RegistrationFiles, step: number, missing: readonly string[], reuse = true) {
   return {
     version: 1, step, reuse, values: { ...values, termsAccepted: false },

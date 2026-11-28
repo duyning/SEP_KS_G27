@@ -3,10 +3,18 @@ package org.hlrcs.service;
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.request.RentalContractRequest;
 import org.hlrcs.dto.request.RoomBillingRequest;
+import org.hlrcs.entity.Property;
 import org.hlrcs.entity.RoomBill;
+import org.hlrcs.entity.RoomBill.DispatchStatus;
+import org.hlrcs.entity.RoomBill.InvoiceType;
 import org.hlrcs.entity.RoomBill.Kind;
+import org.hlrcs.entity.RoomBillItem;
+import org.hlrcs.entity.RoomBillItem.ItemType;
 import org.hlrcs.entity.RoomBillPayment;
+import org.hlrcs.entity.RoomBillPaymentProof;
 import org.hlrcs.entity.RoomTenancy;
+import org.hlrcs.entity.RoomUtilityReading;
+import org.hlrcs.entity.RoomUtilityReading.ReadingStatus;
 import org.hlrcs.exception.AppException;
 import org.hlrcs.exception.BadRequestException;
 import org.hlrcs.exception.ResourceNotFoundException;
@@ -26,40 +34,163 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
 public class RoomBillingService {
-    private static final Pattern CYCLE = Pattern.compile("(?:mỗi\\s+)?([1-9]|1[0-2])\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?");
+    private static final Pattern CYCLE = Pattern.compile("(?:mỗi\\s+)?([1-9]|1[0-9]|2[0-4])\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?");
     private final AuthService auth;
     private final UserRepository users;
+    private final PropertyRepository properties;
     private final RoomTenancyRepository tenancies;
+    private final RentalContractRepository contracts;
     private final RoomBillRepository bills;
+    private final RoomBillItemRepository billItems;
     private final RoomBillPaymentRepository payments;
+    private final RoomBillPaymentProofRepository proofs;
+    private final RoomUtilityReadingRepository utilityReadings;
     private final RoomUtilityService utilities;
     private final RoomTenancyService tenancyService;
+    private final BillingNotificationService notificationService;
+    private final PropertyBillingConfigService billingConfigService;
+    private final PropertyBillingConfigRepository billingConfigs;
+    private final PropertyUtilityConfigRepository propertyUtilityConfigs;
+    private final PaymentAccountResolver paymentAccountResolver;
+    private final InvoicePaymentSettingsService invoicePaymentSettings;
+    private final InvoicePaymentSnapshotService snapshotService;
+    private final PaymentAuditService paymentAudit;
     private final ObjectMapper json;
 
     public record Schedule(int cycleMonths, int dueDay, LocalDate firstDueDate) {}
     public record ProposedRent(LocalDate from, LocalDate through, String amount) {}
+    public record UtilitySnapshot(boolean includesElectricity, BigDecimal electricityStart, BigDecimal electricityEnd,
+                                  BigDecimal electricityConsumption, BigDecimal electricityRate, String electricityAmount,
+                                  LocalDate electricityReadOn,
+                                  boolean includesWater, String waterMode, BigDecimal waterStart, BigDecimal waterEnd,
+                                  BigDecimal waterConsumption, BigDecimal waterRate, Integer occupantCount,
+                                  String waterAmount, LocalDate waterReadOn) {}
     public record UtilityCharge(LocalDate readOn, String electricityAmount, String waterAmount,
                                 BigDecimal electricityStart, BigDecimal electricityEnd, BigDecimal electricityRate,
                                 String waterMode, BigDecimal waterStart, BigDecimal waterEnd, BigDecimal waterRate,
-                                Integer occupantCount) {}
+                                Integer occupantCount, boolean electricityFinalized, boolean waterFinalized,
+                                LocalDate electricityReadOn, LocalDate waterReadOn) {}
+    public record ContractServiceObligation(String code, String name, String billingMethod, int cycleMonths,
+                                            LocalDate periodFrom, LocalDate periodThrough,
+                                            BigDecimal quantity, BigDecimal unitPrice, String amount,
+                                            String sourceKey, boolean alreadyBilled) {}
+    public record BillItemView(Long id, String itemType, String label, String billingMethod, Integer cycleMonths,
+                               LocalDate periodFrom, LocalDate periodThrough,
+                               BigDecimal quantity, BigDecimal unitPrice, String amount,
+                               String sourceType, String sourceKey) {}
+    public record CoveringBillSummary(Long id, String month, String status, boolean overdue,
+                                      LocalDate dueDate, LocalDate rentFrom, LocalDate rentThrough,
+                                      String totalAmount, String paidAmount, String outstanding,
+                                      int pendingProofCount, InvoiceType invoiceType) {}
+    public record DashboardStats(String issuedInMonthTotal, int issuedInMonthCount, int draftInMonthCount,
+                                 String collectedInMonthTotal, int collectedInMonthCount,
+                                 String debtInMonthTotal, int debtInMonthCount, int overdueInMonthCount,
+                                 String carryoverDebtTotal, int carryoverDebtCount,
+                                 String totalOutstandingDebt,
+                                 String unbilledDueTotal, int unbilledDueRoomCount,
+                                 int missingConfigRoomCount, int prepaidRoomCount,
+                                 String recognizedMonthlyAccrualTotal) {}
     public record Candidate(Integer roomId, String roomNumber, String tenantName, String floor, String tenancyKey,
                             LocalDate startDate, boolean ended, String issue, Schedule schedule, boolean scheduleLocked,
                             ProposedRent rent, LocalDate dueDate, LocalDate utilityDueDate, UtilityCharge utilities,
                             List<RoomBillingRequest.Charge> suggestedCharges,
-                            Long mainBillId, boolean mainIssued, Long utilityBillId, boolean utilitiesAlreadyBilled) {}
-    public record Ledger(String month, LocalDate today, List<Candidate> candidates, List<Bill> bills, List<Bill> earlierDebt) {}
-    public record Bill(Long id, Long revision, Integer propertyId, Integer roomId, String tenancyKey, String roomNumber,
-                       String tenantName, String month, Kind kind, LocalDate dueDate, Instant issuedAt, String status,
-                       boolean overdue, LocalDate rentFrom, LocalDate rentThrough, String rentAmount,
-                       boolean includesUtilities, String electricityAmount, String waterAmount,
-                       List<RoomBillingRequest.Charge> charges, String totalAmount, String paidAmount, String outstanding) {}
-    public record Payment(Long id, LocalDate paidOn, String amount, RoomBillPayment.Method method, String note) {}
-    public record Detail(Bill bill, List<Payment> payments) {}
+                            List<ContractServiceObligation> contractServices,
+                            Long mainBillId, boolean mainIssued, Long utilityBillId, boolean utilityIssued,
+                            boolean utilitiesAlreadyBilled, Long legacyCombinedBillId,
+                            String electricityStatus, String waterStatus, String serviceFeeTotal,
+                            String estimatedTotal, String rentServiceEstimatedTotal, String utilityEstimatedTotal,
+                            String electricityDraftAmount, String waterDraftAmount,
+                            Long tenancyId, String tenantEmail, String tenantPhone,
+                            String preparationStatus, List<String> missingReasons,
+                            String rentServicePreparationStatus, List<String> rentServiceMissingReasons,
+                            String utilityPreparationStatus, List<String> utilityMissingReasons,
+                            String rentCycleLabel, String waterModeLabel,
+                            Integer billingCycleMonths, LocalDate billingPeriodStart, LocalDate billingPeriodEnd,
+                            LocalDate paidThroughDate, LocalDate nextBillingDate,
+                            String monthlyBillingStatus, boolean rentPrepaid, boolean canCreateServiceOnlyBill,
+                            CoveringBillSummary coveringBill) {}
+    public record Ledger(String month, LocalDate today, PropertyBillingConfigService.ConfigSummary billingConfig,
+                         List<Candidate> candidates, List<Bill> bills, List<Bill> earlierDebt,
+                         DashboardStats rentServiceStats, DashboardStats utilityStats) {}
+    public record Bill(Long id, Long revision, Integer propertyId, String propertyName, Integer roomId, String tenancyKey,
+                       Long contractId, String paymentCode, String roomNumber, String tenantName, String month,
+                       Kind kind, InvoiceType invoiceType, LocalDate dueDate,
+                       Instant issuedAt, String status, boolean overdue, LocalDate rentFrom, LocalDate rentThrough,
+                       String rentAmount, boolean includesUtilities, boolean includesElectricity, boolean includesWater,
+                       String electricityAmount, String waterAmount, UtilitySnapshot utilitySnapshot,
+                       List<RoomBillingRequest.Charge> charges, List<BillItemView> items,
+                       String totalAmount, String paidAmount, String outstanding,
+                       String overpaidAmount, DispatchStatus dispatchStatus, Instant lastSentAt, Instant viewedAt, int sendCount, int pendingProofCount,
+                       RoomBill.EmailStatus emailStatus, String emailRecipient, Instant emailSentAt, int emailSendCount,
+                       String emailLastError, Instant cancelledAt, String contractTenantEmail) {}
+    public record Payment(Long id, LocalDate paidOn, String amount, RoomBillPayment.Method method, String note,
+                          Long paymentSubmissionId, String paymentSource, Integer confirmedBy, Instant confirmedAt) {
+        public Payment(Long id, LocalDate paidOn, String amount, RoomBillPayment.Method method, String note) {
+            this(id, paidOn, amount, method, note, null, RoomBillPayment.Source.MANUAL_HOST.name(), null, null);
+        }
+
+        public static Payment from(RoomBillPayment p) {
+            return new Payment(
+                    p.getId(),
+                    p.getPaidOn(),
+                    p.getAmount().toPlainString(),
+                    p.getMethod(),
+                    p.getNote(),
+                    p.getPaymentSubmissionId(),
+                    p.effectivePaymentSource().name(),
+                    p.getConfirmedBy(),
+                    p.getConfirmedAt()
+            );
+        }
+    }
+    public record SubmissionItem(Long id, Long billId, String billCode, InvoiceType invoiceType, Integer propertyId, String propertyName,
+                                 Integer roomId, String roomNumber, String tenantName, String month, LocalDate dueDate,
+                                 String invoiceStatus, boolean overdue,
+                                 String totalAmount, String paidAmount, String outstanding,
+                                 String reportedAmount, String confirmedAmount,
+                                 LocalDate paidOn, Instant reportedPaymentAt,
+                                 String note, String proofImageData, boolean hasProofImage,
+                                 String status, String submissionStatus,
+                                 String reviewNote, Integer reviewedBy, Instant reviewedAt,
+                                 Long paymentTransactionId, Instant createdAt) {}
+    public record SubmissionListResponse(List<SubmissionItem> items, long pendingCount, long confirmedCount, long rejectedCount) {}
+    public record Detail(Bill bill, List<Payment> payments,
+                         List<BillingNotificationService.NotificationLogView> notificationLogs,
+                         List<TenantBillingService.PaymentProofView> paymentProofs,
+                         BillingNotificationService.RecipientInfo recipient,
+                         PropertyBillingConfigService.PaymentQrView paymentQr) {}
+    public record BulkCreateItem(String tenancyKey, Integer roomId, String roomNumber, String tenantName,
+                                 String outcome, Long billId, String message) {}
+    public record BulkCreateResult(int requestedCount, int createdCount, int issuedCount, int skippedCount,
+                                   int failedCount, List<BulkCreateItem> items) {}
     private record Rent(LocalDate from, LocalDate through, BigDecimal amount) {}
+
+    public static UtilitySnapshot snapshotFromReading(RoomUtilityReading reading, boolean takeElec, boolean takeWater) {
+        if (reading == null || (!takeElec && !takeWater)) return null;
+        return new UtilitySnapshot(
+                takeElec,
+                takeElec ? reading.getElectricityStart() : null,
+                takeElec ? reading.getElectricityEnd() : null,
+                takeElec ? reading.effectiveElectricityConsumption() : null,
+                takeElec ? reading.getElectricityRate() : null,
+                takeElec && reading.getElectricityAmount() != null ? reading.getElectricityAmount().toPlainString() : "0",
+                takeElec ? reading.effectiveElectricityReadOn() : null,
+                takeWater,
+                takeWater && reading.getWaterMode() != null ? reading.getWaterMode().name() : null,
+                takeWater ? reading.getWaterStart() : null,
+                takeWater ? reading.getWaterEnd() : null,
+                takeWater ? reading.effectiveWaterConsumption() : null,
+                takeWater ? reading.getWaterRate() : null,
+                takeWater ? reading.getOccupantCount() : null,
+                takeWater && reading.getWaterAmount() != null ? reading.getWaterAmount().toPlainString() : "0",
+                takeWater ? reading.effectiveWaterReadOn() : null
+        );
+    }
 
     @Transactional(readOnly = true)
     public Ledger list(Integer propertyId, String value) {
@@ -79,8 +210,20 @@ public class RoomBillingService {
         var source = source(period, month, owner);
         var tenancy = materialize(source);
         validDate(request.firstDueDate());
-        if (scheduleLocked(tenancy.getId())) throw conflict("Chu kỳ đã được sử dụng trên phiếu phát hành.");
+        LocalDate latestIssuedThrough = bills.findLatestIssuedRentThrough(tenancy.getId());
         setSchedule(tenancy, new Schedule(request.cycleMonths(), request.dueDay(), request.firstDueDate()));
+        if (latestIssuedThrough != null) {
+            // Apply new billing cycle strictly from the day after the latest already-issued rent period
+            // so historical invoices and prepaid periods are NEVER mutated or invalidated.
+            tenancy.setRentCycleEffectiveFrom(latestIssuedThrough.plusDays(1));
+        } else {
+            tenancy.setRentCycleEffectiveFrom(null);
+        }
+        tenancies.saveAndFlush(tenancy);
+        paymentAudit.record(owner, owner, "RENT_CYCLE_UPDATED", "TENANCY", String.valueOf(tenancy.getId()),
+                String.format("Cập nhật chu kỳ thu tiền phòng #%d thành mỗi %d tháng (ngày thu %d%s)",
+                        tenancy.getId(), request.cycleMonths(), request.dueDay(),
+                        latestIssuedThrough != null ? ", áp dụng từ " + latestIssuedThrough.plusDays(1) : ""));
         return ledger(period.propertyId(), month, owner);
     }
 
@@ -92,52 +235,242 @@ public class RoomBillingService {
         var source = source(period, month, owner);
         var tenancy = materialize(source);
         validDate(request.dueDate());
-        var plan = schedule(tenancy, terms(source), source.lease().startDate());
-        var rent = rent(source, plan, month);
-        var bill = bills.findByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), request.kind()).orElse(null);
-        if (bill != null && bill.getIssuedAt() != null) throw conflict("Phiếu đã phát hành.");
+
+        // Strict invoice type resolution & validation:
+        // RENT_AND_SERVICE -> ONLY RENT & CONTRACT_SERVICE (no electricity/water)
+        // UTILITIES -> ONLY ELECTRICITY & WATER (no rent/services, independent of rent schedule)
+        // LEGACY_COMBINED -> NEVER allowed for newly created invoices
+        if (request.invoiceType() == InvoiceType.LEGACY_COMBINED) {
+            throw new BadRequestException("Không được tạo mới hóa đơn gộp (LEGACY_COMBINED). Vui lòng lập riêng hóa đơn Tiền phòng & dịch vụ và Tiền điện & nước.");
+        }
+        InvoiceType invoiceType = request.invoiceType() != null
+                ? request.invoiceType()
+                : (request.kind() == Kind.UTILITIES ? InvoiceType.UTILITIES : InvoiceType.RENT_AND_SERVICE);
+        Kind effectiveKind = invoiceType == InvoiceType.UTILITIES ? Kind.UTILITIES : Kind.MAIN;
+
+        var terms = terms(source);
+        var plan = schedule(tenancy, terms, source.lease().startDate());
+        var rent = invoiceType == InvoiceType.RENT_AND_SERVICE ? rent(source, tenancy, plan, month) : null;
+
+        var bill = bills.findByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), effectiveKind).orElse(null);
+        if (bill != null && bill.isCancelled()) {
+            throw conflict("Hóa đơn kỳ này đã bị hủy trước đó.");
+        }
+        if (bill != null && bill.getIssuedAt() != null) throw conflict("Hóa đơn đã phát hành.");
         if (!Objects.equals(bill == null ? null : bill.getRevision(), request.revision())) {
             throw conflict("Bản nháp vừa được thay đổi. Tải lại dữ liệu để kiểm tra.");
         }
-        if (request.kind() == Kind.UTILITIES) {
-            var main = bills.findByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), Kind.MAIN).orElse(null);
-            if (main == null || main.getIssuedAt() == null || main.getUtilityReadingId() != null ||
-                    !request.includeUtilities() || request.rentAmount().signum() != 0 || !request.charges().isEmpty()) {
-                throw new BadRequestException("Phiếu điện nước bổ sung chỉ dùng khi phiếu chính đã phát hành trước lúc chốt điện nước.");
+
+        // Cross-check other active bill (including any pre-existing LEGACY_COMBINED) to prevent double-billing utilities or rent
+        var otherBill = bills.findActiveByTenancyIdAndBillingMonthAndKind(
+                tenancy.getId(), month.atDay(1), effectiveKind == Kind.UTILITIES ? Kind.MAIN : Kind.UTILITIES).orElse(null);
+        boolean elecBilledElsewhere = otherBill != null && otherBill.effectiveIncludesElectricity();
+        boolean waterBilledElsewhere = otherBill != null && otherBill.effectiveIncludesWater();
+        boolean readingIdUsedElsewhere = otherBill != null && otherBill.getUtilityReadingId() != null;
+
+        if (invoiceType == InvoiceType.RENT_AND_SERVICE) {
+            if (request.includeUtilities()) {
+                throw new BadRequestException("Hóa đơn Tiền phòng & dịch vụ không được chứa tiền điện hoặc tiền nước.");
+            }
+            if (request.rentAmount().signum() > 0 && rent == null) {
+                throw new BadRequestException("Kỳ này chưa đến lượt thu tiền phòng theo chu kỳ hợp đồng.");
+            }
+            if (request.rentAmount().signum() > 0 && rent != null) {
+                String rentSourceKey = rentSourceKey(tenancy.getId(), rent.from(), rent.through());
+                if (billItems.existsActiveBySourceKey(rentSourceKey, bill != null ? bill.getId() : null)
+                        || bills.existsByTenancyIdAndIssuedAtIsNotNullAndRentAmountGreaterThanAndRentFromLessThanEqualAndRentThroughGreaterThanEqual(
+                        tenancy.getId(), BigDecimal.ZERO, rent.through(), rent.from())) {
+                    throw conflict("Khoảng tiền phòng này đã được lập trên một hóa đơn khác — không thể tính trùng.");
+                }
+            }
+        } else {
+            // InvoiceType.UTILITIES — completely independent from rent cycle and rent bill!
+            if (request.rentAmount().signum() > 0 || !request.charges().isEmpty()) {
+                throw new BadRequestException("Hóa đơn Tiền điện & nước chỉ được chứa tiền điện và tiền nước, không gồm tiền phòng hoặc dịch vụ hợp đồng.");
+            }
+            if (!request.includeUtilities()) {
+                throw new BadRequestException("Hóa đơn Tiền điện & nước phải bao gồm ít nhất tiền điện hoặc tiền nước đã chốt.");
             }
         }
-        if (request.rentAmount().signum() > 0 && (rent == null || request.kind() != Kind.MAIN)) {
-            throw new BadRequestException("Kỳ này chưa đến lượt thu tiền phòng theo chu kỳ đã chọn.");
+
+        var reading = invoiceType == InvoiceType.UTILITIES ? source.finalReading() : null;
+        boolean elecFinalized = reading != null && reading.effectiveElectricityStatus() == ReadingStatus.FINALIZED;
+        boolean waterFinalized = reading != null && reading.effectiveWaterStatus() == ReadingStatus.FINALIZED;
+        boolean elecKeyUsed = reading != null && billItems.existsActiveBySourceKey(elecSourceKey(reading.getId()), bill != null ? bill.getId() : null);
+        boolean waterKeyUsed = reading != null && billItems.existsActiveBySourceKey(waterSourceKey(reading.getId()), bill != null ? bill.getId() : null);
+
+        boolean takeElec = invoiceType == InvoiceType.UTILITIES && elecFinalized && !elecBilledElsewhere && !elecKeyUsed;
+        boolean takeWater = invoiceType == InvoiceType.UTILITIES && waterFinalized && !waterBilledElsewhere && !waterKeyUsed;
+        if (invoiceType == InvoiceType.UTILITIES && !takeElec && !takeWater) {
+            throw new BadRequestException("Điện nước của kỳ này chưa được chốt hoặc đã được lập trên hóa đơn khác.");
         }
-        var reading = request.includeUtilities() ? source.finalReading() : null;
-        if (request.includeUtilities() && reading == null) {
-            throw new BadRequestException("Điện nước của đợt thuê chưa được lưu và chốt.");
-        }
+
         if (bill == null) {
             bill = new RoomBill();
             bill.setOwnerId(owner);
             bill.setPropertyId(period.propertyId());
             bill.setRoomId(period.roomId());
             bill.setTenancyId(tenancy.getId());
+            bill.setContractId(source.contract() != null ? source.contract().getId() : tenancy.getContractId());
+            var matchedTenant = notificationService.resolvePrimaryTenantUser(tenancy);
+            bill.setTenantUserId(matchedTenant != null ? matchedTenant.getUserId() : null);
             bill.setRoomNumber(source.room().getRoomNumber());
             bill.setTenantName(tenantName(source));
             bill.setBillingMonth(month.atDay(1));
-            bill.setKind(request.kind());
+            bill.setKind(effectiveKind);
+            bill.setInvoiceType(invoiceType);
+            bill.setDispatchStatus(DispatchStatus.NOT_SENT);
+            bill.setSendCount(0);
+        } else {
+            bill.setInvoiceType(invoiceType);
+            if (bill.getContractId() == null) {
+                bill.setContractId(source.contract() != null ? source.contract().getId() : tenancy.getContractId());
+            }
+            if (bill.getTenantUserId() == null) {
+                var matchedTenant = notificationService.resolvePrimaryTenantUser(tenancy);
+                if (matchedTenant != null) bill.setTenantUserId(matchedTenant.getUserId());
+            }
         }
         bill.setDueDate(request.dueDate());
         bill.setRentFrom(rent == null || request.rentAmount().signum() == 0 ? null : rent.from());
         bill.setRentThrough(rent == null || request.rentAmount().signum() == 0 ? null : rent.through());
-        bill.setRentAmount(request.rentAmount());
-        bill.setUtilityReadingId(reading == null ? null : reading.getId());
-        bill.setUtilityRevision(reading == null ? null : reading.getRevision());
-        bill.setElectricityAmount(reading == null ? BigDecimal.ZERO : reading.getElectricityAmount());
-        bill.setWaterAmount(reading == null ? BigDecimal.ZERO : reading.getWaterAmount());
-        var charges = request.charges().stream().map(charge -> new RoomBillingRequest.Charge(charge.label().trim(), charge.amount())).toList();
+        bill.setRentAmount(invoiceType == InvoiceType.RENT_AND_SERVICE ? request.rentAmount() : BigDecimal.ZERO);
+        bill.setIncludesElectricity(takeElec);
+        bill.setIncludesWater(takeWater);
+        bill.setElectricityReadingId(takeElec ? reading.getId() : null);
+        bill.setWaterReadingId(takeWater ? reading.getId() : null);
+        bill.setUtilityReadingId((takeElec || takeWater) && !readingIdUsedElsewhere ? reading.getId() : null);
+        bill.setUtilityRevision((takeElec || takeWater) ? reading.getRevision() : null);
+        bill.setElectricityAmount(takeElec ? reading.getElectricityAmount() : BigDecimal.ZERO);
+        bill.setWaterAmount(takeWater ? reading.getWaterAmount() : BigDecimal.ZERO);
+        var snap = snapshotFromReading(reading, takeElec, takeWater);
+        bill.setUtilitySnapshotJson(snap != null ? json.writeValueAsString(snap) : null);
+
+        var charges = invoiceType == InvoiceType.RENT_AND_SERVICE
+                ? request.charges().stream().map(charge -> new RoomBillingRequest.Charge(charge.label().trim(), charge.amount())).toList()
+                : List.<RoomBillingRequest.Charge>of();
         bill.setChargesJson(json.writeValueAsString(charges));
         var extras = charges.stream().map(RoomBillingRequest.Charge::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         bill.setTotalAmount(bill.getRentAmount().add(bill.getElectricityAmount()).add(bill.getWaterAmount()).add(extras));
-        if (bill.getTotalAmount().signum() <= 0) throw new BadRequestException("Phiếu cần có ít nhất một khoản phải thu lớn hơn 0.");
-        return view(bills.saveAndFlush(bill), RoomTenancyService.today());
+        if (bill.getTotalAmount().signum() <= 0) {
+            throw new BadRequestException("Hóa đơn cần có ít nhất một khoản phải thu lớn hơn 0.");
+        }
+
+        // Resolve contract service obligations to attach accurate source keys & metadata to CONTRACT_SERVICE items
+        var obligations = invoiceType == InvoiceType.RENT_AND_SERVICE
+                ? resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null)
+                : List.<ContractServiceObligation>of();
+        Map<String, ContractServiceObligation> obligationByName = obligations.stream()
+                .collect(Collectors.toMap(o -> o.name().trim().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
+
+        // Verify no duplicate active contract service obligation before saving
+        if (invoiceType == InvoiceType.RENT_AND_SERVICE) {
+            for (var charge : charges) {
+                var matched = obligationByName.get(charge.label().trim().toLowerCase(Locale.ROOT));
+                String svcKey = matched != null
+                        ? matched.sourceKey()
+                        : serviceSourceKey(tenancy.getId(), charge.label(), month.atDay(1), month.atEndOfMonth());
+                if (billItems.existsActiveBySourceKey(svcKey, bill.getId())) {
+                    throw conflict("Khoản dịch vụ \"" + charge.label() + "\" đã được lập trên hóa đơn khác trong kỳ này.");
+                }
+            }
+        }
+
+        RoomBill saved = bills.saveAndFlush(bill);
+        syncBillItems(saved, tenancy, plan, rent, charges, obligationByName, reading, takeElec, takeWater, month);
+        return view(saved, RoomTenancyService.today());
+    }
+
+    private void syncBillItems(RoomBill bill, RoomTenancy tenancy, Schedule plan, Rent rent,
+                               List<RoomBillingRequest.Charge> charges,
+                               Map<String, ContractServiceObligation> obligationByName,
+                               RoomUtilityReading reading, boolean takeElec, boolean takeWater,
+                               YearMonth month) {
+        billItems.deleteByBillId(bill.getId());
+        var rows = new ArrayList<RoomBillItem>();
+
+        if (bill.effectiveInvoiceType() == InvoiceType.RENT_AND_SERVICE) {
+            if (bill.getRentAmount() != null && bill.getRentAmount().signum() > 0 && rent != null) {
+                var item = new RoomBillItem();
+                item.setBillId(bill.getId());
+                item.setItemType(ItemType.RENT);
+                item.setLabel("Tiền phòng");
+                item.setBillingMethod("CYCLE");
+                item.setCycleMonths(plan != null ? plan.cycleMonths() : 1);
+                item.setPeriodFrom(rent.from());
+                item.setPeriodThrough(rent.through());
+                BigDecimal monthlyPrice = currency(tenancy.getMonthlyRent());
+                BigDecimal qty = (monthlyPrice.signum() > 0)
+                        ? bill.getRentAmount().divide(monthlyPrice, 2, RoundingMode.HALF_UP)
+                        : BigDecimal.ONE;
+                item.setQuantity(qty);
+                item.setUnitPrice(monthlyPrice.signum() > 0 ? monthlyPrice : bill.getRentAmount());
+                item.setAmount(bill.getRentAmount());
+                item.setSourceType("CONTRACT_RENT");
+                item.setSourceKey(rentSourceKey(tenancy.getId(), rent.from(), rent.through()));
+                rows.add(item);
+            }
+            for (var charge : charges) {
+                var matched = obligationByName.get(charge.label().trim().toLowerCase(Locale.ROOT));
+                var item = new RoomBillItem();
+                item.setBillId(bill.getId());
+                item.setItemType(ItemType.CONTRACT_SERVICE);
+                item.setLabel(charge.label());
+                item.setBillingMethod(matched != null ? matched.billingMethod() : "FIXED");
+                item.setCycleMonths(matched != null ? matched.cycleMonths() : 1);
+                item.setPeriodFrom(matched != null ? matched.periodFrom() : month.atDay(1));
+                item.setPeriodThrough(matched != null ? matched.periodThrough() : month.atEndOfMonth());
+                item.setQuantity(matched != null ? matched.quantity() : BigDecimal.ONE);
+                item.setUnitPrice(matched != null ? matched.unitPrice() : charge.amount());
+                item.setAmount(charge.amount());
+                item.setSourceType("CONTRACT_SERVICE");
+                item.setSourceKey(matched != null
+                        ? matched.sourceKey()
+                        : serviceSourceKey(tenancy.getId(), charge.label(), month.atDay(1), month.atEndOfMonth()));
+                rows.add(item);
+            }
+        } else if (bill.effectiveInvoiceType() == InvoiceType.UTILITIES && reading != null) {
+            if (takeElec && reading.getElectricityAmount() != null) {
+                var item = new RoomBillItem();
+                item.setBillId(bill.getId());
+                item.setItemType(ItemType.ELECTRICITY);
+                item.setLabel("Tiền điện");
+                item.setBillingMethod("METER");
+                item.setCycleMonths(1);
+                item.setPeriodFrom(reading.getPeriodStart());
+                item.setPeriodThrough(reading.effectiveElectricityReadOn());
+                item.setQuantity(reading.effectiveElectricityConsumption());
+                item.setUnitPrice(reading.getElectricityRate());
+                item.setAmount(reading.getElectricityAmount());
+                item.setSourceType("ELECTRICITY_READING");
+                item.setSourceKey(elecSourceKey(reading.getId()));
+                rows.add(item);
+            }
+            if (takeWater && reading.getWaterAmount() != null) {
+                var item = new RoomBillItem();
+                item.setBillId(bill.getId());
+                item.setItemType(ItemType.WATER);
+                item.setLabel("Tiền nước");
+                item.setBillingMethod(reading.getWaterMode() != null ? reading.getWaterMode().name() : "METER");
+                item.setCycleMonths(1);
+                item.setPeriodFrom(reading.getPeriodStart());
+                item.setPeriodThrough(reading.effectiveWaterReadOn());
+                BigDecimal wQty = reading.getWaterMode() == RoomUtilityReading.WaterMode.METER
+                        ? reading.effectiveWaterConsumption()
+                        : (reading.getWaterMode() == RoomUtilityReading.WaterMode.PER_PERSON && reading.getOccupantCount() != null
+                        ? BigDecimal.valueOf(reading.getOccupantCount()) : BigDecimal.ONE);
+                item.setQuantity(wQty);
+                item.setUnitPrice(reading.getWaterRate());
+                item.setAmount(reading.getWaterAmount());
+                item.setSourceType("WATER_READING");
+                item.setSourceKey(waterSourceKey(reading.getId()));
+                rows.add(item);
+            }
+        }
+        if (!rows.isEmpty()) {
+            billItems.saveAll(rows);
+            billItems.flush();
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -145,17 +478,23 @@ public class RoomBillingService {
         var owner = lockOwner();
         var bill = owned(id, owner);
         if (bill.getIssuedAt() != null) return view(bill, RoomTenancyService.today());
+        if (bill.isCancelled()) throw conflict("Hóa đơn đã bị hủy — không thể phát hành.");
+        if (bill.effectiveInvoiceType() == InvoiceType.LEGACY_COMBINED) {
+            throw new BadRequestException("Hóa đơn nháp gộp cũ không thể phát hành trực tiếp. Vui lòng hủy bản nháp và lập riêng hóa đơn Tiền phòng & dịch vụ và Tiền điện & nước.");
+        }
         if (!bill.getRevision().equals(request.revision())) throw conflict("Bản nháp đã thay đổi. Vui lòng kiểm tra lại.");
         var month = YearMonth.from(bill.getBillingMonth());
         var key = "t-" + bill.getTenancyId();
         var source = source(new RoomBillingRequest.Period(bill.getPropertyId(), bill.getRoomId(), key, month.toString()), month, owner);
         var tenancy = materialize(source);
         var plan = schedule(tenancy, terms(source), source.lease().startDate());
-        if (bill.getKind() == Kind.MAIN && plan == null && source.lease().monthlyRent() != null && source.lease().monthlyRent().signum() > 0) {
-            throw new BadRequestException("Thiết lập chu kỳ tiền phòng cho đợt thuê trước khi phát hành phiếu chính.");
+        if (bill.effectiveInvoiceType() == InvoiceType.RENT_AND_SERVICE
+                && bill.getRentAmount().signum() > 0 && plan == null
+                && source.lease().monthlyRent() != null && source.lease().monthlyRent().signum() > 0) {
+            throw new BadRequestException("Thiết lập chu kỳ tiền phòng cho đợt thuê trước khi phát hành hóa đơn tiền phòng.");
         }
         if (bill.getRentAmount().signum() > 0) {
-            var rent = rent(source, plan, month);
+            var rent = rent(source, tenancy, plan, month);
             if (rent == null || !rent.from().equals(bill.getRentFrom()) || !rent.through().equals(bill.getRentThrough())) {
                 throw conflict("Kỳ tiền phòng đã thay đổi. Hãy kiểm tra và lưu lại bản nháp.");
             }
@@ -165,46 +504,577 @@ public class RoomBillingService {
             }
             setSchedule(tenancy, plan);
         }
-        if (bill.getUtilityReadingId() != null) {
+        if (bill.effectiveIncludesElectricity() || bill.effectiveIncludesWater()) {
             var reading = source.finalReading();
-            if (reading == null || !reading.getId().equals(bill.getUtilityReadingId()) ||
-                    !reading.getRevision().equals(bill.getUtilityRevision())) {
+            Long expectedReadingId = bill.getUtilityReadingId() != null ? bill.getUtilityReadingId()
+                    : (bill.getElectricityReadingId() != null ? bill.getElectricityReadingId() : bill.getWaterReadingId());
+            if (reading == null || !Objects.equals(reading.getId(), expectedReadingId)) {
                 throw conflict("Chỉ số điện nước đã thay đổi. Hãy kiểm tra và lưu lại bản nháp để cập nhật số tiền.");
             }
+            if (bill.effectiveIncludesElectricity() &&
+                    (reading.effectiveElectricityStatus() != ReadingStatus.FINALIZED
+                            || reading.getElectricityAmount().compareTo(bill.getElectricityAmount()) != 0)) {
+                throw conflict("Tiền điện đã thay đổi. Hãy kiểm tra và lưu lại bản nháp để cập nhật số tiền.");
+            }
+            if (bill.effectiveIncludesWater() &&
+                    (reading.effectiveWaterStatus() != ReadingStatus.FINALIZED
+                            || reading.getWaterAmount().compareTo(bill.getWaterAmount()) != 0)) {
+                throw conflict("Tiền nước đã thay đổi. Hãy kiểm tra và lưu lại bản nháp để cập nhật số tiền.");
+            }
+            var snap = snapshotFromReading(reading, bill.effectiveIncludesElectricity(), bill.effectiveIncludesWater());
+            if (snap != null) bill.setUtilitySnapshotJson(json.writeValueAsString(snap));
         }
+        if (bill.getTenantUserId() == null) {
+            var matchedTenant = notificationService.resolvePrimaryTenantUser(tenancy);
+            if (matchedTenant != null) bill.setTenantUserId(matchedTenant.getUserId());
+        }
+        if (bill.getContractId() == null) {
+            bill.setContractId(source.contract() != null ? source.contract().getId() : tenancy.getContractId());
+        }
+        var cfg = billingConfigs.findByPropertyId(bill.getPropertyId()).orElse(null);
+        var resolvedAccount = paymentAccountResolver.resolveForProperty(bill.getPropertyId(), owner);
+        var invPaySetting = invoicePaymentSettings.resolveEntityForLandlord(owner);
+
+        if (resolvedAccount.status() == PaymentAccountResolver.ResolutionStatus.INVALID_CUSTOM_INACTIVE) {
+            throw new BadRequestException(resolvedAccount.message());
+        }
+        if (!resolvedAccount.isValid() && invPaySetting.getAllowedPaymentMethods() == org.hlrcs.entity.InvoicePaymentSetting.AllowedPaymentMethods.BANK_TRANSFER) {
+            throw new BadRequestException("Nhà trọ chưa có tài khoản ngân hàng nhận tiền hợp lệ để phát hành hóa đơn chuyển khoản.");
+        }
+
         bill.setIssuedAt(Instant.now());
+        if (bill.getDispatchStatus() == null) bill.setDispatchStatus(DispatchStatus.NOT_SENT);
+        if (bill.getEmailStatus() == null) bill.setEmailStatus(RoomBill.EmailStatus.NOT_SENT);
+        String paymentCode = billingConfigService.ensurePaymentCode(bill, cfg);
         bills.flush();
+        if (resolvedAccount.isValid()) {
+            snapshotService.createSnapshotIfAbsent(bill, resolvedAccount, paymentCode);
+        }
+        paymentAudit.record(owner, owner, "INVOICE_ISSUED", "INVOICE", String.valueOf(bill.getId()),
+                String.format("Phát hành hóa đơn #%d cho Phòng %s kỳ %s (%s VND)",
+                        bill.getId(), bill.getRoomNumber(), YearMonth.from(bill.getBillingMonth()), bill.getTotalAmount().toPlainString()));
         return view(bill, RoomTenancyService.today());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Bill cancelBill(Long id, String reason) {
+        var owner = lockOwner();
+        var bill = owned(id, owner);
+        if (bill.isCancelled()) {
+            throw conflict("Hóa đơn này đã bị hủy trước đó.");
+        }
+        if (bill.getPaidAmount() != null && bill.getPaidAmount().signum() > 0) {
+            throw conflict("Không thể hủy hóa đơn đã ghi nhận thanh toán.");
+        }
+        bill.setCancelledAt(Instant.now());
+        bills.saveAndFlush(bill);
+        String cleanReason = reason != null && !reason.isBlank() ? reason.trim() : "Chủ trọ hủy hóa đơn";
+        paymentAudit.record(owner, owner, "INVOICE_CANCELLED", "INVOICE", String.valueOf(bill.getId()),
+                String.format("Hủy hóa đơn #%d (Phòng %s): %s", bill.getId(), bill.getRoomNumber(), cleanReason));
+        return view(bill, RoomTenancyService.today());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Map<String, Object> updateTenancyBillingEmail(Long tenancyId, String rawEmail) {
+        var owner = lockOwner();
+        var tenancy = tenancies.findById(tenancyId)
+                .filter(t -> owner.equals(t.getOwnerId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đợt thuê thuộc quyền quản lý của bạn."));
+        if (!BillingEmailService.isValidEmail(rawEmail)) {
+            throw new BadRequestException("Địa chỉ email không hợp lệ.");
+        }
+        String cleanEmail = rawEmail.trim();
+        tenancy.setBillingEmail(cleanEmail);
+        tenancies.saveAndFlush(tenancy);
+        paymentAudit.record(owner, owner, "TENANCY_BILLING_EMAIL_UPDATED", "TENANCY", String.valueOf(tenancy.getId()),
+                "Cập nhật email nhận hóa đơn cho đợt thuê #" + tenancy.getId());
+        return Map.of("tenancyId", tenancy.getId(), "email", cleanEmail);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BulkCreateResult bulkCreate(RoomBillingRequest.BulkCreate request) {
+        var owner = lockOwner();
+        var month = month(request.month());
+        if (request.invoiceType() == InvoiceType.LEGACY_COMBINED) {
+            throw new BadRequestException("Không được tạo mới hóa đơn gộp (LEGACY_COMBINED). Vui lòng chọn Tiền phòng & dịch vụ hoặc Tiền điện & nước.");
+        }
+        InvoiceType targetType = request.invoiceType() != null
+                ? request.invoiceType()
+                : (request.includeUtilities() && Boolean.TRUE.equals(request.requireCompleteUtilities())
+                        ? InvoiceType.UTILITIES : InvoiceType.RENT_AND_SERVICE);
+
+        var periods = utilities.billingPeriods(request.propertyId(), month, owner).stream()
+                .collect(Collectors.toMap(p -> p.lease().key(), Function.identity(), (a, b) -> a));
+        var items = new ArrayList<BulkCreateItem>();
+        int created = 0, issued = 0, skipped = 0, failed = 0;
+
+        var propUtilCfg = propertyUtilityConfigs
+                .findFirstByPropertyIdAndOwnerIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDescIdDesc(
+                        request.propertyId(), owner, month.atDay(1))
+                .orElse(null);
+
+        for (String key : request.tenancyKeys().stream().distinct().toList()) {
+            var source = periods.get(key);
+            if (source == null) {
+                failed++;
+                items.add(new BulkCreateItem(key, null, "—", "—", "FAILED", null, "Không tìm thấy đợt thuê trong kỳ này."));
+                continue;
+            }
+            String roomNum = source.room().getRoomNumber();
+            String tenant = tenantName(source);
+            if (source.issue() != null) {
+                skipped++;
+                items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", null, source.issue()));
+                continue;
+            }
+            var tenancy = materialize(source);
+            var terms = terms(source);
+            var plan = schedule(tenancy, terms, source.lease().startDate());
+
+            if (targetType == InvoiceType.RENT_AND_SERVICE) {
+                var existingMain = bills.findActiveByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), Kind.MAIN).orElse(null);
+                if (existingMain != null) {
+                    skipped++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", existingMain.getId(),
+                            existingMain.getIssuedAt() != null
+                                    ? "Đã có hóa đơn tiền phòng & dịch vụ phát hành trong kỳ này."
+                                    : "Đã có hóa đơn tiền phòng & dịch vụ nháp trong kỳ này."));
+                    continue;
+                }
+                if (plan == null && source.lease().monthlyRent() != null && source.lease().monthlyRent().signum() > 0) {
+                    skipped++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", null,
+                            "Chưa thiết lập chu kỳ thu tiền phòng."));
+                    continue;
+                }
+                var rent = rent(source, tenancy, plan, month);
+                boolean rentAlreadyBilled = rent != null && (
+                        billItems.existsActiveBySourceKey(rentSourceKey(tenancy.getId(), rent.from(), rent.through()), null)
+                                || bills.existsByTenancyIdAndIssuedAtIsNotNullAndRentAmountGreaterThanAndRentFromLessThanEqualAndRentThroughGreaterThanEqual(
+                                tenancy.getId(), BigDecimal.ZERO, rent.through(), rent.from()));
+                BigDecimal rentAmount = (rent != null && !rentAlreadyBilled) ? rent.amount() : BigDecimal.ZERO;
+
+                var obligations = resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null);
+                var dueServices = new ArrayList<RoomBillingRequest.Charge>();
+                for (var svc : obligations) {
+                    if (!svc.alreadyBilled() && !billItems.existsActiveBySourceKey(svc.sourceKey(), null)) {
+                        dueServices.add(new RoomBillingRequest.Charge(svc.name(), new BigDecimal(svc.amount())));
+                    }
+                }
+                BigDecimal serviceSum = dueServices.stream().map(RoomBillingRequest.Charge::amount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (rentAmount.add(serviceSum).signum() <= 0) {
+                    skipped++;
+                    var covering = bills.findActiveRentBillsOverlapping(List.of(tenancy.getId()), month.atDay(1), month.atEndOfMonth())
+                            .stream().findFirst().orElse(null);
+                    String skipMsg = covering != null
+                            ? (outstanding(covering).signum() == 0
+                                    ? "Phòng đã đóng trước tiền phòng đến " + covering.getRentThrough() + " và không có dịch vụ phát sinh."
+                                    : "Kỳ tiền phòng này đã nằm trong hóa đơn gốc #" + covering.getId() + " (" + covering.getRentFrom() + " – " + covering.getRentThrough() + ").")
+                            : "Chưa đến kỳ thu tiền phòng và không có khoản dịch vụ đến hạn.";
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED",
+                            covering != null ? covering.getId() : null, skipMsg));
+                    continue;
+                }
+                try {
+                    var periodReq = new RoomBillingRequest.Period(request.propertyId(), source.room().getRoomId(), key, request.month());
+                    LocalDate dueDate = defaultDue(month, plan, effectiveAnchor(source.lease().startDate(), tenancy, month), rentAmount.signum() > 0);
+                    var draftReq = new RoomBillingRequest.Draft(periodReq, Kind.MAIN, null, dueDate, rentAmount, false, dueServices, InvoiceType.RENT_AND_SERVICE);
+                    var saved = draft(draftReq);
+                    if (request.issueImmediately()) {
+                        var issuedBill = issue(saved.id(), new RoomBillingRequest.Issue(saved.revision()));
+                        issued++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "ISSUED", issuedBill.id(),
+                                "Đã phát hành hóa đơn tiền phòng & dịch vụ."));
+                    } else {
+                        created++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "CREATED", saved.id(),
+                                "Đã lưu nháp hóa đơn tiền phòng & dịch vụ."));
+                    }
+                } catch (Exception ex) {
+                    failed++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "FAILED", null, ex.getMessage()));
+                }
+            } else {
+                // InvoiceType.UTILITIES — completely independent of rent cycle & rent invoice!
+                var existingUtil = bills.findActiveByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), Kind.UTILITIES).orElse(null);
+                if (existingUtil != null) {
+                    skipped++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", existingUtil.getId(),
+                            existingUtil.getIssuedAt() != null
+                                    ? "Đã có hóa đơn điện nước phát hành trong kỳ này."
+                                    : "Đã có hóa đơn điện nước nháp trong kỳ này."));
+                    continue;
+                }
+                var existingMain = bills.findActiveByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), Kind.MAIN).orElse(null);
+                var reading = source.finalReading();
+                boolean elecBilledElsewhere = (existingMain != null && existingMain.effectiveIncludesElectricity())
+                        || (reading != null && billItems.existsActiveBySourceKey(elecSourceKey(reading.getId()), null));
+                boolean waterBilledElsewhere = (existingMain != null && existingMain.effectiveIncludesWater())
+                        || (reading != null && billItems.existsActiveBySourceKey(waterSourceKey(reading.getId()), null));
+
+                boolean elecFinal = reading != null && reading.effectiveElectricityStatus() == ReadingStatus.FINALIZED;
+                boolean waterFinal = reading != null && reading.effectiveWaterStatus() == ReadingStatus.FINALIZED;
+                boolean elecNotApplicable = isUtilityNotApplicable(effectiveElectricityRate(source, terms, propUtilCfg), elecFinal, elecBilledElsewhere);
+                boolean waterNotApplicable = isUtilityNotApplicable(effectiveWaterRate(source, terms, propUtilCfg), waterFinal, waterBilledElsewhere);
+
+                boolean requireComplete = !Boolean.FALSE.equals(request.requireCompleteUtilities());
+                if (requireComplete) {
+                    if (!elecFinal && !elecNotApplicable && !elecBilledElsewhere) {
+                        skipped++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", null,
+                                "Thiếu chỉ số điện đã chốt cho kỳ này."));
+                        continue;
+                    }
+                    if (!waterFinal && !waterNotApplicable && !waterBilledElsewhere) {
+                        skipped++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", null,
+                                "Thiếu dữ liệu nước đã chốt cho kỳ này."));
+                        continue;
+                    }
+                }
+                boolean takeElec = elecFinal && !elecBilledElsewhere;
+                boolean takeWater = waterFinal && !waterBilledElsewhere;
+                BigDecimal utilTotal = (takeElec ? reading.getElectricityAmount() : BigDecimal.ZERO)
+                        .add(takeWater ? reading.getWaterAmount() : BigDecimal.ZERO);
+                if ((!takeElec && !takeWater) || utilTotal.signum() <= 0) {
+                    skipped++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "SKIPPED", null,
+                            "Không có khoản tiền điện hoặc nước chưa lập hóa đơn trong kỳ này."));
+                    continue;
+                }
+                try {
+                    var periodReq = new RoomBillingRequest.Period(request.propertyId(), source.room().getRoomId(), key, request.month());
+                    LocalDate dueDate = defaultDue(month, plan, source.lease().startDate(), false);
+                    var draftReq = new RoomBillingRequest.Draft(periodReq, Kind.UTILITIES, null, dueDate, BigDecimal.ZERO, true, List.of(), InvoiceType.UTILITIES);
+                    var saved = draft(draftReq);
+                    if (request.issueImmediately()) {
+                        var issuedBill = issue(saved.id(), new RoomBillingRequest.Issue(saved.revision()));
+                        issued++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "ISSUED", issuedBill.id(),
+                                "Đã phát hành hóa đơn điện nước."));
+                    } else {
+                        created++;
+                        items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "CREATED", saved.id(),
+                                "Đã lưu nháp hóa đơn điện nước."));
+                    }
+                } catch (Exception ex) {
+                    failed++;
+                    items.add(new BulkCreateItem(key, source.room().getRoomId(), roomNum, tenant, "FAILED", null, ex.getMessage()));
+                }
+            }
+        }
+        return new BulkCreateResult(request.tenancyKeys().size(), created, issued, skipped, failed, items);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Payment> listPaymentsForBill(Long billId) {
+        var bill = owned(billId, auth.getCurrentUser().getUserId());
+        return payments.findByBillIdOrderByPaidOnDescIdDesc(bill.getId()).stream()
+                .map(Payment::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SubmissionListResponse listSubmissions(String statusFilter, Integer propertyId) {
+        return listSubmissions(statusFilter, propertyId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public SubmissionListResponse listSubmissions(String statusFilter, Integer propertyId, String invoiceTypeFilter) {
+        Integer owner = auth.getCurrentUser().getUserId();
+        if (propertyId != null) {
+            properties.findById(propertyId)
+                    .filter(p -> p.getOwner().getUserId().equals(owner))
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ của bạn."));
+        }
+        RoomBillPaymentProof.Status parsedStatus = parseSubmissionStatusFilter(statusFilter);
+        InvoiceType parsedInvoiceType = parseInvoiceTypeFilter(invoiceTypeFilter);
+        List<RoomBillPaymentProof> allForCounts = proofs.findForLandlord(owner, propertyId, null);
+
+        Map<Long, RoomBill> allBillMap = allForCounts.isEmpty() ? Map.of()
+                : bills.findAllById(allForCounts.stream().map(RoomBillPaymentProof::getBillId).distinct().toList())
+                        .stream().collect(Collectors.toMap(RoomBill::getId, Function.identity()));
+
+        List<RoomBillPaymentProof> scopedByType = parsedInvoiceType == null
+                ? allForCounts
+                : allForCounts.stream()
+                        .filter(p -> {
+                            RoomBill b = allBillMap.get(p.getBillId());
+                            return b != null && b.effectiveInvoiceType() == parsedInvoiceType;
+                        })
+                        .toList();
+
+        long pendingCount = scopedByType.stream().filter(p -> p.getStatus() == RoomBillPaymentProof.Status.PENDING).count();
+        long confirmedCount = scopedByType.stream().filter(p -> p.getStatus() == RoomBillPaymentProof.Status.APPROVED).count();
+        long rejectedCount = scopedByType.stream().filter(p -> p.getStatus() == RoomBillPaymentProof.Status.REJECTED).count();
+
+        List<RoomBillPaymentProof> filtered = parsedStatus == null
+                ? scopedByType
+                : scopedByType.stream().filter(p -> p.getStatus() == parsedStatus).toList();
+        if (filtered.isEmpty()) {
+            return new SubmissionListResponse(List.of(), pendingCount, confirmedCount, rejectedCount);
+        }
+        var propIds = filtered.stream()
+                .map(p -> allBillMap.get(p.getBillId()))
+                .filter(Objects::nonNull)
+                .map(RoomBill::getPropertyId).distinct().toList();
+        var propMap = properties.findAllById(propIds).stream().collect(Collectors.toMap(Property::getPropertyId, Property::getName));
+        LocalDate today = RoomTenancyService.today();
+
+        List<SubmissionItem> items = filtered.stream()
+                .map(p -> toSubmissionItem(p, allBillMap.get(p.getBillId()), propMap, today))
+                .filter(Objects::nonNull)
+                .toList();
+        return new SubmissionListResponse(items, pendingCount, confirmedCount, rejectedCount);
+    }
+
+    private InvoiceType parseInvoiceTypeFilter(String raw) {
+        if (raw == null || raw.isBlank() || "ALL".equalsIgnoreCase(raw.trim())) return null;
+        try {
+            return InvoiceType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Loại hóa đơn lọc không hợp lệ: " + raw);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public SubmissionItem getSubmissionDetail(Long submissionId) {
+        Integer owner = auth.getCurrentUser().getUserId();
+        var proof = proofs.findById(submissionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác nhận thanh toán."));
+        var bill = owned(proof.getBillId(), owner);
+        String propName = properties.findById(bill.getPropertyId()).map(Property::getName).orElse("Nhà trọ");
+        return toSubmissionItem(proof, bill, Map.of(bill.getPropertyId(), propName), RoomTenancyService.today());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Detail confirmSubmission(Long submissionId, RoomBillingRequest.ProofReview review) {
+        var owner = lockOwner();
+        var proof = proofs.findById(submissionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác nhận thanh toán."));
+        var bill = owned(proof.getBillId(), owner);
+        return approveProofInternal(owner, bill, proof, review);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Detail rejectSubmission(Long submissionId, RoomBillingRequest.ProofReview review) {
+        var owner = lockOwner();
+        var proof = proofs.findById(submissionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác nhận thanh toán."));
+        var bill = owned(proof.getBillId(), owner);
+        return rejectProofInternal(owner, bill, proof, review, true);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Detail approveProof(Long billId, Long proofId, RoomBillingRequest.ProofReview review) {
+        var owner = lockOwner();
+        var bill = owned(billId, owner);
+        var proof = proofs.findByIdAndBillId(proofId, bill.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác nhận thanh toán."));
+        return approveProofInternal(owner, bill, proof, review);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Detail rejectProof(Long billId, Long proofId, RoomBillingRequest.ProofReview review) {
+        var owner = lockOwner();
+        var bill = owned(billId, owner);
+        var proof = proofs.findByIdAndBillId(proofId, bill.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu xác nhận thanh toán."));
+        return rejectProofInternal(owner, bill, proof, review, false);
+    }
+
+    private Detail approveProofInternal(Integer owner, RoomBill bill, RoomBillPaymentProof proof, RoomBillingRequest.ProofReview review) {
+        if (bill.isCancelled()) {
+            throw conflict("Hóa đơn đã hủy — không thể xác nhận thanh toán.");
+        }
+        if (proof.getStatus() != RoomBillPaymentProof.Status.PENDING) {
+            throw conflict("Yêu cầu xác nhận thanh toán này đã được xử lý trước đó.");
+        }
+        BigDecimal confirmedAmount = review != null && review.confirmedAmount() != null
+                ? review.confirmedAmount() : proof.getAmount();
+        if (confirmedAmount == null || confirmedAmount.signum() <= 0) {
+            throw new BadRequestException("Số tiền xác nhận phải lớn hơn 0.");
+        }
+        LocalDate receivedOn = review != null && review.receivedOn() != null
+                ? review.receivedOn() : proof.getPaidOn();
+        RoomBillPayment.Method method = review != null && review.method() != null
+                ? review.method() : RoomBillPayment.Method.TRANSFER;
+
+        String reqKey = review != null && review.requestKey() != null && !review.requestKey().isBlank()
+                ? review.requestKey()
+                : UUID.nameUUIDFromBytes(("proof-" + proof.getId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String reviewNote = review != null && review.reviewNote() != null && !review.reviewNote().isBlank()
+                ? review.reviewNote().trim() : null;
+        String paymentNote = reviewNote != null
+                ? reviewNote
+                : (proof.getNote() != null ? "Xác nhận thanh toán: " + proof.getNote() : "Xác nhận thanh toán từ yêu cầu của người thuê");
+
+        var paymentReq = new RoomBillingRequest.Payment(reqKey, confirmedAmount, receivedOn, method, paymentNote);
+        RoomBillPayment savedPayment = recordPaymentInternal(owner, bill, paymentReq,
+                RoomBillPayment.Source.TENANT_SUBMISSION, proof.getId());
+
+        Instant now = Instant.now();
+        proof.setStatus(RoomBillPaymentProof.Status.APPROVED);
+        proof.setConfirmedAmount(confirmedAmount);
+        proof.setReviewedBy(owner);
+        proof.setReviewNote(reviewNote);
+        proof.setReviewedAt(now);
+        proof.setPaymentTransactionId(savedPayment.getId());
+        proofs.saveAndFlush(proof);
+
+        paymentAudit.record(owner, owner, "PAYMENT_SUBMISSION_CONFIRMED", "PAYMENT_SUBMISSION",
+                String.valueOf(proof.getId()),
+                String.format("Xác nhận yêu cầu #%d cho hóa đơn #%d: báo %s VND, thực nhận %s VND; còn thiếu %s VND",
+                        proof.getId(), bill.getId(), proof.getAmount().toPlainString(),
+                        confirmedAmount.toPlainString(), outstanding(bill).toPlainString()));
+        return detail(owned(bill.getId(), owner));
+    }
+
+    private Detail rejectProofInternal(Integer owner, RoomBill bill, RoomBillPaymentProof proof,
+                                       RoomBillingRequest.ProofReview review, boolean requireReason) {
+        if (bill.isCancelled()) {
+            throw conflict("Hóa đơn đã hủy — không thể xử lý yêu cầu thanh toán.");
+        }
+        if (proof.getStatus() != RoomBillPaymentProof.Status.PENDING) {
+            throw conflict("Yêu cầu xác nhận thanh toán này đã được xử lý trước đó.");
+        }
+        String reason = review != null && review.reviewNote() != null ? review.reviewNote().trim() : "";
+        if (requireReason && reason.isBlank()) {
+            throw new BadRequestException("Vui lòng nhập lý do từ chối yêu cầu xác nhận thanh toán.");
+        }
+        proof.setStatus(RoomBillPaymentProof.Status.REJECTED);
+        proof.setReviewedBy(owner);
+        proof.setReviewNote(reason.isBlank() ? "Chủ trọ chưa nhận được giao dịch tương ứng." : reason);
+        proof.setReviewedAt(Instant.now());
+        proofs.saveAndFlush(proof);
+
+        paymentAudit.record(owner, owner, "PAYMENT_SUBMISSION_REJECTED", "PAYMENT_SUBMISSION",
+                String.valueOf(proof.getId()),
+                String.format("Từ chối yêu cầu #%d (%s VND) cho hóa đơn #%d. Lý do: %s",
+                        proof.getId(), proof.getAmount().toPlainString(), bill.getId(), proof.getReviewNote()));
+        notificationService.notifyProofRejected(bill, proof);
+        return detail(bill);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail pay(Long id, RoomBillingRequest.Payment request) {
-        var bill = owned(id, lockOwner());
-        if (bill.getIssuedAt() == null) throw conflict("Phát hành phiếu trước khi ghi nhận thanh toán.");
+        var owner = lockOwner();
+        var bill = owned(id, owner);
+        recordPaymentInternal(owner, bill, request, RoomBillPayment.Source.MANUAL_HOST, null);
+        return detail(bill);
+    }
+
+    private RoomBillPayment recordPaymentInternal(Integer owner, RoomBill bill, RoomBillingRequest.Payment request,
+                                                  RoomBillPayment.Source source, Long submissionId) {
+        if (bill.isCancelled()) {
+            throw conflict("Hóa đơn đã hủy — không thể ghi nhận thanh toán.");
+        }
+        if (bill.getIssuedAt() == null) {
+            throw conflict("Phát hành phiếu trước khi ghi nhận thanh toán.");
+        }
         var note = request.note() == null || request.note().isBlank() ? null : request.note().trim();
-        var existing = payments.findByBillIdAndRequestKey(id, request.requestKey()).orElse(null);
+        var existing = payments.findByBillIdAndRequestKey(bill.getId(), request.requestKey()).orElse(null);
         if (existing != null) {
             if (existing.getAmount().compareTo(request.amount()) != 0 || !existing.getPaidOn().equals(request.paidOn()) ||
                     existing.getMethod() != request.method() || !Objects.equals(existing.getNote(), note)) {
                 throw conflict("Lần ghi nhận này đã được lưu với thông tin khác. Kiểm tra lịch sử thanh toán.");
             }
-            return detail(bill);
+            return existing;
+        }
+        if (request.amount() == null || request.amount().signum() <= 0) {
+            throw new BadRequestException("Số tiền ghi nhận phải lớn hơn 0.");
         }
         validDate(request.paidOn());
-        if (request.paidOn().isAfter(RoomTenancyService.today())) throw new BadRequestException("Ngày thu tiền không thể ở tương lai.");
-        if (request.amount().compareTo(outstanding(bill)) > 0) throw new BadRequestException("Số tiền thu vượt quá số tiền còn thiếu của phiếu.");
+        if (request.paidOn().isAfter(RoomTenancyService.today())) {
+            throw new BadRequestException("Ngày thu tiền không thể ở tương lai.");
+        }
+        BigDecimal open = outstanding(bill);
+        if (open.signum() <= 0) {
+            throw conflict("Hóa đơn này đã được thanh toán đủ.");
+        }
+        if (request.amount().compareTo(open) > 0) {
+            throw new BadRequestException("Số tiền thu vượt quá số tiền còn phải thu của phiếu (" + open.toPlainString() + " đ).");
+        }
+        Instant now = Instant.now();
         var payment = new RoomBillPayment();
-        payment.setBillId(id);
+        payment.setBillId(bill.getId());
+        payment.setPaymentSubmissionId(submissionId);
         payment.setRequestKey(request.requestKey());
         payment.setAmount(request.amount());
         payment.setPaidOn(request.paidOn());
         payment.setMethod(request.method());
+        payment.setPaymentSource(source);
+        payment.setConfirmedBy(owner);
+        payment.setConfirmedAt(now);
         payment.setNote(note);
-        payment.setRecordedAt(Instant.now());
-        payments.save(payment);
+        payment.setRecordedAt(now);
+        payment = payments.saveAndFlush(payment);
+
         bill.setPaidAmount(bill.getPaidAmount().add(request.amount()));
         bills.flush();
-        return detail(bill);
+
+        paymentAudit.record(bill.getOwnerId(), owner, "PAYMENT_RECORDED", "INVOICE",
+                String.valueOf(bill.getId()),
+                String.format("Ghi nhận thanh toán %s VND (%s, %s) cho hóa đơn #%d; còn thiếu %s VND",
+                        request.amount().toPlainString(), request.method(), source, bill.getId(), outstanding(bill).toPlainString()));
+        notificationService.notifyPaymentConfirmed(bill, payment);
+        return payment;
+    }
+
+    private RoomBillPaymentProof.Status parseSubmissionStatusFilter(String raw) {
+        if (raw == null || raw.isBlank() || "ALL".equalsIgnoreCase(raw.trim())) return null;
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        return switch (upper) {
+            case "PENDING" -> RoomBillPaymentProof.Status.PENDING;
+            case "CONFIRMED", "APPROVED" -> RoomBillPaymentProof.Status.APPROVED;
+            case "REJECTED" -> RoomBillPaymentProof.Status.REJECTED;
+            default -> throw new BadRequestException("Trạng thái lọc không hợp lệ: " + raw);
+        };
+    }
+
+    private SubmissionItem toSubmissionItem(RoomBillPaymentProof p, RoomBill bill,
+                                            Map<Integer, String> propMap, LocalDate today) {
+        if (bill == null) return null;
+        BigDecimal open = outstanding(bill).max(BigDecimal.ZERO);
+        String invStatus = bill.isCancelled() ? "CANCELLED"
+                : bill.getIssuedAt() == null ? "DRAFT"
+                : open.signum() == 0 ? "PAID"
+                : bill.getPaidAmount().signum() == 0 ? "UNPAID" : "PARTIAL";
+        boolean overdue = !bill.isCancelled() && bill.getIssuedAt() != null
+                && open.signum() > 0 && bill.getDueDate().isBefore(today);
+        return new SubmissionItem(
+                p.getId(),
+                bill.getId(),
+                BillingNotificationService.billCode(bill.getId()),
+                bill.effectiveInvoiceType(),
+                bill.getPropertyId(),
+                propMap.getOrDefault(bill.getPropertyId(), "Nhà trọ"),
+                bill.getRoomId(),
+                bill.getRoomNumber(),
+                bill.getTenantName(),
+                YearMonth.from(bill.getBillingMonth()).toString(),
+                bill.getDueDate(),
+                invStatus,
+                overdue,
+                amount(bill.getTotalAmount()),
+                amount(bill.getPaidAmount()),
+                amount(open),
+                amount(p.getAmount()),
+                p.getConfirmedAmount() != null ? amount(p.getConfirmedAmount()) : null,
+                p.getPaidOn(),
+                p.getReportedPaymentAt(),
+                p.getNote(),
+                p.getProofImageData(),
+                p.getProofImageData() != null && !p.getProofImageData().isBlank(),
+                p.getStatus().name(),
+                p.submissionStatusLabel(),
+                p.getReviewNote(),
+                p.getReviewedBy(),
+                p.getReviewedAt(),
+                p.getPaymentTransactionId(),
+                p.getCreatedAt()
+        );
     }
 
     private Ledger ledger(Integer propertyId, YearMonth month, Integer owner) {
@@ -212,37 +1082,480 @@ public class RoomBillingService {
         var byTenancy = tenancies.findAllById(periods.stream().map(RoomUtilityService.BillingPeriod::tenancyId)
                 .filter(Objects::nonNull).distinct().toList()).stream().collect(Collectors.toMap(RoomTenancy::getId, Function.identity()));
         var stored = bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(owner, propertyId, month.atDay(1));
-        var byPeriod = stored.stream().collect(Collectors.groupingBy(RoomBill::getTenancyId, Collectors.toMap(RoomBill::getKind, Function.identity())));
+        var activeByPeriod = stored.stream()
+                .filter(b -> !b.isCancelled())
+                .collect(Collectors.groupingBy(RoomBill::getTenancyId, Collectors.toMap(RoomBill::getKind, Function.identity(), (a, b) -> a)));
         var earlier = bills.findEarlierDebt(owner, propertyId, month.atDay(1));
         var locked = byTenancy.isEmpty() ? Set.<Long>of() : new HashSet<>(bills.findLockedScheduleIds(byTenancy.keySet()));
+        var propUtilCfg = propertyUtilityConfigs
+                .findFirstByPropertyIdAndOwnerIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDescIdDesc(
+                        propertyId, owner, month.atDay(1))
+                .orElse(null);
+
+        var allIssuedRentBills = byTenancy.isEmpty() ? List.<RoomBill>of()
+                : bills.findAllActiveIssuedRentBillsByTenancyIds(byTenancy.keySet());
+        var issuedRentByTenancy = allIssuedRentBills.stream()
+                .collect(Collectors.groupingBy(RoomBill::getTenancyId));
+
+        // Pre-fetch active source keys & pending proof counts across current, earlier, and covering rent bills in O(1) queries
+        var allBillIdsSet = new LinkedHashSet<Long>();
+        stored.forEach(b -> allBillIdsSet.add(b.getId()));
+        earlier.forEach(b -> allBillIdsSet.add(b.getId()));
+        allIssuedRentBills.forEach(b -> allBillIdsSet.add(b.getId()));
+        var allBillIds = new ArrayList<>(allBillIdsSet);
+
+        var itemsByBillId = allBillIds.isEmpty() ? Map.<Long, List<RoomBillItem>>of()
+                : billItems.findByBillIdInOrderByIdAsc(allBillIds).stream()
+                        .collect(Collectors.groupingBy(RoomBillItem::getBillId));
+        var activeSourceKeys = new HashSet<String>();
+        stored.stream().filter(b -> !b.isCancelled()).forEach(b -> {
+            for (var it : itemsByBillId.getOrDefault(b.getId(), List.of())) {
+                if (it.getSourceKey() != null) activeSourceKeys.add(it.getSourceKey());
+            }
+        });
+        for (var rb : allIssuedRentBills) {
+            for (var it : itemsByBillId.getOrDefault(rb.getId(), List.of())) {
+                if (it.getSourceKey() != null) activeSourceKeys.add(it.getSourceKey());
+            }
+        }
+        var pendingProofCounts = allBillIds.isEmpty() ? Map.<Long, Long>of()
+                : proofs.findByBillIdInAndStatus(allBillIds, RoomBillPaymentProof.Status.PENDING).stream()
+                        .collect(Collectors.groupingBy(RoomBillPaymentProof::getBillId, Collectors.counting()));
+
         var today = RoomTenancyService.today();
         var candidates = periods.stream().map(period -> {
             var tenancy = byTenancy.get(period.tenancyId());
             var terms = terms(period);
-            var plan = schedule(tenancy, terms, period.lease().startDate());
-            var rent = rent(period, plan, month);
-            var matches = period.tenancyId() == null ? Map.<Kind, RoomBill>of() : byPeriod.getOrDefault(period.tenancyId(), Map.of());
-            var main = matches.get(Kind.MAIN);
-            var supplemental = matches.get(Kind.UTILITIES);
-            var reading = period.finalReading();
             var lease = period.lease();
-            var utility = reading == null ? null : new UtilityCharge(
-                    reading.getReadOn(), amount(reading.getElectricityAmount()), amount(reading.getWaterAmount()),
-                    reading.getElectricityStart(), reading.getElectricityEnd(), reading.getElectricityRate(),
-                    reading.getWaterMode() == null ? null : reading.getWaterMode().name(),
-                    reading.getWaterStart(), reading.getWaterEnd(), reading.getWaterRate(), reading.getOccupantCount());
+            var plan = schedule(tenancy, terms, lease.startDate());
+            var tenancyRentBills = period.tenancyId() == null ? List.<RoomBill>of()
+                    : issuedRentByTenancy.getOrDefault(period.tenancyId(), List.of());
+
+            // Strict paidThroughDate: ONLY advance from officially PAID rent bills (NEVER infer from partial payments!)
+            LocalDate paidThroughDate = tenancyRentBills.stream()
+                    .filter(rb -> outstanding(rb).signum() == 0 && rb.getRentThrough() != null)
+                    .map(RoomBill::getRentThrough)
+                    .max(LocalDate::compareTo)
+                    .orElse(null);
+
+            var rawRent = rent(period, tenancy, plan, month);
+            var matches = period.tenancyId() == null ? Map.<Kind, RoomBill>of() : activeByPeriod.getOrDefault(period.tenancyId(), Map.of());
+            var main = matches.get(Kind.MAIN);
+            var utilBill = matches.get(Kind.UTILITIES);
+            var legacyCombined = main != null && main.effectiveInvoiceType() == InvoiceType.LEGACY_COMBINED ? main : null;
+
+            // Find earlier issued rent bill covering this managed month (handles multi-month cycles & mid-month starts accurately)
+            RoomBill coveringRentBill = null;
+            for (var rb : tenancyRentBills) {
+                if (main != null && rb.getId().equals(main.getId())) continue;
+                if (rb.getRentFrom() == null || rb.getRentThrough() == null) continue;
+                if (rawRent != null) {
+                    if (!rb.getRentFrom().isAfter(rawRent.through()) && !rb.getRentThrough().isBefore(rawRent.from())) {
+                        coveringRentBill = rb;
+                        break;
+                    }
+                } else {
+                    if (!rb.getRentFrom().isAfter(month.atEndOfMonth()) && !rb.getRentThrough().isBefore(month.atDay(1))) {
+                        coveringRentBill = rb;
+                        break;
+                    }
+                }
+            }
+
+            boolean rentCoveredEarlier = rawRent != null && (
+                    coveringRentBill != null
+                            || (period.tenancyId() != null && activeSourceKeys.contains(rentSourceKey(period.tenancyId(), rawRent.from(), rawRent.through()))));
+            var rent = rentCoveredEarlier ? null : rawRent;
+
+            var reading = period.finalReading();
+            boolean elecFinal = reading != null && reading.effectiveElectricityStatus() == ReadingStatus.FINALIZED;
+            boolean waterFinal = reading != null && reading.effectiveWaterStatus() == ReadingStatus.FINALIZED;
+            boolean elecBilled = (main != null && main.effectiveIncludesElectricity())
+                    || (utilBill != null && utilBill.effectiveIncludesElectricity())
+                    || (reading != null && activeSourceKeys.contains(elecSourceKey(reading.getId())));
+            boolean waterBilled = (main != null && main.effectiveIncludesWater())
+                    || (utilBill != null && utilBill.effectiveIncludesWater())
+                    || (reading != null && activeSourceKeys.contains(waterSourceKey(reading.getId())));
+            boolean hasUnbilledUtility = (elecFinal && !elecBilled) || (waterFinal && !waterBilled);
+            var utility = (elecFinal || waterFinal) ? new UtilityCharge(
+                    elecFinal ? reading.effectiveElectricityReadOn() : reading.effectiveWaterReadOn(),
+                    elecFinal ? amount(reading.getElectricityAmount()) : "0",
+                    waterFinal ? amount(reading.getWaterAmount()) : "0",
+                    elecFinal ? reading.getElectricityStart() : null,
+                    elecFinal ? reading.getElectricityEnd() : null,
+                    elecFinal ? reading.getElectricityRate() : null,
+                    waterFinal && reading.getWaterMode() != null ? reading.getWaterMode().name() : null,
+                    waterFinal ? reading.getWaterStart() : null,
+                    waterFinal ? reading.getWaterEnd() : null,
+                    waterFinal ? reading.getWaterRate() : null,
+                    waterFinal ? reading.getOccupantCount() : null,
+                    elecFinal,
+                    waterFinal,
+                    elecFinal ? reading.effectiveElectricityReadOn() : null,
+                    waterFinal ? reading.effectiveWaterReadOn() : null) : null;
+
+            var contractServices = resolveContractServiceObligations(period, terms, tenancy, month, activeSourceKeys, main, legacyCombined);
+            var unbilledServiceCharges = contractServices.stream()
+                    .filter(s -> !s.alreadyBilled())
+                    .map(s -> new RoomBillingRequest.Charge(s.name(), new BigDecimal(s.amount())))
+                    .toList();
+            BigDecimal serviceSum = unbilledServiceCharges.stream().map(RoomBillingRequest.Charge::amount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal rentAmt = rent != null ? rent.amount() : BigDecimal.ZERO;
+            BigDecimal rentServiceEstimated = rentAmt.add(serviceSum);
+
+            BigDecimal elecAmt = (elecFinal && !elecBilled) ? reading.getElectricityAmount() : BigDecimal.ZERO;
+            BigDecimal waterAmt = (waterFinal && !waterBilled) ? reading.getWaterAmount() : BigDecimal.ZERO;
+            BigDecimal utilityEstimated = elecAmt.add(waterAmt);
+            BigDecimal estimated = rentServiceEstimated.add(utilityEstimated);
+
+            boolean futureLease = period.issue() != null && period.issue().contains("chưa bắt đầu");
+            boolean elecNotApplicable = isUtilityNotApplicable(effectiveElectricityRate(period, terms, propUtilCfg), elecFinal, elecBilled);
+            boolean waterNotApplicable = isUtilityNotApplicable(effectiveWaterRate(period, terms, propUtilCfg), waterFinal, waterBilled);
+
+            String elecStatus = futureLease ? "FUTURE_LEASE"
+                    : elecBilled ? "BILLED"
+                    : elecFinal ? "FINALIZED"
+                    : elecNotApplicable ? "NOT_APPLICABLE"
+                    : reading == null ? "UNRECORDED"
+                    : reading.effectiveElectricityStatus() == ReadingStatus.SAVED ? "SAVED" : "UNRECORDED";
+            String waterStatus = futureLease ? "FUTURE_LEASE"
+                    : waterBilled ? "BILLED"
+                    : waterFinal ? "FINALIZED"
+                    : waterNotApplicable ? "NOT_APPLICABLE"
+                    : reading == null ? "UNRECORDED"
+                    : reading.effectiveWaterStatus() == ReadingStatus.SAVED ? "SAVED" : "UNRECORDED";
+
+            String elecDraftAmt = (!elecFinal && reading != null && reading.effectiveElectricityStatus() == ReadingStatus.SAVED
+                    && reading.getElectricityAmount() != null) ? amount(reading.getElectricityAmount()) : null;
+            String waterDraftAmt = (!waterFinal && reading != null && reading.effectiveWaterStatus() == ReadingStatus.SAVED
+                    && reading.getWaterAmount() != null) ? amount(reading.getWaterAmount()) : null;
+
+            String tenantPhone = lease.occupants().stream()
+                    .filter(RoomTenancyService.Occupant::primaryTenant)
+                    .map(RoomTenancyService.Occupant::phone)
+                    .filter(p -> p != null && !p.isBlank())
+                    .findFirst().orElse(null);
+            String tenantEmail = notificationService.contractTenantEmail(period.contract());
+            if (tenantEmail == null) {
+                tenantEmail = notificationService.resolveTenantEmailFallback(tenancy, notificationService.resolvePrimaryTenantUser(tenancy));
+            }
+
+            // Cycle metadata (billingPeriodStart, billingPeriodEnd, nextBillingDate)
+            LocalDate lastLeaseDate = lastLeaseDate(lease);
+            var activeWindow = cycleWindow(lease, tenancy, plan, month);
+            LocalDate billingPeriodStart = main != null && main.getRentFrom() != null ? main.getRentFrom()
+                    : coveringRentBill != null ? coveringRentBill.getRentFrom()
+                    : rent != null ? rent.from()
+                    : activeWindow != null ? activeWindow.from() : null;
+            LocalDate billingPeriodEnd = main != null && main.getRentThrough() != null ? main.getRentThrough()
+                    : coveringRentBill != null ? coveringRentBill.getRentThrough()
+                    : rent != null ? rent.through()
+                    : activeWindow != null ? activeWindow.through() : null;
+
+            LocalDate nextBillingDate = null;
+            if (billingPeriodEnd != null) {
+                LocalDate candidateNext = billingPeriodEnd.plusDays(1);
+                if (lastLeaseDate == null || !candidateNext.isAfter(lastLeaseDate)) {
+                    nextBillingDate = candidateNext;
+                }
+            } else if (futureLease && lease.startDate() != null) {
+                nextBillingDate = lease.startDate();
+            }
+
+            // Covering bill summary for multi-month periods
+            CoveringBillSummary coveringSummary = null;
+            boolean rentPrepaid = false;
+            if (coveringRentBill != null) {
+                BigDecimal covOpen = outstanding(coveringRentBill).max(BigDecimal.ZERO);
+                String covStatus = covOpen.signum() == 0 ? "PAID"
+                        : coveringRentBill.getPaidAmount().signum() == 0 ? "UNPAID" : "PARTIAL";
+                boolean covOverdue = covOpen.signum() > 0 && coveringRentBill.getDueDate().isBefore(today);
+                int covPending = pendingProofCounts.getOrDefault(coveringRentBill.getId(), 0L).intValue();
+                coveringSummary = new CoveringBillSummary(
+                        coveringRentBill.getId(),
+                        YearMonth.from(coveringRentBill.getBillingMonth()).toString(),
+                        covStatus,
+                        covOverdue,
+                        coveringRentBill.getDueDate(),
+                        coveringRentBill.getRentFrom(),
+                        coveringRentBill.getRentThrough(),
+                        amount(coveringRentBill.getTotalAmount()),
+                        amount(coveringRentBill.getPaidAmount()),
+                        amount(covOpen),
+                        covPending,
+                        coveringRentBill.effectiveInvoiceType()
+                );
+                rentPrepaid = covOpen.signum() == 0;
+            }
+
+            // 1. Independent RENT_AND_SERVICE preparation status (NEVER blocked by electricity/water!)
+            var rentServiceMissing = new ArrayList<String>();
+            if (period.issue() != null && !futureLease) {
+                rentServiceMissing.add(period.issue());
+            }
+            if (main == null && coveringRentBill == null && !futureLease && plan == null
+                    && lease.monthlyRent() != null && lease.monthlyRent().signum() > 0) {
+                rentServiceMissing.add("Chưa thiết lập chu kỳ thu tiền phòng");
+            }
+            boolean canCreateServiceOnlyBill = main == null && coveringRentBill != null
+                    && rentAmt.signum() == 0 && serviceSum.signum() > 0 && rentServiceMissing.isEmpty();
+
+            String rentServicePrepStatus = main != null ? "ALREADY_BILLED"
+                    : futureLease ? "NOT_DUE"
+                    : !rentServiceMissing.isEmpty() ? "MISSING_DATA"
+                    : rentServiceEstimated.signum() > 0 ? "READY"
+                    : rentPrepaid ? "PREPAID"
+                    : "NOT_DUE";
+
+            // Derive authoritative monthly display status for the managed month (Section 4)
+            String monthlyBillingStatus;
+            if (main != null) {
+                BigDecimal open = outstanding(main).max(BigDecimal.ZERO);
+                int pend = pendingProofCounts.getOrDefault(main.getId(), 0L).intValue();
+                boolean ov = main.getIssuedAt() != null && open.signum() > 0 && main.getDueDate().isBefore(today);
+                if (main.getIssuedAt() == null) monthlyBillingStatus = "DRAFT";
+                else if (open.signum() == 0) monthlyBillingStatus = "PAID";
+                else if (pend > 0) monthlyBillingStatus = "PENDING_CONFIRMATION";
+                else if (ov) monthlyBillingStatus = "OVERDUE";
+                else if (main.getPaidAmount().signum() > 0) monthlyBillingStatus = "PARTIALLY_PAID";
+                else monthlyBillingStatus = "UNPAID";
+            } else if (coveringSummary != null) {
+                if ("PAID".equals(coveringSummary.status())) {
+                    monthlyBillingStatus = canCreateServiceOnlyBill ? "READY_TO_BILL" : "PREPAID";
+                } else if (coveringSummary.pendingProofCount() > 0) {
+                    monthlyBillingStatus = "PENDING_CONFIRMATION";
+                } else if (coveringSummary.overdue()) {
+                    monthlyBillingStatus = "OVERDUE";
+                } else if ("PARTIAL".equals(coveringSummary.status())) {
+                    monthlyBillingStatus = "PARTIALLY_PAID";
+                } else {
+                    monthlyBillingStatus = "UNPAID";
+                }
+            } else if (futureLease) {
+                monthlyBillingStatus = "NOT_DUE";
+            } else if (!rentServiceMissing.isEmpty()) {
+                monthlyBillingStatus = "MISSING_CONFIGURATION";
+            } else if (rentServiceEstimated.signum() > 0) {
+                monthlyBillingStatus = "READY_TO_BILL";
+            } else {
+                monthlyBillingStatus = "NOT_DUE";
+            }
+
+            // 2. Independent UTILITIES preparation status (NEVER blocked by rent schedule OR prepaid rent!)
+            var utilityMissing = new ArrayList<String>();
+            if (period.issue() != null && !futureLease) {
+                utilityMissing.add(period.issue());
+            }
+            boolean utilAlreadyCovered = utilBill != null || (elecBilled && waterBilled)
+                    || (elecBilled && waterNotApplicable) || (waterBilled && elecNotApplicable);
+            if (!utilAlreadyCovered && !futureLease) {
+                if ("UNRECORDED".equals(elecStatus)) {
+                    utilityMissing.add("Thiếu chỉ số điện");
+                } else if ("SAVED".equals(elecStatus)) {
+                    utilityMissing.add("Chưa chốt chỉ số điện");
+                }
+                if ("UNRECORDED".equals(waterStatus)) {
+                    boolean noWaterConfig = propUtilCfg == null || propUtilCfg.getWaterCalculationMethod() == null;
+                    if (noWaterConfig && (terms == null || terms.waterUnit() == null)) {
+                        utilityMissing.add("Chưa cấu hình cách tính nước");
+                    } else {
+                        utilityMissing.add("Thiếu chỉ số nước");
+                    }
+                } else if ("SAVED".equals(waterStatus)) {
+                    utilityMissing.add("Chưa chốt dữ liệu nước");
+                }
+            }
+            String utilityPrepStatus = utilAlreadyCovered ? "ALREADY_BILLED"
+                    : futureLease ? "NOT_DUE"
+                    : !utilityMissing.isEmpty() ? "MISSING_DATA"
+                    : utilityEstimated.signum() <= 0 ? "NOT_DUE"
+                    : "READY";
+
+            // Combined legacy fields retained for backward API compatibility
+            var combinedMissing = new ArrayList<String>(rentServiceMissing);
+            for (String r : utilityMissing) {
+                if (!combinedMissing.contains(r)) combinedMissing.add(r);
+            }
+            String combinedPrep = main != null ? "ALREADY_BILLED"
+                    : futureLease ? "NOT_DUE"
+                    : !combinedMissing.isEmpty() ? "MISSING_DATA"
+                    : estimated.signum() <= 0 ? "NOT_DUE"
+                    : "READY";
+
+            String waterModeLabel = resolveWaterModeLabel(reading, terms, propUtilCfg, waterNotApplicable);
+            String rentCycleLabel = describeRentCycle(plan);
+            LocalDate anchorForDue = effectiveAnchor(lease.startDate(), tenancy, month);
+
             return new Candidate(period.room().getRoomId(), period.room().getRoomNumber(), tenantName(period), period.room().getFloor(),
                     lease.key(), lease.startDate(), lease.closedDate() != null, period.issue(), plan,
                     period.tenancyId() != null && locked.contains(period.tenancyId()),
                     rent == null ? null : new ProposedRent(rent.from(), rent.through(), amount(rent.amount())),
-                    defaultDue(month, plan, lease.startDate(), rent != null), defaultDue(month, plan, lease.startDate(), false),
-                    utility, charges(period, terms),
+                    defaultDue(month, plan, anchorForDue, rent != null), defaultDue(month, plan, anchorForDue, false),
+                    utility, unbilledServiceCharges, contractServices,
                     main == null ? null : main.getId(), main != null && main.getIssuedAt() != null,
-                    supplemental == null ? null : supplemental.getId(),
-                    main != null && main.getUtilityReadingId() != null || supplemental != null && supplemental.getUtilityReadingId() != null);
+                    utilBill == null ? null : utilBill.getId(), utilBill != null && utilBill.getIssuedAt() != null,
+                    (elecFinal || waterFinal) && !hasUnbilledUtility,
+                    legacyCombined == null ? null : legacyCombined.getId(),
+                    elecStatus, waterStatus, amount(serviceSum),
+                    amount(estimated), amount(rentServiceEstimated), amount(utilityEstimated),
+                    elecDraftAmt, waterDraftAmt,
+                    period.tenancyId(), tenantEmail, tenantPhone,
+                    combinedPrep, combinedMissing,
+                    rentServicePrepStatus, rentServiceMissing,
+                    utilityPrepStatus, utilityMissing,
+                    rentCycleLabel, waterModeLabel,
+                    plan != null ? plan.cycleMonths() : null,
+                    billingPeriodStart, billingPeriodEnd,
+                    paidThroughDate, nextBillingDate,
+                    monthlyBillingStatus, rentPrepaid, canCreateServiceOnlyBill,
+                    coveringSummary);
         }).toList();
-        return new Ledger(month.toString(), today, candidates, stored.stream().map(bill -> view(bill, today)).toList(),
-                earlier.stream().map(bill -> view(bill, today)).toList());
+
+        String propName = properties.findById(propertyId).map(Property::getName).orElse("Nhà trọ");
+        var cfgSummary = billingConfigService.summaryForProperty(propertyId, owner);
+        var contractIds = Stream.concat(stored.stream(), earlier.stream())
+                .map(RoomBill::getContractId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> contractEmails = new HashMap<>();
+        if (!contractIds.isEmpty()) {
+            for (var contract : contracts.findAllById(contractIds)) {
+                if (!owner.equals(contract.getOwnerId())) continue;
+                String email = notificationService.contractTenantEmail(contract);
+                if (email != null) contractEmails.put(contract.getId(), email);
+            }
+        }
+        var billViews = stored.stream().map(bill -> view(bill, today, propName,
+                pendingProofCounts.getOrDefault(bill.getId(), 0L).intValue(),
+                itemsByBillId.get(bill.getId()), contractEmails.get(bill.getContractId()))).toList();
+        var earlierViews = earlier.stream().map(bill -> view(bill, today, propName,
+                pendingProofCounts.getOrDefault(bill.getId(), 0L).intValue(),
+                itemsByBillId.get(bill.getId()), contractEmails.get(bill.getContractId()))).toList();
+
+        // Accurate monthly Dashboard Statistics — ZERO double-counting across multi-month cycles!
+        var paymentsInMonth = payments.findPaymentsWithBillInRange(owner, propertyId, month.atDay(1), month.atEndOfMonth());
+        DashboardStats rentServiceStats = computeDashboardStats(
+                false, month, stored, earlier, allIssuedRentBills, candidates, paymentsInMonth, today);
+        DashboardStats utilityStats = computeDashboardStats(
+                true, month, stored, earlier, List.of(), candidates, paymentsInMonth, today);
+
+        return new Ledger(month.toString(), today, cfgSummary, candidates, billViews, earlierViews,
+                rentServiceStats, utilityStats);
+    }
+
+    private DashboardStats computeDashboardStats(boolean utilitiesScope, YearMonth month,
+                                                 List<RoomBill> storedInMonth, List<RoomBill> earlierDebtBills,
+                                                 List<RoomBill> allIssuedRentBills,
+                                                 List<Candidate> candidates,
+                                                 List<Object[]> paymentsInMonth,
+                                                 LocalDate today) {
+        BigDecimal issuedTotal = BigDecimal.ZERO;
+        int issuedCount = 0;
+        int draftCount = 0;
+        BigDecimal debtInMonth = BigDecimal.ZERO;
+        int debtInMonthCount = 0;
+        int overdueInMonthCount = 0;
+
+        for (RoomBill b : storedInMonth) {
+            if (b.isCancelled()) continue;
+            boolean isUtil = b.effectiveInvoiceType() == InvoiceType.UTILITIES;
+            if (isUtil != utilitiesScope) continue;
+            if (b.getIssuedAt() == null) {
+                draftCount++;
+                continue;
+            }
+            issuedCount++;
+            issuedTotal = issuedTotal.add(b.getTotalAmount());
+            BigDecimal open = outstanding(b).max(BigDecimal.ZERO);
+            if (open.signum() > 0) {
+                debtInMonth = debtInMonth.add(open);
+                debtInMonthCount++;
+                if (b.getDueDate().isBefore(today)) overdueInMonthCount++;
+            }
+        }
+
+        // Actual cash collected during the selected calendar month (paidOn in [monthStart, monthEnd])
+        BigDecimal collectedInMonth = BigDecimal.ZERO;
+        int collectedCount = 0;
+        for (Object[] row : paymentsInMonth) {
+            RoomBillPayment p = (RoomBillPayment) row[0];
+            RoomBill b = (RoomBill) row[1];
+            boolean isUtil = b.effectiveInvoiceType() == InvoiceType.UTILITIES;
+            if (isUtil != utilitiesScope) continue;
+            collectedInMonth = collectedInMonth.add(p.getAmount());
+            collectedCount++;
+        }
+
+        // Carryover debt from earlier months (distinct from newly issued debt in this month)
+        BigDecimal carryoverDebt = BigDecimal.ZERO;
+        int carryoverCount = 0;
+        for (RoomBill b : earlierDebtBills) {
+            boolean isUtil = b.effectiveInvoiceType() == InvoiceType.UTILITIES;
+            if (isUtil != utilitiesScope) continue;
+            BigDecimal open = outstanding(b).max(BigDecimal.ZERO);
+            if (open.signum() > 0) {
+                carryoverDebt = carryoverDebt.add(open);
+                carryoverCount++;
+            }
+        }
+
+        // Unbilled due obligations & prepaid room count
+        BigDecimal unbilledDueTotal = BigDecimal.ZERO;
+        int unbilledDueRooms = 0;
+        int missingConfigRooms = 0;
+        int prepaidRooms = 0;
+        for (Candidate c : candidates) {
+            if (utilitiesScope) {
+                if ("READY".equals(c.utilityPreparationStatus())) {
+                    unbilledDueRooms++;
+                    unbilledDueTotal = unbilledDueTotal.add(new BigDecimal(c.utilityEstimatedTotal()));
+                } else if ("MISSING_DATA".equals(c.utilityPreparationStatus())) {
+                    missingConfigRooms++;
+                }
+            } else {
+                if ("READY".equals(c.rentServicePreparationStatus())) {
+                    unbilledDueRooms++;
+                    unbilledDueTotal = unbilledDueTotal.add(new BigDecimal(c.rentServiceEstimatedTotal()));
+                } else if ("MISSING_DATA".equals(c.rentServicePreparationStatus())) {
+                    missingConfigRooms++;
+                }
+                if (c.rentPrepaid()) {
+                    prepaidRooms++;
+                }
+            }
+        }
+
+        // Separate prorated monthly accrual recognition for multi-month rent bills covering this month
+        // (NEVER mixed with issuedInMonthTotal or collectedInMonthTotal!)
+        BigDecimal accrualTotal = BigDecimal.ZERO;
+        if (!utilitiesScope) {
+            LocalDate mStart = month.atDay(1);
+            LocalDate mEnd = month.atEndOfMonth();
+            for (RoomBill rb : allIssuedRentBills) {
+                if (rb.getRentFrom() == null || rb.getRentThrough() == null || rb.getRentAmount() == null) continue;
+                if (rb.getRentFrom().isAfter(mEnd) || rb.getRentThrough().isBefore(mStart)) continue;
+                long totalDays = ChronoUnit.DAYS.between(rb.getRentFrom(), rb.getRentThrough()) + 1;
+                if (totalDays <= 0) continue;
+                LocalDate ovStart = rb.getRentFrom().isAfter(mStart) ? rb.getRentFrom() : mStart;
+                LocalDate ovEnd = rb.getRentThrough().isBefore(mEnd) ? rb.getRentThrough() : mEnd;
+                long overlapDays = ChronoUnit.DAYS.between(ovStart, ovEnd) + 1;
+                if (overlapDays > 0) {
+                    accrualTotal = accrualTotal.add(
+                            rb.getRentAmount().multiply(BigDecimal.valueOf(overlapDays))
+                                    .divide(BigDecimal.valueOf(totalDays), 0, RoundingMode.HALF_UP));
+                }
+            }
+        }
+
+        return new DashboardStats(
+                amount(issuedTotal), issuedCount, draftCount,
+                amount(collectedInMonth), collectedCount,
+                amount(debtInMonth), debtInMonthCount, overdueInMonthCount,
+                amount(carryoverDebt), carryoverCount,
+                amount(debtInMonth.add(carryoverDebt)),
+                amount(unbilledDueTotal), unbilledDueRooms,
+                missingConfigRooms, prepaidRooms,
+                amount(accrualTotal)
+        );
     }
 
     private RoomUtilityService.BillingPeriod source(RoomBillingRequest.Period period, YearMonth month, Integer owner) {
@@ -262,19 +1575,135 @@ public class RoomBillingService {
         return source.contract() == null ? null : json.readValue(source.contract().getDetailsJson(), RentalContractRequest.class);
     }
 
-    private List<RoomBillingRequest.Charge> charges(RoomUtilityService.BillingPeriod source, RentalContractRequest terms) {
-        var type = source.room().getRoomType();
-        var internet = currency(terms == null || terms.internetPrice() == null ? type.getInternetPrice() : terms.internetPrice());
-        var service = currency(terms == null || terms.servicePrice() == null ? type.getServicePrice() : terms.servicePrice());
-        var charges = new ArrayList<RoomBillingRequest.Charge>();
-        if (internet.signum() > 0) charges.add(new RoomBillingRequest.Charge("Internet", internet));
-        if (service.signum() > 0) charges.add(new RoomBillingRequest.Charge("Phí dịch vụ", service));
-        return charges;
+    private List<ContractServiceObligation> resolveContractServiceObligations(
+            RoomUtilityService.BillingPeriod source,
+            RentalContractRequest terms,
+            RoomTenancy tenancy,
+            YearMonth month,
+            Set<String> activeSourceKeys,
+            RoomBill activeMainBill,
+            RoomBill legacyCombined) {
+        var lease = source.lease();
+        long offset = ChronoUnit.MONTHS.between(YearMonth.from(lease.startDate()), month);
+        if (offset < 0) return List.of();
+        LocalDate lastDate = lease.closedDate() == null || lease.closedDate().isAfter(lease.endDate())
+                ? lease.endDate() : lease.closedDate();
+        if (lastDate.isBefore(month.atDay(1))) return List.of();
+
+        int occupantCount = Math.max(1, (int) lease.occupants().stream()
+                .filter(o -> o.leftOn() == null || !o.leftOn().isBefore(month.atDay(1)))
+                .count());
+        String tenancyRef = tenancy != null ? String.valueOf(tenancy.getId()) : lease.key();
+
+        // Collect already billed service names from active/legacy main bill if room_bill_items weren't backfilled
+        Set<String> billedLabels = new HashSet<>();
+        RoomBill checkBill = activeMainBill != null ? activeMainBill : legacyCombined;
+        if (checkBill != null && !checkBill.isCancelled() && checkBill.getChargesJson() != null) {
+            try {
+                for (var c : json.readValue(checkBill.getChargesJson(), RoomBillingRequest.Charge[].class)) {
+                    if (c.label() != null) billedLabels.add(c.label().trim().toLowerCase(Locale.ROOT));
+                }
+            } catch (Exception ignored) {
+                // ignore malformed legacy json
+            }
+        }
+
+        // Dynamic contract service definitions: never hardcoded!
+        // Uses terms.contractServices() if defined; otherwise falls back to internetPrice/servicePrice from contract or RoomType.
+        var defs = new ArrayList<RentalContractRequest.ContractServiceItem>();
+        if (terms != null && terms.contractServices() != null && !terms.contractServices().isEmpty()) {
+            defs.addAll(terms.contractServices());
+        } else {
+            var type = source.room().getRoomType();
+            BigDecimal internet = currency(terms == null || terms.internetPrice() == null
+                    ? (type != null ? type.getInternetPrice() : null) : terms.internetPrice());
+            BigDecimal service = currency(terms == null || terms.servicePrice() == null
+                    ? (type != null ? type.getServicePrice() : null) : terms.servicePrice());
+            if (internet.signum() > 0) {
+                defs.add(new RentalContractRequest.ContractServiceItem("INTERNET", "Internet", internet, "FIXED", 1, null));
+            }
+            if (service.signum() > 0) {
+                defs.add(new RentalContractRequest.ContractServiceItem("SERVICE", "Phí dịch vụ", service, "FIXED", 1, null));
+            }
+        }
+
+        var result = new ArrayList<ContractServiceObligation>();
+        for (var def : defs) {
+            BigDecimal unitPrice = currency(def.unitPrice());
+            if (unitPrice.signum() <= 0) continue;
+            int cycle = def.effectiveCycleMonths();
+            if (offset % cycle != 0) continue; // Service not due this month under its independent cycle!
+
+            LocalDate from = lease.startDate().plusMonths(offset);
+            if (lastDate.isBefore(from)) continue;
+            LocalDate limit = lease.startDate().plusMonths(offset + cycle).minusDays(1);
+            LocalDate through = limit.isAfter(lastDate) ? lastDate : limit;
+            String method = def.effectiveMethod();
+            BigDecimal effectiveMonthlyUnit = "PER_PERSON".equals(method)
+                    ? unitPrice.multiply(BigDecimal.valueOf(occupantCount))
+                    : unitPrice;
+            BigDecimal total = proratedCycleAmount(lease.startDate(), offset, cycle, through, effectiveMonthlyUnit);
+            if (total.signum() <= 0) continue;
+
+            BigDecimal qty = unitPrice.signum() > 0
+                    ? total.divide(unitPrice, 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ONE;
+
+            String code = (def.code() != null && !def.code().isBlank())
+                    ? def.code().trim().toUpperCase(Locale.ROOT)
+                    : slugServiceKey(def.name());
+            String sourceKey = "SVC:" + tenancyRef + ":" + code + ":" + from + ":" + through;
+            boolean alreadyBilled = activeSourceKeys.contains(sourceKey)
+                    || billedLabels.contains(def.name().trim().toLowerCase(Locale.ROOT));
+            result.add(new ContractServiceObligation(
+                    code, def.name().trim(), method, cycle, from, through,
+                    qty, unitPrice, amount(total), sourceKey, alreadyBilled));
+        }
+        return result;
+    }
+
+    private static String slugServiceKey(String name) {
+        if (name == null || name.isBlank()) return "SERVICE";
+        String norm = java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd').replace('Đ', 'D')
+                .toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9]+", "_")
+                .replaceAll("^_+|_+$", "");
+        return norm.isBlank() ? "SERVICE" : (norm.length() > 36 ? norm.substring(0, 36) : norm);
+    }
+
+    private static String rentSourceKey(Long tenancyId, LocalDate from, LocalDate through) {
+        return "RENT:" + tenancyId + ":" + from + ":" + through;
+    }
+
+    private static String serviceSourceKey(Long tenancyId, String name, LocalDate from, LocalDate through) {
+        return "SVC:" + tenancyId + ":" + slugServiceKey(name) + ":" + from + ":" + through;
+    }
+
+    private static String elecSourceKey(Long readingId) {
+        return "ELEC:" + readingId;
+    }
+
+    private static String waterSourceKey(Long readingId) {
+        return "WATER:" + readingId;
+    }
+
+    private static String describeRentCycle(Schedule plan) {
+        if (plan == null) return "Chưa thiết lập";
+        if (plan.cycleMonths() == 1) return "Hằng tháng";
+        return "Mỗi " + plan.cycleMonths() + " tháng";
     }
 
     private Schedule schedule(RoomTenancy tenancy, RentalContractRequest details, LocalDate start) {
         if (tenancy != null && tenancy.getRentCycleMonths() != null) {
-            return new Schedule(tenancy.getRentCycleMonths(), tenancy.getRentDueDay(), tenancy.getFirstRentDueDate());
+            int day = tenancy.getRentDueDay() != null ? Math.max(1, Math.min(31, tenancy.getRentDueDay())) : 5;
+            LocalDate first = tenancy.getFirstRentDueDate();
+            if (first == null && start != null) {
+                first = due(YearMonth.from(start), day);
+                if (first.isBefore(start)) first = start;
+            }
+            return new Schedule(tenancy.getRentCycleMonths(), day, first);
         }
         if (details == null) return null;
         var cycle = cycle(details.paymentCycle());
@@ -311,26 +1740,79 @@ public class RoomBillingService {
         tenancy.setFirstRentDueDate(plan.firstDueDate());
     }
 
-    private Rent rent(RoomUtilityService.BillingPeriod period, Schedule plan, YearMonth month) {
-        if (plan == null) return null;
-        var lease = period.lease();
-        long offset = ChronoUnit.MONTHS.between(YearMonth.from(lease.startDate()), month);
-        if (offset < 0 || offset % plan.cycleMonths() != 0) return null;
-        var from = lease.startDate().plusMonths(offset);
-        var last = lease.closedDate() == null || lease.closedDate().isAfter(lease.endDate()) ? lease.endDate() : lease.closedDate();
-        if (last.isBefore(from)) return null;
-        var limit = lease.startDate().plusMonths(offset + plan.cycleMonths()).minusDays(1);
-        var through = limit.isAfter(last) ? last : limit;
-        long months = 0;
-        while (months < plan.cycleMonths() && !lease.startDate().plusMonths(offset + months).isAfter(through)) months++;
-        var price = currency(lease.monthlyRent());
-        return new Rent(from, through, price.multiply(BigDecimal.valueOf(months)));
+    private LocalDate lastLeaseDate(RoomTenancyService.Tenancy lease) {
+        if (lease == null) return null;
+        if (lease.closedDate() == null) return lease.endDate();
+        if (lease.endDate() == null) return lease.closedDate();
+        return lease.closedDate().isAfter(lease.endDate()) ? lease.endDate() : lease.closedDate();
     }
 
-    private LocalDate defaultDue(YearMonth month, Schedule plan, LocalDate start, boolean rentDue) {
-        if (!rentDue || plan == null) return due(month.plusMonths(1), plan == null ? 5 : plan.dueDay());
-        var offset = ChronoUnit.MONTHS.between(YearMonth.from(start), month);
-        return offset == 0 ? plan.firstDueDate() : due(YearMonth.from(plan.firstDueDate()).plusMonths(offset), plan.dueDay());
+    private LocalDate effectiveAnchor(LocalDate leaseStart, RoomTenancy tenancy, YearMonth month) {
+        if (tenancy != null && tenancy.getRentCycleEffectiveFrom() != null
+                && !month.isBefore(YearMonth.from(tenancy.getRentCycleEffectiveFrom()))) {
+            return tenancy.getRentCycleEffectiveFrom();
+        }
+        return leaseStart;
+    }
+
+    private Rent cycleWindow(RoomTenancyService.Tenancy lease, RoomTenancy tenancy, Schedule plan, YearMonth month) {
+        if (plan == null || lease == null || lease.startDate() == null) return null;
+        LocalDate anchor = effectiveAnchor(lease.startDate(), tenancy, month);
+        long offset = ChronoUnit.MONTHS.between(YearMonth.from(anchor), month);
+        if (offset < 0) return null;
+        int cycle = plan.cycleMonths();
+        long cycleIndex = offset / cycle;
+        LocalDate from = anchor.plusMonths(cycleIndex * cycle);
+        LocalDate last = lastLeaseDate(lease);
+        if (last != null && last.isBefore(from)) return null;
+        LocalDate nominalEnd = anchor.plusMonths((cycleIndex + 1) * cycle).minusDays(1);
+        LocalDate through = (last != null && nominalEnd.isAfter(last)) ? last : nominalEnd;
+        BigDecimal price = currency(lease.monthlyRent());
+        BigDecimal total = proratedCycleAmount(anchor, cycleIndex * cycle, cycle, through, price);
+        return new Rent(from, through, total);
+    }
+
+    private BigDecimal proratedCycleAmount(LocalDate anchor, long startSlotOffset, int cycleMonths,
+                                           LocalDate through, BigDecimal monthlyPrice) {
+        if (monthlyPrice == null || monthlyPrice.signum() <= 0) return BigDecimal.ZERO;
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < cycleMonths; i++) {
+            LocalDate segStart = anchor.plusMonths(startSlotOffset + i);
+            if (segStart.isAfter(through)) break;
+            LocalDate segNominalEnd = anchor.plusMonths(startSlotOffset + i + 1).minusDays(1);
+            if (!through.isBefore(segNominalEnd)) {
+                total = total.add(monthlyPrice);
+            } else {
+                long totalDays = ChronoUnit.DAYS.between(segStart, segNominalEnd) + 1;
+                long actualDays = ChronoUnit.DAYS.between(segStart, through) + 1;
+                if (totalDays > 0 && actualDays > 0) {
+                    total = total.add(monthlyPrice.multiply(BigDecimal.valueOf(actualDays))
+                            .divide(BigDecimal.valueOf(totalDays), 0, RoundingMode.HALF_UP));
+                }
+            }
+        }
+        return total;
+    }
+
+    private Rent rent(RoomUtilityService.BillingPeriod period, RoomTenancy tenancy, Schedule plan, YearMonth month) {
+        if (plan == null) return null;
+        var lease = period.lease();
+        LocalDate anchor = effectiveAnchor(lease.startDate(), tenancy, month);
+        long offset = ChronoUnit.MONTHS.between(YearMonth.from(anchor), month);
+        if (offset < 0 || offset % plan.cycleMonths() != 0) return null;
+        return cycleWindow(lease, tenancy, plan, month);
+    }
+
+    private LocalDate defaultDue(YearMonth month, Schedule plan, LocalDate anchor, boolean rentDue) {
+        int dueDay = plan == null ? 5 : Math.max(1, Math.min(31, plan.dueDay()));
+        if (!rentDue || plan == null) return due(month.plusMonths(1), dueDay);
+        LocalDate first = plan.firstDueDate() != null ? plan.firstDueDate() : due(YearMonth.from(anchor), dueDay);
+        var offset = ChronoUnit.MONTHS.between(YearMonth.from(anchor), month);
+        if (offset == 0) {
+            return first.isBefore(anchor) ? due(month, dueDay) : first;
+        }
+        LocalDate base = first.isBefore(anchor) ? anchor : first;
+        return due(YearMonth.from(base).plusMonths(offset), dueDay);
     }
 
     private LocalDate due(YearMonth month, int day) {
@@ -338,23 +1820,145 @@ public class RoomBillingService {
     }
 
     private Bill view(RoomBill bill, LocalDate today) {
-        var open = outstanding(bill);
-        var status = bill.getIssuedAt() == null ? "DRAFT" : open.signum() == 0 ? "PAID" :
-                bill.getPaidAmount().signum() == 0 ? "UNPAID" : "PARTIAL";
-        return new Bill(bill.getId(), bill.getRevision(), bill.getPropertyId(), bill.getRoomId(), "t-" + bill.getTenancyId(),
-                bill.getRoomNumber(), bill.getTenantName(), YearMonth.from(bill.getBillingMonth()).toString(), bill.getKind(),
+        String propName = properties.findById(bill.getPropertyId()).map(Property::getName).orElse("Nhà trọ");
+        int pendingCount = (int) proofs.countByBillIdAndStatus(bill.getId(), RoomBillPaymentProof.Status.PENDING);
+        var storedItems = billItems.findByBillIdOrderByIdAsc(bill.getId());
+        return view(bill, today, propName, pendingCount, storedItems, notificationService.contractTenantEmail(bill));
+    }
+
+    private Bill view(RoomBill bill, LocalDate today, String propertyName, int pendingProofCount,
+                      List<RoomBillItem> storedItems, String contractTenantEmail) {
+        var open = outstanding(bill).max(BigDecimal.ZERO);
+        var status = bill.isCancelled() ? "CANCELLED"
+                : bill.getIssuedAt() == null ? "DRAFT"
+                : open.signum() == 0 ? "PAID"
+                : bill.getPaidAmount().signum() == 0 ? "UNPAID" : "PARTIAL";
+        UtilitySnapshot snap = parseSnapshot(bill);
+        var chargeList = Arrays.asList(json.readValue(bill.getChargesJson(), RoomBillingRequest.Charge[].class));
+        var itemViews = toBillItemViews(bill, storedItems, chargeList, snap);
+        return new Bill(bill.getId(), bill.getRevision(), bill.getPropertyId(), propertyName, bill.getRoomId(),
+                "t-" + bill.getTenancyId(), bill.getContractId(), bill.getPaymentCode(), bill.getRoomNumber(), bill.getTenantName(),
+                YearMonth.from(bill.getBillingMonth()).toString(), bill.getKind(), bill.effectiveInvoiceType(),
                 bill.getDueDate(), bill.getIssuedAt(), status,
-                bill.getIssuedAt() != null && open.signum() > 0 && bill.getDueDate().isBefore(today),
-                bill.getRentFrom(), bill.getRentThrough(), amount(bill.getRentAmount()), bill.getUtilityReadingId() != null,
-                amount(bill.getElectricityAmount()), amount(bill.getWaterAmount()),
-                Arrays.asList(json.readValue(bill.getChargesJson(), RoomBillingRequest.Charge[].class)),
-                amount(bill.getTotalAmount()), amount(bill.getPaidAmount()), amount(open));
+                !bill.isCancelled() && bill.getIssuedAt() != null && open.signum() > 0 && bill.getDueDate().isBefore(today),
+                bill.getRentFrom(), bill.getRentThrough(), amount(bill.getRentAmount()),
+                bill.effectiveIncludesElectricity() || bill.effectiveIncludesWater(),
+                bill.effectiveIncludesElectricity(), bill.effectiveIncludesWater(),
+                amount(bill.getElectricityAmount()), amount(bill.getWaterAmount()), snap,
+                chargeList, itemViews,
+                amount(bill.getTotalAmount()), amount(bill.getPaidAmount()), amount(open),
+                amount(bill.effectiveOverpaidAmount()), bill.effectiveDispatchStatus(), bill.getLastSentAt(), bill.getViewedAt(),
+                bill.effectiveSendCount(), pendingProofCount,
+                bill.effectiveEmailStatus(), bill.getEmailRecipient(), bill.getEmailSentAt(),
+                bill.effectiveEmailSendCount(), bill.getEmailLastError(), bill.getCancelledAt(), contractTenantEmail);
+    }
+
+    private List<BillItemView> toBillItemViews(RoomBill bill, List<RoomBillItem> storedItems,
+                                               List<RoomBillingRequest.Charge> chargeList,
+                                               UtilitySnapshot snap) {
+        if (storedItems != null && !storedItems.isEmpty()) {
+            return storedItems.stream()
+                    .map(i -> new BillItemView(
+                            i.getId(), i.getItemType().name(), i.getLabel(), i.getBillingMethod(),
+                            i.getCycleMonths(), i.getPeriodFrom(), i.getPeriodThrough(),
+                            i.getQuantity(), i.getUnitPrice(), amount(i.getAmount()),
+                            i.getSourceType(), i.getSourceKey()))
+                    .toList();
+        }
+        // Synthesize read-only views for historical bills created before room_bill_items existed
+        var list = new ArrayList<BillItemView>();
+        if (bill.getRentAmount() != null && bill.getRentAmount().signum() > 0) {
+            list.add(new BillItemView(null, ItemType.RENT.name(), "Tiền phòng", "CYCLE", null,
+                    bill.getRentFrom(), bill.getRentThrough(), BigDecimal.ONE, bill.getRentAmount(),
+                    amount(bill.getRentAmount()), "CONTRACT_RENT", null));
+        }
+        for (var c : chargeList) {
+            list.add(new BillItemView(null, ItemType.CONTRACT_SERVICE.name(), c.label(), "FIXED", 1,
+                    null, null, BigDecimal.ONE, c.amount(), amount(c.amount()), "CONTRACT_SERVICE", null));
+        }
+        if (bill.effectiveIncludesElectricity()) {
+            list.add(new BillItemView(null, ItemType.ELECTRICITY.name(), "Tiền điện", "METER", 1,
+                    null, snap != null ? snap.electricityReadOn() : null,
+                    snap != null ? snap.electricityConsumption() : null,
+                    snap != null ? snap.electricityRate() : null,
+                    amount(bill.getElectricityAmount()), "ELECTRICITY_READING", null));
+        }
+        if (bill.effectiveIncludesWater()) {
+            list.add(new BillItemView(null, ItemType.WATER.name(), "Tiền nước",
+                    snap != null ? snap.waterMode() : null, 1,
+                    null, snap != null ? snap.waterReadOn() : null,
+                    snap != null ? snap.waterConsumption() : null,
+                    snap != null ? snap.waterRate() : null,
+                    amount(bill.getWaterAmount()), "WATER_READING", null));
+        }
+        return list;
+    }
+
+    private BigDecimal effectiveElectricityRate(RoomUtilityService.BillingPeriod period, RentalContractRequest terms,
+                                                org.hlrcs.entity.PropertyUtilityConfig propCfg) {
+        if (terms != null && terms.electricityPrice() != null) return terms.electricityPrice();
+        if (propCfg != null && propCfg.getElectricityUnitPrice() != null) return propCfg.getElectricityUnitPrice();
+        return period.room().getRoomType() != null ? period.room().getRoomType().getElectricityPrice() : null;
+    }
+
+    private BigDecimal effectiveWaterRate(RoomUtilityService.BillingPeriod period, RentalContractRequest terms,
+                                          org.hlrcs.entity.PropertyUtilityConfig propCfg) {
+        if (terms != null && terms.waterPrice() != null) return terms.waterPrice();
+        if (propCfg != null && propCfg.getWaterUnitPrice() != null) return propCfg.getWaterUnitPrice();
+        return period.room().getRoomType() != null ? period.room().getRoomType().getWaterPrice() : null;
+    }
+
+    private boolean isUtilityNotApplicable(BigDecimal rate, boolean finalized, boolean billed) {
+        return !finalized && !billed && rate != null && rate.signum() == 0;
+    }
+
+    private String resolveWaterModeLabel(RoomUtilityReading reading, RentalContractRequest terms,
+                                         org.hlrcs.entity.PropertyUtilityConfig propCfg, boolean notApplicable) {
+        if (notApplicable) return "Không áp dụng";
+        RoomUtilityReading.WaterMode mode = reading != null && reading.getWaterMode() != null
+                ? reading.getWaterMode()
+                : (propCfg != null && propCfg.getWaterCalculationMethod() != null
+                ? propCfg.getWaterCalculationMethod().toLegacyMode() : null);
+        if (mode == null && terms != null && terms.waterUnit() != null) {
+            String u = terms.waterUnit().strip().toLowerCase(Locale.ROOT);
+            if (u.contains("người")) mode = RoomUtilityReading.WaterMode.PER_PERSON;
+            else if (u.contains("tháng") || u.contains("phòng") || u.contains("cố định")) mode = RoomUtilityReading.WaterMode.FIXED;
+            else mode = RoomUtilityReading.WaterMode.METER;
+        }
+        if (mode == null) return "Theo đồng hồ (m³)";
+        return switch (mode) {
+            case METER -> "Theo đồng hồ (m³)";
+            case PER_PERSON -> "Theo đầu người";
+            case FIXED -> "Cố định theo phòng";
+        };
+    }
+
+    private UtilitySnapshot parseSnapshot(RoomBill bill) {
+        if (bill.getUtilitySnapshotJson() != null && !bill.getUtilitySnapshotJson().isBlank()) {
+            try {
+                return json.readValue(bill.getUtilitySnapshotJson(), UtilitySnapshot.class);
+            } catch (Exception ignored) {
+                // fallback below
+            }
+        }
+        Long readingId = bill.getUtilityReadingId() != null ? bill.getUtilityReadingId()
+                : (bill.getElectricityReadingId() != null ? bill.getElectricityReadingId() : bill.getWaterReadingId());
+        if (readingId == null) return null;
+        return utilityReadings.findById(readingId)
+                .map(r -> snapshotFromReading(r, bill.effectiveIncludesElectricity(), bill.effectiveIncludesWater()))
+                .orElse(null);
     }
 
     private Detail detail(RoomBill bill) {
         var history = payments.findByBillIdOrderByPaidOnDescIdDesc(bill.getId()).stream()
-                .map(value -> new Payment(value.getId(), value.getPaidOn(), amount(value.getAmount()), value.getMethod(), value.getNote())).toList();
-        return new Detail(view(bill, RoomTenancyService.today()), history);
+                .map(Payment::from).toList();
+        var logList = notificationService.logsForBill(bill.getId());
+        var proofList = proofs.findByBillIdOrderByCreatedAtDescIdDesc(bill.getId()).stream()
+                .map(TenantBillingService.PaymentProofView::from)
+                .toList();
+        var recipient = notificationService.recipientInfoForBill(bill);
+        var paymentQr = bill.getIssuedAt() != null ? billingConfigService.buildPaymentQrForBill(bill) : null;
+        return new Detail(view(bill, RoomTenancyService.today()), history, logList, proofList, recipient, paymentQr);
     }
 
     private String tenantName(RoomUtilityService.BillingPeriod period) {
@@ -375,11 +1979,11 @@ public class RoomBillingService {
     private YearMonth month(String value) {
         try {
             var parsed = YearMonth.parse(value);
-            if (parsed.getYear() >= 1900 && !parsed.isAfter(YearMonth.from(RoomTenancyService.today()))) return parsed;
+            if (parsed.getYear() >= 1900 && parsed.getYear() <= 9998) return parsed;
         } catch (DateTimeParseException ignored) {
-            // A malformed value uses the same validation message as a future month.
+            // Fall through to unified bad request message.
         }
-        throw new BadRequestException("Chọn tháng ghi hợp lệ, từ năm 1900 đến tháng hiện tại.");
+        throw new BadRequestException("Chọn tháng quản lý hợp lệ (định dạng YYYY-MM).");
     }
 
     private void validDate(LocalDate date) {

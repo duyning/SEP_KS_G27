@@ -1,6 +1,6 @@
 import { useHostMode } from '@/context/host-mode-context';
 import Constants from 'expo-constants';
-import { router, useFocusEffect } from 'expo-router';
+import { type Href, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -157,7 +157,18 @@ export default function ProfileScreen() {
         </View>
       )}
       <View style={p.group}>
-        {['USER', 'ROOM_HOST'].includes(user.role) && <><ProfileMenuRow icon="heart" title="Phòng đã lưu" subtitle="Những nơi ở bạn đang quan tâm" onPress={() => router.push('/favorites')} /><View style={p.divider} /></>}
+        {['USER', 'ROOM_HOST'].includes(user.role) && <>
+          <ProfileMenuRow icon="file-text" title="Phiếu thu & thanh toán" subtitle="Xem tiền phòng, điện nước đã chốt và lịch sử thanh toán" onPress={() => router.push('/bills' as Href)} />
+          <View style={p.divider} />
+          <ProfileMenuRow icon="calendar" title="Lịch xem phòng" subtitle="Theo dõi và quản lý cuộc hẹn với chủ trọ" onPress={() => router.push('/viewings' as Href)} />
+          <View style={p.divider} />
+          <ProfileMenuRow icon="briefcase" title="Dịch vụ Hòa Lạc" subtitle="Chuyển trọ, giặt là, vệ sinh, sửa chữa" onPress={() => router.navigate('/services' as Href)} />
+          <View style={p.divider} />
+          <ProfileMenuRow icon="clipboard" title="Yêu cầu dịch vụ" subtitle="Theo dõi các yêu cầu dịch vụ đã gửi" onPress={() => router.push('/services/requests' as Href)} />
+          <View style={p.divider} />
+          <ProfileMenuRow icon="heart" title="Phòng đã lưu" subtitle="Những nơi ở bạn đang quan tâm" onPress={() => router.push('/favorites')} />
+          <View style={p.divider} />
+        </>}
         <ProfileMenuRow icon="user" title="Thông tin cá nhân" subtitle="Tên, liên hệ và khu vực ưu tiên" onPress={() => router.push('/account/edit')} />
         <View style={p.divider} />
         <ProfileMenuRow icon="lock" title="Bảo mật & mật khẩu" subtitle="Cập nhật mật khẩu đăng nhập" onPress={() => router.push('/account/security')} />

@@ -10,6 +10,8 @@ interface HomeSearchBarProps {
   onSubmitSearch: () => void;
   onOpenFilter: () => void;
   activeFilterCount?: number;
+  placeholder?: string;
+  compact?: boolean;
 }
 
 export function HomeSearchBar({
@@ -18,17 +20,19 @@ export function HomeSearchBar({
   onSubmitSearch,
   onOpenFilter,
   activeFilterCount = 0,
+  placeholder = 'Tên phòng, nhà trọ, địa chỉ...',
+  compact = false,
 }: HomeSearchBarProps) {
   const [focused, setFocused] = useState(false);
   return (
-    <View style={styles.container}>
-      <View style={[styles.inputCard, focused && { borderColor: authColors.primary }]}>
+    <View style={[styles.container, compact && styles.containerCompact]}>
+      <View style={[styles.inputCard, compact && styles.inputCardCompact, focused && { borderColor: authColors.primary }]}>
         <Feather name="search" size={18} color={authColors.textMuted} style={styles.searchIcon} />
         <TextInput
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} value={query}
           onChangeText={onChangeQuery}
           onSubmitEditing={onSubmitSearch}
-          placeholder="Tìm phòng, khu vực, địa chỉ..."
+          placeholder={placeholder}
           placeholderTextColor={authColors.placeholder}
           returnKeyType="search"
           style={styles.textInput}
@@ -50,10 +54,10 @@ export function HomeSearchBar({
 
       <AnimatedPressable
         onPress={onOpenFilter}
-        style={styles.filterButton}
+        style={[styles.filterButton, compact && styles.filterButtonCompact, activeFilterCount > 0 && styles.filterButtonActive]}
         accessibilityLabel="Mở bộ lọc tìm kiếm"
       >
-        <Feather name="sliders" size={17} color={authColors.forestInk} />
+        <Feather name="sliders" size={17} color={activeFilterCount > 0 ? authColors.primary : authColors.forestInk} />
         {activeFilterCount > 0 && (
           <View style={styles.filterBadge}>
             <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>{activeFilterCount}</Text>
@@ -73,6 +77,12 @@ const styles = StyleSheet.create({
     paddingBottom: authSpacing.xs,
     gap: 10,
   },
+  containerCompact: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 6,
+    gap: 8,
+  },
   inputCard: {
     flex: 1,
     height: 52,
@@ -83,6 +93,11 @@ const styles = StyleSheet.create({
     borderColor: authColors.border,
     borderRadius: 16,
     paddingHorizontal: 14,
+  },
+  inputCardCompact: {
+    height: 46,
+    borderRadius: 14,
+    paddingHorizontal: 12,
   },
   searchIcon: {
     marginRight: 8,
@@ -110,6 +125,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  filterButtonCompact: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+  },
+  filterButtonActive: {
+    borderColor: authColors.primary,
+    backgroundColor: authColors.softMint,
   },
   filterBadge: {
     position: 'absolute',

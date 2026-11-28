@@ -101,6 +101,13 @@ export default function PublicNavbar() {
                   </NavLink>
                 </li>
               ))}
+              {user && (
+                <li>
+                  <NavLink className="nav-item" to="/my-bills" onClick={closeMenu}>
+                    Hóa đơn &amp; thanh toán
+                  </NavLink>
+                </li>
+              )}
               {portalPath !== '/' && (
                 <li className="site-menu-extra"><Link className="nav-item" to={portalPath} onClick={closeMenu}>{portalLabel}</Link></li>
               )}

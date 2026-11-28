@@ -1,0 +1,1693 @@
+/* ==========================================================================
+   NestHub Tenant Portal — Hóa đơn & thanh toán (/my-bills)
+   Self-contained design tokens & layout scoped under .prototype-tenant-bills
+   so .prototype-home * resets never break spacing, buttons, or <dialog> centering.
+   ========================================================================== */
+
+.prototype-home.prototype-tenant-bills {
+  --tb-primary: #0d9488;
+  --tb-primary-hover: #0f766e;
+  --tb-primary-dark: #115e59;
+  --tb-primary-soft: #f0fdfa;
+  --tb-primary-border: #99f6e4;
+  --tb-bg: #f8fafc;
+  --tb-surface: #ffffff;
+  --tb-surface-muted: #f8fafc;
+  --tb-border: #e2e8f0;
+  --tb-border-strong: #cbd5e1;
+  --tb-text: #0f172a;
+  --tb-text-body: #334155;
+  --tb-text-muted: #64748b;
+  --tb-success: #059669;
+  --tb-success-bg: #ecfdf5;
+  --tb-success-border: #a7f3d0;
+  --tb-warning: #b45309;
+  --tb-warning-bg: #fffbeb;
+  --tb-warning-border: #fde68a;
+  --tb-danger: #dc2626;
+  --tb-danger-bg: #fef2f2;
+  --tb-danger-border: #fecaca;
+  --tb-info: #1d4ed8;
+  --tb-info-bg: #eff6ff;
+  --tb-info-border: #bfdbfe;
+  --tb-radius-sm: 10px;
+  --tb-radius-md: 14px;
+  --tb-radius-lg: 16px;
+  --tb-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --tb-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+  --tb-shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.24);
+  background: var(--tb-bg);
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: calc(100dvh - 220px);
+  color: var(--tb-text);
+  overflow-wrap: anywhere;
+}
+
+/* Breadcrumb */
+.prototype-tenant-bills .tb-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-breadcrumb a {
+  color: var(--tb-primary-hover);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.prototype-tenant-bills .tb-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.prototype-tenant-bills .tb-breadcrumb-current {
+  color: var(--tb-text-body);
+  font-weight: 600;
+}
+
+/* Header */
+.prototype-tenant-bills .tb-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-page-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-page-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--tb-primary-soft);
+  border: 1px solid var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills .tb-page-header h1 {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--tb-text);
+  margin: 0;
+}
+
+.prototype-tenant-bills .tb-page-subtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Self-contained buttons */
+.prototype-tenant-bills .tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px solid var(--tb-border-strong);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.prototype-tenant-bills .tb-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.prototype-tenant-bills .tb-btn:focus-visible {
+  outline: 2px solid var(--tb-primary);
+  outline-offset: 2px;
+}
+
+.prototype-tenant-bills .tb-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.prototype-tenant-bills .tb-btn-primary {
+  background: var(--tb-primary);
+  border-color: var(--tb-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.22);
+}
+
+.prototype-tenant-bills .tb-btn-primary:hover:not(:disabled) {
+  background: var(--tb-primary-hover);
+  border-color: var(--tb-primary-hover);
+  color: #ffffff;
+}
+
+.prototype-tenant-bills .tb-btn-soft {
+  background: var(--tb-primary-soft);
+  border-color: var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-btn-soft:hover:not(:disabled) {
+  background: #ccfbf1;
+  border-color: #5eead4;
+}
+
+.prototype-tenant-bills .tb-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-btn-ghost:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: transparent;
+}
+
+.prototype-tenant-bills .tb-btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* Outstanding Balance Summary Card */
+.prototype-tenant-bills .tb-summary-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%);
+  border: 1px solid var(--tb-primary-border);
+  border-radius: var(--tb-radius-lg);
+  padding: 24px;
+  box-shadow: var(--tb-shadow-sm);
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.prototype-tenant-bills .tb-summary-card.is-clear {
+  background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+  border-color: var(--tb-success-border);
+}
+
+.prototype-tenant-bills .tb-summary-card.has-overdue {
+  background: linear-gradient(135deg, #ffffff 0%, #fef2f2 100%);
+  border-color: var(--tb-danger-border);
+}
+
+.prototype-tenant-bills .tb-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-summary-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-summary-card.has-overdue .tb-summary-eyebrow {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-summary-card.is-clear .tb-summary-eyebrow {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-summary-total {
+  font-size: clamp(28px, 3.2vw, 36px);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--tb-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-summary-card.is-clear .tb-summary-total {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-summary-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding-top: 4px;
+}
+
+.prototype-tenant-bills .tb-breakdown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--tb-border);
+  font-size: 13px;
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-breakdown-chip strong {
+  color: var(--tb-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-breakdown-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills .tb-breakdown-dot.is-rent {
+  background: var(--tb-primary);
+}
+
+.prototype-tenant-bills .tb-breakdown-dot.is-util {
+  background: var(--tb-info);
+}
+
+.prototype-tenant-bills .tb-summary-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-kpi-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--tb-radius-md);
+  border: 1px solid var(--tb-border);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.prototype-tenant-bills .tb-kpi-btn:hover {
+  border-color: var(--tb-primary);
+  box-shadow: var(--tb-shadow-sm);
+}
+
+.prototype-tenant-bills .tb-kpi-btn:focus-visible {
+  outline: 2px solid var(--tb-primary);
+  outline-offset: 2px;
+}
+
+.prototype-tenant-bills .tb-kpi-btn.is-active {
+  border-color: var(--tb-primary);
+  background: var(--tb-primary-soft);
+}
+
+.prototype-tenant-bills .tb-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-kpi-btn.is-danger .tb-kpi-value {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-kpi-btn.is-ok .tb-kpi-value {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-kpi-sub {
+  font-size: 11.5px;
+  color: var(--tb-text-muted);
+}
+
+/* Tabs & Filters Toolbar */
+.prototype-tenant-bills .tb-controls-card {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-lg);
+  padding: 16px 20px;
+  box-shadow: var(--tb-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prototype-tenant-bills .tb-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--tb-border);
+  padding-bottom: 12px;
+}
+
+.prototype-tenant-bills .tb-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--tb-text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.prototype-tenant-bills .tb-tab:hover {
+  background: #f1f5f9;
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-tab.is-active {
+  background: var(--tb-primary-soft);
+  border-color: var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--tb-text-body);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.prototype-tenant-bills .tb-tab.is-active .tb-tab-count {
+  background: var(--tb-primary);
+  color: #ffffff;
+}
+
+.prototype-tenant-bills .tb-tab-count.is-alert {
+  background: var(--tb-danger-bg);
+  color: var(--tb-danger);
+}
+
+/* Type filter segmented pills */
+.prototype-tenant-bills .tb-type-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--tb-border);
+  background: var(--tb-surface);
+  color: var(--tb-text-body);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.prototype-tenant-bills .tb-type-pill:hover {
+  border-color: var(--tb-primary);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-type-pill.is-active {
+  background: var(--tb-primary);
+  border-color: var(--tb-primary);
+  color: #ffffff;
+}
+
+/* Compact secondary filters */
+.prototype-tenant-bills .tb-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.prototype-tenant-bills .tb-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-filter-field span {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-filter-field select,
+.prototype-tenant-bills .tb-filter-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px solid var(--tb-border-strong);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.prototype-tenant-bills .tb-filter-field select:focus,
+.prototype-tenant-bills .tb-filter-field input:focus {
+  outline: 2px solid var(--tb-primary);
+  outline-offset: 1px;
+  border-color: var(--tb-primary);
+}
+
+/* Badges */
+.prototype-tenant-bills .tb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.prototype-tenant-bills .tb-badge.is-unpaid {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.prototype-tenant-bills .tb-badge.is-partial {
+  background: var(--tb-warning-bg);
+  border-color: var(--tb-warning-border);
+  color: var(--tb-warning);
+}
+
+.prototype-tenant-bills .tb-badge.is-paid {
+  background: var(--tb-success-bg);
+  border-color: var(--tb-success-border);
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-badge.is-overdue {
+  background: var(--tb-danger-bg);
+  border-color: var(--tb-danger-border);
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-badge.is-cancelled {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+.prototype-tenant-bills .tb-badge.is-prepaid {
+  background: var(--tb-primary-soft);
+  border-color: var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-badge.is-pending {
+  background: var(--tb-warning-bg);
+  border-color: var(--tb-warning-border);
+  color: var(--tb-warning);
+}
+
+.prototype-tenant-bills .tb-badge.is-rejected {
+  background: var(--tb-danger-bg);
+  border-color: var(--tb-danger-border);
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-type-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.prototype-tenant-bills .tb-type-tag.is-rent {
+  background: var(--tb-primary-soft);
+  color: var(--tb-primary-hover);
+  border: 1px solid var(--tb-primary-border);
+}
+
+.prototype-tenant-bills .tb-type-tag.is-util {
+  background: var(--tb-info-bg);
+  color: var(--tb-info);
+  border: 1px solid var(--tb-info-border);
+}
+
+.prototype-tenant-bills .tb-type-tag.is-legacy {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.prototype-tenant-bills .tb-code-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tb-text);
+  background: #f1f5f9;
+  border: 1px solid var(--tb-border);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+/* Horizontal Invoice List */
+.prototype-tenant-bills .tb-invoice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-invoice-row {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--tb-shadow-sm);
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr) auto;
+  gap: 18px;
+  align-items: center;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.prototype-tenant-bills .tb-invoice-row:hover {
+  border-color: var(--tb-primary-border);
+  box-shadow: var(--tb-shadow-md);
+}
+
+.prototype-tenant-bills .tb-invoice-row.is-overdue {
+  border-left: 4px solid var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-invoice-row.is-paid {
+  border-left: 4px solid var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-invoice-row.is-cancelled {
+  opacity: 0.78;
+}
+
+.prototype-tenant-bills .tb-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-row-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-row-title {
+  font-size: 15.5px;
+  font-weight: 750;
+  color: var(--tb-text);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.prototype-tenant-bills .tb-row-submeta {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-row-submeta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.prototype-tenant-bills .tb-row-submeta-item strong {
+  color: var(--tb-text-body);
+  font-weight: 650;
+}
+
+.prototype-tenant-bills .tb-row-submeta-item.is-overdue strong {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-prepaid-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--tb-primary-soft);
+  border: 1px solid var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+  font-size: 12px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.prototype-tenant-bills .tb-pending-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--tb-warning-bg);
+  border: 1px solid var(--tb-warning-border);
+  color: var(--tb-warning);
+  font-size: 12px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.prototype-tenant-bills .tb-row-amounts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-amount-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prototype-tenant-bills .tb-amount-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prototype-tenant-bills .tb-amount-cell span {
+  font-size: 11.5px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-amount-cell strong {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--tb-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-amount-cell strong.is-paid {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-amount-cell strong.is-debt {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.prototype-tenant-bills .tb-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tb-primary);
+}
+
+.prototype-tenant-bills .tb-row-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Pagination */
+.prototype-tenant-bills .tb-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  font-size: 13px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Payment History Tab */
+.prototype-tenant-bills .tb-history-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.prototype-tenant-bills .tb-panel-card {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-lg);
+  padding: 20px;
+  box-shadow: var(--tb-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prototype-tenant-bills .tb-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-panel-head h2 {
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--tb-text);
+  margin: 0;
+}
+
+.prototype-tenant-bills .tb-panel-head p {
+  font-size: 12.5px;
+  color: var(--tb-text-muted);
+  margin-top: 3px;
+}
+
+.prototype-tenant-bills .tb-timeline {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prototype-tenant-bills .tb-timeline-item {
+  padding: 14px 16px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px solid var(--tb-border);
+  background: var(--tb-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prototype-tenant-bills .tb-timeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-timeline-amount {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-timeline-amount.is-confirmed {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-timeline-note {
+  font-size: 12.5px;
+  color: var(--tb-text-body);
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.prototype-tenant-bills .tb-timeline-note.is-rejected {
+  background: var(--tb-danger-bg);
+  border-color: var(--tb-danger-border);
+  color: #991b1b;
+}
+
+.prototype-tenant-bills .tb-timeline-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+/* States */
+.prototype-tenant-bills .tb-state-card {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-lg);
+  padding: 44px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--tb-shadow-sm);
+}
+
+.prototype-tenant-bills .tb-state-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--tb-primary-soft);
+  color: var(--tb-primary-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prototype-tenant-bills .tb-state-icon.is-error {
+  background: var(--tb-danger-bg);
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-state-card h3 {
+  font-size: 16.5px;
+  font-weight: 750;
+  color: var(--tb-text);
+  margin: 0;
+}
+
+.prototype-tenant-bills .tb-state-card p {
+  font-size: 13.5px;
+  color: var(--tb-text-muted);
+  max-width: 460px;
+  line-height: 1.55;
+}
+
+.prototype-tenant-bills .tb-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-skeleton-row {
+  height: 104px;
+  border-radius: var(--tb-radius-md);
+  border: 1px solid var(--tb-border);
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: tbShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes tbShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ==========================================================================
+   MODALS — Centered native <dialog>, explicitly overriding .prototype-home *
+   ========================================================================== */
+.prototype-tenant-bills dialog.portal-modal.tb-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-lg);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  box-shadow: var(--tb-shadow-modal);
+  overflow: hidden;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-modal::backdrop {
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-detail-modal {
+  width: min(1060px, calc(100vw - 32px));
+  max-width: 1060px;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-submit-modal {
+  width: min(560px, calc(100vw - 32px));
+  max-width: 560px;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-modal > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--tb-border);
+  background: var(--tb-surface);
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-modal > header h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--tb-text);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-modal > header .p-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--tb-border);
+  background: var(--tb-surface);
+  color: var(--tb-text-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills dialog.portal-modal.tb-modal > header .p-icon:hover {
+  background: #f1f5f9;
+  color: var(--tb-text);
+}
+
+/* Modal Header Subbar inside body */
+.prototype-tenant-bills .tb-modal-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--tb-surface-muted);
+  border-bottom: 1px solid var(--tb-border);
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills .tb-modal-scroll {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 22px 24px;
+}
+
+/* Two-column 55 / 45 layout */
+.prototype-tenant-bills .tb-detail-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.prototype-tenant-bills .tb-detail-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-section-card {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: var(--tb-radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prototype-tenant-bills .tb-section-card.is-payment-panel {
+  background: var(--tb-surface-muted);
+  border-color: var(--tb-primary-border);
+}
+
+.prototype-tenant-bills .tb-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--tb-text);
+  margin: 0;
+}
+
+.prototype-tenant-bills .tb-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.prototype-tenant-bills .tb-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prototype-tenant-bills .tb-info-item span {
+  font-size: 11.5px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-info-item strong {
+  font-size: 13.5px;
+  color: var(--tb-text);
+  font-weight: 650;
+}
+
+.prototype-tenant-bills .tb-info-item strong.is-overdue {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.prototype-tenant-bills .tb-breakdown-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.prototype-tenant-bills .tb-breakdown-row:last-child {
+  border-bottom: 0;
+}
+
+.prototype-tenant-bills .tb-breakdown-row dt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-breakdown-row dt small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--tb-text-muted);
+  line-height: 1.45;
+}
+
+.prototype-tenant-bills .tb-breakdown-row dd {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--tb-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.prototype-tenant-bills .tb-totals-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tb-border);
+}
+
+.prototype-tenant-bills .tb-totals-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-totals-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-totals-row.is-paid strong {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-totals-row.is-outstanding {
+  padding-top: 8px;
+  border-top: 1px dashed var(--tb-border-strong);
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-totals-row.is-outstanding strong {
+  font-size: 18px;
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-totals-row.is-outstanding.has-debt strong {
+  color: var(--tb-danger);
+}
+
+/* Right Column Payment Box & QR */
+.prototype-tenant-bills .tb-pay-hero {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prototype-tenant-bills .tb-pay-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.prototype-tenant-bills .tb-pay-hero-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-pay-hero-amount {
+  font-size: 26px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: var(--tb-primary-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-pay-hero-amount.is-done {
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-pay-hero-amount.is-overdue {
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-pay-hero-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--tb-text-muted);
+  padding-top: 6px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.prototype-tenant-bills .tb-qr-card {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prototype-tenant-bills .tb-qr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prototype-tenant-bills .tb-qr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--tb-text);
+}
+
+.prototype-tenant-bills .tb-qr-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.prototype-tenant-bills .tb-qr-frame {
+  padding: 10px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--tb-border);
+  box-shadow: var(--tb-shadow-sm);
+}
+
+.prototype-tenant-bills .tb-qr-img {
+  display: block;
+  width: 216px;
+  height: 216px;
+  object-fit: contain;
+}
+
+.prototype-tenant-bills .tb-qr-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prototype-tenant-bills .tb-qr-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--tb-surface-muted);
+  border: 1px solid var(--tb-border);
+}
+
+.prototype-tenant-bills .tb-qr-field-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-qr-field-copy span {
+  font-size: 11px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-qr-field-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tb-text);
+  word-break: break-word;
+}
+
+.prototype-tenant-bills .tb-qr-field-copy strong.is-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.prototype-tenant-bills .tb-qr-field-copy strong.is-amount {
+  color: var(--tb-primary-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.prototype-tenant-bills .tb-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--tb-border-strong);
+  background: var(--tb-surface);
+  color: var(--tb-text-body);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills .tb-copy-btn:hover {
+  border-color: var(--tb-primary);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-copy-btn.is-copied {
+  border-color: var(--tb-success-border);
+  background: var(--tb-success-bg);
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-notice-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  border: 1px solid var(--tb-border);
+  background: var(--tb-surface-muted);
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-notice-box.is-warn {
+  background: var(--tb-warning-bg);
+  border-color: var(--tb-warning-border);
+  color: var(--tb-warning);
+}
+
+.prototype-tenant-bills .tb-notice-box.is-ok {
+  background: var(--tb-success-bg);
+  border-color: var(--tb-success-border);
+  color: var(--tb-success);
+}
+
+.prototype-tenant-bills .tb-notice-box.is-info {
+  background: var(--tb-primary-soft);
+  border-color: var(--tb-primary-border);
+  color: var(--tb-primary-hover);
+}
+
+.prototype-tenant-bills .tb-notice-box.is-danger {
+  background: var(--tb-danger-bg);
+  border-color: var(--tb-danger-border);
+  color: var(--tb-danger);
+}
+
+.prototype-tenant-bills .tb-notice-box svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.prototype-tenant-bills .tb-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prototype-tenant-bills .tb-cta-stack .tb-btn-primary {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* Sticky Modal Footer */
+.prototype-tenant-bills .tb-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+  border-top: 1px solid var(--tb-border);
+  background: var(--tb-surface);
+  flex-shrink: 0;
+}
+
+.prototype-tenant-bills .tb-modal-footer-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Submit Payment Modal Form */
+.prototype-tenant-bills .tb-submit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.prototype-tenant-bills .tb-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.prototype-tenant-bills .tb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.prototype-tenant-bills .tb-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.prototype-tenant-bills .tb-field label,
+.prototype-tenant-bills .tb-field > span {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-field input,
+.prototype-tenant-bills .tb-field textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px solid var(--tb-border-strong);
+  background: var(--tb-surface);
+  color: var(--tb-text);
+  font-family: inherit;
+  font-size: 13.5px;
+}
+
+.prototype-tenant-bills .tb-field input:focus,
+.prototype-tenant-bills .tb-field textarea:focus {
+  outline: 2px solid var(--tb-primary);
+  outline-offset: 1px;
+  border-color: var(--tb-primary);
+}
+
+.prototype-tenant-bills .tb-field-hint {
+  font-size: 11.5px;
+  color: var(--tb-text-muted);
+}
+
+.prototype-tenant-bills .tb-upload-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--tb-radius-sm);
+  border: 1px dashed var(--tb-border-strong);
+  background: var(--tb-surface-muted);
+}
+
+.prototype-tenant-bills .tb-proof-preview {
+  max-width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--tb-border);
+  background: #ffffff;
+}
+
+.prototype-tenant-bills .tb-host-contact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--tb-text-body);
+}
+
+.prototype-tenant-bills .tb-host-contact-row a {
+  color: var(--tb-primary-hover);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.prototype-tenant-bills .tb-host-contact-row a:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .prototype-tenant-bills .tb-summary-card {
+    grid-template-columns: 1fr;
+  }
+
+  .prototype-tenant-bills .tb-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prototype-tenant-bills .tb-invoice-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .prototype-tenant-bills .tb-row-action {
+    align-items: stretch;
+  }
+
+  .prototype-tenant-bills .tb-row-action .tb-btn {
+    width: 100%;
+  }
+
+  .prototype-tenant-bills .tb-history-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prototype-tenant-bills .tb-detail-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .prototype-tenant-bills .tb-page {
+    padding: 18px 16px 48px;
+    gap: 16px;
+  }
+
+  .prototype-tenant-bills .tb-page-header h1 {
+    font-size: 20px;
+  }
+
+  .prototype-tenant-bills .tb-summary-card {
+    padding: 18px 16px;
+  }
+
+  .prototype-tenant-bills .tb-summary-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .prototype-tenant-bills .tb-kpi-btn {
+    padding: 10px;
+  }
+
+  .prototype-tenant-bills .tb-kpi-value {
+    font-size: 18px;
+  }
+
+  .prototype-tenant-bills .tb-controls-card {
+    padding: 14px;
+  }
+
+  .prototype-tenant-bills .tb-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prototype-tenant-bills .tb-amount-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .prototype-tenant-bills .tb-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prototype-tenant-bills dialog.portal-modal.tb-detail-modal,
+  .prototype-tenant-bills dialog.portal-modal.tb-submit-modal {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .prototype-tenant-bills dialog.portal-modal.tb-modal > header,
+  .prototype-tenant-bills .tb-modal-subbar,
+  .prototype-tenant-bills .tb-modal-scroll,
+  .prototype-tenant-bills .tb-modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .prototype-tenant-bills .tb-qr-img {
+    width: 196px;
+    height: 196px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prototype-tenant-bills .tb-skeleton-row {
+    animation: none;
+  }
+
+  .prototype-tenant-bills .tb-btn,
+  .prototype-tenant-bills .tb-kpi-btn,
+  .prototype-tenant-bills .tb-invoice-row,
+  .prototype-tenant-bills .tb-tab,
+  .prototype-tenant-bills .tb-type-pill {
+    transition: none;
+  }
+}

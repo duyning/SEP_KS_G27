@@ -705,9 +705,20 @@ const SAFE_REDIRECT_ROUTES = new Set([
   '/home',
   '/explore',
   '/favorites',
+  '/viewings',
+  '/services',
+  '/services/requests',
+  '/services/register',
+  '/services/reports',
   '/account',
   '/messages',
 ]);
+
+const SAFE_DYNAMIC_REDIRECT_PATTERNS = [
+  /^\/viewings\/book\?propertyId=[1-9]\d*&roomTypeId=[1-9]\d*$/,
+  /^\/rooms\/[1-9]\d*\?propertyId=[1-9]\d*$/,
+  /^\/services\/[1-9]\d*$/,
+];
 
 export function resolveSafeRedirect(raw?: string | string[] | null): string {
   const candidate = Array.isArray(raw) ? raw[0] : raw;
@@ -716,7 +727,9 @@ export function resolveSafeRedirect(raw?: string | string[] | null): string {
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('://')) {
     return '/home';
   }
-  return SAFE_REDIRECT_ROUTES.has(trimmed) ? trimmed : '/home';
+  if (SAFE_REDIRECT_ROUTES.has(trimmed)) return trimmed;
+  if (SAFE_DYNAMIC_REDIRECT_PATTERNS.some(pattern => pattern.test(trimmed))) return trimmed;
+  return '/home';
 }
 
 export function formatOnboardingDate(iso?: string | null): string {

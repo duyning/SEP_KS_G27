@@ -9,16 +9,24 @@ export function googleSignInAvailability(): { available: boolean; mode?: 'browse
       ? { available: true, mode: 'browser' }
       : { available: false, reason: 'Đăng nhập Google trên Expo Go cần địa chỉ HTTPS đã đăng ký của NestHub.' };
   }
-  if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim()) {
-    return { available: false, reason: 'Đăng nhập Google chưa được cấu hình.' };
+  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+  if (!webClientId || !isGoogleClientId(webClientId)) {
+    return { available: false, reason: 'Bản ứng dụng cần Web Client ID hợp lệ để đăng nhập Google.' };
   }
-  if (Platform.OS === 'ios' && !process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim()) {
-    return { available: false, reason: 'Cần cấu hình Google Client ID cho iOS và tạo lại development build.' };
+  if (Platform.OS === 'ios') {
+    const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+    if (!iosClientId || !isGoogleClientId(iosClientId) || !Constants.expoConfig?.ios?.bundleIdentifier) {
+      return { available: false, reason: 'Cần iOS OAuth Client ID và Bundle ID tương ứng để bật đăng nhập Google.' };
+    }
   }
   if (Platform.OS === 'android' && !Constants.expoConfig?.android?.package) {
     return { available: false, reason: 'Cần khai báo Android package và đăng ký SHA-1 trong Google Cloud trước khi tạo development build.' };
   }
   return { available: true, mode: 'native' };
+}
+
+function isGoogleClientId(value: string): boolean {
+  return /^[\w-]+\.apps\.googleusercontent\.com$/.test(value);
 }
 
 export async function startGoogleBrowser(signal: AbortSignal): Promise<GoogleBrowserAttempt> {

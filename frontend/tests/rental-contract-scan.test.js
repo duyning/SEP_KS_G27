@@ -12,11 +12,71 @@ import {
   removeFileFromQueue,
   replaceSinglePage,
   resolveUncertainSpan,
+  scanExternalContractPages,
   setPageConfirmed,
   updatePageText,
 } from '../src/services/rental-contract-scan.js';
+import {rentalContractsApi} from '../src/services/rental-contracts.js';
 
 const mockFile=(name,type,size)=>({name,type,size});
+
+test('contract photos scan two at a time and keep readable results in page order',async t=>{
+  const files=[1,2,3,4].map(page=>mockFile(`trang-${page}.jpg`,'image/jpeg',1000));
+  const controller=new AbortController();
+  const pending=new Map();
+  const progress=[];
+  const inspect=t.mock.method(rentalContractsApi,'inspectScan',()=>assert.fail('Photos already have known page counts'));
+  const scan=t.mock.method(rentalContractsApi,'scanPage',(roomId,page,file,signal)=>{
+    assert.equal(roomId,104);
+    assert.equal(file,files[page.fileIndex]);
+    assert.equal(signal,controller.signal);
+    return new Promise((resolve,reject)=>pending.set(page.pageNumber,{
+      read:()=>resolve({...page,pageStatus:'readable',text:`Nội dung trang ${page.pageNumber}`}),
+      reject,
+    }));
+  });
+  const result=scanExternalContractPages(104,files,{signal:controller.signal,provider:'HH Tech',
+    onProgress:(current,total)=>progress.push([current,total])});
+  assert.deepEqual([...pending.keys()],[1,2]);
+  pending.get(2).reject(new Error('Trang 2 hết thời gian chờ'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([...pending.keys()],[1,2,3]);
+  pending.get(3).read();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([...pending.keys()],[1,2,3,4]);
+  pending.get(4).read();
+  pending.get(1).read();
+
+  const pages=await result;
+  assert.deepEqual(pages.map(page=>page.pageId),['F1-P1','F2-P1','F3-P1','F4-P1']);
+  assert.equal(pages[1].error,'Trang 2 hết thời gian chờ');
+  assert.equal(pages[1].extractionMethod,'HHTECH_OCR');
+  assert.equal(buildFullTranscript(pages),'Nội dung trang 1\n\nNội dung trang 3\n\nNội dung trang 4');
+  assert.deepEqual(progress,[[0,4],[1,4],[2,4],[3,4],[4,4]]);
+  assert.equal(scan.mock.callCount(),4);
+  assert.equal(inspect.mock.callCount(),0);
+});
+
+test('PDF page scan uses detected page numbers and stops taking pages when canceled',async t=>{
+  const files=[mockFile('hop-dong.pdf','application/pdf',1000)];
+  const pages=[1,2,3].map(pageNumber=>({
+    pageId:`F1-P${pageNumber}`,fileIndex:0,sourcePageIndex:pageNumber,pageNumber,totalPages:3,
+  }));
+  const controller=new AbortController();
+  t.mock.method(rentalContractsApi,'inspectScan',async()=>({pages,totalPages:3}));
+  const pending=[];
+  const scan=t.mock.method(rentalContractsApi,'scanPage',(roomId,page,file)=>new Promise(resolve=>{
+    assert.equal(file,files[0]);
+    pending.push(()=>resolve({...page,text:'Văn bản kiểm thử'}));
+  }));
+  const result=scanExternalContractPages(104,files,{signal:controller.signal,provider:'HH Tech',onProgress:()=>{}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(scan.mock.calls.map(call=>call.arguments[1].sourcePageIndex),[1,2]);
+  controller.abort();
+  for(const finish of pending)finish();
+  await assert.rejects(result,{name:'AbortError'});
+  assert.equal(scan.mock.callCount(),2);
+});
 
 test('file queue enforces 5 files, 5 MB/file, 10 MB total without ever silently dropping files',()=>{
   const a=mockFile('p1.pdf','application/pdf',2*1024*1024);

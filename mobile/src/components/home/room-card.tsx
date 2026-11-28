@@ -9,6 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { authColors, authRadius, authSpacing } from '@/components/auth/tokens';
+import { FAVORITE_HEART_RED } from '@/components/favorites/favorite-header-button';
 import { MotionTokens, triggerHaptic, useReducedMotionPreference } from '@/constants/motion';
 import { AccommodationSummary, AMENITY_LABELS, formatPriceVND, resolveImageUrl } from '@/services/accommodations';
 import { AnimatedPressable } from './animated-pressable';
@@ -88,7 +89,7 @@ export function RoomCard({
           {favoriteEnabled && favoritePlacement === 'image' && <AnimatedPressable accessibilityLabel={isFavorite ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
             disabled={favoritePending || !favoriteEnabled} accessibilityState={{ selected: isFavorite, disabled: favoritePending || !favoriteEnabled, busy: favoritePending }} haptic="none" style={styles.compactHeart}
             onPress={event => { event.stopPropagation(); handleFavoritePress(); }}>
-            {favoritePending ? <ActivityIndicator color={authColors.primary} size="small" /> : <Animated.View style={heartAnimatedStyle}><Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={20} color={isFavorite ? authColors.primary : authColors.forestInk} /></Animated.View>}
+            {favoritePending ? <ActivityIndicator color={FAVORITE_HEART_RED} size="small" /> : <Animated.View style={heartAnimatedStyle}><Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={20} color={isFavorite ? FAVORITE_HEART_RED : authColors.forestInk} /></Animated.View>}
           </AnimatedPressable>}
         </View>
         <View style={styles.compactContent}>
@@ -144,7 +145,7 @@ export function RoomCard({
               <Ionicons
                 name={isFavorite ? "heart" : "heart-outline"}
                 size={17}
-                color={isFavorite ? authColors.primary : authColors.forestInk}
+                color={isFavorite ? FAVORITE_HEART_RED : authColors.forestInk}
               />
             </Animated.View>
           </AnimatedPressable>

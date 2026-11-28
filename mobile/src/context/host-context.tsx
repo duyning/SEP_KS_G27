@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type PropsWithChildren } from 'react';
 import { useAuth } from './auth-context';
 import { tokenStore } from '@/services/auth';
-import { HostError, hostPaths, hostRequest, validateHostResource, type HostData, type HostResource, type HostRoom } from '@/services/host';
+import { HostError, hostPaths, hostRequest, validateHostResource, type HostData, type HostResource, type HostRoom, type HostViewing } from '@/services/host';
 import { useSyncExternalStore } from 'react';
 
 type Snapshot = { data: Partial<HostData>; errors: Partial<Record<HostResource,string>>; loading: boolean; busy: boolean; mutationError: string | null; imageToken: string | null };
@@ -22,6 +22,39 @@ export class HostStore {
       await Promise.all((Object.keys(hostPaths) as HostResource[]).map(async key=>{try{const value=validateHostResource(key,await hostRequest<HostData[typeof key]>(hostPaths[key],token,controller.signal));if(this.active&&version===this.generation){if(key==='inbox')this.notificationPage=0;this.set({data:{...this.snapshot.data,[key]:value},errors:{...this.snapshot.errors,[key]:undefined}}); }}catch(error){if(this.active&&version===this.generation&&!controller.signal.aborted){this.handleUnauthorized(error);this.set({errors:{...this.snapshot.errors,[key]:error instanceof Error?error.message:'Không thể tải dữ liệu.'}});}}}));
     }catch(error){if(this.active&&version===this.generation){this.handleUnauthorized(error);this.set({errors:{dashboard:error instanceof Error?error.message:'Không thể tải dữ liệu.'}});}}
     finally{this.controllers.delete(controller);if(this.active&&version===this.generation){this.initialized=true;this.set({loading:false});}}
+  };
+  private viewingsController: AbortController | null = null;
+  patchViewings=(updated:readonly HostViewing[])=>{
+    if(!this.active||!updated.length||!this.snapshot.data.viewings)return;
+    const byId=new Map(updated.map(item=>[item.bookingId,item]));
+    const nextList=this.snapshot.data.viewings.viewings.map(item=>byId.get(item.bookingId)||item);
+    const nextDashboard=this.snapshot.data.dashboard?{...this.snapshot.data.dashboard,pendingViewingCount:nextList.filter(item=>item.status==='PENDING').length}:undefined;
+    this.set({data:{...this.snapshot.data,viewings:{...this.snapshot.data.viewings,viewings:nextList},...(nextDashboard?{dashboard:nextDashboard}:{})}});
+  };
+  refreshViewingsOnly=async(silent=false)=>{
+    if(!this.enabled||!this.active)return;
+    if(this.viewingsController){this.viewingsController.abort();this.controllers.delete(this.viewingsController);}
+    const version=this.generation, controller=new AbortController();
+    this.viewingsController=controller; this.controllers.add(controller);
+    if(!silent&&!this.snapshot.loading)this.set({loading:true});
+    try{
+      const token=await tokenStore.get();
+      if(!this.active||version!==this.generation||controller.signal.aborted)return;
+      if(!token)throw new HostError('Phiên đăng nhập đã hết hạn.',401);
+      const value=validateHostResource('viewings',await hostRequest<HostData['viewings']>(hostPaths.viewings,token,controller.signal));
+      if(!this.active||version!==this.generation||controller.signal.aborted)return;
+      const nextDashboard=this.snapshot.data.dashboard?{...this.snapshot.data.dashboard,pendingViewingCount:value.viewings.filter(item=>item.status==='PENDING').length}:undefined;
+      this.set({data:{...this.snapshot.data,viewings:value,...(nextDashboard?{dashboard:nextDashboard}:{})},errors:{...this.snapshot.errors,viewings:undefined}});
+    }catch(error){
+      if(this.active&&version===this.generation&&!controller.signal.aborted){
+        this.handleUnauthorized(error);
+        if(!silent)this.set({errors:{...this.snapshot.errors,viewings:error instanceof Error?error.message:'Không thể tải danh sách yêu cầu xem phòng.'}});
+      }
+    }finally{
+      this.controllers.delete(controller);
+      if(this.viewingsController===controller)this.viewingsController=null;
+      if(!silent&&this.active&&version===this.generation)this.set({loading:false});
+    }
   };
   loadNotifications=async()=>{
     if(!this.active||!this.enabled||this.snapshot.busy||this.snapshot.loading||!this.snapshot.data.inbox?.hasNext)return;

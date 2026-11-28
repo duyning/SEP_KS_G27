@@ -27,8 +27,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -47,7 +49,7 @@ public class RentalContractScanService {
     public static final long MAX_TOTAL_BYTES = 10L * 1024 * 1024;
     public static final int MAX_TOTAL_PAGES = 20;
     private static final int MAX_OCR_CALLS_PER_MINUTE = 30;
-    private static final int MAX_GEMINI_RESPONSE_BYTES = 250_000;
+    private static final int MAX_PAGE_RESPONSE_BYTES = 250_000;
     private static final Set<String> VALID_PAGE_STATUSES = Set.of("readable", "needs_review", "blank", "unreadable");
     private static final Pattern UNCERTAIN_MARKER_PATTERN = Pattern.compile("⟦KHÔNG ĐỌC RÕ:([^⟧]+)⟧");
 
@@ -77,9 +79,11 @@ public class RentalContractScanService {
     private final RentalContractService contracts;
     private final AuthService auth;
     private final ObjectMapper json;
+    private final TenantIdentityVlm tenantVlm;
     private final String key;
     private final String model;
     private final HttpClient http;
+    private final ContractVisionGateway gateway;
     private final Map<Integer, Deque<Long>> rateWindows = new HashMap<>();
     private final Semaphore concurrent = new Semaphore(4);
 
@@ -123,37 +127,98 @@ public class RentalContractScanService {
             List<PageResult> pages,
             List<String> warnings) { }
 
+    public record VlmScanResult(
+            int totalFiles,
+            int totalPages,
+            String engine,
+            Map<String, String> fields,
+            String terms,
+            String rawTranscript,
+            List<String> lowConfidenceFields,
+            String detectedRoomNumber,
+            String detectedPropertyAddress,
+            List<String> warnings,
+            List<PageManifest> pages) { }
+
     @Autowired
     public RentalContractScanService(
             RentalContractService contracts,
             AuthService auth,
             ObjectMapper json,
-            @Value("${rental.contract.scan.key:${property.description.ai.key:${community.ai.key:}}}") String key,
-            @Value("${rental.contract.scan.model:${property.description.ai.model:${community.ai.model:gemini-3.1-flash-lite}}}") String model) {
-        this(contracts, auth, json, key, model,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build());
+            TenantIdentityVlm tenantVlm,
+            ContractVisionGateway gateway,
+            @Value("${rental.contract.scan.key:${tenant.identity.vlm.key:${property.description.ai.key:${community.ai.key:}}}}") String key,
+            @Value("${rental.contract.scan.model:${tenant.identity.vlm.model:${property.description.ai.model:${community.ai.model:gemini-3.1-flash-lite}}}}") String model) {
+        this(contracts, auth, json, tenantVlm, key, model,
+                gateway.enabled() ? gateway.client()
+                        : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build(),
+                gateway);
     }
 
     RentalContractScanService(
             RentalContractService contracts,
             AuthService auth,
             ObjectMapper json,
+            TenantIdentityVlm tenantVlm,
             String key,
             String model,
             HttpClient http) {
+        this(contracts, auth, json, tenantVlm, key, model, http, null);
+    }
+
+    RentalContractScanService(RentalContractService contracts, AuthService auth, ObjectMapper json,
+                              TenantIdentityVlm tenantVlm, String key, String model, HttpClient http,
+                              ContractVisionGateway gateway) {
         this.contracts = contracts;
         this.auth = auth;
         this.json = json;
+        this.tenantVlm = tenantVlm;
         this.key = key == null ? "" : key.strip();
         this.model = model;
         this.http = http;
+        this.gateway = gateway;
         if (model == null || !model.matches("[A-Za-z0-9._-]+")) {
             throw new IllegalArgumentException("Invalid contract scan model");
         }
     }
 
     public boolean available() {
-        return !key.isBlank();
+        return usesGateway() || !key.isBlank();
+    }
+
+    private boolean usesGateway() {
+        return gateway != null && gateway.enabled();
+    }
+
+    public String scanProvider() {
+        return usesGateway() ? ContractVisionGateway.PROVIDER : "Gemini";
+    }
+
+    private String ocrMethod() {
+        return usesGateway() ? "HHTECH_OCR" : "GEMINI_OCR";
+    }
+
+    public boolean tenantIdentityAvailable() {
+        return tenantVlm.available();
+    }
+
+    public String tenantIdentityProvider() {
+        return tenantVlm.providerName();
+    }
+
+    public Map<String, String> scanTenantIdentity(Integer roomId, boolean consent, List<MultipartFile> files) {
+        contracts.owned(roomId);
+        if (!consent) throw new BadRequestException("Cần đồng ý gửi ảnh CCCD tới " + tenantIdentityProvider() + " trước khi quét.");
+        if (!concurrent.tryAcquire()) {
+            throw new AppException("Hệ thống đang xử lý nhiều yêu cầu quét. Vui lòng thử lại.",
+                    HttpStatus.TOO_MANY_REQUESTS);
+        }
+        try {
+            checkRateLimit(auth.getCurrentUser().getUserId(), 1);
+            return tenantVlm.read(files);
+        } finally {
+            concurrent.release();
+        }
     }
 
     private synchronized void checkRateLimit(Integer userId, int units) {
@@ -195,7 +260,7 @@ public class RentalContractScanService {
     public Result scan(Integer roomId, boolean consent, List<MultipartFile> files) {
         contracts.owned(roomId);
         if (!consent) {
-            throw new BadRequestException("Cần đồng ý gửi tài liệu tới Gemini để đọc nội dung.");
+            throw new BadRequestException("Cần đồng ý gửi tài liệu tới " + scanProvider() + " để đọc nội dung.");
         }
         List<ValidatedFile> validated = validateFiles(files);
         List<PageManifest> manifests = buildManifests(validated);
@@ -234,7 +299,7 @@ public class RentalContractScanService {
             MultipartFile file) {
         contracts.owned(roomId);
         if (!consent) {
-            throw new BadRequestException("Cần đồng ý gửi tài liệu tới Gemini để đọc nội dung.");
+            throw new BadRequestException("Cần đồng ý gửi tài liệu tới " + scanProvider() + " để đọc nội dung.");
         }
         if (pageId == null || !pageId.matches("F[1-9]\\d*-P[1-9]\\d*")) {
             throw new BadRequestException("Mã trang không hợp lệ.");
@@ -260,6 +325,15 @@ public class RentalContractScanService {
     }
 
     private PageResult processSinglePage(Integer userId, ValidatedFile source, PageManifest manifest, boolean singlePageMode) {
+        if (org.hlrcs.document.extraction.DocxContractReader.DOCX_MIME.equals(source.mime())) {
+            var docx = new org.hlrcs.document.extraction.DocxContractReader().read(source.bytes());
+            List<ReviewReminder> reminders = detectSensitiveReminders(docx.fullText());
+            return new PageResult(
+                    manifest.pageId(), manifest.fileId(), manifest.fileIndex(), manifest.fileName(),
+                    manifest.sourcePageIndex(), manifest.pageNumber(), manifest.totalPages(),
+                    "DOCX_TEXT", docx.fullText().isBlank() ? "blank" : "readable", docx.fullText(),
+                    List.of(), reminders, manifest.previewDataUrl(), null);
+        }
         if ("application/pdf".equals(source.mime())) {
             PdfPageAssessment assessment = inspectPdfPage(source.bytes(), manifest.sourcePageIndex());
             if (assessment.blank()) {
@@ -280,23 +354,23 @@ public class RentalContractScanService {
             // PDF page needs OCR (scanned image PDF, sparse text, or broken encoding).
             if (!available()) {
                 throw new AppException(
-                        "Chưa cấu hình chức năng OCR Gemini cho trang ảnh/scan. Bạn vẫn có thể dùng mẫu hệ thống hoặc nhập thủ công.",
+                        "Chưa cấu hình chức năng OCR cho trang ảnh/scan. Bạn vẫn có thể dùng mẫu hệ thống hoặc nhập thủ công.",
                         HttpStatus.SERVICE_UNAVAILABLE);
             }
             byte[] renderedPng = renderPdfPageForOcr(source.bytes(), manifest.sourcePageIndex());
-            return callGeminiForPage(userId, manifest, "image/png", renderedPng, singlePageMode);
+            return scanImagePage(userId, manifest, "image/png", renderedPng, singlePageMode);
         }
 
-        // JPG / PNG image page -> always OCR via Gemini.
+        // JPG / PNG image pages require OCR.
         if (!available()) {
             throw new AppException(
-                    "Chưa cấu hình chức năng OCR Gemini. Bạn vẫn có thể dùng mẫu hệ thống hoặc nhập thủ công.",
+                    "Chưa cấu hình chức năng OCR. Bạn vẫn có thể dùng mẫu hệ thống hoặc nhập thủ công.",
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
-        return callGeminiForPage(userId, manifest, source.mime(), source.bytes(), singlePageMode);
+        return scanImagePage(userId, manifest, source.mime(), source.bytes(), singlePageMode);
     }
 
-    private PageResult callGeminiForPage(
+    private PageResult scanImagePage(
             Integer userId,
             PageManifest manifest,
             String mimeType,
@@ -307,6 +381,7 @@ public class RentalContractScanService {
         }
         try {
             checkRateLimit(userId, 1);
+            ContractPdfCompiler.OptimizedImage optimized = ContractPdfCompiler.optimizeForOcr(mimeType, imageBytes);
             var spanProperties = new LinkedHashMap<String, Object>();
             spanProperties.put("code", Map.of("type", "STRING"));
             spanProperties.put("line", Map.of("type", "INTEGER"));
@@ -323,50 +398,65 @@ public class RentalContractScanService {
                             "properties", spanProperties,
                             "required", List.of("code", "line", "reason"))));
 
-            var parts = List.of(
-                    Map.of("text", "pageId của trang này là: " + manifest.pageId() + ". Hãy chép nguyên văn nội dung nhìn thấy trên trang này và trả về đúng 1 JSON theo schema."),
-                    Map.of("inlineData", Map.of(
-                            "mimeType", mimeType,
-                            "data", Base64.getEncoder().encodeToString(imageBytes))));
+            List<Map<String, Object>> parts = List.of(
+                    Map.<String, Object>of("text", "pageId của trang này là: " + manifest.pageId() + ". Hãy chép nguyên văn nội dung nhìn thấy trên trang này và trả về đúng 1 JSON theo schema."),
+                    Map.<String, Object>of("inlineData", Map.of(
+                            "mimeType", optimized.mimeType(),
+                            "data", Base64.getEncoder().encodeToString(optimized.bytes()))));
 
-            var body = Map.of(
-                    "systemInstruction", Map.of("parts", List.of(Map.of("text", OCR_PROMPT))),
-                    "contents", List.of(Map.of("role", "user", "parts", parts)),
-                    "generationConfig", Map.of(
-                            "temperature", 0,
-                            "maxOutputTokens", 8192,
-                            "responseMimeType", "application/json",
-                            "responseSchema", Map.of(
-                                    "type", "OBJECT",
-                                    "properties", schemaProperties,
-                                    "required", List.of("pageId", "pageStatus", "text", "uncertainSpans"))));
+            var genConfig = new LinkedHashMap<String, Object>();
+            genConfig.put("temperature", 0);
+            genConfig.put("maxOutputTokens", 16384);
+            applyMinimalThinkingConfig(genConfig);
+            genConfig.put("responseMimeType", "application/json");
+            genConfig.put("responseSchema", Map.of(
+                    "type", "OBJECT",
+                    "properties", schemaProperties,
+                    "required", List.of("pageId", "pageStatus", "text", "uncertainSpans")));
 
-            var request = HttpRequest.newBuilder(
-                            URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
-                    .timeout(Duration.ofSeconds(60))
-                    .header("x-goog-api-key", key)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)))
-                    .build();
+            boolean usedGatewayResponse = false;
+            HttpResponse<byte[]> response = null;
+            if (usesGateway()) {
+                try {
+                    response = gateway.scanPage(http, OCR_PROMPT, parts, genConfig.get("responseSchema"), 4096);
+                    if (response != null && response.statusCode() == 200) {
+                        usedGatewayResponse = true;
+                    } else if (!key.isBlank() && (response == null || response.statusCode() == 408 || response.statusCode() == 429 || response.statusCode() >= 500)) {
+                        // Automatic Gemini fallback when HH Tech gateway times out or is overloaded
+                        response = sendGeminiVisionRequest(OCR_PROMPT, parts, genConfig, 75, 2);
+                    }
+                } catch (HttpTimeoutException ex) {
+                    if (!key.isBlank()) {
+                        response = sendGeminiVisionRequest(OCR_PROMPT, parts, genConfig, 75, 2);
+                    } else {
+                        throw ex;
+                    }
+                }
+            } else {
+                response = sendGeminiVisionRequest(OCR_PROMPT, parts, genConfig, 75, 3);
+            }
 
-            var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) {
-                String message = switch (response.statusCode()) {
-                    case 400, 401, 403, 404 -> "Dịch vụ OCR chưa chấp nhận cấu hình hoặc ảnh trang này. Kiểm tra cấu hình Gemini và thử lại.";
-                    case 429 -> "Dịch vụ OCR đã đạt hạn mức. Đợi ít phút rồi quét lại trang này.";
+            if (response == null || response.statusCode() != 200) {
+                int code = response == null ? 502 : response.statusCode();
+                String message = switch (code) {
+                    case 400, 401, 402, 403, 404 -> "Dịch vụ OCR chưa chấp nhận cấu hình hoặc ảnh trang này. Kiểm tra cấu hình " + scanProvider() + " và thử lại.";
+                    case 408, 504 -> scanProvider() + " báo yêu cầu đã quá thời gian xử lý. Bạn có thể quét lại trang này.";
+                    case 429 -> "Dịch vụ OCR đang tạm giới hạn tốc độ. Đợi vài giây rồi bấm Quét lại trang này.";
                     default -> "Chưa đọc được trang này do lỗi dịch vụ OCR. Thử quét lại trang này.";
                 };
-                if (propagateFatalErrors && (response.statusCode() == 401 || response.statusCode() == 403 || response.statusCode() == 429)) {
-                    throw new AppException(message, response.statusCode() == 429 ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY);
+                if (propagateFatalErrors && (code == 401 || code == 403 || code == 429)) {
+                    throw new AppException(message, code == 429 ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY);
                 }
                 return failedPage(manifest, message);
             }
-            ParsedOcrPage parsed = parsePageOcrResponse(response.body(), manifest.pageId(), json);
+            ParsedOcrPage parsed = usedGatewayResponse
+                    ? parsePageOcrPayload(gateway.answer(checkedPageResponse(response.body())), manifest.pageId(), json)
+                    : parsePageOcrResponse(response.body(), manifest.pageId(), json);
             List<ReviewReminder> reminders = detectSensitiveReminders(parsed.text());
             return new PageResult(
                     manifest.pageId(), manifest.fileId(), manifest.fileIndex(), manifest.fileName(),
                     manifest.sourcePageIndex(), manifest.pageNumber(), manifest.totalPages(),
-                    "GEMINI_OCR", parsed.pageStatus(), parsed.text(), parsed.uncertainSpans(), reminders,
+                    usedGatewayResponse ? "HHTECH_OCR" : "GEMINI_OCR", parsed.pageStatus(), parsed.text(), parsed.uncertainSpans(), reminders,
                     manifest.previewDataUrl(), null);
         } catch (AppException ex) {
             if (ex.getStatus() == HttpStatus.TOO_MANY_REQUESTS || ex.getStatus() == HttpStatus.SERVICE_UNAVAILABLE) {
@@ -379,6 +469,10 @@ public class RentalContractScanService {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return failedPage(manifest, "Yêu cầu đọc trang bị gián đoạn. Vui lòng quét lại trang này.");
+        } catch (HttpConnectTimeoutException ex) {
+            return failedPage(manifest, "Máy chủ chưa mở được kết nối tới " + scanProvider() + " để gửi trang này.");
+        } catch (HttpTimeoutException ex) {
+            return failedPage(manifest, "Máy chủ đã hết thời gian chờ kết quả từ " + scanProvider() + ". Bạn có thể quét lại trang này.");
         } catch (Exception ex) {
             return failedPage(manifest, "Chưa đọc được trang này đầy đủ. Hãy quét lại trang này hoặc thay bản ảnh rõ hơn.");
         } finally {
@@ -390,7 +484,7 @@ public class RentalContractScanService {
         return new PageResult(
                 manifest.pageId(), manifest.fileId(), manifest.fileIndex(), manifest.fileName(),
                 manifest.sourcePageIndex(), manifest.pageNumber(), manifest.totalPages(),
-                "GEMINI_OCR", "unreadable", "", List.of(), List.of(),
+                ocrMethod(), "unreadable", "", List.of(), List.of(),
                 manifest.previewDataUrl(), errorMessage);
     }
 
@@ -445,7 +539,12 @@ public class RentalContractScanService {
                 HostIdentityImages.parse("data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes));
                 return new ValidatedFile(safeName, mime, bytes);
             }
-            throw new BadRequestException("Chỉ hỗ trợ ảnh JPG, PNG hoặc PDF.");
+            if (org.hlrcs.document.extraction.DocxContractReader.DOCX_MIME.equals(mime)
+                    || safeName.toLowerCase(Locale.ROOT).endsWith(".docx")) {
+                new org.hlrcs.document.extraction.DocxContractReader().read(bytes);
+                return new ValidatedFile(safeName, org.hlrcs.document.extraction.DocxContractReader.DOCX_MIME, bytes);
+            }
+            throw new BadRequestException("Chỉ hỗ trợ ảnh JPG, PNG, PDF hoặc Word (.docx).");
         } catch (BadRequestException ex) {
             throw ex;
         } catch (IOException ex) {
@@ -509,6 +608,11 @@ public class RentalContractScanService {
                 } catch (IOException ex) {
                     throw new BadRequestException("Không thể dựng ảnh xem trước cho tệp PDF " + vf.name() + ".");
                 }
+            } else if (org.hlrcs.document.extraction.DocxContractReader.DOCX_MIME.equals(vf.mime())) {
+                globalPage++;
+                String pageId = fileId + "-P1";
+                manifests.add(new PageManifest(
+                        pageId, fileId, fileIdx, vf.name(), 1, globalPage, totalPages, vf.mime(), ""));
             } else {
                 globalPage++;
                 String pageId = fileId + "-P1";
@@ -667,24 +771,26 @@ public class RentalContractScanService {
      * Strictly parses and validates a single-page Gemini OCR JSON payload without altering verbatim characters.
      */
     static ParsedOcrPage parsePageOcrResponse(byte[] bytes, String expectedPageId, ObjectMapper json) {
-        if (bytes == null || bytes.length == 0 || bytes.length > MAX_GEMINI_RESPONSE_BYTES) {
-            throw pageFailure("Kết quả OCR vượt quá kích thước cho phép hoặc rỗng.");
-        }
-        JsonNode root = json.readTree(bytes);
+        JsonNode root = json.readTree(checkedPageResponse(bytes));
         JsonNode candidate = root.path("candidates").path(0);
         String finishReason = candidate.path("finishReason").asText("");
         if (!"STOP".equals(finishReason) || !root.path("promptFeedback").path("blockReason").asText("").isEmpty()) {
             throw pageFailure("Kết quả OCR cho trang bị cắt ngắn hoặc bị chặn (" + finishReason + "). Vui lòng quét lại trang này.");
         }
-        StringBuilder rawText = new StringBuilder();
-        for (JsonNode part : candidate.path("content").path("parts")) {
-            if (!part.path("thought").asBoolean()) {
-                rawText.append(part.path("text").asText(""));
-            }
+        return parsePageOcrPayload(geminiAnswer(candidate), expectedPageId, json);
+    }
+
+    private static byte[] checkedPageResponse(byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_PAGE_RESPONSE_BYTES) {
+            throw pageFailure("Kết quả OCR vượt quá kích thước cho phép hoặc rỗng.");
         }
+        return bytes;
+    }
+
+    private static ParsedOcrPage parsePageOcrPayload(String rawText, String expectedPageId, ObjectMapper json) {
         JsonNode payload;
         try {
-            payload = json.readTree(rawText.toString());
+            payload = json.readTree(rawText);
         } catch (Exception ex) {
             throw pageFailure("Kết quả OCR không đúng định dạng JSON chuẩn. Vui lòng quét lại trang này.");
         }
@@ -807,6 +913,457 @@ public class RentalContractScanService {
             }
         }
         return counter;
+    }
+
+    public ExternalContractOcrParser.ExtractedResult extractExternalFields(Integer roomId, String transcript, boolean consent) {
+        var room = contracts.owned(roomId);
+        var regexResult = ExternalContractOcrParser.parse(
+                transcript,
+                room.getRoomNumber(),
+                room.getProperty().getName(),
+                room.getProperty().getAddress());
+        if (!available() || transcript == null || transcript.isBlank() || (usesGateway() && !consent)) {
+            return regexResult;
+        }
+        return enrichExternalFields(room, transcript, regexResult);
+    }
+
+    public ContractPdfCompiler.CompiledPdf compilePdf(Integer roomId, List<MultipartFile> files) {
+        var room = contracts.owned(roomId);
+        List<ValidatedFile> validated = validateFilesForArchive(files);
+        return ContractPdfCompiler.compile(room.getRoomNumber(), validated);
+    }
+
+    /**
+     * Multi-page Vision-Language Model (VLM) contract scan.
+     * Visually inspects all uploaded pages (printed + handwritten Vietnamese text) in one cohesive pass,
+     * extracts structured fields for the familiar contract form + clean digitized archive clauses,
+     * and never fabricates missing tenant/financial values.
+     */
+    public VlmScanResult scanWithVlm(Integer roomId, boolean consent, List<MultipartFile> files) {
+        var room = contracts.owned(roomId);
+        if (!consent) {
+            throw new BadRequestException("Cần xác nhận đồng ý gửi tài liệu tới " + scanProvider() + " trước khi quét.");
+        }
+        List<ValidatedFile> validated = validateFilesStatic(files);
+        List<PageManifest> manifests = buildManifests(validated);
+
+        // Extract direct PDF text layer where available, and prepare crisp visual page parts for VLM
+        List<Map<String, Object>> vlmParts = new ArrayList<>();
+        StringBuilder directPdfText = new StringBuilder();
+        int visualPageCount = 0;
+        boolean scanEnabled = available();
+
+        vlmParts.add(Map.of("text",
+                "Đây là toàn bộ " + manifests.size() + " trang của một hợp đồng thuê nhà/phòng trọ tiếng Việt (theo đúng thứ tự từ trang 1 đến trang " + manifests.size() + "). "
+                + "Hãy đọc kỹ bằng thị giác (VLM) cả chữ in lẫn chữ viết tay trên mọi trang và trả về đúng 1 đối tượng JSON theo schema."));
+
+        for (PageManifest manifest : manifests) {
+            ValidatedFile source = validated.get(manifest.fileIndex());
+            if (org.hlrcs.document.extraction.DocxContractReader.DOCX_MIME.equals(source.mime())) {
+                var docx = new org.hlrcs.document.extraction.DocxContractReader().read(source.bytes());
+                directPdfText.append("--- Tài liệu Word: ").append(source.name()).append(" ---\n")
+                        .append(docx.fullText()).append("\n\n");
+                vlmParts.add(Map.of("text", "Nội dung văn bản Word (" + source.name() + "):\n" + docx.fullText()));
+                continue;
+            }
+            boolean pdfPage = "application/pdf".equals(source.mime());
+            if (pdfPage) {
+                PdfPageAssessment assessment = inspectPdfPage(source.bytes(), manifest.sourcePageIndex());
+                if (assessment.blank()) continue;
+                if (assessment.trustworthyTextLayer()) {
+                    directPdfText.append("--- Trang ").append(manifest.pageNumber()).append(" ---\n")
+                            .append(assessment.text()).append("\n\n");
+                    vlmParts.add(Map.of("text", "Nội dung văn bản trang " + manifest.pageNumber() + ":\n" + assessment.text()));
+                    continue;
+                }
+            }
+            visualPageCount++;
+            if (!scanEnabled) continue;
+            String imageMime = pdfPage ? "image/png" : source.mime();
+            byte[] imageBytes = pdfPage ? renderPdfPageForOcr(source.bytes(), manifest.sourcePageIndex()) : source.bytes();
+            var optimized = ContractPdfCompiler.optimizeForOcr(imageMime, imageBytes);
+            vlmParts.add(Map.of("text", "Ảnh trang " + manifest.pageNumber() + " / " + manifests.size() + ":"));
+            vlmParts.add(Map.of("inlineData", Map.of("mimeType", optimized.mimeType(),
+                    "data", Base64.getEncoder().encodeToString(optimized.bytes()))));
+        }
+
+        if (!scanEnabled) {
+            String fallbackText = directPdfText.toString().trim();
+            var parsed = ExternalContractOcrParser.parse(
+                    fallbackText, room.getRoomNumber(), room.getProperty().getName(), room.getProperty().getAddress());
+            List<String> warns = new ArrayList<>(parsed.warnings());
+            if (visualPageCount > 0) {
+                warns.add(0, "Máy chủ chưa cấu hình VLM để đọc ảnh chụp. Bạn vẫn có thể xem ảnh gốc hoặc bản PDF đã ghép và nhập thông tin thủ công.");
+            }
+            return new VlmScanResult(
+                    validated.size(), manifests.size(), "PDF_TEXT_FALLBACK",
+                    parsed.fields(), fallbackText, fallbackText,
+                    parsed.lowConfidenceFields(), parsed.detectedRoomNumber(), parsed.detectedPropertyAddress(),
+                    List.copyOf(warns), manifests);
+        }
+
+        if (!concurrent.tryAcquire()) {
+            throw new AppException("Hệ thống VLM đang xử lý nhiều yêu cầu cùng lúc. Vui lòng thử lại sau giây lát.", HttpStatus.TOO_MANY_REQUESTS);
+        }
+        try {
+            checkRateLimit(auth.getCurrentUser().getUserId(), Math.max(1, Math.min(4, manifests.size())));
+            String vlmSystemPrompt = """
+                    Bạn là mô hình thị giác-ngôn ngữ (VLM) chuyên số hóa hợp đồng thuê nhà/phòng trọ tiếng Việt từ ảnh chụp nhiều trang (bao gồm cả chữ in sẵn và chữ viết tay bằng bút mực/bút bi điền trên các dòng chấm `......`).
+                    Nhiệm vụ của bạn là đọc thật kỹ từng dòng trên mọi trang theo đúng thứ tự và trích xuất ĐẦY ĐỦ, CHÍNH XÁC mọi trường có xuất hiện vào JSON theo schema:
+                    1. Thông tin chung & Thời hạn thuê:
+                       - `contractNumber`: Số hợp đồng / Mã HĐ nếu có.
+                       - `contractDate`, `startDate`, `endDate`: chuẩn hóa `YYYY-MM-DD` (ví dụ `21/05/2026` -> `2026-05-21`). Nếu chỉ ghi thời hạn thuê (ví dụ 6 tháng / 12 tháng kể từ ngày bắt đầu), hãy tính chính xác `endDate` từ `startDate` và ghi chú ngắn trong `uncertainNotes`.
+                    2. Bên cho thuê (Bên A):
+                       - Đọc kỹ mọi dòng chữ in và chữ viết tay dưới mục Bên A / Đại diện bên cho thuê:
+                         `landlordName`, `landlordBirthDate` (`YYYY-MM-DD`), `landlordIdentity` (số CCCD 12 số hoặc CMND 9 số, giữ nguyên số 0 đầu, bỏ khoảng trắng/dấu chấm), `landlordIdentityDate` (`YYYY-MM-DD`), `landlordIdentityPlace`, `landlordAddress` (HKTT / địa chỉ thường trú / nơi cư trú), `landlordPhone` (SĐT / Điện thoại / ĐT / LH, giữ số 0 đầu, bỏ dấu chấm/khoảng trắng).
+                    3. Bên thuê (Bên B — RẤT QUAN TRỌNG):
+                       - Đọc thật kỹ mọi dòng chữ viết tay dưới mục Bên B / Bên thuê (và kiểm tra thêm khu vực chữ ký trang cuối nếu người thuê ghi SĐT hoặc họ tên ở đó):
+                         `tenantName`, `tenantBirthDate` (`YYYY-MM-DD`), `tenantIdentity` (số CCCD 12 số hoặc CMND 9 số — đọc cẩn thận từng chữ số viết tay, giữ số 0 đầu, bỏ khoảng trắng/dấu chấm), `tenantIdentityDate` (`YYYY-MM-DD`), `tenantIdentityPlace`, `tenantAddress` (Nơi đăng ký HKTT / Địa chỉ thường trú / Nơi cư trú / Chỗ ở hiện tại), `tenantPhone` (Số điện thoại / Điện thoại / SĐT / ĐT / LH / Di động — đọc cẩn thận từng chữ số viết tay, giữ số 0 đầu).
+                    4. Giá thuê, Tiền cọc, Điện nước & Thanh toán:
+                       - `rent`, `deposit`, `electricityPrice`, `waterPrice`, `internetPrice`, `servicePrice`: số nguyên VND thuần (ví dụ `2.500.000 đ` hoặc `2,5 triệu` -> `2500000`).
+                       - `initialElectricityReading`: Chỉ số công tơ điện khi bàn giao (kWh) nếu hợp đồng có ghi rõ (ví dụ `1.250 kWh` -> `1250`, hoặc `1250,5` -> `1250.5`). Nếu hợp đồng không ghi chỉ số điện bàn giao thì trả về chuỗi rỗng `""`, TUYỆT ĐỐI KHÔNG tự bịa hoặc tự điền `0`.
+                       - `initialWaterReading`: Chỉ số đồng hồ nước khi bàn giao (m³) nếu hợp đồng tính nước theo khối và có ghi rõ (ví dụ `15 m³` -> `15`, hoặc `12,5` -> `12.5`). Nếu không ghi thì trả về chuỗi rỗng `""`, TUYỆT ĐỐI KHÔNG tự bịa hoặc tự điền `0`.
+                       - `paymentDay`: số nguyên từ `1` đến `28` nếu ghi rõ ngày đóng tiền hằng tháng.
+                       - `paymentCycle`: chu kỳ thanh toán (ví dụ `1 tháng/lần`, `3 tháng/lần`).
+                       - `paymentMethod`: hình thức thanh toán (chuyển khoản / tiền mặt...).
+                       - `waterUnit`: `"người"` hoặc `"m³"` hoặc `"phòng"` nếu thấy rõ đơn vị.
+                    5. Nội dung hợp đồng & Bản chép:
+                       - `terms`: chép đầy đủ, sạch sẽ các điều khoản chính (Điều 1, Điều 2, trách nhiệm Bên A, Bên B, điều khoản chung...) để dựng bản hợp đồng số hóa lưu trữ.
+                       - `rawTranscript`: văn bản đọc đầy đủ từ các trang (phân tách bằng `--- Trang X ---`).
+                       - `uncertainNotes`: ghi chú ngắn các chữ viết tay bị mờ/khó đọc để chủ trọ đối chiếu lại.
+                    6. QUY TẮC LÀM SẠCH & CHỐNG BỊA ĐẶT:
+                       - Loại bỏ các dấu chấm chấm in sẵn của biểu mẫu (`......`, `……`, `____`) ra khỏi giá trị trích xuất.
+                       - Cố gắng đọc hết mọi thông tin thực tế có viết/in trên ảnh (kể cả chữ viết tay hơi nghiêng hoặc nét mảnh); nếu có ký tự hơi khó đọc nhưng vẫn nhận dạng được thì vẫn điền giá trị đọc được và thêm ghi chú vào `uncertainNotes` để chủ trọ kiểm tra.
+                       - Chỉ trả chuỗi rỗng `""` khi ô đó thực sự để trống hoặc hoàn toàn không đọc được. TUYỆT ĐỐI KHÔNG tự bịa thông tin không tồn tại trên hợp đồng.
+                    """;
+
+            List<String> scalarKeys = List.of(
+                    "contractNumber", "contractDate",
+                    "landlordName", "landlordBirthDate", "landlordIdentity", "landlordIdentityDate", "landlordIdentityPlace", "landlordAddress", "landlordPhone",
+                    "tenantName", "tenantBirthDate", "tenantIdentity", "tenantIdentityDate", "tenantIdentityPlace", "tenantAddress", "tenantPhone",
+                    "detectedRoomNumber", "detectedPropertyAddress",
+                    "startDate", "endDate",
+                    "rent", "deposit", "paymentDay", "paymentCycle", "paymentMethod",
+                    "electricityPrice", "initialElectricityReading", "waterPrice", "waterUnit", "initialWaterReading", "internetPrice", "servicePrice",
+                    "terms", "rawTranscript"
+            );
+            var props = new LinkedHashMap<String, Object>();
+            for (String k : scalarKeys) {
+                props.put(k, Map.of("type", "STRING"));
+            }
+            props.put("uncertainNotes", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")));
+
+            List<String> allRequiredKeys = new ArrayList<>(scalarKeys);
+            allRequiredKeys.add("uncertainNotes");
+
+            var genConfig = new LinkedHashMap<String, Object>();
+            genConfig.put("temperature", 0);
+            genConfig.put("maxOutputTokens", 16384);
+            applyVlmThinkingConfig(genConfig);
+            genConfig.put("responseMimeType", "application/json");
+            genConfig.put("responseSchema", Map.of(
+                    "type", "OBJECT",
+                    "properties", props,
+                    "required", List.copyOf(allRequiredKeys)));
+
+            boolean usedGatewayResponse = false;
+            HttpResponse<byte[]> response = null;
+            if (usesGateway()) {
+                try {
+                    response = gateway.scanDocument(http, vlmSystemPrompt, vlmParts, genConfig.get("responseSchema"), 8192);
+                    if (response != null && response.statusCode() == 200) {
+                        usedGatewayResponse = true;
+                    } else if (!key.isBlank() && (response == null || response.statusCode() == 408 || response.statusCode() == 429 || response.statusCode() >= 500)) {
+                        response = sendGeminiVisionRequest(vlmSystemPrompt, vlmParts, genConfig, 90, 2);
+                    }
+                } catch (HttpTimeoutException ex) {
+                    if (!key.isBlank()) {
+                        response = sendGeminiVisionRequest(vlmSystemPrompt, vlmParts, genConfig, 90, 2);
+                    } else {
+                        throw ex;
+                    }
+                }
+            } else {
+                response = sendGeminiVisionRequest(vlmSystemPrompt, vlmParts, genConfig, 90, 3);
+            }
+            if (response == null || response.statusCode() != 200) {
+                int code = response == null ? 502 : response.statusCode();
+                String msg = switch (code) {
+                    case 400, 401, 402, 403, 404 -> "Dịch vụ VLM chưa chấp nhận cấu hình hoặc ảnh tải lên. Kiểm tra lại cấu hình " + scanProvider() + ".";
+                    case 408, 504 -> scanProvider() + " báo yêu cầu đã quá thời gian xử lý. Bạn có thể thử lại hoặc nhập thủ công.";
+                    case 429 -> "Dịch vụ VLM đang tạm giới hạn tốc độ. Vui lòng đợi vài giây rồi thử quét lại.";
+                    default -> "Dịch vụ VLM gặp lỗi tạm thời khi đọc hợp đồng. Bạn có thể thử lại hoặc nhập thủ công.";
+                };
+                HttpStatus status = switch (code) {
+                    case 429 -> HttpStatus.TOO_MANY_REQUESTS;
+                    case 408, 504 -> HttpStatus.GATEWAY_TIMEOUT;
+                    default -> HttpStatus.BAD_GATEWAY;
+                };
+                throw new AppException(msg, status);
+            }
+
+            JsonNode candidate = usedGatewayResponse ? null : json.readTree(response.body()).path("candidates").path(0);
+            String rawJson = usedGatewayResponse ? gateway.answer(response.body()) : geminiAnswer(candidate);
+            JsonNode obj;
+            try {
+                obj = json.readTree(rawJson);
+                if (!obj.isObject()) throw new IllegalArgumentException("Expected a JSON object");
+            } catch (Exception parseEx) {
+                throw new AppException("Kết quả VLM chưa đúng định dạng JSON chuẩn. Vui lòng bấm quét lại.", HttpStatus.BAD_GATEWAY);
+            }
+
+            Map<String, String> aiFields = new LinkedHashMap<>();
+            for (String k : scalarKeys) {
+                if (!k.equals("detectedRoomNumber") && !k.equals("detectedPropertyAddress")
+                        && !k.equals("terms") && !k.equals("rawTranscript")) {
+                    String val = obj.path(k).asText("");
+                    if (!val.isBlank()) aiFields.put(k, val);
+                }
+            }
+            String vlmTerms = obj.path("terms").asText("").replace("\r\n", "\n").replace("\r", "\n").trim();
+            String vlmTranscript = obj.path("rawTranscript").asText("").replace("\r\n", "\n").replace("\r", "\n").trim();
+            if (vlmTranscript.isEmpty() && !directPdfText.isEmpty()) {
+                vlmTranscript = directPdfText.toString().trim();
+            }
+            if (vlmTerms.length() > 30000) vlmTerms = vlmTerms.substring(0, 30000);
+            if (vlmTranscript.length() > 60000) vlmTranscript = vlmTranscript.substring(0, 60000);
+
+            var regexBaseline = ExternalContractOcrParser.parse(
+                    vlmTranscript, room.getRoomNumber(), room.getProperty().getName(), room.getProperty().getAddress());
+            var merged = ExternalContractOcrParser.mergeWithAi(
+                    regexBaseline,
+                    aiFields,
+                    obj.path("detectedRoomNumber").asText(""),
+                    obj.path("detectedPropertyAddress").asText(""),
+                    room.getRoomNumber(),
+                    vlmTranscript);
+
+            List<String> allWarnings = new ArrayList<>(merged.warnings());
+            JsonNode notesNode = obj.path("uncertainNotes");
+            if (notesNode.isArray()) {
+                for (JsonNode note : notesNode) {
+                    String s = note.asText("").strip();
+                    if (!s.isEmpty() && allWarnings.size() < 8) {
+                        allWarnings.add(s);
+                    }
+                }
+            }
+            String finishReason = candidate == null ? "" : candidate.path("finishReason").asText("");
+            if (!"STOP".equals(finishReason) && !finishReason.isEmpty()) {
+                allWarnings.add("Một phần cuối tài liệu có thể dài hơn giới hạn hiển thị (" + finishReason + "). Hãy kiểm tra lại điều khoản bên dưới.");
+            }
+
+            return new VlmScanResult(
+                    validated.size(),
+                    manifests.size(),
+                    usesGateway() ? "HHTECH_VLM" : "GEMINI_VLM",
+                    merged.fields(),
+                    vlmTerms.isEmpty() ? vlmTranscript : vlmTerms,
+                    vlmTranscript,
+                    merged.lowConfidenceFields(),
+                    merged.detectedRoomNumber(),
+                    merged.detectedPropertyAddress(),
+                    List.copyOf(allWarnings),
+                    manifests);
+        } catch (AppException ex) {
+            throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new AppException("Yêu cầu quét VLM bị gián đoạn. Vui lòng thử lại.", HttpStatus.BAD_GATEWAY);
+        } catch (HttpConnectTimeoutException ex) {
+            throw new AppException("Máy chủ chưa mở được kết nối tới " + scanProvider() + " để gửi hợp đồng.",
+                    HttpStatus.GATEWAY_TIMEOUT);
+        } catch (HttpTimeoutException ex) {
+            throw new AppException("Máy chủ đã hết thời gian chờ kết quả từ " + scanProvider() + ". Bạn có thể thử lại hoặc nhập thủ công.",
+                    HttpStatus.GATEWAY_TIMEOUT);
+        } catch (Exception ex) {
+            throw new AppException("Không thể hoàn tất quét VLM lúc này. Bạn có thể thử lại hoặc nhập thủ công dựa trên ảnh gốc.", HttpStatus.BAD_GATEWAY);
+        } finally {
+            concurrent.release();
+        }
+    }
+
+    private void applyMinimalThinkingConfig(Map<String, Object> genConfig) {
+        if (model.startsWith("gemini-3.")) {
+            genConfig.put("thinkingConfig", Map.of("thinkingLevel", "MINIMAL"));
+        } else if (model.startsWith("gemini-2.5")) {
+            genConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
+        }
+    }
+
+    private void applyVlmThinkingConfig(Map<String, Object> genConfig) {
+        if (model.startsWith("gemini-3.")) {
+            genConfig.put("thinkingConfig", Map.of("thinkingLevel", "LOW"));
+        } else if (model.startsWith("gemini-2.5")) {
+            genConfig.put("thinkingConfig", Map.of("thinkingBudget", 1024));
+        }
+    }
+
+    private HttpResponse<byte[]> sendVisionRequest(
+            String systemPrompt,
+            List<Map<String, Object>> parts,
+            Map<String, Object> generationConfig,
+            int timeoutSeconds) throws IOException, InterruptedException {
+        return sendVisionRequest(systemPrompt, parts, generationConfig, timeoutSeconds, 3);
+    }
+
+    private HttpResponse<byte[]> sendVisionRequest(String systemPrompt, List<Map<String, Object>> parts,
+                                                     Map<String, Object> generationConfig, int timeoutSeconds,
+                                                     int maxAttempts) throws IOException, InterruptedException {
+        if (usesGateway()) {
+            return gateway.send(http, systemPrompt, parts, generationConfig.get("responseSchema"),
+                    (int) generationConfig.get("maxOutputTokens"));
+        }
+        return sendGeminiVisionRequest(systemPrompt, parts, generationConfig, timeoutSeconds, maxAttempts);
+    }
+
+    private HttpResponse<byte[]> sendGeminiVisionRequest(String systemPrompt, List<Map<String, Object>> parts,
+                                                           Map<String, Object> generationConfig, int timeoutSeconds,
+                                                           int maxAttempts) throws IOException, InterruptedException {
+        Map<String, Object> activeConfig = new LinkedHashMap<>(generationConfig);
+        HttpResponse<byte[]> response = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            var body = Map.of(
+                    "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
+                    "contents", List.of(Map.of("role", "user", "parts", parts)),
+                    "generationConfig", activeConfig);
+            var request = HttpRequest.newBuilder(
+                            URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .header("x-goog-api-key", key)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)))
+                    .build();
+            try {
+                response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                if (response.statusCode() == 200) return response;
+                // If model does not support thinkingConfig, drop it and retry immediately
+                if (response.statusCode() == 400 && activeConfig.containsKey("thinkingConfig")) {
+                    activeConfig.remove("thinkingConfig");
+                    continue;
+                }
+                if (attempt < maxAttempts && (response.statusCode() == 429 || response.statusCode() >= 500)) {
+                    Thread.sleep(1400L * attempt);
+                    continue;
+                }
+                return response;
+            } catch (IOException ioEx) {
+                if (attempt < maxAttempts) {
+                    Thread.sleep(900L);
+                    continue;
+                }
+                throw ioEx;
+            }
+        }
+        return response;
+    }
+
+    private static String geminiAnswer(JsonNode candidate) {
+        StringBuilder raw = new StringBuilder();
+        for (JsonNode part : candidate.path("content").path("parts")) {
+            if (!part.path("thought").asBoolean()) raw.append(part.path("text").asText(""));
+        }
+        return raw.toString();
+    }
+
+    private ExternalContractOcrParser.ExtractedResult enrichExternalFields(
+            org.hlrcs.entity.Room room,
+            String transcript,
+            ExternalContractOcrParser.ExtractedResult fallback) {
+        if (!concurrent.tryAcquire()) {
+            return fallback;
+        }
+        try {
+            checkRateLimit(auth.getCurrentUser().getUserId(), 1);
+            String prompt = """
+                    Bạn là bộ trích xuất dữ liệu hợp đồng thuê phòng trọ tiếng Việt.
+                    Chỉ đọc từ văn bản OCR dưới đây và trả về đúng 1 JSON theo schema.
+                    QUY TẮC BẮT BUỘC:
+                    - Chỉ điền những thông tin có thật và đọc được trong văn bản OCR.
+                    - Nếu thông tin không có, để trống hoặc có ký hiệu ⟦KHÔNG ĐỌC RÕ:...⟧, trả về chuỗi rỗng "".
+                    - TUYỆT ĐỐI KHÔNG tự bịa tên người thuê, số điện thoại, ngày tháng hoặc số tiền.
+                    - Các trường ngày (`contractDate`, `startDate`, `endDate`) chuẩn hóa sang `YYYY-MM-DD` nếu đọc rõ được ngày/tháng/năm.
+                    - Các trường số tiền (`rent`, `deposit`, `electricityPrice`, `waterPrice`, `internetPrice`, `servicePrice`) chỉ trả số nguyên VND (ví dụ `2500000`), không kèm chữ hoặc dấu chấm.
+                    """;
+            List<String> keys = List.of(
+                    "contractNumber", "contractDate",
+                    "landlordName", "landlordPhone", "landlordIdentity", "landlordAddress",
+                    "tenantName", "tenantPhone", "tenantIdentity", "tenantAddress",
+                    "startDate", "endDate",
+                    "rent", "deposit", "paymentDay", "paymentCycle", "paymentMethod",
+                    "electricityPrice", "initialElectricityReading", "waterPrice", "initialWaterReading", "internetPrice", "servicePrice",
+                    "detectedRoomNumber", "detectedPropertyAddress"
+            );
+            var props = new LinkedHashMap<String, Object>();
+            for (String k : keys) props.put(k, Map.of("type", "STRING"));
+
+            String clipped = transcript.length() > 30000 ? transcript.substring(0, 30000) : transcript;
+            var response = sendVisionRequest(prompt, List.of(Map.of("text", clipped)), Map.of(
+                    "temperature", 0, "maxOutputTokens", 2048, "responseMimeType", "application/json",
+                    "responseSchema", Map.of("type", "OBJECT", "properties", props)), 30, 1);
+            if (response.statusCode() != 200) return fallback;
+            String answer = usesGateway() ? gateway.answer(response.body())
+                    : geminiAnswer(json.readTree(response.body()).path("candidates").path(0));
+            JsonNode obj = json.readTree(answer);
+            if (!obj.isObject()) return fallback;
+
+            Map<String, String> aiFields = new LinkedHashMap<>();
+            for (String k : keys) {
+                if (!k.startsWith("detected")) {
+                    String val = obj.path(k).asText("");
+                    if (!val.isBlank()) aiFields.put(k, val);
+                }
+            }
+            return ExternalContractOcrParser.mergeWithAi(
+                    fallback,
+                    aiFields,
+                    obj.path("detectedRoomNumber").asText(""),
+                    obj.path("detectedPropertyAddress").asText(""),
+                    room.getRoomNumber(),
+                    transcript);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return fallback;
+        } catch (Exception ignored) {
+            return fallback;
+        } finally {
+            concurrent.release();
+        }
+    }
+
+    public static List<ValidatedFile> validateFilesForArchive(List<MultipartFile> files) {
+        List<ValidatedFile> validated = validateFilesStatic(files);
+        int totalPages = 0;
+        for (ValidatedFile vf : validated) {
+            int pages = "application/pdf".equals(vf.mime()) ? countPdfPages(vf.bytes()) : 1;
+            totalPages += pages;
+            if (totalPages > MAX_TOTAL_PAGES) {
+                throw new BadRequestException(
+                        "Tổng số trang (" + totalPages + ") vượt giới hạn tối đa " + MAX_TOTAL_PAGES + " trang. Vui lòng chia nhỏ tài liệu.");
+            }
+        }
+        return validated;
+    }
+
+    private static List<ValidatedFile> validateFilesStatic(List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            throw new BadRequestException("Vui lòng tải lên ít nhất 1 tệp ảnh JPG/PNG hoặc PDF hợp đồng gốc.");
+        }
+        if (files.size() > MAX_FILES) {
+            throw new BadRequestException("Chỉ được chọn tối đa " + MAX_FILES + " tệp (hiện có " + files.size() + " tệp). Không bỏ bớt tự động; vui lòng gỡ bớt tệp.");
+        }
+        long totalBytes = 0;
+        List<ValidatedFile> validated = new ArrayList<>(files.size());
+        for (MultipartFile file : files) {
+            ValidatedFile vf = validateSingleFile(file);
+            totalBytes += vf.bytes().length;
+            if (totalBytes > MAX_TOTAL_BYTES) {
+                throw new BadRequestException("Tổng dung lượng các tệp vượt quá 10 MB. Vui lòng giảm dung lượng hoặc gỡ bớt tệp.");
+            }
+            validated.add(vf);
+        }
+        return validated;
     }
 
     private static AppException pageFailure(String message) {

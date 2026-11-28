@@ -253,7 +253,7 @@ export function MyPropertiesScreen() {
           <AnimatedPressable
             scaleTo={0.985}
             accessibilityRole="button"
-            accessibilityLabel="Mở màn Phiếu thu và Công nợ"
+            accessibilityLabel="Mở màn Hóa đơn và công nợ"
             style={s.opsShortcutBtn}
             onPress={() => {
               const firstOwned = records.find(item => item.propertyId != null);
@@ -269,7 +269,7 @@ export function MyPropertiesScreen() {
               <Feather name="file-text" size={16} color={c.primary} />
             </View>
             <Text style={s.utilityShortcutTitle} numberOfLines={1}>
-              Phiếu thu & Công nợ
+              Hóa đơn &amp; công nợ
             </Text>
           </AnimatedPressable>
         </View>
