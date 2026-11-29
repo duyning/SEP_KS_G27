@@ -6,6 +6,18 @@ function pendingRegistration(data) {
 }
 
 export const hostApi = {
+  async postTemplateProperties(signal) {
+    const data = await request('/post-templates', { basePath: '/api/host', signal });
+    if (!Array.isArray(data) || !data.every(property =>
+      Number.isInteger(property?.propertyId) && property.propertyId > 0 && typeof property.name === 'string'
+      && Array.isArray(property.roomTypes) && property.roomTypes.length > 0 && property.roomTypes.every(room =>
+        Number.isInteger(room?.roomTypeId) && room.roomTypeId > 0 && typeof room.name === 'string'
+        && Number.isInteger(room.availableRooms) && room.availableRooms > 0 && Array.isArray(room.amenities)
+      ))) {
+      throw new ApiError('Dữ liệu mẫu bài đăng không hợp lệ. Vui lòng thử lại.', 502);
+    }
+    return data;
+  },
   async confirmAvailability(id, signal) {
     const value = await request(`/room-types/${roomTypeId(id)}/availability-confirmation`, {basePath:'/api/host', method:'POST', signal});
     if (!value || value.roomTypeId !== Number(id) || value.availabilityConfirmationStatus !== 'CURRENT'

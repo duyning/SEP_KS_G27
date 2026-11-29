@@ -4,7 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.response.AccommodationPage;
 import org.hlrcs.dto.response.AccommodationSummary;
 import org.hlrcs.dto.response.AccommodationDetail;
+import org.hlrcs.dto.response.HostPostTemplateProperty;
 import org.hlrcs.dto.request.PropertyRegistrationRequest;
+import org.hlrcs.entity.Property;
 import org.hlrcs.entity.RoomType;
 import org.hlrcs.exception.BadRequestException;
 import org.hlrcs.exception.ResourceNotFoundException;
@@ -293,11 +295,7 @@ public class AccommodationService {
         var type = publicType(propertyId, roomTypeId);
         var property = type.getProperty();
         var registration = property.getRegistration();
-        PropertyRegistrationRequest profile = null;
-        if (registration.getRegistrationDetails() != null) {
-            try { profile = json.readValue(registration.getRegistrationDetails(), PropertyRegistrationRequest.class); }
-            catch (tools.jackson.core.JacksonException ignored) { /* Legacy registrations may have no structured fields. */ }
-        }
+        var profile = approvedProfile(property);
         var summary = summaries(List.of(type), origin).get(0);
         Map<String, AccommodationDetail.Photo> gallery = new LinkedHashMap<>();
         for (var image : images.findPublicImageMetadata(List.of(roomTypeId))) {
@@ -336,6 +334,36 @@ public class AccommodationService {
                         .toList(),
                 summaries(roomTypes.findAll(PublicAccommodationPolicy.visible().and((root, query, cb) ->
                         cb.equal(root.get("property").get("propertyId"), propertyId)), Sort.by("price", "roomTypeId"))));
+    }
+
+    public List<HostPostTemplateProperty> shareableProperties(Integer ownerId) {
+        var types = roomTypes.findAll(PublicAccommodationPolicy.visible().and((root, query, cb) ->
+                cb.equal(root.get("property").get("owner").get("userId"), ownerId)),
+                Sort.by("property.propertyId", "price", "roomTypeId"));
+        var vacancies = publicVacancies(types);
+        var grouped = new LinkedHashMap<Property, List<HostPostTemplateProperty.RoomType>>();
+        for (var type : types) {
+            long available = vacancies.getOrDefault(type.getRoomTypeId(), 0L);
+            if (available == 0) continue;
+            grouped.computeIfAbsent(type.getProperty(), key -> new ArrayList<>())
+                    .add(new HostPostTemplateProperty.RoomType(type.getRoomTypeId(), type.getRoomType(),
+                            type.getPrice(), type.getAreaSqm(), type.getCapacity(), roomAmenities(type), available));
+        }
+        return grouped.entrySet().stream().map(entry -> {
+            var property = entry.getKey();
+            return new HostPostTemplateProperty(property.getPropertyId(), property.getName(), property.getAddress(),
+                    publicContact(approvedProfile(property)), entry.getValue());
+        }).toList();
+    }
+
+    private PropertyRegistrationRequest approvedProfile(Property property) {
+        String details = property.getRegistration().getRegistrationDetails();
+        if (details == null) return null;
+        try {
+            return json.readValue(details, PropertyRegistrationRequest.class);
+        } catch (tools.jackson.core.JacksonException ignored) {
+            return null;
+        }
     }
 
     /** Only the property registration's contact fields are approved for public use; never fall back to User.phoneNumber. */
@@ -377,9 +405,7 @@ public class AccommodationService {
 
     private List<AccommodationSummary> summaries(List<RoomType> types, SearchOrigin origin) {
         if (types.isEmpty()) return List.of();
-        var ids = types.stream().map(RoomType::getRoomTypeId).toList();
-        var vacancies = rooms.countPublicVacancies(ids).stream().collect(Collectors.toMap(
-                RoomRepository.VacancyCount::getRoomTypeId, RoomRepository.VacancyCount::getAvailableRooms));
+        var vacancies = publicVacancies(types);
         var now = java.time.Instant.now();
         var covers = coverImages(types);
         return types.stream().map(type -> {
@@ -394,6 +420,13 @@ public class AccommodationService {
                     type.getElectricityPrice(), type.getWaterPrice(), coordinates[0], coordinates[1],
                     confirmedAt, freshness, "STALE".equals(freshness), distance(origin, coordinates));
         }).toList();
+    }
+
+    private Map<Integer, Long> publicVacancies(List<RoomType> types) {
+        if (types.isEmpty()) return Map.of();
+        var ids = types.stream().map(RoomType::getRoomTypeId).toList();
+        return rooms.countPublicVacancies(ids).stream().collect(Collectors.toMap(
+                RoomRepository.VacancyCount::getRoomTypeId, RoomRepository.VacancyCount::getAvailableRooms));
     }
 
     /** Read only the approved registration, never a pending location change. */

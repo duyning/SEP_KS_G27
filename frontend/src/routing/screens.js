@@ -31,6 +31,7 @@ export const screens = [
   screen('profile.html', '/profile', 'member', 'Hồ sơ cá nhân', 'profile', { integration: 'partial' }),
   screen(null, '/contracts/sign', 'member', 'Ký hợp đồng', 'contractSigning', { integration: 'connected' }),
   screen('host-dashboard.html', '/host', 'host', 'Bảng điều khiển', 'dashboard', { metrics: ['Nhà trọ của tôi', 'Loại phòng', 'Phòng còn trống', 'Yêu cầu xem phòng'], sections: ['Tình trạng nhà trọ', 'Yêu cầu xem phòng gần đây', 'Thông báo vận hành'] }),
+  screen(null, '/host/post-templates', 'host', 'Mẫu bài đăng', 'postTemplates', { integration: 'connected' }),
   screen('host-property.html', '/host/property', 'host', 'Nhà trọ của tôi', 'detail', { sections: ['Thông tin nhà trọ', 'Hồ sơ xác minh', 'Loại phòng & giá thuê', 'Vị trí & liên hệ'], links: [['Đăng ký nhà trọ', '/host/property/new'], ['Cập nhật thông tin', '/host/property/edit']] }),
   screen('host-property-create.html', '/host/property/new', 'host', 'Đăng ký nhà trọ', 'propertyForm'),
   screen('host-property-edit.html', '/host/property/edit', 'host', 'Cập nhật thông tin nhà trọ', 'propertyForm'),

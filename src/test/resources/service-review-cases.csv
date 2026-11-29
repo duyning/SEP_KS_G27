@@ -1,0 +1,51 @@
+id,action,capability,listing,reason,revision,fixture,expected,type
+1,Review,APPROVE,APPROVE,Null,4,New application,CREATE,N
+2,Review,APPROVE,APPROVE,2000,4,Existing active capability,CREATE,B
+3,Review,APPROVE,REJECT,10,4,Existing revoked capability,CAPABILITY_ONLY,B
+4,Review,REJECT,REJECT,10,4,Update with revoked capability,REJECT,N
+5,Review,APPROVE,APPROVE,10,4,Update with existing snapshot,UPDATE,N
+6,Review,APPROVE,APPROVE,10,4,Delete with no prior registration link,DELETE,N
+7,Review,APPROVE,APPROVE,10,4,Custom area and negotiable price,CREATE,N
+8,Review,UNKNOWN,APPROVE,Null,4,New application,DECISIONS,A
+9,Review,APPROVE,UNKNOWN,Null,4,New application,DECISIONS,A
+10,Review,REJECT,APPROVE,10,4,New application,INCOMPATIBLE,A
+11,Review,REJECT,REJECT,9,4,New application,REVIEW_REASON,B
+12,Review,APPROVE,APPROVE,2001,4,New application,REVIEW_REASON,B
+13,Review,APPROVE,APPROVE,Null,4,Application missing,MISSING,A
+14,Review,APPROVE,APPROVE,Null,4,Reviewer is a regular user,FORBIDDEN,A
+15,Review,APPROVE,APPROVE,Null,4,Reviewer is inactive staff,FORBIDDEN,A
+16,Review,APPROVE,APPROVE,Null,4,Reviewer is applicant,SELF,A
+17,Review,APPROVE,APPROVE,Null,4,Application already approved,PROCESSED,A
+18,Review,APPROVE,APPROVE,Null,3,New application,STALE,A
+19,Review,APPROVE,APPROVE,Null,4,Applicant lock lookup empty,OWNER_MISSING,A
+20,Review,APPROVE,APPROVE,Null,4,Applicant inactive,OWNER_INACTIVE,A
+21,Review,APPROVE,APPROVE,Null,4,Target owned by another provider,WRONG_OWNER,A
+22,Review,APPROVE,APPROVE,Null,4,Update with revoked capability,STALE_TARGET,A
+23,Review,APPROVE,APPROVE,Null,4,Target deleted,STALE_TARGET,A
+24,Review,APPROVE,APPROVE,Null,4,Target revision changed,STALE_TARGET,A
+25,Review,APPROVE,APPROVE,Null,4,Document bytes null,DOCUMENT,A
+26,Review,APPROVE,APPROVE,Null,4,Document bytes empty,DOCUMENT,A
+27,Review,APPROVE,APPROVE,Null,4,Capability type missing,CAPABILITY,A
+28,Review,APPROVE,APPROVE,Null,4,Other active listing has same name,DUPLICATE_NAME,A
+29,Review,APPROVE,APPROVE,Null,4,Service name null,DETAILS,A
+30,Review,APPROVE,APPROVE,Null,4,Service name blank,DETAILS,A
+31,Review,APPROVE,APPROVE,Null,4,Description null,DETAILS,A
+32,Review,APPROVE,APPROVE,Null,4,Description blank,DETAILS,A
+33,Review,APPROVE,APPROVE,Null,4,Both service areas null,DETAILS,A
+34,Review,APPROVE,APPROVE,Null,4,Both service areas blank,DETAILS,A
+35,Review,APPROVE,APPROVE,Null,4,Contact null,DETAILS,A
+36,Review,APPROVE,APPROVE,Null,4,Contact blank,DETAILS,A
+37,Review,APPROVE,APPROVE,Null,4,Pricing type invalid,DETAILS,A
+38,Review,APPROVE,APPROVE,Null,4,Fixed price null,DETAILS,A
+39,Review,APPROVE,APPROVE,Null,4,Fixed price zero,DETAILS,B
+40,Review,APPROVE,APPROVE,Null,4,Listing already linked to application,DUPLICATE_LISTING,A
+41,Supplement,None,None,10,4,New application,SUPPLEMENT,B
+42,Supplement,None,None,2000,4,Admin with legacy assignment elsewhere,SUPPLEMENT,B
+43,Supplement,None,None,9,4,New application,SUPPLEMENT_REASON,B
+44,Supplement,None,None,2001,4,New application,SUPPLEMENT_REASON,B
+45,Supplement,None,None,10,4,Application missing,MISSING,A
+46,Supplement,None,None,10,4,Reviewer is applicant,SELF,A
+47,Supplement,None,None,10,4,Application already approved,PROCESSED,A
+48,Supplement,None,None,10,3,New application,STALE_SUPPLEMENT,A
+49,Supplement,None,None,10,4,Reviewer is a regular user,FORBIDDEN,A
+50,Review,APPROVE,REJECT,10,4,Legacy delete without target,CAPABILITY_ONLY,A

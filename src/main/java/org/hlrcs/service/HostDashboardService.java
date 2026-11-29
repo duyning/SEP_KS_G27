@@ -4,12 +4,14 @@ import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.response.HostDashboardResponse;
 import org.hlrcs.dto.response.HostDashboardResponse.PropertySummary;
 import org.hlrcs.dto.response.HostDashboardResponse.ViewingSummary;
+import org.hlrcs.dto.response.HostPostTemplateProperty;
 import org.hlrcs.entity.RoomType;
 import org.hlrcs.entity.enums.BookingStatus;
 import org.hlrcs.entity.enums.RegistrationStatus;
 import org.hlrcs.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -22,6 +24,11 @@ public class HostDashboardService {
     private final BookingRepository bookings;
     private final PropertyRegistrationRepository registrations;
     private final RoomRepository rooms;
+    private final AccommodationService accommodations;
+
+    public List<HostPostTemplateProperty> getPostTemplateProperties() {
+        return accommodations.shareableProperties(authService.getCurrentUser().getUserId());
+    }
 
     @Transactional(readOnly = true)
     public HostDashboardResponse getDashboard() {

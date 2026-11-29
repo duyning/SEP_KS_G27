@@ -19,6 +19,7 @@ const CommunityReportsPage = lazy(() => import('./CommunityReportsPage.jsx'));
 
 // Host Pages (lazy-loaded per route)
 const HostDashboardPage = lazy(() => import('./host/HostDashboardPage.jsx'));
+const HostPostTemplatesPage = lazy(() => import('./host/HostPostTemplatesPage.jsx'));
 const HostManagementWorkspace = lazy(() => import('./host/HostManagementWorkspace.jsx'));
 const HostPropertyCreatePage = lazy(() => import('./host/HostPropertyCreatePage.jsx'));
 const HostPropertyEditPage = lazy(() => import('./host/HostPropertyEditPage.jsx'));
@@ -83,6 +84,8 @@ export default function PortalScreens({ screen }) {
     // Host Routes
     case '/host':
       return <HostDashboardPage />;
+    case '/host/post-templates':
+      return <HostPostTemplatesPage />;
     case '/host/property/new':
       return <HostPropertyCreatePage />;
     case '/host/property/edit':
