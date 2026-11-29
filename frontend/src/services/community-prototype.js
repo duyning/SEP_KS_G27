@@ -1,6 +1,6 @@
 export const communityCategories=[['ALL','🌐','Tất cả'],['ROOM_TRANSFER','🏠','Nhượng phòng'],['ROOMMATE','👥','Tìm người ở ghép'],['SECOND_HAND','📦','Đồ cũ sinh viên']];
 export const communityZones=[['all','Tất cả khu vực Hòa Lạc'],['tan-xa','Tân Xã (Gần ĐH FPT)'],['thach-hoa','Thạch Hòa (Gần ĐHQG, Chợ)'],['binh-yen','Bình Yên (Khu yên tĩnh)'],['cnc','Khu CNC Hòa Lạc'],['khac','Khu vực khác']];
-export const communitySorts=[['newest','Mới đăng nhất'],['oldest','Cũ nhất'],['price-asc','Giá thấp đến cao'],['price-desc','Giá cao đến thấp']];
+export const communitySorts=[['newest','Bài đăng mới nhất'],['oldest','Bài đăng cũ nhất'],['price-asc','Giá từ thấp đến cao'],['price-desc','Giá từ cao đến thấp']];
 export function paginateCommunityPosts(posts,rawPage=1,pageSize=8){
  const totalPages=Math.max(1,Math.ceil(posts.length/pageSize));
  const requested=Number(rawPage),page=Number.isSafeInteger(requested)&&requested>0?Math.min(requested,totalPages):1;

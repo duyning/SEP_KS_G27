@@ -17,6 +17,7 @@ import {
 import { canAccess, landingFor, screens } from './routing/screens.js';
 
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
+const LegalPolicyPage = lazy(() => import('./pages/LegalPolicyPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const BecomeHostPage = lazy(() => import('./pages/HostOnboardingPage.jsx'));
 const ContractSigningPage = lazy(() => import('./pages/ContractSigningPage.jsx'));
@@ -30,6 +31,7 @@ function ScreenRoute({ screen }) {
     return <Navigate to={landingFor(user)} replace />;
   }
   if (screen.kind === 'redirect') return <Navigate to={`${screen.to}${location.search}${location.hash}`} replace />;
+  if (screen.kind === 'legal') return <LegalPolicyPage policy={screen.policy} />;
   if (screen.kind === 'auth') {
     return (
       <Suspense fallback={<GlobalLoading message={DEFAULT_GLOBAL_LOADING_MESSAGE} />}>
@@ -84,11 +86,13 @@ export default function App() {
     if (!hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, hash]);
 
-  if (loading) {
+  // Legal notices must remain readable even when the session API is unavailable.
+  const legalRoute = screens.some(screen => screen.kind === 'legal' && screen.path === pathname);
+  if (loading && !legalRoute) {
     return <GlobalLoading message={DEFAULT_SESSION_LOADING_MESSAGE} />;
   }
 
-  if (sessionError) {
+  if (sessionError && !legalRoute) {
     return (
       <GlobalLoading
         error={sessionError}

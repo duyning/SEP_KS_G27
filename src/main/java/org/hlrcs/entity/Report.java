@@ -44,6 +44,9 @@ public class Report {
 
     private String postTitle;
 
+    @Column(columnDefinition = "MEDIUMTEXT")
+    private String postSnapshot;
+
     @Enumerated(EnumType.STRING)
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 50)

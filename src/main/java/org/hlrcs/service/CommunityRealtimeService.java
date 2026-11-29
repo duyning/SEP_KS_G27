@@ -44,12 +44,6 @@ public class CommunityRealtimeService {
                     : Map.of("type", event.type(), "postId", event.postId()));
     }
 
-    @TransactionalEventListener
-    public void messagesChanged(MessagingChanged event) {
-        for (var client : clients) if (event.visibleTo(client.userId()))
-            send(client, Map.of("type", "messages", "conversationId", event.conversationId()));
-    }
-
     @jakarta.annotation.PostConstruct
     public void start() { heartbeatClock.scheduleWithFixedDelay(this::heartbeat, 15, 15, TimeUnit.SECONDS); }
     public void heartbeat() { for (var client : clients) send(client, Map.of("type", "heartbeat")); }

@@ -176,6 +176,20 @@
   flex-wrap: wrap;
 }
 
+.prototype-community .community-hero-actions .btn-create-post {
+  min-height: 62px;
+  padding: 18px 38px;
+  font-size: 17px;
+  gap: 10px;
+  justify-content: center;
+}
+
+@media (min-width: 1024px) {
+  .prototype-community .community-hero-actions {
+    margin-right: 48px;
+  }
+}
+
 .prototype-community .btn-create-post {
   display: inline-flex;
   align-items: center;

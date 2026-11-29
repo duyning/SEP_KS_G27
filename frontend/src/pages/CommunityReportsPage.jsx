@@ -15,7 +15,7 @@ import '../styles/community-reports.css';
 
 const adminPath = '/admin/community/reports';
 
-const queueFilters = { ALL: 'Tất cả', OPEN: reportStatuses.OPEN, RESOLVED: reportStatuses.RESOLVED, DISMISSED: reportStatuses.DISMISSED };
+const queueFilters = { OPEN: reportStatuses.OPEN, RESOLVED: reportStatuses.RESOLVED, DISMISSED: reportStatuses.DISMISSED, ALL: 'Tất cả' };
 const statusIcons = { ALL: Layers3, OPEN: Clock3, RESOLVED: ShieldCheck, DISMISSED: Inbox };
 const reasonOptions = {
   ALL: ['Tất cả lý do', ListFilter], FRAUD: ['Lừa đảo', ShieldAlert], SPAM: ['Spam / đăng trùng', Copy],
@@ -122,7 +122,7 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const canHide = post?.status === 'APPROVED';
+  const canHide = !data.postDeleted && post?.status === 'APPROVED';
   const openReports = data.relatedReports.filter(item => item.status === 'OPEN');
   const reasonCounts = new Map();
   for (const item of data.relatedReports) {
@@ -131,7 +131,7 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
   }
   const filteredReports = reasonFilter === 'ALL' ? data.relatedReports
     : data.relatedReports.filter(item => reasonKey(item) === reasonFilter);
-  const showSelected = selected && (reasonFilter === 'ALL' || reasonKey(report) === reasonFilter);
+  const showSelected = reasonFilter === 'ALL' || reasonKey(report) === reasonFilter;
   const chosenAction = action === 'HIDE_POST' && !canHide ? '' : action;
 
   async function submit(event) {
@@ -165,8 +165,9 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
       <ShieldCheck size={16} aria-hidden="true" />Ra quyết định
     </button>}
     <div className="prototype-community report-post-preview">
+      {data.postDeleted && <div className="report-deleted-banner" role="status"><span className="report-deleted-tag">Bài viết đã bị xóa</span><p>Đang xem nội dung được lưu phục vụ xử lý báo cáo. Ảnh/video gốc đã xóa không còn khả dụng.</p></div>}
       {post ? <CommunityFeedCard post={post} showStatus>
-        <CommunityPostFooter post={post} preview />
+        {!data.postDeleted && <CommunityPostFooter post={post} preview />}
       </CommunityFeedCard> : <section className="ad-panel community-report-panel">
         <h2>Bài viết #{report.postId}</h2>
         <p>{report.postTitle && <strong>{report.postTitle}. </strong>}Bài viết đã bị xóa.</p>
@@ -200,36 +201,23 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
             <span> Quyết định vẫn áp dụng cho toàn bộ báo cáo đang chờ.</span></p>
         </div>
         {filteredReports.length > 0 ? <ul className="report-related-list">
-          {filteredReports.map(item => <li key={item.id}>
+          {filteredReports.map(item => <li key={item.id} className={`report-inline-card${showSelected && item.id === report.id ? ' is-selected' : ''}`}>
             <Link to={reportUrl(item.id, true)} aria-current={showSelected && item.id === report.id ? 'page' : undefined}>
               <div><strong>#{item.id} · {reasonLabel(item)}</strong>
-                <small>{item.reporter} · <AdminReportTime value={item.createdAt} /></small></div>
+                <small>Người gửi: {item.reporter} · <AdminReportTime value={item.createdAt} /></small></div>
               <ReportStatus status={item.status} />
             </Link>
+            {showSelected && item.id === report.id && <div className="report-inline-body">
+              <p className="community-report-description"><strong>Nội dung báo cáo:</strong> {data.details || 'Không có mô tả bổ sung.'}</p>
+              {data.hasEvidence && <details className="report-inline-evidence"><summary>Xem ảnh bằng chứng</summary><ReportEvidence key={report.id} id={report.id} /></details>}
+              {report.status !== 'OPEN' && <dl className="report-inline-resolution">
+                <div><dt>Người xử lý</dt><dd>{data.handler || '—'}</dd></div>
+                <div><dt>Thời điểm xử lý</dt><dd><AdminReportTime value={data.resolvedAt} /></dd></div>
+                <div><dt>Kết quả xử lý</dt><dd className="community-report-description">{data.resolutionNote || '—'}</dd></div>
+              </dl>}
+            </div>}
           </li>)}
         </ul> : <p className="report-reason-empty">Không có báo cáo thuộc lý do này.</p>}
-        {showSelected && (
-          <section className="report-selected" aria-labelledby="report-selected-title">
-            <h3 id="report-selected-title">Thông tin báo cáo #{report.id}</h3>
-            <dl className="report-detail-meta">
-              <div><dt>Người gửi</dt><dd>{report.reporter}</dd></div>
-              <div><dt>Thời điểm gửi</dt><dd><AdminReportTime value={report.createdAt} /></dd></div>
-            </dl>
-            <div className="report-reason-box">
-              <h3>{reasonLabel(report)}</h3>
-              {data.details && <p className="community-report-description">{data.details}</p>}
-            </div>
-            <div className="report-evidence-block">
-              <h3>Ảnh bằng chứng</h3>
-              {data.hasEvidence ? <ReportEvidence key={report.id} id={report.id} /> : <p>Người gửi chưa đính kèm ảnh.</p>}
-            </div>
-            {report.status !== 'OPEN' && <dl>
-              <div><dt>Người xử lý</dt><dd>{data.handler || '—'}</dd></div>
-              <div><dt>Thời điểm xử lý</dt><dd><AdminReportTime value={data.resolvedAt} /></dd></div>
-              <div><dt>Lý do xử lý</dt><dd className="community-report-description">{data.resolutionNote || '—'}</dd></div>
-            </dl>}
-          </section>
-        )}
       </div>
     </section>
     {decisionOpen && openReports.length > 0 && (

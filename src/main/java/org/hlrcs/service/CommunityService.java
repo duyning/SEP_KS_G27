@@ -26,10 +26,17 @@ import java.util.Comparator;
 public class CommunityService {
     private java.util.function.Consumer<CommunityNotificationEvent> notificationEvents = event -> {};
     private java.util.function.Consumer<CommunityRealtimeEvent> liveEvents = event -> {};
+    private java.util.function.Consumer<CommunityReportArchive.Deleting> archiveEvents = event -> {};
+    private org.hlrcs.repository.ReportRepository reportRepository;
     @org.springframework.beans.factory.annotation.Autowired
     void notificationPublisher(org.springframework.context.ApplicationEventPublisher publisher) {
         notificationEvents = publisher::publishEvent;
         liveEvents = publisher::publishEvent;
+        archiveEvents = publisher::publishEvent;
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    void reportLookup(org.hlrcs.repository.ReportRepository reportRepository) {
+        this.reportRepository = reportRepository;
     }
 
     private final PostRepository posts;
@@ -119,8 +126,10 @@ public class CommunityService {
             throw new ResourceNotFoundException("Không tìm thấy bài viết của bạn.");
         }
         // Use the same lock as moderation; authors may delete in every status.
+        archiveEvents.accept(new CommunityReportArchive.Deleting(response(post, false)));
         liveEvents.accept(CommunityRealtimeEvent.post(post, post.getStatus() == PostStatus.APPROVED));
         liveEvents.accept(CommunityRealtimeEvent.reports(id));
+        liveEvents.accept(new CommunityRealtimeEvent("comment-reports", id, null, false, false, true));
         // Remove dependent rows even in databases created by Hibernate without ON DELETE CASCADE.
         posts.deleteCommentsForPost(id);
         posts.deleteMediaForPost(id);
@@ -144,8 +153,10 @@ public class CommunityService {
                         .map(log -> new Activity(log.getLogId(), log.getAction(), log.getNote(),
                                 log.getStaff().getFullName(), log.getCreatedAt())).toList());
         Scan current = null;
+        var aiSettings = autoModeration.settings();
+        boolean showAi = aiSettings != null && aiSettings.mode() != CommunityAutoModeration.Mode.OFF && aiSettings.configured();
         for (CommunityScan scan : scans.findByPostIdOrderByRevisionDesc(id)) {
-            if (scan.getRevision() == post.revision()) current = autoModeration.view(scan);
+            if (showAi && scan.getRevision() == post.revision()) current = autoModeration.view(scan);
             if (scan.getDecision() != null) {
                 history.add(new Activity(-scan.getId(), scan.getDecision().name(), scan.getDecisionNote(),
                         "Hệ thống tự duyệt", scan.getFinishedAt()));
@@ -239,17 +250,27 @@ public class CommunityService {
     }
 
     CommunityPostResponse response(Post post, boolean privateView) {
-        return response(post, privateView, comments.countByPost_PostId(post.getPostId()));
+        boolean reported = reportedPostIds(List.of(post)).contains(post.getPostId());
+        return response(post, privateView, comments.countVisibleByPost(post.getPostId()), reported);
     }
 
     List<CommunityPostResponse> responses(List<Post> values, boolean privateView) {
         if (values.isEmpty()) return List.of();
         var counts = comments.countForPosts(values.stream().map(Post::getPostId).toList()).stream()
                 .collect(java.util.stream.Collectors.toMap(CommentRepository.PostCount::getPostId, CommentRepository.PostCount::getTotal));
-        return values.stream().map(post -> response(post, privateView, counts.getOrDefault(post.getPostId(), 0L))).toList();
+        var reportedIds = reportedPostIds(values);
+        return values.stream().map(post -> response(post, privateView, counts.getOrDefault(post.getPostId(), 0L), reportedIds.contains(post.getPostId()))).toList();
     }
 
-    private CommunityPostResponse response(Post post, boolean privateView, long commentCount) {
+    private java.util.Set<Integer> reportedPostIds(List<Post> values) {
+        if (reportRepository == null || values.isEmpty()) return java.util.Set.of();
+        var viewer = auth.getCurrentUserOrNull();
+        if (viewer == null) return java.util.Set.of();
+        return java.util.Set.copyOf(reportRepository.findReportedTargetIds(
+                org.hlrcs.entity.enums.ReportTargetType.POST, viewer.getUserId(), values.stream().map(Post::getPostId).toList()));
+    }
+
+    private CommunityPostResponse response(Post post, boolean privateView, long commentCount, boolean reportedByMe) {
         String type = switch (post.getPostType()) {
             case PASS_ROOM -> "ROOM_TRANSFER";
             case ROOMMATE -> "ROOMMATE";
@@ -266,6 +287,6 @@ public class CommunityService {
                 privateView ? post.getReviewNote() : null,
                 privateView && post.getReviewer() != null ? post.getReviewer().getFullName() : null,
                 privateView ? post.getReviewedAt() : null, images.metadata(post.getPostId()), videos.metadata(post.getPostId()),
-                commentCount, post.getContentFormat());
+                commentCount, post.getContentFormat(), reportedByMe);
     }
 }

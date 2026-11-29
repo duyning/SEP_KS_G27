@@ -57,6 +57,16 @@ public class CommunityCommentController {
         return ApiResponse.success("Đã cập nhật bình luận.", service.update(postId, commentId, request));
     }
 
+    public record HideCommentRequest(boolean hidden) {}
+
+    @PutMapping("/{commentId}/hidden")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<CommunityCommentResponse> setHidden(@PathVariable Integer postId, @PathVariable Integer commentId,
+            @RequestBody HideCommentRequest request) {
+        return ApiResponse.success(request.hidden() ? "Đã ẩn bình luận." : "Đã hiện lại bình luận.",
+                service.setHiddenByPostAuthor(postId, commentId, request.hidden()));
+    }
+
     @DeleteMapping("/{commentId}")
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<Void> delete(@PathVariable Integer postId, @PathVariable Integer commentId) {

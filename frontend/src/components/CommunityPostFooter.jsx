@@ -6,13 +6,9 @@ import Comments from './CommunityPostComments.jsx';
 import { canReportCommunityPost, isOwnCommunityPost } from '../services/community.js';
 import { communityApi } from '../services/community.js';
 import useCommunityLive from './useCommunityLive.js';
-import {useNavigate} from 'react-router-dom';
-import {useMessaging} from '../context/messagingState.js';
 
-export default function CommunityPostFooter({ post, deleting, onDelete, onReport, preview = false, focus = null }) {
+export default function CommunityPostFooter({ post, deleting, onDelete, onReport, preview = false, focus = null, reported = false }) {
   const { user } = useAuth();
-  const messaging=useMessaging(),navigate=useNavigate();
-  const [openingChat,setOpeningChat]=useState(false);
   const notify = useToast();
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -59,10 +55,6 @@ export default function CommunityPostFooter({ post, deleting, onDelete, onReport
         onClick={() => setExpanded(value => !value)}>
         <MessageCircle size={20} aria-hidden="true" /><span>{count} bình luận</span>
       </button>}
-      {!preview&&approved&&!owner&&<button type="button" className="community-message-action" disabled={openingChat} onClick={async()=>{
-        if(!user){navigate('/login',{state:{from:`/messages?recipient=${post.authorId}&post=${post.id}`}});return;}
-        setOpeningChat(true);try{await messaging.openTo(post.authorId,{kind:'COMMUNITY_POST',referenceId:post.id});}catch(e){notify?.(e.message,'error');}finally{setOpeningChat(false);}
-      }}><MessageCircle size={19} aria-hidden="true"/>{openingChat?'Đang mở…':'Nhắn tin'}</button>}
       <div className="community-post-footer-actions">
         <div className="community-post-options" ref={menuRef}>
           <button type="button" ref={trigger} className="community-post-options-trigger" aria-label={`Tùy chọn bài viết ${post.title}`}
@@ -74,11 +66,13 @@ export default function CommunityPostFooter({ post, deleting, onDelete, onReport
             <button type="button" disabled={!approved} onClick={() => copy(`${window.location.origin}/community#post-${post.id}`, 'Đã sao chép liên kết bài viết')}>
               <LinkIcon size={17} aria-hidden="true" /> Sao chép liên kết bài viết
             </button>
-            {onReport && canReportCommunityPost(post, user) && <button type="button" onClick={() => {
+            {onReport && canReportCommunityPost(post, user) && ((post.reportedByMe || reported) ? <button type="button" disabled>
+              <Flag size={17} aria-hidden="true" /> Đã báo cáo bài viết
+            </button> : <button type="button" onClick={() => {
               setMenuOpen(false);
               trigger.current?.focus();
               onReport(post);
-            }}><Flag size={17} aria-hidden="true" /> Báo cáo bài viết</button>}
+            }}><Flag size={17} aria-hidden="true" /> Báo cáo bài viết</button>)}
             {owner && onDelete && <button type="button" className="community-post-delete-option" disabled={deleting} onClick={() => {
               setMenuOpen(false);
               trigger.current?.focus();
@@ -88,6 +82,6 @@ export default function CommunityPostFooter({ post, deleting, onDelete, onReport
         </div>
       </div>
     </footer>
-    {expanded && approved && <Comments key={focus?.commentId || 'comments'} postId={post.id} panelId={panelId} user={user} onCount={setCount} focus={focus} />}
+    {expanded && approved && <Comments key={focus?.commentId || 'comments'} postId={post.id} postAuthorId={post.authorId} panelId={panelId} user={user} onCount={setCount} focus={focus} />}
   </>;
 }

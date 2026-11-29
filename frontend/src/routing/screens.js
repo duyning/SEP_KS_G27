@@ -15,6 +15,8 @@ export const screens = [
   screen('home.html', '/home', 'public', 'Trang chủ', 'redirect', { to: '/' }),
   screen('login.html', '/login', 'public', 'Đăng nhập', 'auth', { integration: 'connected' }),
   screen('register.html', '/register', 'public', 'Đăng ký', 'auth', { integration: 'connected' }),
+  screen(null, '/terms', 'public', 'Điều khoản dịch vụ', 'legal', { policy: 'terms', integration: 'connected' }),
+  screen(null, '/privacy', 'public', 'Chính sách bảo mật', 'legal', { policy: 'privacy', integration: 'connected' }),
   screen('search.html', '/search', 'public', 'Khám phá nhà trọ & Căn hộ tại Hòa Lạc', 'search'),
   screen('map-search.html', '/map', 'public', 'Bản đồ tìm nhà trọ Hòa Lạc', 'map'),
   screen('detail.html', '/properties/detail', 'public', 'Chi tiết nhà trọ', 'detail', { sections: ['Hình ảnh nhà trọ', 'Thông tin & tiện ích', 'Loại phòng & giá thuê', 'Vị trí', 'Đánh giá người thuê'], actions: ['Phòng yêu thích', 'Đặt lịch xem phòng', 'Báo cáo tin đăng'] }),
@@ -22,7 +24,6 @@ export const screens = [
   screen(null, '/favorites/compare', 'favorites', 'So sánh phòng yêu thích', 'comparison', {integration:'connected'}),
   screen('bookings.html', '/bookings', 'member', 'Lịch xem phòng', 'list', { columns: ['Nhà trọ', 'Chủ trọ', 'Lịch hẹn', 'Trạng thái'], filters: ['Tất cả lịch hẹn', 'Chờ xác nhận', 'Đã xác nhận', 'Đã hoàn thành', 'Đã hủy'] }),
   screen('community.html', '/community', 'public', 'Cộng đồng Cư dân & Sinh viên Hòa Lạc', 'community'),
-  screen(null, '/messages', 'member', 'Tin nhắn', 'messages', {integration:'connected'}),
   screen('services.html', '/services', 'public', 'Dịch vụ', 'services'),
   screen('service-detail.html', '/services/detail', 'public', 'Chi tiết dịch vụ', 'detail', { sections: ['Thông tin dịch vụ', 'Loại dịch vụ', 'Khu vực phục vụ', 'Nhà cung cấp'], actions: ['Liên hệ nhà cung cấp'] }),
   screen('notifications.html', '/notifications', 'member', 'Thông báo của bạn', 'notifications'),
@@ -53,6 +54,7 @@ export const screens = [
   screen('staff-assistance-request-detail.html', '/staff/assistance/detail', 'staff', 'Chi tiết yêu cầu hỗ trợ', 'supportDetail', { sections: ['Nội dung yêu cầu từ Chủ trọ', 'Thông tin liên quan (Nhà trọ)', 'Lịch sử xử lý & Nhật ký nghiệp vụ'] }),
   screen('admin-dashboard.html', '/admin', 'admin', 'Bảng điều khiển quản trị', 'admin', { integration: 'connected', metrics: ['Tài khoản hệ thống', 'Hồ sơ chờ xác minh', 'Bài viết chờ duyệt', 'Công việc cần xử lý'] }),
   screen(null, '/admin/community/reports', 'admin', 'Báo cáo bài viết cộng đồng', 'communityReports', { integration: 'connected' }),
+  screen(null, '/admin/community/comment-reports', 'admin', 'Báo cáo bình luận cộng đồng', 'communityCommentReports', { integration: 'connected' }),
 ];
 export const findScreen = pathname => screens.find(item => item.path === pathname);
 export const legacyTarget = filename => screens.find(item => item.source === filename)?.path;

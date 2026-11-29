@@ -1,8 +1,14 @@
 # HL-RCS — context và kiến trúc hiện tại
 
-Bổ sung 2026-11-25: [nhắn tin dùng chung](MESSAGING.md), hội thoại riêng giữa hai
-tài khoản ACTIVE, lịch sử/read cursor, gửi idempotent và SSE riêng theo thành viên.
-Tích hợp Community trước, có route `/messages` và resolver tham chiếu để mở rộng.
+Bổ sung 2026-11-30: [AI hỗ trợ báo cáo bình luận](COMMUNITY_COMMENT_REPORT_AI.md),
+công tắc riêng, xử lý cả báo cáo OPEN cũ, chỉ đề xuất cho Admin; kết quả bị bỏ
+khi nội dung/ngữ cảnh thay đổi hoặc báo cáo đã được xử lý. UI chỉ có nhãn trạng thái.
+
+Bổ sung 2026-11-29: [lịch sử chỉnh sửa bình luận](COMMUNITY_COMMENT_HISTORY.md),
+popup từ nhãn Đã chỉnh sửa, lưu phiên bản và kiểm soát quyền theo trạng thái hiện tại.
+
+Bổ sung 2026-11-29: [báo cáo và gỡ riêng bình luận Community](COMMUNITY_COMMENT_REPORTS.md),
+lưu snapshot, hàng đợi Admin theo commentId, quyết định có lý do/version và realtime.
 
 Bổ sung 2026-11-19: [module bài đăng tổng hợp Facebook](COLLECTED_POSTS.md)
 dùng worker Python/Playwright nội bộ, nháp trong MySQL, Staff/Admin chọn đăng hoặc

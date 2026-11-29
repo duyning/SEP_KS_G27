@@ -31,11 +31,18 @@ public class CommunityReportService {
     private java.util.function.Consumer<CommunityNotificationEvent> notificationEvents = event -> {};
     private java.util.function.Consumer<CommunityRealtimeEvent> liveEvents = event -> {};
     private java.util.function.Consumer<CommunityReportSubmitted> reportSubmitted = event -> {};
+    private NoticeService adminNotices;
+    private UserRepository adminUsers;
     @org.springframework.beans.factory.annotation.Autowired
     void notificationPublisher(org.springframework.context.ApplicationEventPublisher publisher) {
         notificationEvents = publisher::publishEvent;
         liveEvents = publisher::publishEvent;
         reportSubmitted = publisher::publishEvent;
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    void adminNotifier(NoticeService notices, UserRepository users) {
+        this.adminNotices = notices;
+        this.adminUsers = users;
     }
 
     private static final ReportTargetType TARGET = ReportTargetType.POST;
@@ -53,7 +60,7 @@ public class CommunityReportService {
     public record PostGroup(Integer postId, Integer selectedReportId, String postTitle, long reportCount,
                             long openCount, LocalDateTime latestAt) {}
     public record Detail(Summary report, String details, CommunityPostResponse post, boolean hasEvidence,
-                         String handler, String resolutionNote, LocalDateTime resolvedAt, List<Summary> relatedReports) {}
+                         String handler, String resolutionNote, LocalDateTime resolvedAt, List<Summary> relatedReports, boolean postDeleted) {}
     public record Page<T>(List<T> content, int number, int totalPages, long totalElements) {}
     public record FilterCount(long posts, long reports) {}
 
@@ -93,7 +100,7 @@ public class CommunityReportService {
         if (attachments.size() > 1) throw new FieldValidationException("evidence", "Chỉ được đính kèm một ảnh.");
         var image = attachments.isEmpty() ? null : CommunityImageService.validate(attachments.get(0), "evidence");
         var report = reports.saveAndFlush(Report.builder().targetType(TARGET).targetId(postId)
-                .reporter(reporter).postTitle(post.getTitle()).reasonCode(request.reason().name())
+                .reporter(reporter).postTitle(post.getTitle()).postSnapshot(CommunityReportSnapshot.capture(community.response(post, false))).reasonCode(request.reason().name())
                 .reason(details).status(ReportStatus.OPEN).build());
         if (image != null) {
             evidence.save(CommunityReportEvidence.builder().report(report).fileName(image.fileName())
@@ -102,7 +109,29 @@ public class CommunityReportService {
         liveEvents.accept(CommunityRealtimeEvent.reports(postId));
         reportSubmitted.accept(new CommunityReportSubmitted(report.getReportId(), postId));
         liveEvents.accept(new CommunityRealtimeEvent("my-reports", null, reporter.getUserId(), false, false, false));
+        notifyAdmins(report, post, reporter, request.reason(), details);
         return receipt(report);
+    }
+
+    private void notifyAdmins(Report report, Post post, User reporter, CommunityReportReason reason, String details) {
+        if (adminNotices == null || adminUsers == null) return;
+        String summary = reporter.getFullName() + " đã báo cáo bài viết (" + reasonLabel(reason) + ")."
+                + (details.isBlank() ? "" : " " + details);
+        String target = "/admin/community/reports?id=" + report.getReportId();
+        for (User admin : adminUsers.findByRoleAndStatusOrderByUserIdAsc(UserRole.ADMIN, UserStatus.ACTIVE)) {
+            adminNotices.send(admin, "COMMUNITY", "POST_REPORT", "Báo cáo bài viết: " + post.getTitle(),
+                    summary, details.isBlank() ? null : details, target, report.getReportId(), post.getPostId(), null);
+        }
+    }
+
+    static String reasonLabel(CommunityReportReason reason) {
+        return switch (reason) {
+            case FRAUD -> "Lừa đảo";
+            case SPAM -> "Spam / đăng trùng";
+            case INAPPROPRIATE -> "Nội dung không phù hợp";
+            case MISLEADING -> "Thông tin sai lệch";
+            case OTHER -> "Lý do khác";
+        };
     }
 
     @Transactional(readOnly = true)
@@ -194,10 +223,10 @@ public class CommunityReportService {
         var relatedReports = related.stream()
                 .sorted(Comparator.comparing(Report::getReportId).reversed())
                 .map(this::summary).toList();
-        return new Detail(summary(report), report.getReason(), post == null ? null : community.response(post, false),
+        return new Detail(summary(report), report.getReason(), post == null ? CommunityReportSnapshot.read(report.getPostSnapshot()) : community.response(post, false),
                 evidence.existsById(report.getReportId()),
                 report.getHandler() == null ? null : report.getHandler().getFullName(),
-                report.getResolutionNote(), report.getResolvedAt(), relatedReports);
+                report.getResolutionNote(), report.getResolvedAt(), relatedReports, post == null);
     }
 
     private Receipt receipt(Report report) {

@@ -1,20 +1,6 @@
-// Missing/deleted targets remain attached to the root. Never lose a reply.
+// All replies share the root's single visual level; keep replyToId for mentions.
 export function commentTree(replies) {
-  const nodes = new Map(replies.map(reply => [reply.id, { ...reply, children: [] }]));
-  const roots = [];
-  for (const node of nodes.values()) {
-    let parent = nodes.get(node.replyToId);
-    const seen = new Set([node.id]);
-    let cursor = parent;
-    while (cursor) {
-      if (seen.has(cursor.id)) { parent = null; break; }
-      seen.add(cursor.id);
-      cursor = nodes.get(cursor.replyToId);
-    }
-    if (parent) parent.children.push(node);
-    else roots.push(node);
-  }
-  return roots;
+  return replies.map(reply => ({ ...reply, children: [] }));
 }
 
 export async function loadReplyThread(api, postId, rootId, signal) {

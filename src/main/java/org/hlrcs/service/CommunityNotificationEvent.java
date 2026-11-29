@@ -18,4 +18,16 @@ public record CommunityNotificationEvent(User recipient, Post post, Integer comm
         return new CommunityNotificationEvent(recipient, comment.getPost(), comment.getCommentId(),
                 comment.getAuthor().getFullName(), reply ? "REPLY" : "COMMENT", null, "comment:" + comment.getCommentId());
     }
+    static CommunityNotificationEvent commentHidden(Comment comment, String reason) {
+        return new CommunityNotificationEvent(comment.getAuthor(), comment.getPost(), comment.getCommentId(),
+                null, "COMMENT_HIDDEN", reason, "comment-hidden:" + comment.getCommentId());
+    }
+    static CommunityNotificationEvent postReportResolved(Post post, User reporter, Integer reportId, boolean hidden, String reason) {
+        return new CommunityNotificationEvent(reporter, post, null, null,
+                hidden ? "POST_REPORT_RESOLVED" : "POST_REPORT_DISMISSED", reason, "post-report:" + reportId);
+    }
+    static CommunityNotificationEvent commentReportResolved(Post post, Integer commentId, User reporter, Integer reportId, boolean hidden, String reason) {
+        return new CommunityNotificationEvent(reporter, post, commentId, null,
+                hidden ? "COMMENT_REPORT_RESOLVED" : "COMMENT_REPORT_DISMISSED", reason, "comment-report:" + reportId);
+    }
 }

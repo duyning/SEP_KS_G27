@@ -1,11 +1,18 @@
 # HL-RCS — Entity catalog
 
-Bổ sung 2026-11-25: `DirectConversation` → `messaging_conversations` và
-`DirectMessage` → `messaging_messages`. Hai thành viên User, unique cặp có thứ tự,
-sequence/read cursor và client key chống gửi trùng. Xem [MESSAGING.md](MESSAGING.md).
-`DirectMessage.replyTo` là self FK tùy chọn; `DirectMessageAttachment` →
-`messaging_attachments` giữ FK tin nhắn, loại tệp, tên, MIME, kích thước, SHA-256
-và LONGBLOB riêng tư. Chỉ thành viên hội thoại được tải, kể cả với Admin.
+`CommunityCommentReportAnalysis` → `community_comment_report_analyses`: reportId
+scalar, postId/commentId, state/generation, fingerprint/rulesVersion/model,
+finding/recommendation và requestedAt/finishedAt. Chỉ tư vấn Admin; công tắc
+riêng, không tự gỡ bình luận. Xem [COMMUNITY_COMMENT_REPORT_AI.md](COMMUNITY_COMMENT_REPORT_AI.md).
+
+`CommunityCommentRevision` → `community_comment_revisions`: commentId/postId scalar,
+content/contentAt/original và ID thứ tự. Không công khai lịch sử của comment đã
+gỡ/xóa hoặc post chưa công khai. Xem [COMMUNITY_COMMENT_HISTORY.md](COMMUNITY_COMMENT_HISTORY.md).
+
+Bổ sung 2026-11-29: `CommunityCommentReport` → `community_comment_reports`, unique
+commentId/reporter, snapshot nội dung, lý do, trạng thái và handler/resolvedAt.
+`Comment` thêm hiddenAt/hiddenBy/hiddenReason để gỡ một node mà giữ phản hồi.
+Chi tiết: [COMMUNITY_COMMENT_REPORTS.md](COMMUNITY_COMMENT_REPORTS.md).
 
 Bổ sung 2026-11-19: `CollectedPost` → `collected_posts` và element collection
 `collected_post_images`; quan hệ người thu thập/người đăng tới `User`. Chi tiết

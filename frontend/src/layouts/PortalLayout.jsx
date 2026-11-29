@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, ExternalLink, Flag, Globe, History, House, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, PlusCircle, Shield, Star, UserRound, Users, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleLabels } from '../routing/screens.js';
-import { adminDashboardViews, adminReportsLink, getAdminDashboardView } from '../routing/admin-navigation.js';
+import { adminDashboardViews, adminReportsLink, adminCommentReportsLink, getAdminDashboardView } from '../routing/admin-navigation.js';
 import { useToast } from '../components/PortalUI.jsx';
 import { staffApi } from '../services/staff.js';
 import { hostApi } from '../services/host.js';
@@ -14,7 +14,6 @@ import { staffHostApi } from '../services/staff-host-applications.js';
 import PublicNavbar from '../components/layout/PublicNavbar.jsx';
 import { BrandIcon, BRAND, formatDocumentTitle } from '../components/brand/index.js';
 import NotificationBell from '../components/NotificationBell.jsx';
-import MessagingBell from '../components/messaging/MessagingBell.jsx';
 import { getHostWorkspaceMemory } from '../services/host-management.js';
 import '../styles/host-workspace.css';
 import '../styles/host-header.css';
@@ -42,7 +41,7 @@ const menus = {
   staff: [['TỔNG QUAN', [['Bảng điều khiển', '/staff', LayoutDashboard]]], ['XÁC MINH & KIỂM DUYỆT', [['Xác minh đăng ký chủ trọ', '/staff/host-registrations', UserRound], ['Xác minh nhà trọ', '/staff/verifications', House], ['Bài đăng tổng hợp', '/staff/collected-posts', Globe], ['Hồ sơ dịch vụ', '/staff/service-applications', Wrench], ['Báo cáo dịch vụ', '/staff/service-complaints', Flag], ['Kiểm duyệt tin đăng', '/staff?view=content-moderation', Flag], ['Kiểm duyệt cộng đồng', '/staff/community', Users], ['Xác minh đánh giá', '/staff?view=feedback-verification', Star], ['Yêu cầu hỗ trợ', '/staff/assistance', MessagesSquare]]], ['HỆ THỐNG & NHẬT KÝ', [['Lịch sử kiểm duyệt', '/staff?view=history', History]]]],
   admin: [
     ['TỔNG QUAN', [adminDashboardViews.overview, adminDashboardViews.accounts]],
-    ['ĐIỀU PHỐI', [adminDashboardViews.assignment, adminReportsLink]],
+    ['ĐIỀU PHỐI', [adminDashboardViews.assignment, adminReportsLink, adminCommentReportsLink]],
     ['HỆ THỐNG', [adminDashboardViews.activity]],
     ['CỔNG NHÂN VIÊN', [['Hồ sơ dịch vụ', '/staff/service-applications', Wrench], ['Báo cáo dịch vụ', '/staff/service-complaints', Flag], ['Bài đăng tổng hợp', '/staff/collected-posts', Globe]]],
   ],
@@ -122,7 +121,7 @@ function OperationsLayout({ screen, children }) {
   const popoverRef = useRef();
   const portal = screen.portal;
   const workspace = portal === 'host' || portal === 'staff';
-  const communityReports = screen.path === '/admin/community/reports';
+  const communityReports = ['/admin/community/reports', '/admin/community/comment-reports'].includes(screen.path);
   const adminDestination = location.pathname === '/admin'
     ? adminDashboardViews[getAdminDashboardView(new URLSearchParams(location.search))][1]
     : location.pathname;
@@ -320,12 +319,7 @@ function OperationsLayout({ screen, children }) {
             <Link className="btn-view-public-site" to="/" title="Xem giao diện tìm kiếm phòng của người thuê">
               <ExternalLink size={15} /> <span className="hide-mobile">Trang người thuê</span>
             </Link>
-              <MessagingBell />
-              {workspace ? (
-              <NotificationBell className="p-icon workspace-notification" to={portal === 'host' ? '/host/notifications' : '/notifications'} />
-            ) : (
-              <Link className="p-icon" title="Thông báo" aria-label="Thông báo" to="/notifications"><Bell size={18} /></Link>
-            )}
+            <NotificationBell className="p-icon workspace-notification" to={portal === 'host' ? '/host/notifications' : '/notifications'} />
             {portal === 'admin' && topbarLogoutButton}
             {account}
           </div>
@@ -364,11 +358,10 @@ function OperationsLayout({ screen, children }) {
             <section className="portal-nav-group">
               <p>TÀI KHOẢN</p>
               {user && (
-                <><Link className="portal-nav-link" to="/messages" onClick={() => setOpen(false)}><MessagesSquare size={18}/><span>Tin nhắn</span></Link>
                 <Link className="portal-nav-link" to="/profile" onClick={() => setOpen(false)}>
                   <UserRound size={19} />
                   <span>Hồ sơ cá nhân</span>
-                </Link></>
+                </Link>
               )}
               {user ? sidebarLogoutButton : <Link className="portal-nav-link" to="/login" onClick={() => setOpen(false)}>Đăng nhập</Link>}
             </section>

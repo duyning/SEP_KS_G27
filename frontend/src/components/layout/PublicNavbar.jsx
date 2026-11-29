@@ -6,7 +6,6 @@ import CommunityNotificationBell from '../CommunityNotificationBell.jsx';
 import { CommunitySupportLinks } from '../CommunityFooter.jsx';
 import HostRegistrationBanner from '../HostRegistrationBanner.jsx';
 import NotificationBell from '../NotificationBell.jsx';
-import MessagingBell from '../messaging/MessagingBell.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useFavorites } from '../../context/FavoritesContext.jsx';
 import { useToast } from '../PortalUI.jsx';
@@ -120,7 +119,6 @@ export default function PublicNavbar() {
           </nav>
 
           <div className="nav-actions site-nav-actions">
-            <MessagingBell />
             {communityBell ? <CommunityNotificationBell /> : user && <NotificationBell />}
             <NavLink className="btn-wishlist-top site-favorite" to="/favorites"
               aria-label={`Phòng yêu thích, ${savedCount} phòng đã lưu`} title="Phòng yêu thích" onClick={closeMenu}>

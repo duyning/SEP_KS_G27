@@ -14,7 +14,7 @@ import '../../styles/admin-dashboard.css';
 
 const statuses={PENDING:'Chờ xét duyệt',NEEDS_SUPPLEMENT:'Cần bổ sung',APPROVED:'Đã phê duyệt',REJECTED:'Đã từ chối',ACTIVE:'Đang hoạt động',INACTIVE:'Đã vô hiệu hóa'};
 const actions={APPROVED:'Phê duyệt',REJECTED:'Từ chối',REQUESTED_SUPPLEMENT:'Yêu cầu bổ sung',REQUEST_SUPPLEMENT:'Yêu cầu bổ sung',RESOLVED:'Đã xử lý',COMPLETED:'Hoàn tất',DISMISSED:'Bỏ qua báo cáo',HIDDEN:'Ẩn bài viết',ACTIVATED:'Kích hoạt',DEACTIVATED:'Vô hiệu hóa'};
-const types={PROPERTY_REGISTRATION:'Hồ sơ nhà trọ',SERVICE_REGISTRATION:'Hồ sơ dịch vụ',HOST_APPLICATION:'Đăng ký chủ trọ',COMMUNITY_POST:'Bài đăng cộng đồng',COMMUNITY_POST_REPORT:'Báo cáo cộng đồng',USER_ACCOUNT:'Tài khoản'};
+const types={PROPERTY_REGISTRATION:'Hồ sơ nhà trọ',SERVICE_REGISTRATION:'Hồ sơ dịch vụ',HOST_APPLICATION:'Đăng ký chủ trọ',COMMUNITY_POST:'Bài đăng cộng đồng',COMMUNITY_POST_REPORT:'Báo cáo bài viết cộng đồng',COMMUNITY_COMMENT:'Báo cáo bình luận cộng đồng',USER_ACCOUNT:'Tài khoản'};
 const date=value=>value&&!Number.isNaN(Date.parse(value))?new Date(value).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Chưa có thời gian';
 const count=value=>value==null?'—':value.toLocaleString('vi-VN');
 function Status({value}){return <span className={`ad-status ${value?.toLowerCase()}`}><span/>{statuses[value]||value||'Chưa cập nhật'}</span>;}

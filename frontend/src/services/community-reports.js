@@ -9,7 +9,7 @@ export const reportReasons = {
   OTHER: 'Lý do khác',
 };
 
-export const reportStatuses = { OPEN: 'Chờ xử lý', RESOLVED: 'Đã xử lý', DISMISSED: 'Đã bỏ qua' };
+export const reportStatuses = { OPEN: 'Chờ xử lý', RESOLVED: 'Đã bị gỡ', DISMISSED: 'Đã bỏ qua' };
 export const reportPage = value => /^\d{1,9}$/.test(value ?? '') ? Number(value) : 0;
 export const reportDate = value => value ? new Date(value).toLocaleString('vi-VN') : '—';
 

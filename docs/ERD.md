@@ -1,19 +1,23 @@
 # HL-RCS — ERD theo JPA hiện tại
 
-## Nhắn tin dùng chung (2026-11-25)
+## AI hỗ trợ báo cáo bình luận (2026-11-30)
+
+`community_comment_report_analyses.report_id` tham chiếu mềm tới báo cáo bình luận;
+post_id/comment_id giữ định danh nguồn. Không thêm foreign key để bản phân tích
+không cản trở luồng xóa nội dung. Bảng chỉ lưu đề xuất, trạng thái và phiên bản
+phân tích; không thay quan hệ quyền sở hữu hoặc quyết định xử lý báo cáo.
+Xem [quy tắc và vận hành](COMMUNITY_COMMENT_REPORT_AI.md).
+
+## Báo cáo bình luận (2026-11-29)
 
 ```mermaid
 erDiagram
-    users ||--o{ messaging_conversations : low_member
-    users ||--o{ messaging_conversations : high_member
-    messaging_conversations ||--o{ messaging_messages : contains
-    users ||--o{ messaging_messages : sender
-    messaging_messages |o--o{ messaging_messages : replied_to
-    messaging_messages ||--o{ messaging_attachments : contains
+    users ||--o{ community_comment_reports : reporter
+    users |o--o{ community_comment_reports : handler
 ```
 
-Context bài viết là tham chiếu mềm để xóa/ẩn bài không xóa lịch sử chat.
-Chi tiết trường và index: [MESSAGING.md](MESSAGING.md).
+commentId/postId là tham chiếu mềm giữ snapshot sau khi tác giả xóa nội dung.
+Comment lưu hiddenAt/hiddenBy/hiddenReason. Xem [luồng báo cáo bình luận](COMMUNITY_COMMENT_REPORTS.md).
 
 Đối chiếu ngày **2026-11-05**, commit `350dc13`; **29 entities**, tách thành 5 sơ đồ để dễ đọc.
 Nguồn: [entity catalog](ENTITY_CATALOG.md) và `src/main/java/org/hlrcs/entity/`. Không tìm thấy file ERD riêng trong repository trước lượt đọc này; các sơ đồ dưới đây được dựng từ JPA, không phải schema live.

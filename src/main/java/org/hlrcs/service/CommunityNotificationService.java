@@ -67,11 +67,17 @@ public class CommunityNotificationService {
     public String destination(Integer id) {
         var notification = owned(id);
         var viewer = user();
-        var post = posts.findById(notification.getPostId())
-                .orElseThrow(() -> new ResourceNotFoundException("Bài viết đã bị xóa."));
+        var post = posts.findById(notification.getPostId()).orElse(null);
+        boolean reportOutcome = notification.getKind().startsWith("POST_REPORT_") || notification.getKind().startsWith("COMMENT_REPORT_");
+        if (post == null) {
+            if (reportOutcome) return "/community";
+            throw new ResourceNotFoundException("Bài viết đã bị xóa.");
+        }
         boolean owner = post.getAuthor().getUserId().equals(viewer.getUserId());
-        if (!owner && post.getStatus() != PostStatus.APPROVED)
+        if (!owner && post.getStatus() != PostStatus.APPROVED) {
+            if (reportOutcome) return "/community";
             throw new ResourceNotFoundException("Bài viết hiện không còn công khai.");
+        }
         String url = "/community?" + (owner ? "view=mine&" : "") + "notification=" + id;
         if (notification.getCommentId() != null) {
             var target = comments.findByCommentIdAndPost_PostId(notification.getCommentId(), post.getPostId())
@@ -81,7 +87,12 @@ public class CommunityNotificationService {
             int root = target.getParentCommentId() == null ? target.getCommentId() : target.getParentCommentId();
             var rootComment = comments.findByCommentIdAndPost_PostId(root, post.getPostId())
                     .orElseThrow(() -> new ResourceNotFoundException("Bình luận này đã bị xóa."));
-            long before = comments.countRootsBefore(post.getPostId(), rootComment.getCreatedAt(), root);
+            boolean privileged = owner || viewer.getRole() == UserRole.ADMIN;
+            if (!privileged && (target.getHiddenByPostAuthorAt() != null || rootComment.getHiddenByPostAuthorAt() != null))
+                throw new ResourceNotFoundException("Bình luận này hiện không khả dụng.");
+            long before = privileged
+                    ? comments.countRootsBefore(post.getPostId(), rootComment.getCreatedAt(), root)
+                    : comments.countVisibleRootsBefore(post.getPostId(), rootComment.getCreatedAt(), root);
             url += "&comment=" + target.getCommentId() + "&root=" + root + "&commentPage=" + before / 20;
         }
         return url + "#post-" + post.getPostId();

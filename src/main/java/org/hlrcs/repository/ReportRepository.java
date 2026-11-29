@@ -63,4 +63,7 @@ public interface ReportRepository extends JpaRepository<Report, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Report r where r.targetType = :type and r.targetId = :postId order by r.reportId")
     List<Report> lockForTarget(@Param("type") ReportTargetType type, @Param("postId") Integer postId);
+
+    @Query("select distinct r.targetId from Report r where r.targetType = :type and r.reporter.userId = :reporterId and r.targetId in :targetIds")
+    List<Integer> findReportedTargetIds(@Param("type") ReportTargetType type, @Param("reporterId") Integer reporterId, @Param("targetIds") Collection<Integer> targetIds);
 }

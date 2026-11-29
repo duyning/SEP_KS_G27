@@ -25,6 +25,10 @@ public interface AuthService {
 
     User getCurrentUser();
 
+    default User getCurrentUserOrNull() {
+        return getCurrentUser();
+    }
+
     UserProfileResponse getProfile();
 
     UserProfileResponse updateProfile(UpdateProfileRequest request);

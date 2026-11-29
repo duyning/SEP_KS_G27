@@ -9,13 +9,13 @@ const FavoritesPage = lazy(() => import('./public/FavoritesPage.jsx'));
 const RoomComparisonPage = lazy(() => import('./public/RoomComparisonPage.jsx'));
 const BookingsPage = lazy(() => import('./public/BookingsPage.jsx'));
 const CommunityPage = lazy(() => import('./public/CommunityPage.jsx'));
-const MessagesPage = lazy(() => import('./MessagesPage.jsx'));
 const ServicesPage = lazy(() => import('./public/ServicesPage.jsx'));
 const ServiceDetailPage = lazy(() => import('./public/ServiceDetailPage.jsx'));
 const NotificationsPage = lazy(() => import('./public/NotificationsPage.jsx'));
 const CollectedPostsPage = lazy(() => import('./public/CollectedPostsPage.jsx'));
 const StaffCollectedPostsPage = lazy(() => import('./staff/StaffCollectedPostsPage.jsx'));
 const CommunityReportsPage = lazy(() => import('./CommunityReportsPage.jsx'));
+const CommunityCommentReportsPage = lazy(() => import('./CommunityCommentReportsPage.jsx'));
 
 // Host Pages (lazy-loaded per route)
 const HostDashboardPage = lazy(() => import('./host/HostDashboardPage.jsx'));
@@ -69,8 +69,6 @@ export default function PortalScreens({ screen }) {
       return <BookingsPage />;
     case '/community':
       return <CommunityPage />;
-    case '/messages':
-      return <MessagesPage />;
     case '/services':
       return <ServicesPage />;
     case '/services/detail':
@@ -117,6 +115,8 @@ export default function PortalScreens({ screen }) {
       return <AdminDashboardPage />;
     case '/admin/community/reports':
       return <CommunityReportsPage />;
+    case '/admin/community/comment-reports':
+      return <CommunityCommentReportsPage />;
 
     default:
       return (
