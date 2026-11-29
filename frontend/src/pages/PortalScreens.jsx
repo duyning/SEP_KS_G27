@@ -17,6 +17,7 @@ const TenantBillsPage = lazy(() => import('./public/TenantBillsPage.jsx'));
 const CollectedPostsPage = lazy(() => import('./public/CollectedPostsPage.jsx'));
 const StaffCollectedPostsPage = lazy(() => import('./staff/StaffCollectedPostsPage.jsx'));
 const CommunityReportsPage = lazy(() => import('./CommunityReportsPage.jsx'));
+const CommunityCommentReportsPage = lazy(() => import('./CommunityCommentReportsPage.jsx'));
 
 // Host Pages (lazy-loaded per route)
 const HostDashboardPage = lazy(() => import('./host/HostDashboardPage.jsx'));
@@ -149,6 +150,8 @@ export default function PortalScreens({ screen }) {
       return <AdminDashboardPage />;
     case '/admin/community/reports':
       return <CommunityReportsPage admin />;
+    case '/admin/community/comment-reports':
+      return <CommunityCommentReportsPage />;
 
     default:
       return (

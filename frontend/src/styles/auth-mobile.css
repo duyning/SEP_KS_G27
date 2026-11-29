@@ -48,7 +48,7 @@
   .flip-viewport .register-consent{margin:4px 0 22px;gap:12px;align-items:flex-start}
   .flip-viewport .register-consent input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;margin-top:3px;accent-color:var(--am-action)}
   .flip-viewport .register-consent .terms-text{font-size:13px;line-height:1.8;color:#475e69}
-  .flip-viewport .terms-text button{font-size:inherit;line-height:inherit;color:var(--am-action);font-weight:600}
+  .flip-viewport .terms-text button,.flip-viewport .terms-text a{font-size:inherit;line-height:inherit;color:var(--am-action);font-weight:600}
   .flip-viewport .demo-accounts{margin-top:22px;padding-top:0;border:1px solid #e2eae7;background:#f8fbfa;border-radius:10px;overflow:hidden}
   .flip-viewport .demo-accounts summary{min-height:44px;padding:13px;font-size:12px;line-height:1.5;color:#526774;cursor:pointer}
   .flip-viewport .demo-grid{grid-template-columns:minmax(0,1fr);margin:0;padding:0 12px 12px;gap:8px}

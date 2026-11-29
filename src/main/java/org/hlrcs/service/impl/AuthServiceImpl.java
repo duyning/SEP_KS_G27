@@ -274,6 +274,22 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(readOnly = true)
+    public User getCurrentUserOrNull() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
+            return null;
+        }
+        String email;
+        if (authentication.getPrincipal() instanceof CustomUserDetails customUserDetails) {
+            email = customUserDetails.getUsername();
+        } else {
+            email = authentication.getName();
+        }
+        return userRepository.findByEmail(email).orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public UserProfileResponse getProfile() {
         User user = getCurrentUser();
 

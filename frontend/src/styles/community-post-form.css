@@ -8,10 +8,12 @@
 .community-post-form-sidebar { min-width: 0; display: grid; gap: 12px; }
 .community-post-modal .community-post-form-section h4 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 14px; font-weight: 750; color: #0f172a; line-height: 1.5; }
 .community-post-form-section h4 > span { color: #64748b; font-size: 11px; font-weight: 400; }
-.community-post-form-grid label { display: flex !important; justify-content: space-between; align-items: baseline; gap: 8px; color: #334155; }
-.community-post-form-grid .community-post-required-label { color: #b91c1c; }
+.community-post-form-grid label { display: flex !important; justify-content: space-between; align-items: baseline; gap: 8px; color: #0f172a; }
+.community-post-form-grid .community-post-required-label { color: #0f172a; }
 .community-post-form-grid label > span { color: #64748b; font-size: 11px; font-weight: 400; white-space: nowrap; }
-.community-post-form-hint { margin: 0 !important; color: #b91c1c; font-size: 13px !important; line-height: 1.5; }
+.community-post-form-grid label > .community-post-label-text { color: #0f172a; font-size: 13px; font-weight: 600; white-space: normal; }
+.community-post-required-mark { color: #dc2626; font-weight: 700; }
+.community-post-form-hint { margin: 0 !important; color: #0f172a; font-size: 13px !important; line-height: 1.5; }
 .community-post-form-error { margin: 0 !important; color: #b91c1c; font-size: 13px; }
 .community-post-form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .community-post-form-row > div { min-width: 0; }
@@ -67,7 +69,7 @@
   background: #ccfbf1;
 }
 .community-post-form-grid input:not([type=file]), .community-post-form-grid select { min-height: 38px; }
-.community-post-form-grid small { display: block; font-size: 11px; color: #b91c1c; line-height: 1.45; margin-top: 4px; }
+.community-post-form-grid small { display: block; font-size: 11px; color: #0f172a; line-height: 1.45; margin-top: 4px; }
 .community-post-form-grid .community-input-help-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .community-remove-saved-zalo { margin-top: 4px; padding: 4px 0; border: 0; background: transparent; color: #b91c1c; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .community-post-form-grid :is(input, textarea)::placeholder { color: #64748b; opacity: 1; }
@@ -85,7 +87,7 @@
 .community-post-form-media-grid > div > .p-button:hover { border-color: #0d9488; background: #f0fdfa; }
 .community-post-file-rules { margin-top: 6px; font-size: 11px; color: #475569; }
 .community-post-file-rules summary { width: fit-content; min-height: 24px; color: #0f766e; cursor: pointer; }
-.community-post-file-rules > div { position: absolute; top: calc(100% + 6px); right: 0; z-index: 3; width: 300px; max-width: calc(100vw - 80px); padding: 12px; border: 1px solid #cbd5e1; background: white; border-radius: 10px; line-height: 1.7; box-shadow: 0 8px 24px #0f172a20; }
+.community-post-file-rules > div { margin-top: 6px; padding: 8px 10px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; color: #334155; font-size: 11.5px; line-height: 1.5; }
 .community-image-previews { display: flex; gap: 6px; overflow-x: auto; margin-top: 6px; padding-bottom: 2px; }
 .community-image-previews:empty { display: none; }
 .community-image-previews figure { flex: 0 0 76px; margin: 0; min-width: 0; padding: 4px; border: 1px solid #e2e8f0; border-radius: 7px; background: white; }

@@ -57,6 +57,10 @@ public class GeminiCommunityScanner {
         return withMedia(context, media, CommunityReportAiPolicy.system(), CommunityReportAiPolicy.schema());
     }
 
+    public JsonNode assessCommentReport(String context) throws IOException, InterruptedException {
+        return withMedia(context, null, CommunityCommentReportAiPolicy.system(), CommunityCommentReportAiPolicy.schema());
+    }
+
     public ScanFinding scan(String context, PostMedia media) throws IOException, InterruptedException {
         boolean video = media != null && media.getMediaType() == MediaType.VIDEO;
         Map<String, Object> prompt = Map.of("text", context);

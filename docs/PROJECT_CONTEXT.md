@@ -21,6 +21,16 @@ UPDATE giữ/thay CCCD; hồ sơ cũ thiếu ảnh dùng vòng bổ sung. Xem [S
 
 Cập nhật 2026-11-28 về dịch vụ. CREATE/UPDATE là proposal; chủ sở hữu gỡ trực tiếp thành DELETED, giữ lịch sử. Yêu cầu dịch vụ đã có API PENDING → ACCEPTED/REJECTED; xem SERVICE_MANAGEMENT.md và SERVICE_REQUESTS.md.
 
+Bổ sung 2026-11-30: [AI hỗ trợ báo cáo bình luận](COMMUNITY_COMMENT_REPORT_AI.md),
+công tắc riêng, xử lý cả báo cáo OPEN cũ, chỉ đề xuất cho Admin; kết quả bị bỏ
+khi nội dung/ngữ cảnh thay đổi hoặc báo cáo đã được xử lý. UI chỉ có nhãn trạng thái.
+
+Bổ sung 2026-11-29: [lịch sử chỉnh sửa bình luận](COMMUNITY_COMMENT_HISTORY.md),
+popup từ nhãn Đã chỉnh sửa, lưu phiên bản và kiểm soát quyền theo trạng thái hiện tại.
+
+Bổ sung 2026-11-29: [báo cáo và gỡ riêng bình luận Community](COMMUNITY_COMMENT_REPORTS.md),
+lưu snapshot, hàng đợi Admin theo commentId, quyết định có lý do/version và realtime.
+
 Bổ sung 2026-11-19: [module bài đăng tổng hợp Facebook](COLLECTED_POSTS.md)
 dùng worker Python/Playwright nội bộ, nháp trong MySQL, Staff/Admin chọn đăng hoặc
 gỡ công khai; public feed riêng tải thêm bằng cursor. Xem tài liệu module để cấu

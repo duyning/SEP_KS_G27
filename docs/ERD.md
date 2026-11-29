@@ -2,6 +2,26 @@
 
 Đối chiếu source nhánh DungDT ngày **2026-11-28**. Danh mục bên dưới mô tả snapshot đó và các phần bổ sung trên nhánh tích hợp. Số bảng và cột thực tế phụ thuộc phiên bản triển khai.
 
+## AI hỗ trợ báo cáo bình luận (2026-11-30)
+
+`community_comment_report_analyses.report_id` tham chiếu mềm tới báo cáo bình luận;
+post_id/comment_id giữ định danh nguồn. Không thêm foreign key để bản phân tích
+không cản trở luồng xóa nội dung. Bảng chỉ lưu đề xuất, trạng thái và phiên bản
+phân tích; không thay quan hệ quyền sở hữu hoặc quyết định xử lý báo cáo.
+Xem [quy tắc và vận hành](COMMUNITY_COMMENT_REPORT_AI.md).
+
+## Báo cáo bình luận (2026-11-29)
+
+```mermaid
+erDiagram
+    users ||--o{ community_comment_reports : reporter
+    users |o--o{ community_comment_reports : handler
+```
+
+commentId/postId là tham chiếu mềm giữ snapshot sau khi tác giả xóa nội dung.
+Comment lưu hiddenAt/hiddenBy/hiddenReason. Xem [luồng báo cáo bình luận](COMMUNITY_COMMENT_REPORTS.md).
+
+
 2026-11-29: `bookings` có các cột đề xuất giờ (không có entity quan hệ mới);
 `bookings ||--o| viewing_sms_reminders` qua PK/FK booking_id, ON DELETE CASCADE.
 Unique notification theo `(booking_id,event_key,occurrence)`. Xem [giờ rảnh](VIEWING_AVAILABILITY.md).

@@ -105,6 +105,7 @@ class CommunityServiceUnitTest extends CommunityUnitSupport {
             var old=CommunityScan.builder().id(1).postId(10).revision(1).decision(PostStatus.APPROVED).finishedAt(null).build();
             var now=CommunityScan.builder().id(2).postId(10).revision(0).build();var scan=new Scan("CLEAR",List.of(),null);when(f.auto.view(now)).thenReturn(scan);
             when(f.logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("COMMUNITY_POST",10)).thenReturn(List.of(log));when(f.scans.findByPostIdOrderByRevisionDesc(10)).thenReturn(List.of(old,now));
+            when(f.auto.settings()).thenReturn(new CommunityAutoModeration.Settings(CommunityAutoModeration.Mode.ASSIST, true));
             var r=f.s.detail(10);assertEquals(2,r.history().size());assertEquals(1,r.history().get(0).id());assertEquals(-1,r.history().get(1).id());assertSame(scan,r.scan());
         });
         return cases;

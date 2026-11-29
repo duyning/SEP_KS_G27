@@ -5,6 +5,7 @@ import org.hlrcs.entity.CommunityScan.State;
 import org.hlrcs.repository.*;
 import org.hlrcs.dto.request.*;
 import org.junit.jupiter.api.DynamicTest;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,7 +33,18 @@ class CommunityServiceMatrixExtraTest extends CommunityUnitSupport {
             f.s.processNext();if(path.equals("new-job"))verify(f.jobs).save(argThat(j->j.isAutoEligible()&&j.getPostId()==10));else verify(f.jobs,never()).save(any());
             if(path.startsWith("reset")){assertEquals(State.QUEUED,f.j.getState());assertTrue(f.j.isAutoEligible());assertNull(f.j.getFindings());}if(path.equals("running-job"))assertEquals(State.RUNNING,f.j.getState());
         });
-        add("CommunityService.delete","Normal","postStatus=APPROVED; publisher injected","Delete public post and publish both post/report invalidations",()->{var f=new CommunityServiceUnitTest.F();f.p.setStatus(PostStatus.APPROVED);var publisher=mock(ApplicationEventPublisher.class);f.s.notificationPublisher(publisher);f.s.delete(10);verify(publisher,times(2)).publishEvent(isA(CommunityRealtimeEvent.class));});
+        add("CommunityService.delete", "Normal", "postStatus=APPROVED; publisher injected",
+                "Archive the post and publish invalidations for posts and both report queues", () -> {
+            var f = new CommunityServiceUnitTest.F();
+            f.p.setStatus(PostStatus.APPROVED);
+            var publisher = mock(ApplicationEventPublisher.class);
+            f.s.notificationPublisher(publisher);
+            f.s.delete(10);
+            verify(publisher).publishEvent(isA(CommunityReportArchive.Deleting.class));
+            var events = ArgumentCaptor.forClass(CommunityRealtimeEvent.class);
+            verify(publisher, times(3)).publishEvent(events.capture());
+            assertEquals(List.of("posts", "reports", "comment-reports"), events.getAllValues().stream().map(CommunityRealtimeEvent::type).toList());
+        });
         add("CommunityReportService.submit","Normal","publisher injected; valid report","Publish report-submitted analysis event",()->{var f=new CommunityReportServiceUnitTest.F();var publisher=mock(ApplicationEventPublisher.class);f.s.notificationPublisher(publisher);f.s.submit(10,new CommunityReportRequest(CommunityReportReason.SPAM,"details"),List.of());verify(publisher).publishEvent(isA(CommunityReportSubmitted.class));});
         add("CommunityAutoModeration.processNext","Normal","same AUTO worker polls twice; no remaining backlog","Second poll reuses completed backlog pass",()->{var f=new CommunityAutoModerationUnitTest.F(CommunityAutoModeration.Mode.AUTO,true);var pub=mock(ApplicationEventPublisher.class);f.s.notificationPublisher(pub);when(f.jobs.findFirstByStateOrderByIdAsc(State.QUEUED)).thenReturn(Optional.empty());f.s.processNext();f.s.processNext();verify(f.posts,times(1)).latestPostId();});
         add("CommunityAutoModeration.processNext","Abnormal","transaction callback returns no next cursor","Keep previous backlog position and stop without claim",()->{var f=new CommunityAutoModerationUnitTest.F(CommunityAutoModeration.Mode.AUTO,true);org.springframework.test.util.ReflectionTestUtils.setField(f.s,"backlogRequested",false);org.springframework.test.util.ReflectionTestUtils.setField(f.s,"backlogThrough",10);var tx=new org.springframework.transaction.support.TransactionTemplate(){@Override public <T> T execute(org.springframework.transaction.support.TransactionCallback<T> callback){return null;}};org.springframework.test.util.ReflectionTestUtils.setField(f.s,"tx",tx);f.s.processNext();verify(f.scanner,never()).scan(anyString(),any());});

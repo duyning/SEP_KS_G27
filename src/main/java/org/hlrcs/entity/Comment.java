@@ -41,6 +41,18 @@ public class Comment {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // Keep the node so removing one violation does not remove legitimate replies.
+    private LocalDateTime hiddenAt;
+
+    private Integer hiddenBy;
+
+    @Column(length = 1000)
+    private String hiddenReason;
+
+    // Post author can hide any comment on their own post; invisible to public & comment author, visible to post author & admin.
+    @Column(name = "hidden_by_post_author_at")
+    private LocalDateTime hiddenByPostAuthorAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

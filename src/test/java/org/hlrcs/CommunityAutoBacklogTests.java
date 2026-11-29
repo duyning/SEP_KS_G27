@@ -8,6 +8,7 @@ import org.hlrcs.entity.enums.PostType;
 import org.hlrcs.dto.response.CommunityPostResponse.ScanFinding;
 import org.hlrcs.repository.*;
 import org.hlrcs.service.CommunityAutoModeration;
+import org.hlrcs.service.CommunityService;
 import org.hlrcs.service.CommunityAutoModeration.Mode;
 import org.hlrcs.service.GeminiCommunityScanner;
 import org.junit.jupiter.api.*;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.*;
 @ActiveProfiles("test")
 class CommunityAutoBacklogTests {
     @Autowired CommunityAutoModeration worker;
+    @Autowired CommunityService community;
     @Autowired CommunityScanRepository scans;
     @Autowired PostRepository posts;
     @Autowired PostMediaRepository media;
@@ -52,6 +54,21 @@ class CommunityAutoBacklogTests {
 
     @AfterEach
     void stop() { worker.changeMode(Mode.OFF); }
+
+    @Test
+    void disabledOrUnconfiguredAiDoesNotExposeExistingScanInReviewDetail() {
+        Post post = pending();
+        worker.changeMode(Mode.ASSIST);
+        new TransactionTemplate(transactions).executeWithoutResult(s -> worker.enqueue(post));
+        assertNotNull(community.detail(post.getPostId()).scan());
+        worker.changeMode(Mode.OFF);
+        assertNull(community.detail(post.getPostId()).scan());
+        assertEquals(1, scans.findByPostIdOrderByRevisionDesc(post.getPostId()).size());
+        worker.changeMode(Mode.ASSIST);
+        assertNotNull(community.detail(post.getPostId()).scan());
+        when(scanner.configured()).thenReturn(false);
+        assertNull(community.detail(post.getPostId()).scan());
+    }
 
     @Test
     void autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs() throws Exception {

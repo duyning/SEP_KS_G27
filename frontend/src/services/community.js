@@ -205,6 +205,9 @@ export const communityApi = {
   async updateComment(postId, commentId, content, signal) {
     return request(`/${id(postId)}/comments/${id(commentId)}`, { basePath, method: 'PUT', body: { content }, signal });
   },
+  async setCommentHidden(postId, commentId, hidden, signal) {
+    return request(`/${id(postId)}/comments/${id(commentId)}/hidden`, { basePath, method: 'PUT', body: { hidden }, signal });
+  },
   async replies(postId, commentId, page = 0, signal) {
     return commentPage(await request(`/${id(postId)}/comments/${id(commentId)}/replies?page=${page}&size=20`, { basePath, signal }));
   },

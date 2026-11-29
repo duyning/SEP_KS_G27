@@ -1,5 +1,37 @@
 # Run the project locally on Windows
 
+## Intermittent connection diagnostics
+
+Chat history/inbox GETs now retry transient failures twice and preserve their last
+confirmed data. Sends are not automatically retried. A persistent background read
+failure is shown as a sync status, while initial-load/send failures remain errors.
+Restoring a tab reconnects SSE and uses its server resync once, rather than emitting
+an extra local resync. Tests cover retry recovery, cancellation and duplicate resync.
+
+`ERR_NETWORK_ACCESS_DENIED` in Edge does not identify the responsible network
+filter. HTTP 500s were also observed historically but did not reproduce in direct
+backend/proxy checks. These changes improve recovery and diagnostics; they do not
+prove that persistent browser network blocking has been resolved. VPN was unchanged.
+
+If Edge's Console shows `ERR_NETWORK_ACCESS_DENIED` for `/src/...` or
+`/api/auth/me`, the browser/network layer denied the request before an HTTP
+response. This was observed on 2026-11-25 while the server endpoints were reachable
+from outside that browser. A failed lazy route import previously unmounted React;
+the root error boundary now provides a reload action instead of a blank screen.
+Do not treat that fallback as a repair for the browser's network restriction.
+Check browser VPN/network controls and endpoint protection with the user's consent.
+The merge switched App/PortalScreens to lazy route imports. Those route loaders now
+retry recognizable module-loading failures twice (350ms and 1000ms), then surface
+the root error fallback. Runtime/syntax exceptions are never retried. The network
+error alone does not establish that VPN caused it; leave VPN unchanged unless a
+controlled comparison establishes a relationship.
+
+Community's SSE connection no longer expires every 60 seconds; it rotates after
+five minutes and checks session/account access on every heartbeat/event. Restart
+the backend from the Full Stack configuration to apply this backend change; Vite
+hot reload alone cannot replace the running Java service. Background feed resyncs
+keep the current cards visible and retry temporary failures before reporting them.
+
 ## IntelliJ IDEA
 
 Select **HL-RCS Full Stack (Maven)** in the Run configuration list, then Run.
@@ -7,8 +39,7 @@ This configuration compiles with Maven and starts Spring Boot plus the Vite fron
 It has no IntelliJ `Make` step, so it does not depend on the JPS build server connection.
 Use the configured Java 17 SDK. The working directory is the repository root.
 
-Stop an older application instance first: this local configuration uses backend port 8081 and Vite port 5173.
-The application defaults to backend port 8081. The full-stack launcher passes the actual backend port
+The shared Full Stack configurations use backend port 8080 and Vite port 5173. The terminal launcher uses backend port 8081. The full-stack launcher passes the actual backend port
 to Vite through `API_TARGET`, so browser API calls reach the running backend.
 The JVM socket temporary directory is set to `target` (created by Maven before startup).
 On this machine the default short-name TEMP path caused `Selector.open()` to fail with

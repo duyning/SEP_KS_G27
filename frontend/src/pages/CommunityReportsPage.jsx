@@ -7,6 +7,7 @@ import CommunityFeedCard from '../components/CommunityFeedCard.jsx';
 import CommunityPostFooter from '../components/CommunityPostFooter.jsx';
 import CommunityReportAiPanel from '../components/CommunityReportAiPanel.jsx';
 import useCommunityLive from '../components/useCommunityLive.js';
+// Route chunks must include their own shared styles when opened directly.
 import '../styles/admin-dashboard.css';
 import '../styles/community-feed.css';
 import '../styles/community-prototype-integration.css';
@@ -14,7 +15,8 @@ import '../styles/community-reports.css';
 
 const adminPath = '/admin/community/reports';
 const minePath = '/community/reports';
-const queueFilters = { ALL: 'Tất cả', OPEN: reportStatuses.OPEN, RESOLVED: reportStatuses.RESOLVED, DISMISSED: reportStatuses.DISMISSED };
+
+const queueFilters = { OPEN: reportStatuses.OPEN, RESOLVED: reportStatuses.RESOLVED, DISMISSED: reportStatuses.DISMISSED, ALL: 'Tất cả' };
 const statusIcons = { ALL: Layers3, OPEN: Clock3, RESOLVED: ShieldCheck, DISMISSED: Inbox };
 const reasonOptions = {
   ALL: ['Tất cả lý do', ListFilter], FRAUD: ['Lừa đảo', ShieldAlert], SPAM: ['Spam / đăng trùng', Copy],
@@ -112,7 +114,7 @@ function AdminReportQueue({ data, status, reportUrl, onReset }) {
   </section>;
 }
 
-function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter, onReasonFilterChange }) {
+function AdminReportDetail({ data, onRefresh, reportUrl, reasonFilter, onReasonFilterChange }) {
   const notify = useToast();
   const { report, post } = data;
   const [action, setAction] = useState('');
@@ -121,7 +123,7 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const canHide = post?.status === 'APPROVED';
+  const canHide = !data.postDeleted && post?.status === 'APPROVED';
   const openReports = data.relatedReports.filter(item => item.status === 'OPEN');
   const reasonCounts = new Map();
   for (const item of data.relatedReports) {
@@ -130,7 +132,7 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
   }
   const filteredReports = reasonFilter === 'ALL' ? data.relatedReports
     : data.relatedReports.filter(item => reasonKey(item) === reasonFilter);
-  const showSelected = selected && (reasonFilter === 'ALL' || reasonKey(report) === reasonFilter);
+  const showSelected = reasonFilter === 'ALL' || reasonKey(report) === reasonFilter;
   const chosenAction = action === 'HIDE_POST' && !canHide ? '' : action;
 
   async function submit(event) {
@@ -164,8 +166,9 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
       <ShieldCheck size={16} aria-hidden="true" />Ra quyết định
     </button>}
     <div className="prototype-community report-post-preview">
+      {data.postDeleted && <div className="report-deleted-banner" role="status"><span className="report-deleted-tag">Bài viết đã bị xóa</span><p>Đang xem nội dung được lưu phục vụ xử lý báo cáo. Ảnh/video gốc đã xóa không còn khả dụng.</p></div>}
       {post ? <CommunityFeedCard post={post} showStatus>
-        <CommunityPostFooter post={post} preview />
+        {!data.postDeleted && <CommunityPostFooter post={post} preview />}
       </CommunityFeedCard> : <section className="ad-panel community-report-panel">
         <h2>Bài viết #{report.postId}</h2>
         <p>{report.postTitle && <strong>{report.postTitle}. </strong>}Bài viết đã bị xóa.</p>
@@ -199,36 +202,23 @@ function AdminReportDetail({ data, onRefresh, selected, reportUrl, reasonFilter,
             <span> Quyết định vẫn áp dụng cho toàn bộ báo cáo đang chờ.</span></p>
         </div>
         {filteredReports.length > 0 ? <ul className="report-related-list">
-          {filteredReports.map(item => <li key={item.id}>
+          {filteredReports.map(item => <li key={item.id} className={`report-inline-card${showSelected && item.id === report.id ? ' is-selected' : ''}`}>
             <Link to={reportUrl(item.id, true)} aria-current={showSelected && item.id === report.id ? 'page' : undefined}>
               <div><strong>#{item.id} · {reasonLabel(item)}</strong>
-                <small>{item.reporter} · <AdminReportTime value={item.createdAt} /></small></div>
+                <small>Người gửi: {item.reporter} · <AdminReportTime value={item.createdAt} /></small></div>
               <ReportStatus status={item.status} />
             </Link>
+            {showSelected && item.id === report.id && <div className="report-inline-body">
+              <p className="community-report-description"><strong>Nội dung báo cáo:</strong> {data.details || 'Không có mô tả bổ sung.'}</p>
+              {data.hasEvidence && <details className="report-inline-evidence"><summary>Xem ảnh bằng chứng</summary><ReportEvidence key={report.id} id={report.id} /></details>}
+              {report.status !== 'OPEN' && <dl className="report-inline-resolution">
+                <div><dt>Người xử lý</dt><dd>{data.handler || '—'}</dd></div>
+                <div><dt>Thời điểm xử lý</dt><dd><AdminReportTime value={data.resolvedAt} /></dd></div>
+                <div><dt>Kết quả xử lý</dt><dd className="community-report-description">{data.resolutionNote || '—'}</dd></div>
+              </dl>}
+            </div>}
           </li>)}
         </ul> : <p className="report-reason-empty">Không có báo cáo thuộc lý do này.</p>}
-        {showSelected && (
-          <section className="report-selected" aria-labelledby="report-selected-title">
-            <h3 id="report-selected-title">Thông tin báo cáo #{report.id}</h3>
-            <dl className="report-detail-meta">
-              <div><dt>Người gửi</dt><dd>{report.reporter}</dd></div>
-              <div><dt>Thời điểm gửi</dt><dd><AdminReportTime value={report.createdAt} /></dd></div>
-            </dl>
-            <div className="report-reason-box">
-              <h3>{reasonLabel(report)}</h3>
-              {data.details && <p className="community-report-description">{data.details}</p>}
-            </div>
-            <div className="report-evidence-block">
-              <h3>Ảnh bằng chứng</h3>
-              {data.hasEvidence ? <ReportEvidence key={report.id} id={report.id} /> : <p>Người gửi chưa đính kèm ảnh.</p>}
-            </div>
-            {report.status !== 'OPEN' && <dl>
-              <div><dt>Người xử lý</dt><dd>{data.handler || '—'}</dd></div>
-              <div><dt>Thời điểm xử lý</dt><dd><AdminReportTime value={data.resolvedAt} /></dd></div>
-              <div><dt>Lý do xử lý</dt><dd className="community-report-description">{data.resolutionNote || '—'}</dd></div>
-            </dl>}
-          </section>
-        )}
       </div>
     </section>
     {decisionOpen && openReports.length > 0 && (
@@ -278,7 +268,7 @@ export default function CommunityReportsPage({ admin = false }) {
   const status = params.get('status') === 'ALL' || Object.hasOwn(reportStatuses, params.get('status')) ? params.get('status') : 'OPEN';
   const page = reportPage(params.get('page'));
   const id = admin ? reportPage(params.get('id')) : 0;
-  const selected = id > 0 && params.get('review') === '1';
+
   const reason = params.get('reason');
   const reasonFilter = reason === legacyReason || Object.hasOwn(reportReasons, reason) ? reason : 'ALL';
   const base = admin ? adminPath : minePath;
@@ -361,7 +351,7 @@ export default function CommunityReportsPage({ admin = false }) {
     </div>}
     {error && <StateView kind="error" message={error}><button className="p-button" type="button" onClick={refresh}>Thử lại</button></StateView>}
     {!error && !data && <StateView kind="loading" message="Đang tải báo cáo…" />}
-    {id > 0 && data && <AdminReportDetail key={id} data={data} onRefresh={refresh} selected={selected} reportUrl={reportUrl}
+    {id > 0 && data && <AdminReportDetail key={id} data={data} onRefresh={refresh} reportUrl={reportUrl}
       reasonFilter={reasonFilter} onReasonFilterChange={changeReasonFilter} />}
     {!id && data && <>
       {admin ? <AdminReportQueue data={data} status={status} reportUrl={reportUrl} onReset={() => changeStatus('ALL')} /> :
@@ -375,7 +365,7 @@ export default function CommunityReportsPage({ admin = false }) {
       </section>}
       {(page > 0 || data.totalPages > 1) && <div className="community-report-actions" aria-label="Phân trang">
         <button className="p-button" type="button" disabled={!page} onClick={() => changePage(page - 1)}><ChevronLeft size={16} aria-hidden="true" />Trang trước</button>
-        {admin && data.totalPages > 0 && page < data.totalPages && <span>Trang {page + 1} / {data.totalPages}</span>}
+        {data.totalPages > 0 && page < data.totalPages && <span>Trang {page + 1} / {data.totalPages}</span>}
         <button className="p-button" type="button" disabled={page + 1 >= data.totalPages} onClick={() => changePage(page + 1)}>Trang sau<ChevronRight size={16} aria-hidden="true" /></button>
       </div>}
     </>}

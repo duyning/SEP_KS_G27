@@ -1,4 +1,8 @@
 .community-report-dialog .community-report-post-title { color: #334155; overflow-wrap: anywhere; }
+.report-deleted-banner { padding:12px 14px; margin-bottom:12px; border:1px solid #fecaca; border-radius:10px; background:#fff1f2; color:#7f1d1d; }
+.report-deleted-tag { display:inline-flex; align-items:center; padding:5px 9px; border-radius:7px; background:#fee2e2; color:#991b1b; font-size:13px; font-weight:700; }
+.report-deleted-banner p { margin-top:7px!important; font-size:13px; line-height:1.6; }
+.ccr-deleted-comment { margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0; }
 .community-report-form { display: grid; gap: 8px; }
 .community-report-form label { color: #334155; font-weight: 600; }
 .community-report-form :is(select, textarea, input) {
@@ -14,6 +18,14 @@
   font: inherit;
 }
 .community-report-form textarea { resize: vertical; }
+.community-report-form textarea.community-report-autogrow {
+  height: 76px;
+  min-height: 76px;
+  max-height: 180px;
+  resize: none;
+  overflow-y: hidden;
+  line-height: 1.5;
+}
 .community-report-form small { color: #475569; }
 .community-report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .community-report-actions .p-button, .community-report-page .p-button { min-height: 44px; }
@@ -31,7 +43,6 @@
 .community-report-page dt { color: #475569; }
 .community-report-page dd { margin: 0; overflow-wrap: anywhere; }
 .community-report-evidence { display: block; max-width: 100%; max-height: 420px; object-fit: contain; margin: 12px 0; }
-.community-report-history-link { display: inline-flex; align-items: center; min-height: 44px; color: #0f766e; font-weight: 600; }
 
 .portal-content.report-portal-content:not(.public-content) { padding-top: 16px; }
 @media (min-width: 901px) {
@@ -151,6 +162,17 @@
 .report-related-list a:hover { background: #f8fafc; }
 .report-related-list a[aria-current="page"] { border-color: var(--report-accent-line); background: var(--report-accent-soft); }
 .report-related-list small { display: block; color: #475569; }
+.report-related-list .report-inline-card {min-width:0;border:1px solid var(--ad-line);border-radius:10px;overflow:hidden}
+.report-related-list .report-inline-card.is-selected {border-color:var(--report-accent-line);background:var(--report-accent-soft)}
+.report-related-list .report-inline-card>a {border:0;border-radius:0;background:transparent}
+.report-inline-body {padding:0 12px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+.report-inline-body>p {margin:4px 0 0;white-space:pre-wrap}
+.report-inline-evidence {margin-top:10px;border-top:1px solid var(--report-accent-line)}
+.report-inline-evidence summary {cursor:pointer;min-height:44px;padding:10px 0;font-weight:600;color:var(--report-accent)}
+.report-inline-evidence summary:focus-visible {outline:2px solid #0f766e;outline-offset:2px}
+.report-inline-resolution {display:grid;gap:6px;margin:10px 0 0;border-top:1px solid var(--report-accent-line);padding-top:10px}
+.report-inline-resolution>div {display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}
+.report-inline-resolution dt {color:#475569}.report-inline-resolution dd {margin:0;overflow-wrap:anywhere}
 .report-detail-grid .community-report-panel { padding: 18px; overflow-wrap: anywhere; }
 .report-detail-grid h2 { display: flex; align-items: center; gap: 8px; }
 .report-detail-grid h2 svg { flex: none; color: var(--ad-teal); }

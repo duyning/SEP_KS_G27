@@ -393,7 +393,7 @@ export default function CommunityPage() {
         >
           <form id="community-post-form" noValidate onSubmit={handleCreatePost}>
           <fieldset disabled={busy || checkingMedia} className="community-post-form-grid">
-            <p className="community-post-form-hint">Điền thông tin bài viết và cách liên hệ. Các mục có dấu <strong>*</strong> là bắt buộc.</p>
+            <p className="community-post-form-hint">Điền thông tin bài viết và cách liên hệ. Các mục có dấu <strong className="community-post-required-mark">*</strong> là bắt buộc.</p>
             {editingId && <div className="community-revision-note" style={{ gridColumn: '1 / -1' }}>
               <strong>Yêu cầu từ nhân viên</strong>
               <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{revisionNote}</p>
@@ -405,7 +405,7 @@ export default function CommunityPage() {
                 <h4 id="post-content-heading">Nội dung bài viết</h4>
             <div className="community-post-form-category">
               <UIField htmlFor="postType" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                Chuyên mục bài viết *
+                <span className="community-post-label-text">Chuyên mục bài viết <strong className="community-post-required-mark">*</strong></span>
               </UIField>
               <select
                 id="postType"
@@ -421,7 +421,7 @@ export default function CommunityPage() {
             </div>
             <div className="community-post-form-title">
               <UIField htmlFor="postTitle" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                Tiêu đề bài viết * <span aria-hidden="true">{postTitle.length}/100</span>
+                <span className="community-post-label-text">Tiêu đề bài viết <strong className="community-post-required-mark">*</strong></span> <span aria-hidden="true">{postTitle.length}/100</span>
               </UIField>
               <GrowingPostTextarea
                 id="postTitle"
@@ -442,7 +442,7 @@ export default function CommunityPage() {
             </div>
             <div className="community-post-form-content">
               <UIField id="post-content-label" htmlFor="postContent" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                Nội dung chi tiết * <span aria-hidden="true">{postContent.length}/2.500</span>
+                <span className="community-post-label-text">Nội dung chi tiết <strong className="community-post-required-mark">*</strong></span> <span aria-hidden="true">{postContent.length}/2.500</span>
               </UIField>
               <CommunityPostEditor
                 id="postContent"
@@ -494,7 +494,7 @@ export default function CommunityPage() {
               </div>
               <div>
                 <UIField htmlFor="postZone" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                  Khu vực *
+                  <span className="community-post-label-text">Khu vực <strong className="community-post-required-mark">*</strong></span>
                 </UIField>
                 <select id="postZone" required value={postZone} onChange={changeZone}
                   aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'location-error' : undefined}
@@ -503,7 +503,7 @@ export default function CommunityPage() {
                   {communityZones.filter(([key]) => key !== 'all').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
                 {postZone === 'khac' && <>
-                <UIField htmlFor="postLocation" className="community-post-custom-location-label community-post-required-label">Nhập khu vực / địa chỉ *</UIField>
+                <UIField htmlFor="postLocation" className="community-post-custom-location-label community-post-required-label"><span className="community-post-label-text">Nhập khu vực / địa chỉ <strong className="community-post-required-mark">*</strong></span></UIField>
                 <input
                   id="postLocation"
                   type="text"
@@ -523,7 +523,7 @@ export default function CommunityPage() {
             <div className="community-post-form-row">
               <div>
                 <UIField htmlFor="authorName" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                  Tên liên hệ *
+                  <span className="community-post-label-text">Tên liên hệ <strong className="community-post-required-mark">*</strong></span>
                 </UIField>
                 <input
                   id="authorName"
@@ -542,7 +542,7 @@ export default function CommunityPage() {
               </div>
               <div>
                 <UIField htmlFor="authorPhone" className="community-post-required-label" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                  Số điện thoại *
+                  <span className="community-post-label-text">Số điện thoại <strong className="community-post-required-mark">*</strong></span>
                 </UIField>
                 <input
                   id="authorPhone"
@@ -561,7 +561,7 @@ export default function CommunityPage() {
             </div>
             <div className="community-post-form-row">
               <div>
-                <UIField htmlFor="facebookUrl">Facebook <span>Không bắt buộc</span></UIField>
+                <UIField htmlFor="facebookUrl">Facebook</UIField>
                 <input id="facebookUrl" type="url" maxLength={500} value={facebookUrl}
                   className="community-post-location-control" aria-invalid={Boolean(errors.facebookUrl)}
                   aria-describedby="facebookUrl-help facebookUrl-error" onChange={event => setFacebookUrl(event.target.value)}
@@ -570,7 +570,7 @@ export default function CommunityPage() {
                 <PostFieldError name="facebookUrl" errors={errors} />
               </div>
               <div>
-                <UIField htmlFor="zaloUrl">Số Zalo <span>Không bắt buộc</span></UIField>
+                <UIField htmlFor="zaloUrl">Số Zalo</UIField>
                 <input id="zaloUrl" type="tel" autoComplete="off" maxLength={24} value={zaloNumber}
                   className="community-post-location-control" aria-invalid={Boolean(errors.zaloUrl)}
                   aria-describedby="zaloUrl-help zaloUrl-error" onChange={event => setZaloUrl(event.target.value)}
@@ -582,7 +582,7 @@ export default function CommunityPage() {
             </div>
                 </section>
                 <section className="community-post-form-section community-post-form-attachments" aria-labelledby="post-media-heading">
-                  <h4 id="post-media-heading">Ảnh & video <span>Không bắt buộc</span></h4>
+                  <h4 id="post-media-heading">Ảnh & video</h4>
                   <div className="community-post-form-media-grid">
             <div className="community-post-form-images">
               <UIField htmlFor="postImages" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Hình ảnh <span>{retainedImages.length + photos.length}/6</span></UIField>
@@ -590,7 +590,7 @@ export default function CommunityPage() {
               <MotionButton type="button" className="p-button" onClick={() => imagePicker.current?.click()}
                 aria-invalid={Boolean(errors.images)} aria-describedby="post-images-help images-error"><ImagePlus size={19} aria-hidden="true" /> Chọn ảnh</MotionButton>
               <small id="post-images-help">JPG/PNG · Tối đa 6 ảnh · 5 MB/ảnh</small>
-              <details className="community-post-file-rules"><summary>Định dạng & giới hạn</summary><div>Chấp nhận JPG/JPEG và PNG, tối đa 20 megapixel và 10.000 px mỗi chiều.<br />Từ chối WEBP, GIF, HEIC/HEIF, SVG, BMP, PDF, tệp rỗng/hỏng hoặc đổi đuôi giả.</div></details>
+              <details className="community-post-file-rules" onToggle={event => { if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}><summary>Định dạng & giới hạn</summary><div>Chấp nhận JPG/JPEG và PNG, tối đa 20 megapixel và 10.000 px mỗi chiều.<br />Từ chối WEBP, GIF, HEIC/HEIF, SVG, BMP, PDF, tệp rỗng/hỏng hoặc đổi đuôi giả.</div></details>
               {checkingImages && <p role="status">Đang kiểm tra ảnh...</p>}
               <PostFieldError name="images" errors={errors} />
               <div className="community-image-previews">
@@ -611,7 +611,7 @@ export default function CommunityPage() {
               <input ref={videoPicker} id="postVideos" type="file" accept={POST_VIDEO_ACCEPT} onChange={addVideos} style={{ display: 'none' }} />
               <MotionButton type="button" className="p-button" onClick={() => videoPicker.current?.click()} aria-invalid={Boolean(errors.videos)} aria-describedby="post-videos-help videos-error"><Video size={19} aria-hidden="true" /> Chọn video</MotionButton>
               <small id="post-videos-help">MP4 · Tối đa 1 video · 50 MB · 3 phút</small>
-              <details className="community-post-file-rules"><summary>Định dạng & giới hạn</summary><div>MP4 với video H.264/AVC, âm thanh AAC (nếu có), dài hơn 0 giây, tối đa Full HD 1920×1080 hoặc 1080×1920.<br />Từ chối MOV, AVI, MKV, WEBM, HEVC/H.265, tệp rỗng/hỏng hoặc đổi đuôi giả.</div></details>
+              <details className="community-post-file-rules" onToggle={event => { if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}><summary>Định dạng & giới hạn</summary><div>MP4 với video H.264/AVC, âm thanh AAC (nếu có), dài hơn 0 giây, tối đa Full HD 1920×1080 hoặc 1080×1920.<br />Từ chối MOV, AVI, MKV, WEBM, HEVC/H.265, tệp rỗng/hỏng hoặc đổi đuôi giả.</div></details>
               {checkingVideos && <p role="status">Đang kiểm tra video...</p>}
               <PostFieldError name="videos" errors={errors} />
               {retainedVideos.map(video => <figure className="community-video-preview" key={video.id}>

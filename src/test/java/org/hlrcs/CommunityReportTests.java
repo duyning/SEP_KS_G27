@@ -234,6 +234,35 @@ class CommunityReportTests extends RegistrationOtpTestSupport {
         assertEquals(reopened.path("ALL"), hidden.path("ALL"));
     }
 
+    @Test
+    void preservesPrivatePostSnapshotAfterDeletionAndMarksItDeleted() throws Exception {
+        int post=post(true);
+        int id=submit(post,reporter,"FRAUD","Nội dung cần đối chiếu sau khi xóa.",201).path("id").asInt();
+        var original=api("GET",ADMIN+"/"+id,admin,null,200);
+        assertFalse(original.path("postDeleted").asBoolean());
+        api("DELETE",PUBLIC+"/"+post,author,null,200);
+        var archived=api("GET",ADMIN+"/"+id,admin,null,200);
+        assertTrue(archived.path("postDeleted").asBoolean());
+        assertEquals(original.path("post").path("content"),archived.path("post").path("content"));
+        assertEquals(original.path("post").path("title"),archived.path("post").path("title"));
+        assertEquals(0,archived.path("post").path("images").size());
+        api("GET",PUBLIC+"/feed/"+post,null,null,404);
+        api("GET",ADMIN+"/"+id,reporter,null,403);
+        api("POST",ADMIN+"/"+id+"/decision",admin,HIDE,409);
+        api("POST",ADMIN+"/"+id+"/decision",admin,DISMISS,200);
+    }
+
+    @Test
+    void fillsLegacySnapshotBeforePostIsDeleted() throws Exception {
+        int post=post(true);
+        int id=submit(post,reporter,"SPAM","",201).path("id").asInt();
+        jdbc.update("update reports set post_snapshot=null where report_id=?",id);
+        api("DELETE",PUBLIC+"/"+post,author,null,200);
+        var archived=api("GET",ADMIN+"/"+id,admin,null,200);
+        assertTrue(archived.path("postDeleted").asBoolean());
+        assertEquals(post,archived.path("post").path("id").asInt());
+    }
+
     private int reportStatus(int post) throws Exception {
         return mvc.perform(reportRequest(post, reporter, "FRAUD", "")).andReturn().getResponse().getStatus();
     }

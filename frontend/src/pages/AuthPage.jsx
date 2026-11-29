@@ -519,7 +519,7 @@ export default function AuthPage({ registerMode = false }) {
                   </MotionButton>
                 </div>
 
-                {/* Badge bảo mật SSL */}
+                {/* Account security reminder */}
                 <div className="security-badge">
                   <Lock size={14} />
                   <span>Bảo mật SSL • Tự động nhận diện quyền truy cập tài khoản</span>
@@ -800,13 +800,13 @@ export default function AuthPage({ registerMode = false }) {
                       />
                       <UIField htmlFor="regAgree" className="terms-text">
                         Tôi đồng ý với{' '}
-                        <MotionButton type="button" onClick={() => notify(`Điều khoản dịch vụ ${BRAND.name}`, 'info')}>
+                        <Link to="/terms" target="_blank" rel="noopener noreferrer" aria-label="Điều khoản dịch vụ (mở tab mới)">
                           Điều khoản dịch vụ
-                        </MotionButton>{' '}
+                        </Link>{' '}
                         và{' '}
-                        <MotionButton type="button" onClick={() => notify(`Chính sách bảo mật ${BRAND.name}`, 'info')}>
+                        <Link to="/privacy" target="_blank" rel="noopener noreferrer" aria-label="Chính sách bảo mật (mở tab mới)">
                           Chính sách bảo mật
-                        </MotionButton>{' '}
+                        </Link>{' '}
                         của {BRAND.name}.
                       </UIField>
                   </div>
@@ -845,7 +845,7 @@ export default function AuthPage({ registerMode = false }) {
                 {/* Badge bảo mật SSL */}
                 <div className="security-badge">
                   <Lock size={14} />
-                  <span>Bảo mật SSL 256-bit • Dữ liệu người dùng được bảo vệ tuyệt đối</span>
+                  <span>Không chia sẻ mật khẩu hoặc mã OTP với bất kỳ ai.</span>
                 </div>
               </div>
             </main>

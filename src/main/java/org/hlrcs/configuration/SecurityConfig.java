@@ -124,7 +124,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/community/events", "/api/community/posts",
                                 "/api/community/posts/feed", "/api/community/posts/feed/*",
                                 "/api/community/posts/*/images/*", "/api/community/posts/*/videos/*",
-                                "/api/community/posts/*/comments", "/api/community/posts/*/comments/*/replies").permitAll()
+                                "/api/community/posts/*/comments", "/api/community/posts/*/comments/*/replies",
+                                "/api/community/posts/*/comments/*/history").permitAll()
 
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/services/*/ratings", "/api/services/*/ratings/*/images/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/services", "/api/services/*", "/api/services/*/image").permitAll()

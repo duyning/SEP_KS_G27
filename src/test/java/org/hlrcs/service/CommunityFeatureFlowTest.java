@@ -6,6 +6,7 @@ import org.hlrcs.entity.enums.*;
 import org.hlrcs.entity.CommunityScan.State;
 import org.hlrcs.repository.*;
 import org.junit.jupiter.api.DynamicTest;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.*;
 import org.springframework.mock.web.MockMultipartFile;
@@ -49,9 +50,13 @@ class CommunityFeatureFlowTest extends CommunityUnitSupport {
         }
         for(boolean approved:List.of(false,true))detailed("Xóa bài",approved?"Alternative":"Normal","CommunityService.delete",approved?"Chủ bài xóa bài đã công khai":"Chủ bài xóa bài đang chờ duyệt",
             Map.of("caller","id=1; USER; ACTIVE","postId",10,"post","authorId=1; status="+(approved?"APPROVED":"PENDING"),"dependencies","comment/media/detail/scan repository operations mocked"),
-            "Xóa comment, media, ba loại detail và scan theo postId=10; delete(post), flush; phát invalidation post/report",()->{
+            "Xóa comment, media, ba loại detail và scan theo postId=10; delete(post), flush; lưu snapshot và phát invalidation cho bài viết, báo cáo bài viết và báo cáo bình luận",()->{
             var f=new CommunityServiceUnitTest.F();if(approved)f.p.setStatus(PostStatus.APPROVED);var pub=mock(ApplicationEventPublisher.class);f.s.notificationPublisher(pub);f.s.delete(10);
-            verify(f.posts).deleteCommentsForPost(10);verify(f.posts).deleteMediaForPost(10);verify(f.posts).deleteRoommateDetailForPost(10);verify(f.posts).deleteRoomTransferDetailForPost(10);verify(f.posts).deleteItemDetailForPost(10);verify(f.scans).deleteForPost(10);verify(f.posts).delete(f.p);verify(f.posts).flush();verify(pub,times(2)).publishEvent(isA(CommunityRealtimeEvent.class));
+            verify(f.posts).deleteCommentsForPost(10);verify(f.posts).deleteMediaForPost(10);verify(f.posts).deleteRoommateDetailForPost(10);verify(f.posts).deleteRoomTransferDetailForPost(10);verify(f.posts).deleteItemDetailForPost(10);verify(f.scans).deleteForPost(10);verify(f.posts).delete(f.p);verify(f.posts).flush();
+            verify(pub).publishEvent(isA(CommunityReportArchive.Deleting.class));
+            var events = ArgumentCaptor.forClass(CommunityRealtimeEvent.class);
+            verify(pub, times(3)).publishEvent(events.capture());
+            assertEquals(List.of("posts", "reports", "comment-reports"), events.getAllValues().stream().map(CommunityRealtimeEvent::type).toList());
         });
         for(boolean mine:List.of(false,true))detailed("Xem và tìm kiếm bài",mine?"Alternative":"Normal","CommunityFeedService.one",mine?"Chủ bài xem bài chưa công khai trong mục của tôi":"Khách xem chi tiết bài đã duyệt",
             Map.of("id",10,"mine",mine,"caller",mine?"id=1; USER; ACTIVE":"public viewer","post","id=10; authorId=1; type=ROOMMATE; status="+(mine?"PENDING":"APPROVED"),"title","Community title","content","Community content","price",1000,"location","Tan Xa"),
