@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import {
+  Check,
   Clock,
   Filter,
   GraduationCap,
@@ -32,7 +33,7 @@ import SearchFilterDrawer from '../../components/search/SearchFilterDrawer.jsx';
 import SearchMapWorkspace from '../../components/search/SearchMapWorkspace.jsx';
 import { RoomCardSkeletonGrid } from '../../components/search/SearchSkeletonGrid.jsx';
 import troMayAvatar from '../../assets/tro-may.webp';
-import { FPT_ORIGIN, readSearchOrigin } from '../../services/search-origin.js';
+import { CAMPUS_RADIUS_KM, FPT_ORIGIN, SEARCH_CAMPUSES, formatDistance, parseSearchOrigin, readSearchOrigin, searchCampusForOrigin } from '../../services/search-origin.js';
 import useAccommodations from '../../hooks/useAccommodations.js';
 import { accommodationQuery } from '../../services/accommodations.js';
 import { paginationRange } from '../../services/pagination.js';
@@ -55,6 +56,7 @@ import '../../styles/search-prototype-integration.css';
 import '../../styles/room-comparison.css';
 import '../../styles/accommodation-map.css';
 import '../../styles/search-redesign.css';
+import '../../styles/search-campus.css';
 
 const LIST_PAGE_SIZE = 6;
 const MAP_PAGE_SIZE = 24;
@@ -84,6 +86,10 @@ function SelectField({ id, label, options, value, onChange }) {
 export default function SearchPage({ mapView = false }) {
   const [params, setParams] = useSearchParams();
   const filters = readSearchFilters(params);
+  const { state: locationState } = useLocation();
+  const keywordEdit = useNavigationType() === 'REPLACE' && locationState?.searchKeywordEdit === true;
+  const [keyword, setKeyword] = useState(filters.q);
+  const composingKeyword = useRef(false);
   const notify = useToast();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -93,6 +99,8 @@ export default function SearchPage({ mapView = false }) {
   const [aiDescription, setAiDescription] = useState('');
 
   const origin = readSearchOrigin(params);
+  const campus = searchCampusForOrigin(origin);
+  const draftOrigin = parseSearchOrigin(draft.originLat, draft.originLng);
   const pageSize = mapView ? MAP_PAGE_SIZE : LIST_PAGE_SIZE;
 
   const query = accommodationQuery({
@@ -157,10 +165,28 @@ export default function SearchPage({ mapView = false }) {
     }
   }, [data, filters.page, params, setParams]);
 
+  useEffect(() => {
+    if (!keywordEdit && !composingKeyword.current) setKeyword(filters.q);
+  }, [filters.q, keywordEdit]);
+
   function change(updates) {
     setParams(updateSearchFilters(params, updates), {
       replace: Object.keys(updates).length === 1 && 'q' in updates,
     });
+  }
+
+  function changeKeyword(event) {
+    const value = event.currentTarget.value;
+    setKeyword(value);
+    if (composingKeyword.current || event.nativeEvent.isComposing) return;
+    setParams(updateSearchFilters(params, { q: value }), {
+      replace: true,
+      state: { ...locationState, searchKeywordEdit: true },
+    });
+  }
+
+  function chooseCampus(school) {
+    chooseOrigin(school.origin, campus ? filters.radiusKm : CAMPUS_RADIUS_KM);
   }
 
   function chooseOrigin(point, radiusKm) {
@@ -212,6 +238,10 @@ export default function SearchPage({ mapView = false }) {
       type: draft.type,
       amenities: draft.amenities,
       availableOnly: draft.availableOnly,
+      originLat: draftOrigin?.originLat,
+      originLng: draftOrigin?.originLng,
+      radiusKm: draftOrigin ? draft.radiusKm : null,
+      sort: draft.sort,
     });
     setDrawerOpen(false);
   }
@@ -224,6 +254,10 @@ export default function SearchPage({ mapView = false }) {
       type: 'all',
       amenities: [],
       availableOnly: false,
+      originLat: null,
+      originLng: null,
+      radiusKm: null,
+      sort: prev.sort === 'nearest' ? null : prev.sort,
     }));
   }
 
@@ -295,11 +329,7 @@ export default function SearchPage({ mapView = false }) {
   if (origin) {
     chips.push({
       key: 'origin',
-      text: fptOneKmActive
-        ? 'Trong 1 km từ ĐH FPT'
-        : filters.radiusKm
-          ? `Quanh địa điểm đã chọn · ${filters.radiusKm} km`
-          : 'Đang tính khoảng cách từ địa điểm đã chọn',
+      text: (campus?.name ?? 'Ghim đã chọn') + (filters.radiusKm ? ' · ≤ ' + formatDistance(filters.radiusKm) : ''),
       remove: clearOrigin,
     });
   }
@@ -353,7 +383,7 @@ export default function SearchPage({ mapView = false }) {
                 id="searchControlsForm"
                 onSubmit={event => {
                   event.preventDefault();
-                  document.getElementById('resultsArea')?.scrollIntoView({ block: 'start' });
+                  if (!composingKeyword.current) document.getElementById('resultsArea')?.scrollIntoView({ block: 'start' });
                 }}
               >
                 <div className="search-main-inputs-row">
@@ -370,8 +400,13 @@ export default function SearchPage({ mapView = false }) {
                       className="search-text-input"
                       maxLength={200}
                       placeholder="Tên nhà trọ, loại phòng hoặc địa chỉ..."
-                      value={filters.q}
-                      onChange={e => change({ q: e.target.value })}
+                      value={keyword}
+                      onChange={changeKeyword}
+                      onCompositionStart={() => { composingKeyword.current = true; }}
+                      onCompositionEnd={event => {
+                        composingKeyword.current = false;
+                        changeKeyword(event);
+                      }}
                     />
                     {filters.q && (
                       <button
@@ -426,6 +461,23 @@ export default function SearchPage({ mapView = false }) {
                   </div>
                 </div>
               </form>
+
+              <section className="search-campus-strip" aria-labelledby="searchCampusHeading">
+                <div className="search-campus-heading">
+                  <span className="search-campus-icon"><GraduationCap size={21} aria-hidden="true" /></span>
+                  <div>
+                    <h2 id="searchCampusHeading">Tìm quanh trường</h2>
+                    <p>{campus ? campus.name : 'Chọn trường để tìm trong ' + CAMPUS_RADIUS_KM + ' km'}</p>
+                  </div>
+                </div>
+                <div className="search-campus-options">
+                  {SEARCH_CAMPUSES.map(school => (
+                    <button type="button" key={school.id} aria-pressed={campus?.id === school.id} onClick={() => chooseCampus(school)}>
+                      <span>{school.name}</span>{campus?.id === school.id && <Check size={15} aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+              </section>
 
               {/* QUICK CHIPS + ADVANCED FILTER DRAWER TRIGGER */}
               <div className="search-secondary-row">
@@ -638,40 +690,21 @@ export default function SearchPage({ mapView = false }) {
 
             {/* CONTENT: MAP VIEW OR LIST VIEW */}
             {mapView ? (
-              error ? (
-                <div className="search-empty-container" role="alert">
-                  <h3 className="search-empty-title">Không thể tải danh sách nhà trọ</h3>
-                  <p className="search-empty-desc">{error}</p>
-                  <UIButton type="button" className="btn-empty-reset" onClick={retry}>
-                    Thử lại
-                  </UIButton>
-                </div>
-              ) : !loading && data && !data.items.length ? (
-                <div className="search-empty-container">
-                  <div className="search-empty-icon">
-                    <Search size={30} />
-                  </div>
-                  <h3 className="search-empty-title">Không tìm thấy phòng trọ phù hợp</h3>
-                  <p className="search-empty-desc">
-                    Không có nhà trọ nào thỏa mãn toàn bộ tiêu chí hiện tại. Bạn có thể nới rộng khoảng giá, mở rộng khu vực hoặc xóa bớt bộ lọc.
-                  </p>
-                  <UIButton type="button" className="btn-empty-reset" onClick={reset}>
-                    <RotateCcw size={16} />
-                    Xóa toàn bộ bộ lọc
-                  </UIButton>
-                </div>
-              ) : (
-                <div className="listing-map-container" id="listingGrid">
-                  <SearchMapWorkspace
-                    rooms={mapRooms}
-                    loading={loading}
-                    origin={origin}
-                    favorites={favorites}
-                    onSaveFavorite={save}
-                    onResetFilters={reset}
-                  />
-                </div>
-              )
+              <div className="listing-map-container" id="listingGrid">
+                <SearchMapWorkspace
+                  rooms={mapRooms}
+                  loading={loading}
+                  error={error}
+                  onRetry={retry}
+                  onOpenFilters={openFilterDrawer}
+                  origin={origin}
+                  radiusKm={filters.radiusKm}
+                  onCampusSelect={chooseCampus}
+                  favorites={favorites}
+                  onSaveFavorite={save}
+                  onResetFilters={reset}
+                />
+              </div>
             ) : loading ? (
               <RoomCardSkeletonGrid count={LIST_PAGE_SIZE} />
             ) : error ? (
@@ -759,24 +792,25 @@ export default function SearchPage({ mapView = false }) {
         </section>
 
         {/* ADVANCED FILTER DRAWER */}
-        <SearchFilterDrawer
-          open={drawerOpen}
+        {drawerOpen && <SearchFilterDrawer
           draft={draft}
           setDraft={setDraft}
-          origin={origin}
           onOpenOrigin={() => setLocationDialog(true)}
-          onClearOrigin={clearOrigin}
+          onClearOrigin={() => setDraft(value => ({ ...value, originLat: null, originLng: null, radiusKm: null, sort: value.sort === 'nearest' ? null : value.sort }))}
           onReset={resetDrawerDraft}
           onApply={applyDrawerFilters}
           onClose={() => setDrawerOpen(false)}
-        />
+        />}
 
         {/* ORIGIN LOCATION DIALOG */}
         {locationDialog && (
           <SearchOriginDialog
-            origin={origin}
-            radiusKm={filters.radiusKm}
-            onApply={chooseOrigin}
+            origin={drawerOpen ? draftOrigin : origin}
+            radiusKm={drawerOpen ? draft.radiusKm : filters.radiusKm}
+            onApply={drawerOpen ? (point, radiusKm) => {
+              setDraft(value => ({ ...value, ...point, radiusKm, sort: 'nearest' }));
+              setLocationDialog(false);
+            } : chooseOrigin}
             onClose={() => setLocationDialog(false)}
           />
         )}

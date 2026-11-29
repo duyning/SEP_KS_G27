@@ -426,7 +426,7 @@ export function roomConfirmationPresentation(
   const fallback =
     !validDate || time > now
       ? 'UNCONFIRMED'
-      : now - time > 7 * 24 * 60 * 60 * 1000
+      : now - time > 30 * 24 * 60 * 60 * 1000
       ? 'STALE'
       : 'CURRENT';
   const status = room?.confirmationStatus || fallback;
@@ -451,7 +451,7 @@ export function roomConfirmationPresentation(
   if (status === 'STALE') {
     return {
       state: 'STALE',
-      label: 'Quá 7 ngày chưa xác nhận',
+      label: 'Quá 30 ngày chưa xác nhận',
       detail: `Lần cuối: ${formatted}`,
     };
   }

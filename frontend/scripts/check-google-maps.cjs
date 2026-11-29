@@ -68,8 +68,9 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
   }
   class Marker extends Events{constructor(o){super();Object.assign(this,o);this.button=document.createElement('button');this.button.type='button';Object.assign(this.button.style,{position:'absolute',top:'200px',left:'40%'});this.button.setAttribute('aria-label',o.title);this.button.append(o.content||'●');this.button.addEventListener('click',()=>this.emit('gmp-click'));o.map.el.append(this.button);(window.testMarkers??=[]).push(this);}set map(v){this._map=v;if(!v)this.button?.remove();}get map(){return this._map;}}
   class InfoWindow{constructor(o){this.node=o.content;}open(o){o.map.el.append(this.node);}close(){this.node.remove();}}
+  class Circle{constructor(options){Object.assign(this,options);window.testSearchCircle=this;}setMap(map){this.map=map;}}
   const maps={
-   version:'3.65.0',Map:MapMock,OverlayView,LatLng,LatLngBounds,AdvancedMarkerElement:Marker,InfoWindow,
+   version:'3.65.0',Map:MapMock,OverlayView,LatLng,LatLngBounds,AdvancedMarkerElement:Marker,InfoWindow,Circle,
    event:{addListener:(obj,name,callback)=>obj.addListener(name,callback),removeListener:listener=>listener.remove(),
     trigger(obj,name){obj.emit(name);},clearInstanceListeners(obj){lifecycle.push(['clear']);obj.handlers={};}},
   };
@@ -116,15 +117,15 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
  assert.equal(await page.getByRole('button',{name:/^Xem Nhà trọ thiếu tọa độ,/}).count(),0);
  assert.notEqual((await firstPin.boundingBox()).x,(await otherPin.boundingBox()).x);
  await page.getByRole('button',{name:'Xem vị trí Nhà trọ ở vị trí khác – Studio',exact:true}).click();
- assert.equal(await otherPin.getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:/^Xem Nhà trọ ở vị trí khác,/,pressed:true}).waitFor();
  await page.waitForFunction(()=>window.testMap.center.lat===21.025);
  await firstPin.focus();await page.keyboard.press('Enter');
  const popup=page.getByRole('region',{name:'Phòng tại Nhà trọ kiểm thử',exact:true});
- const links=popup.getByRole('link',{name:'Xem chi tiết phòng',exact:true});
+ const links=popup.getByRole('link',{name:'Xem chi tiết',exact:true});
  await links.first().waitFor();
- assert.equal(await links.count(),2);
- assert.equal(await links.first().getAttribute('href'),'/properties/detail?propertyId=12&roomTypeId=34');
- assert.equal(await links.last().getAttribute('href'),'/properties/detail?propertyId=12&roomTypeId=35');
+ assert.equal(await links.getAttribute('href'),'/properties/detail?propertyId=12&roomTypeId=34');
+ await popup.getByRole('button',{name:'Loại phòng tiếp theo'}).click();
+ await page.waitForFunction(()=>document.querySelector('.nh-google-room-popup .nh-popup-cta')?.getAttribute('href')==='/properties/detail?propertyId=12&roomTypeId=35');
  await page.keyboard.press('Escape');
  await popup.waitFor({state:'detached'});
  assert.ok(await firstPin.evaluate(el=>document.activeElement===el));
@@ -133,7 +134,23 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
  for(const width of [375,768,1024,1440]){await page.setViewportSize({width,height:1000});await page.locator('.nh-map-explorer').screenshot({path:path.resolve(__dirname,`../../target/google-room-map/${width}.png`)});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Fits '+width);}
  await page.evaluate(()=>document.documentElement.style.zoom='2');assert.ok(await page.locator('.nh-map-layers button').first().isVisible());await page.evaluate(()=>document.documentElement.style.zoom='1');
  await page.locator('.nh-map-layers').getByRole('button',{name:'Bản đồ',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>window.testMap.view),'roadmap');
- await page.evaluate(()=>window.dispatchEvent(new Event('hlrcs:google-maps-auth-error')));await page.locator('.leaflet-container').waitFor();assert.equal(await page.locator('.nh-map-room-choice[aria-pressed="true"]').count(),1);
+ assert.equal(await page.locator('.nh-google-canvas .nh-map-landmark-label').count(),4);
+ await page.locator('.nh-google-canvas').getByRole('button',{name:'Học viện Tài chính',exact:true}).focus();
+ await page.keyboard.press('Enter');
+ await page.getByRole('button',{name:'Tìm phòng quanh trường này',exact:true}).click();
+ await page.waitForURL(url=>url.searchParams.get('originLat')==='21.0212183'&&url.searchParams.get('radiusKm')==='2');
+ await page.waitForFunction(()=>window.testSearchCircle?.radius===2000);
+ assert.equal(await page.locator('.nh-google-canvas .nh-map-landmark-label.is-selected').innerText(),'HVTC');
+ await page.getByRole('button',{name:'Dùng OpenStreetMap',exact:true}).click();
+ await page.locator('.leaflet-container').waitFor();
+ assert.equal(await page.locator('.nh-map-landmark-marker .is-selected').innerText(),'HVTC');
+ assert.equal(await page.evaluate(()=>window.testSearchCircle.map),null);
+ await page.getByRole('button',{name:'Dùng Google Maps',exact:true}).click();
+ await page.waitForFunction(()=>window.testSearchCircle?.map && window.testSearchCircle.radius===2000);
+ await page.getByRole('button',{name:'Xem vị trí Nhà trọ kiểm thử – Phòng gác lửng',exact:true}).waitFor();
+ await page.evaluate(()=>window.dispatchEvent(new Event('hlrcs:google-maps-auth-error')));await page.locator('.leaflet-container').waitFor();assert.equal(await page.locator('.nh-map-list-card.is-selected').count(),1);
+ assert.equal(await page.locator('.nh-map-landmark-marker .is-selected').innerText(),'HVTC');
+ assert.equal(await page.evaluate(()=>window.testSearchCircle.map),null);
  await page.evaluate(()=>sessionStorage.setItem('hlrcs_access_token','google-fixture'));await page.goto(base+'/host/property/new');await page.locator('#name').fill('Nhà trọ Google');await page.locator('#description').fill('Nhà trọ đầy đủ thông tin, sạch sẽ và thoáng mát.');await page.locator('#managerName').fill('Chủ trọ kiểm thử');await page.locator('#contactPhone').fill('0912345678');await page.getByRole('button',{name:/Tiếp tục/}).click();
  const picker=page.getByRole('region',{name:'Bản đồ chọn vị trí nhà trọ',exact:true});
  await picker.locator('.nh-google-react-mount').first().waitFor();
@@ -157,4 +174,4 @@ const base=process.env.GOOGLE_ROOM_MAP_TEST_URL||'http://127.0.0.1:5174';
  }
  await page.evaluate(()=>window.dispatchEvent(new Event('hlrcs:google-maps-auth-error')));await page.locator('.leaflet-container').waitFor();assert.equal(await page.locator('#addressDetail').inputValue(),'Giữ địa chỉ đã nhập');assert.equal(await page.locator('.nh-map-marker').count(),1);assert.deepEqual(errors,[]);
  console.log('PASS google-map-react with mocked Google SDK: coordinate groups, price pins, popup/router links, card focus, layers, keyboard, four widths, 200% zoom, location picker and authorization fallback.');
- }finally{await browser.close();}})().catch(e=>{console.error(e.message.replace(/AIza[\w-]+/g,'[redacted]'));process.exitCode=1;});
+ }finally{await browser.close();}})().catch(e=>{console.error(String(e.stack || e).replace(/AIza[\w-]+/g,'[redacted]'));process.exitCode=1;});

@@ -8,11 +8,16 @@ async function main(){
  fs.mkdirSync(output,{recursive:true});
  const browser=await chromium.launch({channel:'msedge',headless:true});
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','browser-fixture-only'));
+ await page.addInitScript(({ origin, token }) => {
+    if (window !== window.top || location.origin !== origin) return;
+    if (location.pathname.startsWith('/host/')) sessionStorage.setItem('hlrcs_access_token', token);
+    else sessionStorage.removeItem('hlrcs_access_token');
+  }, { origin: base, token: 'browser-fixture-only' });
  const type={roomTypeId:12,propertyId:1,roomType:'Studio kiểm tra độ mới',price:2200000,areaSqm:25,capacity:2,deposit:2200000,amenities:[],images:[],rooms:[],totalRooms:5,vacantRooms:2,createdAt:'2026-11-01T00:00:00Z',availabilityConfirmedAt:null,availabilityConfirmationStatus:'UNCONFIRMED',availabilityStale:false};
  const property={propertyId:1,name:'Nhà trọ kiểm thử',address:'Tân Xã, Hòa Lạc',status:'ACTIVE'};
  let fail=false,writes=0;
  const summary=()=>({propertyId:1,roomTypeId:12,propertyName:property.name,roomTypeName:type.roomType,address:property.address,price:type.price,areaSqm:25,availableRooms:type.vacantRooms,verificationStatus:'APPROVED',amenities:[],availabilityConfirmedAt:type.availabilityConfirmedAt,availabilityConfirmationStatus:type.availabilityConfirmationStatus,availabilityStale:type.availabilityStale});
+ await page.route('https://**/*',route=>route.abort());
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url());const p=url.pathname;let data;
   if(p==='/api/auth/me')data={userId:1,fullName:'Chủ trọ kiểm thử',role:'ROOM_HOST',capabilities:[]};
@@ -49,8 +54,10 @@ async function main(){
   await page.getByRole('button',{name:'Xác nhận tình trạng phòng',exact:true}).click();
   assert.equal(await page.getByRole('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true,'dialog zoom overflow');
   await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'200% zoom overflow');
   await page.evaluate(()=>{document.documentElement.style.zoom='';});
+  await page.setViewportSize({width:720,height:500});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'200% equivalent reflow');
+  await page.setViewportSize({width:1440,height:1000});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.reload();
   await page.getByRole('button',{name:'Xác nhận tình trạng phòng',exact:true}).click();
@@ -65,23 +72,22 @@ async function main(){
   await page.getByRole('dialog').waitFor({state:'hidden'});assert.equal(writes,2,'one failed and one successful request');
   await page.reload();await page.getByText(/Đã xác nhận:/).waitFor();
   Object.assign(type,{availabilityConfirmedAt:'2026-01-01T13:00:00Z',availabilityConfirmationStatus:'STALE',availabilityStale:true});
-  await page.reload();await page.getByText(/Quá 7 ngày chưa xác nhận/).waitFor();
+  await page.reload();await page.getByText(/Quá 30 ngày chưa xác nhận/).waitFor();
   await page.screenshot({path:path.join(output,'host-stale-1440.png'),fullPage:true});
   await page.getByRole('button',{name:'Dạng bảng dữ liệu',exact:true}).click();
   await page.getByRole('button',{name:'Xác nhận tình trạng phòng',exact:true}).click();
   await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.screenshot({path:path.join(output,'host-table-1440.png'),fullPage:true});
-  await page.addInitScript(()=>sessionStorage.removeItem('hlrcs_access_token'));
   for(const width of [375,768,1024,1440]){
    await page.setViewportSize({width,height:1000});await page.goto(base+'/search');
-   await page.getByText(/Quá 7 ngày chưa xác nhận/).first().waitFor();
+   await page.getByText(/Quá 30 ngày chưa xác nhận/).first().waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,`search overflow ${width}`);
    await page.screenshot({path:path.join(output,`search-stale-${width}.png`),fullPage:true});
   }
-  await page.goto(base+'/properties/detail?propertyId=1&roomTypeId=12');await page.getByText(/Quá 7 ngày chưa xác nhận/).first().waitFor();
+  await page.goto(base+'/properties/detail?propertyId=1&roomTypeId=12');await page.getByText(/Quá 30 ngày chưa xác nhận/).first().waitFor();
   await page.screenshot({path:path.join(output,'detail-stale-1440.png'),fullPage:true});
-  await page.goto(base+'/');await page.getByText(/Quá 7 ngày chưa xác nhận/).first().waitFor();
+  await page.goto(base+'/');await page.getByText(/Quá 30 ngày chưa xác nhận/).first().waitFor();
   await page.screenshot({path:path.join(output,'home-stale-1440.png'),fullPage:true});
   assert.deepEqual(errors,[]);console.log('PASS: host confirmation, failure/retry, duplicate protection, reload, stale search/detail, four widths, keyboard/focus and zoom.');
  } finally {await browser.close();}

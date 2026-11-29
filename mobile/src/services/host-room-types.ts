@@ -137,7 +137,7 @@ export function availabilityPresentation(
     return {
       state: 'STALE',
       label: 'Cần xác nhận lại',
-      detail: `Quá 7 ngày chưa xác nhận · Lần cuối: ${formatted}`,
+      detail: `Quá 30 ngày chưa xác nhận · Lần cuối: ${formatted}`,
     };
   }
 

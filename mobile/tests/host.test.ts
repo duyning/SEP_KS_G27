@@ -176,6 +176,7 @@ test('room detail contract selection, date-only formatting, deposit resolution a
   // Room confirmation freshness
   const now=Date.parse('2026-11-20T12:00:00+07:00');
   assert.equal(roomsHelper.roomConfirmationPresentation({confirmedAt:'2026-11-19T10:00:00',confirmationStatus:null},now).state,'CURRENT');
-  assert.equal(roomsHelper.roomConfirmationPresentation({confirmedAt:'2026-11-01T10:00:00',confirmationStatus:null},now).state,'STALE');
+  assert.equal(roomsHelper.roomConfirmationPresentation({confirmedAt:'2026-10-21T12:00:00',confirmationStatus:null},now).state,'CURRENT');
+  assert.equal(roomsHelper.roomConfirmationPresentation({confirmedAt:'2026-10-21T11:59:59',confirmationStatus:null},now).state,'STALE');
   assert.equal(roomsHelper.roomConfirmationPresentation({confirmedAt:null,confirmationStatus:null},now).state,'UNCONFIRMED');
 });

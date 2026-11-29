@@ -230,7 +230,7 @@
 
 @container site-navigation (min-width: 1024px) {
   .site-header .site-nav-inner {
-    grid-template: "brand navigation actions" minmax(64px, auto) / minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template: "brand navigation actions" minmax(64px, auto) / minmax(0, 1fr) auto minmax(min-content, 1fr);
     gap: clamp(12px, 1.5vw, 24px);
   }
   .site-header .site-brand { justify-self: start; }

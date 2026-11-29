@@ -1,4 +1,4 @@
-import { MAX_RADIUS_KM, readSearchOrigin, FPT_ORIGIN } from './search-origin.js';
+import { MAX_RADIUS_KM, readSearchOrigin, FPT_ORIGIN, SEARCH_CAMPUSES } from './search-origin.js';
 
 export const searchLocations = [
   ['all', 'Tất cả khu vực'],
@@ -41,18 +41,18 @@ export const searchAmenities = [
 export const ROOM_EQUIPMENT_KEYS = ['airConditioner', 'waterHeater', 'washingMachine', 'balcony', 'refrigerator', 'kitchen'];
 export const BUILDING_SECURITY_KEYS = ['elevator', 'fingerprint', 'camera', 'flexibleHours', 'fireSafety', 'separateOwner'];
 
+export const DEFAULT_SEARCH_SORT = 'newest';
 export const searchSorts = [
+  [DEFAULT_SEARCH_SORT, 'Mới nhất'],
   ['recommended', 'Phù hợp nhất'],
   ['price-asc', 'Giá thấp đến cao'],
   ['price-desc', 'Giá cao đến thấp'],
-  ['newest', 'Mới nhất'],
   ['rating-desc', 'Đánh giá cao nhất'],
   ['area-desc', 'Diện tích lớn nhất'],
 ];
 
 export const HOA_LAC_LANDMARKS = [
-  { id: 'fpt', label: 'ĐH FPT Hòa Lạc', originLat: FPT_ORIGIN.originLat, originLng: FPT_ORIGIN.originLng },
-  { id: 'vnu', label: 'ĐH Quốc Gia Hà Nội (Hòa Lạc)', originLat: 21.00678, originLng: 105.51234 },
+  ...SEARCH_CAMPUSES.map(school => ({ id: school.id, label: school.name, ...school.origin })),
   { id: 'cnc', label: 'Khu Công nghệ cao Hòa Lạc', originLat: 21.00125, originLng: 105.53482 },
   { id: 'tanxa', label: 'Ngã ba Tân Xã', originLat: 21.02114, originLng: 105.53371 },
 ];
@@ -64,7 +64,7 @@ export function readSearchFilters(params) {
   const origin = readSearchOrigin(params);
   const radius = Number(params.get('radiusKm'));
   const requestedSort = params.get('sort');
-  const sort = origin && requestedSort === 'nearest' ? 'nearest' : option(searchSorts, requestedSort, 'recommended');
+  const sort = origin && requestedSort === 'nearest' ? 'nearest' : option(searchSorts, requestedSort, DEFAULT_SEARCH_SORT);
   return {
     page: Number.isSafeInteger(raw) && raw > 0 ? raw : 1,
     q: (params.get('q') || params.get('keyword') || '').slice(0, 200),
@@ -85,7 +85,7 @@ export function updateSearchFilters(params, updates) {
   if (!next.has('q') && params.has('keyword')) next.set('q', params.get('keyword'));
   for (const [key, value] of Object.entries(updates)) {
     const text = Array.isArray(value) ? value.join(',') : String(value ?? '');
-    if (!text || text === 'all' || text === 'false' || (key === 'page' && text === '1')) next.delete(key);
+    if (!text || (key !== 'q' && (text === 'all' || text === 'false')) || (key === 'page' && text === '1')) next.delete(key);
     else next.set(key, text);
   }
   if (Object.keys(updates).some(key => key !== 'page')) next.delete('page');

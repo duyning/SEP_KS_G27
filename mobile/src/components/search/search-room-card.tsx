@@ -202,7 +202,7 @@ function SearchRoomCardInner({
           <View style={s.staleNote}>
             <Feather name="clock" size={12} color="#9A6315" />
             <Text style={s.staleNoteText} numberOfLines={1}>
-              Tình trạng phòng đã quá 7 ngày chưa xác nhận lại
+              Tình trạng phòng đã quá 30 ngày chưa xác nhận lại
             </Text>
           </View>
         )}

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Check, MapPin, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import UIButton from '../common/Button.jsx';
+import useAccommodations from '../../hooks/useAccommodations.js';
+import { accommodationQuery } from '../../services/accommodations.js';
+import { CAMPUS_RADIUS_KM, SEARCH_CAMPUSES, parseSearchOrigin, searchCampusForOrigin } from '../../services/search-origin.js';
 import {
   BUILDING_SECURITY_KEYS,
   ROOM_EQUIPMENT_KEYS,
@@ -14,10 +17,8 @@ import {
 const amenityLabelMap = new Map(searchAmenities);
 
 export default function SearchFilterDrawer({
-  open,
   draft,
   setDraft,
-  origin,
   onOpenOrigin,
   onClearOrigin,
   onReset,
@@ -25,13 +26,20 @@ export default function SearchFilterDrawer({
   onClose,
 }) {
   const closeButtonRef = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const origin = parseSearchOrigin(draft.originLat, draft.originLng);
+  const campus = searchCampusForOrigin(origin);
+  const { data, loading, error } = useAccommodations(accommodationQuery({
+    ...draft, page: 0, size: 1, amenities: draft.amenities.join(','),
+  }));
 
   useEffect(() => {
-    if (!open) return undefined;
+    const trigger = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = event => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close.current();
     };
     document.addEventListener('keydown', onKeyDown);
     const raf = requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
@@ -39,10 +47,9 @@ export default function SearchFilterDrawer({
       cancelAnimationFrame(raf);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeyDown);
+      trigger?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, []);
 
   const activeDraftCount = countActiveAdvancedFilters(draft, origin);
 
@@ -81,6 +88,7 @@ export default function SearchFilterDrawer({
                   ? `Đang chọn ${activeDraftCount} tiêu chí lọc`
                   : 'Tùy chỉnh tiêu chí tìm phòng theo nhu cầu'}
               </p>
+              <p role="status">{loading ? 'Đang đếm kết quả…' : error ? 'Chưa đếm được kết quả.' : data && data.totalElements + ' loại phòng phù hợp'}</p>
             </div>
           </div>
           <button
@@ -152,17 +160,14 @@ export default function SearchFilterDrawer({
                         : 'Đang sắp xếp khoảng cách từ địa điểm đã chọn'
                       : 'Chưa chọn địa điểm tính khoảng cách'}
                   </strong>
-                  <span>Chọn trường học, cơ quan hoặc vị trí hiện tại để đo khoảng cách thực tế.</span>
+                  <span>Khoảng cách được tính theo đường thẳng.</span>
                 </div>
               </div>
               <div className="nh-drawer-origin-actions">
                 <button
                   type="button"
                   className="nh-drawer-inline-btn"
-                  onClick={() => {
-                    onClose();
-                    onOpenOrigin();
-                  }}
+                  onClick={onOpenOrigin}
                 >
                   {origin ? 'Đổi địa điểm' : 'Chọn địa điểm'}
                 </button>
@@ -175,6 +180,31 @@ export default function SearchFilterDrawer({
                     Xóa điểm mốc
                   </button>
                 )}
+              </div>
+              <div className="nh-drawer-selects">
+                <label className="nh-drawer-field">
+                  <span>Trường học</span>
+                  <select value={campus?.id ?? ''} onChange={event => {
+                    const school = SEARCH_CAMPUSES.find(item => item.id === event.target.value);
+                    if (!school) { onClearOrigin(); return; }
+                    setDraft(value => ({ ...value, ...school.origin, radiusKm: origin ? value.radiusKm : CAMPUS_RADIUS_KM, sort: 'nearest' }));
+                  }}>
+                    <option value="">{origin && !campus ? 'Vị trí đã chọn trên bản đồ' : 'Chọn trường học'}</option>
+                    {SEARCH_CAMPUSES.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+                  </select>
+                </label>
+                {origin && <label className="nh-drawer-field">
+                  <span>Bán kính</span>
+                  <select value={draft.radiusKm ?? ''} onChange={event => {
+                    const radiusKm = event.target.value ? Number(event.target.value) : null;
+                    setDraft(value => ({ ...value, radiusKm }));
+                  }}>
+                    <option value="">Không giới hạn</option>
+                    {[...new Set([1, 2, 3, 5, 10, ...(draft.radiusKm ? [draft.radiusKm] : [])])].sort((a, b) => a - b).map(km => (
+                      <option key={km} value={km}>{km} km</option>
+                    ))}
+                  </select>
+                </label>}
               </div>
             </div>
           </section>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Crosshair, LoaderCircle, MapPin } from 'lucide-react';
 import { MapCanvas, LocationMarker } from './AccommodationMap.jsx';
 import { Modal } from './PortalUI.jsx';
-import { FPT_ORIGIN, MAX_RADIUS_KM, parseSearchOrigin } from '../services/search-origin.js';
+import { CAMPUS_RADIUS_KM, FPT_ORIGIN, MAX_RADIUS_KM, parseSearchOrigin, searchCampusForOrigin } from '../services/search-origin.js';
 import { HOA_LAC_LANDMARKS } from '../services/search-prototype.js';
 
 const RADIUS_PRESETS = [
@@ -21,9 +21,18 @@ export default function SearchOriginDialog({ origin, radiusKm, onApply, onClose 
 
   const point = selectedOrigin ? [selectedOrigin.originLat, selectedOrigin.originLng] : null;
 
+  const radiusArea = point && Number(radius) > 0 && Number(radius) <= MAX_RADIUS_KM
+    ? { center: point, meters: Number(radius) * 1000 }
+    : null;
+
   function select(lat, lng) {
     setSelectedOrigin(parseSearchOrigin(lat.toFixed(7), lng.toFixed(7)));
     setError('');
+  }
+
+  function selectLandmark(landmark) {
+    select(landmark.originLat, landmark.originLng);
+    if (!selectedOrigin && searchCampusForOrigin(landmark)) setRadius(String(CAMPUS_RADIUS_KM));
   }
 
   function useCurrentLocation() {
@@ -92,7 +101,7 @@ export default function SearchOriginDialog({ origin, radiusKm, onApply, onClose 
                 key={landmark.id}
                 className={`nh-origin-preset-chip${active ? ' active' : ''}`}
                 aria-pressed={active}
-                onClick={() => select(landmark.originLat, landmark.originLng)}
+                onClick={() => selectLandmark(landmark)}
               >
                 <MapPin size={13} aria-hidden="true" />
                 <span>{landmark.label}</span>
@@ -103,6 +112,8 @@ export default function SearchOriginDialog({ origin, radiusKm, onApply, onClose 
 
         <MapCanvas
           osmOnly
+          radiusArea={radiusArea}
+          legend="Ghim địa điểm tìm phòng"
           label="Bản đồ chọn địa điểm tính khoảng cách"
           onSelect={select}
           nearbyPoint={null}

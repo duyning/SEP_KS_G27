@@ -1,0 +1,54 @@
+.prototype-search .search-campus-strip {
+  display: grid;
+  grid-template-columns: minmax(180px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid #cde4df;
+  border-radius: 12px;
+  background: #f1faf7;
+}
+
+.search-campus-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.search-campus-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 10px; background: #dcefe9; color: var(--search-action, #0f766e); }
+.search-campus-heading h2 { margin: 0; color: #123d37; font-size: .94rem; line-height: 1.35; }
+.search-campus-heading p { margin: 2px 0 0; color: #475569; font-size: .78rem; line-height: 1.4; }
+.search-campus-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.search-campus-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid #cde4df;
+  border-radius: 8px;
+  background: #fff;
+  color: #214640;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.search-campus-options button:hover { border-color: #478b81; }
+.search-campus-options button[aria-pressed="true"] { border-color: var(--search-action, #0f766e); background: var(--search-action, #0f766e); color: white; }
+.search-campus-options button svg { flex: none; }
+.search-filter-badge { min-width: 21px; padding: 1px 4px; border-radius: 6px; background: var(--search-action, #0f766e); color: #fff; font-size: .72rem; text-align: center; }
+
+@media (max-width: 900px) {
+  .prototype-search .search-campus-strip { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+}
+@media (max-width: 600px) {
+  .search-campus-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.prototype-search .nh-map-search-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.prototype-search .nh-map-search-heading h3 { margin: 0; }

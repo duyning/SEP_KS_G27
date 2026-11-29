@@ -241,7 +241,7 @@ function RecommendationRoomCard({
         <View style={s.staleRow}>
           <Feather name="clock" size={12} color="#9A6700" />
           <Text style={s.staleText}>
-            Chủ trọ chưa xác nhận lại tình trạng phòng trong 7 ngày qua.
+            Chủ trọ chưa xác nhận lại tình trạng phòng trong 30 ngày qua.
           </Text>
         </View>
       )}

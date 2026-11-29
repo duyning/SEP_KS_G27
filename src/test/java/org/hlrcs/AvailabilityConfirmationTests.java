@@ -16,6 +16,10 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Instant;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -92,7 +96,7 @@ class AvailabilityConfirmationTests {
     }
     @Test void publicReadersFlagOldDataEvenWhenNoRoomsAreVacantAndRenewalClearsWarning() throws Exception {
         occupied.setStatus("VACANT");rooms.save(occupied);
-        type.setAvailabilityConfirmedAt(Instant.now().minus(Duration.ofDays(8)));type.setAvailabilityConfirmedBy(owner);types.save(type);
+        type.setAvailabilityConfirmedAt(Instant.now().minus(Duration.ofDays(31)));type.setAvailabilityConfirmedBy(owner);types.save(type);
         var old=publicDetail();assertEquals("STALE",old.path("availabilityConfirmationStatus").asString());assertTrue(old.path("availabilityStale").asBoolean());assertEquals(2,old.path("availableRooms").asInt());
         vacant.setStatus("OCCUPIED");occupied.setStatus("OCCUPIED");rooms.save(vacant);rooms.save(occupied);
         assertEquals(0,publicDetail().path("availableRooms").asInt());assertTrue(publicDetail().path("availabilityStale").asBoolean());
@@ -106,7 +110,16 @@ class AvailabilityConfirmationTests {
         String body="{\"roomTypeId\":"+type.getRoomTypeId()+",\"roomNumber\":\"101\",\"floor\":\"1\",\"status\":\"VACANT\",\"customPrice\":2100000}";
         assertEquals(200,call("PUT","/api/host/rooms/"+vacant.getRoomId(),owner,body).statusCode());
         assertEquals(stamp,types.findById(type.getRoomTypeId()).orElseThrow().getAvailabilityConfirmedAt());
-        assertEquals(200,call("PUT","/api/host/rooms/"+vacant.getRoomId(),owner,body.replace("VACANT","OCCUPIED").replace("\"customPrice\"","\"leaseStartDate\":\"2026-11-01\",\"leaseEndDate\":\"2026-12-01\",\"customPrice\"")).statusCode());
+        var start = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var contract = Map.ofEntries(Map.entry("roomId", vacant.getRoomId()), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê kiểm thử"), Map.entry("tenantPhone", "0912345678"),
+                Map.entry("rent", 2100000), Map.entry("deposit", 2100000), Map.entry("paymentDay", 5),
+                Map.entry("terms", "Nội dung thỏa thuận đã được hai bên kiểm tra."), Map.entry("reviewed", true));
+        var change = Map.of("propertyId", type.getProperty().getPropertyId(), "roomIds", List.of(vacant.getRoomId()),
+                "status", "OCCUPIED", "leaseStartDate", start, "leaseEndDate", start.plusMonths(1), "contracts", List.of(contract));
+        var response = call("PATCH", "/api/host/rooms/status", owner, json.writeValueAsString(change));
+        assertEquals(200, response.statusCode(), response.body());
         assertEquals("UNCONFIRMED",publicDetail().path("availabilityConfirmationStatus").asString());
         assertNull(types.findById(type.getRoomTypeId()).orElseThrow().getAvailabilityConfirmedAt());
         assertNotNull(rooms.findById(vacant.getRoomId()).orElseThrow().getConfirmedAt());
@@ -127,7 +140,7 @@ class AvailabilityConfirmationTests {
     @Test void legacyPublicListingAndSearchExposeSameFreshnessWithoutReviewerIdentity() throws Exception {
         var registration=registrations.findById(type.getProperty().getRegistration().getRegistrationId()).orElseThrow();
         registration.setRegistrationDetails("{\"termsAccepted\":true}");registrations.save(registration);
-        type.setAvailabilityConfirmedAt(Instant.now().minus(Duration.ofDays(8)));type.setAvailabilityConfirmedBy(owner);types.save(type);
+        type.setAvailabilityConfirmedAt(Instant.now().minus(Duration.ofDays(31)));type.setAvailabilityConfirmedBy(owner);types.save(type);
         var response=call("GET","/api/public/properties",null,null);assertEquals(200,response.statusCode(),response.body());
         JsonNode listing=null;
         for(var row:json.readTree(response.body()).path("data"))if(row.path("propertyId").asInt()==type.getProperty().getPropertyId())listing=row;

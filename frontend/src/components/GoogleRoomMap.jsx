@@ -21,12 +21,12 @@ const pickerOptions = { ...mapOptions, styles: undefined, mapId: GOOGLE_MAPS_MAP
 
 async function loadMapSdk(pickingLocation) {
   const maps = await loadGoogleMaps();
-  const [, , markers] = await Promise.all([
+  const [, mapLibrary, markers] = await Promise.all([
     maps.importLibrary('core'),
     maps.importLibrary('maps'),
     pickingLocation ? maps.importLibrary('marker') : null,
   ]);
-  return { maps, AdvancedMarkerElement: markers?.AdvancedMarkerElement };
+  return { maps, Circle: mapLibrary.Circle, AdvancedMarkerElement: markers?.AdvancedMarkerElement };
 }
 
 function useGoogleLocationPicker({ api, ready, AdvancedMarkerElement, position, onSelect, onError }) {
@@ -96,15 +96,17 @@ function PricePin({ marker, selected, onChoose }) {
   return (
     <button
       type="button"
-      className={`nh-google-pin nh-google-price nh-google-react-pin${selected ? ' is-selected' : ''}`}
-      aria-label={`Xem ${marker.title}, ${marker.price}`}
+      className={marker.landmarkLabel
+        ? `nh-map-landmark-label${selected ? ' is-selected' : ''}`
+        : `nh-google-pin nh-google-price nh-google-react-pin${selected ? ' is-selected' : ''}`}
+      aria-label={marker.landmarkLabel ? marker.title : `Xem ${marker.title}, ${marker.price}`}
       aria-pressed={Boolean(selected)}
       onClick={event => {
         event.stopPropagation();
         onChoose(marker, event.currentTarget);
       }}
     >
-      {marker.price}
+      {marker.landmarkLabel ?? marker.price}
     </button>
   );
 }
@@ -140,6 +142,8 @@ export default function GoogleRoomMap({
   onSelect,
   focusPoint,
   focusRequest,
+  radiusArea,
+  legend,
   label,
   fallback,
 }) {
@@ -160,6 +164,8 @@ export default function GoogleRoomMap({
   const ready = Boolean(api && tilesReady && !failed);
   const popup = markers.find(marker => marker.id === popupKey);
   const pointsKey = JSON.stringify(points);
+  const [radiusLat, radiusLng] = radiusArea?.center ?? [];
+  const radiusMeters = radiusArea?.meters;
 
   useGoogleLocationPicker({
     api,
@@ -219,6 +225,27 @@ export default function GoogleRoomMap({
   }
 
   useEffect(() => { fit(); }, [api, pointsKey]);
+
+  useEffect(() => {
+    if (!ready || !radiusMeters) return;
+    let circle;
+    try {
+      circle = new sdk.Circle({
+        map: api.map,
+        center: { lat: radiusLat, lng: radiusLng },
+        radius: radiusMeters,
+        clickable: false,
+        strokeColor: '#6d348c',
+        fillColor: '#a777c7',
+        fillOpacity: 0.13,
+      });
+    } catch {
+      markFailed();
+    }
+    return () => {
+      try { circle?.setMap(null); } catch { /* The map may already be released. */ }
+    };
+  }, [api, markFailed, radiusLat, radiusLng, radiusMeters, ready, sdk]);
 
   useEffect(() => {
     if (!api || !focusRequest || !focusPoint) return;
@@ -295,7 +322,7 @@ export default function GoogleRoomMap({
                 lat={marker.point[0]}
                 lng={marker.point[1]}
                 marker={marker}
-                selected={marker.id === selectedKey}
+                selected={marker.active ?? marker.id === selectedKey}
                 onChoose={chooseMarker}
               />
             ))}
@@ -336,7 +363,7 @@ export default function GoogleRoomMap({
             {popup.popup}
           </section>
         ) : <div className="nh-map-hint">
-          {pickingLocation ? 'Nhấn bản đồ hoặc kéo ghim để chọn vị trí' : 'Chọn ghim giá để xem nhà trọ'}
+          {legend ?? (pickingLocation ? 'Nhấn bản đồ hoặc kéo ghim để chọn vị trí' : 'Chọn ghim giá để xem nhà trọ')}
         </div>}
         {!ready && <div className="nh-map-loading" role="status">Đang kết nối Google Maps…</div>}
       </div>

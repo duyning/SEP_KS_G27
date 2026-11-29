@@ -39,10 +39,11 @@ import {
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import NearbyMapPlaces from '../NearbyMapPlaces.jsx';
 import VietMapLayer from '../VietMapLayer.jsx';
+import GoogleMapCanvas, { googleMapsEnabled } from '../GoogleMapCanvas.jsx';
 import { MapListSkeleton } from './SearchSkeletonGrid.jsx';
 import { AREA_CENTERS } from '../../services/property-registration.js';
 import { accommodationDetailUrl, roomCoordinates } from '../../services/map-location.js';
-import { availabilityWarning, formatDistance, withSearchOrigin } from '../../services/search-origin.js';
+import { SEARCH_CAMPUSES, availabilityWarning, formatDistance, searchCampusForOrigin, withSearchOrigin } from '../../services/search-origin.js';
 import { MAP_PROVIDER, VIETMAP_KEY, vietmapSatelliteUrl } from '../../services/map-provider.js';
 import {
   clusterCoordinateGroups,
@@ -290,6 +291,7 @@ function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
   const safeIndex = Math.min(localIndex, group.rooms.length - 1);
   const room = group.rooms[safeIndex];
   const detailUrl = withSearchOrigin(accommodationDetailUrl(room), origin);
+  const campus = searchCampusForOrigin(origin);
   const total = group.rooms.length;
 
   function stepRoom(delta) {
@@ -366,7 +368,7 @@ function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
         )}
         {origin && (
           <p className="nh-popup-distance">
-            Cách điểm chọn: <strong>{formatDistance(room.distanceKm)}</strong>
+            {campus ? 'Cách ' + campus.name : 'Khoảng cách'}: <strong>{formatDistance(room.distanceKm)}</strong>
           </p>
         )}
         <Link className="nh-popup-cta" to={detailUrl}>
@@ -378,13 +380,27 @@ function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
   );
 }
 
+function SearchMapCanvas({ google, children }) {
+  if (!google) return children;
+  return (
+    <div className="nh-map-canvas-wrap accommodation-map">
+      <GoogleMapCanvas {...google} browse fallback={children} />
+    </div>
+  );
+}
+
 export default function SearchMapWorkspace({
   rooms = [],
   loading = false,
   origin = null,
+  radiusKm = null,
+  onCampusSelect,
   favorites = null,
   onSaveFavorite = null,
   onResetFilters = null,
+  error = '',
+  onRetry,
+  onOpenFilters,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredGroupId, setHoveredGroupId] = useState(null);
@@ -395,6 +411,7 @@ export default function SearchMapWorkspace({
   const [popupOpen, setPopupOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [showGoogleMap, setShowGoogleMap] = useState(googleMapsEnabled);
 
   // Tile layer & error states
   const useVietmap = MAP_PROVIDER === 'vietmap';
@@ -424,12 +441,13 @@ export default function SearchMapWorkspace({
 
   useEffect(() => () => clearTimeout(tileTimerRef.current), []);
 
-  // Reset viewport filter when source rooms list changes from search filters
+  const originKey = [origin?.originLat, origin?.originLng, radiusKm].join(':');
+  // A new search origin or result set invalidates the last viewport filter.
   const roomIdsSignature = useMemo(() => rooms.map(r => r.roomTypeId).join(','), [rooms]);
   useEffect(() => {
     setActiveBounds(null);
     setPendingBounds(null);
-  }, [roomIdsSignature]);
+  }, [originKey, roomIdsSignature]);
 
   // Fullscreen keyboard Escape handling
   useEffect(() => {
@@ -475,11 +493,31 @@ export default function SearchMapWorkspace({
     [visibleRooms]
   );
 
+  const campus = searchCampusForOrigin(origin);
+  const originPoint = origin ? [origin.originLat, origin.originLng] : null;
+  const radiusArea = originPoint && radiusKm ? { center: originPoint, meters: radiusKm * 1000 } : null;
+  const campusMarkers = SEARCH_CAMPUSES.map(school => ({
+    id: school.id,
+    point: [school.origin.originLat, school.origin.originLng],
+    title: school.name,
+    landmarkLabel: school.mapLabel,
+    active: school.id === campus?.id,
+    popup: <div className="nh-map-landmark-popup">
+      <p>{school.site}</p>
+      {school.id === campus?.id ? <span>Đang dùng làm mốc tìm phòng</span> : (
+        <button type="button" onClick={() => onCampusSelect(school)}>Tìm phòng quanh trường này</button>
+      )}
+    </div>,
+  }));
   const fitPoints = useMemo(() => {
-    if (groups.length) return groups.map(g => g.point);
-    if (origin) return [[origin.originLat, origin.originLng]];
-    return [AREA_CENTERS['Tân Xã']];
-  }, [groups, origin]);
+    if (origin && radiusKm) {
+      const bounds = L.latLng(origin.originLat, origin.originLng).toBounds(radiusKm * 2000);
+      return [bounds.getSouthWest(), bounds.getNorthEast()].map(({ lat, lng }) => [lat, lng]);
+    }
+    const points = groups.map(group => group.point);
+    if (origin) return [[origin.originLat, origin.originLng], ...points];
+    return [...SEARCH_CAMPUSES.map(school => [school.origin.originLat, school.origin.originLng]), ...points];
+  }, [groups, origin, radiusKm]);
 
   const handleMapReady = useCallback(map => {
     mapInstanceRef.current = map;
@@ -626,12 +664,44 @@ export default function SearchMapWorkspace({
       ? satelliteAttribution
       : streetAttribution;
 
+  const googleMapProps = showGoogleMap ? {
+    points: fitPoints,
+    markers: [
+      ...campusMarkers,
+      ...(originPoint && !campus ? [{ id: 'search-origin', point: originPoint, title: 'Điểm mốc tìm kiếm', landmarkLabel: 'Mốc tìm', active: true }] : []),
+      ...groups.map(group => ({
+        id: group.id,
+        point: group.point,
+        title: group.title,
+        price: formatPinPriceLabel(group.rooms),
+        popup: <RoomPopupCard group={group} selectedId={selectedId} origin={origin} onSelectRoom={setSelectedId} />,
+      })),
+    ],
+    selectedKey: roomToGroupKey.get(selectedId),
+    onMarkerSelect: id => {
+      const group = groups.find(item => item.id === id);
+      if (group) handleMarkerClick(group);
+    },
+    focusRequest: cardSelectSignal.seq,
+    focusPoint: cardSelectSignal.point,
+    radiusArea,
+    legend: 'Chọn ghim trường để tìm phòng gần trường, hoặc chọn ghim giá để xem nhà trọ.',
+  } : null;
+
   return (
     <section
       ref={shellRef}
       className={`nh-map-explorer nh-map-redesign${expanded ? ' is-expanded' : ''}`}
       aria-label="Bản đồ khám phá phòng trọ Hòa Lạc"
     >
+      <div className="nh-map-search-heading">
+        <h3>{campus ? 'Phòng trọ quanh ' + campus.name : 'Bản đồ nhà trọ Hòa Lạc'}</h3>
+        {googleMapsEnabled && (
+          <button type="button" className="p-button" onClick={() => setShowGoogleMap(value => !value)}>
+            {showGoogleMap ? 'Dùng OpenStreetMap' : 'Dùng Google Maps'}
+          </button>
+        )}
+      </div>
       <div className="nh-map-split-layout">
         {/* LEFT SIDEBAR: ROOM LIST (33% on desktop, bottom sheet on mobile) */}
         <aside
@@ -687,6 +757,14 @@ export default function SearchMapWorkspace({
           <div className="nh-map-sidebar-list">
             {loading && !visibleRooms.length ? (
               <MapListSkeleton count={4} />
+            ) : error || !rooms.length ? (
+              <div className="nh-map-sidebar-empty" role={error ? 'alert' : 'status'}>
+                <strong>{error ? 'Không thể tải danh sách nhà trọ' : 'Không tìm thấy phòng trọ phù hợp'}</strong>
+                <p>{error || (radiusKm ? 'Thử nới bán kính hoặc bỏ bớt tiêu chí lọc.' : 'Thử mở rộng tiêu chí tìm kiếm.')}</p>
+                <button type="button" className="nh-map-sidebar-reset" onClick={error ? onRetry : onOpenFilters}>
+                  {error ? 'Thử tải phòng lại' : 'Chỉnh bộ lọc'}
+                </button>
+              </div>
             ) : !visibleRooms.length ? (
               <div className="nh-map-sidebar-empty">
                 <MapPin size={24} aria-hidden="true" />
@@ -773,7 +851,7 @@ export default function SearchMapWorkspace({
 
                         {origin && (
                           <span className="nh-map-list-distance">
-                            Cách điểm chọn: {formatDistance(room.distanceKm)}
+                            {campus ? 'Cách ' + campus.name : 'Khoảng cách'}: {formatDistance(room.distanceKm)}
                           </span>
                         )}
 
@@ -821,13 +899,14 @@ export default function SearchMapWorkspace({
           </footer>
         </aside>
 
-        {/* RIGHT CANVAS: LEAFLET + OPENSTREETMAP (67% on desktop) */}
+
+        <SearchMapCanvas google={googleMapProps}>
         <div className="nh-map-canvas-wrap accommodation-map">
           <div className="nh-map-stage">
             <MapContainer
               center={AREA_CENTERS['Tân Xã']}
               zoom={14}
-              minZoom={10}
+              minZoom={7}
               maxZoom={19}
               maxBounds={[
                 [-85.051129, -180],
@@ -881,8 +960,17 @@ export default function SearchMapWorkspace({
                 onMapReady={handleMapReady}
               />
 
-              {/* Search origin pin if selected */}
-              {origin && (
+              {radiusArea && <Circle center={radiusArea.center} radius={radiusArea.meters} pathOptions={{ color: '#6d348c', fillOpacity: 0.13 }} interactive={false} />}
+              {campusMarkers.map(marker => {
+                const label = document.createElement('span');
+                label.className = marker.active ? 'nh-map-landmark-label is-selected' : 'nh-map-landmark-label';
+                label.textContent = marker.landmarkLabel;
+                const icon = L.divIcon({ className: 'nh-map-landmark-marker', html: label, iconSize: [54, 30], iconAnchor: [27, 30] });
+                return <Marker key={marker.id} position={marker.point} icon={icon} title={marker.title} alt={marker.title} zIndexOffset={marker.active ? 700 : 500}>
+                  <Popup><strong>{marker.title}</strong>{marker.popup}</Popup>
+                </Marker>;
+              })}
+              {origin && !campus && (
                 <CircleMarker
                   center={[origin.originLat, origin.originLng]}
                   radius={7}
@@ -973,7 +1061,7 @@ export default function SearchMapWorkspace({
                 );
               })}
 
-              <NearbyMapPlaces point={selectedRoom ? roomCoordinates(selectedRoom) : fitPoints[0]} />
+              <NearbyMapPlaces point={selectedRoom ? roomCoordinates(selectedRoom) : (originPoint ?? fitPoints[0])} />
 
               <MapControlBar
                 points={fitPoints}
@@ -1093,6 +1181,8 @@ export default function SearchMapWorkspace({
             </div>
           )}
         </div>
+        </SearchMapCanvas>
+
       </div>
 
       {/* SELECTED ROOM SUMMARY BAR */}

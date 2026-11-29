@@ -197,8 +197,11 @@ class RentalContractTests {
         var issued = call(f.token(), "POST", billPath + "/issue", Map.of("revision", bill.path("revision").asLong()));
         assertEquals(200, issued.statusCode(), issued.body());
         assertEquals(409, call(f.token(), "PUT", api + "/draft", body).statusCode());
-        assertEquals(409, call(f.token(), "PUT", api + "/schedule", Map.of("period", period,
-                "cycleMonths", 1, "dueDay", 5, "firstDueDate", month.atDay(5))).statusCode());
+        var scheduleChange = call(f.token(), "PUT", api + "/schedule", Map.of("period", period,
+                "cycleMonths", 1, "dueDay", 5, "firstDueDate", month.atDay(5)));
+        assertEquals(200, scheduleChange.statusCode(), scheduleChange.body());
+        var historical = json.readTree(call(f.token(), "GET", billPath, null).body()).path("data").path("bill");
+        assertEquals("6630000", historical.path("totalAmount").asText());
         assertEquals(200, call(f.token(), "POST", billPath + "/payments", entry).statusCode());
         var repeated = call(f.token(), "POST", billPath + "/payments", entry);
         assertEquals(200, repeated.statusCode(), repeated.body());

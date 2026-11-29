@@ -13,7 +13,7 @@ import { DetailImage } from './detail/DetailPrototypeParts.jsx';
 import { ROOM_AMENITIES } from '../services/room-types.js';
 import { detailMoney } from '../services/detail-prototype.js';
 import AvailabilityNotice from './AvailabilityNotice.jsx';
-import { formatDistance, withSearchOrigin } from '../services/search-origin.js';
+import { formatDistance, searchCampusForOrigin, withSearchOrigin } from '../services/search-origin.js';
 import { accommodationDetailUrl } from '../services/map-location.js';
 
 export default function SearchPrototypeCard({
@@ -24,6 +24,7 @@ export default function SearchPrototypeCard({
   comparisonControl,
   origin,
 }) {
+  const campus = searchCampusForOrigin(origin);
   const url = withSearchOrigin(accommodationDetailUrl(item), origin);
   const amenities = (item.amenities || []).map(
     key => ROOM_AMENITIES.find(([id]) => id === key)?.[1] || key
@@ -78,7 +79,7 @@ export default function SearchPrototypeCard({
           {origin && (
             <span className="nh-card-distance-badge">
               <Navigation size={11} aria-hidden="true" />
-              {formatDistance(item.distanceKm)}
+              {campus ? 'Cách ' + campus.name + ': ' : ''}{formatDistance(item.distanceKm)}
             </span>
           )}
         </div>

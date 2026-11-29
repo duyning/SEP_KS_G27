@@ -1,5 +1,6 @@
 // Runs against Vite on 127.0.0.1:5174. All API and map calls use fixtures.
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const origin = { originLat: '21.01354', originLng: '105.52522' };
@@ -20,7 +21,10 @@ async function check() {
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.addInitScript(() => sessionStorage.setItem('hlrcs_access_token', 'location-demo-token'));
+    await page.addInitScript(({ origin, token }) => {
+    if (window === window.top && location.origin === origin) sessionStorage.setItem('hlrcs_access_token', token);
+  }, { origin: base, token: 'location-demo-token' });
+    await page.route('https://**/*', route => route.abort());
     await page.route('**/tile.openstreetmap.org/**', route => route.fulfill({
       contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
     }));
@@ -78,29 +82,36 @@ async function check() {
       assert.ok(await aiButton.locator('img').evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
       assert.equal(await sortMenu.locator('option[value="nearest"]').count(), 0);
       assert.equal(await page.locator('.quick-filter-pills').getByRole('button', { name: /AI|địa điểm|điểm gốc/ }).count(), 0);
-      await page.locator('.search-controls-box').screenshot({ path: `../../outputs/search-tools-${width}.png` });
+      await page.locator('.search-controls-box').screenshot({ path: path.resolve(__dirname, `../../target/location-search/search-tools-${width}.png`) });
       await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
       for (const button of [aiButton, open]) {
-        assert.ok(await button.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Feature content overflow at ${width}, 200% zoom`);
+        assert.ok(await button.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Feature content overflow at ${width}, 200% zoom: ${await button.evaluate(el => JSON.stringify({text:el.textContent, width:el.clientWidth, scroll:el.scrollWidth}))}`);
       }
       await page.evaluate(() => { document.documentElement.style.zoom = ''; });
       await open.focus();
       await page.keyboard.press('Enter');
-      const picker = page.getByRole('dialog', { name: 'Tìm quanh địa điểm' });
+      const picker = page.getByRole('dialog', { name: 'Tìm phòng quanh địa điểm' });
       await picker.waitFor();
       assert.equal(await picker.getByLabel(/Vĩ độ|Kinh độ/).count(), 0);
-      const radius = picker.getByRole('spinbutton', { name: 'Bán kính (km)' });
+      const radius = picker.getByRole('spinbutton', { name: /nhập bán kính tùy chỉnh/i });
       const apply = picker.getByRole('button', { name: 'Áp dụng địa điểm' });
       await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
       assert.ok(await picker.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), `Location dialog overflow at ${width}px, 200% zoom`);
       await page.evaluate(() => { document.documentElement.style.zoom = ''; });
       await apply.click();
-      await picker.getByRole('alert').getByText('Chọn một vị trí trên bản đồ.').waitFor();
+      await picker.getByRole('alert').getByText(/Hãy chọn một địa điểm gợi ý/).waitFor();
       await picker.locator('.leaflet-container').click({ position: { x: 100, y: 150 } });
       await picker.getByTitle('Địa điểm tính khoảng cách').waitFor();
       await radius.fill('1');
+      const updatedSearch = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/properties/search' && url.searchParams.get('radiusKm') === '1' && url.searchParams.get('page') === '0';
+      });
       await apply.click();
-      await page.getByText('Khoảng cách: 0,72 km', { exact: true }).first().waitFor();
+      await updatedSearch;
+      await page.waitForURL(url => url.searchParams.get('radiusKm') === '1');
+      const distance = page.locator(width === 375 ? '.nh-map-list-distance' : '.nh-card-distance-badge');
+      await distance.filter({ hasText: '0,72 km' }).first().waitFor({ state: 'attached' });
       assert.equal(lastSearch.get('page'), '0');
       assert.equal(lastSearch.get('radiusKm'), '1');
       assert.equal(lastSearch.get('price'), '15-25');
@@ -118,13 +129,18 @@ async function check() {
       await picker.waitFor({ state: 'hidden' });
       assert.ok(await changeOrigin.evaluate(trigger => trigger === document.activeElement));
       assert.equal(await sortMenu.inputValue(), 'nearest');
-      assert.ok(await sortMenu.locator('option[value="nearest"]').evaluate(option => option.hidden));
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow at ${width}`);
+      assert.equal(await sortMenu.locator('option[value="nearest"]').count(), 1);
+      const overflow = await page.evaluate(() => {
+        if (document.documentElement.scrollWidth <= innerWidth + 1) return [];
+        const elements = [...document.querySelectorAll('body *')].filter(node => node instanceof HTMLElement && node.getBoundingClientRect().right > innerWidth + 1).slice(0, 12).map(node => [node.className, Math.round(node.getBoundingClientRect().right)]);
+        return [['viewport/scrollWidth', innerWidth, document.documentElement.scrollWidth], ...elements];
+      });
+      assert.deepEqual(overflow, [], `Overflow at ${width}`);
     }
 
     await page.getByRole('navigation', { name: 'Chế độ hiển thị' }).getByRole('link', { name: 'Bản đồ', exact: true }).click();
-    await page.locator('.leaflet-marker-icon').first().click();
-    await page.getByRole('link', { name: 'Xem chi tiết phòng', exact: true }).first().click();
+    await page.locator('.nh-search-pin-marker').first().click();
+    await page.locator('.nh-room-leaflet-popup').getByRole('link', { name: 'Xem chi tiết', exact: true }).click();
     await page.getByText('Khoảng cách đến địa điểm đã chọn: 0,72 km', { exact: true }).waitFor();
     for (const [key, value] of Object.entries(selectedOrigin)) assert.equal(lastDetail.get(key), value);
     await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
@@ -203,7 +219,7 @@ async function check() {
     await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
     assert.ok(await ai.getByText('7,5/10 phù hợp', { exact: true }).isVisible());
     await page.evaluate(() => { document.documentElement.style.zoom = ''; });
-    await ai.getByText(/Quá 7 ngày chưa xác nhận/).waitFor();
+    await ai.getByText(/Quá 30 ngày chưa xác nhận/).waitFor();
     aiMode = 'empty';
     await ai.getByLabel('Nhu cầu thuê phòng').fill('Tìm phòng Tân Xã dưới 100 nghìn');
     await ai.getByRole('button', { name: 'Tìm phòng', exact: true }).click();
@@ -220,10 +236,10 @@ async function check() {
     await ai.getByRole('alert').waitFor();
     await checkDialogPadding('/map');
     await ai.getByRole('button', { name: 'Dùng bộ lọc tìm phòng' }).click();
-    const filters = page.getByRole('dialog', { name: 'Bộ lọc tìm kiếm phòng trọ' });
-    await filters.getByRole('checkbox', { name: 'Điều hòa', exact: true }).check();
-    await filters.getByRole('checkbox', { name: 'Bình nóng lạnh', exact: true }).check();
-    await filters.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+    const filters = page.getByRole('dialog', { name: 'Bộ lọc nâng cao' });
+    await filters.getByRole('button', { name: 'Điều hòa', exact: true }).click();
+    await filters.getByRole('button', { name: 'Bình nóng lạnh', exact: true }).click();
+    await filters.getByRole('button', { name: /Áp dụng bộ lọc/ }).click();
     await filters.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Xóa bộ lọc Điều hòa' }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('amenities'), 'airConditioner,waterHeater');

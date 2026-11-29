@@ -238,6 +238,8 @@
 
 .prototype-search .nh-search-card .search-origin-trigger {
   min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 10px 13px;
   border-radius: 11px;
   border: 1px solid #99f6e4;

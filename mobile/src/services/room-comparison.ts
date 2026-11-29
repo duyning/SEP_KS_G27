@@ -323,7 +323,7 @@ export function buildComparisonSections(
     makeRow('availabilityConfirmedAt', 'Xác nhận tình trạng gần nhất', d => {
       const dateStr = formatDateVi(d.summary.availabilityConfirmedAt);
       if (!dateStr) return null;
-      return d.summary.availabilityStale ? `${dateStr} (quá 7 ngày)` : dateStr;
+      return d.summary.availabilityStale ? `${dateStr} (quá 30 ngày)` : dateStr;
     }),
   ];
 

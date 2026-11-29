@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { availabilityWarning, formatDistance, withSearchOrigin } from '../services/search-origin.js';
 import '../styles/location-search.css';
 import L from 'leaflet';
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { Circle, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { MapPin, ArrowUpRight, Building2, Check, Navigation, Expand, Minimize, Focus, Map as MapIcon, Satellite, Plus, Minus, Tags } from 'lucide-react';
 import NearbyMapPlaces from './NearbyMapPlaces.jsx';
 import GoogleMapCanvas, { googleMapsEnabled } from './GoogleMapCanvas.jsx';
@@ -90,7 +90,7 @@ export function MapCanvas(props) {
   return <LeafletMapCanvas {...props} useVietmap={MAP_PROVIDER==='vietmap'&&!props.osmOnly}/>;
 }
 
-function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nhà trọ', nearbyPoint, useVietmap=false }) {
+function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nhà trọ', nearbyPoint, radiusArea, legend, useVietmap=false }) {
   const [state,setState]=useState('loading');
   const [vietmapFailed,setVietmapFailed]=useState({});
   const [view,setView]=useState((useVietmap||satelliteAvailable)&&import.meta.env.VITE_MAP_DEFAULT_VIEW==='satellite'?'satellite':'street');
@@ -125,7 +125,9 @@ function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nh�
         {vietmapActive&&view==='street'?<VietMapLayer view={view} revision={revision} onLoading={()=>setState('loading')} onReady={()=>setState('ready')} onFailure={failVietmap}/>:
           <TileLayer key={`${vietmapActive?'vietmap':'osm'}-${view}-${revision}`} url={url} attribution={attribution} maxZoom={19} keepBuffer={1} eventHandlers={events}/>}
         {!vietmapActive&&view==='satellite'&&showLabels&&labelsUrl&&<TileLayer key={`labels-${revision}`} url={labelsUrl} attribution={labelsAttribution} maxZoom={19} keepBuffer={1} zIndex={2}/>}
-        <Viewport points={points}/>{children}<NearbyMapPlaces point={nearbyPoint===undefined?points[0]:nearbyPoint}/>
+        <Viewport points={points}/>
+        {radiusArea && <Circle center={radiusArea.center} radius={radiusArea.meters} pathOptions={{ color: '#6d348c', fillOpacity: 0.13 }} interactive={false} />}
+        {children}<NearbyMapPlaces point={nearbyPoint===undefined?points[0]:nearbyPoint}/>
         <MapTools points={points} expanded={expanded} onExpand={()=>{expandButton.current=document.activeElement;setExpanded(value=>!value);}}/>
       </MapContainer>
       <div className={`nh-map-layers${!hasSatellite?' nh-map-layers-street':''}`} aria-label="Lớp nền bản đồ">
@@ -133,7 +135,7 @@ function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nh�
         {hasSatellite&&<MotionButton type="button" aria-pressed={view==='satellite'} className={view==='satellite'?'active':''} title="Xem ảnh vệ tinh" onClick={()=>{if(view!=='satellite'){setView('satellite');setState('loading');}}}><Satellite size={17}/>Vệ tinh</MotionButton>}
         {!vietmapActive&&view==='satellite'&&labelsUrl&&<MotionButton type="button" aria-pressed={showLabels} title="Tên đường và địa điểm" onClick={()=>setShowLabels(value=>!value)}><Tags size={17}/><span>Nhãn</span></MotionButton>}
       </div>
-      <div className="nh-map-hint"><span className="nh-map-legend-pin"/>Vị trí nhà trọ <span>· Chạm ghim để xem thông tin</span></div>
+      <div className="nh-map-hint">{legend ?? <><span className="nh-map-legend-pin"/>Vị trí nhà trọ <span>· Chạm ghim để xem thông tin</span></>}</div>
       {state==='loading'&&<div className="nh-map-loading" role="status">Đang tải bản đồ…</div>}
     </div>
     {useVietmap&&vietmapFailed[view]&&<div className="accommodation-map-status" role="status"><span>VietMap chưa tải được nền đường phố. Đang dùng OpenStreetMap; vị trí đã chọn được giữ nguyên.</span><MotionButton type="button" onClick={()=>{setRevision(value=>value+1);setState('loading');setVietmapFailed(value=>({...value,[view]:false}));}}>Thử lại VietMap</MotionButton></div>}
