@@ -32,9 +32,10 @@ function BookingEmpty({ filtered, onReset }) {
   </div>;
 }
 
-function BookingDetail({ id, close, onSaved, initialCancel = false }) {
+function BookingDetail({ id, close, onSaved, initialCancel = false, initialReschedule = false }) {
   const { user } = useAuth();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(initialReschedule);
+  const [newSchedule, setNewSchedule] = useState(initialReschedule);
   const [contactPhone,setContactPhone]=useState(null);
   const [confirming, setConfirming] = useState(initialCancel);
   const [busy, setBusy] = useState(false);
@@ -66,9 +67,10 @@ function BookingDetail({ id, close, onSaved, initialCancel = false }) {
   }
 
   if (editing && data && user) return <ViewingRequestForm item={{ ...data, roomTypeName: data.roomType }}
-    user={user} pending={data} onSaved={onSaved} onClose={closeEditor} onViewSaved={closeEditor} />;
-  return <Modal className="viewing-dialog" title={`Lịch xem phòng #${id}`} onClose={() => { if (!cancelling.current) close(); }}>
-    {data ? <><ViewingDetails item={data} showAccommodationLink onContactChange={setContactPhone} />
+    user={user} pending={newSchedule ? null : data} onSaved={onSaved} onClose={closeEditor} onViewSaved={closeEditor} />;
+  return <Modal className="viewing-dialog" title={`Lịch xem phòng #${id}`} onClose={() => { if (!cancelling.current && !busy) close(); }}>
+    {data ? <><ViewingDetails item={data} showAccommodationLink onContactChange={setContactPhone} onBusy={setBusy}
+      onOfferResult={(updated,accepted)=>{reload();onSaved();if(accepted)notify?.('Đã đổi giờ và xác nhận lịch xem phòng.');else{setNewSchedule(true);setEditing(true);}}} />
       {data.status === 'PENDING' && confirming && <form className="viewing-decision" onSubmit={cancel}>
         <p><strong>Xác nhận hủy lịch xem phòng?</strong> Chủ trọ sẽ nhận được thông báo.</p>
         <UIField>Lý do hủy (không bắt buộc)<textarea autoFocus name="reason" rows={3} maxLength={500} disabled={busy} /></UIField>
@@ -81,8 +83,8 @@ function BookingDetail({ id, close, onSaved, initialCancel = false }) {
         </div>
       </form>}
       {data.status === 'PENDING' && !confirming && <div className="viewing-actions viewing-details">
-        <UIButton type="button" className="p-button primary" onClick={() => setEditing(true)}>Cập nhật lịch xem phòng</UIButton>
-        <UIButton type="button" className="p-button bookings-cancel" onClick={() => setConfirming(true)}>Hủy lịch xem phòng</UIButton>
+        <UIButton type="button" className="p-button primary" disabled={busy} onClick={() => {setNewSchedule(false);setEditing(true);}}>Cập nhật lịch xem phòng</UIButton>
+        <UIButton type="button" className="p-button bookings-cancel" disabled={busy} onClick={() => setConfirming(true)}>Hủy lịch xem phòng</UIButton>
       </div>}
     </> : <ViewingLoadState error={error} retry={reload} />}
     <footer className="notice-viewing-footer"><CopyPhoneButton phone={contactPhone}/><UIButton type="button" className="notice-button" disabled={busy} onClick={close}>Đóng</UIButton></footer>
@@ -179,7 +181,7 @@ export default function BookingsPage() {
                     {data.rooms?.[item.roomTypeId]?.unavailable && <p>Thông tin phòng hiện không khả dụng.</p>}
                   </div>
                 </div>
-                <div className="bookings-card-schedule"><div className="bookings-schedule-heading"><span>THỜI GIAN HẸN XEM</span><span className={`bookings-badge ${item.status?.toLowerCase()}`}>{viewingStatuses[item.status] || item.status}</span></div><p className="bookings-slot"><CalendarDays size={17} aria-hidden="true" /><strong>{formatViewingSlot(item.scheduledDate)}</strong></p><p className={`bookings-status-note ${item.status?.toLowerCase()}`}>{item.status === 'PENDING' ? 'Đang chờ chủ trọ phản hồi' : item.status === 'APPROVED' ? 'Chủ trọ đã xác nhận lịch xem phòng' : item.decisionReason || viewingStatuses[item.status]}</p></div>
+                <div className="bookings-card-schedule"><div className="bookings-schedule-heading"><span>THỜI GIAN HẸN XEM</span><span className={`bookings-badge ${item.status?.toLowerCase()}`}>{viewingStatuses[item.status] || item.status}</span></div><p className="bookings-slot"><CalendarDays size={17} aria-hidden="true" /><strong>{formatViewingSlot(item.scheduledDate)}</strong></p><p className={`bookings-status-note ${item.status?.toLowerCase()}`}>{item.status === 'PENDING' ? item.offerFrom ? `Chủ trọ đề xuất: ${formatViewingSlot(item.offerFrom)}. Mở chi tiết để trả lời.` : 'Đang chờ chủ trọ phản hồi' : item.status === 'APPROVED' ? 'Chủ trọ đã xác nhận lịch xem phòng' : item.decisionReason || viewingStatuses[item.status]}</p></div>
                 <div className="bookings-card-actions">{item.status === 'PENDING' && <UIButton type="button" className="bookings-button bookings-cancel" onClick={() => openCancellation(item.bookingId)}>Hủy lịch</UIButton>}{item.status === 'APPROVED' && <Link className="bookings-button primary" to={accommodationViewingLink(item)}><Phone size={16} aria-hidden="true" />Liên hệ chủ trọ</Link>}<UIButton type="button" className="bookings-button bookings-detail" aria-label={`Xem chi tiết lịch hẹn #${item.bookingId} tại ${item.propertyName}`}
                   onClick={() => update('id', item.bookingId)}>Xem chi tiết<ChevronRight size={18} aria-hidden="true" /></UIButton></div>
               </li>)}</ul>}
@@ -187,7 +189,7 @@ export default function BookingsPage() {
           </>}
         </div>
       </section>
-      {/^[1-9]\d*$/.test(id || '') && <BookingDetail key={`${id}/${params.get('action')}`} id={id} initialCancel={params.get('action') === 'cancel'} onSaved={reload} close={() => update('id', '')} />}
+      {/^[1-9]\d*$/.test(id || '') && <BookingDetail key={`${id}/${params.get('action')}/${params.get('reschedule')}`} id={id} initialCancel={params.get('action') === 'cancel'} initialReschedule={params.get('reschedule') === '1'} onSaved={reload} close={() => update('id', '')} />}
     </main>
   </DetailPrototypeShell>;
 }

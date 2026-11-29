@@ -9,6 +9,7 @@ export interface AuthUser {
   status: 'ACTIVE' | 'INACTIVE';
   phoneNumber?: string;
   googleAccount?: boolean;
+  passwordChangeRequired?: boolean;
   phoneVerifiedAt?: string;
   organization?: string;
   preferredArea?: string;
@@ -33,14 +34,19 @@ export class AuthError extends Error {
 
 export function validateLogin(values: LoginValues): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
-  if (!values.email.trim()) errors.email = 'Email không được để trống';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) errors.email = 'Email không hợp lệ';
+  const identifier = values.email.trim();
+  if (!identifier) errors.email = 'Nhập email hoặc số điện thoại';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) && !/^(?:0|\+84)[35789]\d{8}$/.test(identifier)) {
+    errors.email = 'Email hoặc số điện thoại không hợp lệ';
+  }
   if (!values.password.trim()) errors.password = 'Mật khẩu không được để trống';
   else if (values.password.length < 6) errors.password = 'Mật khẩu phải có ít nhất 6 ký tự';
   return errors;
 }
 export function validateRegister(values: RegisterValues): AuthFieldErrors {
   const errors = validateLogin(values);
+  if (!values.email.trim()) errors.email = 'Email không được để trống';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) errors.email = 'Email không hợp lệ';
   if (!values.fullName.trim()) errors.fullName = 'Họ và tên không được để trống';
   if (!values.confirmPassword) errors.confirmPassword = 'Vui lòng xác nhận mật khẩu';
   else if (values.confirmPassword !== values.password) errors.confirmPassword = 'Mật khẩu xác nhận không khớp';
@@ -59,11 +65,14 @@ export function validateProfile(values: ProfileValues): AuthFieldErrors {
   if (values.avatar && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(values.avatar) || values.avatar.length > 3495300)) errors.avatar = 'Chọn ảnh JPG, PNG hoặc WebP tối đa 2,5 MB';
   return errors;
 }
-export function validatePasswordChange(values: PasswordValues): AuthFieldErrors {
+export function validatePasswordChange(values: PasswordValues, initialChange = false): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
   if (!values.oldPassword.trim()) errors.oldPassword = 'Nhập mật khẩu hiện tại';
   if (!values.newPassword.trim() || values.newPassword.length < 6) errors.newPassword = 'Mật khẩu mới phải có ít nhất 6 ký tự';
   else if (values.newPassword === values.oldPassword) errors.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại';
+  else if (initialChange && !/^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*\p{Nd}).{8,}$/su.test(values.newPassword)) {
+    errors.newPassword = 'Dùng ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số';
+  }
   if (values.newPassword !== values.confirmNewPassword) errors.confirmNewPassword = 'Mật khẩu xác nhận không khớp';
   return errors;
 }
@@ -96,6 +105,7 @@ function parseUser(value: unknown): AuthUser {
   if (!record(value) || !Number.isSafeInteger(value.userId) || (value.userId as number) <= 0 ||
       typeof value.fullName !== 'string' || !value.fullName.trim() ||
       typeof value.email !== 'string' || !value.email.trim() ||
+      (value.passwordChangeRequired != null && typeof value.passwordChangeRequired !== 'boolean') ||
       !['USER', 'ROOM_HOST', 'STAFF', 'ADMIN'].includes(value.role as string) ||
       !['ACTIVE', 'INACTIVE'].includes(value.status as string) ||
       ['phoneNumber', 'organization', 'preferredArea', 'avatar'].some(key => value[key] != null && typeof value[key] !== 'string')) throw invalidResponse();
@@ -105,6 +115,7 @@ function parseUser(value: unknown): AuthUser {
     role: value.role as AuthUser['role'], status: value.status as AuthUser['status'],
     ...(typeof value.phoneNumber === 'string' ? { phoneNumber: value.phoneNumber } : {}),
     ...(typeof value.googleAccount === 'boolean' ? { googleAccount: value.googleAccount } : {}),
+    ...(typeof value.passwordChangeRequired === 'boolean' ? { passwordChangeRequired: value.passwordChangeRequired } : {}),
     ...(typeof value.phoneVerifiedAt === 'string' ? { phoneVerifiedAt: value.phoneVerifiedAt } : {}),
     ...(typeof value.organization === 'string' ? { organization: value.organization } : {}),
     ...(typeof value.preferredArea === 'string' ? { preferredArea: value.preferredArea } : {}),
@@ -412,10 +423,15 @@ export class AuthSession {
     if (this.current(id)) this.update({ user });
   });
   changePassword = (values: PasswordValues): Promise<void> => this.submit(async (signal, id) => {
+    const initialChange = this.state.user?.passwordChangeRequired;
     const token = await this.storage(() => this.store.get());
     if (!token || !this.state.user) throw new AuthError('Vui lòng đăng nhập để đổi mật khẩu.', 'api', 401);
     if (!this.current(id)) throw new AuthError('Yêu cầu đã bị hủy.', 'cancelled');
     await this.api.changePassword(values, token, signal);
+    if (initialChange && this.current(id)) {
+      await this.storage(() => this.store.clear());
+      if (this.current(id)) this.update({ user: null });
+    }
   });
   signOut = (): Promise<void> => this.submit(async (signal, id) => {
     const token = await this.storage(() => this.store.get());

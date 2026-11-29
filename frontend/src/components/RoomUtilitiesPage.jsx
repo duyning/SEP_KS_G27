@@ -240,11 +240,13 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
             <span className="hu-handover-tag">Kỳ bàn giao trả phòng</span>
           )}
 
-          {(row.previousReadOn || carried) && (
+          {(row.previousReadOn || carried || row.sheetMeterReadOn) && (
             <small className="hu-anchor-note">
               {carried
                 ? `Mốc đầu nối tiếp từ bàn giao ${leaseDateLabel(carried)}`
-                : `Mốc đầu từ chỉ số chốt ${leaseDateLabel(row.previousReadOn)}`}
+                : row.sheetMeterReadOn
+                  ? `Mốc gợi ý từ Google Sheets ngày ${leaseDateLabel(row.sheetMeterReadOn)}`
+                  : `Mốc đầu từ chỉ số chốt ${leaseDateLabel(row.previousReadOn)}`}
             </small>
           )}
 

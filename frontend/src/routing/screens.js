@@ -38,6 +38,7 @@ export const screens = [
   screen('host-room-types.html', '/host/room-types', 'host', 'Quản lý loại phòng', 'list', { columns: ['Loại phòng', 'Diện tích', 'Giá thuê / tháng', 'Phí dịch vụ', 'Phòng trống', 'Thao tác'], actions: ['Thêm loại phòng'] }),
   screen('host-rooms.html', '/host/rooms', 'host', 'Danh sách phòng', 'list', { columns: ['Số phòng', 'Loại phòng', 'Tầng', 'Tình trạng', 'Cập nhật lần cuối', 'Thao tác'], actions: ['Thêm phòng', 'Xác nhận phòng trống'], filters: ['Tất cả tình trạng', 'Còn trống', 'Đã có người thuê'] }),
   screen('host-room-availability.html', '/host/availability', 'host', 'Tình trạng phòng', 'redirect', { to: '/host/rooms', integration: 'merged' }),
+  screen(null, '/host/room-sheet', 'host', 'Đồng bộ Google Sheets', 'roomSheet', { integration: 'connected' }),
   screen('host-viewing-requests.html', '/host/viewings', 'host', 'Yêu cầu xem phòng', 'list', { columns: ['Người thuê', 'Phòng quan tâm', 'Ngày xem', 'Số điện thoại', 'Trạng thái'], filters: ['Tất cả yêu cầu', 'Chờ xác nhận', 'Đã xác nhận', 'Đã hoàn thành', 'Đã hủy'] }),
   screen('host-support.html', '/host/support', 'host', 'Yêu cầu hỗ trợ', 'list', { columns: ['Mã yêu cầu', 'Nội dung', 'Nhà trọ', 'Ngày gửi', 'Trạng thái'], actions: ['Tạo yêu cầu hỗ trợ'] }),
   screen('host-notifications.html', '/host/notifications', 'host', 'Trung tâm thông báo', 'notifications'),

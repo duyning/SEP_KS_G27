@@ -1,0 +1,265 @@
+.host-room-sheet {
+  display: grid;
+  gap: 18px;
+  max-width: 900px;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.host-room-sheet :is(input, select, button, a, summary):focus-visible {
+  outline: 2px solid var(--p-primary);
+  outline-offset: 3px;
+}
+
+.sheet-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  justify-self: start;
+  color: var(--p-primary);
+  font-weight: 700;
+}
+
+.sheet-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sheet-title > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--p-primary);
+}
+
+.host-room-sheet :is(h2, h3, p) {
+  margin: 0;
+}
+
+.sheet-title p {
+  margin-top: 6px;
+  color: var(--p-muted);
+}
+
+.sheet-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--p-border);
+  border-radius: 16px;
+  background: white;
+}
+
+.sheet-form,
+.sheet-actions,
+.sheet-copy-row,
+.sheet-active-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+}
+
+.sheet-form {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.sheet-form > .sheet-field {
+  flex: 1 1 240px;
+}
+
+.sheet-form > .sheet-row-number {
+  flex: 0 1 112px;
+}
+
+.sheet-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 650;
+}
+
+.sheet-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--p-muted);
+  border-radius: 8px;
+  background: white;
+  color: var(--p-text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.sheet-access,
+.sheet-mapping,
+.sheet-approval {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  min-width: 0;
+  padding-block: 16px 0;
+  border-top: 1px solid var(--p-border);
+}
+
+.sheet-copy-row code {
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--p-primary-light);
+  color: var(--p-text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.sheet-mapping-grid,
+.sheet-summary dl {
+  display: grid;
+  gap: 12px 16px;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.sheet-mapping details {
+  width: 100%;
+}
+
+.sheet-mapping summary {
+  width: fit-content;
+  padding-block: 10px;
+  cursor: pointer;
+  color: var(--p-primary);
+  font-weight: 650;
+}
+
+.sheet-labels {
+  margin-top: 8px;
+}
+
+.sheet-options {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--p-border);
+  border-radius: 8px;
+  margin: 0;
+  padding: 4px 12px;
+}
+
+.sheet-options legend {
+  padding-inline: 4px;
+  font-weight: 650;
+}
+
+.sheet-management-options {
+  padding-bottom: 12px;
+}
+
+.sheet-management-options p + p,
+.sheet-management-options .sheet-mapping-grid {
+  margin-top: 12px;
+}
+
+.sheet-management-options .sheet-field {
+  display: grid;
+}
+
+.sheet-options label,
+.sheet-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.sheet-options input,
+.sheet-confirm input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--p-primary);
+}
+
+.host-room-sheet .p-button,
+.sheet-actions .p-button {
+  min-height: 44px;
+}
+
+.host-room-sheet .p-button:disabled,
+.sheet-actions .p-button:disabled {
+  opacity: .6;
+}
+
+.sheet-feedback {
+  color: var(--p-primary);
+}
+
+.sheet-feedback:empty {
+  position: absolute;
+}
+
+.sheet-summary {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sheet-summary dl {
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+
+.sheet-summary dl > div {
+  padding: 10px 12px;
+  border: 1px solid var(--p-border);
+  border-radius: 8px;
+}
+
+.sheet-summary dt {
+  color: var(--p-muted);
+}
+
+.sheet-summary dd {
+  margin: 4px 0 0;
+  color: var(--p-primary);
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.sheet-issues {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.sheet-error,
+.sheet-progress {
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.sheet-error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.sheet-progress,
+.sheet-active-heading span {
+  color: var(--p-primary);
+  background: var(--p-primary-light);
+}
+
+.sheet-active-heading span {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 650;
+}

@@ -27,12 +27,14 @@ public class RentalContractService {
     private final ObjectMapper json;
     private final RoomTenancyService tenancies;
     private static final SecureRandom SIGNING_RANDOM = new SecureRandom();
+    private static final String HOUSE_RENTAL = "HOUSE_RENTAL";
 
     public record Template(String id,String name,String description,String terms) { }
     public record View(Long id,String status,String propertyName,String propertyAddress,String roomNumber,
                        LocalDate startDate, LocalDate endDate, LocalDateTime createdAt, LocalDateTime closedAt,
                        RentalContractRequest details, String documentHash,
-                       SignatureView ownerSignature, SignatureView tenantSignature) { }
+                       SignatureView ownerSignature, SignatureView tenantSignature,
+                       boolean managementOnly, RoomSheetManagementData.Metadata sheetMetadata) { }
     public record SignatureView(String name, Instant signedAt, String method,
                                 List<List<RentalContractSignatureRequest.SignaturePoint>> strokes) { }
     private record SignatureAudit(Integer signerUserId, String documentHash, SignatureView signature) { }
@@ -56,7 +58,7 @@ public class RentalContractService {
             +"- Bên A phải trả lại tiền đặt cọc cho bên B.\n"
             +"- Bên nào vi phạm điều khoản chung thì phải chịu trách nhiệm trước pháp luật.\n"
             +"- Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ một bản."),
-        new Template("HOUSE_RENTAL", "Mẫu 2 · Hợp đồng thuê nhà trọ", "Bốn điều về nội dung thuê, quyền và nghĩa vụ, chấm dứt và cam kết.",
+        new Template(HOUSE_RENTAL, "Mẫu 2 · Hợp đồng thuê nhà trọ", "Bốn điều về nội dung thuê, quyền và nghĩa vụ, chấm dứt và cam kết.",
             """
             ĐIỀU 1: NỘI DUNG HỢP ĐỒNG
             1.2 Mục đích thuê nhà
@@ -135,13 +137,67 @@ public class RentalContractService {
         var c=new RentalContract();c.setRoomId(room.getRoomId());c.setOwnerId(owner);c.setStatus("ACTIVE");
         c.setPropertyName(room.getProperty().getName());c.setPropertyAddress(room.getProperty().getAddress());c.setRoomNumber(room.getRoomNumber());
         var details = (ObjectNode) json.valueToTree(request);
-        if ("HOUSE_RENTAL".equals(request.template())) {
+        if (HOUSE_RENTAL.equals(request.template())) {
             details.put("contractDate", LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString());
         }
         c.setStartDate(room.getLeaseStartDate());c.setEndDate(room.getLeaseEndDate());c.setDetailsJson(json.writeValueAsString(details));
         var saved = contracts.saveAndFlush(c);
         tenancies.attach(room, saved, request);
         return saved;
+    }
+
+    static String sheetLeaseKey(Room room, LocalDate start) {
+        return room.getRoomId() + ":" + start;
+    }
+
+    boolean alreadyImported(Room room, LocalDate start) {
+        return contracts.existsBySheetLeaseKey(sheetLeaseKey(room, start));
+    }
+
+    void recordSheetManagement(Room room, RoomSheetManagementData.Draft draft) {
+        var property = room.getProperty();
+        var owner = property.getOwner();
+        var type = room.getRoomType();
+        var primary = draft.primary();
+        var details = json.createObjectNode();
+        details.put("roomId", room.getRoomId());
+        details.put("template", "SHEET_MANAGEMENT");
+        details.put("reviewed", false);
+        details.put("landlordName", owner.getFullName());
+        details.put("landlordPhone", owner.getPhoneNumber());
+        details.put("tenantName", primary.name());
+        details.put("tenantPhone", primary.phone());
+        details.put("tenantIdentity", primary.identity());
+        details.put("tenantAddress", primary.address());
+        details.put("tenantBirthDate", Objects.toString(primary.birthDate(), null));
+        details.put("occupantCount", draft.companions().size() + 1);
+        details.put("rent", room.getCustomPrice() == null ? type.getPrice() : room.getCustomPrice());
+        details.put("deposit", type.getDeposit());
+        details.put("electricityPrice", type.getElectricityPrice());
+        details.put("waterPrice", type.getWaterPrice());
+        details.put("internetPrice", type.getInternetPrice());
+        details.put("servicePrice", type.getServicePrice());
+        details.put("terms", RoomSheetManagementData.NOTICE);
+
+        var contract = new RentalContract();
+        contract.setRoomId(room.getRoomId());
+        contract.setOwnerId(owner.getUserId());
+        contract.setStatus("ACTIVE");
+        contract.setPropertyName(property.getName());
+        contract.setPropertyAddress(property.getAddress());
+        contract.setRoomNumber(room.getRoomNumber());
+        contract.setStartDate(draft.start());
+        contract.setEndDate(draft.end());
+        contract.setSheetLeaseKey(sheetLeaseKey(room, draft.start()));
+        contract.setDetailsJson(json.writeValueAsString(details));
+        contract.setSheetMetadataJson(json.writeValueAsString(new RoomSheetManagementData.Metadata(
+                primary.email(), primary.emergencyPhone(), draft.electricity(), draft.water(), draft.meterDate())));
+        tenancies.attachSheetManagement(room, contracts.saveAndFlush(contract), draft);
+    }
+
+    static RoomSheetManagementData.Metadata sheetMetadata(RentalContract contract, ObjectMapper json) {
+        return contract == null || contract.getSheetMetadataJson() == null ? null
+                : json.readValue(contract.getSheetMetadataJson(), RoomSheetManagementData.Metadata.class);
     }
     @Transactional
     public SigningLink createSigningLink(Long contractId) {
@@ -226,6 +282,9 @@ public class RentalContractService {
     }
 
     private void requireActive(RentalContract contract) {
+        if (contract.getSheetLeaseKey() != null) {
+            throw new AppException("Hợp đồng tạm từ Google Sheets chỉ dùng để quản lý.", HttpStatus.CONFLICT);
+        }
         if (!"ACTIVE".equals(contract.getStatus())) {
             throw new AppException("Hợp đồng đã kết thúc và không thể ký thêm.", HttpStatus.CONFLICT);
         }
@@ -272,6 +331,7 @@ public class RentalContractService {
     }
 
     private RentalContractRequest tenantDetails(RentalContract contract) {
+        if (contract.getSheetLeaseKey() != null) throw unavailableSigningLink();
         ObjectNode details = (ObjectNode) json.readTree(contract.getDetailsJson());
         details.remove("fullScannedTranscript");
         details.remove("sourceName");
@@ -279,13 +339,20 @@ public class RentalContractService {
     }
 
     private View view(RentalContract contract) {
-        return view(contract, json.readValue(contract.getDetailsJson(), RentalContractRequest.class));
+        if (contract.getSheetLeaseKey() == null) {
+            return view(contract, json.readValue(contract.getDetailsJson(), RentalContractRequest.class));
+        }
+        var template = templates().stream().filter(candidate -> HOUSE_RENTAL.equals(candidate.id())).findFirst().orElseThrow();
+        var details = (ObjectNode) json.readTree(contract.getDetailsJson());
+        details.put("template", template.id());
+        details.put("terms", template.terms());
+        return view(contract, json.treeToValue(details, RentalContractRequest.class));
     }
 
     private View view(RentalContract contract, RentalContractRequest details) {
         return new View(contract.getId(), contract.getStatus(), contract.getPropertyName(), contract.getPropertyAddress(),
                 contract.getRoomNumber(), contract.getStartDate(), contract.getEndDate(), contract.getCreatedAt(),
                 contract.getClosedAt(), details, documentHash(contract), signatureView(contract.getOwnerSignatureJson()),
-                signatureView(contract.getTenantSignatureJson()));
+                signatureView(contract.getTenantSignatureJson()), contract.getSheetLeaseKey() != null, sheetMetadata(contract, json));
     }
 }

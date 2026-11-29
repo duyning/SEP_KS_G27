@@ -5,6 +5,14 @@ function page(data) {
   return data;
 }
 export const adminApi={
+  async createStaff(values) {
+    const data = await request('/accounts/staff', {basePath, method: 'POST', body: values});
+    if (!Number.isInteger(data?.userId) || typeof data.identifier !== 'string'
+      || data.role !== 'STAFF' || !['EMAIL', 'SMS'].includes(data.channel)) {
+      throw new ApiError('Không xác minh được kết quả tạo tài khoản Staff.', 502);
+    }
+    return data;
+  },
   async dashboard(signal){const data=await request('/dashboard',{basePath,signal});if(!data || !['totalAccounts','activeAccounts','totalProperties','pendingVerifications','unassignedVerifications'].every(key=>Number.isInteger(data[key])&&data[key]>=0) || !['roles','staff','recentApplications','activities'].every(key=>Array.isArray(data[key])))throw new ApiError('Không xác minh được dữ liệu tổng quan.',502);return data;},
   async list(view,filters,signal){const endpoint={accounts:'accounts',assignment:'assignments',activity:'activity'}[view];if(!endpoint)throw new ApiError('Mục quản trị không hợp lệ.',400);return page(await request(`/${endpoint}?${new URLSearchParams(filters)}`,{basePath,signal}));},
   async changeAccountStatus(userId, status) {

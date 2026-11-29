@@ -24,8 +24,10 @@ public interface BookingRepository extends JpaRepository<Booking, Integer> {
     List<Object[]> countMine(Integer userId);
 
     long countByRenter_UserIdAndStatusAndScheduledDateAfter(Integer userId, BookingStatus status, LocalDateTime now);
-    @Query("select b.bookingId from Booking b where b.status = :status and b.scheduledDate <= :cutoff order by b.scheduledDate, b.bookingId")
-    List<Integer> findDueIds(BookingStatus status, LocalDateTime cutoff, Pageable page);
+    @Query("select b.bookingId from Booking b where b.status = :status and " +
+            "((b.offerFrom is null and b.scheduledDate <= :cutoff) or (b.offerFrom is not null and b.offerExpiresAt <= :now)) " +
+            "order by b.scheduledDate, b.bookingId")
+    List<Integer> findDueIds(BookingStatus status, LocalDateTime cutoff, LocalDateTime now, Pageable page);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.bookingId = :id")

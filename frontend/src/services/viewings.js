@@ -31,6 +31,8 @@ export function formatViewingSlot(value) {
 }
 export const canScheduleViewing = value => asInstant(value).getTime() - Date.now() >= 30 * 60_000;
 export const canReviewViewing = value => asInstant(value).getTime() - Date.now() > 15 * 60_000;
+export const hasViewingOffer = item => item?.status === 'PENDING' && Boolean(item.offerFrom && item.offerExpiresAt);
+export const canRespondViewingOffer = item => hasViewingOffer(item) && asInstant(item.offerExpiresAt).getTime() > Date.now();
 export const viewingLink = id => '/bookings?id=' + encodeURIComponent(id);
 export const hostViewingLink = id => '/host/viewings?id=' + encodeURIComponent(id);
 export const accommodationViewingLink = item => '/properties/detail?' + new URLSearchParams({
@@ -48,6 +50,8 @@ export const viewingApi = {
   detail: (id, signal) => call('/' + encodeURIComponent(id), { signal }),
   cancel: (id, body) => call('/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body }),
   approveBatch: body => request('/viewings/batch-approval', { basePath: '/api/host', method: 'POST', body }),
+  applyAvailability: body => request('/viewings/availability', { basePath: '/api/host', method: 'POST', body }),
+  respondOffer: (id, body) => call('/' + encodeURIComponent(id) + '/offer-response', { method: 'POST', body }),
   decide: (id, body) => request('/viewings/' + encodeURIComponent(id) + '/decision', {
     basePath: '/api/host', method: 'POST', body,
   }),

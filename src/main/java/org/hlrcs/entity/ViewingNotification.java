@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "viewing_notifications", uniqueConstraints = @UniqueConstraint(
-        name = "uk_viewing_notification_event", columnNames = {"booking_id", "event_key"}),
+        name = "uk_viewing_notification_occurrence", columnNames = {"booking_id", "event_key", "occurrence"}),
         indexes = @Index(name = "idx_viewing_notification_inbox", columnList = "recipient_id,is_read,notification_id"))
 @Getter
 @Setter
@@ -35,6 +35,9 @@ public class ViewingNotification {
     @Column(name = "event_key", nullable = false, length = 20)
     private Event event;
 
+    @Column(nullable = false, columnDefinition = "BIGINT DEFAULT 0")
+    private long occurrence;
+
     @Column(nullable = false, length = 500)
     private String content;
 
@@ -44,5 +47,5 @@ public class ViewingNotification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public enum Event { REQUESTED, APPROVED, REJECTED, CANCELLED, EXPIRED }
+    public enum Event { REQUESTED, APPROVED, REJECTED, CANCELLED, EXPIRED, TIME_OFFERED, OFFER_DECLINED, OFFER_ACCEPTED }
 }

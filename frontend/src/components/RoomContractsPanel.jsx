@@ -13,6 +13,26 @@ import '../styles/rental-contracts.css';
 
 const statusLabel = record => record.status === 'ACTIVE' ? 'Đang quản lý' : 'Đã kết thúc';
 const leaseLabel = record => [record.startDate, record.endDate].map(formatContractDate).filter(Boolean).join(' – ');
+const meterFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
+
+function SheetSupplement({ record }) {
+  const { details, sheetMetadata: sheet } = record;
+  const fields = [
+    ['Ngày sinh', formatContractDate(details.tenantBirthDate)],
+    ['Email', sheet?.tenantEmail],
+    ['Số điện thoại người nhà', sheet?.emergencyPhone],
+    ['Ngày ghi chỉ số', formatContractDate(sheet?.meterReadOn)],
+    ['Số điện lúc nhập', sheet?.electricityReading == null ? '' : `${meterFormat.format(sheet.electricityReading)} kWh`],
+    ['Số nước lúc nhập', sheet?.waterReading == null ? '' : `${meterFormat.format(sheet.waterReading)} m³`],
+  ].filter(([, value]) => value);
+  if (!fields.length) return null;
+  return (
+    <details className="rc-sheet-supplement">
+      <summary>Thông tin bổ sung từ Google Sheets</summary>
+      <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </details>
+  );
+}
 
 function OwnerSigningControls({ contract, onSigned }) {
   const [showForm, setShowForm] = useState(false);
@@ -168,7 +188,7 @@ function RoomContractReader({ room, contractId, onClose, onCreate }) {
               }}>
                 {records.map(record => (
                   <option key={record.id} value={record.id}>
-                    {[record.details.tenantName, formatContractDate(record.startDate)].filter(Boolean).join(' · ')}
+                    {[record.details.tenantName, formatContractDate(record.startDate), record.managementOnly && 'Hợp đồng tạm'].filter(Boolean).join(' · ')}
                   </option>
                 ))}
               </select>
@@ -177,14 +197,14 @@ function RoomContractReader({ room, contractId, onClose, onCreate }) {
           <div className="rc-reader-actions">
             <div className="rc-reader-period">
               <span className={`rc-reader-status ${selected.status === 'ACTIVE' ? 'is-active' : ''}`}>
-                {statusLabel(selected)}
+                {selected.managementOnly ? 'Chỉ dùng để quản lý' : statusLabel(selected)}
               </span>
               {period && <span>{period}</span>}
             </div>
-            <MotionButton type="button" className="p-button" disabled={downloading} aria-busy={downloading} onClick={downloadPdf}>
+            {!selected.managementOnly && <MotionButton type="button" className="p-button" disabled={downloading} aria-busy={downloading} onClick={downloadPdf}>
               {downloading ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
               {downloading ? 'Đang tạo PDF…' : 'Tải bản PDF'}
-            </MotionButton>
+            </MotionButton>}
           </div>
           {downloadError && <p className="rc-error rc-reader-download-error" role="alert">{downloadError}</p>}
         </div>
@@ -192,10 +212,11 @@ function RoomContractReader({ room, contractId, onClose, onCreate }) {
 
       <div className="rc-reader-scroll" ref={scrollArea} role="region" aria-label="Nội dung hợp đồng" tabIndex={0}>
         {selected ? <>
-          <OwnerSigningControls key={selected.id} contract={selected} onSigned={updated => {
+          {!selected.managementOnly && <OwnerSigningControls key={selected.id} contract={selected} onSigned={updated => {
             setRecords(previous => previous.map(record => record.id === updated.id ? updated : record));
-          }} />
+          }} />}
           <RentalContractDocument model={buildContractModel(selected)} />
+          {selected.managementOnly && <SheetSupplement key={selected.id} record={selected} />}
         </> : (
           <div className="rc-reader-state">
             {error ? (

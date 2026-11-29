@@ -47,7 +47,7 @@ public class RoomUtilityService {
                       LocalDate periodStart, LocalDate periodEnd, LocalDate latestReadOn, boolean handover, String issue,
                       LocalDate previousReadOn, BigDecimal suggestedElectricityStart, BigDecimal suggestedWaterStart,
                       int suggestedOccupants, List<Stay> stays, BigDecimal defaultElectricityRate, BigDecimal defaultWaterRate,
-                      WaterMode defaultWaterMode, Saved saved) {}
+                      WaterMode defaultWaterMode, Saved saved, LocalDate sheetMeterReadOn) {}
     public record Stay(LocalDate joinedOn, LocalDate leftOn) {}
     public record Saved(Long revision, LocalDate readOn, BigDecimal electricityStart, BigDecimal electricityEnd,
                         BigDecimal electricityRate, String electricityAmount, WaterMode waterMode,
@@ -227,25 +227,30 @@ public class RoomUtilityService {
         var room = target.room();
         var lease = target.lease();
         if (lease == null) return new Row(room.getRoomId(), room.getRoomNumber(), room.getFloor(), null, null,
-                null, null, null, false, target.issue(), null, null, null, 0, List.of(), null, null, null, null);
+                null, null, null, false, target.issue(), null, null, null, 0, List.of(), null, null, null, null, null);
         var stored = stored(scope, target);
         var prior = previous(scope, room.getRoomId(), target.tenancyId(), target.from(), stored);
         var contract = scope.contractById().get(lease.contractId());
         var config = contract == null ? null : json.readValue(contract.getDetailsJson(), RentalContractRequest.class);
+        var sheet = prior == null && stored == null ? RentalContractService.sheetMetadata(contract, json) : null;
+        if (sheet != null && (sheet.meterReadOn() == null || sheet.meterReadOn().isAfter(target.limit())
+                || target.handover() && sheet.meterReadOn().isAfter(target.until()))) sheet = null;
         var name = lease.occupants().stream().filter(RoomTenancyService.Occupant::primaryTenant)
                 .map(RoomTenancyService.Occupant::name).findFirst().orElse(null);
         var stays = lease.occupants().stream().map(person -> new Stay(person.joinedOn(), person.leftOn())).toList();
         var mode = waterMode(config);
         return new Row(room.getRoomId(), room.getRoomNumber(), room.getFloor(), lease.key(), name,
                 target.from(), target.until(), target.limit(), target.handover(), target.issue(), prior == null ? null : prior.getReadOn(),
-                prior == null ? null : prior.getElectricityEnd(), prior == null ? null : prior.getWaterEnd(),
+                prior != null ? prior.getElectricityEnd() : sheet == null ? null : sheet.electricityReading(),
+                prior != null ? prior.getWaterEnd() : sheet == null ? null : sheet.waterReading(),
                 occupants(target, target.limit()), stays,
                 config == null || config.electricityPrice() == null ? room.getRoomType().getElectricityPrice() : config.electricityPrice(),
                 config == null || config.waterPrice() == null ? room.getRoomType().getWaterPrice() : config.waterPrice(),
                 mode, stored == null ? null : new Saved(stored.getRevision(), stored.getReadOn(), stored.getElectricityStart(),
                         stored.getElectricityEnd(), stored.getElectricityRate(), stored.getElectricityAmount().toPlainString(),
                         stored.getWaterMode(), stored.getWaterStart(), stored.getWaterEnd(),
-                        stored.getWaterRate(), stored.getOccupantCount(), stored.getWaterAmount().toPlainString()));
+                        stored.getWaterRate(), stored.getOccupantCount(), stored.getWaterAmount().toPlainString()),
+                sheet == null ? null : sheet.meterReadOn());
     }
 
     private RoomUtilityReading stored(Scope scope, Target target) {

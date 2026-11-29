@@ -6,7 +6,7 @@ import org.hlrcs.entity.PasswordResetChallenge;
 import org.hlrcs.entity.enums.*;
 import org.hlrcs.repository.*;
 import org.hlrcs.service.GeminiAccommodationClient;
-import org.hlrcs.service.impl.EsmsPhoneOtpProvider;
+import org.hlrcs.service.EsmsSmsClient;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,7 +43,7 @@ class PasswordRecoveryTests {
     @Autowired PasswordResetChallengeRepository challenges;
     @Autowired RegistrationOtpRepository registrationChallenges;
     @Autowired PasswordEncoder encoder;
-    @Autowired EsmsPhoneOtpProvider smsProvider;
+    @Autowired EsmsSmsClient smsProvider;
     @MockitoBean JavaMailSender mail;
     @MockitoBean GeminiAccommodationClient gemini;
     private HttpServer sms;

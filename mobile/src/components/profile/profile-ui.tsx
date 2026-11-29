@@ -20,9 +20,11 @@ export function ProfileHeader({ title, showBack = true }: { title: string; showB
   const back = () => { if (router.canGoBack()) router.back(); else router.replace('/home'); };
   return <View style={s.header}>{showBack && <AnimatedPressable accessibilityLabel="Quay lại" onPress={back} style={s.back}><Feather name="arrow-left" size={22} color={c.forestInk} /></AnimatedPressable>}<Text style={s.title}>{title}</Text></View>;
 }
-export function ProfilePage({ title, children, footer, rootTab = false }: { title: string; children: ReactNode; footer?: ReactNode; rootTab?: boolean }) {
+export function ProfilePage({ title, children, footer, rootTab = false, showBack = !rootTab }: {
+  title: string; children: ReactNode; footer?: ReactNode; rootTab?: boolean; showBack?: boolean;
+}) {
   // NativeTabs owns the bottom inset for its screens; Stack subscreens own theirs.
-  return <SafeAreaView style={s.screen} edges={rootTab ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}><ProfileHeader title={title} showBack={!rootTab} /><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior={rootTab ? 'automatic' : 'never'} contentContainerStyle={s.body}>{children}</ScrollView>{footer && <View style={s.footer}>{footer}</View>}</KeyboardAvoidingView></SafeAreaView>;
+  return <SafeAreaView style={s.screen} edges={rootTab ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}><ProfileHeader title={title} showBack={showBack} /><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior={rootTab ? 'automatic' : 'never'} contentContainerStyle={s.body}>{children}</ScrollView>{footer && <View style={s.footer}>{footer}</View>}</KeyboardAvoidingView></SafeAreaView>;
 }
 export function ProfileMenuRow({ icon, title, subtitle, onPress, danger, disabled }: { icon: ComponentProps<typeof Feather>['name']; title: string; subtitle?: string; onPress(): void; danger?: boolean; disabled?: boolean }) {
   return <AnimatedPressable onPress={onPress} scaleTo={0.98} disabled={disabled} style={[s.row, disabled && { opacity: 0.5 }]} accessibilityLabel={title}>

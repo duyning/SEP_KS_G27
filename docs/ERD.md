@@ -1,5 +1,9 @@
 # HL-RCS — ERD theo JPA hiện tại
 
+2026-11-29: `bookings` có các cột đề xuất giờ (không có entity quan hệ mới);
+`bookings ||--o| viewing_sms_reminders` qua PK/FK booking_id, ON DELETE CASCADE.
+Unique notification theo `(booking_id,event_key,occurrence)`. Xem [giờ rảnh](VIEWING_AVAILABILITY.md).
+
 2026-11-27: `registration_otps.provider_reference` VARCHAR(160) nullable là tham chiếu
 SMS bên ngoài, không có FK hoặc quan hệ entity mới; đăng ký SĐT dùng eSMS thay Zalo.
 

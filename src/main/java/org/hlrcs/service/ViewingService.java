@@ -54,6 +54,7 @@ public class ViewingService {
     private final BookingRepository bookings;
     private final ViewingNotificationRepository notifications;
     private final ApplicationEventPublisher events;
+    private final ViewingSmsReminders smsReminders;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Viewing create(Create request) {
@@ -87,6 +88,7 @@ public class ViewingService {
         var booking = bookings.save(Booking.builder().renter(renter).roomType(type).scheduledDate(date)
                 .contactName(name).contactPhone(phone).note(note).status(BookingStatus.PENDING).createdAt(now).build());
         notify(booking, owner, Event.REQUESTED, "Bạn có yêu cầu xem phòng mới.");
+        smsReminders.enqueue(booking);
         return Viewing.from(booking);
     }
 
@@ -125,6 +127,7 @@ public class ViewingService {
         booking.setContactName(request.contactName().strip());
         booking.setContactPhone(contactPhone(request.contactPhone()));
         booking.setNote(optionalText(request.note()));
+        clearOffer(booking);
         publishChange(booking);
         return Viewing.from(booking);
     }
@@ -178,6 +181,7 @@ public class ViewingService {
         booking.setProcessedBy(renter);
         booking.setProcessedAt(now);
         booking.setDecisionReason(optionalText(request.reason()));
+        clearOffer(booking);
         notify(booking, booking.getRoomType().getProperty().getOwner(), Event.CANCELLED,
                 "Người đặt đã hủy lịch xem phòng.");
         return Viewing.from(booking);
@@ -208,6 +212,103 @@ public class ViewingService {
                 .toList();
     }
 
+    /** Explicit snapshot of the displayed day: do not silently touch newly arrived or edited requests. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<Viewing> applyAvailability(org.hlrcs.dto.request.ViewingRequests.Availability request) {
+        var now = LocalDateTime.now(VIEWING_ZONE);
+        if (!Boolean.TRUE.equals(request.vacanciesConfirmed()))
+            throw new BadRequestException("Vui lòng kiểm tra tình trạng phòng trống thực tế trước khi xác nhận.");
+        if (!request.from().equals(request.from().withSecond(0).withNano(0))
+                || !request.to().equals(request.to().withSecond(0).withNano(0))
+                || !request.from().toLocalDate().equals(request.to().toLocalDate()) || !request.to().isAfter(request.from())
+                || !request.from().isAfter(now.plusMinutes(BOOKING_LEAD_MINUTES)))
+            throw new BadRequestException("Chọn khung giờ trong cùng ngày, bắt đầu cách hiện tại hơn 30 phút.");
+        validateDate(request.to(), now);
+        var all = java.util.stream.Stream.concat(request.approvals().stream(), request.offers().stream())
+                .sorted(Comparator.comparing(org.hlrcs.dto.request.ViewingRequests.ScheduleItem::bookingId)).toList();
+        if (all.isEmpty() || all.size() > 100 || all.stream().map(i -> i.bookingId()).distinct().count() != all.size())
+            throw new BadRequestException("Chọn từ 1 đến 100 yêu cầu khác nhau cho mỗi lượt.");
+        var host = auth.getCurrentUser();
+        var approvalIds = request.approvals().stream().map(i -> i.bookingId()).collect(java.util.stream.Collectors.toSet());
+        var result = new java.util.ArrayList<Viewing>();
+        for (var item : all) {
+            if (!bookings.existsByBookingIdAndRoomType_Property_Owner_UserId(item.bookingId(), host.getUserId())) throw missing();
+            var booking = bookings.findForDecision(item.bookingId()).orElseThrow(ViewingService::missing);
+            if (!booking.getRoomType().getProperty().getOwner().getUserId().equals(host.getUserId())) throw missing();
+            if (booking.getStatus() != BookingStatus.PENDING || !booking.getScheduledDate().equals(item.expectedScheduledDate())
+                    || booking.getOfferRevision() != item.expectedOfferRevision())
+                throw new AppException("Yêu cầu vừa thay đổi. Vui lòng tải lại danh sách trước khi xác nhận.", HttpStatus.CONFLICT);
+            requireReviewWindow(booking, now);
+            if (!booking.getScheduledDate().toLocalDate().equals(request.from().toLocalDate()))
+                throw new BadRequestException("Chỉ xử lý yêu cầu thuộc ngày đã chọn.");
+            boolean inside = !booking.getScheduledDate().isBefore(request.from()) && !booking.getScheduledDate().isAfter(request.to());
+            publicType(booking.getRoomType().getProperty().getPropertyId(), booking.getRoomType().getRoomTypeId());
+            requireVacancy(booking);
+            if (approvalIds.contains(item.bookingId())) {
+                if (!inside) throw new BadRequestException("Có yêu cầu xác nhận nằm ngoài giờ rảnh.");
+                result.add(decide(item.bookingId(), new Decision(BookingStatus.APPROVED, null, item.expectedScheduledDate()), host));
+            } else {
+                if (inside) throw new BadRequestException("Chỉ đề xuất đổi giờ cho yêu cầu ngoài giờ rảnh.");
+                // One concrete appointment at the beginning of the host's free interval; no reservation.
+                booking.setOfferFrom(request.from()); booking.setOfferTo(request.to());
+                booking.setOfferExpiresAt(request.from().minusMinutes(BOOKING_LEAD_MINUTES));
+                booking.setOfferRevision(booking.getOfferRevision() + 1);
+                notify(booking, booking.getRenter(), Event.TIME_OFFERED,
+                        "Chủ trọ rảnh từ " + request.from().toLocalTime() + " đến " + request.to().toLocalTime()
+                        + " ngày " + request.from().toLocalDate() + ". Đồng ý để đổi lịch sang " + request.from().toLocalTime()
+                        + " và được xác nhận ngay, hoặc chọn ngày khác.");
+                result.add(Viewing.from(booking));
+            }
+        }
+        return result;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Viewing respondOffer(Integer id, org.hlrcs.dto.request.ViewingRequests.OfferResponse request) {
+        var renterId = currentId();
+        if (!bookings.existsByBookingIdAndRenter_UserId(id, renterId)) throw missing();
+        var booking = bookings.findForDecision(id).orElseThrow(ViewingService::missing);
+        if (request.accept() && booking.getStatus() == BookingStatus.APPROVED && booking.getOfferFrom() != null
+                && booking.getOfferRevision() == request.revision() && booking.getScheduledDate().equals(booking.getOfferFrom()))
+            return Viewing.from(booking); // Response retry after a lost network reply.
+        if (booking.getStatus() != BookingStatus.PENDING || booking.getOfferFrom() == null || booking.getOfferRevision() != request.revision())
+            throw new AppException("Đề xuất đã thay đổi hoặc đã được xử lý. Vui lòng tải lại.", HttpStatus.CONFLICT);
+        var now = LocalDateTime.now(VIEWING_ZONE);
+        requireReviewWindow(booking, now);
+        var host = booking.getRoomType().getProperty().getOwner();
+        if (!request.accept()) {
+            notify(booking, host, Event.OFFER_DECLINED, "Người đặt không đồng ý giờ đề xuất và muốn chọn ngày khác.");
+            clearOffer(booking);
+            // End the old request so it cannot expire or be approved while the renter selects another day.
+            booking.setStatus(BookingStatus.CANCELLED); booking.setProcessedBy(booking.getRenter()); booking.setProcessedAt(now);
+            booking.setDecisionReason("Người đặt từ chối giờ đề xuất và chọn lịch khác.");
+            return Viewing.from(booking);
+        }
+        validateDate(booking.getOfferFrom(), now);
+        publicType(booking.getRoomType().getProperty().getPropertyId(), booking.getRoomType().getRoomTypeId());
+        requireVacancy(booking);
+        users.findForRegistrationUpdate(renterId).orElseThrow(ViewingService::missing);
+        if (bookings.existsByRenter_UserIdAndRoomType_RoomTypeIdAndScheduledDateAndStatusInAndBookingIdNot(
+                renterId, booking.getRoomType().getRoomTypeId(), booking.getOfferFrom(), OPEN, id))
+            throw new AppException("Bạn đã có lịch vào giờ đề xuất này.", HttpStatus.CONFLICT);
+        booking.setScheduledDate(booking.getOfferFrom()); booking.setStatus(BookingStatus.APPROVED);
+        booking.setProcessedBy(host); booking.setProcessedAt(now);
+        booking.setDecisionReason("Người đặt đồng ý giờ rảnh do chủ trọ đề xuất.");
+        notify(booking, booking.getRenter(), Event.APPROVED, "Đã đổi giờ và xác nhận lịch theo đề xuất của chủ trọ.");
+        notify(booking, host, Event.OFFER_ACCEPTED, "Người đặt đã chấp nhận giờ rảnh. Lịch xem phòng đã được xác nhận.");
+        return Viewing.from(booking);
+    }
+
+    private void requireVacancy(Booking booking) {
+        var type = booking.getRoomType();
+        if (rooms.findFirstByRoomTypeAndPropertyAndStatusAndPublicVisibleTrueOrderByRoomIdAsc(type, type.getProperty(), "VACANT").isEmpty())
+            throw new AppException("Loại phòng này đã hết phòng trống. Chủ trọ cần cập nhật lại tình trạng phòng.", HttpStatus.CONFLICT);
+    }
+
+    private static void clearOffer(Booking booking) {
+        booking.setOfferFrom(null); booking.setOfferTo(null); booking.setOfferExpiresAt(null);
+    }
+
     private Viewing decide(Integer id, Decision request, User host) {
         // Scope before locking so another host cannot use this endpoint to lock a foreign request.
         if (!bookings.existsByBookingIdAndRoomType_Property_Owner_UserId(id, host.getUserId())) throw missing();
@@ -225,6 +326,8 @@ public class ViewingService {
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new AppException("Yêu cầu này đã được xử lý. Vui lòng tải lại kết quả.", HttpStatus.CONFLICT);
         }
+        if (decision == BookingStatus.APPROVED && booking.getOfferFrom() != null)
+            throw new AppException("Đang chờ người đặt trả lời giờ đề xuất. Vui lòng chờ phản hồi.", HttpStatus.CONFLICT);
         if (request.expectedScheduledDate() != null && !request.expectedScheduledDate().equals(booking.getScheduledDate())) {
             throw new AppException("Khách vừa đổi giờ hẹn. Vui lòng tải lại lịch trước khi phản hồi.", HttpStatus.CONFLICT);
         }
@@ -242,6 +345,7 @@ public class ViewingService {
         booking.setDecisionReason(reason);
         booking.setProcessedBy(host);
         booking.setProcessedAt(now);
+        clearOffer(booking);
         if (decision == BookingStatus.APPROVED) {
             notify(booking, booking.getRenter(), Event.APPROVED, "Chủ trọ đã xác nhận lịch xem phòng của bạn.");
         } else {
@@ -271,7 +375,8 @@ public class ViewingService {
 
     private void notify(Booking booking, User recipient, Event event, String content) {
         notifications.save(ViewingNotification.builder().booking(booking).recipient(recipient)
-                .event(event).content(content + " Nhà trọ: " + booking.getRoomType().getProperty().getName())
+                .event(event).occurrence(event == Event.TIME_OFFERED || event == Event.OFFER_DECLINED || event == Event.OFFER_ACCEPTED ? booking.getOfferRevision() : 0)
+                .content(content + " Nhà trọ: " + booking.getRoomType().getProperty().getName())
                 .createdAt(LocalDateTime.now(VIEWING_ZONE)).build());
         publishChange(booking);
     }
@@ -299,20 +404,23 @@ public class ViewingService {
     public void expirePending() {
         var now = LocalDateTime.now(VIEWING_ZONE);
         var cutoff = now.plusMinutes(REVIEW_LEAD_MINUTES);
-        var dueIds = bookings.findDueIds(BookingStatus.PENDING, cutoff, PageRequest.of(0, 100));
+        var dueIds = bookings.findDueIds(BookingStatus.PENDING, cutoff, now, PageRequest.of(0, 100));
         for (Integer id : dueIds.stream().sorted().toList()) {
             var booking = bookings.findForDecision(id).orElse(null);
-            if (booking == null || booking.getStatus() != BookingStatus.PENDING || booking.getScheduledDate().isAfter(cutoff)) continue;
+            if (booking == null || booking.getStatus() != BookingStatus.PENDING
+                    || (booking.getOfferFrom() == null ? booking.getScheduledDate().isAfter(cutoff) : booking.getOfferExpiresAt().isAfter(now))) continue;
 
             booking.setStatus(BookingStatus.CANCELLED);
             booking.setProcessedAt(now);
-            booking.setDecisionReason(EXPIRATION_REASON);
+            booking.setDecisionReason(booking.getOfferFrom() == null ? EXPIRATION_REASON : "Hết hạn phản hồi giờ rảnh của chủ trọ.");
+            clearOffer(booking);
             notify(booking, booking.getRenter(), Event.EXPIRED, "Lịch xem phòng đã tự hủy vì quá hạn xác nhận.");
         }
     }
 
     private static void requireReviewWindow(Booking booking, LocalDateTime now) {
-        if (!booking.getScheduledDate().isAfter(now.plusMinutes(REVIEW_LEAD_MINUTES))) {
+        if (booking.getOfferFrom() != null ? !booking.getOfferExpiresAt().isAfter(now)
+                : !booking.getScheduledDate().isAfter(now.plusMinutes(REVIEW_LEAD_MINUTES))) {
             throw new AppException(EXPIRATION_REASON, HttpStatus.CONFLICT);
         }
     }

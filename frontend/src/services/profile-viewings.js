@@ -6,8 +6,10 @@ export function viewingInstant(value) {
 }
 
 export function upcomingViewings(items, now = Date.now()) {
-  return items.filter(item => ['PENDING', 'APPROVED'].includes(item.status) && viewingInstant(item.scheduledDate) > now)
-    .sort((a, b) => viewingInstant(a.scheduledDate) - viewingInstant(b.scheduledDate) || a.bookingId - b.bookingId);
+  const scheduled=item=>item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate;
+  return items.filter(item => ['PENDING', 'APPROVED'].includes(item.status) && viewingInstant(scheduled(item)) > now
+      && !(item.status==='PENDING'&&item.offerFrom&&viewingInstant(item.offerExpiresAt)<=now))
+    .sort((a, b) => viewingInstant(scheduled(a)) - viewingInstant(scheduled(b)) || a.bookingId - b.bookingId);
 }
 
 // Read every page of the two active statuses; a recent page can contain only past appointments.

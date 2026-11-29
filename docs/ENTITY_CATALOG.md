@@ -1,5 +1,13 @@
 # HL-RCS — Entity catalog
 
+Bổ sung 2026-11-29: `Booking` thêm `offerFrom`, `offerTo`, `offerExpiresAt` (nullable
+LocalDateTime), `offerRevision` BIGINT default 0. `ViewingNotification.occurrence`
+BIGINT default 0 tham gia unique (booking,event,occurrence); thêm TIME_OFFERED,
+OFFER_DECLINED, OFFER_ACCEPTED. `ViewingSmsReminder` bảng `viewing_sms_reminders`,
+bookingId PK/FK OneToOne cascade delete, state QUEUED/SENDING/SENT/FAILED/SKIPPED,
+createdAt/attemptedAt Instant, providerId VARCHAR(40), outcome VARCHAR(40).
+Xem [VIEWING_AVAILABILITY.md](VIEWING_AVAILABILITY.md).
+
 Cập nhật 2026-11-27: `RegistrationOtp` có thêm `providerReference` VARCHAR(160),
 nullable, lưu tham chiếu SMS của provider dùng chung; email dùng BCrypt hash như cũ.
 

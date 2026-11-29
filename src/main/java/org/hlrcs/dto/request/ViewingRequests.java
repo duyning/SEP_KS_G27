@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
 import org.hlrcs.entity.enums.BookingStatus;
 
 import java.time.LocalDateTime;
@@ -26,4 +27,12 @@ public final class ViewingRequests {
 
     public record BatchApproval(@NotNull LocalDateTime from, @NotNull LocalDateTime to,
                                 @NotEmpty @Size(max = 50) List<@NotNull @Valid ApprovalItem> items) {}
+
+    public record ScheduleItem(@NotNull @Positive Integer bookingId, @NotNull LocalDateTime expectedScheduledDate,
+                               @Min(0) long expectedOfferRevision) {}
+    public record Availability(@NotNull LocalDateTime from, @NotNull LocalDateTime to,
+                               @NotNull @Size(max = 50) List<@NotNull @Valid ScheduleItem> approvals,
+                               @NotNull @Size(max = 100) List<@NotNull @Valid ScheduleItem> offers,
+                               @NotNull Boolean vacanciesConfirmed) {}
+    public record OfferResponse(@Min(1) long revision, @NotNull Boolean accept) {}
 }

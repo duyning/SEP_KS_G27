@@ -32,10 +32,16 @@ public class RegistrationOtpSender {
                         + " Nếu không yêu cầu, bạn có thể bỏ qua email này.");
     }
 
+    public void sendStaffCredentials(String email, String password) {
+        sendEmailMessage(email, "Tài khoản Staff NestHub",
+                "Tài khoản đăng nhập: " + email + "\nMật khẩu tạm thời: " + password
+                        + "\nHãy đổi mật khẩu ở lần đăng nhập đầu tiên. Vui lòng giữ thông tin này riêng tư.");
+    }
+
     private void sendEmailMessage(String email, String subject, String text) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null || from.isBlank()) {
-            throw new AppException("Kênh gửi mã qua email chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
+            throw new AppException("Kênh gửi email chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
         }
         var message = new SimpleMailMessage();
         message.setFrom(from);
@@ -45,7 +51,7 @@ public class RegistrationOtpSender {
         try {
             sender.send(message);
         } catch (MailException ex) {
-            throw new AppException("Không gửi được mã qua email. Vui lòng thử lại sau.", HttpStatus.BAD_GATEWAY);
+            throw new AppException("Không gửi được email. Vui lòng thử lại sau.", HttpStatus.BAD_GATEWAY);
         }
     }
 

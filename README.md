@@ -225,6 +225,30 @@ trường `email` hoặc `phoneNumber`, `fullName` và `password`. Hibernate t�
 `ddl-auto=update`. Với môi trường migration/validate, áp dụng
 `sql/migrations/20261127_registration_sms_provider.sql` trước khi chạy phiên bản mới.
 
+## Cấp tài khoản Staff
+
+Admin mở **Thêm tài khoản Staff** trong menu quản trị. Nhập một email hoặc một
+số di động Việt Nam. Có thể thêm họ tên để nhận diện trong danh sách tài khoản.
+NestHub gửi tên đăng nhập và mật khẩu tạm thời qua email hoặc SMS. Staff đổi
+mật khẩu khi đăng nhập lần đầu, sau đó đăng nhập lại bằng mật khẩu mới.
+
+- Email dùng cấu hình SMTP và địa chỉ gửi tại mục xác minh đăng ký.
+- SMS dùng cấu hình eSMS hiện có và mẫu riêng cho cấp Staff qua
+  `STAFF_INVITATION_SMS_TEMPLATE` hoặc `app.staff-invitation.sms-template`.
+  Mẫu phải chứa `{username}` và `{password}`. Đăng ký nội dung tương ứng với eSMS
+  trước khi sử dụng thật. [Tài liệu eSMS về mẫu SMS](https://developers.esms.vn/esms-api/ham-gui-tin/tin-nhan-sms-otp-cskh).
+
+`POST /api/admin/accounts/staff` nhận `identifier` và `fullName` (tùy chọn).
+Chỉ Admin đang hoạt động được gọi. API trả `201` với `userId`, `identifier`,
+`fullName`, `role` và `channel` sau khi dịch vụ gửi tin chấp nhận yêu cầu.
+Liên hệ đã dùng trả `409`. Nếu gửi thất bại, giao dịch tạo tài khoản được hoàn tác.
+
+`POST /api/auth/login` và `GET /api/auth/me` trả `passwordChangeRequired`.
+Khi cờ này bật, phiên chỉ dùng được để xem thông tin phiên, đổi mật khẩu qua
+`PUT /api/auth/change-password` hoặc đăng xuất. Mật khẩu mới cần ít nhất 8 ký tự,
+có chữ hoa, chữ thường và chữ số. Đổi thành công thu hồi phiên dùng mật khẩu tạm.
+Hibernate bổ sung `users.password_change_required` với giá trị mặc định `false`.
+
 ## Đăng ký cung cấp dịch vụ
 
 Khởi động MySQL (database `hlrcs`), chạy backend bằng `./mvnw.cmd spring-boot:run`.

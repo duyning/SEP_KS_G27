@@ -104,6 +104,10 @@ public class PasswordResetService {
             throw new FieldValidationException("verificationToken", "Phiên xác minh đã hết hạn hoặc đã dùng. Vui lòng yêu cầu mã mới.");
         if (encoder.matches(password, user.getPasswordHash()))
             throw new FieldValidationException("newPassword", "Mật khẩu mới phải khác mật khẩu hiện tại.");
+        if (user.isPasswordChangeRequired()) {
+            PasswordRules.validateInitialChange(password);
+            user.setPasswordChangeRequired(false);
+        }
         user.setPasswordHash(encoder.encode(password));
         user.setSessionVersion(user.getSessionVersion() + 1);
         users.save(user);

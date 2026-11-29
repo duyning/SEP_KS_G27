@@ -5,7 +5,7 @@ import org.hlrcs.entity.RegistrationOtp;
 import org.hlrcs.repository.RegistrationOtpRepository;
 import org.hlrcs.repository.UserRepository;
 import org.hlrcs.service.GeminiAccommodationClient;
-import org.hlrcs.service.impl.EsmsPhoneOtpProvider;
+import org.hlrcs.service.EsmsSmsClient;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,7 +40,7 @@ class RegistrationSmsTests {
     @Autowired RegistrationOtpRepository challenges;
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
-    @Autowired EsmsPhoneOtpProvider provider;
+    @Autowired EsmsSmsClient provider;
     @MockitoBean JavaMailSender mail;
     @MockitoBean GeminiAccommodationClient gemini;
     private HttpServer sms;

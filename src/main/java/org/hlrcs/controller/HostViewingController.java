@@ -25,6 +25,12 @@ public class HostViewingController {
     private final HostViewingService service;
     private final ViewingService viewingService;
 
+    @PostMapping("/availability")
+    @PreAuthorize("hasRole('ROOM_HOST')")
+    public ApiResponse<List<Viewing>> availability(@Valid @RequestBody org.hlrcs.dto.request.ViewingRequests.Availability request) {
+        return ApiResponse.success(viewingService.applyAvailability(request));
+    }
+
     @PostMapping("/batch-approval")
     @PreAuthorize("hasRole('ROOM_HOST')")
     public ApiResponse<List<Viewing>> approveBatch(@Valid @RequestBody BatchApproval request) {

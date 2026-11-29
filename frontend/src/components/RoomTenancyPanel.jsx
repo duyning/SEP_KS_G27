@@ -12,7 +12,8 @@ import '../styles/room-tenancy.css';
 
 const amount = value => value == null ? 'Chưa cập nhật' : money(value);
 const nameInitials = name => name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toLocaleUpperCase('vi');
-const signatureLabel = lease => lease.landlordSigned && lease.tenantSigned ? 'Hai bên đã ký'
+const signatureLabel = lease => lease.managementOnly ? 'Hợp đồng tạm · Chỉ dùng để quản lý'
+  : lease.landlordSigned && lease.tenantSigned ? 'Hai bên đã ký'
   : lease.landlordSigned ? 'Chủ trọ đã ký' : lease.tenantSigned ? 'Người thuê đã ký' : 'Chờ ký';
 
 function LeaseFacts({ lease }) {
@@ -238,7 +239,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
             <section className="ht-lease-card ht-lease-line">
               <div>
                 <h3><FileText size={18} aria-hidden="true" /> Hợp đồng thuê phòng</h3>
-                <span className="ht-lease-tag" data-pending={!current.contractId || !current.landlordSigned || !current.tenantSigned}>
+                <span className="ht-lease-tag" data-pending={!current.managementOnly && (!current.contractId || !current.landlordSigned || !current.tenantSigned)}>
                   {current.contractId ? signatureLabel(current) : 'Chưa có hợp đồng'}
                 </span>
               </div>

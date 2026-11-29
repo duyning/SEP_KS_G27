@@ -2,6 +2,7 @@ package org.hlrcs.service.impl;
 
 import com.sun.net.httpserver.HttpServer;
 import org.hlrcs.exception.AppException;
+import org.hlrcs.service.EsmsSmsClient;
 import org.junit.jupiter.api.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import tools.jackson.databind.ObjectMapper;
@@ -24,7 +25,9 @@ class EsmsPhoneOtpProviderTests {
             byte[] bytes=response.getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","application/json");
             exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });server.start();
-        provider=new EsmsPhoneOtpProvider("fake-api","fake-secret","Baotrixemay","Ma xac nhan cua ban la {code}",json,encoder,HttpClient.newHttpClient(),URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/sms"));
+        var sms = new EsmsSmsClient("fake-api", "fake-secret", "Baotrixemay", json, HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/sms"));
+        provider = new EsmsPhoneOtpProvider("Ma xac nhan cua ban la {code}", encoder, sms);
     }
     @AfterEach void close(){server.stop(0);}
     @Test void postsRealDeliveryContractAndStoresOnlyHash()throws Exception{
@@ -50,14 +53,15 @@ class EsmsPhoneOtpProviderTests {
         status=429;assertEquals(429,assertThrows(AppException.class,()->provider.send("0934567812")).getStatus().value());
     }
     @Test void missingCredentialsFailBeforeNetworkCall(){
-        var missing=new EsmsPhoneOtpProvider("","","","Ma xac nhan cua ban la {code}",json,encoder);
+        var missing = new EsmsPhoneOtpProvider("Ma xac nhan cua ban la {code}", encoder,
+                new EsmsSmsClient("", "", "", json));
         assertEquals(503,assertThrows(AppException.class,()->missing.send("0934567812")).getStatus().value());assertNull(requestBody);
     }
     @Test void springSelectsExactlyOneProviderAndPreservesOtpPlaceholder(){
         var runner=new org.springframework.boot.test.context.runner.ApplicationContextRunner()
             .withBean(ObjectMapper.class,ObjectMapper::new)
             .withBean(org.springframework.security.crypto.password.PasswordEncoder.class,()->encoder)
-            .withUserConfiguration(EsmsPhoneOtpProvider.class,TwilioPhoneOtpProvider.class,DisabledPhoneOtpProvider.class);
+            .withUserConfiguration(EsmsSmsClient.class,EsmsPhoneOtpProvider.class,TwilioPhoneOtpProvider.class,DisabledPhoneOtpProvider.class);
         runner.withPropertyValues("app.phone-otp.provider=esms").run(context->{
             assertNull(context.getStartupFailure());assertEquals(1,context.getBeansOfType(org.hlrcs.service.PhoneOtpProvider.class).size());
             var bean=context.getBean(org.hlrcs.service.PhoneOtpProvider.class);assertInstanceOf(EsmsPhoneOtpProvider.class,bean);

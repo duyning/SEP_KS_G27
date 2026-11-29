@@ -120,12 +120,13 @@ public class RegistrationOtpService {
         challenge.setProviderReference(null);
     }
 
-    private void requireAvailable(RegistrationContact contact) {
+    void requireAvailable(RegistrationContact contact) {
         boolean taken = users.existsByEmailIgnoreCase(contact.accountEmail());
         if (contact.phone()) {
             String international = contact.internationalPhone();
             taken = taken || users.existsByPhoneNumberIn(contact.phoneVariants())
-                    || users.existsByEmailIgnoreCase(international + "@hlrcs.user");
+                    || users.existsByEmailIgnoreCase(international + "@hlrcs.user")
+                    || users.existsByEmailIgnoreCase("+" + international + "@hlrcs.user");
         }
         if (taken) {
             throw new AppException(contact.phone() ? "Số điện thoại đã được sử dụng." : "Email đã được sử dụng.",

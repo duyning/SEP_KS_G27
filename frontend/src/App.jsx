@@ -21,6 +21,7 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const BecomeHostPage = lazy(() => import('./pages/HostOnboardingPage.jsx'));
 const ContractSigningPage = lazy(() => import('./pages/ContractSigningPage.jsx'));
 const PortalScreens = lazy(() => import('./pages/PortalScreens.jsx'));
+const InitialPasswordPage = lazy(() => import('./pages/InitialPasswordPage.jsx'));
 
 function ScreenRoute({ screen }) {
   const { user, explicitLogout } = useAuth();
@@ -97,6 +98,12 @@ export default function App() {
         secondaryLabel="Về đăng nhập"
       />
     );
+  }
+
+  if (user?.passwordChangeRequired) {
+    return <Suspense fallback={<GlobalLoading message={DEFAULT_PAGE_LOADING_MESSAGE} />}>
+      <InitialPasswordPage key={user.userId} />
+    </Suspense>;
   }
 
   return (

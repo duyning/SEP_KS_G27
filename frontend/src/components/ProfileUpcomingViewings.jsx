@@ -17,7 +17,8 @@ export default function ProfileUpcomingViewings({ items, error, reload }) {
     <article className="appointment-item-card" key={item.bookingId}>
       <div className="appointment-main-info">
         <div className="profile-appointment-title"><h3 className="appointment-room-title">{item.propertyName}</h3><span className="profile-appointment-type">{item.roomType}</span></div>
-        <p className="appointment-meta-row"><CalendarDays size={16} aria-hidden="true" /><time dateTime={item.scheduledDate}>{formatViewingSlot(item.scheduledDate)}</time></p>
+        <p className="appointment-meta-row"><CalendarDays size={16} aria-hidden="true" /><time dateTime={item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate}>{formatViewingSlot(item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate)}</time></p>
+        {item.status==='PENDING'&&item.offerFrom&&<p>Chủ trọ đề xuất giờ mới. Mở chi tiết để trả lời.</p>}
         <ViewingStatus status={item.status} />
       </div>
       <Link className="btn-secondary" to={viewingLink(item.bookingId)} aria-label={`Xem lịch #${item.bookingId} tại ${item.propertyName}`}>Xem chi tiết<ChevronRight size={16} aria-hidden="true" /></Link>

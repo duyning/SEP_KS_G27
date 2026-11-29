@@ -25,4 +25,6 @@ public class RentalContract {
     private Instant signingLinkExpiresAt;
     @Column(columnDefinition="MEDIUMTEXT") private String ownerSignatureJson;
     @Column(columnDefinition="MEDIUMTEXT") private String tenantSignatureJson;
+    @Column(name="sheet_lease_key", length=40, unique=true) private String sheetLeaseKey;
+    @Column(name="sheet_metadata_json", columnDefinition="TEXT") private String sheetMetadataJson;
 }
