@@ -208,6 +208,19 @@ public class RentalContractScanService {
 
     public Map<String, String> scanTenantIdentity(Integer roomId, boolean consent, List<MultipartFile> files) {
         contracts.owned(roomId);
+        return scanIdentity(consent, () -> tenantVlm.read(files));
+    }
+
+    public LandlordIdentityReader.Details scanLandlordIdentity(Integer roomId, boolean consent) {
+        return scanIdentity(consent, () -> {
+            var images = contracts.landlordIdentityImages(roomId);
+            if (images.isEmpty()) throw new BadRequestException("Không tìm thấy ảnh CCCD trong hồ sơ chủ trọ đã duyệt.");
+            var scanned = LandlordIdentityReader.Details.fromScan(tenantVlm.readStored(images));
+            return LandlordIdentityReader.readQr(images).map(qr -> qr.fillFromScan(scanned)).orElse(scanned);
+        });
+    }
+
+    private <T> T scanIdentity(boolean consent, java.util.function.Supplier<T> read) {
         if (!consent) throw new BadRequestException("Cần đồng ý gửi ảnh CCCD tới " + tenantIdentityProvider() + " trước khi quét.");
         if (!concurrent.tryAcquire()) {
             throw new AppException("Hệ thống đang xử lý nhiều yêu cầu quét. Vui lòng thử lại.",
@@ -215,7 +228,7 @@ public class RentalContractScanService {
         }
         try {
             checkRateLimit(auth.getCurrentUser().getUserId(), 1);
-            return tenantVlm.read(files);
+            return read.get();
         } finally {
             concurrent.release();
         }

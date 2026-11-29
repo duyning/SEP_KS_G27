@@ -3,6 +3,7 @@ import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.request.RoomRequest;
 import org.hlrcs.dto.request.RoomSetupRequest;
 import org.hlrcs.dto.request.RoomTenancyRequest;
+import org.hlrcs.dto.request.RoomVisibilityRequest;
 import org.hlrcs.dto.response.*;
 import org.hlrcs.exception.BadRequestException;
 import org.hlrcs.service.HostRoomsService;
@@ -55,5 +56,9 @@ public class HostRoomsController {
         return ApiResponse.success(service.createSetup(setup, photos == null ? List.of() : photos));
     }
     @PutMapping("/publication") public ApiResponse<java.util.List<HostRoomsResponse.RoomSummary>> publish(@Valid @RequestBody org.hlrcs.dto.request.RoomPublicationRequest request){return ApiResponse.success(service.publish(request));}
+    @PatchMapping("/publication")
+    public ApiResponse<List<HostRoomsResponse.RoomSummary>> updateVisibility(@Valid @RequestBody RoomVisibilityRequest request) {
+        return ApiResponse.success(service.updateVisibility(request));
+    }
     @DeleteMapping("/{id}") public ApiResponse<Void> delete(@PathVariable Integer id){service.delete(id);return ApiResponse.success(null);}
 }

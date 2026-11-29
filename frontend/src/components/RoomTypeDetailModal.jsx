@@ -18,6 +18,7 @@ import { StateView } from './PortalUI.jsx';
 import RoomTypePhoto from './RoomTypePhoto.jsx';
 import { hostApi } from '../services/host.js';
 import { ROOM_AMENITIES, money } from '../services/room-types.js';
+import { waterMethodMeta } from '../services/utilities-v2.js';
 import { formatFloorHeading, getRoomVisualState } from '../services/host-management.js';
 
 export default function RoomTypeDetailModal({ id, initialType = null, onClose, onEdit }) {
@@ -204,7 +205,7 @@ export default function RoomTypeDetailModal({ id, initialType = null, onClose, o
               </div>
               {[
                 ['Tiền điện', fullType?.electricityPrice, 'kWh'],
-                ['Tiền nước', fullType?.waterPrice, 'm³'],
+                ['Tiền nước', fullType?.waterPrice, waterMethodMeta(fullType?.waterCalculationMethod).unit.slice(2)],
                 ['Internet / Wifi', fullType?.internetPrice, 'phòng'],
                 ['Dịch vụ chung', fullType?.servicePrice, 'người'],
               ].map(([label, value, unit]) => (

@@ -10,7 +10,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +23,13 @@ public class PaymentAuditService {
 
     public record AuditEntryView(Long id, String action, String entityType, String entityId,
                                  String summary, Integer actorUserId, Instant createdAt) {}
+
+    @Transactional(readOnly = true)
+    public Set<String> rentScheduleOverrides(Integer landlordId, Collection<Long> tenancyIds) {
+        if (tenancyIds.isEmpty()) return Set.of();
+        return Set.copyOf(auditLogs.findRentScheduleOverrides(landlordId,
+                tenancyIds.stream().map(String::valueOf).toList()));
+    }
 
     @Transactional(propagation = Propagation.REQUIRED)
     public void record(Integer landlordId, Integer actorUserId, String action,

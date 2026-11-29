@@ -7,6 +7,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '@/context/auth-context';
 import { useHost } from '@/context/host-context';
 import { tokenStore } from '@/services/auth';
+import { waterCalculationUnit } from '@/services/room-utilities';
 import { HostError, hostPrice, hostRequest, type HostRoom, type HostRoomType } from '@/services/host';
 import {
   availabilityPresentation,
@@ -585,7 +586,8 @@ function RoomTypeDetailContent({
                     value={
                       loading && !detail
                         ? 'Đang tải…'
-                        : formatFeeWithUnit(detail?.waterPrice ?? activeType.waterPrice, 'm³')
+                        : formatFeeWithUnit(detail?.waterPrice ?? activeType.waterPrice,
+                            waterCalculationUnit(detail?.waterCalculationMethod ?? activeType.waterCalculationMethod))
                     }
                     muted={(detail?.waterPrice ?? activeType.waterPrice) == null}
                   />

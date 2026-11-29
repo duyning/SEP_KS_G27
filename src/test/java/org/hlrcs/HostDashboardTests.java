@@ -14,7 +14,9 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,6 +28,13 @@ class HostDashboardTests {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms/publication")).header("Content-Type","application/json");
         if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("propertyId",propertyId,"roomIds",ids)))).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    private HttpResponse<String> updateRoomVisibility(String jwt, Map<String, ?> body) throws Exception {
+        var request = HttpRequest.newBuilder(uri("/api/host/rooms/publication"))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + jwt)
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
     private HttpResponse<String> createMixedLayout(String jwt,Integer propertyId,java.util.List<Map<String,Object>> rows) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms/layout")).header("Content-Type","application/json");
@@ -112,6 +121,72 @@ class HostDashboardTests {
         assertEquals(200,publishRooms(jwt,property.getPropertyId(),java.util.List.of()).statusCode());assertEquals(404,publicRead(path).statusCode());
         assertEquals(3,physicalRooms.countByProperty_PropertyId(property.getPropertyId()));
     }
+    @Test void roomVisibilityUpdatesOnlySelectedRoomsAndPreservesRentalContracts() throws Exception {
+        var owner = account(UserRole.ROOM_HOST);
+        var jwt = token(owner);
+        var registration = registrations.save(PropertyRegistration.builder().user(owner).name("Visibility fixture")
+                .status(RegistrationStatus.APPROVED).registrationDetails(json.writeValueAsString(registrationDetails())).build());
+        var property = properties.save(Property.builder().owner(owner).registration(registration)
+                .name("Visibility fixture").status("ACTIVE").build());
+        var type = roomTypes.save(RoomType.builder().property(property).roomType("Studio")
+                .price(new BigDecimal("2000000")).areaSqm(25F).capacity(2).build());
+        var today = LocalDate.now();
+        var end = today.plusMonths(6);
+        var vacant = physicalRooms.save(Room.builder().property(property).roomType(type)
+                .roomNumber("A101").floor("1").status("VACANT").build());
+        var occupied = physicalRooms.save(Room.builder().property(property).roomType(type)
+                .roomNumber("A102").floor("1").status("OCCUPIED").leaseStartDate(today).leaseEndDate(end).build());
+        var unselected = physicalRooms.save(Room.builder().property(property).roomType(type)
+                .roomNumber("A103").floor("1").status("VACANT").publicVisible(true).build());
+        var contract = new RentalContract();
+        contract.setRoomId(occupied.getRoomId());
+        contract.setOwnerId(owner.getUserId());
+        contract.setStatus("ACTIVE");
+        contract.setPropertyName(property.getName());
+        contract.setRoomNumber(occupied.getRoomNumber());
+        contract.setStartDate(today);
+        contract.setEndDate(end);
+        contract.setDetailsJson("{}");
+        rentalContracts.save(contract);
+
+        var propertyId = property.getPropertyId();
+        var selected = List.of(vacant.getRoomId(), occupied.getRoomId());
+        var publishBody = Map.of("propertyId", propertyId, "roomIds", selected, "publicVisible", true);
+        assertEquals(404, updateRoomVisibility(token(account(UserRole.ROOM_HOST)), publishBody).statusCode());
+        assertEquals(404, updateRoomVisibility(jwt, Map.of("propertyId", propertyId,
+                "roomIds", List.of(vacant.getRoomId(), Integer.MAX_VALUE), "publicVisible", true)).statusCode());
+        assertEquals(400, updateRoomVisibility(jwt, Map.of("propertyId", propertyId,
+                "roomIds", List.of(vacant.getRoomId(), vacant.getRoomId()), "publicVisible", true)).statusCode());
+        assertEquals(400, updateRoomVisibility(jwt, Map.of("propertyId", propertyId, "roomIds", selected)).statusCode());
+        assertFalse(physicalRooms.findById(vacant.getRoomId()).orElseThrow().isPublicVisible());
+
+        var published = updateRoomVisibility(jwt, publishBody);
+        assertEquals(200, published.statusCode(), published.body());
+        var rows = json.readTree(published.body()).path("data");
+        assertEquals(2, rows.size());
+        assertTrue(rows.get(0).path("publicVisible").asBoolean());
+        assertEquals("VACANT", rows.get(0).path("status").asString());
+        var occupiedRow = rows.get(1);
+        assertTrue(occupiedRow.path("publicVisible").asBoolean());
+        assertEquals("OCCUPIED", occupiedRow.path("status").asString());
+        assertEquals(contract.getId().longValue(), occupiedRow.path("activeContractId").asLong());
+        assertEquals(today.toString(), occupiedRow.path("leaseStartDate").asString());
+        assertEquals(end.toString(), occupiedRow.path("leaseEndDate").asString());
+        var publicPath = "/api/properties/" + propertyId + "/room-types/" + type.getRoomTypeId();
+        assertEquals(2, json.readTree(publicRead(publicPath).body()).path("data").path("availableRooms").asInt());
+
+        var hidden = updateRoomVisibility(jwt, Map.of("propertyId", propertyId, "roomIds", selected, "publicVisible", false));
+        assertEquals(200, hidden.statusCode(), hidden.body());
+        assertFalse(physicalRooms.findById(vacant.getRoomId()).orElseThrow().isPublicVisible());
+        var savedOccupied = physicalRooms.findById(occupied.getRoomId()).orElseThrow();
+        assertFalse(savedOccupied.isPublicVisible());
+        assertEquals("OCCUPIED", savedOccupied.getStatus());
+        assertEquals(today, savedOccupied.getLeaseStartDate());
+        assertEquals(end, savedOccupied.getLeaseEndDate());
+        assertEquals("ACTIVE", rentalContracts.findById(contract.getId()).orElseThrow().getStatus());
+        assertTrue(physicalRooms.findById(unselected.getRoomId()).orElseThrow().isPublicVisible());
+        assertEquals(1, json.readTree(publicRead(publicPath).body()).path("data").path("availableRooms").asInt());
+    }
     @Test void customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel() throws Exception {
         var owner=account(UserRole.ROOM_HOST);String host=token(owner),staff=token(account(UserRole.STAFF));
         var fields=registrationDetails();fields.put("propertyType","Ký túc xá tư nhân");
@@ -130,6 +205,15 @@ class HostDashboardTests {
         var first=java.util.concurrent.CompletableFuture.supplyAsync(call);var second=java.util.concurrent.CompletableFuture.supplyAsync(call);
         var statuses=new java.util.ArrayList<>(java.util.List.of(first.get(),second.get()));statuses.sort(Integer::compareTo);
         assertEquals(java.util.List.of(200,409),statuses);assertEquals(1,registrations.findByUser_UserIdOrderByCreatedAtDesc(owner.getUserId()).size());
+    }
+    @Test void roomTypeDescriptionEndpointRequiresValidRoomFacts() throws Exception {
+        String host = token(account(UserRole.ROOM_HOST));
+        var request = HttpRequest.newBuilder(uri("/api/property-writing/room-type-description"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + host)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Studio\",\"areaSqm\":0,\"capacity\":2,\"price\":2000000,\"amenities\":[]}"))
+                .build();
+        assertEquals(400, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
     private HttpResponse<String> onboardingGet(String jwt,String path) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host-onboarding"+path));if(jwt!=null)request.header("Authorization","Bearer "+jwt);
@@ -217,6 +301,7 @@ class HostDashboardTests {
     @Autowired RoomTypeImageRepository typeImages;
     @Autowired WishlistRepository wishlists;
     @Autowired RoomRepository physicalRooms;
+    @Autowired RentalContractRepository rentalContracts;
     @Autowired HostApplicationRepository hostApplications;
     @Autowired org.hlrcs.service.DevelopmentVerificationAssignments fixtureAssignments;
     @Autowired org.hlrcs.security.JwtTokenProvider fixtureTokens;
@@ -799,6 +884,25 @@ class HostDashboardTests {
         return new java.util.HashMap<>(Map.ofEntries(Map.entry("propertyId",propertyId), Map.entry("roomType","Studio with balcony"),
                 Map.entry("price",2200000), Map.entry("areaSqm",25.5), Map.entry("capacity",2), Map.entry("amenities",java.util.List.of("airConditioner","wifi")),
                 Map.entry("description","Actual test description"), Map.entry("electricityPrice",3500), Map.entry("waterPrice",30000), Map.entry("internetPrice",100000), Map.entry("servicePrice",50000)));
+    }
+    @Test void roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection() throws Exception {
+        var owner = account(UserRole.ROOM_HOST);
+        var property = properties.save(Property.builder().owner(owner).name("Water rates").status("ACTIVE").build());
+        String jwt = token(owner);
+        for (String method : java.util.List.of("METER_BASED", "FIXED_PER_ROOM", "PER_PERSON")) {
+            var details = typeDetails(property.getPropertyId());
+            details.put("roomType", "Studio " + method);
+            details.put("waterCalculationMethod", method);
+            details.put("waterPrice", 25000);
+            var created = createType(jwt, details);
+            assertEquals(200, created.statusCode(), created.body());
+            int id = json.readTree(created.body()).path("data").path("roomTypeId").asInt();
+            details.remove("waterCalculationMethod");
+            assertEquals(200, typeMultipart(jwt, id, details, java.util.List.of()).statusCode());
+            var loaded = json.readTree(hostGet(jwt, "/room-types/" + id).body()).path("data");
+            assertEquals(method, loaded.path("waterCalculationMethod").asText());
+            assertEquals(25000, loaded.path("waterPrice").asInt());
+        }
     }
     @Test void ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms() throws Exception {
         var host = account(UserRole.ROOM_HOST);

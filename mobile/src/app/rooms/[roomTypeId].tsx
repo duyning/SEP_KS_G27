@@ -13,6 +13,7 @@ import { useAuth } from '@/context/auth-context';
 import { useListingFavorites } from '@/hooks/use-listing-favorites';
 import { AccommodationDetail, AMENITY_LABELS, fetchAccommodationDetail, formatPriceVND } from '@/services/accommodations';
 import { AMENITIES, formatPublicPropertyRules } from '@/services/property-registration';
+import { waterCalculationUnit } from '@/services/room-utilities';
 
 const publicAmenityLabels = { ...Object.fromEntries(AMENITIES), ...AMENITY_LABELS };
 
@@ -87,7 +88,7 @@ function RoomDetailContent({ propertyId, roomTypeId }: { propertyId: number; roo
   const otherTypes = (detail?.roomTypes || []).filter(item => item.roomTypeId !== roomTypeId);
   const fees: [string, number | undefined, string][] = detail ? [
     ['Đặt cọc', detail.deposit, ''],
-    ['Điện', detail.electricityPrice, ' / kWh'], ['Nước', detail.waterPrice, ' / m³'],
+    ['Điện', detail.electricityPrice, ' / kWh'], ['Nước', detail.waterPrice, ` / ${waterCalculationUnit(detail.summary.waterCalculationMethod)}`],
     ['Internet', detail.internetPrice, ' / phòng / tháng'], ['Dịch vụ', detail.servicePrice, ' / tháng'],
   ] : [];
   const roomAmenities = [...new Set(detail?.amenities || [])];

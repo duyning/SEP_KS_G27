@@ -1,5 +1,16 @@
 export type WaterMode = 'METER' | 'PER_PERSON' | 'FIXED';
 
+const WATER_CALCULATION_UNITS = {
+  METER_BASED: 'm³',
+  PER_PERSON: 'người/tháng',
+  FIXED_PER_ROOM: 'phòng/tháng',
+} as const;
+
+export type WaterCalculationMethod = keyof typeof WATER_CALCULATION_UNITS;
+
+export const waterCalculationUnit = (method?: WaterCalculationMethod | null) =>
+  WATER_CALCULATION_UNITS[method ?? 'METER_BASED'] ?? WATER_CALCULATION_UNITS.METER_BASED;
+
 export interface UtilityStay {
   joinedOn: string;
   leftOn: string | null;

@@ -8,9 +8,14 @@ import org.hlrcs.entity.enums.*;
 import org.hlrcs.repository.*;
 import org.hlrcs.security.JwtTokenProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,19 +34,28 @@ import java.time.ZoneId;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
         "app.maps.vietmap.enabled=false","rental.contract.scan.key=","tenant.identity.vlm.key=","tenant.identity.claude.key=","xai.grok.api-key=",
-        "app.contract-signing.public-url=https://nesthub.example","app.contract-signing.otp-template=OTP {code}"})
+        "app.contract-signing.public-url=https://nesthub.example","app.contract-signing.otp-template=OTP {code}",
+        "app.registration.mail-from=no-reply@nesthub.example","app.billing.email.allowlist="})
 @ActiveProfiles("test") @TestPropertySource("classpath:application-test.properties")
 class RentalContractTests {
     @Autowired UserRepository users;@Autowired PropertyRepository properties;@Autowired RoomTypeRepository types;
     @Autowired RoomRepository rooms;@Autowired RentalContractRepository contracts;@Autowired JwtTokenProvider tokens;
+    @Autowired RoomTenancyRepository billingTenancies;
     @Autowired HostApplicationRepository hostApplications;
     @Autowired HostApplicationIdentityRepository hostIdentities;
+    @Autowired PropertyRegistrationRepository propertyRegistrations;
+    @Autowired PropertyDocumentRepository propertyDocuments;
     @Autowired ObjectMapper json;@Autowired Environment env;
     @MockitoBean PhoneOtpProvider sms;
+    @MockitoBean JavaMailSender mailSender;
     final HttpClient http=HttpClient.newHttpClient();
     User user(UserRole role){return users.save(User.builder().email("contract-"+UUID.randomUUID()+"@test.invalid").fullName("Contract fixture").passwordHash("unused-test-only").role(role).status(UserStatus.ACTIVE).build());}
     record Fixture(User owner,Property property,List<Room> rooms,String token){}
@@ -86,9 +100,32 @@ class RentalContractTests {
         assertEquals("Địa chỉ kiểm thử", data.path("landlordAddress").asText());
         assertEquals("1990-02-01", data.path("landlordBirthDate").asText());
         assertEquals("2023-05-15", data.path("landlordIdentityDate").asText());
-        assertEquals(5, data.size());
+        assertTrue(data.path("landlordIdentityPlace").isNull() || data.path("landlordIdentityPlace").isMissingNode());
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ROOM_HOST)), "GET", path, null).statusCode());
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ADMIN)), "GET", path, null).statusCode());
+    }
+
+    @Test void readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan() throws Exception {
+        var f = fixture();
+        var registration = propertyRegistrations.save(PropertyRegistration.builder().user(f.owner()).name("Hồ sơ kiểm thử")
+                .status(RegistrationStatus.PENDING).hostOnboarding(true).build());
+        propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD_BACK")
+                .verificationStatus("APPROVED").contentType("image/png")
+                .fileContent(qrImage("000000000002||Trần Văn Mẫu|01021990|Nam|Địa chỉ kiểm thử|15052023")).build());
+        propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD_BACK")
+                .verificationStatus("APPROVED").archivedAt(java.time.LocalDateTime.now()).contentType("image/png")
+                .fileContent(qrImage("000000000003||Nguyễn Văn Mẫu|01021990|Nam|Địa chỉ cũ|15052023")).build());
+        var path = "/api/host/rental-contracts/rooms/" + f.rooms().get(0).getRoomId() + "/landlord-identity";
+        assertTrue(json.readTree(call(f.token(), "GET", path, null).body()).path("data").isNull());
+        registration.setStatus(RegistrationStatus.APPROVED);
+        propertyRegistrations.saveAndFlush(registration);
+        var response = call(f.token(), "GET", path, null);
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("000000000002", json.readTree(response.body()).path("data").path("landlordIdentity").asText());
+        assertEquals(400, call(f.token(), "POST", path, null).statusCode());
+        assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ROOM_HOST)),
+                "POST", path + "?consent=true", null).statusCode());
+        assertEquals(503, call(f.token(), "POST", path + "?consent=true", null).statusCode());
     }
 
     private byte[] qrImage(String value) throws Exception {
@@ -104,6 +141,21 @@ class RentalContractTests {
             ImageIO.write(image, "PNG", bytes);
             return bytes.toByteArray();
         }
+    }
+
+    @Test void signingApiAcceptsOnlyTheConfiguredPublicSigningOrigin() throws Exception {
+        var endpoint = URI.create("http://localhost:" + env.getProperty("local.server.port") + "/api/rental-contract-signing/open");
+        var signingOrigin = "https://nesthub.example";
+        var body = json.writeValueAsString(Map.of("token", "A".repeat(43)));
+        var request = HttpRequest.newBuilder(endpoint).header("Content-Type", "application/json")
+                .header("Origin", signingOrigin).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        var accepted = http.send(request, HttpResponse.BodyHandlers.discarding());
+        assertEquals(404, accepted.statusCode());
+        assertEquals(signingOrigin, accepted.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+
+        var unexpected = HttpRequest.newBuilder(endpoint).header("Content-Type", "application/json")
+                .header("Origin", "https://unconfigured.example").POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        assertEquals(403, http.send(unexpected, HttpResponse.BodyHandlers.discarding()).statusCode());
     }
 
     @Test void tenantScanRequiresRoomOwnershipConsentAndVlmConfiguration() throws Exception {
@@ -155,6 +207,64 @@ class RentalContractTests {
         assertEquals(2, occupants.size(), tenancy.body());
         assertEquals("Người ở cùng", occupants.path(1).path("name").asText());
         assertFalse(occupants.path(1).has("identity"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"3", "Mỗi 3 tháng"})
+    void billingReadsTheLinkedContractScheduleAndRetainsAnExplicitOverride(String paymentCycle) throws Exception {
+        var f = fixture();
+        var room = f.rooms().get(0);
+        var month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMonths(1);
+        var start = month.atDay(1);
+        var firstPayment = month.atDay(12);
+        var draft = draft(room, "Người thuê theo hợp đồng");
+        draft.put("paymentCycle", paymentCycle);
+        draft.put("paymentDay", 17);
+        draft.put("firstPaymentDate", firstPayment);
+        var propertyId = f.property().getPropertyId();
+        var created = call(f.token(), "PATCH", "/api/host/rooms/status", Map.of("propertyId", propertyId,
+                "roomIds", List.of(room.getRoomId()), "status", "OCCUPIED", "leaseStartDate", start,
+                "leaseEndDate", month.plusMonths(5).atEndOfMonth(), "contracts", List.of(draft)));
+        assertEquals(200, created.statusCode(), created.body());
+
+        var tenancy = billingTenancies.findByActiveRoomIdAndOwnerId(room.getRoomId(), f.owner().getUserId()).orElseThrow();
+        tenancy.setRentCycleMonths(1);
+        tenancy.setRentDueDay(5);
+        tenancy.setFirstRentDueDate(start);
+        billingTenancies.saveAndFlush(tenancy);
+
+        String api = "/api/host/room-billing";
+        String ledgerPath = api + "?propertyId=" + propertyId + "&month=" + month;
+        var ledger = call(f.token(), "GET", ledgerPath, null);
+        assertEquals(200, ledger.statusCode(), ledger.body());
+        var candidate = json.readTree(ledger.body()).path("data").path("candidates").path(0);
+        var schedule = candidate.path("schedule");
+        assertTrue(schedule.path("fromContract").asBoolean());
+        assertEquals(3, schedule.path("cycleMonths").asInt());
+        assertEquals(17, schedule.path("dueDay").asInt());
+        assertEquals(firstPayment.toString(), schedule.path("firstDueDate").asText());
+        assertEquals(firstPayment.toString(), candidate.path("dueDate").asText());
+        assertEquals("6600000", candidate.path("rent").path("amount").asText());
+
+        var nextMonth = call(f.token(), "GET", api + "?propertyId=" + propertyId + "&month=" + month.plusMonths(1), null);
+        assertEquals(200, nextMonth.statusCode(), nextMonth.body());
+        var betweenPayments = json.readTree(nextMonth.body()).path("data").path("candidates").path(0);
+        assertEquals(3, betweenPayments.path("billingCycleMonths").asInt());
+        assertEquals("NOT_DUE", betweenPayments.path("rentServicePreparationStatus").asText());
+
+        var period = Map.of("propertyId", propertyId, "roomId", room.getRoomId(),
+                "tenancyKey", candidate.path("tenancyKey").asText(), "month", month.toString());
+        var adjusted = call(f.token(), "PUT", api + "/schedule", Map.of("period", period,
+                "cycleMonths", 2, "dueDay", 21, "firstDueDate", month.atDay(9)));
+        assertEquals(200, adjusted.statusCode(), adjusted.body());
+        var refreshed = json.readTree(call(f.token(), "GET", ledgerPath, null).body()).path("data").path("candidates").path(0);
+        assertFalse(refreshed.path("schedule").path("fromContract").asBoolean());
+        assertEquals(2, refreshed.path("schedule").path("cycleMonths").asInt());
+        assertEquals(21, refreshed.path("schedule").path("dueDay").asInt());
+        assertEquals(month.atDay(9).toString(), refreshed.path("dueDate").asText());
+        assertEquals("4400000", refreshed.path("rent").path("amount").asText());
+        assertEquals(paymentCycle, json.readTree(contracts.findById(tenancy.getContractId()).orElseThrow().getDetailsJson())
+                .path("paymentCycle").asText());
     }
 
     @Test void issuesRentOnItsCycleAndRetainsPartialPaymentsAfterReturn() throws Exception {
@@ -515,7 +625,7 @@ class RentalContractTests {
         assertEquals(1, history.size());
         assertEquals(2, history.path(0).path("occupants").size());
     }
-    @Test void signsEachPartyByOtpAndSendsTheTenantAnSmsLinkOnlyAfterTheOwnerSigns() throws Exception {
+    @Test void invitesByEmailAfterOwnerSignsAndVerifiesBothSignaturesBySmsOtp() throws Exception {
         var f = fixture();
         f.owner().setPhoneNumber("0935558001");
         users.saveAndFlush(f.owner());
@@ -524,15 +634,13 @@ class RentalContractTests {
             sent.put(invocation.<String>getArgument(0), invocation.<String>getArgument(1));
             return "mock-sms-reference";
         });
-        when(sms.sendInvitation(anyString(), anyString())).thenAnswer(invocation -> {
-            sent.put(invocation.<String>getArgument(0), invocation.<String>getArgument(1));
-            return "mock-invite-reference";
-        });
+        var email = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
 
         var room = f.rooms().get(0);
         var payload = payload(f);
         payload.put("roomIds", List.of(room.getRoomId()));
         var draft = draft(room, "Người thuê ký");
+        draft.put("tenantEmail", "tenant@nesthub.example");
         draft.put("sourceName", "scan-private.pdf");
         draft.put("fullScannedTranscript", "Original scan only");
         payload.put("contracts", List.of(draft));
@@ -553,6 +661,7 @@ class RentalContractTests {
         assertEquals(400, call(f.token(), "POST", path + "/signature",
                 Map.of("documentHash", hash, "method", "TYPED", "confirmed", true)).statusCode());
         assertTrue(sent.isEmpty());
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
 
         var ownerOtp = call(f.token(), "POST", path + "/signature/otp", document);
         assertEquals(200, ownerOtp.statusCode(), ownerOtp.body());
@@ -573,14 +682,24 @@ class RentalContractTests {
         assertEquals("OTP", json.readTree(signedOwner.body()).path("data").path("ownerSignature").path("method").asText());
         assertNull(contracts.findById(id).orElseThrow().getOwnerSigningOtpJson());
 
+        assertEquals(400, call(f.token(), "POST", path + "/signing-link",
+                Map.of("email", "wrong@nesthub.example")).statusCode());
         var invite = call(f.token(), "POST", path + "/signing-link", null);
         assertEquals(200, invite.statusCode(), invite.body());
-        String smsLink = sent.get("+84912345678");
-        String prefix = "https://nesthub.example/contracts/sign#";
-        assertTrue(smsLink.contains(prefix));
-        String token = smsLink.substring(smsLink.indexOf(prefix) + prefix.length());
+        verify(mailSender).send(email.capture());
+        verify(sms, never()).sendInvitation(anyString(), anyString());
+        assertArrayEquals(new String[]{"tenant@nesthub.example"}, email.getValue().getTo());
+        assertEquals("no-reply@nesthub.example", email.getValue().getFrom());
+        assertTrue(email.getValue().getSubject().contains("Mời ký hợp đồng"));
+        String token = signingTokenFromEmail(email.getValue());
         assertEquals(43, token.length());
         assertFalse(invite.body().contains(token));
+        var receipt = json.readTree(invite.body()).path("data");
+        assertEquals("t•••@nesthub.example", receipt.path("maskedEmail").asText());
+        assertTrue(receipt.path("shareUrl").isNull() || receipt.path("shareUrl").isMissingNode());
+        var refreshed = json.readTree(call(f.token(), "GET", hostPath + "/rooms/" + room.getRoomId(), null).body()).path("data").path(0);
+        assertEquals("EMAIL", refreshed.path("signingLinkMode").asText());
+        assertEquals(receipt.path("maskedEmail"), refreshed.path("signingInvitation").path("maskedEmail"));
         assertEquals(429, call(f.token(), "POST", path + "/signing-link", null).statusCode());
         var link = Map.of("token", token);
         var opened = call(null, "POST", tenantPath + "/open", link);
@@ -628,7 +747,13 @@ class RentalContractTests {
         var history=json.readTree(call(f.token,"GET","/api/host/rental-contracts/rooms/"+id,null).body()).path("data");assertEquals(2,history.size());assertEquals("2028-01-01",history.path(0).path("startDate").asText());assertEquals("CLOSED",history.path(1).path("status").asText());
     }
 
-    @Test void aDeliveredLinkStaysValidEvenWhenSmsAcknowledgementIsLost() throws Exception {
+    private String signingTokenFromEmail(SimpleMailMessage message) {
+        String prefix = "https://nesthub.example/contracts/sign#";
+        return message.getText().lines().filter(line -> line.startsWith(prefix))
+                .map(line -> line.substring(prefix.length())).findFirst().orElseThrow();
+    }
+
+    @Test void olderContractsCanSendToAnEnteredEmailAndKeepLinksAfterSmtpFailure() throws Exception {
         var fixture = fixture();
         var room = fixture.rooms().get(0);
         var form = payload(fixture);
@@ -643,38 +768,34 @@ class RentalContractTests {
 
         var deliveredToken = new java.util.concurrent.atomic.AtomicReference<String>();
         String guestEndpoint = "/api/rental-contract-signing/open";
-        when(sms.sendInvitation(anyString(), anyString())).thenAnswer(request -> {
-            String message = request.getArgument(1);
-            String token = message.substring(message.lastIndexOf('#') + 1);
+        doAnswer(request -> {
+            SimpleMailMessage message = request.getArgument(0);
+            assertArrayEquals(new String[]{"legacy@nesthub.example"}, message.getTo());
+            String token = signingTokenFromEmail(message);
             deliveredToken.set(token);
             assertEquals(200, call(null, "POST", guestEndpoint, Map.of("token", token)).statusCode());
-            throw new org.hlrcs.exception.AppException("SMS acknowledgement was lost",
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
-        });
+            throw new MailSendException("SMTP acknowledgement was lost");
+        }).when(mailSender).send(any(SimpleMailMessage.class));
 
         String hostEndpoint = "/api/host/rental-contracts/" + contract.getId() + "/signing-link";
-        assertEquals(503, call(fixture.token(), "POST", hostEndpoint, null).statusCode());
+        assertEquals(400, call(fixture.token(), "POST", hostEndpoint, null).statusCode());
+        assertEquals(400, call(fixture.token(), "POST", hostEndpoint, Map.of("email", "invalid")).statusCode());
+        var email = Map.of("email", "legacy@nesthub.example");
+        var fallback = call(fixture.token(), "POST", hostEndpoint, email);
+        assertEquals(200, fallback.statusCode(), fallback.body());
+        assertTrue(fallback.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
         assertNotNull(deliveredToken.get());
         assertEquals(200, call(null, "POST", guestEndpoint, Map.of("token", deliveredToken.get())).statusCode());
         var saved = contracts.findById(contract.getId()).orElseThrow();
+        assertEquals(contract.getDetailsJson(), saved.getDetailsJson());
         assertNotNull(saved.getSigningLinkIssuedAt());
         assertNull(saved.getSigningLinkSentAt());
-        assertEquals(429, call(fixture.token(), "POST", hostEndpoint, null).statusCode());
-
-        saved.setSigningLinkIssuedAt(Instant.now().minusSeconds(61));
-        contracts.saveAndFlush(saved);
-        org.mockito.Mockito.reset(sms);
-        when(sms.sendInvitation(anyString(), anyString()))
-                .thenThrow(new PhoneOtpProvider.TemplateRejected("eSMS (146) không chấp nhận mẫu SMS mời ký."));
-        var fallback = call(fixture.token(), "POST", hostEndpoint, null);
-        assertEquals(200, fallback.statusCode(), fallback.body());
-        assertTrue(fallback.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+        assertEquals(429, call(fixture.token(), "POST", hostEndpoint, email).statusCode());
         var result = json.readTree(fallback.body()).path("data");
-        assertTrue(result.path("deliveryError").asText().contains("146"));
+        assertTrue(result.path("deliveryError").asText().contains("Chưa xác nhận"));
         String shareUrl = result.path("shareUrl").asText();
         assertTrue(shareUrl.startsWith("https://nesthub.example/contracts/sign#"));
-        assertEquals(200, call(null, "POST", guestEndpoint, Map.of("token", URI.create(shareUrl).getFragment())).statusCode());
-        assertNull(contracts.findById(contract.getId()).orElseThrow().getSigningLinkSentAt());
+        assertEquals(deliveredToken.get(), URI.create(shareUrl).getFragment());
     }
     @Test void invalidMissingDuplicateOrMismatchedContractRollsBackEveryRoom()throws Exception{
         var f=fixture();var p=payload(f);var a=draft(f.rooms.get(0),"A");var b=draft(f.rooms.get(1),"B");

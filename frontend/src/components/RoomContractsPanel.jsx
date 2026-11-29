@@ -208,12 +208,16 @@ function OwnerSigningControls({ contract, onSigned }) {
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const emailInput = useRef(null);
   const shareInput = useRef(null);
   const linkRequest = useRef(null);
   const resendSeconds = invitation ? Math.max(0, Math.ceil((Date.parse(invitation.resendAt) - now) / 1000)) : 0;
-  const linkMode = contract.signingLinkMode ?? 'SMS';
-  const canCreateLocalLink = linkMode === 'LOCAL' && !invitation
-    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const linkMode = contract.signingLinkMode ?? 'EMAIL';
+  const contractEmail = contract.details?.tenantEmail?.trim();
+  const localBrowser = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const canEmail = linkMode === 'EMAIL' || (linkMode === 'LOCAL' && localBrowser);
+  const canCreateLocalLink = linkMode === 'LOCAL' && localBrowser && !invitation;
 
   useEffect(() => () => linkRequest.current?.abort(), []);
   useEffect(() => {
@@ -224,6 +228,7 @@ function OwnerSigningControls({ contract, onSigned }) {
 
   async function sendLink(local = false) {
     if (linkRequest.current) return;
+    if (!local && !contractEmail && !emailInput.current?.reportValidity()) return;
     const controller = new AbortController();
     linkRequest.current = controller;
     setError('');
@@ -232,7 +237,7 @@ function OwnerSigningControls({ contract, onSigned }) {
     try {
       const receipt = local
         ? await rentalContractsApi.createLocalSigningLink(contract.id, controller.signal)
-        : await rentalContractsApi.sendSigningLink(contract.id, controller.signal);
+        : await rentalContractsApi.sendSigningLink(contract.id, controller.signal, contractEmail ? undefined : recipientEmail.trim());
       if (!controller.signal.aborted) {
         if (local) setLocalLink(receipt);
         else {
@@ -270,15 +275,15 @@ function OwnerSigningControls({ contract, onSigned }) {
         <ContractSigningStatus record={contract} />
         {isOpen && (
           <div className="rc-sign-buttons">
-            {canInvite && linkMode === 'SMS' && (
+            {canInvite && canEmail && contractEmail && (
               <button type="button" className="p-button primary" disabled={sendingLink || resendSeconds > 0} onClick={() => sendLink()}>
                 {sendingLink ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
-                {sendingLink ? 'Đang gửi SMS…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s`
-                  : invitation ? 'Gửi lại cho người thuê' : 'Gửi cho người thuê'}
+                {sendingLink ? 'Đang gửi email…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s`
+                  : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
               </button>
             )}
             {canInvite && canCreateLocalLink && (
-              <button type="button" className="p-button primary" disabled={sendingLink} onClick={() => sendLink(true)}>
+              <button type="button" className="p-button" disabled={sendingLink} onClick={() => sendLink(true)}>
                 {sendingLink ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
                 {sendingLink ? 'Đang tạo link…' : localLink ? 'Tạo link mới' : 'Tạo link ký trên máy này'}
               </button>
@@ -291,10 +296,30 @@ function OwnerSigningControls({ contract, onSigned }) {
           </div>
         )}
       </div>
-      {canInvite && linkMode !== 'SMS' && (
+      {canInvite && canEmail && !contractEmail && (
+        <div className="rc-sign-invite">
+          <p className="rc-hint">Hợp đồng chưa có email người thuê. Địa chỉ bạn nhập chỉ dùng để gửi lời mời ký.</p>
+          <label>
+            <strong>Email người thuê</strong>
+            <input ref={emailInput} type="email" autoComplete="email" maxLength={255} required disabled={sendingLink}
+              value={recipientEmail} onChange={event => setRecipientEmail(event.target.value)} />
+          </label>
+          <button type="button" className="p-button primary" disabled={sendingLink || resendSeconds > 0 || !recipientEmail.trim()}
+            onClick={() => sendLink()}>
+            {sendingLink ? 'Đang gửi email…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s`
+              : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
+          </button>
+        </div>
+      )}
+      {canInvite && canEmail && contractEmail && !invitation && (
+        <p className="rc-hint">Lời mời sẽ được gửi đến {contractEmail}.</p>
+      )}
+      {canInvite && canEmail && linkMode === 'LOCAL' && (
+        <p className="rc-hint">Link ký trong email chỉ mở được trên máy đang chạy NestHub.</p>
+      )}
+      {canInvite && !canEmail && (
         <p className="rc-hint">
-          {canCreateLocalLink && 'Link ký cục bộ dùng để mở trên máy này. '}
-          Để gửi SMS cho người thuê, máy chủ cần địa chỉ HTTPS của NestHub.
+          Để gửi email mời ký, máy chủ cần địa chỉ HTTPS của NestHub.
         </p>
       )}
       {localLink && canInvite && (
@@ -321,7 +346,7 @@ function OwnerSigningControls({ contract, onSigned }) {
       )}
       {invitation && !invitation.shareUrl && !contract.tenantSignature && (
         <p className="rc-hint" role="status">
-          Đã gửi link hợp đồng qua SMS đến số {invitation.maskedPhone}. Link có hiệu lực đến {formatSigningDate(invitation.expiresAt)}.
+          Đã gửi email mời ký đến {invitation.maskedEmail}. Link có hiệu lực đến {formatSigningDate(invitation.expiresAt)}.
         </p>
       )}
       {error && <p className="rc-error" role="alert">{error}</p>}

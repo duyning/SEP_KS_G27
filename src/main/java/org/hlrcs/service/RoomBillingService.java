@@ -39,7 +39,8 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class RoomBillingService {
-    private static final Pattern CYCLE = Pattern.compile("(?:mỗi\\s+)?([1-9]|1[0-9]|2[0-4])\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?");
+    private static final Pattern CYCLE = Pattern.compile(
+            "(?:mỗi\\s+)?([1-9]|1[0-9]|2[0-4])(?:\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?)?");
     private final AuthService auth;
     private final UserRepository users;
     private final PropertyRepository properties;
@@ -62,7 +63,7 @@ public class RoomBillingService {
     private final PaymentAuditService paymentAudit;
     private final ObjectMapper json;
 
-    public record Schedule(int cycleMonths, int dueDay, LocalDate firstDueDate) {}
+    public record Schedule(int cycleMonths, int dueDay, LocalDate firstDueDate, boolean fromContract) {}
     public record ProposedRent(LocalDate from, LocalDate through, String amount) {}
     public record UtilitySnapshot(boolean includesElectricity, BigDecimal electricityStart, BigDecimal electricityEnd,
                                   BigDecimal electricityConsumption, BigDecimal electricityRate, String electricityAmount,
@@ -211,7 +212,7 @@ public class RoomBillingService {
         var tenancy = materialize(source);
         validDate(request.firstDueDate());
         LocalDate latestIssuedThrough = bills.findLatestIssuedRentThrough(tenancy.getId());
-        setSchedule(tenancy, new Schedule(request.cycleMonths(), request.dueDay(), request.firstDueDate()));
+        setSchedule(tenancy, new Schedule(request.cycleMonths(), request.dueDay(), request.firstDueDate(), false));
         if (latestIssuedThrough != null) {
             // Apply new billing cycle strictly from the day after the latest already-issued rent period
             // so historical invoices and prepaid periods are NEVER mutated or invalidated.
@@ -1081,6 +1082,7 @@ public class RoomBillingService {
         var periods = utilities.billingPeriods(propertyId, month, owner);
         var byTenancy = tenancies.findAllById(periods.stream().map(RoomUtilityService.BillingPeriod::tenancyId)
                 .filter(Objects::nonNull).distinct().toList()).stream().collect(Collectors.toMap(RoomTenancy::getId, Function.identity()));
+        var manualSchedules = paymentAudit.rentScheduleOverrides(owner, byTenancy.keySet());
         var stored = bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(owner, propertyId, month.atDay(1));
         var activeByPeriod = stored.stream()
                 .filter(b -> !b.isCancelled())
@@ -1127,7 +1129,7 @@ public class RoomBillingService {
             var tenancy = byTenancy.get(period.tenancyId());
             var terms = terms(period);
             var lease = period.lease();
-            var plan = schedule(tenancy, terms, lease.startDate());
+            var plan = schedule(tenancy, terms, lease.startDate(), manualSchedules.contains(String.valueOf(period.tenancyId())));
             var tenancyRentBills = period.tenancyId() == null ? List.<RoomBill>of()
                     : issuedRentByTenancy.getOrDefault(period.tenancyId(), List.of());
 
@@ -1696,6 +1698,18 @@ public class RoomBillingService {
     }
 
     private Schedule schedule(RoomTenancy tenancy, RentalContractRequest details, LocalDate start) {
+        boolean manuallySet = tenancy != null && tenancy.getRentCycleMonths() != null && (
+                tenancy.getRentCycleEffectiveFrom() != null ||
+                paymentAudit.rentScheduleOverrides(tenancy.getOwnerId(), List.of(tenancy.getId())).contains(String.valueOf(tenancy.getId())));
+        return schedule(tenancy, details, start, manuallySet);
+    }
+
+    private Schedule schedule(RoomTenancy tenancy, RentalContractRequest details, LocalDate start, boolean manuallySet) {
+        var contractSchedule = contractSchedule(details, start);
+        if (contractSchedule != null && (tenancy == null || tenancy.getRentCycleMonths() == null ||
+                (!manuallySet && tenancy.getRentCycleEffectiveFrom() == null))) {
+            return contractSchedule;
+        }
         if (tenancy != null && tenancy.getRentCycleMonths() != null) {
             int day = tenancy.getRentDueDay() != null ? Math.max(1, Math.min(31, tenancy.getRentDueDay())) : 5;
             LocalDate first = tenancy.getFirstRentDueDate();
@@ -1703,9 +1717,13 @@ public class RoomBillingService {
                 first = due(YearMonth.from(start), day);
                 if (first.isBefore(start)) first = start;
             }
-            return new Schedule(tenancy.getRentCycleMonths(), day, first);
+            return new Schedule(tenancy.getRentCycleMonths(), day, first, false);
         }
-        if (details == null) return null;
+        return null;
+    }
+
+    private Schedule contractSchedule(RentalContractRequest details, LocalDate start) {
+        if (details == null || start == null) return null;
         var cycle = cycle(details.paymentCycle());
         var day = details.paymentDay();
         if (cycle == null || day == null || day < 1 || day > 31) return null;
@@ -1719,7 +1737,7 @@ public class RoomBillingService {
             }
             if (first.getYear() < 1900 || first.getYear() > 9998) return null;
         }
-        return new Schedule(cycle, day, first);
+        return new Schedule(cycle, day, first, true);
     }
 
     static Integer cycle(String value) {

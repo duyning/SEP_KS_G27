@@ -685,7 +685,7 @@ export function ContractStepLease({
           />
           <View style={s.unitSwitchRow}>
             <Text style={s.unitSwitchLabel}>Đơn vị tiền nước:</Text>
-            {(['người', 'm³'] as const).map(unit => {
+            {(['m³', 'phòng', 'người'] as const).map(unit => {
               const active = draft.waterUnit === unit;
               return (
                 <AnimatedPressable

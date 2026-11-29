@@ -6,7 +6,7 @@ import { Modal, useToast } from './PortalUI.jsx';
 import { MotionButton } from './motion/MotionUI.jsx';
 import RoomTypeCreateModal from './RoomTypeCreateModal.jsx';
 import { hostApi } from '../services/host.js';
-import { emptyRoomType, money, roomTypePayload } from '../services/room-types.js';
+import { emptyRoomType, money, roomTypePayload, validateRoomType } from '../services/room-types.js';
 import {
   ROOM_LAYOUT_LIMIT, applyLayoutPattern, copyFloorLayout, generateRoomLayout,
   layoutFloorNumber, layoutIssues, nextRoomSequence, roomKey, selectLayoutNumbers,
@@ -281,9 +281,11 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
   const issueCount = rows.filter(row => issues.get(row.id).messages.length).length;
   const canEdit = property.status === 'ACTIVE';
   const missingPhotos = newTypes.some(type => type.missingPhotos);
+  const incompleteTypes = new Set(newTypes.filter(type => !type.missingPhotos &&
+    Object.keys(validateRoomType(type.data, { requireDetails: true })).length > 0).map(type => type.id));
   const photos = newTypes.flatMap(type => type.data.photos);
   const tooManyPhotos = photos.length > 40 || photos.reduce((bytes, file) => bytes + file.size, 0) > 80 * 1024 * 1024;
-  const canSave = canEdit && (rows.length > 0 || newTypes.length > 0) && issueCount === 0 && !missingPhotos && !tooManyPhotos;
+  const canSave = canEdit && (rows.length > 0 || newTypes.length > 0) && issueCount === 0 && !missingPhotos && !tooManyPhotos && incompleteTypes.size === 0;
   const roomTypesUrl = '/host/room-types?propertyId=' + property.propertyId;
   const confirmationLabel = newTypes.length
     ? 'Tạo ' + countLabel(newTypes.length) + ' loại phòng' + (rows.length ? ' và ' + countLabel(rows.length) + ' phòng' : '')
@@ -499,6 +501,7 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
               <div><strong>{type.data.roomType}</strong>
                 <p>{money(type.data.price)} / tháng · {type.data.areaSqm} m² · {type.data.capacity} người</p>
                 {type.missingPhotos > 0 && <span className="ml-issue">Cần chọn lại {type.missingPhotos} ảnh</span>}
+                {incompleteTypes.has(type.id) && <span className="ml-issue">Cần bổ sung thông tin loại phòng</span>}
               </div>
               <div className="ml-type-actions">
                 <MotionButton type="button" className="hm-btn hm-btn-subtle" aria-label={'Sửa ' + type.data.roomType}
@@ -676,6 +679,7 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
           </li>)}
         </ul>}
         {missingPhotos && <p className="ml-error" role="status">Mở loại phòng để chọn lại ảnh sau khi tải lại trang.</p>}
+        {incompleteTypes.size > 0 && <p className="ml-error" role="status">Sửa loại phòng còn thiếu hình ảnh, tiện nghi hoặc chi phí dịch vụ trước khi lưu.</p>}
         {tooManyPhotos && <p className="ml-error" role="status">Mỗi đợt tối đa 40 ảnh và tổng 80 MB. Bớt ảnh trước khi lưu.</p>}
         <p>{countLabel(rows.length)} phòng · {draftFloors.length} tầng · {countLabel(assigned)} phòng đã gán loại</p>
         {issueCount > 0 && <p className="ml-error" role="status">Cần kiểm tra {countLabel(issueCount)} phòng. Chọn tầng để sửa.</p>}

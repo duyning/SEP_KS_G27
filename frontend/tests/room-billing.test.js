@@ -111,7 +111,7 @@ test('unified room rows merge candidates and bills accurately and filter by stat
   assert.equal(filterUnifiedRoomRows(rows, { status: 'MISSING_DATA' }).length, 1);
   assert.equal(filterUnifiedRoomRows(rows, { status: 'OVERDUE' }).length, 1);
   assert.equal(filterUnifiedRoomRows(rows, { query: 'Duy Ninh' }).length, 1);
-  assert.equal(emailStatuses.SENT, 'Đã gửi email');
+  assert.equal(emailStatuses.SENT, 'SMTP đã tiếp nhận');
   assert.equal(emailStatuses.FAILED, 'Gửi email lỗi');
   assert.equal(preparationStatuses.READY, 'Đến kỳ lập hóa đơn');
   assert.equal(preparationStatuses.PREPAID, 'Đã đóng trước');

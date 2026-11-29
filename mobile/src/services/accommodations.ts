@@ -1,4 +1,5 @@
 import { tokenStore } from './auth';
+import type { WaterCalculationMethod } from './room-utilities';
 
 export interface AccommodationSummary {
   propertyId: number;
@@ -15,6 +16,7 @@ export interface AccommodationSummary {
   amenities?: string[];
   electricityPrice?: number;
   waterPrice?: number;
+  waterCalculationMethod?: WaterCalculationMethod | null;
   latitude?: number;
   longitude?: number;
   availabilityConfirmedAt?: string | null;

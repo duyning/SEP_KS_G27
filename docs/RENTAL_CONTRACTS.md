@@ -43,8 +43,9 @@ Không tự đổi trạng thái khi đến ngày kết thúc.
 
 1. Chủ trọ mở hợp đồng rồi bấm **Ký hợp đồng → Gửi mã OTP**. Mã đến số điện thoại
    tài khoản chủ trọ. Nhập mã, tích ô đồng ý và bấm **Xác nhận ký**.
-2. Bấm **Gửi cho người thuê** để gửi link qua SMS đến số ghi trên hợp đồng.
-   Link có hiệu lực 7 ngày. Gửi lại sẽ thay thế link trước.
+2. Bấm **Gửi email mời ký** để gửi liên kết đến email người thuê ghi trên hợp đồng.
+   Với hợp đồng cũ thiếu email, chủ trọ có thể nhập địa chỉ nhận lời mời ngay tại đây.
+   Liên kết có hiệu lực 7 ngày. Gửi lại sẽ thay thế liên kết trước.
 3. Người thuê mở link để đọc hợp đồng trực tiếp. Ở cuối trang, bấm **Gửi mã OTP**,
    nhập mã đến số ghi trên hợp đồng và xác nhận ký.
 4. Bản hợp đồng và PDF hiển thị chữ ký cùng thời điểm ký của từng bên.
@@ -54,18 +55,16 @@ Backend kiểm tra mã OTP riêng cho từng bên và phiên bản hợp đồng
 và mã tham chiếu gửi tin được ghi nhận cùng chữ ký.
 
 Đặt `CONTRACT_SIGNING_PUBLIC_URL` thành địa chỉ HTTPS mà người thuê có thể truy
-cập. Khi chạy NestHub từ `http://localhost:5173` hoặc `http://127.0.0.1:5173`,
-chủ trọ có thể tạo link ký để mở trên máy đó và thử luồng người thuê. Link này
-có hiệu lực 1 giờ. Thao tác tạo link cục bộ không gửi SMS mời ký. Bước gửi mã OTP
-vẫn dùng dịch vụ SMS và lưu chữ ký khi xác nhận thành công.
+cập khi triển khai. Với cấu hình `http://localhost:5173` hoặc
+`http://127.0.0.1:5173`, chủ trọ có thể gửi email mời ký thử từ chính máy chạy
+NestHub. Liên kết trong email chỉ mở được trên máy đó. Nút **Tạo link ký trên
+máy này** vẫn tạo một liên kết riêng có hiệu lực 1 giờ. Mã OTP xác nhận chữ ký
+vẫn được gửi qua SMS.
 
-Backend dùng cấu hình SMS hiện có. Với eSMS, mẫu nhận mã mặc định dùng cấu
-hình OTP hiện có. Để gửi SMS mời ký, dùng Brandname và mẫu chứa link đã được
-duyệt. Có thể đặt Brandname riêng bằng `CONTRACT_SIGNING_ESMS_BRANDNAME` và
-nội dung đã duyệt bằng `CONTRACT_SIGNING_INVITE_SMS_TEMPLATE` với một vị trí
-`{link}`. Nếu eSMS từ chối Brandname hoặc mẫu, dùng **Sao chép link ký** để
-chia sẻ riêng với người thuê. Nếu dùng Twilio, cấu hình thêm
-`TWILIO_MESSAGING_SERVICE_SID` cho tin nhắn hợp đồng.
+Email mời ký dùng cấu hình SMTP chung `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
+`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` và `REGISTRATION_MAIL_FROM`.
+Khi SMTP chưa xác nhận gửi thành công, **Sao chép link ký** cho phép chia sẻ
+riêng với người thuê. SMS OTP tiếp tục dùng cấu hình eSMS hoặc Twilio hiện có.
 
 ## Quét CCCD và hợp đồng qua HH Tech
 

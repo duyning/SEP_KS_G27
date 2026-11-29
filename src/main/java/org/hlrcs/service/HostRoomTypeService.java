@@ -51,7 +51,7 @@ public class HostRoomTypeService {
         catch (tools.jackson.core.JacksonException ignored) { /* Older rows may not have structured amenities. */ }
         var physical=rooms.findByRoomType_RoomTypeIdOrderByRoomNumberAsc(type.getRoomTypeId());
         var freshness = AvailabilityFreshness.status(type.getAvailabilityConfirmedAt());
-        return new RoomTypeSummary(type.getRoomTypeId(), type.getProperty().getPropertyId(), type.getRoomType(), type.getPrice(), type.getAreaSqm(), type.getServicePrice(), type.getDescription(), type.getCapacity(), type.getDeposit(), type.getImageUrl(), amenities, type.getElectricityPrice(), type.getWaterPrice(), type.getInternetPrice(), physical.size(), (int)physical.stream().filter(room->"VACANT".equals(room.getStatus())).count(), type.getCreatedAt(), images.findByRoomType_RoomTypeIdOrderByImageIdAsc(type.getRoomTypeId()).stream().map(row -> new HostRoomTypesResponse.Image(row.getImageId(), row.getFileName())).toList(),physical.stream().map(roomMapper::summary).toList(),type.getAvailabilityConfirmedAt(),freshness,"STALE".equals(freshness));
+        return new RoomTypeSummary(type.getRoomTypeId(), type.getProperty().getPropertyId(), type.getRoomType(), type.getPrice(), type.getAreaSqm(), type.getServicePrice(), type.getDescription(), type.getCapacity(), type.getDeposit(), type.getImageUrl(), amenities, type.getElectricityPrice(), type.getWaterPrice(), type.getInternetPrice(), physical.size(), (int)physical.stream().filter(room->"VACANT".equals(room.getStatus())).count(), type.getCreatedAt(), images.findByRoomType_RoomTypeIdOrderByImageIdAsc(type.getRoomTypeId()).stream().map(row -> new HostRoomTypesResponse.Image(row.getImageId(), row.getFileName())).toList(),physical.stream().map(roomMapper::summary).toList(),type.getAvailabilityConfirmedAt(),freshness,"STALE".equals(freshness), type.getWaterCalculationMethod());
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -108,6 +108,7 @@ public class HostRoomTypeService {
         type.setDeposit(value.deposit() == null ? value.price() : value.deposit());type.setImageUrl(image.isEmpty() ? null : image);
         type.setDescription(value.description() == null ? null : value.description().trim());type.setAmenitiesJson(json.writeValueAsString(value.amenities()));
         type.setElectricityPrice(value.electricityPrice());type.setWaterPrice(value.waterPrice());type.setInternetPrice(value.internetPrice());type.setServicePrice(value.servicePrice());
+        if (value.waterCalculationMethod() != null) type.setWaterCalculationMethod(value.waterCalculationMethod());
         roomTypes.saveAndFlush(type);
         for (var row : existing) if (!keep.contains(row.getImageId())) images.deleteById(row.getImageId());
         for (var upload : uploads) saveImage(type, upload);

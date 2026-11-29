@@ -1,3 +1,5 @@
+import { WATER_METHOD_META, waterMethodMeta } from './utilities-v2.js';
+
 export const ROOM_AMENITIES = [
   ['airConditioner','Điều hòa'], ['waterHeater','Bình nóng lạnh'], ['balcony','Ban công riêng'],
   ['kitchen','Kệ bếp nấu ăn'], ['loft','Gác lửng ngủ'], ['refrigerator','Tủ lạnh riêng'],
@@ -12,11 +14,13 @@ export const ROOM_AMENITY_GROUPS = [
   ['Nội thất & Sinh hoạt', ['bed','wardrobe','desk','loft','television','sofa','diningTable']],
   ['Bếp & Vệ sinh', ['kitchen','refrigerator','inductionCooker','microwave','kitchenHood','washingMachine','privateBathroom','privateDrying']],
 ];
+const SERVICE_COSTS = ['electricityPrice', 'waterPrice', 'internetPrice', 'servicePrice'];
 export const money = value => value == null ? 'Chưa có dữ liệu' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
-export const emptyRoomType = () => ({ roomType:'', areaSqm:'', capacity:'2', price:'', deposit:'', imageUrl:'', description:'', amenities:[], electricityPrice:'', waterPrice:'', internetPrice:'', servicePrice:'', photos:[], retainedImages:[] });
+export const emptyRoomType = () => ({ roomType:'', areaSqm:'', capacity:'2', price:'', deposit:'', imageUrl:'', description:'', amenities:[], electricityPrice:'', waterPrice:'', waterCalculationMethod:'METER_BASED', internetPrice:'', servicePrice:'', photos:[], retainedImages:[] });
 export function editRoomType(type) {
   const data=emptyRoomType();
   for(const key of ['roomType','areaSqm','capacity','price','deposit','imageUrl','description','electricityPrice','waterPrice','internetPrice','servicePrice']) data[key]=type[key]==null?'':String(type[key]);
+  data.waterCalculationMethod = waterMethodMeta(type.waterCalculationMethod).id;
   data.amenities=[...(type.amenities||[])];data.retainedImages=[...(type.images||[])];return data;
 }
 export function validateRoomPhotos(photos, retained=[]) {
@@ -24,14 +28,19 @@ export function validateRoomPhotos(photos, retained=[]) {
   if(photos.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024))return 'Chọn ảnh JPG, PNG hoặc WEBP, mỗi ảnh không rỗng và tối đa 5 MB.';
   return '';
 }
-export function validateRoomType(data) {
+export function validateRoomType(data, { requireDetails = false } = {}) {
   const errors = {};
   const photoError=validateRoomPhotos(data.photos||[],data.retainedImages||[]);if(photoError)errors.photos=photoError;
+  if (requireDetails && !photoError && !data.photos?.length && !data.retainedImages?.length) errors.photos = 'Chọn ít nhất 1 ảnh thực tế của loại phòng.';
   if (data.roomType.trim().length < 3 || data.roomType.trim().length > 100) errors.roomType = 'Tên loại phòng cần từ 3 đến 100 ký tự.';
   if (!/^\d+(?:\.\d{1,2})?$/.test(data.areaSqm) || +data.areaSqm < 1 || +data.areaSqm > 10000) errors.areaSqm = 'Diện tích từ 1 đến 10.000 m², tối đa 2 chữ số thập phân.';
   if (!/^\d+$/.test(data.capacity) || +data.capacity < 1 || +data.capacity > 20) errors.capacity = 'Sức chứa từ 1 đến 20 người.';
-  for (const key of ['price','deposit','electricityPrice','waterPrice','internetPrice','servicePrice']) {
-    if (data[key] === '' && key !== 'price') continue;
+  if (data.waterCalculationMethod != null && !Object.hasOwn(WATER_METHOD_META, data.waterCalculationMethod)) errors.waterCalculationMethod = 'Chọn cách tính tiền nước hợp lệ.';
+  for (const key of ['price', 'deposit', ...SERVICE_COSTS]) {
+    if (data[key] === '' && key !== 'price') {
+      if (requireDetails && SERVICE_COSTS.includes(key)) errors[key] = 'Nhập mức phí hoặc 0 nếu không thu phí.';
+      continue;
+    }
     if (!/^\d+$/.test(data[key]) || +data[key] < (key === 'price' ? 1 : 0) || +data[key] > 999999999) errors[key] = 'Nhập số tiền nguyên hợp lệ, tối đa 999.999.999 đ.';
   }
   if (data.description.length > 2000) errors.description = 'Mô tả tối đa 2000 ký tự.';
@@ -40,11 +49,12 @@ export function validateRoomType(data) {
     if (url.protocol !== 'https:' || url.username || url.password || data.imageUrl.trim().length > 1000) throw new Error();
   } catch { errors.imageUrl = 'Nhập đường dẫn ảnh HTTPS hợp lệ, tối đa 1000 ký tự.'; }
   if (data.amenities.length > ROOM_AMENITIES.length || data.amenities.some(key => !ROOM_AMENITIES.some(([value]) => key === value)) || new Set(data.amenities).size !== data.amenities.length) errors.amenities = 'Tiện nghi không hợp lệ.';
+  else if (requireDetails && !data.amenities.length) errors.amenities = 'Chọn ít nhất 1 tiện nghi có sẵn.';
   return errors;
 }
 export function roomTypePayload(data, propertyId) {
   const {photos,retainedImages,...fields}=data;
-  const value = { ...fields, retainedImageIds:(retainedImages||[]).map(image=>image.imageId), propertyId, roomType:data.roomType.trim(), imageUrl:data.imageUrl.trim(), description:data.description.trim(), areaSqm:Number(data.areaSqm), capacity:Number(data.capacity) };
+  const value = { ...fields, waterCalculationMethod: waterMethodMeta(data.waterCalculationMethod).id, retainedImageIds:(retainedImages||[]).map(image=>image.imageId), propertyId, roomType:data.roomType.trim(), imageUrl:data.imageUrl.trim(), description:data.description.trim(), areaSqm:Number(data.areaSqm), capacity:Number(data.capacity) };
   for (const key of ['price','deposit','electricityPrice','waterPrice','internetPrice','servicePrice']) value[key] = data[key] === '' ? null : Number(data[key]);
   return value;
 }

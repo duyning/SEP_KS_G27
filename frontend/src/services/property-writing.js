@@ -17,8 +17,12 @@ export function descriptionFacts(form) {
 }
 
 export async function generatePropertyDescription(form, signal) {
-  const data = await request('/description', {
-    basePath: '/api/property-writing', method: 'POST', body: descriptionFacts(form), signal,
+  return generateDescription('/description', descriptionFacts(form), signal);
+}
+
+export async function generateDescription(path, facts, signal) {
+  const data = await request(path, {
+    basePath: '/api/property-writing', method: 'POST', body: facts, signal,
   });
   const description = typeof data?.description === 'string' ? data.description : '';
   const trimmed = description.trim();
@@ -53,6 +57,14 @@ export function buildPropertyDescriptionDraft(form) {
 }
 
 export async function getPropertyDescriptionSuggestion(form, signal) {
+  return getDescriptionSuggestion(
+    requestSignal => generatePropertyDescription(form, requestSignal),
+    () => buildPropertyDescriptionDraft(form),
+    signal
+  );
+}
+
+export async function getDescriptionSuggestion(generate, buildDraft, signal) {
   signal.throwIfAborted();
   const requestController = new AbortController();
   const cancelRequest = () => requestController.abort();
@@ -64,14 +76,14 @@ export async function getPropertyDescriptionSuggestion(form, signal) {
   });
 
   try {
-    const description = await Promise.race([generatePropertyDescription(form, requestController.signal), deadline]);
+    const description = await Promise.race([generate(requestController.signal), deadline]);
     signal.throwIfAborted();
     if (description !== null) return {description, source: 'ai'};
-    return {description: buildPropertyDescriptionDraft(form), source: 'form', notice: 'Gemini phản hồi chậm. Bạn có thể dùng bản nháp này ngay.'};
+    return {description: buildDraft(), source: 'form', notice: 'Gemini phản hồi chậm. Bạn có thể dùng bản nháp này ngay.'};
   } catch (error) {
     signal.throwIfAborted();
     if (!(error instanceof ApiError) || [400, 401, 403, 422].includes(error.status)) throw error;
-    return {description: buildPropertyDescriptionDraft(form), source: 'form', notice: 'Gemini chưa tạo được mô tả. Bạn có thể dùng bản nháp này ngay.'};
+    return {description: buildDraft(), source: 'form', notice: 'Gemini chưa tạo được mô tả. Bạn có thể dùng bản nháp này ngay.'};
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', cancelRequest);

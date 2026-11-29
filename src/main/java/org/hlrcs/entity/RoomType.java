@@ -65,6 +65,11 @@ public class RoomType {
     @Column(precision = 12, scale = 2)
     private BigDecimal waterPrice;
 
+    @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    @Column(name = "water_calculation_method", length = 20)
+    private PropertyUtilityConfig.WaterCalculationMethod waterCalculationMethod;
+
     @Column(precision = 12, scale = 2)
     private BigDecimal internetPrice;
 

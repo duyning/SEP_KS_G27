@@ -1,4 +1,4 @@
-import { Compass, MapPin, Navigation } from 'lucide-react';
+import { MapPin, Navigation } from 'lucide-react';
 import FieldWrapper from './FieldWrapper.jsx';
 import PropertyAddressLookup from '../PropertyAddressLookup.jsx';
 import PropertyLocationMap from '../PropertyLocationMap.jsx';
@@ -9,12 +9,12 @@ export default function PropertyLocationStep({
   errors,
   submitting,
   lookup,
-  manualCoordinatesOpen,
-  onToggleManualCoordinates,
   inputProps,
   onApplyLookup,
   onSelectLocation
 }) {
+  const coordinateError = errors.latitude || errors.longitude;
+
   return (
     <div className="prw-step-body">
       {/* Part A: Structured Address */}
@@ -33,6 +33,7 @@ export default function PropertyLocationStep({
           <PropertyAddressLookup
             lookup={lookup}
             resolveDetails
+            showPinLookup={false}
             coordinates={data}
             disabled={submitting}
             locationKey={[data.latitude, data.longitude, data.addressDetail, data.commune, data.nearby].join('|')}
@@ -111,45 +112,27 @@ export default function PropertyLocationStep({
         </div>
       </section>
 
-      {/* Part B: Interactive Leaflet + OpenStreetMap */}
+      {/* Part B: Interactive location map */}
       <section className="prw-group-card" aria-labelledby="prw-group-map">
         <div className="prw-group-head">
           <span className="prw-group-icon" aria-hidden="true">
             <MapPin size={17} />
           </span>
           <div>
-            <h4 id="prw-group-map">Vị trí trên bản đồ (Leaflet &amp; OpenStreetMap)</h4>
+            <h4 id="prw-group-map">Vị trí trên bản đồ</h4>
             <p>Nhấn vào bản đồ, kéo ghim hoặc dùng nút “Vị trí hiện tại” để đánh dấu đúng cổng nhà trọ.</p>
           </div>
         </div>
 
         <PropertyLocationMap
+          showHint={false}
           commune={data.commune}
           latitude={data.latitude}
           longitude={data.longitude}
           address={[data.addressDetail.trim(), data.commune].filter(Boolean).join(', ')}
-          error={errors.location}
+          error={errors.location || (coordinateError && 'Vị trí đã lưu không hợp lệ. Hãy chọn lại vị trí trên bản đồ.')}
           onSelect={onSelectLocation}
         />
-
-        <details
-          className="prw-collapsible"
-          open={manualCoordinatesOpen}
-          onToggle={(event) => onToggleManualCoordinates(event.currentTarget.open)}
-        >
-          <summary>
-            <Compass size={15} aria-hidden="true" />
-            <span>Nhập tọa độ vĩ độ / kinh độ thủ công (tùy chọn)</span>
-          </summary>
-          <div className="prw-two-col prw-collapsible-body">
-            <FieldWrapper name="latitude" label="Vĩ độ (Latitude)" error={errors.latitude}>
-              <input {...inputProps('latitude')} inputMode="decimal" placeholder="Ví dụ: 21.018800" />
-            </FieldWrapper>
-            <FieldWrapper name="longitude" label="Kinh độ (Longitude)" error={errors.longitude}>
-              <input {...inputProps('longitude')} inputMode="decimal" placeholder="Ví dụ: 105.521500" />
-            </FieldWrapper>
-          </div>
-        </details>
       </section>
     </div>
   );

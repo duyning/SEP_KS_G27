@@ -11,6 +11,7 @@ export const WATER_METHOD_META = {
     label: 'Theo khối (m³)',
     shortLabel: 'Theo khối',
     unit: 'đ/m³',
+    contractUnit: 'm³',
     description: 'Tính tiền nước theo lượng nước thực tế tiêu thụ trên đồng hồ.',
     priceLabel: 'Đơn giá nước (đ/m³)',
     placeholder: 'Ví dụ: 30.000',
@@ -20,6 +21,7 @@ export const WATER_METHOD_META = {
     label: 'Theo số người',
     shortLabel: 'Theo số người',
     unit: 'đ/người/tháng',
+    contractUnit: 'người',
     description: 'Tính tiền nước dựa trên số người đang thuê và ở cùng trong phòng theo kỳ tính tiền.',
     priceLabel: 'Đơn giá nước (đ/người/tháng)',
     placeholder: 'Ví dụ: 80.000',
@@ -29,11 +31,16 @@ export const WATER_METHOD_META = {
     label: 'Cố định theo phòng',
     shortLabel: 'Cố định theo phòng',
     unit: 'đ/phòng/tháng',
+    contractUnit: 'phòng',
     description: 'Thu một khoản tiền nước cố định cho mỗi phòng trong một kỳ.',
     priceLabel: 'Tiền nước cố định (đ/phòng/tháng)',
     placeholder: 'Ví dụ: 100.000',
   },
 };
+
+export function waterMethodMeta(method) {
+  return Object.hasOwn(WATER_METHOD_META, method) ? WATER_METHOD_META[method] : WATER_METHOD_META.METER_BASED;
+}
 
 export const UTILITY_STATUS_META = {
   UNRECORDED: { label: 'Chưa ghi', tone: 'neutral' },

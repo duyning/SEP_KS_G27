@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { InlineError } from '@/components/auth/inline-error';
+import { AuthInput } from '@/components/auth/auth-input';
 import { PrimaryButton } from '@/components/auth/primary-button';
 import { authColors as c, authRadius, authSpacing } from '@/components/auth/tokens';
 import { AnimatedPressable } from '@/components/home/animated-pressable';
@@ -23,7 +24,6 @@ import {
   formatContractIsoDate,
   formatSigningTimestamp,
   isInvitationExpired,
-  maskPhoneForPreview,
   type ActiveSigningInvitation,
   type ContractTocItem,
   type RentalContractRecord,
@@ -48,12 +48,12 @@ export function ContractInviteSheet({
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onCreateInvite: () => void;
+  onCreateInvite: (email?: string) => void;
 }) {
   if (!visible || !contract) return null;
   return (
     <ContractInviteSheetContent
-      key={`${contract.id}:${invitation?.expiresAt || 'none'}`}
+      key={contract.id}
       contract={contract}
       invitation={invitation}
       busy={busy}
@@ -77,25 +77,36 @@ function ContractInviteSheetContent({
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onCreateInvite: () => void;
+  onCreateInvite: (email?: string) => void;
 }) {
   const reduced = useReducedMotionPreference();
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [now, setNow] = useState(Date.now);
 
   const sig = evaluateSignatureProgress(contract);
-  const expired = isInvitationExpired(invitation);
+  const expired = isInvitationExpired(invitation, now);
   const hasActiveLink = Boolean(invitation && !expired);
+  const canEmail = contract.signingLinkMode === 'EMAIL';
+  const contractEmail = contract.details.tenantEmail?.trim();
+  const seconds = invitation ? Math.max(0, Math.ceil((Date.parse(invitation.resendAt) - now) / 1000)) : 0;
   const title = contractTitle(contract);
 
+  useEffect(() => {
+    if (!invitation) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [invitation]);
+
   const handleShareLink = async () => {
-    if (!invitation || expired) return;
+    if (!invitation?.shareUrl || expired) return;
     setShareNote(null);
     try {
       await Share.share({
         title: `Mời ký ${title} - Phòng ${contract.roomNumber || ''}`,
         message: `Mời bạn xem và ký ${title} (Phòng ${contract.roomNumber || '—'}). Liên kết có hiệu lực đến ${formatSigningTimestamp(
           invitation.expiresAt
-        )}:\n${invitation.url}`,
+        )}:\n${invitation.shareUrl}`,
       });
     } catch {
       setShareNote('Chưa thể mở hộp thoại chia sẻ. Bạn có thể chọn và sao chép liên kết ở trên.');
@@ -122,7 +133,7 @@ function ContractInviteSheetContent({
           <View style={s.sheetHeader}>
             <View style={{ flex: 1 }}>
               <Text style={s.sheetTitle}>
-                {hasActiveLink ? 'Liên kết mời ký đã sẵn sàng' : 'Mời bên thuê ký hợp đồng'}
+                Gửi email mời ký hợp đồng
               </Text>
               <Text style={s.sheetSub}>
                 Phòng {contract.roomNumber || '—'} · {title}
@@ -149,10 +160,9 @@ function ContractInviteSheetContent({
               <KvRow label="Mã phòng" value={contract.roomNumber || 'Chưa rõ'} />
               <KvRow
                 label="Người nhận"
-                value={`${contract.details.tenantName || 'Chưa rõ'} (${maskPhoneForPreview(
-                  contract.details.tenantPhone
-                )})`}
+                value={contract.details.tenantName || 'Chưa rõ'}
               />
+              {contractEmail && <KvRow label="Email người thuê" value={contractEmail} />}
               <KvRow label="Trạng thái ký" value={sig.summaryLabel} />
               <KvRow
                 label="Hiệu lực liên kết"
@@ -165,82 +175,62 @@ function ContractInviteSheetContent({
               />
             </View>
 
+            {canEmail && !contractEmail && (
+              <AuthInput label="Email người thuê" keyboardType="email-address" autoCapitalize="none"
+                autoComplete="email" autoCorrect={false} maxLength={255} value={recipientEmail}
+                editable={!busy} onChangeText={setRecipientEmail}
+                hint="Địa chỉ này chỉ dùng để gửi lời mời ký." />
+            )}
+            {!canEmail && <InlineError message="Máy chủ cần địa chỉ HTTPS của NestHub để gửi email mời ký." />}
+
             {expired && (
               <View style={s.warnBox}>
                 <Feather name="clock" size={16} color="#9A6315" style={{ marginTop: 1 }} />
                 <Text style={s.warnText}>
-                  Liên kết mời ký trước đó đã hết hạn. Bạn có thể tạo lại liên kết mới bên dưới.
+                  Liên kết mời ký trước đó đã hết hạn. Bạn có thể gửi lại email mời ký.
                 </Text>
               </View>
             )}
 
-            {hasActiveLink && invitation ? (
+            {hasActiveLink && invitation?.shareUrl ? (
               <View style={s.linkReadyCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Feather name="check-circle" size={16} color={c.primary} />
-                  <Text style={s.linkReadyTitle}>Đã tạo liên kết mời ký từ hệ thống</Text>
-                </View>
+                <InlineError message={invitation.deliveryError || 'Chưa xác nhận được email đã gửi.'} />
                 <Text selectable style={s.linkUrlText}>
-                  {invitation.url}
+                  {invitation.shareUrl}
                 </Text>
-                <Text style={s.linkReadyNote}>
-                  Người thuê cần đăng nhập NestHub bằng đúng số điện thoại đã xác minh trên hợp đồng để xem và ký. Việc mở liên kết không tự động ghi nhận chữ ký.
-                </Text>
+                <PrimaryButton title="Chia sẻ liên kết ký" icon="share-2" onPress={() => { void handleShareLink(); }} />
                 {shareNote && <Text style={s.shareNoteText}>{shareNote}</Text>}
               </View>
-            ) : (
+            ) : hasActiveLink && invitation ? (
               <View style={s.noticeBox}>
-                <Feather name="shield" size={15} color={c.primary} style={{ marginTop: 1 }} />
+                <Feather name="check-circle" size={15} color={c.primary} style={{ marginTop: 1 }} />
                 <Text style={s.noticeText}>
-                  Hệ thống sẽ sinh mã lời mời bảo mật riêng cho người thuê ghi trên hợp đồng. Liên kết chỉ dùng được khi hợp đồng còn trạng thái Đang quản lý.
+                  Đã gửi lời mời ký đến {invitation.maskedEmail}.
                 </Text>
               </View>
-            )}
+            ) : null}
 
             {error && <InlineError message={error} />}
           </ScrollView>
 
           <View style={s.sheetFooter}>
-            {hasActiveLink ? (
-              <>
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  disabled={busy}
-                  style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-                  onPress={onCreateInvite}
-                >
-                  <Text style={s.secondaryBtnText}>Tạo lại</Text>
-                </AnimatedPressable>
-                <View style={{ flex: 1 }}>
-                  <PrimaryButton
-                    title="Chia sẻ liên kết"
-                    icon="share-2"
-                    onPress={() => {
-                      void handleShareLink();
-                    }}
-                  />
-                </View>
-              </>
-            ) : (
-              <>
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  disabled={busy}
-                  style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-                  onPress={onClose}
-                >
-                  <Text style={s.secondaryBtnText}>Hủy</Text>
-                </AnimatedPressable>
-                <View style={{ flex: 1 }}>
-                  <PrimaryButton
-                    title={busy ? 'Đang tạo lời mời…' : 'Tạo lời mời ký'}
-                    loading={busy}
-                    disabled={busy || !sig.canInviteTenant}
-                    onPress={onCreateInvite}
-                  />
-                </View>
-              </>
-            )}
+            <AnimatedPressable
+              scaleTo={0.98}
+              disabled={busy}
+              style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
+              onPress={onClose}
+            >
+              <Text style={s.secondaryBtnText}>Đóng</Text>
+            </AnimatedPressable>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton
+                title={busy ? 'Đang gửi email…' : seconds > 0 ? `Gửi lại sau ${seconds}s`
+                  : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
+                loading={busy}
+                disabled={busy || !canEmail || !sig.canInviteTenant || seconds > 0 || !(contractEmail || recipientEmail.trim())}
+                onPress={() => onCreateInvite(contractEmail ? undefined : recipientEmail.trim())}
+              />
+            </View>
           </View>
         </SafeAreaView>
       </View>
@@ -744,11 +734,6 @@ const s = StyleSheet.create({
     padding: 13,
     gap: 8,
   },
-  linkReadyTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: c.primaryDark,
-  },
   linkUrlText: {
     fontSize: 12.5,
     lineHeight: 18,
@@ -758,11 +743,6 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     padding: 10,
-  },
-  linkReadyNote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: c.textSecondary,
   },
   shareNoteText: {
     fontSize: 12,

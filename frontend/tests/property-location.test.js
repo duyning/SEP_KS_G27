@@ -1,7 +1,7 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {applyLocationSuggestion,lookupPropertyLocation,nearbyPlaces} from '../src/services/property-location.js';
-import {AREAS,createPropertyForm,validatePropertyStep} from '../src/services/property-registration.js';
+import {AREAS,createPropertyForm,restorePropertyDraft,validatePropertyStep} from '../src/services/property-registration.js';
 const fetch=globalThis.fetch;
 after(()=>globalThis.fetch=fetch);
 
@@ -23,6 +23,23 @@ test('location suggestions update only editable fields and preserve missing sugg
   assert.equal(next.photos,form.photos);assert.equal(next.price,form.price);assert.equal(form.addressDetail,'Old address');
   assert.deepEqual(applyLocationSuggestion(form,data,[]),form);
   assert.equal(applyLocationSuggestion(form,data,['latitude']).latitude,'21');
+});
+
+test('remove full and short Plus Codes from suggested addresses and existing drafts', () => {
+  const form = { ...createPropertyForm(), addressDetail: 'Số 12, ngõ 5' };
+  const point = { latitude: 21.0196169, longitude: 105.5517238 };
+  const editable = ['latitude', 'longitude', 'addressDetail'];
+  const area = 'Xã Hạ Bằng, Thành phố Hà Nội';
+  const suggestion = { ...point, addressDetail: `7PH72HH7+M5 ${area}` };
+  const result = applyLocationSuggestion(form, suggestion, editable);
+  assert.equal(result.addressDetail, area);
+  assert.equal(result.latitude, String(point.latitude));
+  assert.equal(result.longitude, String(point.longitude));
+  assert.equal(applyLocationSuggestion(form, { addressDetail: `Số 12, 2hh7+m5, ${area}` }, editable).addressDetail, `Số 12, ${area}`);
+  assert.equal(applyLocationSuggestion(form, { addressDetail: '7PH72HH7+M5' }, editable).addressDetail, form.addressDetail);
+  assert.equal(applyLocationSuggestion(form, { addressDetail: '12A+12B, ngõ 5' }, editable).addressDetail, '12A+12B, ngõ 5');
+  const draft = JSON.stringify({ version: 1, fields: { ...point, addressDetail: `7PH72HH7+M5,${area}` } });
+  assert.equal(restorePropertyDraft(draft).addressDetail, area);
 });
 test('host lookup uses the authenticated existing API client; nearby reads are public and cancellable',async()=>{
   globalThis.sessionStorage={getItem:()=>null};globalThis.localStorage={getItem:()=>null};

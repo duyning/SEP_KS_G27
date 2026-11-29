@@ -45,7 +45,7 @@ function createHouseIcon() {
 }
 
 // React owns the surrounding UI; Google alone owns the canvas and marker transforms.
-function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, selectedKey, focusRequest, focusPoint, label, fallback }) {
+function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, selectedKey, focusRequest, focusPoint, label, fallback, preview=false }) {
   const host=useRef(), runtime=useRef(), latest=useRef();
   latest.current={points,markers,onSelect,onMarkerSelect,selectedKey,focusPoint};
   const [ready,setReady]=useState(false),[loaded,setLoaded]=useState(false),[failed,setFailed]=useState(false),[view,setView]=useState('roadmap'),[popup,setPopup]=useState(null);
@@ -70,7 +70,7 @@ function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, sel
         const [{Map:GoogleMap,InfoWindow},{AdvancedMarkerElement}]=await Promise.all([maps.importLibrary('maps'),maps.importLibrary('marker')]);
         if(!active)return;
         if(!host.current||!points.length){fail();return;}
-        const map=new GoogleMap(host.current,{center:{lat:points[0][0],lng:points[0][1]},zoom:16,mapId:GOOGLE_MAPS_MAP_ID,mapTypeId:'roadmap',mapTypeControl:false,streetViewControl:false,fullscreenControl:true,zoomControl:true,gestureHandling:'cooperative',clickableIcons:true});
+        const map=new GoogleMap(host.current,{center:{lat:points[0][0],lng:points[0][1]},zoom:16,mapId:GOOGLE_MAPS_MAP_ID,mapTypeId:'roadmap',mapTypeControl:false,streetViewControl:false,fullscreenControl:!preview,zoomControl:!preview,gestureHandling:preview?'none':'cooperative',clickableIcons:!preview,keyboardShortcuts:!preview});
         runtime.current={map,maps,AdvancedMarkerElement,InfoWindow,items:new globalThis.Map()};
         fit();
         click=map.addListener('click',e=>attempt(()=>{if(e.latLng&&!e.placeId)latest.current.onSelect?.(e.latLng.lat(),e.latLng.lng());}));
@@ -88,7 +88,7 @@ function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, sel
       const r=runtime.current;runtime.current=null;
       if(r){r.items.forEach(disposeMarker);release(()=>r.info?.close());release(()=>r.maps.event.clearInstanceListeners(r.map));}
     };
-  },[failed]);
+  },[failed,preview]);
   const pointsKey=JSON.stringify(points);
   useEffect(()=>{if(ready)fit();},[ready,pointsKey]);
   useEffect(()=>{
@@ -100,7 +100,7 @@ function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, sel
       let item=r.items.get(data.id);
       if(!item){
         const content=document.createElement('div');
-        const marker=new r.AdvancedMarkerElement({map:r.map,position:{lat:data.point[0],lng:data.point[1]},title:data.title||'Vị trí nhà trọ',content,gmpClickable:true,gmpDraggable:Boolean(onSelect)});
+        const marker=new r.AdvancedMarkerElement({map:r.map,position:{lat:data.point[0],lng:data.point[1]},title:data.title||'Vị trí nhà trọ',content,gmpClickable:!preview,gmpDraggable:Boolean(onSelect)});
         item={marker,content,listeners:[]};r.items.set(data.id,item);
         const click=()=>attempt(()=>{
           const current=latest.current.markers.find(m=>m.id===data.id);if(!current)return;
@@ -121,17 +121,17 @@ function GoogleMapRuntime({ points=[], markers=[], onSelect, onMarkerSelect, sel
       else if (!item.content.firstElementChild) item.content.replaceChildren(createHouseIcon());
     }
     });
-  },[ready,failed,markers,selectedKey,onSelect]);
+  },[ready,failed,markers,selectedKey,onSelect,preview]);
   useEffect(()=>{const r=runtime.current,p=latest.current.focusPoint;if(r&&ready&&!failed&&focusRequest&&p)attempt(()=>{r.info?.close();r.map.setCenter({lat:p[0],lng:p[1]});r.map.setZoom(Math.max(15,r.map.getZoom()));});},[focusRequest,ready,failed]);
   if(failed)return <MapFallback>{fallback}</MapFallback>;
   return <div className="accommodation-map nh-google-map" role="region" aria-label={label||'Bản đồ Google Maps'}>
     <div className="nh-map-stage"><div ref={host} className="nh-google-canvas"/>
-      <div className="nh-map-layers" aria-label="Lớp nền bản đồ">
+      {!preview && <div className="nh-map-layers" aria-label="Lớp nền bản đồ">
         <MotionButton type="button" aria-pressed={view==='roadmap'} className={view==='roadmap'?'active':''} onClick={()=>attempt(()=>{runtime.current?.map.setMapTypeId('roadmap');setView('roadmap');})}><Map size={17}/>Bản đồ</MotionButton>
         <MotionButton type="button" aria-pressed={view==='hybrid'} className={view==='hybrid'?'active':''} onClick={()=>attempt(()=>{runtime.current?.map.setMapTypeId('hybrid');setView('hybrid');})}><Satellite size={17}/>Vệ tinh</MotionButton>
         <MotionButton type="button" aria-label="Xem vị trí các ghim" onClick={fit}><Focus size={17}/></MotionButton>
-      </div>
-      <div className="nh-map-hint">{onSelect?'Nhấn bản đồ hoặc kéo ghim để chọn vị trí':'Chạm ghim để xem phòng'} · Địa điểm xung quanh hiển thị theo mức thu phóng</div>
+      </div>}
+      {!preview && <div className="nh-map-hint">{onSelect?'Nhấn bản đồ hoặc kéo ghim để chọn vị trí':'Chạm ghim để xem phòng'} · Địa điểm xung quanh hiển thị theo mức thu phóng</div>}
       {!loaded&&<div className="nh-map-loading" role="status">Đang kết nối Google Maps…</div>}
     </div>{popup&&createPortal(popup.content,popup.node)}
   </div>;

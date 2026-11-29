@@ -22,6 +22,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -36,6 +38,8 @@ public class SecurityConfig {
     private final CustomUserDetailsService customUserDetailsService;
     @Value("${app.google.mobile-browser-origin:}")
     private String googleMobileBrowserOrigin;
+    @Value("${app.contract-signing.public-url:}")
+    private String contractSigningPublicUrl;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
@@ -67,7 +71,18 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173" , "https://publications-constraint-builds-departure.trycloudflare.com"));
+        var allowedOrigins = new ArrayList<>(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
+        if (contractSigningPublicUrl != null && !contractSigningPublicUrl.isBlank()) {
+            try {
+                var signingUrl = URI.create(contractSigningPublicUrl.strip());
+                if ("https".equalsIgnoreCase(signingUrl.getScheme()) && signingUrl.getHost() != null && signingUrl.getUserInfo() == null) {
+                    allowedOrigins.add("https://" + signingUrl.getRawAuthority());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // An invalid signing URL is unavailable and grants no CORS access.
+            }
+        }
+        configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
         configuration.setAllowCredentials(true);

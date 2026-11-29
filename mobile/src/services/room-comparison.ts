@@ -1,6 +1,7 @@
 import { AMENITY_LABELS, type AccommodationDetail, type AccommodationSummary } from './accommodations';
 import { AMENITIES, formatPublicPropertyRules } from './property-registration';
 import { formatDistanceKm } from './room-search';
+import { waterCalculationUnit } from './room-utilities';
 
 export const MAX_COMPARE_ROOMS = 4;
 
@@ -235,6 +236,15 @@ export function buildComparisonSections(
     return { key: `${prefix}-${amenityKey}`, label, better: null, cells, different };
   };
 
+  const waterUnits = new Set(ready.filter(col => validPositiveOrZero(col.data.waterPrice))
+    .map(col => waterCalculationUnit(col.data.summary.waterCalculationMethod)));
+  const commonWaterUnit = waterUnits.values().next().value ?? 'm³';
+  const waterPriceRow = waterUnits.size <= 1
+    ? makeRow('waterPrice', 'Tiền nước', d => validPositiveOrZero(d.waterPrice) ? d.waterPrice : null,
+      v => `${formatMoney(v)} / ${commonWaterUnit}`, 'min')
+    : makeRow('waterPrice', 'Tiền nước', d => validPositiveOrZero(d.waterPrice)
+      ? `${formatMoney(d.waterPrice)} / ${waterCalculationUnit(d.summary.waterCalculationMethod)}` : null);
+
   // Group 1 — Giá thuê & Chi phí
   const pricingRows: ComparisonRow[] = [
     makeRow(
@@ -270,13 +280,7 @@ export function buildComparisonSections(
       v => `${formatMoney(v)} / kWh`,
       'min'
     ),
-    makeRow(
-      'waterPrice',
-      'Tiền nước (theo m³)',
-      d => (validPositiveOrZero(d.waterPrice) ? d.waterPrice : null),
-      v => `${formatMoney(v)} / m³`,
-      'min'
-    ),
+    waterPriceRow,
     makeRow(
       'internetPrice',
       'Internet / Wi-Fi',

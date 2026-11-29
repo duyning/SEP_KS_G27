@@ -295,7 +295,6 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   }, []);
 
   const openSchedule = useCallback(candidate => {
-    setDrawerError('');
     setDrawer({ type: 'schedule', candidate });
   }, []);
 
@@ -535,7 +534,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
       toast?.(
         isUtilitiesTab
           ? 'Các phòng cần lập hóa đơn điện nước đang thiếu chỉ số điện hoặc nước đã chốt.'
-          : 'Các phòng cần lập hóa đơn tiền phòng & dịch vụ chưa thiết lập chu kỳ thanh toán.',
+          : 'Kiểm tra thông tin thanh toán trong hợp đồng của các phòng đang thiếu dữ liệu.',
         'error'
       );
       return;
@@ -923,7 +922,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           priorDebtBills={getRoomPriorDebt(drawer.row, tabEarlierDebt)}
           busy={working}
           onClose={closeDrawer}
-          onOpenSchedule={candidate => openSchedule(candidate)}
+          onOpenSchedule={openSchedule}
           onOpenDetail={bill => openDetail(bill)}
           onOpenDetailById={billId => openDetailById(billId)}
           onOpenCreate={rowsToCreate => {
@@ -949,19 +948,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           candidate={drawer.candidate}
           propertyId={propertyId}
           month={month}
-          busy={working}
-          error={drawerError}
           onClose={closeDrawer}
-          onSave={body =>
-            void runMutation(
-              signal => roomBillingApi.schedule(body, signal),
-              result => {
-                setLedger(result);
-                setDrawer(null);
-                toast?.('Đã lưu chu kỳ thu tiền phòng cho hồ sơ đợt thuê.', 'success');
-              }
-            ).catch(() => {})
-          }
         />
       )}
 

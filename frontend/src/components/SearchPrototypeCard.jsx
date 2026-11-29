@@ -12,6 +12,7 @@ import {
 import { DetailImage } from './detail/DetailPrototypeParts.jsx';
 import { ROOM_AMENITIES } from '../services/room-types.js';
 import { detailMoney } from '../services/detail-prototype.js';
+import { waterMethodMeta } from '../services/utilities-v2.js';
 import AvailabilityNotice from './AvailabilityNotice.jsx';
 import { formatDistance, searchCampusForOrigin, withSearchOrigin } from '../services/search-origin.js';
 import { accommodationDetailUrl } from '../services/map-location.js';
@@ -123,7 +124,7 @@ export default function SearchPrototypeCard({
             <span>
               <Droplets size={12} aria-hidden="true" />
               {Number.isFinite(item.waterPrice)
-                ? `${detailMoney(item.waterPrice)}/m³`
+                ? `${detailMoney(item.waterPrice)}${waterMethodMeta(item.waterCalculationMethod).unit.slice(1)}`
                 : 'Chưa cập nhật'}
             </span>
           </div>

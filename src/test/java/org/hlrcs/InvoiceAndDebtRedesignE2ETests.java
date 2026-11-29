@@ -87,6 +87,7 @@ class InvoiceAndDebtRedesignE2ETests {
     @Autowired PropertyUtilityConfigRepository utilityConfigs;
     @Autowired RoomUtilityReadingRepository utilityReadings;
     @Autowired RoomBillRepository bills;
+    @Autowired RoomBillNotificationLogRepository notificationLogs;
     @Autowired RoomBillPaymentRepository payments;
     @Autowired PaymentAuditLogRepository auditLogs;
     @Autowired JwtTokenProvider tokens;
@@ -268,7 +269,7 @@ class InvoiceAndDebtRedesignE2ETests {
 
         var owner = createUser(UserRole.ROOM_HOST, "Chủ trọ Tổng Hợp", "0911223344", "owner-agg-" + UUID.randomUUID() + "@nesthub.vn");
         var tenantA = createUser(UserRole.USER, "Nguyễn Văn A", "0988001101", "tenant-a-" + UUID.randomUUID() + "@nesthub.vn");
-        var tenantB = createUser(UserRole.USER, "Trần Thị B", "0988001102", "tenant-b-" + UUID.randomUUID() + "@nesthub.vn");
+        String guestEmail = "tenant-b-" + UUID.randomUUID() + "@test.invalid";
         var tenantC = createUser(UserRole.USER, "Lê Văn C", "0988001103", "tenant-c-" + UUID.randomUUID() + "@nesthub.vn");
         String ownerJwt = tokens.generateTokenFromUser(owner);
 
@@ -303,7 +304,7 @@ class InvoiceAndDebtRedesignE2ETests {
         var r102 = rooms.save(Room.builder().property(prop).roomType(rt).roomNumber("102").floor("Tầng 1").status("OCCUPIED")
                 .leaseStartDate(monthStart).leaseEndDate(monthStart.plusMonths(12)).build());
         var t102 = createTenancy(owner, r102, monthStart, monthStart.plusMonths(12), new BigDecimal("3000000"),
-                3, 5, tenantB.getFullName(), tenantB.getPhoneNumber(), null);
+                3, 5, "Trần Thị B", "0988001102", guestEmail);
         saveFinalizedUtility(owner, r102, t102, ym,
                 new BigDecimal("200"), new BigDecimal("240"), new BigDecimal("3500"),
                 RoomUtilityReading.WaterMode.PER_PERSON, null, null, new BigDecimal("80000"),
@@ -407,6 +408,46 @@ class InvoiceAndDebtRedesignE2ETests {
         assertEquals(2, batchJson.path("dispatchResult").path("sentCount").asInt());
         assertEquals(0, batchJson.path("dispatchResult").path("failedCount").asInt());
 
+        var dispatched = batchJson.path("dispatchResult").path("results");
+        var guestDispatch = dispatched.valueStream()
+                .filter(item -> "Trần Thị B".equals(item.path("tenantName").asText())).findFirst().orElseThrow();
+        var linkedDispatch = dispatched.valueStream()
+                .filter(item -> tenantA.getFullName().equals(item.path("tenantName").asText())).findFirst().orElseThrow();
+        assertEquals(2, linkedDispatch.path("channelResults").size());
+        var guestChannels = guestDispatch.path("channelResults");
+        assertEquals(1, guestChannels.size());
+        assertEquals("EMAIL", guestChannels.get(0).path("channel").asText());
+        assertEquals("SENT", guestChannels.get(0).path("status").asText());
+
+        long guestBillId = guestDispatch.path("billId").asLong();
+        var guestLogs = notificationLogs.findByBillIdOrderBySentAtDescIdDesc(guestBillId);
+        assertEquals(1, guestLogs.size());
+        assertNull(guestLogs.get(0).getRecipientUserId());
+
+        var legacy = new RoomBillNotificationLog();
+        legacy.setBillId(guestBillId);
+        legacy.setOwnerId(owner.getUserId());
+        legacy.setRecipientName("Trần Thị B");
+        legacy.setChannel(RoomBillNotificationLog.Channel.IN_APP);
+        legacy.setDeliveryStatus(RoomBillNotificationLog.DeliveryStatus.FAILED);
+        legacy.setRequestKey(UUID.randomUUID().toString());
+        legacy.setSentAt(Instant.now().minusSeconds(1));
+        notificationLogs.save(legacy);
+        var guestDetail = callJson(ownerJwt, "GET", "/api/host/room-billing/" + guestBillId, null);
+        assertEquals(200, guestDetail.statusCode(), guestDetail.body());
+        var displayedLogs = data(guestDetail).path("notificationLogs");
+        assertEquals("SKIPPED", displayedLogs.valueStream()
+                .filter(item -> "IN_APP".equals(item.path("channel").asText())).findFirst().orElseThrow()
+                .path("deliveryStatus").asText());
+
+        var previewRes = callJson(ownerJwt, "POST", "/api/host/room-billing/dispatch-preview", Map.of(
+                "billIds", List.of(guestBillId, linkedDispatch.path("billId").asLong())));
+        assertEquals(200, previewRes.statusCode(), previewRes.body());
+        assertEquals(2, data(previewRes).path("validRecipientCount").asInt());
+        var emailOption = data(previewRes).path("channels").valueStream()
+                .filter(item -> "EMAIL".equals(item.path("channel").asText())).findFirst().orElseThrow();
+        assertTrue(emailOption.path("defaultSelected").asBoolean());
+
         // 4. Duplicate prevention: calling bulk-create-and-send again for 101 & 102 creates 0 new invoices!
         var dupRes = callJson(ownerJwt, "POST", "/api/host/room-billing/bulk-create-and-send", Map.of(
                 "propertyId", prop.getPropertyId(),
@@ -444,6 +485,13 @@ class InvoiceAndDebtRedesignE2ETests {
         assertNotNull(email101.inlineQrBytes(), "Inline CID QR PNG attachment must be attached");
         assertTrue(email101.inlineQrBytes().length > 100);
         assertEquals((byte) 0x89, email101.inlineQrBytes()[0], "Inline QR must be valid PNG");
+
+        ParsedMime guestInvoice = sentEmails.stream().filter(e -> e.to().contains(guestEmail)).findFirst().orElseThrow();
+        assertTrue(guestInvoice.htmlBody().contains("Trần Thị B"));
+        assertTrue(guestInvoice.htmlBody().contains("300.000"));
+        assertTrue(guestInvoice.htmlBody().contains("Bạn có thể xem hóa đơn ngay trong email này."));
+        assertFalse(guestInvoice.htmlBody().contains("/my-bills"));
+        assertNotNull(guestInvoice.inlineQrBytes());
     }
 
     @Test

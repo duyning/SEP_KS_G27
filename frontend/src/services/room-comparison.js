@@ -4,6 +4,7 @@ import {accommodationApi} from './accommodations.js';
 import {moveInEstimate} from './accommodation-detail.js';
 import {detailMoney} from './detail-prototype.js';
 import {ROOM_AMENITIES} from './room-types.js';
+import {waterMethodMeta} from './utilities-v2.js';
 import {AMENITIES,RULES} from './property-registration.js';
 
 export const MAX_COMPARE_ROOMS=4;
@@ -50,7 +51,9 @@ export function comparisonRows(columns) {
     row('capacity','Sức chứa',data=>data.capacity>0?data.capacity:null,value=>`${value} người`),
     amount('deposit','Tiền đặt cọc'),
     row('upfront','Tiền phòng + tiền cọc',data=>moveInEstimate(data.price,data.deposit),money,'min'),
-    amount('electricityPrice','Tiền điện',' / kWh'),amount('waterPrice','Tiền nước',' / m³'),
+    amount('electricityPrice','Tiền điện',' / kWh'),
+    row('waterPrice', 'Tiền nước', data => validAmount(data.waterPrice)
+      ? `${money(data.waterPrice)}${waterMethodMeta(data.waterCalculationMethod).unit.slice(1)}` : null),
     amount('internetPrice','Internet',' / phòng / tháng'),amount('servicePrice','Phí dịch vụ',' / người / tháng'),
     row('availableRooms','Phòng trống',data=>data.availableRooms,value=>value>0?`Còn ${value} phòng`:'Hết phòng'),
   ];

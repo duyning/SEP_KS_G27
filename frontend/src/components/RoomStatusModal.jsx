@@ -87,6 +87,8 @@ export default function RoomStatusModal({
 
   const isMulti = rooms.length > 1;
   const [status, setStatus] = useState(initialStatus || 'OCCUPIED');
+  const isVisibilityUpdate = status === 'PUBLIC' || status === 'PRIVATE';
+  const makePublic = status === 'PUBLIC';
   const [method, setMethod] = useState(
     initialMethod || (initialCreateContract ? CONTRACT_SOURCE.SYSTEM_CREATED : '')
   );
@@ -154,23 +156,33 @@ export default function RoomStatusModal({
   const [fullPreview, setFullPreview] = useState(false);
   const [contractErrors, setContractErrors] = useState({});
   const [leaseErrors, setLeaseErrors] = useState({});
-  const [scanBusy, setScanBusy] = useState(false);
+  const [editorScanBusy, setScanBusy] = useState(false);
   const [scanVerifyWide, setScanVerifyWide] = useState(false);
   const [scanSessions, setScanSessions] = useState({});
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState('');
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [landlordIdentityStatus, setLandlordIdentityStatus] = useState('loading');
+  const [manualLandlordEntry, setManualLandlordEntry] = useState(false);
+  const [autoLandlordScan, setAutoLandlordScan] = useState(false);
+  const [landlordScanRetry, setLandlordScanRetry] = useState(0);
+  const landlordPreparing = landlordIdentityStatus === 'loading' || landlordIdentityStatus === 'scanning';
+  const scanBusy = editorScanBusy || (step !== CONTRACT_STEP.SOURCE && landlordPreparing);
+  const [landlordScanError, setLandlordScanError] = useState('');
   const [electricityHandoverHints, setElectricityHandoverHints] = useState({});
 
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const request = useRef();
+  const landlordScanRequest = useRef();
+  const landlordIdentityCache = useRef(null);
   const form = useRef();
   const scrollBody = useRef();
 
   const activeRoom = rooms.find(r => r.roomId === activeRoomId) || rooms[0];
   const activeDraft = drafts[activeRoom.roomId];
+  const canScanLandlord = Boolean(catalog?.tenantIdentityScanAvailable);
+  const landlordScanProvider = catalog?.tenantIdentityScanProvider || 'dịch vụ đọc ảnh';
   const activeRoomType = roomTypeById[activeRoom?.roomTypeId] || null;
   const activeUtilities = useMemo(() => extractRoomUtilities(activeRoomType), [activeRoomType]);
 
@@ -203,29 +215,91 @@ export default function RoomStatusModal({
     return () => controller.abort();
   }, [activeFlow, status, catalog, catalogRetry]);
 
-  // Preload approved landlord CCCD identity for Flow A
+  // Read the same owner once for the room queue, as soon as the system wizard opens.
   useEffect(() => {
     if (activeFlow !== CONTRACT_SOURCE.SYSTEM_CREATED) return;
+    if (landlordIdentityCache.current?.ownerId !== user?.userId || !landlordIdentityCache.current) {
+      landlordIdentityCache.current = { ownerId: user?.userId, identity: null, localChecked: false, scanAttempted: false, error: '' };
+    }
+    const cache = landlordIdentityCache.current;
     const controller = new AbortController();
+    landlordScanRequest.current = controller;
     setLandlordIdentityStatus('loading');
-    rentalContractsApi
-      .landlordIdentity(activeRoom.roomId, controller.signal)
-      .then(identity => {
-        if (controller.signal.aborted) return;
-        setLandlordIdentityStatus(identity ? 'available' : 'unavailable');
-        if (identity) {
-          setDrafts(previous =>
-            Object.fromEntries(
-              Object.entries(previous).map(([id, draft]) => [id, prefillLandlordIdentity(draft, identity)])
-            )
-          );
+
+    const fillDrafts = identity => {
+      if (!identity) return;
+      setDrafts(previous => Object.fromEntries(
+        Object.entries(previous).map(([id, draft]) => [id, prefillLandlordIdentity(draft, identity)])
+      ));
+    };
+
+    async function prepareLandlordIdentity() {
+      try {
+        if (!cache.localChecked) {
+          const identity = await rentalContractsApi.landlordIdentity(activeRoom.roomId, controller.signal);
+          if (controller.signal.aborted) return;
+          cache.identity = identity;
+          cache.localChecked = true;
         }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLandlordIdentityStatus('unavailable');
-      });
+        fillDrafts(cache.identity);
+        if (autoLandlordScan && canScanLandlord && !cache.scanAttempted &&
+            (!cache.identity?.landlordIdentity || !cache.identity?.landlordAddress)) {
+          cache.scanAttempted = true;
+          cache.error = '';
+          setLandlordScanError('');
+          setLandlordIdentityStatus('scanning');
+          const identity = await rentalContractsApi.scanLandlordIdentity(activeRoom.roomId, controller.signal);
+          if (controller.signal.aborted) return;
+          if (identity) {
+            cache.identity = { ...cache.identity, ...Object.fromEntries(Object.entries(identity).filter(([, value]) => value)) };
+            fillDrafts(cache.identity);
+          } else {
+            cache.error = 'Chưa đọc được chữ trên ảnh CCCD đã nộp. Bạn có thể thử lại hoặc điền các ô còn trống.';
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) cache.error = error.message;
+      } finally {
+        if (!controller.signal.aborted) {
+          setLandlordScanError(cache.error);
+          setLandlordIdentityStatus(cache.identity ? 'available' : 'unavailable');
+        }
+        if (landlordScanRequest.current === controller) landlordScanRequest.current = null;
+      }
+    }
+
+    void prepareLandlordIdentity();
     return () => controller.abort();
-  }, [activeFlow, activeRoom.roomId, user?.userId]);
+  }, [activeFlow, activeRoom.roomId, user?.userId, autoLandlordScan, canScanLandlord, landlordScanRetry]);
+
+  function scanSavedLandlordIdentity() {
+    const cache = landlordIdentityCache.current;
+    if (landlordScanRequest.current || !cache) return;
+    cache.scanAttempted = false;
+    cache.error = '';
+    setLandlordScanError('');
+    setAutoLandlordScan(true);
+    setLandlordScanRetry(value => value + 1);
+  }
+
+  function skipLandlordPreparation() {
+    landlordScanRequest.current?.abort();
+    landlordScanRequest.current = null;
+    setLandlordIdentityStatus(landlordIdentityCache.current?.identity ? 'available' : 'unavailable');
+  }
+
+  function beginContract(roomId, flow) {
+    if (flow === CONTRACT_SOURCE.SYSTEM_CREATED) {
+      setLandlordIdentityStatus('loading');
+      setLandlordScanError('');
+      setAutoLandlordScan(canScanLandlord && !manualLandlordEntry);
+    }
+    setActiveRoomId(roomId);
+    setLeaseErrors({});
+    setStep(CONTRACT_STEP.SOURCE);
+    setFailure('');
+    setActiveFlow(flow);
+  }
 
   // Preload confirmed prior checkout handover electricity reading (if available) with explicit source display
   useEffect(() => {
@@ -313,7 +387,7 @@ export default function RoomStatusModal({
   };
 
   // Handle VACANT status update directly (no contract required)
-  const submitVacantUpdate = async event => {
+  const submitUpdate = async event => {
     event.preventDefault();
     if (request.current || busy) return;
 
@@ -323,11 +397,7 @@ export default function RoomStatusModal({
           setFailure('Vui lòng chọn một hình thức cung cấp hợp đồng để tiếp tục.');
           return;
         }
-        setFailure('');
-        setLeaseErrors({});
-        setActiveRoomId(rooms[0].roomId);
-        setStep(CONTRACT_STEP.SOURCE);
-        setActiveFlow(method);
+        beginContract(rooms[0].roomId, method);
       }
       return;
     }
@@ -337,10 +407,20 @@ export default function RoomStatusModal({
     setBusy(true);
     setFailure('');
     try {
+      const roomIds = rooms.map(room => room.roomId);
+      if (isVisibilityUpdate) {
+        const saved = await hostApi.updateRoomVisibility({ propertyId, roomIds, publicVisible: makePublic }, controller.signal);
+        if (!controller.signal.aborted) {
+          onSaved(saved, makePublic
+            ? `Đã công khai ${saved.length} phòng.`
+            : `Đã đặt ${saved.length} phòng ở chế độ riêng tư.`);
+        }
+        return;
+      }
       const saved = await hostApi.updateRoomStatuses(
         {
           propertyId,
-          roomIds: rooms.map(room => room.roomId),
+          roomIds,
           status: 'VACANT',
           leaseStartDate: null,
           leaseEndDate: null,
@@ -442,7 +522,7 @@ export default function RoomStatusModal({
     };
 
     const nextStep = () => {
-      if (busy || scanBusy || step === CONTRACT_STEP.REVIEW) return;
+      if (busy || scanBusy || landlordPreparing || step === CONTRACT_STEP.REVIEW) return;
       if (!checkStep(step)) {
         focusInvalid();
         return;
@@ -612,7 +692,7 @@ export default function RoomStatusModal({
                       type="button"
                       className={`rc-step-btn ${active ? 'is-active' : ''} ${complete ? 'is-complete' : ''} ${invalidStep ? 'is-invalid' : ''}`}
                       aria-current={active ? 'step' : undefined}
-                      disabled={busy || scanBusy}
+                      disabled={busy || scanBusy || (landlordPreparing && item.id > CONTRACT_STEP.SOURCE)}
                       onClick={() => {
                         if (item.id > CONTRACT_STEP.SOURCE && !checkStep(CONTRACT_STEP.SOURCE)) {
                           goToStep(CONTRACT_STEP.SOURCE);
@@ -678,6 +758,9 @@ export default function RoomStatusModal({
                   utilities={activeUtilities}
                   catalog={catalog}
                   landlordIdentityStatus={landlordIdentityStatus}
+                  landlordScanError={landlordScanError}
+                  onScanLandlordIdentity={scanSavedLandlordIdentity}
+                  onSkipLandlordPreparation={skipLandlordPreparation}
                   electricityHandoverHint={electricityHandoverHints[activeRoom.roomId] || null}
                   catalogError={catalogError}
                   onRetryCatalog={() => {
@@ -748,10 +831,10 @@ export default function RoomStatusModal({
                     key="wizard-next"
                     type="button"
                     className="p-button primary"
-                    disabled={busy || scanBusy}
+                    disabled={busy || scanBusy || landlordPreparing}
                     onClick={nextStep}
                   >
-                    <span>Tiếp tục</span>
+                    <span>{landlordPreparing ? 'Đang đọc CCCD Bên A…' : 'Tiếp tục'}</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </MotionButton>
                 ) : (
@@ -788,9 +871,38 @@ export default function RoomStatusModal({
   const updatedQueueRooms = rooms
     .map(r => roomQueueState[r.roomId]?.updatedRoom)
     .filter(Boolean);
+  const startsSystemContract = status === 'OCCUPIED' && (isMulti
+    ? rooms.some(room => {
+        const entry = roomQueueState[room.roomId];
+        return entry?.state !== 'DONE' && entry?.state !== 'SCHEDULED' &&
+          (entry?.method || CONTRACT_SOURCE.SYSTEM_CREATED) === CONTRACT_SOURCE.SYSTEM_CREATED;
+      })
+    : method === CONTRACT_SOURCE.SYSTEM_CREATED);
+  const checkingLandlordScan = startsSystemContract && !catalog && !catalogError;
+  const scanNoticeId = `${titleId}-landlord-scan-notice`;
+  const landlordScanDisclosure = startsSystemContract && canScanLandlord ? (
+    <div className="rsc-info-banner">
+      <ScanLine size={16} aria-hidden="true" />
+      <div>
+        <p id={scanNoticeId}>
+          {manualLandlordEntry
+            ? 'NestHub sẽ điền thông tin đọc được trực tiếp từ hồ sơ. Bạn có thể bổ sung các ô còn thiếu.'
+            : `Khi tạo hợp đồng, bạn đồng ý gửi ảnh CCCD đã nộp tới ${landlordScanProvider} nếu NestHub cần đọc thêm thông tin.`}
+        </p>
+        <label className="rsc-landlord-manual">
+          <input type="checkbox" checked={manualLandlordEntry} onChange={event => setManualLandlordEntry(event.target.checked)} />
+          Điền thủ công nếu thiếu thông tin
+        </label>
+      </div>
+    </div>
+  ) : checkingLandlordScan ? (
+    <p className="rsc-gate-desc" role="status">Đang kiểm tra khả năng đọc CCCD đã nộp…</p>
+  ) : null;
 
   const primaryCtaLabel =
-    status !== 'OCCUPIED'
+    isVisibilityUpdate
+      ? (makePublic ? 'Công khai phòng' : 'Đặt ở chế độ riêng tư')
+      : status !== 'OCCUPIED'
       ? 'Cập nhật trạng thái'
       : selectedMethodObj
         ? selectedMethodObj.ctaLabel
@@ -808,7 +920,7 @@ export default function RoomStatusModal({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <form ref={form} onSubmit={submitVacantUpdate} noValidate aria-busy={busy} className="rsc-modal-form">
+      <form ref={form} onSubmit={submitUpdate} noValidate aria-busy={busy} className="rsc-modal-form">
         {/* HEADER */}
         <header className="rsc-modal-header">
           <div className="rsc-header-lead">
@@ -820,7 +932,9 @@ export default function RoomStatusModal({
               <p>
                 {status === 'OCCUPIED'
                   ? 'Mọi phòng chuyển sang Đang thuê bắt buộc phải liên kết hợp đồng hợp lệ trên NestHub.'
-                  : 'Cập nhật tình trạng khai thác thực tế cho phòng đã chọn.'}
+                  : isVisibilityUpdate
+                    ? 'Cập nhật mức hiển thị cho các phòng đã chọn.'
+                    : 'Cập nhật tình trạng khai thác thực tế cho phòng đã chọn.'}
               </p>
             </div>
           </div>
@@ -905,8 +1019,14 @@ export default function RoomStatusModal({
                   setFailure('');
                 }}
               >
-                <option value="VACANT">Còn trống</option>
-                <option value="OCCUPIED">Đang thuê</option>
+                <optgroup label="Trạng thái thuê">
+                  <option value="VACANT">Còn trống</option>
+                  <option value="OCCUPIED">Đang thuê</option>
+                </optgroup>
+                <optgroup label="Hiển thị phòng">
+                  <option value="PUBLIC">Công khai</option>
+                  <option value="PRIVATE">Riêng tư</option>
+                </optgroup>
               </select>
               <ChevronDown size={16} className="rsc-select-chevron" aria-hidden="true" />
             </div>
@@ -965,6 +1085,7 @@ export default function RoomStatusModal({
                       })}
                     </div>
 
+                    {landlordScanDisclosure}
                     <div className="rsc-info-banner">
                       <ShieldCheck size={16} aria-hidden="true" />
                       <span>
@@ -985,6 +1106,7 @@ export default function RoomStatusModal({
                       Mỗi phòng chuyển sang Đang thuê bắt buộc có hợp đồng và hồ sơ đợt thuê riêng biệt. Chỉ những phòng hoàn thiện hợp đồng mới được cập nhật trạng thái.
                     </p>
 
+                    {landlordScanDisclosure}
                     <div className="rsc-queue-wrap">
                       <table className="rsc-queue-table">
                         <thead>
@@ -1055,13 +1177,9 @@ export default function RoomStatusModal({
                                     <MotionButton
                                       type="button"
                                       className="p-button primary rc-btn-compact"
-                                      onClick={() => {
-                                        setActiveRoomId(room.roomId);
-                                        setLeaseErrors({});
-                                        setStep(CONTRACT_STEP.SOURCE);
-                                        setFailure('');
-                                        setActiveFlow(entry.method || CONTRACT_SOURCE.SYSTEM_CREATED);
-                                      }}
+                                      disabled={checkingLandlordScan && entry.method !== CONTRACT_SOURCE.EXTERNAL_UPLOADED}
+                                      aria-describedby={canScanLandlord && !manualLandlordEntry && entry.method !== CONTRACT_SOURCE.EXTERNAL_UPLOADED ? scanNoticeId : undefined}
+                                      onClick={() => beginContract(room.roomId, entry.method || CONTRACT_SOURCE.SYSTEM_CREATED)}
                                     >
                                       <span>
                                         {(entry.method || CONTRACT_SOURCE.SYSTEM_CREATED) ===
@@ -1092,16 +1210,22 @@ export default function RoomStatusModal({
               </motion.section>
             ) : (
               <motion.div
-                key="vacant-info"
+                key={isVisibilityUpdate ? 'visibility-info' : 'vacant-info'}
                 className="rsc-info-banner"
                 initial={{ opacity: 0, y: reduce ? 0 : 6 }}
                 animate={{ opacity: 1, y: 0, transition: reduce ? { duration: 0 } : transition.disclosure }}
                 exit={{ opacity: 0, transition: reduce ? { duration: 0 } : transition.dismiss }}
               >
                 <Info size={16} aria-hidden="true" />
-                <span>
-                  Phòng sẽ chuyển sang <strong>Còn trống</strong> và sẵn sàng đón khách thuê mới. Hợp đồng, hồ sơ đợt thuê và lịch sử công nợ/điện nước hiện tại sẽ được lưu giữ nguyên vẹn trong lịch sử.
-                </span>
+                {isVisibilityUpdate ? (
+                  <span>{makePublic
+                    ? 'Các phòng còn trống được công khai có thể xuất hiện trên trang tìm phòng.'
+                    : 'Các phòng đã chọn sẽ được ẩn khỏi trang tìm phòng.'}</span>
+                ) : (
+                  <span>
+                    Phòng sẽ chuyển sang <strong>Còn trống</strong> và sẵn sàng đón khách thuê mới. Hợp đồng, hồ sơ đợt thuê và lịch sử công nợ/điện nước hiện tại sẽ được lưu giữ nguyên vẹn trong lịch sử.
+                  </span>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -1134,7 +1258,8 @@ export default function RoomStatusModal({
             <MotionButton
               type="submit"
               className="p-button primary"
-              disabled={busy || (status === 'OCCUPIED' && !method)}
+              disabled={busy || checkingLandlordScan || (status === 'OCCUPIED' && !method)}
+              aria-describedby={startsSystemContract && canScanLandlord && !manualLandlordEntry ? scanNoticeId : undefined}
             >
               {busy ? (
                 <>

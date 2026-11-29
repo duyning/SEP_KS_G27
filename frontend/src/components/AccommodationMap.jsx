@@ -8,7 +8,7 @@ import { MapPin, ArrowUpRight, Building2, Check, Navigation, Expand, Minimize, F
 import NearbyMapPlaces from './NearbyMapPlaces.jsx';
 import GoogleMapCanvas, { googleMapsEnabled } from './GoogleMapCanvas.jsx';
 import VietMapLayer from './VietMapLayer.jsx';
-import { MAP_PROVIDER, VIETMAP_KEY, vietmapSatelliteUrl } from '../services/map-provider.js';
+import { MAP_PROVIDER, VIETMAP_KEY, vietmapFailureMessage, vietmapSatelliteUrl } from '../services/map-provider.js';
 import { Effects } from '@animate-ui/react/primitives/effects/effect';
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import { MotionButton, AnimatePresence } from './motion/MotionUI.jsx';
@@ -90,10 +90,10 @@ export function MapCanvas(props) {
   return <LeafletMapCanvas {...props} useVietmap={MAP_PROVIDER==='vietmap'&&!props.osmOnly}/>;
 }
 
-function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nhà trọ', nearbyPoint, radiusArea, legend, useVietmap=false }) {
+function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nhà trọ', nearbyPoint, radiusArea, legend, useVietmap=false, preview=false }) {
   const [state,setState]=useState('loading');
   const [vietmapFailed,setVietmapFailed]=useState({});
-  const [view,setView]=useState((useVietmap||satelliteAvailable)&&import.meta.env.VITE_MAP_DEFAULT_VIEW==='satellite'?'satellite':'street');
+  const [view,setView]=useState(!preview&&(useVietmap||satelliteAvailable)&&import.meta.env.VITE_MAP_DEFAULT_VIEW==='satellite'?'satellite':'street');
   const vietmapActive=useVietmap&&!vietmapFailed[view];
   const hasSatellite=(useVietmap&&!vietmapFailed.satellite)||satelliteAvailable;
   const [showLabels,setShowLabels]=useState(true),[expanded,setExpanded]=useState(false),[revision,setRevision]=useState(0);
@@ -115,30 +115,32 @@ function LeafletMapCanvas({ points, children, label = 'Bản đồ vị trí nh�
     return()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',close);};
   },[expanded]);
   function loading(){clearTimeout(timer.current);failures.current=false;setState('loading');timer.current=setTimeout(()=>{if(vietmapActive)failVietmap();else setState('error');},15000);}
-  function failVietmap(){clearTimeout(timer.current);setVietmapFailed(value=>({...value,[view]:true}));if(view==='satellite')setView('street');setState('loading');}
+  function failVietmap(status){clearTimeout(timer.current);setVietmapFailed(value=>({...value,[view]:{status}}));if(view==='satellite')setView('street');setState('loading');}
   const events={loading,load:()=>{clearTimeout(timer.current);setState(failures.current?'error':'ready');},tileerror:()=>{failures.current=true;clearTimeout(timer.current);if(vietmapActive)failVietmap();else setState('error');}};
   const url=view==='satellite'?(vietmapActive?vietmapSatelliteUrl(VIETMAP_KEY):satelliteUrl):streetUrl;
   const attribution=vietmapActive?'&copy; <a href="https://vietmap.vn/">VIETMAP</a>':view==='satellite'?satelliteAttribution:streetAttribution;
   return <div ref={shell} className={`accommodation-map${expanded?' accommodation-map-expanded':''}`} role="region" aria-label={label}>
     <div className="nh-map-stage">
-      <MapContainer center={AREA_CENTERS['Tân Xã']} zoom={14} minZoom={3} maxZoom={19} maxBounds={[[-85.051129,-180],[85.051129,180]]} maxBoundsViscosity={1} scrollWheelZoom={false} zoomControl={false}>
+      <MapContainer center={preview ? points[0] : AREA_CENTERS['Tân Xã']} zoom={preview ? 16 : 14} minZoom={3} maxZoom={19} maxBounds={[[-85.051129,-180],[85.051129,180]]} maxBoundsViscosity={1} scrollWheelZoom={false} zoomControl={false}
+        dragging={!preview} doubleClickZoom={!preview} touchZoom={!preview} boxZoom={!preview} keyboard={!preview}>
         {vietmapActive&&view==='street'?<VietMapLayer view={view} revision={revision} onLoading={()=>setState('loading')} onReady={()=>setState('ready')} onFailure={failVietmap}/>:
           <TileLayer key={`${vietmapActive?'vietmap':'osm'}-${view}-${revision}`} url={url} attribution={attribution} maxZoom={19} keepBuffer={1} eventHandlers={events}/>}
         {!vietmapActive&&view==='satellite'&&showLabels&&labelsUrl&&<TileLayer key={`labels-${revision}`} url={labelsUrl} attribution={labelsAttribution} maxZoom={19} keepBuffer={1} zIndex={2}/>}
         <Viewport points={points}/>
         {radiusArea && <Circle center={radiusArea.center} radius={radiusArea.meters} pathOptions={{ color: '#6d348c', fillOpacity: 0.13 }} interactive={false} />}
-        {children}<NearbyMapPlaces point={nearbyPoint===undefined?points[0]:nearbyPoint}/>
-        <MapTools points={points} expanded={expanded} onExpand={()=>{expandButton.current=document.activeElement;setExpanded(value=>!value);}}/>
+        {children}
+        {!preview && <><NearbyMapPlaces point={nearbyPoint===undefined?points[0]:nearbyPoint}/>
+          <MapTools points={points} expanded={expanded} onExpand={()=>{expandButton.current=document.activeElement;setExpanded(value=>!value);}}/></>}
       </MapContainer>
-      <div className={`nh-map-layers${!hasSatellite?' nh-map-layers-street':''}`} aria-label="Lớp nền bản đồ">
+      {!preview && <div className={`nh-map-layers${!hasSatellite?' nh-map-layers-street':''}`} aria-label="Lớp nền bản đồ">
         <MotionButton type="button" aria-pressed={view==='street'} className={view==='street'?'active':''} onClick={()=>{if(view!=='street'){setView('street');setState('loading');}}}><MapIcon size={17}/>Bản đồ</MotionButton>
         {hasSatellite&&<MotionButton type="button" aria-pressed={view==='satellite'} className={view==='satellite'?'active':''} title="Xem ảnh vệ tinh" onClick={()=>{if(view!=='satellite'){setView('satellite');setState('loading');}}}><Satellite size={17}/>Vệ tinh</MotionButton>}
         {!vietmapActive&&view==='satellite'&&labelsUrl&&<MotionButton type="button" aria-pressed={showLabels} title="Tên đường và địa điểm" onClick={()=>setShowLabels(value=>!value)}><Tags size={17}/><span>Nhãn</span></MotionButton>}
-      </div>
-      <div className="nh-map-hint">{legend ?? <><span className="nh-map-legend-pin"/>Vị trí nhà trọ <span>· Chạm ghim để xem thông tin</span></>}</div>
+      </div>}
+      {!preview && <div className="nh-map-hint">{legend ?? <><span className="nh-map-legend-pin"/>Vị trí nhà trọ <span>· Chạm ghim để xem thông tin</span></>}</div>}
       {state==='loading'&&<div className="nh-map-loading" role="status">Đang tải bản đồ…</div>}
     </div>
-    {useVietmap&&vietmapFailed[view]&&<div className="accommodation-map-status" role="status"><span>VietMap chưa tải được nền đường phố. Đang dùng OpenStreetMap; vị trí đã chọn được giữ nguyên.</span><MotionButton type="button" onClick={()=>{setRevision(value=>value+1);setState('loading');setVietmapFailed(value=>({...value,[view]:false}));}}>Thử lại VietMap</MotionButton></div>}
+    {useVietmap&&vietmapFailed[view]&&<div className="accommodation-map-status" role="status"><span>{vietmapFailureMessage(vietmapFailed[view].status)} Đang dùng OpenStreetMap. Vị trí đã chọn được giữ nguyên.</span><MotionButton type="button" onClick={()=>{setRevision(value=>value+1);setState('loading');setVietmapFailed(value=>({...value,[view]:false}));}}>Thử lại VietMap</MotionButton></div>}
     {state==='error'&&<div className="accommodation-map-status" role="status"><span>Chưa tải được đầy đủ nền bản đồ.</span><div><MotionButton type="button" onClick={()=>{loading();setRevision(value=>value+1);}}>Thử lại</MotionButton>{view==='satellite'&&<MotionButton type="button" onClick={()=>{setView('street');setState('loading');}}>Dùng bản đồ đường phố</MotionButton>}</div></div>}
   </div>;
 }

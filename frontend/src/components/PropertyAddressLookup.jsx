@@ -10,7 +10,7 @@ import '../styles/property-address-autocomplete.css';
 
 const plainAddress=value=>value.trim().length>=3&&!/^https?:\/\//i.test(value.trim())&&!/^[+\-\d.\s]+,[+\-\d.\s]+$/.test(value.trim());
 const pointKey=point=>point?point.join(','):'';
-export default function PropertyAddressLookup({onApply,resolveDetails=false,coordinates,disabled=false,locationKey='',lookup=lookupPropertyLocation}) {
+export default function PropertyAddressLookup({onApply,resolveDetails=false,showPinLookup=true,coordinates,disabled=false,locationKey='',lookup=lookupPropertyLocation}) {
  const [query,setQuery]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [enabled,setEnabled]=useState(false),[suggestions,setSuggestions]=useState([]),[active,setActive]=useState(-1),[source,setSource]=useState('');
  const listId=useId(),pending=useRef(),applyRef=useRef(onApply),queryRef=useRef(query),selectedQuery=useRef(''),resolved=useRef('');
@@ -77,7 +77,7 @@ export default function PropertyAddressLookup({onApply,resolveDetails=false,coor
    </div>
    <MotionButton className="p-button primary" type="button" disabled={disabled||busy||!query.trim()} onClick={()=>enabled&&plainAddress(query)?search():apply(query)}>{busy?'Đang tìm vị trí…':enabled&&plainAddress(query)?'Tìm địa chỉ':resolveDetails?'Đặt ghim & điền thông tin':'Đặt ghim'}</MotionButton>
   </div>
-  {resolveDetails&&<div className="registration-location-actions"><MotionButton className="p-button" type="button" disabled={disabled||busy||!point} onClick={()=>enabled?reverse(point):apply(point.join(','))}>Điền thông tin từ ghim hiện tại</MotionButton><small>{source|| (enabled?'VIETMAP':'OpenStreetMap')} · Chỉ điền các trường được phép chỉnh sửa. Bạn có thể kiểm tra và sửa lại.</small></div>}
+  {resolveDetails&&showPinLookup&&<div className="registration-location-actions"><MotionButton className="p-button" type="button" disabled={disabled||busy||!point} onClick={()=>enabled?reverse(point):apply(point.join(','))}>Điền thông tin từ ghim hiện tại</MotionButton><small>{source|| (enabled?'VIETMAP':'OpenStreetMap')} · Chỉ điền các trường được phép chỉnh sửa. Bạn có thể kiểm tra và sửa lại.</small></div>}
   {error&&<p className="registration-error" role="alert">{error}</p>}{message&&<p className="registration-notice" role="status">{message}</p>}
  </section>;
 }

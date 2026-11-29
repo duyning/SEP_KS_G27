@@ -27,6 +27,7 @@ import { RoomTypePhotoEditor } from '@/components/host/room-type-photo-editor';
 import { ConfirmDialog } from '@/components/profile/profile-ui';
 import { triggerHaptic, useReducedMotionPreference } from '@/constants/motion';
 import { useAuth } from '@/context/auth-context';
+import { waterCalculationUnit } from '@/services/room-utilities';
 import { useHost } from '@/context/host-context';
 import { tokenStore } from '@/services/auth';
 import { HostError, hostRequest, type HostRoomType } from '@/services/host';
@@ -897,7 +898,8 @@ function RoomTypeEditorContent({
                     <View style={{ gap: 14 }}>
                       {ROOM_TYPE_SERVICE_FEES.map(fee => {
                         const rawVal = draft[fee.key];
-                        const hint = formatServiceFeeHint(rawVal, fee.unit);
+                        const unit = fee.key === 'waterPrice' ? `đ/${waterCalculationUnit(original?.waterCalculationMethod)}` : fee.unit;
+                        const hint = formatServiceFeeHint(rawVal, unit);
                         const fieldErr = visibleErrors[fee.key];
                         return (
                           <View key={fee.key} style={s.field}>
@@ -929,11 +931,11 @@ function RoomTypeEditorContent({
                                 editable={!busy && canEdit}
                                 placeholder={fee.placeholder}
                                 placeholderTextColor={c.placeholder}
-                                accessibilityLabel={`${fee.label} ${fee.unit}`}
+                                accessibilityLabel={`${fee.label} ${unit}`}
                                 style={[s.unitInput, s.moneyInput]}
                               />
                               <View style={s.feeUnitBadge}>
-                                <Text style={s.feeUnitText}>{fee.unit}</Text>
+                                <Text style={s.feeUnitText}>{unit}</Text>
                               </View>
                             </View>
                             {fieldErr ? <FieldError message={fieldErr} /> : null}

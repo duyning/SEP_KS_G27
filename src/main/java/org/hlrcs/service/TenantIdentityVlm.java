@@ -14,6 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -114,33 +115,56 @@ public class TenantIdentityVlm {
     }
 
     private record IdentityImage(String mime, String data) { }
+    record StoredImage(String mime, byte[] bytes) { }
 
     public boolean available() {
         return usesGateway() || (provider == Provider.CLAUDE ? key.startsWith("sk-ant-") : !key.isBlank());
     }
 
     public Map<String, String> read(List<MultipartFile> files) {
-        if (!available()) {
-            throw new AppException("Máy chủ chưa cấu hình " + providerName() + " để quét CCCD. Bạn có thể nhập thông tin bằng tay.",
-                    HttpStatus.SERVICE_UNAVAILABLE);
-        }
-        if (files.isEmpty() || files.size() > 2) throw new BadRequestException("Chọn một hoặc hai ảnh CCCD JPG/PNG.");
-
-        var images = new ArrayList<IdentityImage>();
+        requireReady(files.size());
+        var sources = new ArrayList<StoredImage>(files.size());
         for (var file : files) {
+            validateImageType(file.getContentType(), file.getSize());
             try {
-                images.add(readImage(file, usesGateway()));
+                sources.add(new StoredImage(file.getContentType(), file.getBytes()));
             } catch (IOException ex) {
                 throw new BadRequestException("Không mở được ảnh CCCD. Hãy chọn lại tệp JPG/PNG.");
             }
         }
+        return scan(sources);
+    }
+
+    Map<String, String> readStored(List<StoredImage> images) {
+        requireReady(images.size());
+        return scan(images);
+    }
+
+    private void requireReady(int count) {
+        if (!available()) {
+            throw new AppException("Máy chủ chưa cấu hình " + providerName() + " để quét CCCD. Bạn có thể nhập thông tin bằng tay.",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        if (count < 1 || count > 2) throw new BadRequestException("Chọn một hoặc hai ảnh CCCD JPG/PNG.");
+    }
+
+    private Map<String, String> scan(List<StoredImage> sources) {
+        var images = new ArrayList<IdentityImage>(sources.size());
+        for (var source : sources) {
+            try {
+                images.add(readImage(source, usesGateway()));
+            } catch (IOException ex) {
+                throw new BadRequestException("Không mở được ảnh CCCD. Hãy kiểm tra ảnh JPG/PNG.");
+            }
+        }
+        int pageCount = images.size();
         var fields = new LinkedHashMap<String, Object>();
         FIELDS.keySet().forEach(field -> fields.put(field, Map.of("type", "string")));
         var cardsSchema = new LinkedHashMap<String, Object>(Map.of("type", "array",
                 "items", Map.of("type", "object", "properties", fields, "additionalProperties", false)));
         if (provider == Provider.GEMINI) {
-            cardsSchema.put("minItems", files.size());
-            cardsSchema.put("maxItems", files.size());
+            cardsSchema.put("minItems", pageCount);
+            cardsSchema.put("maxItems", pageCount);
         } else {
             cardsSchema.put("minItems", 1);
         }
@@ -151,7 +175,7 @@ public class TenantIdentityVlm {
         try {
             for (int attempt = 1; ; attempt++) {
                 try {
-                    return requestScan(body, files.size(), Duration.ofSeconds(attempt == 1 ? 12 : 6));
+                    return requestScan(body, pageCount, Duration.ofSeconds(attempt == 1 ? 12 : 6));
                 } catch (ScanFailure ex) {
                     // These fields are allowlisted diagnostics. Never include provider bodies or exception details.
                     log.warn("Identity scan failed: provider={}, model={}, attempt={}, reason={}, providerStatus={}",
@@ -246,12 +270,17 @@ public class TenantIdentityVlm {
         }, status);
     }
 
-    private static IdentityImage readImage(MultipartFile file, boolean optimizeLargeImages) throws IOException {
-        String mime = file.getContentType();
-        if (file.isEmpty() || file.getSize() > MAX_BYTES || !("image/jpeg".equals(mime) || "image/png".equals(mime))) {
+    private static void validateImageType(String mime, long size) {
+        if (size < 1 || size > MAX_BYTES || !("image/jpeg".equals(mime) || "image/png".equals(mime))) {
             throw new BadRequestException("Mỗi ảnh CCCD phải là JPG hoặc PNG, tối đa 5 MB.");
         }
-        try (var input = file.getInputStream(); var image = new MemoryCacheImageInputStream(input)) {
+    }
+
+    private static IdentityImage readImage(StoredImage source, boolean optimizeLargeImages) throws IOException {
+        String mime = source.mime();
+        byte[] bytes = source.bytes();
+        validateImageType(mime, bytes.length);
+        try (var image = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(image);
             if (!readers.hasNext()) throw new BadRequestException("Tệp đã chọn không phải ảnh JPG/PNG hợp lệ.");
             var reader = readers.next();
@@ -266,7 +295,6 @@ public class TenantIdentityVlm {
                 reader.dispose();
             }
         }
-        byte[] bytes = file.getBytes();
         if (optimizeLargeImages && bytes.length > GATEWAY_IMAGE_OPTIMIZATION_THRESHOLD) {
             var optimized = ContractPdfCompiler.optimizeForOcr(mime, bytes);
             return new IdentityImage(optimized.mimeType(), Base64.getEncoder().encodeToString(optimized.bytes()));

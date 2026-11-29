@@ -19,7 +19,6 @@ export default function VerificationLocationMap({ summary, submission }) {
         {submission?.nearby && <div><dt>Địa điểm lân cận:</dt><dd>{submission.nearby}</dd></div>}
       </dl>
       <RoomLocationMap
-        osmOnly
         room={{
           propertyName: summary.name,
           address,

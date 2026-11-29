@@ -572,18 +572,6 @@
   min-width: 0;
 }
 
-.property-registration .prw-lookup-box .registration-location-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.property-registration .prw-lookup-box .registration-location-actions small {
-  font-size: 0.75rem;
-  color: var(--prw-subtle);
-}
-
 .property-registration .prw-lookup-box .p-button {
   display: inline-flex;
   align-items: center;
@@ -1562,6 +1550,16 @@
   font-weight: 500 !important;
   color: var(--prw-muted) !important;
   white-space: pre-wrap;
+}
+
+.property-registration .prw-summary-dl dd.prw-review-map {
+  margin-top: 8px;
+  font-weight: 400;
+  overflow-wrap: normal;
+}
+
+.property-registration .prw-review-map :is(.leaflet-container, .nh-google-canvas) {
+  height: clamp(10rem, 24vw, 13rem);
 }
 
 .property-registration .prw-summary-tags-block + .prw-summary-tags-block {

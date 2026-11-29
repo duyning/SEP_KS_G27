@@ -11,7 +11,8 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     fs.mkdirSync(output, {recursive: true});
     const page = await browser.newPage({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
     page.setDefaultTimeout(20000);
-    const writes = [], errors = [], types = [];
+    const writes = [], errors = [], types = [], descriptionRequests = [];
+    const studioDescription = 'Studio A có diện tích 25 m², sức chứa 2 người và được trang bị điều hòa.';
     const property = {propertyId: 12, name: 'Nhà trọ kiểm thử', status: 'ACTIVE'};
     const photo = {name: 'studio.png', mimeType: 'image/png', buffer: Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=', 'base64')};
@@ -23,6 +24,12 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const request = route.request();
       const url = new URL(request.url()).pathname;
       const ok = data => route.fulfill({json: {success: true, data}});
+      if (url === '/api/property-writing/room-type-description') {
+        const facts = request.postDataJSON();
+        descriptionRequests.push(facts);
+        if (facts.name === 'Studio A') return ok({description: studioDescription});
+        return route.fulfill({status: 503, json: {success: false, message: 'AI tạm thời gián đoạn trong kiểm thử.'}});
+      }
       if (url === '/api/auth/me') return ok({userId: 1, fullName: 'Chủ trọ', role: 'ROOM_HOST'});
       if (url === '/api/host/room-types' || url === '/api/host/rooms') {
         assert.equal(request.method(), 'GET');
@@ -70,13 +77,23 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       await btn('Tạo loại phòng và phòng').first().click();
       await page.getByRole('heading', {name: 'Thiết lập phòng nhiều tầng'}).waitFor();
     };
-    const typeDraft = async (name, amount, file) => {
-      await btn('Thêm loại phòng').click();
+    const fillType = async (name, amount, file = photo) => {
       await nameField.fill(name);
       await page.locator('#rt-areaSqm').fill('25');
       await price.pressSequentially(String(amount));
       assert.equal(await price.inputValue(), Number(amount).toLocaleString('vi-VN'));
-      if (file) await page.locator('#rt-photos').setInputFiles(file);
+      await page.locator('#rt-photos').setInputFiles(file);
+      await page.getByRole('checkbox', {name: 'Điều hòa', exact: true}).check();
+      for (const key of ['electricityPrice', 'waterPrice', 'internetPrice', 'servicePrice']) await page.locator('#rt-' + key).fill('0');
+      const method = name === 'Studio A' ? 'FIXED_PER_ROOM' : name === 'Studio B' ? 'PER_PERSON' : 'METER_BASED';
+      await page.locator('#rt-waterCalculationMethod').selectOption(method);
+      const unit = method === 'FIXED_PER_ROOM' ? 'đ/phòng/tháng' : method === 'PER_PERSON' ? 'đ/người/tháng' : 'đ/m³';
+      assert.equal(await page.locator('.rtc-water-price .rt-input-unit > span').innerText(), unit);
+      await page.locator('#rt-waterPrice').fill(method === 'FIXED_PER_ROOM' ? '60000' : method === 'PER_PERSON' ? '25000' : '0');
+    };
+    const typeDraft = async (name, amount, file = photo) => {
+      await btn('Thêm loại phòng').click();
+      await fillType(name, amount, file);
       await btn('Thêm vào bản nháp').click();
       await page.getByRole('dialog').waitFor({state: 'detached'});
     };
@@ -87,12 +104,26 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     assert.equal(await page.evaluate(key => sessionStorage.getItem(key), storageKey), null);
     assert.equal(writes.length, 0);
 
+    await btn('Thêm loại phòng').click();
+    await nameField.fill('Thử loại phòng thiếu dữ liệu');
+    await page.locator('#rt-areaSqm').fill('25');
+    await price.fill('2000000');
+    await btn('Thêm vào bản nháp').click();
+    await text('Chọn ít nhất 1 ảnh thực tế của loại phòng.').waitFor();
+    await page.getByRole('alert').filter({hasText: 'Chọn ít nhất 1 tiện nghi có sẵn.'}).waitFor();
+    assert.equal(await text('Nhập mức phí hoặc 0 nếu không thu phí.').count(), 4);
+    assert.equal(descriptionRequests.length, 0);
+    const createDialog = page.getByRole('dialog', {name: 'Thêm loại phòng mới', exact: true});
+    for (const width of [375, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 1000});
+      assert.ok(await createDialog.locator('.rtc-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 2));
+    }
+    await btn('Hủy').click();
+
     await typeDraft('Studio A', 2200000, photo);
     await typeDraft('Studio B', 2300000);
     await btn('Thêm loại phòng').click();
-    await nameField.fill('studio a');
-    await page.locator('#rt-areaSqm').fill('30');
-    await price.fill('1800000');
+    await fillType('studio a', 1800000);
     await btn('Thêm vào bản nháp').click();
     await text('Tên loại phòng đã có trong nhà trọ hoặc trong bản nháp.').waitFor();
     await btn('Hủy').click();
@@ -107,6 +138,12 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.getByText('Mở loại phòng để chọn lại ảnh sau khi tải lại trang.', {exact: true}).waitFor();
     assert.equal(await btn('Tạo 2 loại phòng và 2 phòng').isDisabled(), true);
     await page.getByRole('dialog').getByRole('button', {name: 'Sửa Studio A', exact: true}).click();
+    assert.equal(await page.locator('#rt-waterCalculationMethod').inputValue(), 'FIXED_PER_ROOM');
+    await page.locator('#rt-photos').setInputFiles(photo);
+    await btn('Cập nhật bản nháp').click();
+    await page.getByRole('dialog').waitFor({state: 'detached'});
+    await review();
+    await page.getByRole('dialog').getByRole('button', {name: 'Sửa Studio B', exact: true}).click();
     await page.locator('#rt-photos').setInputFiles(photo);
     await btn('Cập nhật bản nháp').click();
     await page.getByRole('dialog').waitFor({state: 'detached'});
@@ -135,8 +172,14 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.getByRole('heading', {name: 'Chọn phòng công khai', exact: true}).waitFor();
     assert.equal(await page.locator('.rp-room').count(), 2);
     assert.deepEqual(writes[0], writes[1]);
-    assert.deepEqual(writes[1].setup.types.map(type => [type.details.roomType, type.photoCount]), [['Studio A', 1], ['Studio B', 0]]);
-    assert.deepEqual(writes[1].photos, ['studio.png']);
+    assert.deepEqual(writes[1].setup.types.map(type => [type.details.roomType, type.photoCount]), [['Studio A', 1], ['Studio B', 1]]);
+    assert.deepEqual(writes[1].photos, ['studio.png', 'studio.png']);
+    assert.deepEqual(descriptionRequests[0], {name: 'Studio A', areaSqm: 25, capacity: 2, price: 2200000, amenities: ['Điều hòa']});
+    assert.equal(writes[1].setup.types[0].details.description, studioDescription);
+    assert.ok(writes[1].setup.types[1].details.description.includes('Điều hòa'));
+    assert.ok(writes[1].setup.types.every(type => type.details.servicePrice === 0));
+    assert.deepEqual(writes[1].setup.types.map(({ details }) => [details.waterCalculationMethod, details.waterPrice]),
+      [['FIXED_PER_ROOM', 60000], ['PER_PERSON', 25000]]);
     assert.deepEqual(rooms.map(room => room.roomType), ['Studio A', 'Studio B']);
 
     await open();

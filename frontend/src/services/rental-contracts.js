@@ -1,10 +1,14 @@
 import {ApiError,request} from './auth.js';
 import {ROOM_AMENITIES} from './room-types.js';
+import {waterMethodMeta} from './utilities-v2.js';
+
+const roomTypeWaterUnit = roomType => roomType?.waterCalculationMethod
+  ? waterMethodMeta(roomType.waterCalculationMethod).contractUnit : 'người';
 
 const basePath='/api/host/rental-contracts';
 export const HOUSE_RENTAL_TEMPLATE='HOUSE_RENTAL';
 export const LANDLORD_IDENTITY_FIELDS=[
-  'landlordName','landlordIdentity','landlordAddress','landlordBirthDate','landlordIdentityDate',
+  'landlordName','landlordIdentity','landlordAddress','landlordBirthDate','landlordIdentityDate','landlordIdentityPlace',
 ];
 export const MAX_ADDITIONAL_OCCUPANTS=199;
 export const contractOccupants=draft=>draft.includeOccupants===false?[]:draft.additionalOccupants??[];
@@ -171,7 +175,7 @@ export const newContract=(room,user={},roomType=null)=>({
   electricityPrice:toDigitString(roomType?.electricityPrice),
   initialElectricityReading:'',
   waterPrice:toDigitString(roomType?.waterPrice),
-  waterUnit:'người',
+  waterUnit:roomTypeWaterUnit(roomType),
   initialWaterReading:'',
   internetPrice:toDigitString(roomType?.internetPrice),
   servicePrice:toDigitString(roomType?.servicePrice),
@@ -193,6 +197,17 @@ export function prefillLandlordIdentity(draft,identity){
   if(!identity||draft.reviewed)return draft;
   const fields=LANDLORD_IDENTITY_FIELDS.filter(key=>identity[key]&&!draft.editedLandlordFields?.[key]);
   return fields.length?{...draft,...Object.fromEntries(fields.map(key=>[key,identity[key]]))}:draft;
+}
+
+function parseLandlordIdentity(value){
+  if(value==null)return null;
+  if(typeof value!=='object'||Array.isArray(value)||
+    LANDLORD_IDENTITY_FIELDS.some(key=>value[key]!=null&&typeof value[key]!=='string')||
+    (value.landlordIdentity&&!/^(?:[0-9]{9}|[0-9]{12})$/.test(value.landlordIdentity))||
+    ['landlordBirthDate','landlordIdentityDate'].some(key=>value[key]&&!isValidIsoDate(value[key]))){
+    throw new ApiError('Chưa đọc được thông tin CCCD đã nộp.',502);
+  }
+  return LANDLORD_IDENTITY_FIELDS.some(key=>value[key]?.trim())?value:null;
 }
 
 export function contractBlanks(terms){
@@ -452,7 +467,7 @@ export const newExternalContract=(room,user={},roomType=null,initialTenancy=null
     electricityPrice:toDigitString(roomType?.electricityPrice),
     initialElectricityReading:initialTenancy?.initialElectricityReading!=null?String(initialTenancy.initialElectricityReading):'',
     waterPrice:toDigitString(roomType?.waterPrice),
-    waterUnit:initialTenancy?.initialWaterReading!=null?'m³':'người',
+    waterUnit:initialTenancy?.initialWaterReading!=null?'m³':roomTypeWaterUnit(roomType),
     initialWaterReading:initialTenancy?.initialWaterReading!=null?String(initialTenancy.initialWaterReading):'',
     internetPrice:toDigitString(roomType?.internetPrice),
     servicePrice:toDigitString(roomType?.servicePrice),
@@ -651,7 +666,7 @@ export function extractRoomUtilities(roomType){
   const toAmount=value=>(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))?null:Number(value);
   return [
     {key:'electricityPrice',label:'Tiền điện',amount:toAmount(roomType?.electricityPrice),unit:'kWh',basis:'Tính theo chỉ số công tơ, thanh toán vào cuối các tháng'},
-    {key:'waterPrice',label:'Tiền nước',amount:toAmount(roomType?.waterPrice),unit:'người',basis:'Thanh toán vào đầu các tháng'},
+    {key:'waterPrice',label:'Tiền nước',amount:toAmount(roomType?.waterPrice),unit:roomTypeWaterUnit(roomType),basis:'Thanh toán vào đầu các tháng'},
     {key:'internetPrice',label:'Internet / Wifi',amount:toAmount(roomType?.internetPrice),unit:'phòng / tháng',basis:'Cố định theo phòng'},
     {key:'servicePrice',label:'Dịch vụ chung',amount:toAmount(roomType?.servicePrice),unit:'người / tháng',basis:'Tính theo số người ở'},
   ];
@@ -1049,12 +1064,23 @@ export function contractText(params){
 
 const signingBasePath = '/api/rental-contract-signing';
 
+function validSigningShareUrl(value) {
+  if (typeof value !== 'string') return false;
+  if (/^https:\/\//i.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname) &&
+      !url.username && !url.password && !url.search && url.pathname === '/contracts/sign' &&
+      /^#local\.[A-Za-z0-9_-]{43}$/.test(url.hash);
+  } catch {
+    return false;
+  }
+}
+
 async function signingSms(path, options) {
   const receipt = await request(path, { method: 'POST', ...options });
   if (typeof receipt?.maskedPhone !== 'string' || !Number.isFinite(Date.parse(receipt.expiresAt))
-      || !Number.isFinite(Date.parse(receipt.resendAt))
-      || (receipt.shareUrl != null && (typeof receipt.shareUrl !== 'string'
-          || !/^https:\/\//i.test(receipt.shareUrl) || typeof receipt.deliveryError !== 'string'))) {
+      || !Number.isFinite(Date.parse(receipt.resendAt))) {
     throw new ApiError('Chưa xác nhận được trạng thái gửi SMS. Vui lòng thử lại.', 502);
   }
   return receipt;
@@ -1067,8 +1093,16 @@ export const rentalContractsApi={
   signOwner(id, body, signal) {
     return request(`/${id}/signature`, { basePath, method: 'POST', body, signal });
   },
-  sendSigningLink(id, signal) {
-    return signingSms(`/${id}/signing-link`, { basePath, signal });
+  async sendSigningLink(id, signal, email) {
+    const receipt = await request(`/${id}/signing-link`, {
+      basePath, method: 'POST', signal, body: email ? { email } : undefined,
+    });
+    if (typeof receipt?.maskedEmail !== 'string' || !Number.isFinite(Date.parse(receipt.expiresAt))
+        || !Number.isFinite(Date.parse(receipt.resendAt))
+        || (receipt.shareUrl != null && (!validSigningShareUrl(receipt.shareUrl) || typeof receipt.deliveryError !== 'string'))) {
+      throw new ApiError('Chưa xác nhận được trạng thái gửi email. Vui lòng thử lại.', 502);
+    }
+    return receipt;
   },
   async createLocalSigningLink(id, signal) {
     const link = await request(`/${id}/signing-link/local`, { basePath, method: 'POST', signal });
@@ -1094,14 +1128,10 @@ export const rentalContractsApi={
     return value;
   },
   async landlordIdentity(roomId,signal){
-    const value=await request(`/rooms/${roomId}/landlord-identity`,{basePath,signal});
-    if(value==null)return null;
-    if(!LANDLORD_IDENTITY_FIELDS.every(key=>typeof value[key]==='string')||
-        !/^[0-9]{12}$/.test(value.landlordIdentity)||
-        !isValidIsoDate(value.landlordBirthDate)||!isValidIsoDate(value.landlordIdentityDate)){
-      throw new ApiError('Chưa đọc được thông tin CCCD đã nộp.',502);
-    }
-    return value;
+    return parseLandlordIdentity(await request(`/rooms/${roomId}/landlord-identity`,{basePath,signal}));
+  },
+  async scanLandlordIdentity(roomId,signal){
+    return parseLandlordIdentity(await request(`/rooms/${roomId}/landlord-identity?consent=true`,{basePath,method:'POST',signal}));
   },
   async electricityHandoverHint(roomId,signal){
     return request(`/rooms/${roomId}/electricity-handover-hint`,{basePath,signal});

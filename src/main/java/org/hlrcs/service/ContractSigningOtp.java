@@ -29,24 +29,20 @@ public class ContractSigningOtp {
     private final ObjectMapper json;
     private final URI configuredUrl;
     private final String otpTemplate;
-    private final String inviteTemplate;
 
     public ContractSigningOtp(PhoneOtpProvider sms, PasswordEncoder encoder, ObjectMapper json,
                               @Value("${app.contract-signing.public-url}") String publicUrl,
-                              @Value("${app.contract-signing.otp-template}") String otpTemplate,
-                              @Value("${app.contract-signing.invite-template:}") String inviteTemplate) {
+                              @Value("${app.contract-signing.otp-template}") String otpTemplate) {
         this.sms = sms;
         this.encoder = encoder;
         this.json = json;
         this.configuredUrl = parseUrl(publicUrl);
         this.otpTemplate = otpTemplate;
-        this.inviteTemplate = inviteTemplate.isBlank()
-                ? "NestHub moi ban xem va ky hop dong thue phong: {link}" : inviteTemplate;
     }
 
     public enum Party { OWNER, TENANT }
 
-    public enum LinkMode { SMS, LOCAL, UNAVAILABLE }
+    public enum LinkMode { EMAIL, LOCAL, UNAVAILABLE }
 
     public record Receipt(String maskedPhone, Instant expiresAt, Instant resendAt) {}
 
@@ -108,16 +104,12 @@ public class ContractSigningOtp {
     }
 
     String invitationUrl(String token) {
-        if (linkMode() != LinkMode.SMS) {
-            throw new AppException("Máy chủ cần địa chỉ HTTPS của NestHub để gửi link hợp đồng qua SMS.",
+        if (linkMode() == LinkMode.UNAVAILABLE) {
+            throw new AppException("Máy chủ cần cấu hình địa chỉ NestHub để gửi liên kết ký qua email.",
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
         String origin = configuredUrl.toString().replaceFirst("/+$", "");
         return origin + "/contracts/sign#" + token;
-    }
-
-    void sendInvitation(String phone, String url) {
-        sms.sendInvitation(international(phone), fill(inviteTemplate, "{link}", url));
     }
 
     LinkMode linkMode() {
@@ -125,7 +117,7 @@ public class ContractSigningOtp {
         String host = configuredUrl.getHost().toLowerCase(Locale.ROOT);
         if (localOrigin(configuredUrl)) return LinkMode.LOCAL;
         if ("https".equalsIgnoreCase(configuredUrl.getScheme()) && host.contains(".")
-                && !host.startsWith("127.") && !host.endsWith(".localhost")) return LinkMode.SMS;
+                && !host.startsWith("127.") && !host.endsWith(".localhost")) return LinkMode.EMAIL;
         return LinkMode.UNAVAILABLE;
     }
 

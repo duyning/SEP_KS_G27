@@ -45,6 +45,24 @@ class TenantIdentityVlmTests {
             json, TenantIdentityVlm.Provider.GEMINI, "test-key", "gemini-3.1-flash-lite", "", http);
 
     @Test
+    void readsTextFromAlreadyStoredImagesThroughTheSameScanner() throws Exception {
+        var front = new TenantIdentityVlm.StoredImage("image/png", image(20, 40).getBytes());
+        var back = new TenantIdentityVlm.StoredImage("image/png", image(40, 20).getBytes());
+        var output = Map.of("cards", List.of(
+                Map.of("name", "Nguyễn Văn Mẫu", "identity", "000000001"),
+                Map.of("address", "Địa chỉ kiểm thử", "identityPlace", "Cơ quan cấp")));
+        var ready = response(200, json.writeValueAsString(Map.of("stop_reason", "end_turn", "content",
+                List.of(Map.of("type", "text", "text", json.writeValueAsString(output))))));
+        when(http.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(ready);
+
+        var scanned = LandlordIdentityReader.Details.fromScan(claudeScanner().readStored(List.of(front, back)));
+        assertEquals("Nguyễn Văn Mẫu", scanned.landlordName());
+        assertEquals("000000001", scanned.landlordIdentity());
+        assertEquals("Địa chỉ kiểm thử", scanned.landlordAddress());
+        assertEquals("Cơ quan cấp", scanned.landlordIdentityPlace());
+    }
+
+    @Test
     void configuredGatewayTakesPriorityAndReadsBothSides() throws Exception {
         var gateway = new ContractVisionGateway(json, "gateway-test-key", "https://hhtechapi.com/v1/",
                 "claude-opus-5-5", 45, 60, 60, 90);

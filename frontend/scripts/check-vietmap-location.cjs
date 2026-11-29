@@ -23,7 +23,10 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   if(p==='/api/property-location/reverse'){
    reverseCalls++;reverseInputs.push(body);if(mode==='delay')await new Promise(resolve=>setTimeout(resolve,450));
    if(mode==='error')return r.fulfill({status:503,json:{success:false,message:'Vietmap tạm hết hạn mức (fixture).'}}).catch(()=>{});
-   return ok({...chosen,...body,addressDetail:'Địa chỉ gợi ý theo ghim'});
+   const addressDetail = actor === 'USER'
+    ? '7PH72HH7+M5, Xã Hạ Bằng,Thành phố Hà Nội'
+    : 'Địa chỉ gợi ý theo ghim';
+   return ok({...chosen,...body,addressDetail,commune:actor === 'USER' ? 'Hạ Bằng' : chosen.commune});
   }
   if(p.endsWith('/location/resolve'))return ok(chosen);
   if(p==='/api/host-onboarding/current')return ok({account:null,registration:null});
@@ -46,5 +49,16 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  // The combined applicant uses the same authenticated location search without receiving host management permissions.
  actor='USER';enabled=true;await page.goto(base+'/become-host');await page.locator('#identityImage').setInputFiles({name:'front.png',mimeType:'image/png',buffer:png});await page.locator('#identityBackImage').setInputFiles({name:'back.png',mimeType:'image/png',buffer:png});await page.locator('#agreementCheck').check();await page.locator('#btnSubmitForm').click();
  const form=page.locator('.property-registration');await form.locator('#name').fill('Nhà trọ đăng ký gộp');await form.locator('#description').fill('Nhà trọ đăng ký thử nghiệm có đầy đủ thông tin vị trí.');await form.getByRole('button',{name:'Tiếp tục',exact:true}).click();await page.getByRole('combobox',{name:'Tìm địa chỉ hoặc dán liên kết Google Maps',exact:true}).waitFor();await input.fill('Nhà trọ');await page.getByRole('listbox',{name:'Địa chỉ gợi ý'}).getByRole('option').waitFor();await input.press('ArrowDown');await input.press('Enter');await page.waitForFunction(()=>document.querySelector('#addressDetail')?.value==='Địa chỉ được chọn từ Vietmap');assert.equal(await page.locator('#commune').inputValue(),'Thạch Hòa');
- assert.deepEqual(errors,[]);console.log('PASS autocomplete debounce/stale response, keyboard selection, single Place, pin reverse preserving coordinates, edit race, quota failure, locked fields, legacy fallback, combined USER registration, four widths. Mock API only.');
+ assert.equal(await form.getByRole('button',{name:'Điền thông tin từ ghim hiện tại',exact:true}).count(),0);
+ assert.equal(await form.getByText(/Chỉ điền các trường được phép chỉnh sửa|Nhập tọa độ vĩ độ/).count(),0);
+ assert.equal(await form.locator('#latitude,#longitude,.registration-map-hint').count(),0);
+ await form.getByText('Đã ghim vị trí',{exact:true}).waitFor();
+ await form.locator('.leaflet-container').click({position:{x:170,y:120}});
+ await page.waitForFunction(()=>document.querySelector('#addressDetail')?.value==='Xã Hạ Bằng, Thành phố Hà Nội');
+ assert.equal(await form.locator('#commune').inputValue(),'Hạ Bằng');
+ for(const width of [375,768,1024,1440]){
+  await page.setViewportSize({width,height:1000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),`Registration fits ${width}px`);
+ }
+ assert.deepEqual(errors,[]);console.log('PASS autocomplete debounce/stale response, keyboard selection, single Place, pin reverse preserving coordinates, edit race, quota failure, locked fields, legacy fallback, simplified combined USER registration, four widths. Mock API only.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

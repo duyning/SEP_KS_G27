@@ -40,6 +40,13 @@ import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
 const amountText = value => money(vndValue(value));
+const deliveryLabels = {
+  QUEUED: { text: 'Chờ gửi', tone: 'is-muted' },
+  SKIPPED: { text: 'Bỏ qua', tone: 'is-muted' },
+  FAILED: { text: 'Gửi lỗi', tone: 'is-danger' },
+  SENT: { text: 'Đã gửi', tone: 'is-ok' },
+  DELIVERED: { text: 'Đã chuyển phát', tone: 'is-ok' },
+};
 
 export default function BillingDetailDrawer({
   bill: initialBill,
@@ -487,6 +494,11 @@ export default function BillingDetailDrawer({
                   </>
                 )}
               </div>
+              {bill.emailStatus === 'SENT' && (
+                <p className="hb-history-note">
+                  Máy chủ gửi thư đã tiếp nhận hóa đơn. Nếu chưa thấy thư, hãy kiểm tra đúng địa chỉ nhận và mục thư rác.
+                </p>
+              )}
               {bill.emailLastError && (
                 <p className="hb-history-note is-danger-text" style={{ marginBottom: 8 }}>
                   {bill.emailLastError}
@@ -550,22 +562,31 @@ export default function BillingDetailDrawer({
                 </div>
               ) : (
                 <ul className="hb-history-list">
-                  {detail.notificationLogs.map(log => (
-                    <li key={log.id} className="hb-history-item">
-                      <div className="hb-history-top">
-                        <strong>{notificationChannelLabels[log.channel] || log.channel}</strong>
-                        <span className={`hb-mini-status ${log.deliveryStatus === 'FAILED' ? 'is-danger' : 'is-ok'}`}>
-                          {log.deliveryStatus === 'FAILED' ? 'Gửi lỗi' : log.deliveryStatus === 'DELIVERED' ? 'Đã chuyển phát' : 'Đã gửi'}
-                        </span>
-                      </div>
-                      <div className="hb-history-meta">
-                        <span>{log.recipientContact || log.recipientName}</span>
-                        <span>·</span>
-                        <span>{new Date(log.sentAt).toLocaleString('vi-VN')}</span>
-                      </div>
-                      {log.errorReason && <p className="hb-history-note is-danger-text">{log.errorReason}</p>}
-                    </li>
-                  ))}
+                  {detail.notificationLogs.map(log => {
+                    const status = deliveryLabels[log.deliveryStatus];
+                    return (
+                      <li key={log.id} className="hb-history-item">
+                        <div className="hb-history-top">
+                          <strong>{notificationChannelLabels[log.channel] || log.channel}</strong>
+                          <span className={`hb-mini-status ${status?.tone || 'is-muted'}`}>
+                            {log.channel === 'EMAIL' && log.deliveryStatus === 'SENT'
+                              ? emailStatuses.SENT
+                              : status?.text || log.deliveryStatus}
+                          </span>
+                        </div>
+                        <div className="hb-history-meta">
+                          <span>{log.recipientContact || log.recipientName}</span>
+                          <span>·</span>
+                          <span>{new Date(log.sentAt).toLocaleString('vi-VN')}</span>
+                        </div>
+                        {log.errorReason && (
+                          <p className={`hb-history-note${log.deliveryStatus === 'FAILED' ? ' is-danger-text' : ''}`}>
+                            {log.errorReason}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>

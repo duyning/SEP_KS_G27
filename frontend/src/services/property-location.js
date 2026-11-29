@@ -1,5 +1,6 @@
 import { request, ApiError } from './auth.js';
 import { roomCoordinates } from './map-location.js';
+import { stripAddressPlusCode } from './property-registration.js';
 
 export async function lookupPropertyLocation(input, signal) {
   const data=await request('/location/resolve',{basePath:'/api/host/property-registrations',method:'POST',body:{input},signal});
@@ -38,6 +39,10 @@ export function applyLocationSuggestion(form,data,editableFields){
   if(allowed.has('latitude')&&allowed.has('longitude')&&roomCoordinates(data)){
     next.latitude=String(data.latitude);next.longitude=String(data.longitude);
   }
-  for(const field of ['addressDetail','commune','nearby'])if(allowed.has(field)&&typeof data[field]==='string'&&data[field].trim())next[field]=data[field];
+  if (allowed.has('addressDetail') && typeof data.addressDetail === 'string') {
+    const address = stripAddressPlusCode(data.addressDetail);
+    if (address.trim()) next.addressDetail = address;
+  }
+  for(const field of ['commune','nearby'])if(allowed.has(field)&&typeof data[field]==='string'&&data[field].trim())next[field]=data[field];
   return next;
 }

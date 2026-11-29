@@ -1,5 +1,6 @@
 import { detailDate, detailPhone, moveInEstimate, zaloLink } from './accommodation-detail.js';
 import { ROOM_AMENITIES } from './room-types.js';
+import { waterMethodMeta } from './utilities-v2.js';
 import { AMENITIES, formatRuleLabel } from './property-registration.js';
 
 export const detailMoney = value => Number.isFinite(value) ? `${new Intl.NumberFormat('vi-VN').format(value)} đ` : 'Chưa cập nhật';
@@ -10,6 +11,7 @@ export function toDetailPrototype(item) {
   const estimate = moveInEstimate(item.price, item.deposit), phone = detailPhone(item.publicContact?.phone);
   const area = item.address || 'Chưa cập nhật địa chỉ';
   const locationKey = /tân xã/i.test(area) ? 'tan-xa' : /thạch hòa/i.test(area) ? 'thach-hoa' : /bình yên/i.test(area) ? 'binh-yen' : 'all';
+  const water = waterMethodMeta(item.waterCalculationMethod);
   return {
     title: `${item.propertyName} – ${item.roomTypeName}`, location: area, locationShort: area.split(',').slice(-2).join(',').trim(), locationKey,
     availability: item.availableRooms > 0 ? `Còn ${item.availableRooms} phòng trống` : 'Hết phòng', featured: false,
@@ -18,7 +20,7 @@ export function toDetailPrototype(item) {
     specs: { capacity: item.capacity ? `${item.capacity} người` : 'Chưa cập nhật', bedroom: 'Liên hệ chủ trọ', bathroom: item.amenities.includes('privateBathroom') ? 'Khép kín riêng' : 'Chưa cập nhật', furniture: amenities.filter((_, index) => ['bed', 'wardrobe', 'desk', 'refrigerator'].includes(item.amenities[index])).join(', ') || 'Theo tiện nghi đã khai báo' },
     moveInDate: 'Liên hệ xác nhận', price: item.price, priceDisplay: detailMoney(item.price),
     electric: Number.isFinite(item.electricityPrice) ? `${detailMoney(item.electricityPrice)}/kWh` : 'Chưa cập nhật', electricNote: 'Tính theo lượng điện sử dụng thực tế.',
-    water: Number.isFinite(item.waterPrice) ? `${detailMoney(item.waterPrice)}/m³` : 'Chưa cập nhật', waterNote: 'Xác nhận chỉ số và cách tính với chủ trọ.',
+    water: Number.isFinite(item.waterPrice) ? `${detailMoney(item.waterPrice)}${water.unit.slice(1)}` : 'Chưa cập nhật', waterNote: water.description,
     internet: Number.isFinite(item.internetPrice) ? `${detailMoney(item.internetPrice)}/phòng/tháng` : 'Chưa cập nhật', internetNote: 'Theo biểu phí do chủ trọ khai báo.',
     deposit: detailMoney(item.deposit), serviceFee: Number.isFinite(item.servicePrice) ? `${detailMoney(item.servicePrice)}/người/tháng` : 'Chưa cập nhật', serviceFeeNote: 'Xác nhận các dịch vụ được bao gồm.',
     parkingFee: 'Liên hệ chủ trọ', parkingFeeNote: item.propertyAmenities.includes('parking') ? 'Có khu vực để xe; xác nhận mức phí trước khi thuê.' : 'Chưa cập nhật thông tin chỗ để xe.',

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Marker } from 'react-leaflet';
 import {
   AlertCircle,
   Building2,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MotionButton } from '../motion/MotionUI.jsx';
 import HostTermsModal from '../HostTermsModal.jsx';
+import { MapCanvas, propertyMarkerIcon } from '../AccommodationMap.jsx';
 import { BRAND } from '../../config/brand.js';
 import {
   AMENITIES,
@@ -23,6 +25,7 @@ import {
   REQUIRED_DOCUMENTS,
   STEPS,
   formatRuleLabel,
+  parsePropertyCoordinates,
   validatePropertyStep
 } from '../../services/property-registration.js';
 
@@ -108,6 +111,7 @@ export default function PropertyReviewStep({
 
   const attachedRequiredDocs = REQUIRED_DOCUMENTS.filter((key) => Boolean(data.documents[key])).length;
   const allReady = stepIssues.length === 0;
+  const propertyPoint = parsePropertyCoordinates(data.latitude, data.longitude);
 
   return (
     <div className="prw-step-body">
@@ -198,14 +202,6 @@ export default function PropertyReviewStep({
               <dd>{data.commune ? `${data.commune}, Hòa Lạc, Hà Nội` : 'Chưa chọn'}</dd>
             </div>
             <div>
-              <dt>Vị trí bản đồ</dt>
-              <dd>
-                {data.latitude && data.longitude
-                  ? `Đã ghim (${data.latitude}, ${data.longitude})`
-                  : 'Chưa ghim tọa độ'}
-              </dd>
-            </div>
-            <div className="is-full">
               <dt>Địa chỉ chi tiết</dt>
               <dd>{data.addressDetail || 'Chưa cung cấp'}</dd>
             </div>
@@ -215,6 +211,27 @@ export default function PropertyReviewStep({
                 <dd>{data.nearby}</dd>
               </div>
             )}
+            <div className="is-full">
+              <dt>Vị trí bản đồ</dt>
+              <dd className={propertyPoint ? 'prw-review-map' : undefined}>
+                {propertyPoint ? (
+                  <MapCanvas
+                    preview
+                    label="Bản đồ ghim vị trí nhà trọ"
+                    points={[propertyPoint]}
+                    markers={[{ id: 'property', point: propertyPoint, title: 'Vị trí nhà trọ' }]}
+                  >
+                    <Marker
+                      position={propertyPoint}
+                      icon={propertyMarkerIcon}
+                      title="Vị trí nhà trọ"
+                      interactive={false}
+                      keyboard={false}
+                    />
+                  </MapCanvas>
+                ) : 'Chưa ghim vị trí nhà trọ'}
+              </dd>
+            </div>
           </dl>
         </AccordionCard>
 

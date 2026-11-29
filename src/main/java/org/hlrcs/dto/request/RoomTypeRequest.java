@@ -1,6 +1,7 @@
 package org.hlrcs.dto.request;
 
 import jakarta.validation.constraints.*;
+import org.hlrcs.entity.PropertyUtilityConfig.WaterCalculationMethod;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -18,5 +19,6 @@ public record RoomTypeRequest(
         @DecimalMin("0") @DecimalMax("999999999") @Digits(integer=9,fraction=0) BigDecimal waterPrice,
         @DecimalMin("0") @DecimalMax("999999999") @Digits(integer=9,fraction=0) BigDecimal internetPrice,
         @DecimalMin("0") @DecimalMax("999999999") @Digits(integer=9,fraction=0) BigDecimal servicePrice,
-        @Size(max=10) List<@NotNull @Positive Integer> retainedImageIds
+        @Size(max=10) List<@NotNull @Positive Integer> retainedImageIds,
+        WaterCalculationMethod waterCalculationMethod
 ) {}

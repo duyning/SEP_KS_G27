@@ -392,7 +392,7 @@ public class AccommodationService {
                     property.getAddress(), imageUrl, type.getPrice(), type.getAreaSqm(), "APPROVED",
                     vacancies.getOrDefault(type.getRoomTypeId(), 0L), type.getCapacity(), roomAmenities(type),
                     type.getElectricityPrice(), type.getWaterPrice(), coordinates[0], coordinates[1],
-                    confirmedAt, freshness, "STALE".equals(freshness), distance(origin, coordinates));
+                    confirmedAt, freshness, "STALE".equals(freshness), distance(origin, coordinates), type.getWaterCalculationMethod());
         }).toList();
     }
 

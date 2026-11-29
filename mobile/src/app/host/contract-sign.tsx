@@ -24,7 +24,6 @@ import { tokenStore } from '@/services/auth';
 import { HostError } from '@/services/host';
 import { validateSignatureSubmission } from '@/services/contract-wizard';
 import {
-  buildSigningUrl,
   contractManagementMeta,
   createContractSigningLink,
   evaluateSignatureProgress,
@@ -79,7 +78,8 @@ function ContractSignContent({
 
   // Tenant invitation sheet state
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [invitation, setInvitation] = useState<ActiveSigningInvitation | null>(null);
+  const [sentInvitation, setInvitation] = useState<ActiveSigningInvitation | null>(null);
+  const invitation = sentInvitation ?? contract?.signingInvitation ?? null;
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
 
@@ -214,7 +214,7 @@ function ContractSignContent({
     }
   };
 
-  const handleCreateInvite = async () => {
+  const handleCreateInvite = async (email?: string) => {
     if (!contract || roomId == null || inviteLock.current) return;
     inviteLock.current = true;
     setInviteBusy(true);
@@ -237,13 +237,13 @@ function ContractSignContent({
           409
         );
       }
-      const res = await createContractSigningLink(latest.id, token, controller.signal);
+      const res = await createContractSigningLink(latest.id, token, controller.signal, email);
       if (!mountedRef.current) return;
-      setInvitation({ url: buildSigningUrl(res.token), expiresAt: res.expiresAt });
-      triggerHaptic('success');
-      setFeedback(
-        `Đã tạo liên kết mời ký (hiệu lực đến ${formatSigningTimestamp(res.expiresAt)}).`
-      );
+      setInvitation(res);
+      if (!res.deliveryError) {
+        triggerHaptic('success');
+        setFeedback(`Đã gửi email mời ký đến ${res.maskedEmail}.`);
+      }
     } catch (err) {
       if (mountedRef.current) {
         triggerHaptic('medium');
@@ -461,7 +461,7 @@ function ContractSignContent({
                   >
                     <Feather name="send" size={14} color={c.primary} />
                     <Text style={s.inviteBtnText}>
-                      {invitation && !inviteExpired ? 'Xem / Chia sẻ liên kết mời ký' : 'Tạo liên kết mời ký'}
+                      {invitation && !inviteExpired ? 'Xem lời mời ký' : 'Gửi email mời ký'}
                     </Text>
                   </AnimatedPressable>
                 </View>
@@ -610,8 +610,8 @@ function ContractSignContent({
                 setInviteError(null);
               }
             }}
-            onCreateInvite={() => {
-              void handleCreateInvite();
+            onCreateInvite={email => {
+              void handleCreateInvite(email);
             }}
           />
         </ScrollView>

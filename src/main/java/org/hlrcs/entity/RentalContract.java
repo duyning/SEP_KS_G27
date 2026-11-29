@@ -36,6 +36,8 @@ public class RentalContract {
     private Instant signingLinkExpiresAt;
     private Instant signingLinkIssuedAt;
     private Instant signingLinkSentAt;
+    @Column(length = 255)
+    private String signingLinkEmail;
     @Column(length=2000) private String ownerSigningOtpJson;
     @Column(length=2000) private String tenantSigningOtpJson;
     @Column(columnDefinition="MEDIUMTEXT") private String ownerSignatureJson;

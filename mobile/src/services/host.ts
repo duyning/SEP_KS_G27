@@ -1,4 +1,5 @@
 import { getApiBase, requestJson, type JsonRequestOptions } from './accommodations';
+import type { WaterCalculationMethod } from './room-utilities';
 export interface HostAttachment {documentId:number;type?:string;fileName?:string;verificationStatus?:string|null}
 export interface HostProperty {
  propertyId:number|null;registrationId?:number;name:string;address:string;displayStatus:string;roomTypeCount:number;totalRooms:number|null;vacantRooms:number|null;pendingViewingCount:number;
@@ -13,7 +14,7 @@ export interface HostRoom { roomId: number; propertyId: number; roomTypeId: numb
 export interface HostViewing { bookingId: number; propertyId: number; propertyName: string; roomTypeId: number; roomType: string; renterName: string; renterPhone: string; scheduledDate: string; status: string; note?: string | null; decisionReason?: string | null; createdAt: string; processedAt?: string | null }
 export interface HostInbox { items: { notificationId: number; bookingId: number; content: string; read: boolean; createdAt: string }[]; hasNext: boolean; unreadCount: number }
 export interface HostDashboard { properties: {propertyId: number; name: string}[]; totalRoomCount: number; availableRoomCount: number; pendingViewingCount: number; pendingRegistrationCount: number; roomTypeCount: number }
-export interface HostRoomType { roomTypeId:number;propertyId:number;roomType:string;price:number|null;areaSqm:number|null;capacity:number;totalRooms:number;vacantRooms:number;deposit?:number|null;description?:string;imageUrl?:string|null;amenities?:string[];electricityPrice?:number|null;waterPrice?:number|null;internetPrice?:number|null;servicePrice?:number|null;images?:{imageId:number;fileName:string}[];createdAt?:string|null;rooms?:HostRoom[];availabilityConfirmedAt?:string|null;availabilityConfirmationStatus?:string|null;availabilityStale?:boolean; }
+export interface HostRoomType { roomTypeId:number;propertyId:number;roomType:string;price:number|null;areaSqm:number|null;capacity:number;totalRooms:number;vacantRooms:number;deposit?:number|null;description?:string;imageUrl?:string|null;amenities?:string[];electricityPrice?:number|null;waterPrice?:number|null;waterCalculationMethod?:WaterCalculationMethod|null;internetPrice?:number|null;servicePrice?:number|null;images?:{imageId:number;fileName:string}[];createdAt?:string|null;rooms?:HostRoom[];availabilityConfirmedAt?:string|null;availabilityConfirmationStatus?:string|null;availabilityStale?:boolean; }
 export interface HostManagedProperty {propertyId:number;name:string;address?:string;status:string}
 export interface HostData { roomTypes:{roomTypes:HostRoomType[];properties?:HostManagedProperty[]}; dashboard: HostDashboard; properties: { records: HostProperty[] }; rooms: { rooms: HostRoom[] }; viewings: { properties?: { propertyId: number; name: string }[]; pendingRegistrationCount?: number; viewings: HostViewing[] }; inbox: HostInbox }
 export type HostResource = keyof HostData;

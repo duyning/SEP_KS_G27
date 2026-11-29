@@ -235,7 +235,7 @@ public class RoomUtilityService {
         var name = lease.occupants().stream().filter(RoomTenancyService.Occupant::primaryTenant)
                 .map(RoomTenancyService.Occupant::name).findFirst().orElse(null);
         var stays = lease.occupants().stream().map(person -> new Stay(person.joinedOn(), person.leftOn())).toList();
-        var mode = waterMode(config);
+        var mode = waterMode(config, room.getRoomType());
         return new Row(room.getRoomId(), room.getRoomNumber(), room.getFloor(), lease.key(), name,
                 target.from(), target.until(), target.limit(), target.handover(), target.issue(), prior == null ? null : prior.getReadOn(),
                 prior == null ? null : prior.getElectricityEnd(), prior == null ? null : prior.getWaterEnd(),
@@ -343,8 +343,11 @@ public class RoomUtilityService {
         return quantity.multiply(rate).setScale(0, RoundingMode.HALF_UP);
     }
 
-    private WaterMode waterMode(RentalContractRequest contract) {
-        if (contract == null || contract.waterUnit() == null) return WaterMode.METER;
+    private WaterMode waterMode(RentalContractRequest contract, org.hlrcs.entity.RoomType type) {
+        if (contract == null || contract.waterUnit() == null || contract.waterUnit().isBlank()) {
+            var method = type.getWaterCalculationMethod();
+            return method == null ? WaterMode.METER : method.toLegacyMode();
+        }
         return switch (contract.waterUnit().strip().toLowerCase(Locale.ROOT)) {
             case "người", "người/tháng" -> WaterMode.PER_PERSON;
             case "tháng", "phòng", "phòng/tháng", "cố định" -> WaterMode.FIXED;

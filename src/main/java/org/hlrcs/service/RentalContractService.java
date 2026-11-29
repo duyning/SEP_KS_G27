@@ -50,6 +50,7 @@ public class RentalContractService {
     private final LandlordIdentityReader landlordIdentities;
     private final RoomMapping roomMapping;
     private final ContractSigningOtp signingOtp;
+    private final ContractSigningEmail signingEmail;
     private final PlatformTransactionManager transactions;
     private static final SecureRandom SIGNING_RANDOM = new SecureRandom();
 
@@ -86,12 +87,13 @@ public class RentalContractService {
     private record SignatureAudit(Integer signerUserId, String documentHash, SignatureView signature,
                                   String verifiedPhone, String smsReference) { }
 
-    public record SigningLink(String maskedPhone, Instant expiresAt, Instant resendAt, String shareUrl, String deliveryError) {
-        SigningLink(String maskedPhone, Instant expiresAt, Instant resendAt) {
-            this(maskedPhone, expiresAt, resendAt, null, null);
+    public record SigningLink(String maskedEmail, Instant expiresAt, Instant resendAt, String shareUrl, String deliveryError) {
+        SigningLink(String maskedEmail, Instant expiresAt, Instant resendAt) {
+            this(maskedEmail, expiresAt, resendAt, null, null);
         }
     }
-    private record PendingInvitation(String phone, String url, String tokenHash, Instant issuedAt, Instant expiresAt) { }
+    private record PendingInvitation(String email, String url, String tokenHash, Instant issuedAt, Instant expiresAt,
+                                     boolean local) { }
     public record LocalSigningLink(String token, Instant expiresAt) { }
     public static final String LOCAL_SIGNING_TOKEN_PREFIX = "local.";
 
@@ -174,6 +176,11 @@ public class RentalContractService {
     @Transactional(readOnly = true)
     public LandlordIdentityReader.Details landlordIdentity(Integer roomId) {
         return landlordIdentities.readApprovedIdentity(owned(roomId).getProperty().getOwner().getUserId()).orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TenantIdentityVlm.StoredImage> landlordIdentityImages(Integer roomId) {
+        return landlordIdentities.approvedImages(owned(roomId).getProperty().getOwner().getUserId());
     }
 
     @Transactional(readOnly = true)
@@ -420,18 +427,7 @@ public class RentalContractService {
         }
         savedDocs = documents.saveAllAndFlush(savedDocs);
 
-        tenancies.attach(
-                room,
-                saved,
-                request.tenantName(),
-                request.tenantPhone(),
-                request.rent(),
-                request.deposit(),
-                request.paymentDay(),
-                request.paymentCycle(),
-                request.startDate(),
-                request.endDate()
-        );
+        tenancies.attach(room, saved, snapshot);
 
         if (!scheduled) {
             if (!"OCCUPIED".equals(room.getStatus())) {
@@ -541,43 +537,63 @@ public class RentalContractService {
         }
     }
 
-    public SigningLink createSigningLink(Long contractId) {
+    public SigningLink createSigningLink(Long contractId, String recipientEmail, String origin, String remoteAddress) {
         var transaction = new TransactionTemplate(transactions);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
-        // Commit the link first. A provider can deliver the SMS even when its acknowledgement is lost.
-        var invitation = Objects.requireNonNull(transaction.execute(tx -> issueSigningInvitation(contractId)));
-        String maskedPhone = ContractSigningOtp.mask(invitation.phone());
+        // The link must remain valid if SMTP accepts the message but its acknowledgement is lost.
+        var invitation = Objects.requireNonNull(transaction.execute(
+                tx -> issueSigningInvitation(contractId, recipientEmail, origin, remoteAddress)));
+        String maskedEmail = maskEmail(invitation.email());
         Instant resendAt = invitation.issuedAt().plusSeconds(60);
         try {
-            signingOtp.sendInvitation(invitation.phone(), invitation.url());
-        } catch (PhoneOtpProvider.TemplateRejected ex) {
-            return new SigningLink(maskedPhone, invitation.expiresAt(), resendAt, invitation.url(), ex.getMessage());
+            signingEmail.sendInvitation(invitation.email(), invitation.url(), invitation.local());
+        } catch (AppException ex) {
+            return new SigningLink(maskedEmail, invitation.expiresAt(), resendAt, invitation.url(), ex.getMessage());
         }
         transaction.executeWithoutResult(tx -> {
             var contract = ownedContractForUpdate(contractId);
             if (invitation.tokenHash().equals(contract.getSigningTokenHash())) contract.setSigningLinkSentAt(Instant.now());
         });
-        return new SigningLink(maskedPhone, invitation.expiresAt(), resendAt);
+        return new SigningLink(maskedEmail, invitation.expiresAt(), resendAt);
     }
 
-    private PendingInvitation issueSigningInvitation(Long contractId) {
+    private PendingInvitation issueSigningInvitation(Long contractId, String recipientEmail, String origin, String remoteAddress) {
         var contract = contractForInvitation(contractId);
+        boolean local = signingOtp.linkMode() == ContractSigningOtp.LinkMode.LOCAL;
+        if (local && !signingOtp.allowLocalLink(origin, remoteAddress)) {
+            throw new AppException("Hãy mở NestHub trên máy đang chạy hệ thống để gửi link ký thử.", HttpStatus.FORBIDDEN);
+        }
         Instant lastIssued = signingLinkIssuedAt(contract);
         Instant now = Instant.now();
         if (lastIssued != null && now.isBefore(lastIssued.plusSeconds(60))) {
             throw new AppException("Vui lòng chờ 60 giây trước khi gửi lại link hợp đồng.", HttpStatus.TOO_MANY_REQUESTS);
         }
-        String phone = tenantPhone(tenantDetails(contract));
-        String token = newSigningToken();
+        var details = tenantDetails(contract);
+        tenantPhone(details);
+        String token = (local ? LOCAL_SIGNING_TOKEN_PREFIX : "") + newSigningToken();
         String url = signingOtp.invitationUrl(token);
+        String requestedEmail = trimOrNull(recipientEmail);
+        String contractEmail = trimOrNull(details.tenantEmail());
+        if (contractEmail != null && requestedEmail != null && !contractEmail.equalsIgnoreCase(requestedEmail)) {
+            throw new BadRequestException("Hãy dùng địa chỉ email của người thuê ghi trên hợp đồng.");
+        }
+        String email = contractEmail == null ? requestedEmail : contractEmail;
+        if (!BillingEmailService.isValidEmail(email) || email.length() > 255) {
+            throw new BadRequestException("Nhập email hợp lệ của người thuê để gửi lời mời ký.");
+        }
         String tokenHash = hash(token);
         Instant expiresAt = now.plus(Duration.ofDays(7));
         contract.setSigningTokenHash(tokenHash);
         contract.setSigningLinkExpiresAt(expiresAt);
         contract.setSigningLinkIssuedAt(now);
         contract.setSigningLinkSentAt(null);
-        return new PendingInvitation(phone, url, tokenHash, now, expiresAt);
+        contract.setSigningLinkEmail(email);
+        return new PendingInvitation(email, url, tokenHash, now, expiresAt, local);
+    }
+
+    private static String maskEmail(String email) {
+        return email.charAt(0) + "•••" + email.substring(email.indexOf('@'));
     }
 
     @Transactional
@@ -585,7 +601,7 @@ public class RentalContractService {
         if (!signingOtp.allowLocalLink(origin, remoteAddress)) throw unavailableSigningLink();
         var contract = contractForInvitation(id);
         if (signingLinkIssuedAt(contract) != null) {
-            throw new AppException("Hợp đồng đã có link gửi qua SMS.", HttpStatus.CONFLICT);
+            throw new AppException("Hợp đồng đã có liên kết ký dành cho người thuê.", HttpStatus.CONFLICT);
         }
         tenantPhone(tenantDetails(contract));
         String token = LOCAL_SIGNING_TOKEN_PREFIX + newSigningToken();
@@ -776,7 +792,7 @@ public class RentalContractService {
 
     private String tenantPhone(RentalContractRequest details) {
         String phone = PhoneVerificationService.normalize(Objects.toString(details.tenantPhone(), "").replaceAll("[()]", ""));
-        if (phone.isEmpty()) throw new BadRequestException("Hợp đồng cần có số điện thoại Việt Nam của người thuê để gửi liên kết ký.");
+        if (phone.isEmpty()) throw new BadRequestException("Hợp đồng cần có số điện thoại Việt Nam của người thuê để nhận mã OTP ký.");
         return phone;
     }
 
@@ -897,8 +913,8 @@ public class RentalContractService {
                 contract.getUploadedAt(),
                 includeOwnerPrivateFields ? contract.getOcrRawTranscript() : null,
                 includeOwnerPrivateFields ? docSummaries : List.of(),
-                includeOwnerPrivateFields && contract.getSigningLinkSentAt() != null
-                        ? new SigningLink(ContractSigningOtp.mask(tenantPhone(details)), contract.getSigningLinkExpiresAt(),
+                includeOwnerPrivateFields && contract.getSigningLinkSentAt() != null && contract.getSigningLinkEmail() != null
+                        ? new SigningLink(maskEmail(contract.getSigningLinkEmail()), contract.getSigningLinkExpiresAt(),
                                 signingLinkIssuedAt(contract).plusSeconds(60))
                         : null,
                 includeOwnerPrivateFields ? signingOtp.linkMode() : null

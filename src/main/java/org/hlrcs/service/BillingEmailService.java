@@ -50,8 +50,7 @@ public class BillingEmailService {
     public static final String TEST_WARNING_TEXT = "ĐÂY LÀ HÓA ĐƠN KIỂM THỬ. VUI LÒNG KHÔNG CHUYỂN TIỀN.";
 
     private final ObjectProvider<JavaMailSender> mailSender;
-    private final String configuredFrom;
-    private final String mailUsername;
+    private final String fromAddress;
     private final String publicAppUrl;
     private final boolean testMode;
     private final Set<String> allowlist;
@@ -111,21 +110,23 @@ public class BillingEmailService {
             String configuredFrom,
             String mailUsername,
             String publicAppUrl) {
-        this(mailSender, configuredFrom, mailUsername, publicAppUrl, false, "", false);
+        this(mailSender, "", configuredFrom, mailUsername, publicAppUrl, false, "", false);
     }
 
     @Autowired
     public BillingEmailService(
             ObjectProvider<JavaMailSender> mailSender,
-            @Value("${app.registration.mail-from:}") String configuredFrom,
+            @Value("${app.billing.email.from:${BILLING_EMAIL_FROM:}}") String billingFrom,
+            @Value("${app.registration.mail-from:}") String registrationFrom,
             @Value("${spring.mail.username:}") String mailUsername,
             @Value("${app.public-url:${app.frontend-url:}}") String publicAppUrl,
             @Value("${app.billing.email.test-mode:false}") boolean testMode,
             @Value("${app.billing.email.allowlist:}") String allowlistRaw,
             @Value("${app.billing.email.send-payment-confirmation:false}") boolean sendPaymentConfirmationEmail) {
         this.mailSender = mailSender;
-        this.configuredFrom = configuredFrom == null ? "" : configuredFrom.trim();
-        this.mailUsername = mailUsername == null ? "" : mailUsername.trim();
+        this.fromAddress = billingFrom != null && !billingFrom.isBlank() ? billingFrom.trim()
+                : isValidEmail(mailUsername) ? mailUsername.trim()
+                : registrationFrom == null ? "" : registrationFrom.trim();
         this.publicAppUrl = publicAppUrl == null ? "" : publicAppUrl.trim().replaceFirst("/+$", "");
         this.testMode = testMode;
         this.allowlist = allowlistRaw == null || allowlistRaw.isBlank()
@@ -165,7 +166,7 @@ public class BillingEmailService {
     }
 
     public String effectiveFrom() {
-        return !configuredFrom.isBlank() ? configuredFrom : mailUsername;
+        return fromAddress;
     }
 
     public String publicUrl() {
@@ -267,6 +268,10 @@ public class BillingEmailService {
     }
 
     public EmailResult sendInvoiceEmail(InvoiceEmailPayload payload) {
+        return sendInvoiceEmail(payload, true);
+    }
+
+    EmailResult sendInvoiceEmail(InvoiceEmailPayload payload, boolean hasPortalAccess) {
         JavaMailSender sender = mailSender.getIfAvailable();
         String from = effectiveFrom();
         if (sender == null || from.isBlank()) {
@@ -297,8 +302,8 @@ public class BillingEmailService {
                 && payload.outstanding() != null
                 && payload.outstanding().signum() > 0;
         String subject = subjectFor(payload);
-        String html = buildHtml(payload, hasInlineQr);
-        String plainText = buildPlainText(payload);
+        String html = buildHtml(payload, hasInlineQr, hasPortalAccess);
+        String plainText = buildPlainText(payload, hasPortalAccess);
 
         try {
             var mime = sender.createMimeMessage();
@@ -311,8 +316,10 @@ public class BillingEmailService {
                 String mimeType = (inlineQrMime == null || inlineQrMime.isBlank()) ? "image/png" : inlineQrMime;
                 helper.addInline("payment-qr", new ByteArrayResource(inlineQrBytes), mimeType);
             }
+            mime.saveChanges();
+            String messageId = mime.getMessageID();
             sender.send(mime);
-            log.info("Dispatched invoice email billId={} reminder={} inlineQr={}", payload.billId(), payload.reminder(), hasInlineQr);
+            log.info("SMTP accepted invoice email billId={} reminder={} messageId={}", payload.billId(), payload.reminder(), messageId);
             return new EmailResult(true, null);
         } catch (MailException | MessagingException ex) {
             log.warn("Invoice email delivery failed billId={}: {}", payload.billId(), ex.getMessage());
@@ -397,17 +404,21 @@ public class BillingEmailService {
         return renderEmailShell(
                 "Xác nhận thanh toán · " + safeStr(p.billCode()),
                 "Biên nhận xác nhận thanh toán",
-                body.toString()
+                body.toString(),
+                true
         );
     }
 
     public String buildHtml(InvoiceEmailPayload p, boolean hasInlineQr) {
+        return buildHtml(p, hasInlineQr, true);
+    }
+
+    private String buildHtml(InvoiceEmailPayload p, boolean hasInlineQr, boolean hasPortalAccess) {
         String roomDisplay = formatRoomDisplay(p.roomNumber());
         String issuedText = p.issuedAt() != null
                 ? p.issuedAt().atZone(VN_ZONE).toLocalDate().format(VN_DATE)
                 : LocalDate.now(VN_ZONE).format(VN_DATE);
         String dueText = p.dueDate() != null ? p.dueDate().format(VN_DATE) : "—";
-        String link = billUrl(p.billId());
         BigDecimal outstanding = p.outstanding() != null ? p.outstanding() : BigDecimal.ZERO;
         BigDecimal total = p.totalAmount() != null ? p.totalAmount() : outstanding;
         BigDecimal paid = p.paidAmount() != null ? p.paidAmount() : BigDecimal.ZERO;
@@ -434,8 +445,10 @@ public class BillingEmailService {
                 ? "Chủ trọ gửi lời nhắc thanh toán cho <strong>" + esc(invoiceTitle.toLowerCase(Locale.ROOT)) + " " + esc(p.billCode())
                         + "</strong> (" + esc(periodRowValue) + ")" + (p.overdue() ? " — hóa đơn đã quá hạn thanh toán." : ".")
                 : "Chủ trọ vừa phát hành <strong>" + esc(invoiceTitle.toLowerCase(Locale.ROOT)) + " " + esc(p.billCode())
-                        + "</strong> cho <strong>" + esc(periodRowValue)
-                        + "</strong>. Sau khi chuyển khoản, bạn có thể bấm \"Tôi đã thanh toán\" trên NestHub để chủ trọ kiểm tra và xác nhận.";
+                        + "</strong> cho <strong>" + esc(periodRowValue) + "</strong>.";
+        if (!p.reminder() && hasPortalAccess) {
+            intro += " Sau khi chuyển khoản, bạn có thể bấm \"Tôi đã thanh toán\" trên NestHub để chủ trọ kiểm tra và xác nhận.";
+        }
         body.append("<p style=\"margin:0 0 18px;font-size:14px;line-height:1.6;color:#475569;\">").append(intro).append("</p>");
 
         // Prominent Hero Amount Card (28–32px)
@@ -559,21 +572,29 @@ public class BillingEmailService {
             }
 
             body.append("<div style=\"margin-top:12px;font-size:12px;color:#64748b;line-height:1.5;\">")
-                    .append("Lưu ý: Số tiền cần thanh toán có thể thay đổi nếu bạn đã thanh toán một phần sau khi nhận email này. Vui lòng mở trang chi tiết hóa đơn trên NestHub để lấy công nợ và mã QR mới nhất. Chủ trọ sẽ kiểm tra và xác nhận thủ công sau khi nhận được tiền.")
+                    .append("Lưu ý: Số tiền cần thanh toán có thể thay đổi nếu bạn đã thanh toán một phần sau khi nhận email này. ")
+                    .append(hasPortalAccess
+                            ? "Vui lòng mở trang chi tiết hóa đơn trên NestHub để lấy công nợ và mã QR mới nhất. Chủ trọ sẽ kiểm tra và xác nhận thủ công sau khi nhận được tiền."
+                            : "Nếu đã thanh toán một phần, hãy hỏi chủ trọ số tiền còn lại trước khi chuyển khoản.")
                     .append("</div>")
                     .append("</td></tr></table>");
         }
 
-        body.append(renderCtaButton(link, "Xem chi tiết hóa đơn"));
+        if (hasPortalAccess) body.append(renderCtaButton(billUrl(p.billId()), "Xem chi tiết hóa đơn"));
 
         return renderEmailShell(
                 headerBadge,
                 invoiceTitle,
-                body.toString()
+                body.toString(),
+                hasPortalAccess
         );
     }
 
     public String buildPlainText(InvoiceEmailPayload p) {
+        return buildPlainText(p, true);
+    }
+
+    private String buildPlainText(InvoiceEmailPayload p, boolean hasPortalAccess) {
         StringBuilder sb = new StringBuilder();
         if (testMode) {
             sb.append("*** ").append(TEST_WARNING_TEXT).append(" ***\n\n");
@@ -630,11 +651,17 @@ public class BillingEmailService {
             if (qr.transferContent() != null && !qr.transferContent().isBlank()) {
                 sb.append("- Nội dung chuyển khoản: ").append(qr.transferContent()).append("\n");
             }
-            sb.append("Lưu ý: Số tiền có thể thay đổi nếu bạn đã thanh toán một phần. Mở NestHub để xem công nợ và mã QR mới nhất.\n\n");
+            sb.append("Lưu ý: Số tiền có thể thay đổi nếu bạn đã thanh toán một phần. ")
+                    .append(hasPortalAccess ? "Mở NestHub để xem công nợ và mã QR mới nhất."
+                            : "Hãy hỏi chủ trọ số tiền còn lại trước khi chuyển khoản.").append("\n\n");
         }
-        sb.append("Xem chi tiết hóa đơn: ").append(billUrl(p.billId())).append("\n");
-        if (isLocalhostPublicUrl()) {
-            sb.append("(Lưu ý môi trường nội bộ: đường dẫn trỏ về máy chủ cục bộ ").append(publicAppUrl).append(")\n");
+        if (hasPortalAccess) {
+            sb.append("Xem chi tiết hóa đơn: ").append(billUrl(p.billId())).append("\n");
+            if (isLocalhostPublicUrl()) {
+                sb.append("(Lưu ý môi trường nội bộ: đường dẫn trỏ về máy chủ cục bộ ").append(publicAppUrl).append(")\n");
+            }
+        } else {
+            sb.append("Bạn có thể xem hóa đơn ngay trong email này. Hãy liên hệ chủ trọ để xác nhận thanh toán hoặc hỏi về khoản thu.\n");
         }
         return sb.toString();
     }
@@ -655,14 +682,17 @@ public class BillingEmailService {
         return sb.toString();
     }
 
-    private String renderEmailShell(String headerSubtitle, String headerTitle, String bodyContent) {
+    private String renderEmailShell(String headerSubtitle, String headerTitle, String bodyContent, boolean hasPortalAccess) {
         String testBanner = testMode
                 ? "<tr><td style=\"background:#fef3c7;border-bottom:2px solid #f59e0b;padding:12px 20px;color:#92400e;font-size:13px;font-weight:700;text-align:center;\">"
                         + TEST_WARNING_TEXT + "</td></tr>"
                 : "";
-        String localNote = isLocalhostPublicUrl()
+        String localNote = hasPortalAccess && isLocalhostPublicUrl()
                 ? "<p style=\"margin:10px 0 0;font-size:12px;color:#92400e;text-align:center;line-height:1.45;\">Lưu ý môi trường local: đường dẫn chỉ mở được trên máy đang chạy ứng dụng (" + esc(publicAppUrl) + ").</p>"
                 : "";
+        String recipientNote = hasPortalAccess
+                ? "Lưu ý bảo mật: Để bảo vệ thông tin thuê phòng, bạn cần đăng nhập đúng tài khoản NestHub của mình để xem hóa đơn và gửi xác nhận thanh toán."
+                : "Bạn có thể xem hóa đơn ngay trong email này. Hãy liên hệ chủ trọ để xác nhận thanh toán hoặc hỏi về khoản thu.";
         return """
                 <!DOCTYPE html>
                 <html lang="vi">
@@ -691,7 +721,7 @@ public class BillingEmailService {
                           </tr>
                           <tr>
                             <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;font-size:12px;color:#64748b;line-height:1.55;">
-                              <div>Lưu ý bảo mật: Để bảo vệ thông tin thuê phòng, bạn cần đăng nhập đúng tài khoản NestHub của mình để xem hóa đơn và gửi xác nhận thanh toán.</div>
+                              <div>%s</div>
                               <div style="margin-top:6px;color:#94a3b8;">Email tự động từ hệ thống quản lý nhà trọ NestHub.</div>
                             </td>
                           </tr>
@@ -706,7 +736,8 @@ public class BillingEmailService {
                 esc(headerSubtitle),
                 testBanner,
                 bodyContent,
-                localNote
+                localNote,
+                esc(recipientNote)
         );
     }
 

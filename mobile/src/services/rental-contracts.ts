@@ -1,4 +1,3 @@
-import { getApiBase } from './accommodations';
 import { HostError, hostRequest } from './host';
 
 export const HOUSE_RENTAL_TEMPLATE = 'HOUSE_RENTAL';
@@ -33,6 +32,7 @@ export interface RentalContractFullDetails {
   tenantIdentityDate?: string | null;
   tenantIdentityPlace?: string | null;
   tenantPhone?: string;
+  tenantEmail?: string | null;
   rent?: number | null;
   deposit?: number | null;
   paymentDay?: number | null;
@@ -58,7 +58,7 @@ export interface RentalContractFullDetails {
 
 export interface RentalContractRecord {
   id: number;
-  status: 'ACTIVE' | 'CLOSED';
+  status: 'ACTIVE' | 'SCHEDULED' | 'CLOSED';
   propertyName?: string | null;
   propertyAddress?: string | null;
   roomNumber?: string | null;
@@ -70,16 +70,16 @@ export interface RentalContractRecord {
   documentHash?: string | null;
   ownerSignature?: ContractSignatureView | null;
   tenantSignature?: ContractSignatureView | null;
-}
-
-export interface SigningLinkResult {
-  token: string;
-  expiresAt: string;
+  signingInvitation?: ActiveSigningInvitation | null;
+  signingLinkMode?: 'EMAIL' | 'LOCAL' | 'UNAVAILABLE';
 }
 
 export interface ActiveSigningInvitation {
-  url: string;
+  maskedEmail: string;
   expiresAt: string;
+  resendAt: string;
+  shareUrl?: string | null;
+  deliveryError?: string | null;
 }
 
 export interface ContractTocItem {
@@ -122,7 +122,7 @@ export function validateRentalContractsList(value: unknown): RentalContractRecor
       return (
         c &&
         Number.isSafeInteger(c.id) &&
-        (c.status === 'ACTIVE' || c.status === 'CLOSED') &&
+        (c.status === 'ACTIVE' || c.status === 'SCHEDULED' || c.status === 'CLOSED') &&
         c.details != null &&
         typeof c.details.terms === 'string' &&
         (c.ownerSignature == null || isValidSignature(c.ownerSignature)) &&
@@ -135,20 +135,29 @@ export function validateRentalContractsList(value: unknown): RentalContractRecor
   return value as RentalContractRecord[];
 }
 
-export function validateSigningLinkResult(value: unknown): SigningLinkResult {
+export function validateSigningLinkResult(value: unknown): ActiveSigningInvitation {
   if (!value || typeof value !== 'object') {
     throw new HostError('Phản hồi tạo liên kết ký không hợp lệ.', 502);
   }
-  const obj = value as Partial<SigningLinkResult>;
+  const obj = value as Partial<ActiveSigningInvitation>;
   if (
-    typeof obj.token !== 'string' ||
-    !/^[A-Za-z0-9_-]{20,}$/.test(obj.token) ||
+    typeof obj.maskedEmail !== 'string' ||
     typeof obj.expiresAt !== 'string' ||
-    Number.isNaN(Date.parse(obj.expiresAt))
+    Number.isNaN(Date.parse(obj.expiresAt)) ||
+    typeof obj.resendAt !== 'string' ||
+    Number.isNaN(Date.parse(obj.resendAt)) ||
+    (obj.shareUrl != null && (typeof obj.shareUrl !== 'string' || !/^https:\/\//i.test(obj.shareUrl) ||
+      typeof obj.deliveryError !== 'string'))
   ) {
     throw new HostError('Dữ liệu liên kết mời ký từ máy chủ không đầy đủ.', 502);
   }
-  return { token: obj.token, expiresAt: obj.expiresAt };
+  return {
+    maskedEmail: obj.maskedEmail,
+    expiresAt: obj.expiresAt,
+    resendAt: obj.resendAt,
+    shareUrl: obj.shareUrl,
+    deliveryError: obj.deliveryError,
+  };
 }
 
 export async function fetchRoomContractsFull(
@@ -170,16 +179,17 @@ export async function fetchRoomContractsFull(
 export async function createContractSigningLink(
   contractId: number,
   token: string,
-  signal: AbortSignal
-): Promise<SigningLinkResult> {
+  signal: AbortSignal,
+  email?: string
+): Promise<ActiveSigningInvitation> {
   if (!Number.isSafeInteger(contractId) || contractId < 1) {
     throw new HostError('Mã hợp đồng không hợp lệ.', 400);
   }
-  const result = await hostRequest<SigningLinkResult>(
+  const result = await hostRequest<unknown>(
     `/host/rental-contracts/${contractId}/signing-link`,
     token,
     signal,
-    undefined,
+    email ? { email } : undefined,
     'POST'
   );
   return validateSigningLinkResult(result);
@@ -210,19 +220,6 @@ export async function signContractAsOwner(
   return validated[0];
 }
 
-export function buildSigningUrl(token: string, webBaseOverride?: string): string {
-  const configured = (webBaseOverride ?? process.env.EXPO_PUBLIC_WEB_URL ?? '').trim();
-  let origin = configured.replace(/\/+$/, '');
-  if (!origin) {
-    try {
-      origin = new URL(getApiBase()).origin;
-    } catch {
-      origin = '';
-    }
-  }
-  return origin ? `${origin}/contracts/sign#${token}` : `/contracts/sign#${token}`;
-}
-
 export function isInvitationExpired(
   invitation: ActiveSigningInvitation | null,
   now = Date.now()
@@ -244,6 +241,7 @@ export function contractTitle(contract: Pick<RentalContractRecord, 'details'>): 
 }
 
 export function contractManagementMeta(status: RentalContractRecord['status']): ContractManagementMeta {
+  if (status === 'SCHEDULED') return { isActive: true, label: 'Đặt lịch hiệu lực' };
   return status === 'ACTIVE'
     ? { isActive: true, label: 'Đang quản lý' }
     : { isActive: false, label: 'Đã kết thúc' };
@@ -275,7 +273,7 @@ export function evaluateSignatureProgress(
       ? 'Bên thuê đã ký · Chờ bên cho thuê ký'
       : 'Cả hai bên đã ghi nhận chữ ký trên hệ thống';
 
-  const isActive = contract.status === 'ACTIVE';
+  const isActive = contract.status === 'ACTIVE' || contract.status === 'SCHEDULED';
   const hasTenantPhone = Boolean(contract.details?.tenantPhone?.trim());
 
   let canInviteTenant = true;
@@ -289,6 +287,9 @@ export function evaluateSignatureProgress(
   } else if (!hasTenantPhone) {
     canInviteTenant = false;
     inviteDisabledReason = 'Hợp đồng chưa có số điện thoại bên thuê để xác thực người ký.';
+  } else if (!ownerSigned) {
+    canInviteTenant = false;
+    inviteDisabledReason = 'Bên cho thuê cần ký trước khi gửi lời mời.';
   }
 
   let canOwnerSign = true;

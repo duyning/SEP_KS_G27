@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOM_AMENITIES, ROOM_AMENITY_GROUPS, editRoomType, emptyRoomType, roomTypePayload, validateRoomPhotos, validateRoomType } from '../src/services/room-types.js';
+import { waterMethodMeta } from '../src/services/utilities-v2.js';
 const valid = () => ({...emptyRoomType(),roomType:'Studio ban công',areaSqm:'25.5',price:'2200000',capacity:'2',amenities:['wifi']});
 
 test('expanded room amenities validate, persist in payloads and restore for editing',()=>{
@@ -22,6 +23,16 @@ test('room type starts without sample content and requires name, area, capacity 
   assert.deepEqual(Object.keys(validateRoomType(form)).sort(),['areaSqm','price','roomType']);
   assert.deepEqual(validateRoomType(valid()),{});
 });
+
+test('new room type form requires photos, amenities and all four service charges, accepting zero', () => {
+  const options = { requireDetails: true };
+  assert.deepEqual(Object.keys(validateRoomType({ ...valid(), amenities: [] }, options)).sort(),
+    ['amenities', 'electricityPrice', 'internetPrice', 'photos', 'servicePrice', 'waterPrice']);
+  assert.deepEqual(validateRoomType({ ...valid(), amenities: ['wifi'],
+    photos: [{ type: 'image/png', size: 100 }],
+    electricityPrice: '3500', waterPrice: '0', internetPrice: '0', servicePrice: '0',
+  }, options), {});
+});
 test('room type bounds, integer money, HTTPS image and amenities are validated',()=>{
   for(const [key,value] of [['roomType','  '],['areaSqm','0'],['areaSqm','1e2'],['areaSqm','25.555'],['capacity','21'],['price','-1'],['deposit','1.5'],['waterPrice','free'],['imageUrl','javascript:alert(1)'],['imageUrl','https://a:b@example.com/x'],['description','x'.repeat(2001)],['amenities',['fake']]]) assert.ok(validateRoomType({...valid(),[key]:value})[key],key);
   assert.deepEqual(validateRoomType({...valid(),deposit:'0',imageUrl:'https://example.com/image.jpg'}),{});
@@ -34,6 +45,18 @@ test('payload preserves optional unknown fees as null, not invented free fees',(
   assert.equal(payload.deposit,null);
   assert.equal(payload.electricityPrice,null);
   assert.equal(roomTypePayload({...valid(),deposit:'0'},12).deposit,0);
+});
+
+test('water calculation method and price round trip with their unit', () => {
+  for (const [method, unit] of Object.entries({ METER_BASED: 'đ/m³', FIXED_PER_ROOM: 'đ/phòng/tháng', PER_PERSON: 'đ/người/tháng' })) {
+    const payload = roomTypePayload({ ...valid(), waterCalculationMethod: method, waterPrice: '35000' }, 12);
+    const edited = editRoomType(payload);
+    assert.equal(edited.waterCalculationMethod, method);
+    assert.equal(waterMethodMeta(edited.waterCalculationMethod).unit, unit);
+    assert.equal(edited.waterPrice, '35000');
+  }
+  assert.equal(editRoomType(valid()).waterCalculationMethod, 'METER_BASED');
+  assert.ok(validateRoomType({ ...valid(), waterCalculationMethod: 'invalid' }).waterCalculationMethod);
 });
 
 test('multi-image validation limits size, count, type and never serializes files into JSON',()=>{

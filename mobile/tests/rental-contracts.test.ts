@@ -80,7 +80,7 @@ test('separates ACTIVE management status from all 4 signature combinations', () 
   const s0 = contracts.evaluateSignatureProgress(baseRecord);
   assert.equal(s0.signedCount, 0);
   assert.equal(s0.summaryLabel, '0/2 bên đã ký');
-  assert.equal(s0.canInviteTenant, true);
+  assert.equal(s0.canInviteTenant, false);
   assert.equal(s0.canOwnerSign, true);
 
   // 2. Owner only signed
@@ -131,24 +131,24 @@ test('closed contract or missing tenant phone disables signing actions with clea
   assert.ok(noPhone.inviteDisabledReason?.includes('số điện thoại'));
 });
 
-test('validates signing link responses, builds web signing URL and detects expiration', () => {
-  assert.throws(() => contracts.validateSigningLinkResult({ token: 'short', expiresAt: 'bad' }));
-  const validToken = 'A'.repeat(43);
-  const validRes = contracts.validateSigningLinkResult({
-    token: validToken,
+test('validates email invitation responses and keeps the server link on delivery failure', () => {
+  assert.throws(() => contracts.validateSigningLinkResult({ maskedPhone: '•••123', expiresAt: 'bad' }));
+  const receipt = {
+    maskedEmail: 't•••@example.test',
     expiresAt: '2026-11-28T10:00:00Z',
-  });
-  assert.equal(validRes.token, validToken);
-
-  const url = contracts.buildSigningUrl(validToken, 'https://app.hlrcs.vn/');
-  assert.equal(url, `https://app.hlrcs.vn/contracts/sign#${validToken}`);
+    resendAt: '2026-11-21T10:01:00Z',
+  };
+  assert.equal(contracts.validateSigningLinkResult(receipt).maskedEmail, receipt.maskedEmail);
+  const shareUrl = `https://app.hlrcs.vn/contracts/sign#${'A'.repeat(43)}`;
+  assert.equal(contracts.validateSigningLinkResult({ ...receipt, shareUrl, deliveryError: 'SMTP chưa phản hồi' }).shareUrl, shareUrl);
+  assert.throws(() => contracts.validateSigningLinkResult({ ...receipt, shareUrl }));
 
   assert.equal(
-    contracts.isInvitationExpired({ url, expiresAt: '2026-11-28T10:00:00Z' }, Date.parse('2026-11-21T10:00:00Z')),
+    contracts.isInvitationExpired(receipt, Date.parse('2026-11-21T10:00:00Z')),
     false
   );
   assert.equal(
-    contracts.isInvitationExpired({ url, expiresAt: '2026-11-20T10:00:00Z' }, Date.parse('2026-11-21T10:00:00Z')),
+    contracts.isInvitationExpired({ ...receipt, expiresAt: '2026-11-20T10:00:00Z' }, Date.parse('2026-11-21T10:00:00Z')),
     true
   );
 });

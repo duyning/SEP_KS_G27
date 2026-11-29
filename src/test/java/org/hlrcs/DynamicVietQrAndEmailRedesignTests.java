@@ -363,9 +363,10 @@ class DynamicVietQrAndEmailRedesignTests {
         };
 
         var emailService = new BillingEmailService(
-                provider, "noreply@nesthub.local", "noreply@nesthub.local",
+                provider, "hoadon@nesthub.local", "dangky@nesthub.local", "smtp@nesthub.local",
                 "http://127.0.0.1:5173", true,
                 "duyning28012004@gmail.com,ninhddhe186113@fpt.edu.vn", true);
+        assertEquals("hoadon@nesthub.local", emailService.effectiveFrom());
 
         // 1. Verify exact subjects with [TEST] prefix
         assertEquals("[TEST] [NestHub] Hóa đơn điện nước phòng P.101 - Tháng 11/2026",

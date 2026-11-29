@@ -7,7 +7,6 @@ import {
   Check,
   Clock3,
   FileCheck2,
-  Hash,
   RefreshCw,
   XCircle
 } from 'lucide-react';
@@ -72,8 +71,6 @@ export default function HostOnboardingStatus({
       ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
       : '—';
 
-  const code = `HS-${String(registration.registrationId).padStart(5, '0')}`;
-
   return (
     <section
       className={`onboarding-review tone-${registration.status.toLowerCase()}`}
@@ -94,13 +91,6 @@ export default function HostOnboardingStatus({
       </header>
 
       <div className="onboarding-review-meta-grid">
-        <div className="onboarding-review-meta-item">
-          <Hash size={17} aria-hidden="true" />
-          <div>
-            <span>Mã hồ sơ</span>
-            <strong>{code}</strong>
-          </div>
-        </div>
         <div className="onboarding-review-meta-item">
           <Building2 size={17} aria-hidden="true" />
           <div>

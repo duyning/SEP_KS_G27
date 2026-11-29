@@ -1,5 +1,6 @@
 import {emptyRoomType,ROOM_AMENITIES,validateRoomType} from './room-types.js';
 import {validateRoomDrafts,MAX_BATCH_ROOMS} from './room-batch.js';
+import { WATER_METHOD_META } from './utilities-v2.js';
 
 export const TYPE_SHEET='Loại phòng';
 export const ROOM_SHEET='Danh sách phòng';
@@ -11,9 +12,10 @@ export const EXCEL_FIELDS=[
  ['deposit','Tiền cọc (đ)','Tùy chọn. Số nguyên không âm. Để trống: bằng một tháng tiền thuê.'],
  ['description','Mô tả','Tùy chọn. Tối đa 2000 ký tự.'],
  ['electricityPrice','Tiền điện (đ/kWh)','Tùy chọn. Số nguyên không âm, tối đa 999999999.'],
- ['waterPrice','Tiền nước (đ/m³)','Tùy chọn. Số nguyên không âm, tối đa 999999999.'],
+ ['waterPrice','Tiền nước (đ)','Nhập giá theo cách tính nước đã chọn. Có thể bổ sung trong form.'],
  ['internetPrice','Internet (đ/phòng)','Tùy chọn. Số nguyên không âm, tối đa 999999999.'],
  ['servicePrice','Dịch vụ chung (đ/người)','Tùy chọn. Số nguyên không âm, tối đa 999999999.'],
+ ['waterCalculationMethod','Cách tính tiền nước','Để trống: Theo khối (m³). Có thể đổi trong form.'],
  ...ROOM_AMENITIES.map(([key,label])=>[key,label,'Tiện nghi: chọn Có hoặc Không. Để trống: không chọn.']),
 ];
 export const ROOM_HEADERS=['Số phòng','Tầng / Khu vực'];
@@ -30,6 +32,8 @@ export async function buildRoomTypeTemplate(){
   if(index<10){
    if(key==='roomType'||key==='description')cell.numFmt='@';
    else {cell.numFmt=key==='areaSqm'?'0.##':'#,##0';cell.dataValidation={type:key==='areaSqm'?'decimal':'whole',operator:'between',allowBlank:true,formulae:[key==='areaSqm'||key==='capacity'||key==='price'?1:0,key==='areaSqm'?10000:key==='capacity'?20:999999999],showErrorMessage:true,errorTitle:'Dữ liệu chưa hợp lệ',error:'Nhập số trong giới hạn ở cột Hướng dẫn.'};}
+  }else if(key==='waterCalculationMethod') {
+   cell.dataValidation={type:'list',allowBlank:true,formulae:[`"${Object.values(WATER_METHOD_META).map(method=>method.label).join(',')}"`],showErrorMessage:true,error:'Chọn cách tính tiền nước.'};
   }else cell.dataValidation={type:'list',allowBlank:true,formulae:['"Có,Không"'],showErrorMessage:true,error:'Chọn Có hoặc Không.'};
  }
  const rooms=book.addWorksheet(ROOM_SHEET);rooms.columns=[{width:30},{width:35}];rooms.addRow(ROOM_HEADERS);
@@ -66,6 +70,7 @@ export function parseRoomTypeWorkbook(book,{existingRoomNumbers=[],existingTypeN
  };
  if(read(type,1,1)!=='Trường thông tin'||read(type,1,2)!=='Giá trị'||ROOM_HEADERS.some((label,i)=>read(sheet,1,i+1)!==label))throw new Error('Tiêu đề file không đúng mẫu. Hãy giữ nguyên dòng tiêu đề và tên các sheet.');
  const fields=new Map(EXCEL_FIELDS.map(([key,label])=>[label,key])),positions=new Map();
+ fields.set('Tiền nước (đ/m³)','waterPrice');
  for(let row=2;row<=type.rowCount;row++){
   const label=read(type,row,1),value=read(type,row,2);if(!label&&!value)continue;
   const key=fields.get(label);if(!key){issues.push(`${TYPE_SHEET}!A${row}: Trường thông tin không thuộc mẫu.`);continue;}
@@ -73,9 +78,13 @@ export function parseRoomTypeWorkbook(book,{existingRoomNumbers=[],existingTypeN
   if(ROOM_AMENITIES.some(([amenity])=>amenity===key)){
    if(value.toLocaleLowerCase('vi')==='có')data.amenities.push(key);
    else if(value&&value.toLocaleLowerCase('vi')!=='không')issues.push(`${TYPE_SHEET}!B${row}: Chọn Có hoặc Không cho ${label}.`);
+  }else if(key==='waterCalculationMethod'){
+   const method=Object.values(WATER_METHOD_META).find(item=>[item.id,item.label].some(label=>label.toLowerCase()===value.toLowerCase()));
+   if(value&&!method)issues.push(`${TYPE_SHEET}!B${row}: Chọn cách tính tiền nước hợp lệ.`);
+   if(method)data[key]=method.id;
   }else data[key]=value;
  }
- for(const [key,label] of EXCEL_FIELDS)if(!positions.has(key))issues.push(`${TYPE_SHEET}: Thiếu dòng ${label}.`);
+ for(const [key,label] of EXCEL_FIELDS)if(key!=='waterCalculationMethod'&&!positions.has(key))issues.push(`${TYPE_SHEET}: Thiếu dòng ${label}.`);
  for(const [key,message] of Object.entries(validateRoomType(data)))issues.push(`${TYPE_SHEET}!B${positions.get(key)||'?'}: ${message}`);
  if(existingTypeNames.some(name=>name.trim().toLocaleLowerCase('vi')===data.roomType.toLocaleLowerCase('vi')))issues.push(`${TYPE_SHEET}: Tên loại phòng đã có trong nhà trọ.`);
  for(let row=2;row<=sheet.rowCount;row++){const roomNumber=read(sheet,row,1),floor=read(sheet,row,2);if(!roomNumber&&!floor)continue;rooms.push({roomNumber:roomNumber.toUpperCase(),floor});sourceRows.push(row);}

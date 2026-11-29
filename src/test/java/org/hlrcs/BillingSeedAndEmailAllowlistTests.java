@@ -41,7 +41,7 @@ import static org.mockito.Mockito.*;
         properties = {
                 "app.maps.vietmap.enabled=false",
                 "spring.mail.username=billing@nesthub.vn",
-                "app.registration.mail-from=billing@nesthub.vn",
+                "app.registration.mail-from=registration@nesthub.vn",
                 "app.public-url=http://localhost:5173",
                 "app.billing.email.async=false",
                 "app.billing.email.test-mode=true",
@@ -204,6 +204,8 @@ class BillingSeedAndEmailAllowlistTests {
         assertEquals("[TEST] [NestHub] Xác nhận đã nhận thanh toán - #019", sent.get(3).getSubject());
 
         for (MimeMessage m : sent) {
+            assertEquals("billing@nesthub.vn", m.getFrom()[0].toString());
+            assertNotNull(m.getMessageID());
             String html = extractHtml(m);
             assertTrue(html.contains("ĐÂY LÀ HÓA ĐƠN KIỂM THỬ. VUI LÒNG KHÔNG CHUYỂN TIỀN."),
                     "Every test email must contain the prominent test warning banner!");

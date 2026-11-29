@@ -19,5 +19,7 @@ public interface PropertyDocumentRepository extends JpaRepository<PropertyDocume
     boolean existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(Integer registrationId, String documentType);
     @org.springframework.data.jpa.repository.Query("select d from PropertyDocument d where d.registration.registrationId=:registrationId and d.archivedAt is null")
     java.util.List<PropertyDocument> findByRegistration_RegistrationId(@org.springframework.data.repository.query.Param("registrationId") Integer registrationId);
+    java.util.List<PropertyDocument> findByRegistration_RegistrationIdAndDocumentTypeInAndArchivedAtIsNullOrderByDocumentIdDesc(
+            Integer registrationId, java.util.Collection<String> documentTypes);
     long countByRegistration_RegistrationId(Integer registrationId);
 }

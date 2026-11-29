@@ -63,6 +63,16 @@ export const hostApi = {
     if(!Array.isArray(result)||!result.every(room=>validRoom(room)&&room.propertyId===data.propertyId&&typeof room.publicVisible==='boolean'&&room.publicVisible===data.roomIds.includes(room.roomId))||!data.roomIds.every(id=>result.some(room=>room.roomId===id)))throw new ApiError('Chưa xác nhận được kết quả công khai phòng. Vui lòng tải lại.',502);
     return result;
   },
+  async updateRoomVisibility(data, signal) {
+    const result = await request('/rooms/publication', { basePath: '/api/host', method: 'PATCH', body: data, signal });
+    const expected = new Set(data.roomIds);
+    if (!Array.isArray(result) || result.length !== expected.size ||
+        !result.every(room => validRoom(room) && room.propertyId === data.propertyId &&
+          room.publicVisible === data.publicVisible && expected.delete(room.roomId))) {
+      throw new ApiError('Chưa xác nhận được mức hiển thị của các phòng. Vui lòng tải lại danh sách.', 502);
+    }
+    return result;
+  },
   async updateRoomStatuses(data,signal){
     const result=await request('/rooms/status',{basePath:'/api/host',method:'PATCH',body:data,signal});
     const expected=new Set(data.roomIds);

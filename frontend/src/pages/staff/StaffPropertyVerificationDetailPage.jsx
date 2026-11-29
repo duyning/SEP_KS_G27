@@ -9,7 +9,6 @@ import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/h
 import { useMotionTokens, useShouldReduceMotion, useTempoTransition } from '@animate-ui/react/utils/motion';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -281,10 +280,6 @@ export default function StaffPropertyVerificationDetailPage() {
   if (state.loading || state.error) {
     return (
       <div className="sw-page">
-        <Link className="sw-back" to="/staff/verifications">
-          <ArrowLeft size={16} />
-          Danh sách hồ sơ
-        </Link>
         <StaffLoadState state={state} />
       </div>
     );
@@ -299,10 +294,6 @@ export default function StaffPropertyVerificationDetailPage() {
   return (
     <div className="sw-page svd-page">
       <header className="sw-page-heading svd-page-toolbar">
-        <Link className="sw-back" to="/staff/verifications">
-          <ArrowLeft size={15} />
-          Quay lại danh sách xác minh
-        </Link>
         <div className="sw-heading-actions">
           <span className={`sv-kind-chip tone-${recordMeta.submissionTone}`}>
             {recordMeta.isResubmitted && <Sparkles size={11} />}

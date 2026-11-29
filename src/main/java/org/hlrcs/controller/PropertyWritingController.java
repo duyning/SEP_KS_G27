@@ -10,4 +10,10 @@ import org.springframework.web.bind.annotation.*;
 public class PropertyWritingController {
     private final PropertyDescriptionService service;
     @PostMapping("/description") public ApiResponse<PropertyDescriptionService.Suggestion> description(@Valid @RequestBody PropertyDescriptionService.Facts facts){return ApiResponse.success(service.generate(facts));}
+    @PostMapping("/room-type-description")
+    @PreAuthorize("hasAnyRole('ROOM_HOST','ADMIN')")
+    public ApiResponse<PropertyDescriptionService.Suggestion> roomTypeDescription(
+            @Valid @RequestBody PropertyDescriptionService.RoomTypeFacts facts) {
+        return ApiResponse.success(service.generateRoomType(facts));
+    }
 }

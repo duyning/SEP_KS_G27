@@ -84,7 +84,7 @@ export const candidateUtilityStatuses = {
 export const emailStatuses = {
   NOT_SENT: 'Chưa gửi email',
   PENDING: 'Đang gửi email',
-  SENT: 'Đã gửi email',
+  SENT: 'SMTP đã tiếp nhận',
   FAILED: 'Gửi email lỗi',
 };
 

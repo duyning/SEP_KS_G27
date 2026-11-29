@@ -204,9 +204,13 @@ public class BillingNotificationService {
     @Transactional(readOnly = true)
     public List<NotificationLogView> logsForBill(Long billId) {
         return logs.findByBillIdOrderBySentAtDescIdDesc(billId).stream()
-                .map(l -> new NotificationLogView(
-                        l.getId(), l.getChannel().name(), l.getDeliveryStatus().name(),
-                        l.getRecipientName(), l.getRecipientContact(), l.getErrorReason(), l.getSentAt()))
+                .map(l -> {
+                    boolean unavailable = l.getDeliveryStatus() == DeliveryStatus.FAILED
+                            && l.getRecipientUserId() == null && requiresAccount(l.getChannel());
+                    return new NotificationLogView(
+                            l.getId(), l.getChannel().name(), unavailable ? "SKIPPED" : l.getDeliveryStatus().name(),
+                            l.getRecipientName(), l.getRecipientContact(), l.getErrorReason(), l.getSentAt());
+                })
                 .toList();
     }
 
@@ -266,6 +270,7 @@ public class BillingNotificationService {
         boolean anyInApp = false;
         boolean anyPush = false;
         boolean anyEmail = false;
+        boolean anyEmailOnly = false;
         Integer firstPropertyId = found.values().stream().map(RoomBill::getPropertyId).findFirst().orElse(null);
         var cfg = firstPropertyId != null ? billingConfigs.findByPropertyId(firstPropertyId).orElse(null) : null;
         boolean bankConfigured = firstPropertyId != null && accountResolver.resolveForProperty(firstPropertyId, ownerId).isValid();
@@ -292,11 +297,12 @@ public class BillingNotificationService {
             RecipientInfo rec = recipientInfoForBill(bill);
             boolean sentBefore = bill.effectiveSendCount() > 0 || bill.effectiveDispatchStatus() == DispatchStatus.SENT;
             if (sentBefore) alreadySent++;
-            boolean hasEmail = emailService.isConfigured() && rec.email() != null && rec.email().contains("@");
+            boolean hasEmail = emailService.isConfigured() && BillingEmailService.isValidEmail(rec.email());
             boolean sendable = rec.hasAccount() || hasEmail;
             if (rec.hasAccount()) anyInApp = true;
             if (rec.hasPushToken()) anyPush = true;
             if (hasEmail) anyEmail = true;
+            if (hasEmail && !rec.hasAccount()) anyEmailOnly = true;
             if (sendable) {
                 validRecipients++;
             } else {
@@ -307,7 +313,9 @@ public class BillingNotificationService {
                     bill.getTotalAmount().subtract(bill.getPaidAmount()).max(BigDecimal.ZERO).toPlainString(),
                     bill.effectiveDispatchStatus(), bill.effectiveSendCount(),
                     sendable,
-                    sendable ? null : "Người thuê chưa có tài khoản NestHub liên kết với SĐT đợt thuê này.",
+                    sendable ? null : !BillingEmailService.isValidEmail(rec.email())
+                            ? "Người thuê chưa có email nhận hóa đơn hợp lệ hoặc tài khoản NestHub liên kết."
+                            : "Dịch vụ Email SMTP chưa được cấu hình trên máy chủ.",
                     sentBefore
             ));
         }
@@ -317,7 +325,7 @@ public class BillingNotificationService {
                 new ChannelOption("PUSH", "Mobile Push Notification", pushService.isEnabled() && anyPush, false,
                         !pushService.isEnabled() ? "Dịch vụ Push Notification đang tắt."
                                 : anyPush ? null : "Chưa có người thuê nào đăng ký thiết bị nhận thông báo trên app."),
-                new ChannelOption("EMAIL", "Email", emailService.isConfigured() && anyEmail, false,
+                new ChannelOption("EMAIL", "Email", anyEmail, anyEmailOnly,
                         !emailService.isConfigured() ? "Email SMTP chưa được cấu hình trên máy chủ."
                                 : anyEmail ? null : "Người thuê chưa có địa chỉ email hợp lệ.")
         );
@@ -572,6 +580,7 @@ public class BillingNotificationService {
         Instant now = Instant.now();
 
         for (Channel channel : channels) {
+            if (recipientUser == null && requiresAccount(channel)) continue;
             var existingLog = logs.findByBillIdAndChannelAndRequestKey(bill.getId(), channel, requestKey).orElse(null);
             if (existingLog != null) {
                 boolean ok = existingLog.getDeliveryStatus() == DeliveryStatus.SENT
@@ -593,52 +602,42 @@ public class BillingNotificationService {
 
             switch (channel) {
                 case IN_APP -> {
-                    if (recipientUser == null) {
+                    log.setRecipientContact(recipientUser.getEmail());
+                    try {
+                        notices.send(
+                                recipientUser,
+                                "BILLING",
+                                "INVOICE_ISSUED",
+                                title,
+                                body,
+                                "Mã phiếu " + code + " · Hạn thanh toán " + (bill.getDueDate() != null ? bill.getDueDate().format(VN_DATE) : "—"),
+                                "/my-bills?billId=" + bill.getId(),
+                                bill.getId().intValue(),
+                                null,
+                                null
+                        );
+                        log.setDeliveryStatus(DeliveryStatus.SENT);
+                        anySucceeded = true;
+                    } catch (Exception ex) {
                         log.setDeliveryStatus(DeliveryStatus.FAILED);
-                        log.setErrorReason("Người thuê chưa có tài khoản NestHub liên kết với SĐT đợt thuê này.");
-                    } else {
-                        log.setRecipientContact(recipientUser.getEmail());
-                        try {
-                            notices.send(
-                                    recipientUser,
-                                    "BILLING",
-                                    "INVOICE_ISSUED",
-                                    title,
-                                    body,
-                                    "Mã phiếu " + code + " · Hạn thanh toán " + (bill.getDueDate() != null ? bill.getDueDate().format(VN_DATE) : "—"),
-                                    "/my-bills?billId=" + bill.getId(),
-                                    bill.getId().intValue(),
-                                    null,
-                                    null
-                            );
-                            log.setDeliveryStatus(DeliveryStatus.SENT);
-                            anySucceeded = true;
-                        } catch (Exception ex) {
-                            log.setDeliveryStatus(DeliveryStatus.FAILED);
-                            log.setErrorReason("Lỗi tạo thông báo trong hệ thống: " + ex.getMessage());
-                        }
+                        log.setErrorReason("Lỗi tạo thông báo trong hệ thống: " + ex.getMessage());
                     }
                 }
                 case PUSH -> {
-                    if (recipientUser == null) {
-                        log.setDeliveryStatus(DeliveryStatus.FAILED);
-                        log.setErrorReason("Người thuê chưa có tài khoản NestHub để nhận Push Notification.");
+                    log.setRecipientContact("user#" + recipientUser.getUserId());
+                    // Lock-screen safe body (no detailed financial amounts exposed on lock screen)
+                    var pushRes = pushService.sendToUser(
+                            recipientUser.getUserId(),
+                            title,
+                            "Chủ trọ đã gửi phiếu thu phòng " + formatRoomCode(bill.getRoomNumber()) + ". Mở NestHub để xem chi tiết.",
+                            Map.of("type", "INVOICE_ISSUED", "billId", bill.getId(), "roomNumber", bill.getRoomNumber())
+                    );
+                    if (pushRes.success()) {
+                        log.setDeliveryStatus(DeliveryStatus.DELIVERED);
+                        anySucceeded = true;
                     } else {
-                        log.setRecipientContact("user#" + recipientUser.getUserId());
-                        // Lock-screen safe body (no detailed financial amounts exposed on lock screen)
-                        var pushRes = pushService.sendToUser(
-                                recipientUser.getUserId(),
-                                title,
-                                "Chủ trọ đã gửi phiếu thu phòng " + formatRoomCode(bill.getRoomNumber()) + ". Mở NestHub để xem chi tiết.",
-                                Map.of("type", "INVOICE_ISSUED", "billId", bill.getId(), "roomNumber", bill.getRoomNumber())
-                        );
-                        if (pushRes.success()) {
-                            log.setDeliveryStatus(DeliveryStatus.DELIVERED);
-                            anySucceeded = true;
-                        } else {
-                            log.setDeliveryStatus(DeliveryStatus.FAILED);
-                            log.setErrorReason(pushRes.errorReason());
-                        }
+                        log.setDeliveryStatus(DeliveryStatus.FAILED);
+                        log.setErrorReason(pushRes.errorReason());
                     }
                 }
                 case EMAIL -> {
@@ -695,7 +694,7 @@ public class BillingNotificationService {
                             rawQrBytes,
                             rawQrMime
                     );
-                    var emailRes = emailService.sendInvoiceEmail(emailPayload);
+                    var emailRes = emailService.sendInvoiceEmail(emailPayload, recipientUser != null);
                     if (emailRes.success()) {
                         log.setDeliveryStatus(DeliveryStatus.SENT);
                         bill.setEmailStatus(RoomBill.EmailStatus.SENT);
@@ -739,12 +738,17 @@ public class BillingNotificationService {
 
         String summary = anySucceeded
                 ? "Đã gửi thông báo phiếu thu " + code + " thành công."
+                : channelResults.isEmpty() ? "Người thuê chưa liên kết tài khoản NestHub. Hãy gửi hóa đơn qua email."
                 : channelResults.stream().map(ChannelResult::errorReason).filter(Objects::nonNull).findFirst()
                         .orElse("Chưa gửi được phiếu thu qua các kênh đã chọn.");
         return new SendResult(
                 bill.getId(), code, bill.getRoomNumber(), bill.getTenantName(),
                 bill.effectiveDispatchStatus(), bill.effectiveSendCount(), bill.getLastSentAt(),
                 anySucceeded, channelResults, summary);
+    }
+
+    private static boolean requiresAccount(Channel channel) {
+        return channel == Channel.IN_APP || channel == Channel.PUSH;
     }
 
     private List<ChannelOption> buildChannelOptions(RecipientInfo recipient) {

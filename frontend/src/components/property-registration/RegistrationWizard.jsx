@@ -90,7 +90,6 @@ export default function RegistrationWizard({
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
   const [returnToReview, setReturnToReview] = useState(false);
-  const [manualCoordinatesOpen, setManualCoordinatesOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const [stepErrors, setStepErrors] = useState({});
   const [notice, setNotice] = useState('');
@@ -204,8 +203,7 @@ export default function RegistrationWizard({
     setData((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({
       ...previous,
-      [name]: undefined,
-      ...(['latitude', 'longitude'].includes(name) ? { location: undefined } : {})
+      [name]: undefined
     }));
     setStepErrors((previous) => ({ ...previous, [step]: false }));
     setNotice('');
@@ -272,8 +270,7 @@ export default function RegistrationWizard({
   const showErrors = (found, targetStep = step) => {
     setErrors(found);
     setStepErrors((previous) => ({ ...previous, [targetStep]: Object.keys(found).length > 0 }));
-    if (found.latitude || found.longitude) setManualCoordinatesOpen(true);
-    requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
+    requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"], .registration-map-error[tabindex="-1"]')?.focus());
   };
 
   const move = (target) => {
@@ -572,8 +569,6 @@ export default function RegistrationWizard({
                   errors={errors}
                   submitting={submitting}
                   lookup={lookup}
-                  manualCoordinatesOpen={manualCoordinatesOpen}
-                  onToggleManualCoordinates={setManualCoordinatesOpen}
                   inputProps={inputProps}
                   onApplyLookup={applyLookup}
                   onSelectLocation={selectLocation}

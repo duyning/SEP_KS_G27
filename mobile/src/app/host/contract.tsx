@@ -34,7 +34,6 @@ import {
   exportContractDocument,
 } from '@/services/rental-contract-export';
 import {
-  buildSigningUrl,
   contractManagementMeta,
   contractTitle,
   createContractSigningLink,
@@ -214,7 +213,7 @@ function RoomContractDetailContent({
     return contracts.find(item => item.status === 'ACTIVE') ?? contracts[0];
   }, [contracts, selectedId]);
 
-  const activeInvitation = contract ? invitationByContractId[contract.id] ?? null : null;
+  const activeInvitation = contract ? invitationByContractId[contract.id] ?? contract.signingInvitation ?? null : null;
   const inviteExpired = isInvitationExpired(activeInvitation);
 
   const handleBack = () => {
@@ -228,7 +227,7 @@ function RoomContractDetailContent({
   };
 
   /* ---- Create Tenant Signing Invitation Link ---- */
-  const handleCreateSigningInvite = async () => {
+  const handleCreateSigningInvite = async (email?: string) => {
     if (inviteLockRef.current || !contract || roomId == null) return;
     inviteLockRef.current = true;
     setInviteBusy(true);
@@ -259,18 +258,11 @@ function RoomContractDetailContent({
         );
       }
 
-      // 2. Call backend signing-link endpoint (server generates cryptographic token)
-      const linkResult = await createContractSigningLink(latest.id, token, controller.signal);
+      const linkResult = await createContractSigningLink(latest.id, token, controller.signal, email);
       if (!mountedRef.current) return;
 
-      const nextInvite: ActiveSigningInvitation = {
-        url: buildSigningUrl(linkResult.token),
-        expiresAt: linkResult.expiresAt,
-      };
-      setInvitationByContractId(prev => ({ ...prev, [latest.id]: nextInvite }));
-      setFeedbackBanner(
-        `Đã tạo liên kết mời ký (hiệu lực đến ${formatSigningTimestamp(linkResult.expiresAt)}).`
-      );
+      setInvitationByContractId(prev => ({ ...prev, [latest.id]: linkResult }));
+      if (!linkResult.deliveryError) setFeedbackBanner(`Đã gửi email mời ký đến ${linkResult.maskedEmail}.`);
     } catch (err) {
       if (!mountedRef.current) return;
       setInviteError(
@@ -690,7 +682,7 @@ function RoomContractDetailContent({
                 <View style={{ gap: 10 }}>
                   {sigProgress.canInviteTenant && (
                     <PrimaryButton
-                      title="Mời bên thuê ký"
+                      title="Gửi email mời ký"
                       icon="send"
                       onPress={() => {
                         setInviteError(null);
@@ -848,7 +840,7 @@ function RoomContractDetailContent({
                     <>
                       <Text style={s.unsignedMetaText}>
                         {sigProgress.inviteDisabledReason ||
-                          'Bên thuê chưa ký trên hệ thống. Tạo liên kết mời ký để gửi cho người thuê xác nhận.'}
+                          'Gửi liên kết ký đến email của người thuê.'}
                       </Text>
 
                       {/* Active or Expired Invitation Status from Current Session */}
@@ -888,10 +880,10 @@ function RoomContractDetailContent({
                         <PrimaryButton
                           title={
                             inviteExpired
-                              ? 'Tạo lại lời mời ký'
+                              ? 'Gửi lại email mời ký'
                               : activeInvitation
-                              ? 'Xem / Chia sẻ liên kết mời ký'
-                              : 'Mời bên thuê ký'
+                              ? 'Xem lời mời ký'
+                              : 'Gửi email mời ký'
                           }
                           icon="send"
                           onPress={() => {
@@ -928,8 +920,8 @@ function RoomContractDetailContent({
                 setInviteError(null);
               }
             }}
-            onCreateInvite={() => {
-              void handleCreateSigningInvite();
+            onCreateInvite={email => {
+              void handleCreateSigningInvite(email);
             }}
           />
 

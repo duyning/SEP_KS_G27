@@ -49,6 +49,9 @@ export default function RentalContractEditor({
   user={},
   catalog,
   landlordIdentityStatus,
+  landlordScanError,
+  onScanLandlordIdentity,
+  onSkipLandlordPreparation,
   electricityHandoverHint=null,
   catalogError,
   onRetryCatalog,
@@ -67,6 +70,10 @@ export default function RentalContractEditor({
   const nextOccupant=useRef(1);
 
   const draft=drafts[selected];
+  const landlordPreparing=landlordIdentityStatus==='loading'||landlordIdentityStatus==='scanning';
+  const landlordProgress=landlordIdentityStatus==='scanning'
+    ? 'Đang đọc chữ trên ảnh CCCD Bên A…'
+    : 'Đang lấy thông tin CCCD Bên A từ hồ sơ…';
   const occupants=contractOccupants(draft);
   const mode=draft.sourceMode;
   const isHouse=draft.template===HOUSE_RENTAL_TEMPLATE;
@@ -369,6 +376,21 @@ export default function RentalContractEditor({
               </MotionButton>
             </div>
 
+            {landlordPreparing&&(
+              <div className="rc-consent-box">
+                <p className="rc-consent-sub" role="status">{landlordProgress} Bạn có thể chọn mẫu trong lúc chờ.</p>
+                <MotionButton type="button" className="p-button rc-btn-compact" onClick={onSkipLandlordPreparation}>
+                  Bỏ qua bước đọc CCCD
+                </MotionButton>
+              </div>
+            )}
+            {!landlordPreparing&&landlordScanError&&(
+              <p className="rc-error" role="alert">{landlordScanError}</p>
+            )}
+            {landlordIdentityStatus==='available'&&!landlordScanError&&draft.landlordIdentity&&draft.landlordAddress&&(
+              <p className="rc-success-note" role="status">Đã điền thông tin CCCD Bên A.</p>
+            )}
+
             {mode==='template'?(
               <fieldset className="rc-template-picker">
                 <legend className="rm-sr-only">Mẫu hợp đồng có sẵn</legend>
@@ -446,9 +468,9 @@ export default function RentalContractEditor({
                 <div>
                   <h3 id={`rc-landlord-heading-${selected}`}>Bên cho thuê (Bên A)</h3>
                   <p role="status">
-                    {landlordIdentityStatus==='loading'?'Đang đọc thông tin CCCD đã nộp…':
-                      landlordIdentityStatus==='available'?'Đã đọc CCCD đã nộp. Kiểm tra thông tin Bên A trước khi lưu hợp đồng.':
-                      'Họ tên và số điện thoại lấy từ tài khoản. Bạn có thể nhập các mục định danh còn trống.'}
+                    {landlordPreparing?landlordProgress:
+                      landlordIdentityStatus==='available'?'Đã lấy thông tin từ CCCD đã nộp. Hãy kiểm tra và bổ sung các mục còn trống.':
+                      'Chưa đọc được thông tin từ CCCD đã nộp. Bạn có thể điền các mục còn trống.'}
                   </p>
                 </div>
               </div>
@@ -463,6 +485,30 @@ export default function RentalContractEditor({
                 </MotionButton>
               )}
             </div>
+
+            {landlordPreparing&&(
+              <MotionButton type="button" className="p-button rc-btn-compact" onClick={onSkipLandlordPreparation}>
+                Bỏ qua bước đọc CCCD
+              </MotionButton>
+            )}
+            {catalog?.tenantIdentityScanAvailable&&!landlordPreparing&&
+              (!draft.landlordIdentity||!draft.landlordAddress)&&(
+                <div className="rc-consent-box">
+                  <p id={`rc-landlord-scan-help-${selected}`} className="rc-consent-sub">
+                    Hai mặt CCCD đã nộp có thể được gửi tới {catalog.tenantIdentityScanProvider||'dịch vụ đọc ảnh'} để đọc chữ và điền vào hợp đồng.
+                  </p>
+                  <MotionButton
+                    type="button"
+                    className="p-button rc-btn-compact"
+                    aria-describedby={`rc-landlord-scan-help-${selected}`}
+                    onClick={onScanLandlordIdentity}
+                  >
+                    <ScanLine size={14} aria-hidden="true"/>
+                    {landlordScanError?'Đồng ý quét lại CCCD':'Đồng ý gửi ảnh để quét'}
+                  </MotionButton>
+                </div>
+              )}
+            {landlordScanError&&<p className="rc-error" role="alert">{landlordScanError}</p>}
 
             {!showLandlordFields?(
               <dl className="rc-summary-dl">

@@ -105,34 +105,20 @@ public class RoomTenancyService {
     }
 
     void attach(Room room, RentalContract contract, RentalContractRequest details) {
-        attach(room, contract, details.tenantName(), details.tenantPhone(),
-                details.rent(), details.deposit(), details.paymentDay(), details.paymentCycle(),
-                contract.getStartDate(), contract.getEndDate(), details.additionalOccupants(),
-                details.initialElectricityReading() != null ? details.initialElectricityReading() : contract.getInitialElectricityReading(),
-                details.initialWaterReading() != null ? details.initialWaterReading() : contract.getInitialWaterReading());
-    }
-
-    void attach(Room room, RentalContract contract, String tenantName, String tenantPhone,
-                BigDecimal rent, BigDecimal deposit, Integer paymentDay, String paymentCycle,
-                LocalDate startDate, LocalDate endDate) {
-        attach(room, contract, tenantName, tenantPhone, rent, deposit, paymentDay, paymentCycle, startDate, endDate, List.of(),
-                contract.getInitialElectricityReading(), contract.getInitialWaterReading());
-    }
-
-    void attach(Room room, RentalContract contract, String tenantName, String tenantPhone,
-                BigDecimal rent, BigDecimal deposit, Integer paymentDay, String paymentCycle,
-                LocalDate startDate, LocalDate endDate, List<RentalContractRequest.AdditionalOccupant> additionalOccupants,
-                BigDecimal initialElectricityReading, BigDecimal initialWaterReading) {
+        var startDate = contract.getStartDate();
+        var endDate = contract.getEndDate();
+        var tenantName = details.tenantName().trim();
+        var tenantPhone = details.tenantPhone().trim();
         var lease = current(room);
         if (lease == null) {
             lease = newTenancy(room, startDate, endDate);
-            lease.addOccupant(tenantName.trim(), tenantPhone.trim(), startDate, true);
+            lease.addOccupant(tenantName, tenantPhone, startDate, true);
         } else {
             if (lease.getContractId() != null && !lease.getContractId().equals(contract.getId())) {
                 throw new AppException("Đợt thuê hiện tại của phòng " + room.getRoomNumber() + " đã được liên kết với một hợp đồng khác.", HttpStatus.CONFLICT);
             }
             var primary = lease.getOccupants().get(0);
-            if (!primary.getName().equalsIgnoreCase(tenantName.trim()) ||
+            if (!primary.getName().equalsIgnoreCase(tenantName) ||
                     !phoneDigits(primary.getPhone()).equals(phoneDigits(tenantPhone))) {
                 throw new AppException("Tên hoặc số điện thoại người thuê trong hợp đồng chưa khớp với hồ sơ đợt thuê.", HttpStatus.CONFLICT);
             }
@@ -141,27 +127,21 @@ public class RoomTenancyService {
                 lease.setEndDate(endDate);
             }
         }
-        if (additionalOccupants != null && !additionalOccupants.isEmpty()) {
-            attachAdditionalOccupants(lease, additionalOccupants);
+        if (!details.additionalOccupants().isEmpty()) {
+            attachAdditionalOccupants(lease, details.additionalOccupants());
         }
         lease.setContractId(contract.getId());
-        lease.setMonthlyRent(rent);
-        lease.setDeposit(deposit);
+        lease.setMonthlyRent(details.rent());
+        lease.setDeposit(details.deposit());
+        var initialElectricityReading = details.initialElectricityReading() != null
+                ? details.initialElectricityReading() : contract.getInitialElectricityReading();
+        var initialWaterReading = details.initialWaterReading() != null
+                ? details.initialWaterReading() : contract.getInitialWaterReading();
         if (initialElectricityReading != null) {
             lease.setInitialElectricityReading(initialElectricityReading);
         }
         if (initialWaterReading != null) {
             lease.setInitialWaterReading(initialWaterReading);
-        }
-        if (paymentDay != null) lease.setRentDueDay(paymentDay);
-        Integer cycleMonths = parseCycleMonths(paymentCycle);
-        if (cycleMonths != null) lease.setRentCycleMonths(cycleMonths);
-        if (lease.getFirstRentDueDate() == null && lease.getRentCycleMonths() != null && lease.getStartDate() != null) {
-            int day = lease.getRentDueDay() != null ? Math.max(1, Math.min(31, lease.getRentDueDay())) : 5;
-            var ym = java.time.YearMonth.from(lease.getStartDate());
-            LocalDate first = ym.atDay(Math.min(day, ym.lengthOfMonth()));
-            if (first.isBefore(lease.getStartDate())) first = lease.getStartDate();
-            lease.setFirstRentDueDate(first);
         }
         if (lease.getId() == null) tenancies.save(lease);
         tenancies.flush();
@@ -183,12 +163,6 @@ public class RoomTenancyService {
                         occupant.phone() == null ? null : checkedPhone(occupant.phone()), joinedOn, false);
             }
         }
-    }
-
-    private Integer parseCycleMonths(String cycle) {
-        if (cycle == null || cycle.isBlank()) return null;
-        var matcher = java.util.regex.Pattern.compile("([1-9]|1[0-2])\\s*tháng", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(cycle);
-        return matcher.find() ? Integer.parseInt(matcher.group(1)) : null;
     }
 
     void syncDates(Room room) {

@@ -102,7 +102,7 @@ export interface ContractWizardDraft {
   firstPaymentDate: string;
   electricityPrice: string;
   waterPrice: string;
-  waterUnit: 'người' | 'm³';
+  waterUnit: 'người' | 'm³' | 'phòng';
   internetPrice: string;
   servicePrice: string;
   rentalScope: string;
@@ -314,7 +314,8 @@ export function createContractWizardDraft(params: {
     firstPaymentDate: '',
     electricityPrice: toDigitString(roomType?.electricityPrice),
     waterPrice: toDigitString(roomType?.waterPrice),
-    waterUnit: 'người',
+    waterUnit: roomType?.waterCalculationMethod === 'FIXED_PER_ROOM' ? 'phòng'
+      : roomType?.waterCalculationMethod === 'METER_BASED' ? 'm³' : 'người',
     internetPrice: toDigitString(roomType?.internetPrice),
     servicePrice: toDigitString(roomType?.servicePrice),
     rentalScope: area != null ? `${String(area).replace('.', ',')} m²` : '',

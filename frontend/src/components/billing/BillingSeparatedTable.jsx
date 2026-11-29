@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -141,7 +141,7 @@ function resolveRowStatusDisplay(row, mode, propertyId, month) {
     }
     if (row.preparationStatus === 'MISSING_DATA') {
       return {
-        primary: { label: 'Chưa thiết lập chu kỳ', tone: 'is-amber' },
+        primary: { label: 'Thiếu dữ liệu hợp đồng', tone: 'is-amber' },
         sub: null,
       };
     }
@@ -198,12 +198,12 @@ export default function BillingSeparatedTable({
   const isUtilities = mode === 'UTILITIES';
   const [expandedKeys, setExpandedKeys] = useState(() => new Set());
   const [openMenuKey, setOpenMenuKey] = useState(null);
-  const menuWrapRef = useRef(null);
 
   useEffect(() => {
     if (!openMenuKey) return;
     const onDown = e => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+      const menu = e.target instanceof Element ? e.target.closest('.hb-kebab-wrap') : null;
+      if (menu?.dataset.rowKey !== openMenuKey) {
         setOpenMenuKey(null);
       }
     };
@@ -269,9 +269,6 @@ export default function BillingSeparatedTable({
       case 'VIEW_COVERING':
         onOpenDetailById?.(row.coveringBill?.id);
         return;
-      case 'SETUP_SCHEDULE':
-        onOpenSchedule?.(row.candidate);
-        return;
       case 'MISSING_BOTH':
         onOpenMissingUtility?.(row);
         return;
@@ -319,8 +316,6 @@ export default function BillingSeparatedTable({
         <CheckCircle2 size={13} aria-hidden="true" />
       ) : action.key === 'MISSING_BOTH' ? (
         <AlertTriangle size={13} aria-hidden="true" />
-      ) : action.key === 'SETUP_SCHEDULE' ? (
-        <CalendarClock size={13} aria-hidden="true" />
       ) : (
         <Eye size={13} aria-hidden="true" />
       );
@@ -346,10 +341,10 @@ export default function BillingSeparatedTable({
     const hasDebt = Boolean(isIssued && vndValue(bill.outstanding) > 0n);
     const canCancel = Boolean(bill && bill.status !== 'CANCELLED' && vndValue(bill.paidAmount) === 0n);
     const isOpen = openMenuKey === row.rowKey;
-    const contractUrl = `/host/rooms?propertyId=${encodeURIComponent(propertyId)}&roomId=${encodeURIComponent(row.roomId)}`;
+    const contractUrl = `/host/rooms?propertyId=${encodeURIComponent(propertyId)}&detailRoomId=${encodeURIComponent(row.roomId)}`;
 
     return (
-      <div className="hb-kebab-wrap" ref={isOpen ? menuWrapRef : undefined}>
+      <div className="hb-kebab-wrap" data-row-key={row.rowKey}>
         <button
           type="button"
           className="hb-kebab-btn"
@@ -427,7 +422,7 @@ export default function BillingSeparatedTable({
                 }}
               >
                 <CalendarClock size={14} aria-hidden="true" />
-                <span>Thiết lập / đổi chu kỳ</span>
+                <span>Xem chu kỳ thanh toán</span>
               </button>
             )}
 
@@ -580,7 +575,7 @@ export default function BillingSeparatedTable({
                 <th scope="col">Phòng / Người thuê</th>
                 {isRentService ? (
                   <>
-                    <th scope="col">Chu kỳ &amp; kỳ thu</th>
+                    <th scope="col">Chu kỳ thanh toán</th>
                     <th scope="col" className="is-num">Giá trị khoản thu</th>
                   </>
                 ) : (

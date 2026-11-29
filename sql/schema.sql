@@ -149,6 +149,7 @@ CREATE TABLE `room_types` (
     `area_sqm` FLOAT NULL,
     `service_price` DECIMAL(12, 2) NULL,
     `description` TEXT NULL,
+    `water_calculation_method` VARCHAR(20) NULL,
     `availability_confirmed_at` DATETIME(6) NULL,
     `availability_confirmed_by` INT NULL,
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -17,14 +17,25 @@ export default function VietMapLayer({ view, revision, onLoading, onReady, onFai
   const map = useMap(), callbacks = useRef();
   callbacks.current = { onLoading, onReady, onFailure };
   useEffect(() => {
-    let active = true, layer, gl, timer, loaded = false;
+    let active = true, layer, gl, timer, loaded = false, failed = false;
     const credit = '&copy; <a href="https://vietmap.vn/" target="_blank" rel="noopener noreferrer">VIETMAP</a>';
-    const fail = () => { if (active) { clearTimeout(timer); callbacks.current.onFailure(); } };
-    const ready = () => { if (active) { loaded = true; clearTimeout(timer); callbacks.current.onReady(); } };
+    const fail = status => {
+      if (!active || failed) return;
+      failed = true;
+      clearTimeout(timer);
+      callbacks.current.onFailure(status);
+    };
+    const ready = () => {
+      if (!active || failed) return;
+      loaded = true;
+      clearTimeout(timer);
+      callbacks.current.onReady();
+    };
+    const contextLost = () => fail();
     const error = event => {
       // Never forward SDK error messages/URLs containing the browser key to UI/logs.
       const status = event.error?.status;
-      if (!loaded || [401,403,423,429].includes(status) || /\/tiles\//.test(event.error?.message || '')) fail();
+      if (!loaded || [401,403,423,429].includes(status) || /\/tiles\//.test(event.error?.message || '')) fail(status);
     };
     callbacks.current.onLoading();
     timer = setTimeout(fail, 20000);
@@ -45,12 +56,12 @@ export default function VietMapLayer({ view, revision, onLoading, onReady, onFai
         gl = layer.getVietmapMap();
         gl.on('load', ready);
         gl.on('error', error);
-        gl.on('webglcontextlost', fail);
+        gl.on('webglcontextlost', contextLost);
       } catch { fail(); }
     })();
     return () => {
       active = false; clearTimeout(timer);
-      gl?.off('load', ready); gl?.off('error', error); gl?.off('webglcontextlost', fail);
+      gl?.off('load', ready); gl?.off('error', error); gl?.off('webglcontextlost', contextLost);
       if (layer && map.hasLayer(layer)) map.removeLayer(layer);
       map.attributionControl.removeAttribution(credit);
     };

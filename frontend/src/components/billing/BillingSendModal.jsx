@@ -287,7 +287,9 @@ export default function BillingSendModal({
                     <div>
                       <strong>Người thuê chưa liên kết tài khoản NestHub</strong>
                       <p>
-                        Số điện thoại trên hồ sơ đợt thuê ({preview.recipient?.phone || 'chưa có'}) chưa khớp tài khoản NestHub nào. Không thể gửi thông báo trong ứng dụng.
+                        {preview.channels?.some(ch => ch.channel === 'EMAIL' && ch.available)
+                          ? 'Người thuê có thể xem hóa đơn ngay trong email.'
+                          : 'Để gửi hóa đơn, kiểm tra địa chỉ email nhận và trạng thái kênh Email bên dưới.'}
                       </p>
                     </div>
                   </div>

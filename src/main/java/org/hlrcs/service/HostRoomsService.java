@@ -4,6 +4,7 @@ import org.hlrcs.dto.request.RoomRequest;
 import org.hlrcs.dto.request.RoomLayoutRequest;
 import org.hlrcs.dto.request.RoomSetupRequest;
 import org.hlrcs.dto.request.RoomTenancyRequest;
+import org.hlrcs.dto.request.RoomVisibilityRequest;
 import org.hlrcs.dto.response.HostRoomsResponse;
 import org.hlrcs.entity.Room;
 import org.hlrcs.entity.enums.RegistrationStatus;
@@ -311,14 +312,35 @@ public class HostRoomsService {
                 .filter(r->r.getProperty().getPropertyId().equals(property.getPropertyId())).toList();
         if(!inventory.stream().map(Room::getRoomId).collect(java.util.stream.Collectors.toSet()).containsAll(ids))
             throw new ResourceNotFoundException("Có phòng không thuộc nhà trọ của bạn. Chưa cập nhật phòng nào.");
-        for(var room:inventory) {
-            boolean visible=ids.contains(room.getRoomId());
-            if(room.isPublicVisible()!=visible)invalidate(room.getRoomType());
-            room.setPublicVisible(visible);
-        }
+        for (var room : inventory) setRoomVisibility(room, ids.contains(room.getRoomId()));
         rooms.saveAllAndFlush(inventory);
         return inventory.stream().map(mapper::summary).toList();
     }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<HostRoomsResponse.RoomSummary> updateVisibility(RoomVisibilityRequest request) {
+        var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
+        var ids = new HashSet<>(request.roomIds());
+        if (ids.size() != request.roomIds().size()) {
+            throw new BadRequestException("Danh sách phòng bị trùng.");
+        }
+        var selected = rooms.findForStatusUpdate(ids, owner.getUserId(), request.propertyId());
+        if (selected.size() != ids.size()) {
+            throw new ResourceNotFoundException("Có phòng không thuộc nhà trọ của bạn. Chưa cập nhật phòng nào.");
+        }
+        active(selected.get(0).getProperty());
+        for (var room : selected) setRoomVisibility(room, request.publicVisible());
+        rooms.flush();
+        return mapper.summaries(owner.getUserId(), selected);
+    }
+
+    private void setRoomVisibility(Room room, boolean visible) {
+        if (room.isPublicVisible() != visible) {
+            invalidate(room.getRoomType());
+            room.setPublicVisible(visible);
+        }
+    }
+
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void delete(Integer id) {
         users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();var room=owned(id);

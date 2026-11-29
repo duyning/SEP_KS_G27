@@ -11,7 +11,8 @@ export default function OpenStreetPropertyMap({
   address,
   error,
   onSelect,
-  hideCoordinates = false
+  hideCoordinates = false,
+  showHint = true
 }) {
   const point = parsePropertyCoordinates(latitude, longitude);
   const [locating, setLocating] = useState(false);
@@ -112,7 +113,7 @@ export default function OpenStreetPropertyMap({
         </span>
       </footer>
 
-      <p className="registration-map-hint">
+      {showHint && <p className="registration-map-hint">
         {point
           ? hideCoordinates
             ? 'Đã ghim vị trí nhà trọ.'
@@ -120,7 +121,7 @@ export default function OpenStreetPropertyMap({
           : 'Chưa có vị trí ghim.'}{' '}
         Nhấn vào bản đồ hoặc kéo ghim để đặt đúng cổng nhà trọ.{' '}
         {!hideCoordinates && 'Bạn cũng có thể nhập tọa độ thủ công bên dưới.'}
-      </p>
+      </p>}
 
       {geoError && (
         <p className="registration-map-error" role="alert">
@@ -128,7 +129,7 @@ export default function OpenStreetPropertyMap({
         </p>
       )}
       {error && (
-        <p className="registration-map-error" role="alert">
+        <p className="registration-map-error" role="alert" tabIndex={-1}>
           <AlertCircle size={14} aria-hidden="true" /> {error}
         </p>
       )}

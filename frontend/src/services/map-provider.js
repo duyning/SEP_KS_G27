@@ -21,5 +21,18 @@ export function vietmapSatelliteUrl(key) {
   return `https://maps.vietmap.vn/maps/tiles/st/{z}/{x}/{y}.png?apikey=${encodeURIComponent(key.trim())}`;
 }
 
+export function vietmapFailureMessage(status) {
+  if (status === 401 || status === 403) {
+    return 'VietMap từ chối khóa bản đồ. Kiểm tra khóa Tilemap và tên miền được phép.';
+  }
+  if (status === 423) {
+    return 'VietMap từ chối tải dữ liệu đường phố. Kiểm tra quyền Tilemap và hạn mức của khóa.';
+  }
+  if (status === 429) {
+    return 'VietMap đang giới hạn lượt tải bản đồ. Vui lòng thử lại sau.';
+  }
+  return 'Chưa tải được bản đồ VietMap. Nếu thử lại vẫn lỗi, hãy kiểm tra quyền Tilemap và hạn mức của khóa.';
+}
+
 export const MAP_PROVIDER = selectMapProvider(import.meta.env);
 export const VIETMAP_KEY = (import.meta.env?.VITE_VIETMAP_API_KEY || '').trim();

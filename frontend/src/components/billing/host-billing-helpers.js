@@ -205,7 +205,6 @@ export function resolveRowPrimaryAction(row, mode, propertyId, month, earlierDeb
   const isRent = mode === 'RENT_AND_SERVICE';
   const bill = row.bill;
   const cov = isRent ? row.coveringBill || null : null;
-  const c = row.candidate;
 
   if (hasMultipleActionableObligations(row, mode, earlierDebt)) {
     return { key: 'MULTIPLE_ACTIONABLE', label: 'Xem & xử lý', tone: 'primary' };
@@ -254,9 +253,6 @@ export function resolveRowPrimaryAction(row, mode, propertyId, month, earlierDeb
     }
     if (row.canSelectToCreate) {
       return { key: 'CREATE_AND_SEND', label: 'Tạo & gửi', tone: 'primary' };
-    }
-    if (row.preparationStatus === 'MISSING_DATA' && c && !c.schedule && !c.issue) {
-      return { key: 'SETUP_SCHEDULE', label: 'Thiết lập chu kỳ', tone: 'warning' };
     }
     return { key: 'VIEW_PERIOD', label: 'Xem kỳ thu', tone: 'ghost' };
   }

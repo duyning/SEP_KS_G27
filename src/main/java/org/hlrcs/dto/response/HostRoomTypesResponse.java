@@ -1,5 +1,6 @@
 package org.hlrcs.dto.response;
 
+import org.hlrcs.entity.PropertyUtilityConfig.WaterCalculationMethod;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -12,6 +13,7 @@ public record HostRoomTypesResponse(List<PropertySummary> properties, long pendi
                                    List<String> amenities, BigDecimal electricityPrice, BigDecimal waterPrice,
                                    BigDecimal internetPrice, Integer totalRooms, Integer vacantRooms,
                                    java.time.LocalDateTime createdAt, List<Image> images, List<HostRoomsResponse.RoomSummary> rooms,
-                                   java.time.Instant availabilityConfirmedAt, String availabilityConfirmationStatus, boolean availabilityStale) {}
+                                   java.time.Instant availabilityConfirmedAt, String availabilityConfirmationStatus,
+                                   boolean availabilityStale, WaterCalculationMethod waterCalculationMethod) {}
     public record Image(Integer imageId, String fileName) {}
 }

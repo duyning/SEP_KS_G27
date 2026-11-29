@@ -68,7 +68,7 @@ export default function RentCycleDetailDrawer({
             onClick={() => onOpenSchedule?.(c)}
           >
             <CalendarClock size={14} aria-hidden="true" />
-            <span>Chỉnh chu kỳ</span>
+            <span>Xem chu kỳ thanh toán</span>
           </button>
         )}
         {row.canSelectToCreate && (
@@ -102,7 +102,7 @@ export default function RentCycleDetailDrawer({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <h3 style={{ margin: 0 }}>Phòng &amp; hợp đồng</h3>
             <Link
-              to={`/host/rooms?propertyId=${encodeURIComponent(propertyId)}&roomId=${encodeURIComponent(row.roomId)}`}
+              to={`/host/rooms?propertyId=${encodeURIComponent(propertyId)}&detailRoomId=${encodeURIComponent(row.roomId)}`}
               className="hb-btn hb-btn-ghost hb-btn-sm"
             >
               <ExternalLink size={13} aria-hidden="true" />

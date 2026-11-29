@@ -46,6 +46,7 @@ const mapSearch = loadTs<typeof import('../src/services/map-search')>(
 const roomComparison = loadTs<typeof import('../src/services/room-comparison')>(
   '../src/services/room-comparison.ts',
   {
+    './room-utilities': loadTs('../src/services/room-utilities.ts'),
     './accommodations': {
       AMENITY_LABELS: {
         airConditioner: 'Điều hòa',

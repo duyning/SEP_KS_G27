@@ -14,6 +14,15 @@ export function parsePropertyCoordinates(latitude, longitude) {
   const lng = Number(longitude);
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
 }
+
+// Plus Codes can precede the human-readable part of a provider's address.
+const leadingPlusCode = /^(?:[23456789CFGHJMPQRVWX]{2}){1,4}\+[23456789CFGHJMPQRVWX]{2,7}(?:\s+|$)/i;
+
+export function stripAddressPlusCode(address) {
+  const parts = address.split(',').map(part => part.trim());
+  if (!parts.some(part => leadingPlusCode.test(part))) return address;
+  return parts.map(part => part.replace(leadingPlusCode, '')).filter(Boolean).join(', ');
+}
 export const AMENITIES = [['parking', 'Bãi để xe máy có mái che'], ['fingerprint', 'Cổng khóa vân tay / Thẻ từ'], ['camera', 'Camera an ninh 24/7'], ['flexibleHours', 'Giờ giấc tự do 24/7'], ['fireSafety', 'Hệ thống PCCC đạt chuẩn'], ['separateOwner', 'Không chung chủ'], ['wifi', 'Wifi 6 toàn tòa nhà'], ['laundry', 'Máy giặt dùng chung'], ['drying', 'Sân phơi đồ có mái che'], ['cleaning', 'Vệ sinh hành lang định kỳ'], ['water', 'Hệ thống lọc nước tổng'], ['elevator', 'Thang máy di chuyển'], ['security', 'Bảo vệ / Người trực quản lý'], ['emergencyExit', 'Lối thoát nạn riêng'], ['emergencyLighting', 'Đèn sự cố & Biển chỉ dẫn thoát nạn'], ['wasteCollection', 'Khu tập kết rác & Thu gom định kỳ'], ['bicycleParking', 'Chỗ để xe đạp'], ['commonArea', 'Khu sinh hoạt chung']];
 export const DEFAULT_QUIET_HOURS_TIME = '23:00';
 export const QUIET_HOURS_PATTERN = /^quietHours(?::((?:[01]\d|2[0-3]):[0-5]\d))?$/;
@@ -121,6 +130,7 @@ export function restorePropertyDraft(raw, user) {
   for (const key of Object.keys(base)) {
     if (typeof base[key] === 'string' && typeof parsed.fields[key] === 'string') base[key] = parsed.fields[key].slice(0, 2000);
   }
+  base.addressDetail = stripAddressPlusCode(base.addressDetail);
   if (Array.isArray(parsed.fields.amenities)) base.amenities = parsed.fields.amenities.filter(key => AMENITIES.some(([allowed]) => key === allowed));
   if (Array.isArray(parsed.fields.selectedRules)) {
     let seenQuietHours = false;

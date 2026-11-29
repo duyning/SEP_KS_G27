@@ -125,12 +125,9 @@ async function run() {
     await page.locator('#commune').selectOption('Tân Xã');
     await page.locator('#addressDetail').fill('Số 18, ngõ 12, Thôn 2, Tân Xã');
     await page.locator('#nearby').fill('Cách cổng ĐH FPT 700m, gần chợ Tân Xã');
-    await page.locator('.prw-collapsible summary').click();
-    await page.locator('#latitude').fill('21.018800');
-    await page.locator('#longitude').fill('105.521500');
-    assert((await page.locator('.registration-map-shell footer').innerText()).includes('Đã ghim vị trí'), 'Map pin badge did not update');
+    await page.getByText('Chưa chọn vị trí', { exact: true }).waitFor();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'screen-2-location-1440.png'), fullPage: true });
-    console.log('PASS [2/7] Screen 2 (Location & Leaflet Map + Coordinates) verified');
+    console.log('PASS [2/7] Screen 2 (Location Without Optional Pin) verified');
 
     // Advance -> SCREEN 3: AMENITIES & RULES
     await page.locator('.prw-next-btn').click();
@@ -218,6 +215,20 @@ async function run() {
     await page.locator('.prw-next-btn').click();
     await page.locator('.prw-readiness-banner.is-ready').waitFor({ state: 'visible', timeout: 5000 });
     assert((await page.locator('.prw-review-card').count()) === 5, 'Expected 5 summary accordion cards');
+    await page.getByText('Chưa ghim vị trí nhà trọ', { exact: true }).waitFor();
+
+    await page.getByRole('button', { name: 'Chỉnh sửa 2. Vị trí & Bản đồ', exact: true }).click();
+    await page.locator('.registration-map-shell .leaflet-container').click({ position: { x: 120, y: 120 } });
+    await page.getByText('Đã ghim vị trí', { exact: true }).waitFor();
+    await page.locator('.prw-next-btn').click();
+    const preview = page.getByRole('region', { name: 'Bản đồ ghim vị trí nhà trọ' });
+    await preview.locator('.leaflet-marker-icon[title="Vị trí nhà trọ"]').waitFor();
+    assert((await page.getByText(/Đã ghim \(/).count()) === 0, 'Raw coordinates should be absent from the review');
+    assert((await preview.locator('.nh-map-actions, .nh-map-layers').count()) === 0, 'Review map should only show a preview');
+    for (const width of [375, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert(await preview.evaluate(map => map.getBoundingClientRect().right <= window.innerWidth + 1), `Review map overflows at ${width}px`);
+    }
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'screen-6-review-1440.png'), fullPage: true });
 
     // Edit from Review -> Step 1 -> Return to Review without losing photos/docs!
@@ -247,9 +258,16 @@ async function run() {
     // Submit attempt 2 -> HTTP 200 success -> transitions cleanly to Stage 3 Staff Verification!
     await page.locator('.prw-next-btn').click();
     await page.locator('.onboarding-review').waitFor({ state: 'visible', timeout: 10000 });
-    const stage3Text = await page.locator('.onboarding-review').innerText();
-    assert(stage3Text.includes('HS-00088') && stage3Text.includes('Chờ thẩm định'), 'Stage 3 status did not render backend record');
-    console.log('PASS [6/7] Screen 6 (Review accordions, edit-and-return, terms modal, API error preservation, real submit -> Stage 3) verified');
+    const stage3 = page.locator('.onboarding-review');
+    const stage3Text = await stage3.innerText();
+    assert(stage3Text.includes('Nhà trọ An Khang Hòa Lạc') && stage3Text.includes('Chờ thẩm định'), 'Stage 3 status did not render backend record');
+    assert(await stage3.locator('time').getAttribute('datetime') === submittedRecord.createdAt, 'Stage 3 should show the submission date');
+    assert(!stage3Text.includes('Mã hồ sơ') && !stage3Text.includes('HS-00088'), 'Stage 3 should hide the application code');
+    for (const width of [375, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert(await stage3.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `Stage 3 overflows at ${width}px`);
+    }
+    console.log('PASS [6/7] Screen 6 (Review map with/without a pin, edit-and-return, terms modal, API error preservation, real submit -> Stage 3) verified');
 
     // Confirm zero runtime page errors across entire 6-screen flow
     assert(pageErrors.length === 0, `Page errors occurred: ${pageErrors.join('; ')}`);

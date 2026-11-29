@@ -82,6 +82,15 @@ test('resolveRowPrimaryAction enforces all state-driven single-action rules acro
   );
   assert.equal(
     resolveRowPrimaryAction(
+      { roomId: 5, candidate: { schedule: null, issue: null }, preparationStatus: 'MISSING_DATA' },
+      'RENT_AND_SERVICE',
+      propId,
+      month
+    ).key,
+    'VIEW_PERIOD'
+  );
+  assert.equal(
+    resolveRowPrimaryAction(
       { roomId: 6, bill: { id: 12, status: 'UNPAID', outstanding: '2000000', emailStatus: 'NOT_SENT' } },
       'RENT_AND_SERVICE',
       propId,

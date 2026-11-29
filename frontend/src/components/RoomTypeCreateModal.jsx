@@ -9,10 +9,12 @@ import {
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, Sparkles, Trash2, Upload } from 'lucide-react';
 import { MotionButton } from './motion/MotionUI.jsx';
 import { Modal } from './PortalUI.jsx';
 import { hostApi } from '../services/host.js';
+import { getRoomTypeDescriptionSuggestion } from '../services/room-type-writing.js';
+import { WATER_METHOD_META, waterMethodMeta } from '../services/utilities-v2.js';
 import {
   ROOM_AMENITIES,
   ROOM_AMENITY_GROUPS,
@@ -65,6 +67,7 @@ export default function RoomTypeCreateModal({
   missingPhotos = 0,
 }) {
   const draftMode = Boolean(onSaveDraft);
+  const requireDetails = !type;
   const reduce = useShouldReduceMotion();
   const stepLeave = useTempoTransition(transition.panelOut);
   const stepEnter = useTempoTransition(transition.panelIn);
@@ -73,6 +76,8 @@ export default function RoomTypeCreateModal({
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [writingDescription, setWritingDescription] = useState(false);
+  const [descriptionNotice, setDescriptionNotice] = useState('');
 
   const [{ step, direction }, setStepState] = useState({ step: 0, direction: 1 });
   const [groups, setGroups] = useState(() => [blankRoomGroup()]);
@@ -173,7 +178,8 @@ export default function RoomTypeCreateModal({
 
   const update = (name, value) => {
     setData(previous => ({ ...previous, [name]: value }));
-    setErrors(previous => ({ ...previous, [name]: undefined }));
+    setErrors(previous => ({ ...previous, [name === 'retainedImages' ? 'photos' : name]: undefined }));
+    setDescriptionNotice('');
   };
 
   const input = name => ({
@@ -218,51 +224,14 @@ export default function RoomTypeCreateModal({
       hint
     );
 
-  const submit = async (event, deferRooms = false) => {
-    event.preventDefault();
+  const runRequest = async action => {
     if (request.current) return;
-
-    const invalid = validateRoomType(data);
-    setErrors(invalid);
-    setError('');
-    if (Object.keys(invalid).length) {
-      if (!type && step !== 0) goTo(0);
-      requestAnimationFrame(() => form.current?.querySelector('[aria-invalid="true"]')?.focus());
-      return;
-    }
-
-    if (draftMode) {
-      const nameError = onSaveDraft(data);
-      if (nameError) {
-        setErrors({ roomType: nameError });
-        requestAnimationFrame(() => form.current?.querySelector('#rt-roomType')?.focus());
-      }
-      return;
-    }
-
-    if (!type && step === 0 && !deferRooms) {
-      goTo(1);
-      return;
-    }
-
-    if (!type && !deferRooms) {
-      setShowBatchValidation(true);
-      if (reconciled.hasBlockingErrors) {
-        shakeSubmitBtn();
-        requestAnimationFrame(() => form.current?.querySelector('.rtc-scroll [aria-invalid="true"]')?.focus());
-        return;
-      }
-    }
-
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
+    setError('');
     try {
-      const payload = roomTypePayload(data, property.propertyId);
-      const created = type || deferRooms
-        ? await hostApi.saveRoomType(type?.roomTypeId ?? null, payload, data.photos, controller.signal)
-        : await hostApi.createRoomTypeWithRooms(payload, roomBatchPayload(reconciled.rows), data.photos, controller.signal);
-      if (!controller.signal.aborted) onCreated(created);
+      await action(controller.signal);
     } catch (failure) {
       if (!controller.signal.aborted) {
         setError(failure.message);
@@ -277,6 +246,80 @@ export default function RoomTypeCreateModal({
       if (request.current === controller) request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
+  };
+
+  const focusInvalid = () => {
+    requestAnimationFrame(() => form.current?.querySelector('[aria-invalid="true"]:not([type="file"])')?.focus());
+  };
+
+  const writeDescription = async signal => {
+    setWritingDescription(true);
+    try {
+      const suggestion = await getRoomTypeDescriptionSuggestion(data, signal);
+      signal.throwIfAborted();
+      update('description', suggestion.description);
+      setDescriptionNotice(suggestion.source === 'ai' ? 'Đã tạo mô tả bằng AI.' : 'Đã tạo mô tả từ thông tin loại phòng.');
+      return suggestion.description;
+    } finally {
+      if (!signal.aborted) setWritingDescription(false);
+    }
+  };
+
+  const generateDescription = () => {
+    const validation = validateRoomType(data);
+    const invalid = Object.fromEntries(['roomType', 'areaSqm', 'capacity', 'price']
+      .filter(name => validation[name]).map(name => [name, validation[name]]));
+    setErrors(previous => ({ ...previous, ...invalid }));
+    if (Object.keys(invalid).length) {
+      focusInvalid();
+      return;
+    }
+    void runRequest(writeDescription);
+  };
+
+  const submit = (event, deferRooms = false) => {
+    event.preventDefault();
+    if (request.current) return;
+    const invalid = validateRoomType(data, { requireDetails });
+    setErrors(invalid);
+    setError('');
+    if (Object.keys(invalid).length) {
+      if (!type && step !== 0) goTo(0);
+      focusInvalid();
+      return;
+    }
+
+    if (!type && !deferRooms && step === 1) {
+      setShowBatchValidation(true);
+      if (reconciled.hasBlockingErrors) {
+        shakeSubmitBtn();
+        focusInvalid();
+        return;
+      }
+    }
+
+    void runRequest(async signal => {
+      const details = requireDetails && !data.description.trim()
+        ? { ...data, description: await writeDescription(signal) }
+        : data;
+      if (draftMode) {
+        const nameError = onSaveDraft(details);
+        if (nameError) {
+          setErrors({ roomType: nameError });
+          focusInvalid();
+        }
+        return;
+      }
+      if (!type && step === 0 && !deferRooms) {
+        goTo(1);
+        return;
+      }
+      const payload = roomTypePayload(details, property.propertyId);
+      const created = type || deferRooms
+        ? await hostApi.saveRoomType(type?.roomTypeId ?? null, payload, details.photos, signal)
+        : await hostApi.createRoomTypeWithRooms(payload, roomBatchPayload(reconciled.rows), details.photos, signal);
+      if (!signal.aborted) onCreated(created);
+    });
   };
 
   const stepAway = sign => ({
@@ -314,19 +357,9 @@ export default function RoomTypeCreateModal({
               key={label}
               type="button"
               className={index === step ? 'is-current' : step > index ? 'is-done' : ''}
-              disabled={busy || (index > step && Object.keys(validateRoomType(data)).length > 0 && step === 0)}
+              disabled={busy}
               aria-current={index === step ? 'step' : undefined}
-              onClick={() => {
-                if (index === 1 && step === 0) {
-                  const invalid = validateRoomType(data);
-                  setErrors(invalid);
-                  if (Object.keys(invalid).length) {
-                    requestAnimationFrame(() => form.current?.querySelector('[aria-invalid="true"]')?.focus());
-                    return;
-                  }
-                }
-                goTo(index);
-              }}
+              onClick={event => { if (index === 1 && step === 0) submit(event); else goTo(index); }}
             >
               <span>{step > index ? <Check size={13} /> : index + 1}</span>
               <div>
@@ -413,16 +446,24 @@ export default function RoomTypeCreateModal({
                           {...input('description')}
                           rows={3}
                           maxLength={2000}
-                          placeholder="Mô tả không gian, nội thất và đặc điểm nổi bật của loại phòng..."
-                        />
+                          placeholder={requireDetails ? 'Hệ thống sẽ tạo mô tả khi bạn tiếp tục nếu để trống.' : 'Mô tả không gian, nội thất và đặc điểm nổi bật của loại phòng…'}
+                        />,
+                        false,
+                        requireDetails ? 'Bạn có thể xem hoặc chỉnh lại mô tả trước khi lưu.' : null
                       )}
+                      <div className="rtc-description-actions">
+                        <MotionButton type="button" className="p-button" onClick={generateDescription} disabled={busy}>
+                          <Sparkles size={15} aria-hidden="true" /> Tạo mô tả bằng AI
+                        </MotionButton>
+                        {descriptionNotice && <small role="status">{descriptionNotice}</small>}
+                      </div>
                     </fieldset>
 
                     <fieldset disabled={busy} className="rtc-photos">
                       <legend>Hình ảnh loại phòng</legend>
                       <div className="rt-field">
                         <label className="rtc-photo-label" htmlFor="rt-photos">
-                          Chọn ảnh thực tế của loại phòng
+                          Chọn ảnh thực tế của loại phòng{requireDetails && <span> *</span>}
                         </label>
                         <input
                           ref={filePicker}
@@ -436,17 +477,18 @@ export default function RoomTypeCreateModal({
                           aria-describedby="rt-photo-hint"
                         />
                         <div className="rt-file-chooser">
-                          <MotionButton type="button" className="p-button" onClick={() => filePicker.current?.click()}>
+                          <MotionButton type="button" className="p-button" onClick={() => filePicker.current?.click()}
+                            aria-invalid={Boolean(errors.photos)} aria-describedby={errors.photos ? 'rt-photos-error' : 'rt-photo-hint'}>
                             <Upload size={15} />
                             Chọn ảnh từ máy
                           </MotionButton>
                           <span>{data.photos.length + data.retainedImages.length}/10 ảnh</span>
                         </div>
                         <small id="rt-photo-hint">
-                          <Upload size={12} /> Chọn nhiều ảnh từ máy · Tối đa 10 ảnh, 5 MB/ảnh · Ảnh đầu tiên là ảnh đại diện.
+                          <Upload size={12} /> {requireDetails ? 'Ít nhất 1 ảnh' : 'Chọn nhiều ảnh từ máy'} · Tối đa 10 ảnh, 5 MB/ảnh · Ảnh đầu tiên là ảnh đại diện.
                         </small>
                         {missingPhotos > 0 && <p role="status">
-                          Chọn lại {missingPhotos} ảnh từ lần trước, hoặc lưu bản nháp với số ảnh hiện tại.
+                          Chọn lại ảnh loại phòng sau khi mở bản nháp. Lần trước đã chọn {missingPhotos} ảnh.
                         </p>}
                         {!data.photos.length && !data.retainedImages.length && (
                           <div className="rtc-photo-empty">
@@ -488,7 +530,7 @@ export default function RoomTypeCreateModal({
                           ))}
                         </div>
                         {errors.photos && (
-                          <p className="rt-error" role="alert">
+                          <p id="rt-photos-error" className="rt-error" role="alert">
                             {errors.photos}
                           </p>
                         )}
@@ -496,8 +538,9 @@ export default function RoomTypeCreateModal({
                     </fieldset>
                   </div>
 
-                  <fieldset disabled={busy} className="rtc-amenity-section">
-                    <legend>Tiện nghi trong phòng</legend>
+                  <fieldset disabled={busy} className="rtc-amenity-section" tabIndex={errors.amenities ? -1 : undefined}
+                    aria-invalid={Boolean(errors.amenities)} aria-describedby={errors.amenities ? 'rt-amenities-error' : undefined}>
+                    <legend>Tiện nghi trong phòng{requireDetails && <span> *</span>}</legend>
                     <div className="rtc-section-intro">
                       <p>Chọn những trang bị có sẵn trong loại phòng này.</p>
                       <span>{data.amenities.length} đã chọn</span>
@@ -532,7 +575,7 @@ export default function RoomTypeCreateModal({
                       ))}
                     </div>
                     {errors.amenities && (
-                      <p className="rt-error" role="alert">
+                      <p id="rt-amenities-error" className="rt-error" role="alert">
                         {errors.amenities}
                       </p>
                     )}
@@ -540,14 +583,21 @@ export default function RoomTypeCreateModal({
 
                   <fieldset disabled={busy}>
                     <legend>
-                      Chi phí dịch vụ <span className="rtc-optional">Tùy chọn</span>
+                      Chi phí dịch vụ {requireDetails ? <span>*</span> : <span className="rtc-optional">Tùy chọn</span>}
                     </legend>
-                    <p className="rtc-service-hint">Để trống nếu chưa xác định chi phí. Nhập 0 nếu không thu phí.</p>
-                    <div className="rt-form-grid four">
-                      {amount('electricityPrice', 'Tiền điện', 'đ/kWh')}
-                      {amount('waterPrice', 'Tiền nước', 'đ/m³')}
-                      {amount('internetPrice', 'Internet / Wifi', 'đ/phòng')}
-                      {amount('servicePrice', 'Dịch vụ chung', 'đ/người')}
+                    <p className="rtc-service-hint">{requireDetails ? 'Nhập 0 cho khoản dịch vụ không thu phí.' : 'Để trống nếu chưa xác định chi phí. Nhập 0 nếu không thu phí.'}</p>
+                    <div className="rt-form-grid rtc-pricing rtc-water-price">
+                      {field('waterCalculationMethod', 'Cách tính tiền nước', (
+                        <select {...input('waterCalculationMethod')} value={data.waterCalculationMethod ?? 'METER_BASED'}>
+                          {Object.values(WATER_METHOD_META).map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                        </select>
+                      ))}
+                      {amount('waterPrice', 'Tiền nước', waterMethodMeta(data.waterCalculationMethod).unit, requireDetails)}
+                    </div>
+                    <div className="rt-form-grid rtc-service-costs">
+                      {amount('electricityPrice', 'Tiền điện', 'đ/kWh', requireDetails)}
+                      {amount('internetPrice', 'Internet / Wifi', 'đ/phòng', requireDetails)}
+                      {amount('servicePrice', 'Dịch vụ chung', 'đ/người', requireDetails)}
                     </div>
                   </fieldset>
                 </>
@@ -608,7 +658,7 @@ export default function RoomTypeCreateModal({
               {busy ? (
                 <>
                   <LoaderCircle className="spin" size={16} />
-                  Đang lưu...
+                  {writingDescription ? 'Đang tạo mô tả…' : 'Đang lưu…'}
                 </>
               ) : draftMode ? (
                 initialDraft ? 'Cập nhật bản nháp' : 'Thêm vào bản nháp'

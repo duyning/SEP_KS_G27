@@ -46,5 +46,7 @@ public interface PropertyRegistrationRepository extends JpaRepository<PropertyRe
     java.util.Optional<PropertyRegistration> findForReview(@org.springframework.data.repository.query.Param("id") Integer id);
     java.util.List<PropertyRegistration> findByUser_UserIdOrderByCreatedAtDesc(Integer userId);
     java.util.Optional<PropertyRegistration> findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(Integer userId, RegistrationStatus status);
+    java.util.Optional<PropertyRegistration> findFirstByUser_UserIdAndHostOnboardingTrueAndStatusOrderByRegistrationIdDesc(
+            Integer userId, RegistrationStatus status);
     long countByUser_UserIdAndStatus(Integer userId, RegistrationStatus status);
 }

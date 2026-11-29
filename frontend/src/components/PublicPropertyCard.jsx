@@ -5,6 +5,7 @@ import { ArrowRight, Building2, Check, CheckCircle2, Heart, House, ImageOff, Map
 import { Modal } from './PortalUI.jsx';
 import { AMENITIES, formatRuleLabel } from '../services/property-registration.js';
 import { ROOM_AMENITIES, money } from '../services/room-types.js';
+import { waterMethodMeta } from '../services/utilities-v2.js';
 export const publicAmenityLabel = key => [...ROOM_AMENITIES, ...AMENITIES].find(([id]) => id === key)?.[1] || key;
 export function PublicListingImage({ src, name, className = '' }) {
   const [failed, setFailed] = useState(false); useEffect(() => setFailed(false), [src]);
@@ -19,7 +20,7 @@ export function PublicPropertyDetail({ property, onClose, contactNotice = false 
     <div className="hl-detail-summary"><span><Building2 size={17} />{property.roomTypes.length} loại phòng</span><span><House size={17} />{property.totalRooms} phòng thực tế</span><span><CheckCircle2 size={17} />{property.vacantRooms} phòng trống</span></div>
     <h3>Thông tin nhà trọ</h3><p className="hl-detail-description">{property.description || 'Chưa cập nhật mô tả.'}</p><div className="hl-tags">{property.amenities.map(key => <span key={key}><Check size={12} />{publicAmenityLabel(key)}</span>)}</div>
     {property.rules.length > 0 && <><h3>Quy định nhà trọ</h3><div className="hl-tags">{property.rules.map(key => <span key={key}>{formatRuleLabel(key)}</span>)}</div></>}
-    <h3>Loại phòng & Giá niêm yết</h3>{!property.roomTypes.length ? <p>Chủ trọ chưa cập nhật loại phòng.</p> : <div className="hl-detail-types">{property.roomTypes.map(type => <article key={type.roomTypeId}><div><h4>{type.name}</h4><p>{type.area != null ? `${type.area} m² · ` : ''}{type.capacity != null ? `${type.capacity} người · ` : ''}{type.vacantRooms}/{type.totalRooms} phòng trống</p><AvailabilityNotice value={type} label={type?.name}/><div className="hl-tags">{type.amenities.map(key => <span key={key}>{publicAmenityLabel(key)}</span>)}</div><p>{type.electricityPrice != null ? `Điện: ${money(type.electricityPrice)}/kWh` : ''}{type.waterPrice != null ? ` · Nước: ${money(type.waterPrice)}` : ''}</p></div><strong>{type.price == null ? 'Chưa cập nhật giá' : money(type.price)}<small>/ tháng</small></strong></article>)}</div>}
+    <h3>Loại phòng & Giá niêm yết</h3>{!property.roomTypes.length ? <p>Chủ trọ chưa cập nhật loại phòng.</p> : <div className="hl-detail-types">{property.roomTypes.map(type => <article key={type.roomTypeId}><div><h4>{type.name}</h4><p>{type.area != null ? `${type.area} m² · ` : ''}{type.capacity != null ? `${type.capacity} người · ` : ''}{type.vacantRooms}/{type.totalRooms} phòng trống</p><AvailabilityNotice value={type} label={type?.name}/><div className="hl-tags">{type.amenities.map(key => <span key={key}>{publicAmenityLabel(key)}</span>)}</div><p>{type.electricityPrice != null ? `Điện: ${money(type.electricityPrice)}/kWh` : ''}{type.waterPrice != null ? ` · Nước: ${money(type.waterPrice)}${waterMethodMeta(type.waterCalculationMethod).unit.slice(1)}` : ''}</p></div><strong>{type.price == null ? 'Chưa cập nhật giá' : money(type.price)}<small>/ tháng</small></strong></article>)}</div>}
     <footer><MotionButton className="hl-btn" onClick={onClose}>Đóng chi tiết</MotionButton></footer>
   </Modal>;
 }

@@ -25,6 +25,7 @@ public class RentalContractController {
     private final RentalContractScanService scanner;
 
     public record ExtractRequest(Integer roomId, String transcript, boolean consent) { }
+    public record SigningInvitationRequest(@jakarta.validation.constraints.Size(max = 255) String email) { }
 
     @GetMapping("/templates")
     public ApiResponse<?> templates() {
@@ -37,6 +38,13 @@ public class RentalContractController {
     public ResponseEntity<ApiResponse<LandlordIdentityReader.Details>> landlordIdentity(@PathVariable Integer roomId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(service.landlordIdentity(roomId)));
+    }
+
+    @PostMapping("/rooms/{roomId}/landlord-identity")
+    public ResponseEntity<ApiResponse<LandlordIdentityReader.Details>> scanLandlordIdentity(
+            @PathVariable Integer roomId, @RequestParam(defaultValue = "false") boolean consent) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(scanner.scanLandlordIdentity(roomId, consent)));
     }
 
     @GetMapping("/rooms/{roomId}/electricity-handover-hint")
@@ -103,8 +111,11 @@ public class RentalContractController {
     }
 
     @PostMapping("/{id}/signing-link")
-    public ResponseEntity<?> signingLink(@PathVariable Long id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(service.createSigningLink(id)));
+    public ResponseEntity<?> signingLink(@PathVariable Long id,
+            @Valid @RequestBody(required = false) SigningInvitationRequest request, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(
+                service.createSigningLink(id, request == null ? null : request.email(),
+                        httpRequest.getHeader(HttpHeaders.ORIGIN), httpRequest.getRemoteAddr())));
     }
 
     @PostMapping("/{id}/signing-link/local")
