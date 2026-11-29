@@ -221,6 +221,7 @@ CREATE TABLE `service_documents` (
     `document_id` INT AUTO_INCREMENT PRIMARY KEY,
     `registration_id` INT NOT NULL,
     `document_name` VARCHAR(255) NULL,
+    `document_type` VARCHAR(30) NULL,
     `document_url` VARCHAR(500) NULL,
     `verification_status` VARCHAR(50) NULL,
     CONSTRAINT `fk_sd_registration` FOREIGN KEY (`registration_id`) REFERENCES `service_registrations` (`registration_id`) ON DELETE CASCADE

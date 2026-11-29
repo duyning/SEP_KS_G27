@@ -4,6 +4,10 @@ Bổ sung 2026-11-25: [nhắn tin dùng chung](MESSAGING.md), hội thoại riê
 tài khoản ACTIVE, lịch sử/read cursor, gửi idempotent và SSE riêng theo thành viên.
 Tích hợp Community trước, có route `/messages` và resolver tham chiếu để mở rộng.
 
+Cập nhật 2026-11-29: hồ sơ dịch vụ bắt buộc hai ảnh CCCD riêng tư (mặt trước/sau),
+Staff/Admin kiểm tra thủ công trước khi duyệt; đã gỡ cơ chế AI tự duyệt dịch vụ.
+UPDATE giữ/thay CCCD; hồ sơ cũ thiếu ảnh dùng vòng bổ sung. Xem [SERVICE_MANAGEMENT.md](SERVICE_MANAGEMENT.md).
+
 Cập nhật 2026-11-28 về dịch vụ. CREATE/UPDATE là proposal; chủ sở hữu gỡ trực tiếp thành DELETED, giữ lịch sử. Yêu cầu dịch vụ đã có API PENDING → ACCEPTED/REJECTED; xem SERVICE_MANAGEMENT.md và SERVICE_REQUESTS.md.
 
 Bổ sung 2026-11-19: [module bài đăng tổng hợp Facebook](COLLECTED_POSTS.md)

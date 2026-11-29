@@ -36,6 +36,7 @@ import { useAuth } from '@/context/auth-context';
 import { serviceApi } from '@/services/services-api';
 import {
   ALL_SERVICE_AREAS_LABEL,
+  SERVICE_IDENTITY_LABELS,
   SERVICE_PRICE_UNITS,
   SERVICE_REGISTRATION_STATUS_META,
   formatFileSize,
@@ -44,10 +45,13 @@ import {
   serviceCategoryKind,
   validateRegistrationWizardStep,
   validateServiceMediaFile,
+  validateServiceIdentityFile,
   validateServiceRegistrationForm,
   type LocalMediaFile,
   type RegistrationWizardStepErrors,
   type ServiceCategory,
+  type ServiceIdentityFiles,
+  type ServiceIdentitySide,
   type ServicePricingType,
   type ServiceRegistrationInfo,
   type ServiceRegistrationState,
@@ -95,6 +99,7 @@ export default function ServiceRegistrationScreen() {
   const [contactPhone, setContactPhone] = useState(user?.phoneNumber || '');
   const [contactEmail, setContactEmail] = useState(user?.email || '');
   const [documents, setDocuments] = useState<LocalMediaFile[]>([]);
+  const [identity, setIdentity] = useState<ServiceIdentityFiles>({});
 
   const [errors, setErrors] = useState<RegistrationWizardStepErrors>({});
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
@@ -148,6 +153,7 @@ export default function ServiceRegistrationScreen() {
     selectedAreas.length > 0 ||
     allAreas ||
     images.length > 0 ||
+    Object.values(identity).some(Boolean) ||
     documents.length > 0;
 
   const leaveScreen = () => {
@@ -186,6 +192,7 @@ export default function ServiceRegistrationScreen() {
     imageCount: images.length,
     images,
     documents,
+    identity,
   });
 
   const handleNextStep = () => {
@@ -345,6 +352,29 @@ export default function ServiceRegistrationScreen() {
     );
   };
 
+  const pickIdentity = async (side: ServiceIdentitySide) => {
+    if (submitting) return;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['image/jpeg', 'image/png'],
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      const image = result.assets[0];
+      const file: LocalMediaFile = {
+        uri: image.uri,
+        fileName: image.name,
+        mimeType: image.mimeType || (/\.png$/i.test(image.name) ? 'image/png' : /\.jpe?g$/i.test(image.name) ? 'image/jpeg' : ''),
+        fileSize: image.size,
+      };
+      const error = validateServiceIdentityFile(file);
+      setErrors(previous => ({ ...previous, [side]: error ?? undefined }));
+      if (!error) setIdentity(previous => ({ ...previous, [side]: file }));
+    } catch {
+      setErrors(previous => ({ ...previous, [side]: 'Không thể mở ảnh này. Vui lòng chọn lại.' }));
+    }
+  };
+
   const handleFinalSubmit = async () => {
     if (lockRef.current || submitting) return;
     const formInput = buildFormInput();
@@ -368,8 +398,9 @@ export default function ServiceRegistrationScreen() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const saved = await serviceApi.submitRegistration(validated.payload, images, documents);
+      const saved = await serviceApi.submitRegistration(validated.payload, images, documents, identity);
       setReviewOpen(false);
+      setIdentity({});
       setSubmittedInfo(saved);
       void triggerHaptic('success');
       setRevision(r => r + 1);
@@ -1043,7 +1074,47 @@ export default function ServiceRegistrationScreen() {
                   </View>
                 </View>
 
-                {/* Verification Document Uploader (Optional, max 5 files: PDF/JPG/PNG/WebP <= 10MB) */}
+                <View style={s.card}>
+                  <Text style={s.cardHeading}>CCCD chủ dịch vụ <Text style={s.req}>*</Text></Text>
+                  <Text style={s.helperText}>
+                    Chọn hai ảnh JPG hoặc PNG, tối đa 5 MB mỗi ảnh. Hồ sơ lưu ảnh riêng để nhân viên đối chiếu.
+                  </Text>
+                  {(['idCardFront', 'idCardBack'] as const).map(side => {
+                    const label = SERVICE_IDENTITY_LABELS[side];
+                    const file = identity[side];
+                    return (
+                      <View key={side} style={s.field}>
+                        <Text style={s.label}>{label}</Text>
+                        <View style={s.docUploadBtns}>
+                          <AnimatedPressable
+                            style={s.docActionBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${file ? 'Thay' : 'Chọn'} ảnh ${label}`}
+                            onPress={() => void pickIdentity(side)}
+                          >
+                            <Feather name="image" size={15} color={SVC_TEAL} />
+                            <Text style={s.docActionText}>{file ? 'Thay ảnh' : 'Chọn ảnh'}</Text>
+                          </AnimatedPressable>
+                          {file && (
+                            <AnimatedPressable
+                              style={s.docActionBtn}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Bỏ ảnh ${label}`}
+                              onPress={() => setIdentity(previous => ({ ...previous, [side]: undefined }))}
+                            >
+                              <Feather name="x" size={15} color={SVC_TEAL} />
+                              <Text style={s.docActionText}>Bỏ ảnh</Text>
+                            </AnimatedPressable>
+                          )}
+                        </View>
+                        {file && <Text style={s.docName} numberOfLines={1}>{file.fileName}</Text>}
+                        {errors[side] && <Text style={s.errText}>{errors[side]}</Text>}
+                      </View>
+                    );
+                  })}
+                </View>
+
+                {/* Tài liệu xác minh bổ sung */}
                 <View style={s.card}>
                   <View style={s.labelRow}>
                     <Text style={s.cardHeading}>Tài liệu xác minh ({documents.length}/5)</Text>

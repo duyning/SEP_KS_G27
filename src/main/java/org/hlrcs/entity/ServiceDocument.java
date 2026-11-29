@@ -24,6 +24,10 @@ public class ServiceDocument {
     @Column(name = "document_name")
     private String documentName;
 
+    // Null denotes a legacy/general document, never proof of either identity side.
+    @Column(name = "document_type", length = 30)
+    private String documentType;
+
     @Column(name = "document_url")
     private String documentUrl;
 

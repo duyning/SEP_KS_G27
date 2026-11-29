@@ -72,19 +72,7 @@ public class ServiceReviewService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail review(Integer id, String capabilityDecision, String listingDecision, String reason, int revision) {
         requireReviewer();
-        return applyReview(id, capabilityDecision, listingDecision, reason, revision, auth.getCurrentUser(), false);
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void approveAutomatically(Integer id, int revision, String reason, Integer actorId) {
-        var actor = users.findById(actorId).orElseThrow();
-        if (actor.getStatus() != UserStatus.ACTIVE || actor.getRole() != UserRole.USER
-                || !"service-review-ai@system.invalid".equals(actor.getEmail()))
-            throw new AppException("AI reviewer unavailable", HttpStatus.CONFLICT);
-        applyReview(id, "APPROVE", "APPROVE", reason, revision, actor, true);
-    }
-
-    private Detail applyReview(Integer id, String capabilityDecision, String listingDecision, String reason, int revision, User actor, boolean automatic) {
+        var actor = auth.getCurrentUser();
         if (!Set.of("APPROVE", "REJECT").contains(Objects.toString(capabilityDecision, "")) || !Set.of("APPROVE", "REJECT").contains(Objects.toString(listingDecision, "")))
             throw new BadRequestException("Cần quyết định duyệt hoặc từ chối cho capability và nội dung dịch vụ.");
         String note = reason == null ? "" : reason.trim();
@@ -95,10 +83,6 @@ public class ServiceReviewService {
         var row = registrations.findForReview(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ."));
         if (actor.getUserId().equals(row.getUser().getUserId()))
             throw new AppException("Không được tự xét duyệt hồ sơ của mình.", HttpStatus.FORBIDDEN);
-        boolean automaticCreate = row.getTargetService() == null && (row.getOperation() == null || "CREATE".equals(row.getOperation()));
-        boolean automaticDelete = "DELETE".equals(row.getOperation()) && row.getTargetService() != null;
-        if (automatic && !automaticCreate && !automaticDelete)
-            throw new AppException("Only create and delete applications can be reviewed automatically", HttpStatus.CONFLICT);
         pending(row);
         if (row.getRevision() != revision) throw new AppException("Hồ sơ đã có phiên bản mới. Vui lòng tải lại trước khi duyệt.", HttpStatus.CONFLICT);
         var owner = users.findForRegistrationUpdate(row.getUser().getUserId()).orElseThrow();
@@ -110,6 +94,8 @@ public class ServiceReviewService {
             throw new AppException("Dịch vụ gốc đã thay đổi hoặc quyền quản lý đã ngừng. Không thể áp dụng yêu cầu cũ.", HttpStatus.CONFLICT);
         var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id);
         boolean approveCapability = capabilityDecision.equals("APPROVE");
+        if (!"DELETE".equals(row.getOperation()) && (approveCapability || "APPROVE".equals(listingDecision)))
+            ServiceIdentityPolicy.requireBoth(files);
         if (approveCapability && target == null) {
             if (!"DELETE".equals(row.getOperation()) && files.stream().anyMatch(f -> f.getFileContent() == null || f.getFileContent().length == 0))
                 throw new BadRequestException("Hồ sơ thiếu tài liệu xác minh, chưa thể cấp capability.");
@@ -146,12 +132,12 @@ public class ServiceReviewService {
         row.setRevision(row.getRevision() + 1);
         files.forEach(f -> f.setVerificationStatus(approveCapability ? "APPROVED" : "REJECTED"));
         registrations.saveAndFlush(row);
-        String auditAction = automatic ? "AI_APPROVED" : approveCapability ? "APPROVED" : "REJECTED";
-        String auditNote = automatic ? note : "Capability: " + capabilityDecision + "; Listing: " + listingDecision + ". " + note;
+        String auditAction = approveCapability ? "APPROVED" : "REJECTED";
+        String auditNote = "Capability: " + capabilityDecision + "; Listing: " + listingDecision + ". " + note;
         logs.saveAndFlush(ModerationLog.builder().staff(actor).targetType("SERVICE_REGISTRATION").targetId(id)
                 .action(auditAction).note(auditNote).build());
         notices.send(row.getUser(),"APPLICATION",row.getStatus().name(),row.getServiceName(),note,null,"/services",id,null,null);
-        return automatic ? null : detail(id);
+        return detail(id);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

@@ -53,8 +53,10 @@ public class ServiceRegistrationController {
     @PostMapping(value = "/services/{id}/changes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ServiceRegistrationService.RegistrationInfo> change(@PathVariable Integer id,
             @Valid @RequestPart("details") org.hlrcs.dto.request.ServiceChangeRequest details,
-            @RequestPart(value = "image", required = false) List<MultipartFile> image) throws IOException {
-        return ApiResponse.success(service.change(id, details, image));
+            @RequestPart(value = "image", required = false) List<MultipartFile> image,
+            @RequestPart(value = "idCardFront", required = false) MultipartFile idCardFront,
+            @RequestPart(value = "idCardBack", required = false) MultipartFile idCardBack) throws IOException {
+        return ApiResponse.success(service.change(id, details, image, idCardFront, idCardBack));
     }
 
     @GetMapping("/{id}/image")
@@ -68,8 +70,10 @@ public class ServiceRegistrationController {
     public ResponseEntity<ApiResponse<ServiceRegistrationService.RegistrationInfo>> submit(
             @Valid @RequestPart("details") ServiceRegistrationRequest details,
             @RequestPart(value = "documents", required = false) List<MultipartFile> documents,
-            @RequestPart(value = "image", required = false) List<MultipartFile> image) throws IOException {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(service.submit(details, documents, image)));
+            @RequestPart(value = "image", required = false) List<MultipartFile> image,
+            @RequestPart(value = "idCardFront", required = false) MultipartFile idCardFront,
+            @RequestPart(value = "idCardBack", required = false) MultipartFile idCardBack) throws IOException {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(service.submit(details, documents, image, idCardFront, idCardBack)));
     }
 
     @GetMapping("/documents/{id}")
@@ -83,7 +87,9 @@ public class ServiceRegistrationController {
     public ApiResponse<ServiceRegistrationService.RegistrationInfo> resubmit(@PathVariable Integer id,
             @Valid @RequestPart("details") ServiceResubmissionRequest details,
             @RequestPart(value = "documents", required = false) List<MultipartFile> documents,
-            @RequestPart(value = "image", required = false) List<MultipartFile> image) throws IOException {
-        return ApiResponse.success(service.resubmit(id, details, documents, image));
+            @RequestPart(value = "image", required = false) List<MultipartFile> image,
+            @RequestPart(value = "idCardFront", required = false) MultipartFile idCardFront,
+            @RequestPart(value = "idCardBack", required = false) MultipartFile idCardBack) throws IOException {
+        return ApiResponse.success(service.resubmit(id, details, documents, image, idCardFront, idCardBack));
     }
 }

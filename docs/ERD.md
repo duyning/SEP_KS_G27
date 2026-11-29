@@ -178,6 +178,7 @@ erDiagram
     }
     service_documents {
         int document_id PK
+        string document_type "nullable: ID_CARD_FRONT / ID_CARD_BACK"
     }
     service_requests {
         int request_id PK

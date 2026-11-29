@@ -35,17 +35,14 @@ class ServiceRegistrationTests {
     @Autowired ServiceComplaintRepository complaints;
     private final HttpClient client = HttpClient.newHttpClient();
 
-    @Autowired org.hlrcs.service.ServiceReviewService serviceReviews;
-    @Test void automaticApprovalUsesSamePublicationRulesAndSerializesWithStaff() throws Exception {
+    @Test void formerAiAccountCannotReviewApplications() throws Exception {
         var owner = account(); int id = application(owner);
         var actor = users.save(User.builder().email("service-review-ai@system.invalid").fullName("AI xét duyệt dịch vụ")
-                .passwordHash(encoder.encode(UUID.randomUUID().toString())).role(UserRole.USER).status(UserStatus.ACTIVE).build());
-        serviceReviews.approveAutomatically(id, 0, "AI (test): Nội dung và ảnh phù hợp với dịch vụ.", actor.getUserId());
-        assertEquals(RegistrationStatus.APPROVED, registrations.findById(id).orElseThrow().getStatus());
-        int serviceId = listings.findByRegistration_RegistrationId(id).orElseThrow().getServiceId();
-        assertEquals(200, api(null, "GET", "/api/services/" + serviceId, null).statusCode());
-        assertEquals(409, review(token(account(UserRole.STAFF)), id, "APPROVE", "APPROVE", "Hồ sơ đã được kiểm tra đầy đủ.").statusCode());
-        assertTrue(logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_REGISTRATION", id).stream().anyMatch(l -> "AI_APPROVED".equals(l.getAction())));
+                .passwordHash(encoder.encode("Test@123456")).role(UserRole.USER).status(UserStatus.ACTIVE).build());
+        assertEquals(403, review(token(actor), id, "APPROVE", "APPROVE", "").statusCode());
+        assertEquals(RegistrationStatus.PENDING, registrations.findById(id).orElseThrow().getStatus());
+        assertFalse(listings.existsByRegistration_RegistrationId(id));
+        assertTrue(capabilities.findByUser_UserId(owner.getUserId()).isEmpty());
     }
 
     private User account() {
@@ -81,6 +78,8 @@ class ServiceRegistrationTests {
         var bytes = new java.io.ByteArrayOutputStream();
         bytes.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         bytes.write(cover());
+        bytes.write("\r\n".getBytes());
+        identityParts(bytes, boundary);
         bytes.write(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         var request = HttpRequest.newBuilder(uri("/api/service-registrations")).header("Content-Type", "multipart/form-data; boundary=" + boundary);
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -113,9 +112,79 @@ class ServiceRegistrationTests {
         if(document)bytes.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"documents\"; filename=\"proof.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4\nproof\r\n").getBytes());
         var images = new ArrayList<byte[]>(); if (image != null) images.add(image); images.addAll(Arrays.asList(moreImages));
         for(var photo : images){bytes.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"image\"; filename=\"cover.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes());bytes.write(photo);bytes.write("\r\n".getBytes());}
+        if (!path.endsWith("/changes")) identityParts(bytes, boundary);
         bytes.write(("--"+boundary+"--\r\n").getBytes());
         return client.send(HttpRequest.newBuilder(uri(path)).header("Authorization","Bearer "+token).header("Content-Type","multipart/form-data; boundary="+boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    private byte[] identityImage() throws Exception {
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 10, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
+        return bytes.toByteArray();
+    }
+    private HttpResponse<String> identitySubmit(String token, List<String> sides, byte[] identity, String mime) throws Exception {
+        String boundary = "IdentityBoundary";
+        var bytes = new java.io.ByteArrayOutputStream();
+        bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"details\"\r\nContent-Type: application/json\r\n\r\n" + json.writeValueAsString(details()) + "\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"cover.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes());
+        bytes.write(cover()); bytes.write("\r\n".getBytes());
+        for (String side : sides) {
+            bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + side + "\"; filename=\"identity.png\"\r\nContent-Type: " + mime + "\r\n\r\n").getBytes());
+            bytes.write(identity); bytes.write("\r\n".getBytes());
+        }
+        bytes.write(("--" + boundary + "--\r\n").getBytes());
+        return client.send(HttpRequest.newBuilder(uri("/api/service-registrations")).header("Authorization", "Bearer " + token)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+    @Test void requiresBothActualImageSidesAndRollsBackInvalidUploads() throws Exception {
+        var owner = account(); String own = token(owner);
+        for (var sides : List.of(List.<String>of(), List.of("idCardFront"), List.of("idCardBack"))) {
+            assertEquals(400, identitySubmit(own, sides, identityImage(), "image/png").statusCode());
+            assertTrue(registrations.findByUser_UserIdOrderByRegistrationIdDesc(owner.getUserId()).isEmpty());
+        }
+        for (byte[] bytes : List.of(new byte[0], new byte[]{(byte)137,80,78,71,13,10,26,10,1}, new byte[5 * 1024 * 1024 + 1])) {
+            assertEquals(400, identitySubmit(own, List.of("idCardFront", "idCardBack"), bytes, "image/png").statusCode());
+            assertTrue(registrations.findByUser_UserIdOrderByRegistrationIdDesc(owner.getUserId()).isEmpty());
+        }
+        assertEquals(400, identitySubmit(own, List.of("idCardFront", "idCardBack"), identityImage(), "image/jpeg").statusCode());
+        assertEquals(400, identitySubmit(own, List.of("idCardFront", "idCardBack"), "%PDF-1.4".getBytes(), "application/pdf").statusCode());
+        assertEquals(201, identitySubmit(own, List.of("idCardFront", "idCardBack"), identityImage(), "image/png").statusCode());
+    }
+    @Test void legacyMissingIdentityCannotApproveEvenCapabilityOnlyButCanRequestSupplementOrReject() throws Exception {
+        var owner = account(); int id = application(owner); String staff = token(account(UserRole.STAFF));
+        var evidence = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id);
+        documents.deleteAll(evidence.stream().filter(org.hlrcs.service.ServiceIdentityPolicy::isIdentity).toList());
+        assertEquals(400, review(staff, id, "APPROVE", "APPROVE", "").statusCode());
+        assertEquals(400, review(staff, id, "APPROVE", "REJECT", "Hồ sơ chưa đủ giấy tờ xác minh.").statusCode());
+        assertEquals(RegistrationStatus.PENDING, registrations.findById(id).orElseThrow().getStatus());
+        assertTrue(capabilities.findByUser_UserId(owner.getUserId()).isEmpty());
+        assertFalse(listings.existsByRegistration_RegistrationId(id));
+        assertEquals(200, supplement(staff, id, 0).statusCode());
+        assertEquals(200, resubmit(token(owner), id, 1, List.of(), "", 0).statusCode());
+        assertEquals(200, reviewRevision(staff, id, "APPROVE", "APPROVE", "", 2).statusCode());
+        var second = account(); int secondId = application(second);
+        documents.deleteAll(documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(secondId));
+        assertEquals(200, review(staff, secondId, "REJECT", "REJECT", "Không cung cấp đủ giấy tờ xác minh.").statusCode());
+    }
+    @Test void identityFilesArePrivateAndStaffCanReadBothSides() throws Exception {
+        var owner = account(); int id = application(owner); String own = token(owner), stranger = token(account()), staff = token(account(UserRole.STAFF));
+        var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).stream().filter(org.hlrcs.service.ServiceIdentityPolicy::isIdentity).toList();
+        assertEquals(2, files.size());
+        for (var file : files) {
+            var response = get(own, "/documents/" + file.getDocumentId());
+            assertEquals(200, response.statusCode());
+            assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+            assertEquals(401, get(null, "/documents/" + file.getDocumentId()).statusCode());
+            assertEquals(404, get(stranger, "/documents/" + file.getDocumentId()).statusCode());
+            assertEquals(200, api(staff, "GET", "/api/staff/service-applications/" + id + "/files/" + file.getDocumentId(), null).statusCode());
+        }
+    }
+    private void identityParts(java.io.ByteArrayOutputStream bytes, String boundary) throws Exception {
+        for (String part : List.of("idCardFront", "idCardBack")) {
+            bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"identity.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes());
+            bytes.write(identityImage()); bytes.write("\r\n".getBytes());
+        }
     }
     private byte[] cover() { return Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jTbkAAAAASUVORK5CYII="); }
     @Test void newRegistrationRequiresAtLeastOneImage() throws Exception {
@@ -311,10 +380,13 @@ class ServiceRegistrationTests {
         String boundary = "SupplementBoundary";
         var body = new StringBuilder("--" + boundary + "\r\nContent-Disposition: form-data; name=\"details\"\r\nContent-Type: application/json\r\n\r\n" + json.writeValueAsString(data) + "\r\n");
         for(int i=0;i<count;i++) body.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"documents\"; filename=\"new.pdf\"\r\nContent-Type: application/pdf\r\n\r\n").append(content).append("\r\n");
-        body.append("--").append(boundary).append("--\r\n");
+        var bytes = new java.io.ByteArrayOutputStream();
+        bytes.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        identityParts(bytes, boundary);
+        bytes.write(("--" + boundary + "--\r\n").getBytes());
         var request = HttpRequest.newBuilder(uri("/api/service-registrations/" + id + "/resubmit")).header("Content-Type", "multipart/form-data; boundary=" + boundary);
         if(token!=null)request.header("Authorization", "Bearer " + token);
-        return client.send(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
     @Test void supplementRoundTripKeepsIdentityPrivateFilesAndRequiresFreshReview() throws Exception {
         var owner=account(); String ownerToken=token(owner); int id=application(owner);
@@ -328,7 +400,7 @@ class ServiceRegistrationTests {
         assertFalse(current.path("capabilityActive").asBoolean());assertFalse(current.path("publicEligible").asBoolean());
         assertEquals(200,resubmit(ownerToken,id,1,List.of(oldFile),"%PDF-1.4\nnew",1).statusCode());
         assertEquals(1,registrations.findByUser_UserIdOrderByRegistrationIdDesc(owner.getUserId()).size());
-        assertEquals(2,documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).size());
+        assertEquals(4,documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).size());
         assertEquals(409,resubmit(ownerToken,id,1,List.of(oldFile),"%PDF-1.4\nnew",1).statusCode());
         assertEquals(409,reviewRevision(staff,id,"APPROVE","APPROVE","Màn hình cũ không được duyệt phiên bản mới.",0).statusCode());
         assertTrue(capabilities.findByUser_UserId(owner.getUserId()).isEmpty());
@@ -554,19 +626,19 @@ class ServiceRegistrationTests {
         assertEquals("PENDING", current.path("registration").path("status").asString());
         assertEquals(409, submit(auth, details(), "%PDF-1.4\nfile", 1).statusCode());
     }
-    @Test void submissionAllowsNoVerificationDocuments() throws Exception {
+    @Test void submissionRequiresIdentityButAllowsNoGeneralDocuments() throws Exception {
         String auth = token(account());
         var response = submit(auth, details(), "", 0);
         assertEquals(201, response.statusCode(), response.body());
         var data = json.readTree(response.body()).path("data");
-        assertEquals(0, data.path("documents").size());
+        assertEquals(2, data.path("documents").size());
         int id = data.path("registrationId").asInt();
         var row = registrations.findById(id).orElseThrow();
         row.setStatus(RegistrationStatus.NEEDS_SUPPLEMENT);
         registrations.save(row);
         var result = resubmit(auth, id, row.getRevision(), List.of(), "", 0);
         assertEquals(200, result.statusCode(), result.body());
-        assertEquals(0, json.readTree(result.body()).path("data").path("documents").size());
+        assertEquals(2, json.readTree(result.body()).path("data").path("documents").size());
         assertEquals(200, reviewRevision(token(account(UserRole.STAFF)), id, "APPROVE", "APPROVE", "", 1).statusCode());
     }
     @Test void invalidSubmissionsRollbackTheWholeProfile() throws Exception {

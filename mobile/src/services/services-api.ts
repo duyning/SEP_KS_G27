@@ -7,6 +7,7 @@ import type {
   ServiceCategory,
   ServiceComplaintDetail,
   ServiceComplaintSummary,
+  ServiceIdentityFiles,
   ServiceListing,
   ServiceRating,
   ServiceRatingResults,
@@ -71,6 +72,7 @@ async function authMultipart<T>(params: {
   details: Record<string, unknown>;
   images?: LocalMediaFile[];
   documents?: LocalMediaFile[];
+  identity?: ServiceIdentityFiles;
   imageFieldName?: string;
   signal?: AbortSignal;
   fallback?: string;
@@ -94,23 +96,25 @@ async function authMultipart<T>(params: {
     const form = new FormData();
     form.append('details', detailsFile as unknown as Blob, 'details.json');
 
-    const fieldName = params.imageFieldName || 'image';
-    for (const img of params.images || []) {
-      const file = new File(img.uri);
+    async function appendFile(fieldName: string, attachment: LocalMediaFile) {
+      const file = new File(attachment.uri);
       const body =
-        file.type === img.mimeType
+        file.type === attachment.mimeType
           ? file
-          : new Blob([await file.bytes()], { type: img.mimeType });
-      form.append(fieldName, body as unknown as Blob, img.fileName);
+          : new Blob([await file.bytes()], { type: attachment.mimeType });
+      form.append(fieldName, body as unknown as Blob, attachment.fileName);
     }
 
+    const fieldName = params.imageFieldName || 'image';
+    for (const img of params.images || []) {
+      await appendFile(fieldName, img);
+    }
     for (const doc of params.documents || []) {
-      const file = new File(doc.uri);
-      const body =
-        file.type === doc.mimeType
-          ? file
-          : new Blob([await file.bytes()], { type: doc.mimeType });
-      form.append('documents', body as unknown as Blob, doc.fileName);
+      await appendFile('documents', doc);
+    }
+    for (const side of ['idCardFront', 'idCardBack'] as const) {
+      const attachment = params.identity?.[side];
+      if (attachment) await appendFile(side, attachment);
     }
 
     const response = await expoFetch(`${getApiBase()}${params.path}`, {
@@ -226,8 +230,9 @@ export const serviceApi = {
 
   async submitRegistration(
     details: Record<string, unknown>,
-    images: LocalMediaFile[] = [],
-    documents: LocalMediaFile[] = [],
+    images: LocalMediaFile[],
+    documents: LocalMediaFile[],
+    identity: ServiceIdentityFiles,
     signal?: AbortSignal
   ): Promise<ServiceRegistrationInfo> {
     return authMultipart<ServiceRegistrationInfo>({
@@ -235,6 +240,7 @@ export const serviceApi = {
       details,
       images,
       documents,
+      identity,
       imageFieldName: 'image',
       signal,
       fallback: 'Chưa thể gửi hồ sơ đăng ký dịch vụ.',

@@ -131,6 +131,13 @@ export interface LocalMediaFile {
   fileSize?: number;
 }
 
+export const SERVICE_IDENTITY_LABELS = {
+  idCardFront: 'Mặt trước CCCD',
+  idCardBack: 'Mặt sau CCCD',
+} as const;
+export type ServiceIdentitySide = keyof typeof SERVICE_IDENTITY_LABELS;
+export type ServiceIdentityFiles = Partial<Record<ServiceIdentitySide, LocalMediaFile>>;
+
 export const SERVICE_AREAS: { id: string; label: string }[] = [
   { id: 'all', label: 'Toàn khu Hòa Lạc' },
   { id: 'tan-xa', label: 'Tân Xã' },
@@ -678,6 +685,13 @@ export function validateServiceMediaFile(
   return null;
 }
 
+export function validateServiceIdentityFile(file: LocalMediaFile): string | null {
+  if (!['image/jpeg', 'image/png'].includes(file.mimeType)) {
+    return 'Ảnh CCCD chỉ nhận JPG hoặc PNG.';
+  }
+  return validateServiceMediaFile(file);
+}
+
 /**
  * Validates service rating submission strictly matching ServiceRatingController & ServiceRatingService:
  * - Explicitly distinguishes unselected (stars === null) from actively choosing 0 stars (stars === 0).
@@ -721,6 +735,8 @@ export interface RegistrationWizardStepErrors {
   images?: string;
   contactPhone?: string;
   contactEmail?: string;
+  idCardFront?: string;
+  idCardBack?: string;
   documents?: string;
 }
 
@@ -729,6 +745,7 @@ export function validateRegistrationWizardStep(
   form: ServiceRegistrationFormInput & {
     images?: readonly LocalMediaFile[];
     documents?: readonly LocalMediaFile[];
+    identity?: ServiceIdentityFiles;
   }
 ): RegistrationWizardStepErrors {
   const errors: RegistrationWizardStepErrors = {};
@@ -805,6 +822,11 @@ export function validateRegistrationWizardStep(
   const email = form.contactEmail.trim();
   if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255)) {
     errors.contactEmail = 'Email liên hệ chưa đúng định dạng (tối đa 255 ký tự).';
+  }
+  for (const side of ['idCardFront', 'idCardBack'] as const) {
+    const file = form.identity?.[side];
+    const error = file ? validateServiceIdentityFile(file) : `Vui lòng chọn ảnh cho mục ${SERVICE_IDENTITY_LABELS[side]}.`;
+    if (error) errors[side] = error;
   }
   const docs = form.documents || [];
   if (docs.length > 5) {

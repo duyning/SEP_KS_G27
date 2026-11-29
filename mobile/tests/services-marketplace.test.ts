@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
-function loadTs<T>(relPath: string): T {
+function loadTs<T>(relPath: string, globals: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -29,6 +29,7 @@ function loadTs<T>(relPath: string): T {
     Boolean,
     Date,
     Error,
+    ...globals,
   });
   return mod.exports as T;
 }
@@ -36,6 +37,56 @@ function loadTs<T>(relPath: string): T {
 const svc = loadTs<typeof import('../src/services/services-marketplace')>(
   '../src/services/services-marketplace.ts'
 );
+
+test('mobile service registration sends both identity sides as private, separate multipart fields', async () => {
+  class FixtureFile {
+    type = 'image/png';
+    exists = true;
+    async write() {}
+    delete() {}
+    async bytes() { return new Uint8Array([1]); }
+  }
+  const fields: { name: string; fileName: string }[] = [];
+  class FixtureFormData {
+    append(name: string, _file: unknown, fileName: string) {
+      fields.push({ name, fileName });
+    }
+  }
+  const source = loadTs<typeof import('../src/services/services-api')>('../src/services/services-api.ts', {
+    require: (name: string) => {
+      if (name === 'expo-file-system') return { File: FixtureFile, Paths: { cache: 'cache' } };
+      if (name === './accommodations') return { getApiBase: () => 'https://nesthub.test' };
+      if (name === './auth') return { tokenStore: { get: async () => 'test-token' } };
+      if (name === 'expo/fetch') return {
+        fetch: async (url: string, request: RequestInit) => {
+          assert.equal(url, 'https://nesthub.test/api/service-registrations');
+          assert.equal(request.method, 'POST');
+          assert.equal((request.headers as Record<string, string>).Authorization, 'Bearer test-token');
+          return { ok: true, status: 201, json: async () => ({ success: true, data: { registrationId: 17 } }) };
+        },
+      };
+      throw new Error(`Unexpected test import: ${name}`);
+    },
+    AbortController,
+    Blob,
+    FormData: FixtureFormData,
+    setTimeout,
+    clearTimeout,
+  });
+  const image = (fileName: string) => ({ uri: `file:///${fileName}`, fileName, mimeType: 'image/png' });
+  const saved = await source.serviceApi.submitRegistration(
+    { serviceName: 'Dịch vụ thử nghiệm' }, [image('cover.png')], [image('extra.png')],
+    { idCardFront: image('front.png'), idCardBack: image('back.png') },
+  );
+  assert.equal(saved.registrationId, 17);
+  assert.deepEqual(fields, [
+    { name: 'details', fileName: 'details.json' },
+    { name: 'image', fileName: 'cover.png' },
+    { name: 'documents', fileName: 'extra.png' },
+    { name: 'idCardFront', fileName: 'front.png' },
+    { name: 'idCardBack', fileName: 'back.png' },
+  ]);
+});
 
 test('formatServicePrice strictly follows backend pricingType and never fabricates units or free price', () => {
   assert.equal(
@@ -380,6 +431,10 @@ test('validateRegistrationWizardStep validates each of the 3 wizard steps with i
     imageCount: 1,
     images: [{ uri: 'file:///cover.jpg', fileName: 'cover.jpg', mimeType: 'image/jpeg' }],
     documents: [] as { uri: string; fileName: string; mimeType: string; fileSize?: number }[],
+    identity: {
+      idCardFront: { uri: 'file:///front.png', fileName: 'front.png', mimeType: 'image/png', fileSize: 2048 },
+      idCardBack: { uri: 'file:///back.jpg', fileName: 'back.jpg', mimeType: 'image/jpeg', fileSize: 4096 },
+    },
   };
 
   // Valid across all 3 steps
@@ -448,6 +503,12 @@ test('validateRegistrationWizardStep validates each of the 3 wizard steps with i
   assert.ok(s3Err.contactPhone);
   assert.ok(s3Err.contactEmail);
   assert.ok(s3Err.documents);
+  const identityErrors = svc.validateRegistrationWizardStep(3, {
+    ...baseForm,
+    identity: { idCardBack: { ...baseForm.identity.idCardBack, fileSize: 5 * 1024 * 1024 + 1 } },
+  });
+  assert.ok(identityErrors.idCardFront);
+  assert.match(identityErrors.idCardBack || '', /5 MB/);
 });
 
 test('parseServiceAreaChips, formatVndDigits, and formatFileSize normalize values cleanly', () => {

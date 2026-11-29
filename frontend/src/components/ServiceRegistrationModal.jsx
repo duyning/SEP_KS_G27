@@ -1,3 +1,4 @@
+import ServiceIdentityUpload from './ServiceIdentityUpload.jsx';
 import useServiceLive from '../hooks/useServiceLive.js';
 import ServicePrice from './ServicePrice.jsx';
 import ServiceCancellation from './ServiceCancellation.jsx';
@@ -19,7 +20,7 @@ import ServiceExpandableText from './ServiceExpandableText.jsx';
 import '../styles/service-registration-form.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { validateRegistrationFile } from '../services/property-registration.js';
-import { serviceRegistrationApi as api, validateServiceRegistrationFields, serviceRegistrationFieldErrors } from '../services/service-registration.js';
+import { serviceRegistrationApi as api, validateServiceRegistrationFields, serviceRegistrationFieldErrors, identityLabel, identitySides } from '../services/service-registration.js';
 
 
 const statuses = { PENDING: 'Chờ xét duyệt', NEEDS_SUPPLEMENT: 'Cần bổ sung hồ sơ', APPROVED: 'Đã được duyệt', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' };
@@ -31,6 +32,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   const [customUnit, setCustomUnit] = useState(false);
   const unitChosen = useRef(false);
   const [form, setForm] = useState({ applicantName: user?.fullName || '', contactPhone: user?.phoneNumber || '', contactEmail: user?.email || '', categoryId: '', serviceName: '', description: '', serviceArea: '', customServiceAreas: '', otherAreasEnabled: false, pricingType: 'FIXED', price: '', priceUnit: '' });
+  const [identity, setIdentity] = useState({});
   const [image, setImage] = useState([]);
   const [documents,setDocuments]=useState([]),[retained,setRetained]=useState([]);
   const submission=useRef(null),inFlight=useRef(false);
@@ -65,6 +67,12 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   const [note, setNote] = useState('');
   const [stale, setStale] = useState(false);
   const supplement = state?.registration?.status === 'NEEDS_SUPPLEMENT';
+  const previousDocuments = editService?.documents || (supplement ? state.registration.documents : []) || [];
+  const isIdentity = doc => identitySides.some(side => side.type === doc.documentType);
+  const existingIdentity = previousDocuments.filter(doc => isIdentity(doc) && (!supplement || retained.includes(doc.documentId)));
+  const generalDocuments = supplement ? previousDocuments.filter(doc => !isIdentity(doc)) : [];
+  const retainedGeneralCount = generalDocuments.filter(doc => retained.includes(doc.documentId)).length;
+  const identityOptions = { identityRequired: true, identity, existingIdentity };
   useEffect(() => {
     if (!user) { setLoading(false); return; }
     const controller = new AbortController();
@@ -72,7 +80,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
     Promise.all([api.categories(controller.signal), (applicationId ? api.mine(controller.signal).then(rows => { const registration = rows.find(row => String(row.registrationId) === String(applicationId)); if (!registration) throw new Error('Không tìm thấy hồ sơ.'); return { canRegister: false, reason: 'IN_REVIEW', registration }; }) : api.current(controller.signal))]).then(([rows, current]) => {
       if (controller.signal.aborted) return;
       setCategories(rows); setState(editService || createNew ? { canRegister: true, reason: 'ELIGIBLE', registration: null } : current); setStale(false);
-      setDocuments([]);setRetained((current.registration?.documents||[]).map(doc=>doc.documentId));
+      setIdentity({}); setDocuments([]);setRetained((current.registration?.documents||[]).map(doc=>doc.documentId));
       const loadedUnit = (editService || current.registration)?.priceUnit || '';
       if (editService || (!createNew && current.registration?.status === 'NEEDS_SUPPLEMENT')) { setCustomUnit(!!loadedUnit && !PRICE_UNITS.includes(loadedUnit)); unitChosen.current = true; }
       if (editService) setForm(previous => ({ ...Object.fromEntries(Object.keys(previous).map(key => [key, editService[key] ?? ''])), ...splitServiceAreas(editService) }));
@@ -92,11 +100,11 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   useEffect(() => {
     if (loading || busy) return;
     const timer = setTimeout(() => {
-      const errors = validateServiceRegistrationFields(form, [], { customUnit, image, imageRequired: !editService && !supplement, note, noteRequired: !!(supplement || editService), categories });
-      setFieldErrors(previous => Object.fromEntries(Object.entries(errors).filter(([key]) => previous[key] || (key === 'image' ? image.length : key === 'note' ? note.length : String(form[key] ?? '').length))));
+      const errors = validateServiceRegistrationFields(form, documents, { ...identityOptions, customUnit, retainedCount: retainedGeneralCount, image, imageRequired: !editService && !supplement, note, noteRequired: !!(supplement || editService), categories });
+      setFieldErrors(previous => Object.fromEntries(Object.entries(errors).filter(([key]) => previous[key] || (identity[key] ? true : key === 'image' ? image.length : key === 'note' ? note.length : String(form[key] ?? '').length))));
     }, 200);
     return () => clearTimeout(timer);
-  }, [form, image, note, customUnit, loading, busy, supplement, editService, categories]);
+  }, [form, image, identity, documents, retained, note, customUnit, loading, busy, supplement, editService, categories]);
   const close = () => { if (!busy) onClose(); };
   const update = e => {
     const { name, value } = e.target;
@@ -107,7 +115,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   };
   const validateField = name => {
     if (!name) return;
-    const errors = validateServiceRegistrationFields(form, documents, { customUnit, retainedCount: supplement?retained.length:0,
+    const errors = validateServiceRegistrationFields(form, documents, { ...identityOptions, customUnit, retainedCount: retainedGeneralCount,
       image, imageRequired: !editService && !supplement, note, noteRequired: !!(supplement || editService), categories,
     });
     setFieldErrors(previous => ({ ...previous, [name]: errors[name] }));
@@ -115,7 +123,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   async function submit(event) {
     event.preventDefault();
     if (inFlight.current) return;
-    const errors = validateServiceRegistrationFields(form, documents, { customUnit, retainedCount: supplement?retained.length:0,
+    const errors = validateServiceRegistrationFields(form, documents, { ...identityOptions, customUnit, retainedCount: retainedGeneralCount,
       image, imageRequired: !editService && !supplement, note, noteRequired: !!(supplement || editService), categories,
     });
     setFieldErrors(errors); setError('');
@@ -124,10 +132,10 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
     setBusy(true); setError('');
     try {
       const details = { ...form, priceUnit: normalizePriceUnit(form.priceUnit) || null, customServiceAreas: areaList(form.customServiceAreas).join(', '), categoryId: Number(form.categoryId), price: form.pricingType === 'NEGOTIABLE' ? null : Number(form.price) };
-      const registration = editService ? await api.change(editService.serviceId, { operation: 'UPDATE', serviceRevision: editService.serviceRevision, details, note }, image,controller.signal) : supplement ? await api.resubmit(state.registration.registrationId,
-        { details, revision: state.registration.revision, retainedDocumentIds: retained, note }, documents, image,controller.signal) : await api.submit(details, documents, image,controller.signal);
+      const registration = editService ? await api.change(editService.serviceId, { operation: 'UPDATE', serviceRevision: editService.serviceRevision, details, note }, image,controller.signal,identity) : supplement ? await api.resubmit(state.registration.registrationId,
+        { details, revision: state.registration.revision, retainedDocumentIds: retained, note }, documents, image,controller.signal,identity) : await api.submit(details, documents, image,controller.signal,identity);
       if(controller.signal.aborted)return;
-      setState({ canRegister: false, reason: 'IN_REVIEW', registration }); setImage([]); setSubmitted(true);
+      setState({ canRegister: false, reason: 'IN_REVIEW', registration }); setImage([]); setIdentity({}); setSubmitted(true);
     } catch (err) {
       if(controller.signal.aborted)return;
       const errors = serviceRegistrationFieldErrors(err);
@@ -178,7 +186,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
         {row.reviewedAt && ['APPROVED', 'REJECTED'].includes(row.status) && <><p>Quyền Service Owner: {row.capabilityDecision === 'APPROVE' ? 'Đã cấp' : 'Từ chối'} · Quyết định nội dung: {row.listingDecision === 'APPROVE' ? 'Đã duyệt' : 'Từ chối công khai'}</p><p>Người duyệt: {row.reviewerName} · {new Date(row.reviewedAt).toLocaleString('vi-VN')}</p></>}
         {row.reviewedAt && ['APPROVED', 'REJECTED'].includes(row.status) && <><p>Quyền Service Owner hiện tại: {row.capabilityActive ? 'Đang hoạt động' : 'Chưa được cấp / Đã ngừng'}. Vai trò tài khoản được giữ nguyên.</p><p>Mã nhà cung cấp: #{row.providerId}{row.serviceId && ` · Mã dịch vụ: #${row.serviceId}`}</p><p>{row.publicEligible ? 'Dịch vụ đang công khai.' : row.serviceId ? 'Dịch vụ hiện không đủ điều kiện công khai.' : 'Chưa có dịch vụ công khai.'}</p>{row.publicEligible && <Link to={`/services/detail?id=${row.serviceId}`} onClick={onClose}>Xem dịch vụ công khai</Link>}</>}
         {!!row.documents.length && <div className="svc-application-documents"><h5>Tài liệu xác minh <span>({row.documents.length})</span></h5><div className="svc-attachment-list">{row.documents.map(doc => <UIButton className="svc-attachment svc-attachment-download" key={doc.documentId} type="button" onClick={() => download(doc)} aria-label={`Tải xuống ${doc.name}`} title={doc.name}>
-          <span className="svc-attachment-icon"><FileText size={19} aria-hidden="true" /></span><span className="svc-attachment-info"><span className="svc-attachment-name">{serviceFileName(doc.name)}</span><small>Tải xuống tài liệu</small></span><Download size={18} aria-hidden="true" />
+          <span className="svc-attachment-icon"><FileText size={19} aria-hidden="true" /></span><span className="svc-attachment-info"><span className="svc-attachment-name">{serviceFileName(identityLabel(doc))}</span><small>Tải xuống tài liệu</small></span><Download size={18} aria-hidden="true" />
         </UIButton>)}</div></div>}
         {row.status === 'PENDING' && <div className="svc-application-notice" role="status"><Clock3 size={18} aria-hidden="true" /><p>Hồ sơ đã được gửi và đang chờ xét duyệt. Bạn có thể theo dõi kết quả tại đây.</p></div>}
       </section>}
@@ -203,8 +211,27 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
           <ServiceAreaSelect value={form.serviceArea} customValue={form.customServiceAreas} otherEnabled={form.otherAreasEnabled} onChange={update} error={fieldErrors.serviceArea} customError={fieldErrors.customServiceAreas} />
           {field('contactPhone', 'Số điện thoại liên hệ *', { type: 'tel', maxLength: 30 })}
           {field('contactEmail', 'Email liên hệ', { type: 'email', maxLength: 255, required: false })}
+          <ServiceIdentityUpload identity={identity} documents={existingIdentity} errors={fieldErrors} onDownload={download}
+            onChange={(name, file) => { setIdentity(previous => ({ ...previous, [name]: file })); clearFieldError(name); }} />
           {(supplement || editService) && <UIField><span>Nội dung thay đổi<span className="svc-required"> *</span></span><textarea name="note" aria-invalid={!!fieldErrors.note} aria-describedby={formId + '-note'} required minLength={10} maxLength={2000} rows={3} value={note} onChange={e => { setNote(e.target.value); clearFieldError('note'); }} className="svc-text-input" style={inputStyle} />{feedback('note', 'Mô tả thay đổi từ 10 đến 2000 ký tự.')}</UIField>}
-          {!editService&&<UIField><span>Tài liệu xác minh (không bắt buộc, tối đa 5 tệp)</span><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);const invalid=files.map(file=>validateRegistrationFile(file,true)).find(Boolean);if(invalid)setFieldErrors(old=>({...old,documents:invalid}));else{setDocuments(files);clearFieldError('documents');}}}/>{documents.map((file,index)=><span key={`${file.name}-${index}`}>{file.name}<UIButton type="button" onClick={()=>setDocuments(old=>old.filter((_,i)=>i!==index))}>Bỏ tệp</UIButton></span>)}{supplement&&state.registration.documents.map(doc=><label key={doc.documentId}><input type="checkbox" checked={retained.includes(doc.documentId)} onChange={event=>setRetained(old=>event.target.checked?[...old,doc.documentId]:old.filter(id=>id!==doc.documentId))}/>{doc.name||doc.documentName||`Tài liệu #${doc.documentId}`}</label>)}{feedback('documents')}</UIField>}
+          {!editService && <UIField>
+            <span>Tài liệu xác minh (không bắt buộc, tối đa 5 tệp)</span>
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={event => {
+              const files = Array.from(event.target.files || []);
+              const invalid = files.map(file => validateRegistrationFile(file, true)).find(Boolean);
+              if (invalid) setFieldErrors(old => ({ ...old, documents: invalid }));
+              else { setDocuments(files); clearFieldError('documents'); }
+            }} />
+            {documents.map((file, index) => <span key={`${file.name}-${index}`}>
+              {file.name}<UIButton type="button" onClick={() => setDocuments(old => old.filter((_, i) => i !== index))}>Bỏ tệp</UIButton>
+            </span>)}
+            {generalDocuments.map(doc => <label key={doc.documentId}>
+              <input type="checkbox" checked={retained.includes(doc.documentId)} onChange={event =>
+                setRetained(old => event.target.checked ? [...old, doc.documentId] : old.filter(id => id !== doc.documentId))} />
+              {doc.name || doc.documentName || `Tài liệu #${doc.documentId}`}
+            </label>)}
+            {feedback('documents')}
+          </UIField>}
           <UIButton type="submit" className="p-button primary">{busy ? 'Đang gửi hồ sơ...' : editService ? 'Gửi cập nhật cho nhân viên duyệt' : supplement ? 'Nộp lại hồ sơ xét duyệt' : 'Gửi hồ sơ xét duyệt'}</UIButton>
         </fieldset>
       </form>}

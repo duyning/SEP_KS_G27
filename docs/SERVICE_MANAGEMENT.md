@@ -12,10 +12,6 @@ Dịch vụ đã gỡ được ẩn khỏi danh sách thẻ dịch vụ của ch
 không công khai và không nhận yêu cầu mới. Luồng DELETE chờ duyệt cũ vẫn được giữ
 để tương thích hồ sơ/API cũ; mô tả luồng xóa chờ duyệt bên dưới là luồng cũ.
 
-## Tùy chọn tự động xét duyệt
-
-`ServiceAutoReviewWorker` dùng Gemini đánh giá nội dung và ảnh hồ sơ CREATE. Quyết định chưa chắc chắn chuyển sang Staff theo lịch sử xét duyệt. Worker cũng có thể duyệt các yêu cầu DELETE của luồng cũ, giữ kiểm tra phiên bản và ghi nhận tài khoản hệ thống. Hồ sơ UPDATE tiếp tục do Staff hoặc Admin xét duyệt. Tùy chọn `SERVICE_AI_AUTO_REVIEW_ENABLED` mặc định tắt.
-
 ## Hủy hồ sơ chờ duyệt (2026-11-14)
 
 Chủ hồ sơ được hủy hồ sơ CREATE/UPDATE/DELETE khi trạng thái còn PENDING qua
@@ -119,10 +115,17 @@ Form gửi mới/nộp bổ sung bỏ mục tài liệu xác minh; API cho phép
 
 Các màn dịch vụ tự đọc lại dữ liệu mỗi 5 giây khi tab hiển thị, khi quay lại tab, kết nối mạng trở lại và sau thao tác dịch vụ thành công, kể cả từ tab khác. Cơ chế dùng polling. Bỏ nút tải lại ở nhánh dịch vụ. Đọc nền giữ nội dung form đang nhập. Form hồ sơ kiểm tra dữ liệu khi nhập; dashboard admin có khối hồ sơ/báo cáo dịch vụ dùng API thực tế.
 
-## Tự duyệt đăng ký bằng AI (2026-11-25)
+## CCCD và xét duyệt thủ công (2026-11-29)
 
-Worker xét tối đa 3 hồ sơ CREATE/PENDING mỗi vòng (mặc định 60 giây), gồm hồ sơ đang chờ từ trước và hồ sơ nộp lại. Dùng Gemini transport/key/model community.ai.key và community.ai.model, đọc từ config/mysql-local.properties qua GEMINI_API_KEY hoặc giá trị property tương ứng; không cần chép khóa sang code. Bật bằng service.ai.auto-review.enabled=true trong file local; mặc định repository/test tắt. Scheduler riêng tránh chặn các công việc nền khác.
+Thay thế quy định giấy tờ tùy chọn ở các mốc lịch sử bên trên:
 
-AI nhận tên, danh mục, mô tả, giá, khu vực và toàn bộ ảnh dịch vụ; không gửi số điện thoại, email, tên người nộp hay giấy tờ xác minh. Chỉ APPROVE hợp lệ mới áp dụng quyết định APPROVE/APPROVE qua cùng logic transaction với nhân viên: khóa hồ sơ/tài khoản, revision, trạng thái, tên trùng, capability và snapshot. Hồ sơ thiếu ảnh, không rõ, lỗi AI hoặc bị safety block không tự duyệt/từ chối. HUMAN_REVIEW ghi audit theo revision và chờ nhân viên; lỗi mạng được thử lại vòng sau. UPDATE/DELETE vẫn duyệt thủ công.
+- Hồ sơ CREATE bắt buộc ảnh hai mặt CCCD của chủ dịch vụ. Multipart nhận riêng `idCardFront` và `idCardBack`, ngoài `image` (ảnh dịch vụ) và `documents` (tài liệu chung tùy chọn, tối đa 5). JPG/PNG tối đa 5 MB/mặt và 20 megapixel; backend kiểm tra MIME khớp định dạng ảnh, giải mã ảnh trước khi lưu. Tải lên không tự xác minh danh tính; Staff/Admin phải mở ảnh và đối chiếu người đăng ký khi quyết định.
+- CCCD lưu BLOB trong `service_documents`, `document_type` là `ID_CARD_FRONT` hoặc `ID_CARD_BACK`. Tài liệu cũ giữ NULL; tên tệp hoặc ảnh dịch vụ không được coi là một mặt CCCD. Metadata riêng tư bổ sung `documentType`; không đưa CCCD vào DTO/ảnh public.
+- Endpoint tài liệu của chủ hồ sơ kiểm tra ownership; Staff/Admin dùng endpoint files hiện có. Phản hồi ảnh không lưu cache và có nosniff. Ảnh CCCD không được gửi cho AI.
+- UPDATE sao chép CCCD từ snapshot đã duyệt, cho thay riêng từng mặt qua hai part trên. Hồ sơ cũ thiếu CCCD cần tải bổ sung. Resubmit giữ giấy tờ theo `retainedDocumentIds`, có thể thay một hoặc cả hai mặt; kiểm tra đủ hai mặt sau khi giữ/thay. Mọi lỗi rollback toàn bộ hồ sơ/tệp; revision và kiểm tra chủ sở hữu vẫn áp dụng.
+- Backend chặn cấp quyền hoặc duyệt nội dung CREATE/UPDATE nếu thiếu một trong hai mặt. Hồ sơ PENDING cũ thiếu ảnh vẫn có thể bị từ chối hoặc được yêu cầu bổ sung. Không thu hồi tự động các dịch vụ đã duyệt trước thay đổi. Gỡ trực tiếp và yêu cầu DELETE cũ không cần tải CCCD.
+- Đã gỡ worker, scheduler riêng, cấu hình và đường phê duyệt AI của dịch vụ. CREATE/UPDATE/DELETE proposal chỉ được xét duyệt qua Staff/Admin đang hoạt động, không tự duyệt hồ sơ của mình. Gỡ trực tiếp bởi chủ sở hữu vẫn giữ nguyên. Lịch sử AI cũ giữ để tra cứu; các module AI khác không thay đổi.
+- Migration chạy lại được: `sql/migrations/20261129_service_identity_documents.sql` thêm cột nullable. Chưa áp dụng lên MySQL thật trong phiên này; môi trường dùng Hibernate ddl-auto=update cần khởi động lại backend. Triển khai frontend/backend cùng phiên bản vì gửi hồ sơ mới cần thêm hai part CCCD.
+- Trên mobile, bước Xác minh gửi hai mặt CCCD qua các part riêng. Ảnh dịch vụ và tệp bổ sung vẫn dùng các part hiện có.
 
-Lịch sử AI_APPROVED/AI_HUMAN_REVIEW ghi model và lý do. Actor riêng service-review-ai@system.invalid có role USER, mật khẩu ngẫu nhiên không công bố; không được cấp quyền STAFF/ADMIN. Không có API cho client gọi đường duyệt tự động. Không thay đổi role người đăng ký; chỉ cấp MANAGE_SERVICE sau duyệt hợp lệ. Cần khởi động lại backend sau cập nhật cấu hình.
+Kiểm chứng 2026-11-29: 32 kiểm thử HTTP/H2 và 188 kiểm thử unit gửi hồ sơ qua; 11 frontend tests qua. Vite production build qua. Edge với API giả lập kiểm tra thiếu mặt, multipart riêng, preview, khóa duyệt khi thiếu CCCD, bố cục 375/768/1024/1440 px, zoom 200% và bàn phím. Script: `frontend/scripts/check-service-identity.cjs`; ảnh kiểm tra sinh vào `target/service-identity-ui/`. Chưa kiểm tra dữ liệu thật hay chạy migration MySQL.
