@@ -23,6 +23,13 @@ public class ViewingController {
     private final ViewingUpdates updates;
     private final AuthService auth;
 
+    @PostMapping("/{id}/offer-response")
+    @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
+    public ApiResponse<Viewing> respondOffer(@PathVariable Integer id,
+            @Valid @RequestBody org.hlrcs.dto.request.ViewingRequests.OfferResponse request) {
+        return ApiResponse.success(service.respondOffer(id, request));
+    }
+
     @GetMapping(value = "/updates", produces = "text/event-stream")
     public SseEmitter updates(HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-cache, no-transform");

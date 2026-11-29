@@ -19,6 +19,26 @@ import '../styles/room-status-contract-modal.css';
 
 const statusLabel = record => CONTRACT_STATUS_LABELS[record.status] || (record.status === 'ACTIVE' ? 'Đang hiệu lực' : 'Đã kết thúc');
 const leaseLabel = record => [record.startDate, record.endDate].map(formatContractDate).filter(Boolean).join(' – ');
+const meterFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
+
+function SheetSupplement({ record }) {
+  const { details, sheetMetadata: sheet } = record;
+  const fields = [
+    ['Ngày sinh', formatContractDate(details.tenantBirthDate)],
+    ['Email', sheet?.tenantEmail],
+    ['Số điện thoại người nhà', sheet?.emergencyPhone],
+    ['Ngày ghi chỉ số', formatContractDate(sheet?.meterReadOn)],
+    ['Số điện lúc nhập', sheet?.electricityReading == null ? '' : `${meterFormat.format(sheet.electricityReading)} kWh`],
+    ['Số nước lúc nhập', sheet?.waterReading == null ? '' : `${meterFormat.format(sheet.waterReading)} m³`],
+  ].filter(([, value]) => value);
+  if (!fields.length) return null;
+  return (
+    <details className="rc-sheet-supplement">
+      <summary>Thông tin bổ sung từ Google Sheets</summary>
+      <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </details>
+  );
+}
 
 function ExternalContractArchive({ contract }) {
   const [pdfUrl, setPdfUrl] = useState(null);
@@ -497,7 +517,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
               }}>
                 {records.map(record => (
                   <option key={record.id} value={record.id}>
-                    {[record.details.tenantName, contractSourceLabel(record.sourceType), formatContractDate(record.startDate)].filter(Boolean).join(' · ')}
+                    {[record.details.tenantName, record.managementOnly ? 'Hợp đồng tạm' : contractSourceLabel(record.sourceType), formatContractDate(record.startDate)].filter(Boolean).join(' · ')}
                   </option>
                 ))}
               </select>
@@ -506,7 +526,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
           <div className="rc-reader-actions">
             <div className="rc-reader-period">
               <span className={`rc-reader-status ${selected.status === 'ACTIVE' ? 'is-active' : ''}`}>
-                {statusLabel(selected)}
+                {selected.managementOnly ? 'Chỉ dùng để quản lý' : statusLabel(selected)}
               </span>
               <span className={`rsc-source-pill ${isExternal ? 'is-external' : 'is-system'}`}>
                 {contractSourceLabel(selected.sourceType)}
@@ -514,6 +534,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
               {isExternal && <span className="rsc-source-pill is-archive-only">Chỉ dùng để lưu trữ</span>}
               {period && <span>{period}</span>}
             </div>
+            {!selected.managementOnly && <>
             <MotionButton type="button" className="p-button" disabled={downloadingDocx} aria-busy={downloadingDocx} onClick={downloadWordDocx}>
               {downloadingDocx ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
               {downloadingDocx ? 'Đang tạo Word…' : 'Tải Word (.docx)'}
@@ -522,6 +543,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
               {downloading ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
               {downloading ? 'Đang tải PDF…' : isExternal && externalTab === 'scan_pdf' ? 'Tải PDF scan gốc' : 'Tải bản PDF'}
             </MotionButton>
+            </>}
           </div>
           {downloadError && <p className="rc-error rc-reader-download-error" role="alert">{downloadError}</p>}
         </div>
@@ -529,7 +551,12 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
 
       <div className="rc-reader-scroll" ref={scrollArea} role="region" aria-label="Nội dung hợp đồng" tabIndex={0}>
         {selected ? (
-          isExternal ? (
+          selected.managementOnly ? (
+            <>
+              <RentalContractDocument model={buildContractModel(selected)} />
+              <SheetSupplement key={selected.id} record={selected} />
+            </>
+          ) : isExternal ? (
             <>
               <div className="rsc-reader-tabs-bar">
                 <div className="rsc-doc-mode-tabs" role="tablist" aria-label="Chế độ xem hợp đồng lưu trữ">

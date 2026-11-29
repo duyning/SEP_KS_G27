@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.viewing.sms-initial-delay-ms=3600000")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class ViewingFlowTests {
@@ -48,6 +48,8 @@ class ViewingFlowTests {
     @Autowired RoomRepository rooms;
     @Autowired BookingRepository bookings;
     @Autowired org.hlrcs.service.ViewingService viewingService;
+    @Autowired ViewingSmsReminderRepository reminders;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
 
     private User host;
     private User renter;
@@ -56,6 +58,7 @@ class ViewingFlowTests {
 
     @BeforeEach
     void setup() {
+        reminders.deleteAll();
         host = account(UserRole.ROOM_HOST);
         renter = account(UserRole.USER);
         var registration = registrations.save(PropertyRegistration.builder()
@@ -341,6 +344,117 @@ class ViewingFlowTests {
         getAs(INBOX, renter).andExpect(jsonPath("$.data.items[0].event").value("APPROVED"));
         getAs(INBOX, otherRenter).andExpect(jsonPath("$.data.items[0].event").value("APPROVED"));
     }
+
+    @Test
+    void hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce() throws Exception {
+        vacancy();
+        var day = appointment.toLocalDate().atTime(10,0);
+        int inside = data(create(renter,payload(day)).andExpect(status().isOk())).path("bookingId").asInt();
+        var guest = account(UserRole.USER);
+        int outside = data(create(guest,payload(day.plusHours(4))).andExpect(status().isOk())).path("bookingId").asInt();
+        var batch = availability(day, day.plusHours(1), java.util.List.of(snapshot(inside)), java.util.List.of(snapshot(outside)));
+        asPost("/api/host/viewings/availability",host,batch).andExpect(status().isOk());
+        assertEquals(BookingStatus.APPROVED,bookings.findById(inside).orElseThrow().getStatus());
+        assertEquals(BookingStatus.PENDING,bookings.findById(outside).orElseThrow().getStatus());
+        getAs(INBOX,guest).andExpect(jsonPath("$.data.items[0].event").value("TIME_OFFERED"));
+        String endpoint=VIEWINGS+"/"+outside+"/offer-response";
+        asPost(endpoint,renter,Map.of("revision",1,"accept",true)).andExpect(status().isNotFound());
+        var results=race(()->asPost(endpoint,guest,Map.of("revision",1,"accept",true)),
+                ()->asPost(endpoint,guest,Map.of("revision",1,"accept",true)));
+        for(var result:results)result.andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("APPROVED"));
+        assertEquals(day,bookings.findById(outside).orElseThrow().getScheduledDate());
+        getAs(INBOX,guest).andExpect(jsonPath("$.data.items.length()").value(2));
+        assertEquals(1,reminders.findAll().stream().filter(r->r.getBookingId().equals(outside)).count());
+    }
+
+    @Test
+    void proposalVersionsPreventOldAcceptanceAndRepeatedNotificationsAreRetained() throws Exception {
+        vacancy(); var slot=appointment.toLocalDate().atTime(15,0);
+        int id=data(create(renter,payload(slot)).andExpect(status().isOk())).path("bookingId").asInt();
+        offer(id,slot.minusHours(3),slot.minusHours(2));
+        offer(id,slot.minusHours(2),slot.minusHours(1));
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",1,"accept",true)).andExpect(status().isConflict());
+        getAs(INBOX,renter).andExpect(jsonPath("$.data.items.length()").value(2));
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",2,"accept",false))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",2,"accept",true)).andExpect(status().isConflict());
+        create(renter,payload(slot.plusDays(1))).andExpect(status().isOk());
+        getAs(INBOX,host).andExpect(jsonPath("$.data.items[1].event").value("OFFER_DECLINED"));
+    }
+
+    @Test
+    void offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically() throws Exception {
+        var room=vacancy(); var slot=appointment.toLocalDate().atTime(15,0);
+        int id=data(create(renter,payload(slot)).andExpect(status().isOk())).path("bookingId").asInt();
+        var batch=availability(slot.minusHours(3),slot.minusHours(2),java.util.List.of(),java.util.List.of(snapshot(id)));
+        asPost("/api/host/viewings/availability",account(UserRole.ROOM_HOST),batch).andExpect(status().isNotFound());
+        var unconfirmed=new java.util.HashMap<>(batch);unconfirmed.put("vacanciesConfirmed",false);
+        asPost("/api/host/viewings/availability",host,unconfirmed).andExpect(status().isBadRequest());
+        offer(id,slot.minusHours(3),slot.minusHours(2));
+        asPost("/api/host/viewings/availability",host,batch).andExpect(status().isConflict());
+        room.setStatus("OCCUPIED");rooms.saveAndFlush(room);
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",1,"accept",true)).andExpect(status().isConflict());
+        assertEquals(BookingStatus.PENDING,bookings.findById(id).orElseThrow().getStatus());
+        assertEquals(slot,bookings.findById(id).orElseThrow().getScheduledDate());
+        getAs(INBOX,renter).andExpect(jsonPath("$.data.items.length()").value(1));
+    }
+
+    @Test
+    void proposalDeadlineOverridesOriginalExpiryAndUpdateInvalidatesOffer() throws Exception {
+        vacancy(); var slot=appointment.toLocalDate().atTime(9,0);
+        int id=data(create(renter,payload(slot)).andExpect(status().isOk())).path("bookingId").asInt();
+        offer(id,slot.plusHours(2),slot.plusHours(3));
+        var b=bookings.findById(id).orElseThrow();b.setScheduledDate(LocalDateTime.now(ZONE).plusMinutes(10));bookings.saveAndFlush(b);
+        viewingService.expirePending();assertEquals(BookingStatus.PENDING,bookings.findById(id).orElseThrow().getStatus());
+        update(renter,id,payload(slot.plusDays(1))).andExpect(status().isOk());
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",1,"accept",true)).andExpect(status().isConflict());
+        b=bookings.findById(id).orElseThrow();b.setOfferFrom(slot.plusDays(1));b.setOfferTo(slot.plusDays(1).plusHours(1));
+        b.setOfferExpiresAt(LocalDateTime.now(ZONE).minusSeconds(1));bookings.saveAndFlush(b);
+        asPost(VIEWINGS+"/"+id+"/offer-response",renter,Map.of("revision",1,"accept",true)).andExpect(status().isConflict());
+        viewingService.expirePending();assertEquals(BookingStatus.CANCELLED,bookings.findById(id).orElseThrow().getStatus());
+    }
+
+    @Test
+    void newRequestsEnqueueOneSmsToHostWithBothLinksAndFailureNeverCancelsBooking() throws Exception {
+        host.setPhoneNumber("0987654321");users.saveAndFlush(host);
+        int id=data(create(renter,payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
+        create(renter,payload(appointment)).andExpect(status().isOk());
+        var sms=org.mockito.Mockito.mock(org.hlrcs.service.EsmsSmsClient.class);
+        org.mockito.Mockito.when(sms.send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString())).thenReturn("sms-test");
+        var dispatcher=new org.hlrcs.service.ViewingSmsReminders(reminders,sms,transactions,
+                "Co lich #{bookingId}. Xac nhan: {viewingsUrl}. Cap nhat phong: {roomsUrl}","https://nesthub.example",true);
+        dispatcher.dispatch();dispatcher.dispatch();
+        org.mockito.Mockito.verify(sms).send(org.mockito.ArgumentMatchers.eq("0987654321"),
+                org.mockito.ArgumentMatchers.argThat(text->text.contains("/host/viewings?id="+id)&&text.contains("/host/rooms?propertyId=")));
+        assertEquals(org.hlrcs.entity.ViewingSmsReminder.State.SENT,reminders.findById(id).orElseThrow().getState());
+        int failed=data(create(account(UserRole.USER),payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
+        org.mockito.Mockito.when(sms.send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString())).thenThrow(new RuntimeException("simulated timeout"));
+        dispatcher.dispatch();dispatcher.dispatch();
+        assertEquals(org.hlrcs.entity.ViewingSmsReminder.State.FAILED,reminders.findById(failed).orElseThrow().getState());
+        assertEquals(BookingStatus.PENDING,bookings.findById(failed).orElseThrow().getStatus());
+        org.mockito.Mockito.verify(sms,org.mockito.Mockito.times(2)).send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void reminderSkipsMissingConfigurationPhoneAndAlreadyProcessedRequests() throws Exception {
+        int id=data(create(renter,payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
+        var sms=org.mockito.Mockito.mock(org.hlrcs.service.EsmsSmsClient.class);
+        new org.hlrcs.service.ViewingSmsReminders(reminders,sms,transactions,"","",true).dispatch();
+        assertEquals("NOT_CONFIGURED",reminders.findById(id).orElseThrow().getOutcome());
+        int absent=data(create(account(UserRole.USER),payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
+        var dispatcher=new org.hlrcs.service.ViewingSmsReminders(reminders,sms,transactions,"#{bookingId} {viewingsUrl} {roomsUrl}","https://nesthub.example",true);
+        dispatcher.dispatch();assertEquals("NO_HOST_PHONE",reminders.findById(absent).orElseThrow().getOutcome());
+        int done=data(create(account(UserRole.USER),payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
+        decide(host,done,"REJECTED","Bận").andExpect(status().isOk());dispatcher.dispatch();
+        assertEquals("NO_LONGER_PENDING",reminders.findById(done).orElseThrow().getOutcome());
+        org.mockito.Mockito.verifyNoInteractions(sms);
+    }
+
+    private Room vacancy() {return rooms.saveAndFlush(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type).roomNumber("offer-vacant").floor("1").status("VACANT").build());}
+    private Map<String,Object> snapshot(int id){var b=bookings.findById(id).orElseThrow();return Map.of("bookingId",id,"expectedScheduledDate",b.getScheduledDate().toString(),"expectedOfferRevision",b.getOfferRevision());}
+    private Map<String,Object> availability(LocalDateTime from,LocalDateTime to,java.util.List<?> approvals,java.util.List<?> offers){return Map.of("from",from.toString(),"to",to.toString(),"approvals",approvals,"offers",offers,"vacanciesConfirmed",true);}
+    private void offer(int id,LocalDateTime from,LocalDateTime to)throws Exception{asPost("/api/host/viewings/availability",host,availability(from,to,java.util.List.of(),java.util.List.of(snapshot(id)))).andExpect(status().isOk());}
+    private ResultActions asPost(String path,User user,Object body)throws Exception{return mvc.perform(post(path).header("Authorization",token(user)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));}
 
     private ResultActions[] race(Callable<ResultActions> first, Callable<ResultActions> second) throws Exception {
         var executor = Executors.newFixedThreadPool(2);

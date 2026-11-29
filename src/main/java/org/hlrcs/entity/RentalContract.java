@@ -42,6 +42,8 @@ public class RentalContract {
     @Column(length=2000) private String tenantSigningOtpJson;
     @Column(columnDefinition="MEDIUMTEXT") private String ownerSignatureJson;
     @Column(columnDefinition="MEDIUMTEXT") private String tenantSignatureJson;
+    @Column(name="sheet_lease_key", length=40, unique=true) private String sheetLeaseKey;
+    @Column(name="sheet_metadata_json", columnDefinition="TEXT") private String sheetMetadataJson;
 
     public ContractSource effectiveSourceType() {
         return sourceType == null ? ContractSource.SYSTEM_CREATED : sourceType;

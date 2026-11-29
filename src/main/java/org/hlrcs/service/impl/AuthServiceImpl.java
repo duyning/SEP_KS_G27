@@ -95,6 +95,7 @@ public class AuthServiceImpl implements AuthService {
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName().trim())
                 .phoneNumber(contact.phone() ? contact.identifier() : null)
+                .phoneVerifiedAt(contact.phone() ? java.time.Instant.now() : null)
                 .role(UserRole.USER)
                 .status(UserStatus.ACTIVE)
                 .authProvider("LOCAL")
@@ -120,6 +121,7 @@ public class AuthServiceImpl implements AuthService {
                 .phoneVerifiedAt(savedUser.getPhoneVerifiedAt())
                 .role(savedUser.getRole())
                 .status(savedUser.getStatus())
+                .passwordChangeRequired(savedUser.isPasswordChangeRequired())
                 .capabilities(List.of())
                 .build();
     }
@@ -158,6 +160,7 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(user.getAvatar())
                 .role(user.getRole())
                 .status(user.getStatus())
+                .passwordChangeRequired(user.isPasswordChangeRequired())
                 .createdAt(user.getCreatedAt())
                 .capabilities(capabilities)
                 .build();
@@ -226,6 +229,7 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(user.getAvatar())
                 .role(user.getRole())
                 .status(user.getStatus())
+                .passwordChangeRequired(user.isPasswordChangeRequired())
                 .createdAt(user.getCreatedAt())
                 .capabilities(capabilities)
                 .build();
@@ -291,6 +295,7 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(user.getAvatar())
                 .role(user.getRole())
                 .status(user.getStatus())
+                .passwordChangeRequired(user.isPasswordChangeRequired())
                 .createdAt(user.getCreatedAt())
                 .capabilities(capabilities)
                 .build();
@@ -345,6 +350,7 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(updatedUser.getAvatar())
                 .role(updatedUser.getRole())
                 .status(updatedUser.getStatus())
+                .passwordChangeRequired(updatedUser.isPasswordChangeRequired())
                 .createdAt(updatedUser.getCreatedAt())
                 .capabilities(capabilities)
                 .build();
@@ -372,9 +378,19 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
-        User user = getCurrentUser();
+        org.hlrcs.service.PasswordRules.validate(request.getNewPassword());
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails principal)) {
+            throw new AppException("Phiên đăng nhập không còn hiệu lực.", HttpStatus.UNAUTHORIZED);
+        }
+        User user = userRepository.findForRegistrationUpdate(principal.getUser().getUserId())
+                .orElseThrow(() -> new AppException("Phiên đăng nhập không còn hiệu lực.", HttpStatus.UNAUTHORIZED));
+        if (user.getStatus() != UserStatus.ACTIVE || user.getSessionVersion() != principal.getUser().getSessionVersion()) {
+            throw new AppException("Phiên đăng nhập không còn hiệu lực.", HttpStatus.UNAUTHORIZED);
+        }
 
-        if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+        if (request.getOldPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Mật khẩu hiện tại không chính xác");
         }
 
@@ -382,7 +398,12 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Mật khẩu mới không được trùng với mật khẩu cũ");
         }
 
+        if (user.isPasswordChangeRequired()) {
+            org.hlrcs.service.PasswordRules.validateInitialChange(request.getNewPassword());
+            user.setPasswordChangeRequired(false);
+        }
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setSessionVersion(user.getSessionVersion() + 1);
         userRepository.save(user);
     }
 }

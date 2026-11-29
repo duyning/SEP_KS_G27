@@ -1690,6 +1690,8 @@
 .rc-reader .rc-paper-full {
   box-sizing: border-box;
   margin: 0 auto;
+}
+.rc-reader .rc-paper-full:not(.rc-house-doc) {
   max-width: 800px;
   padding: clamp(14px, 5vw, 52px);
   font-size: 1rem;
@@ -2646,6 +2648,12 @@
 .rc-template-thumbnail .rc-template-paper-title { height: 3px; width: 70%; background: #0f766e; justify-self: center; }
 .rc-template-thumbnail.is-house span:nth-child(even) { width: 76%; }
 .rc-house-date { text-align: right; font-style: italic; font-size: .875rem; overflow-wrap: anywhere; }
+.rc-house-doc .rc-official-head h3 {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 18px;
+}
 .rc-house-doc .rc-house-field { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rc-house-group h5 { margin: 10px 0 4px; font: inherit; font-weight: 700; }
 .rc-house-group pre { margin: 6px 0 0; }
@@ -2770,4 +2778,36 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.rc-sheet-supplement {
+  box-sizing: border-box;
+  max-width: 800px;
+  margin: 16px auto 0;
+  padding: 0 clamp(14px, 3vw, 28px);
+  border: 1px solid var(--rc-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.rc-sheet-supplement summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.rc-sheet-supplement dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px 20px;
+}
+
+.rc-sheet-supplement dt {
+  font-weight: 650;
+}
+
+.rc-sheet-supplement dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
 }

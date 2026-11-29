@@ -23,6 +23,7 @@ public class AuthResponse {
     private String fullName;
     private String phoneNumber;
     private boolean googleAccount;
+    private boolean passwordChangeRequired;
     private java.time.Instant phoneVerifiedAt;
     private String organization;
     private String preferredArea;

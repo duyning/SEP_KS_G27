@@ -15,6 +15,8 @@ public interface RentalContractRepository extends JpaRepository<RentalContract,L
     List<RentalContract> findByRoomIdAndOwnerIdAndStatusIn(Integer roomId,Integer ownerId,Collection<String> statuses);
     List<RentalContract> findByOwnerIdAndRoomIdIn(Integer ownerId, Collection<Integer> roomIds);
     List<RentalContract> findByOwnerIdAndRoomIdInAndStatusIn(Integer ownerId, Collection<Integer> roomIds, Collection<String> statuses);
+    boolean existsBySheetLeaseKey(String sheetLeaseKey);
+    boolean existsByRoomIdAndOwnerIdAndClosedAtGreaterThan(Integer roomId, Integer ownerId, java.time.LocalDateTime start);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RentalContract> findByIdAndOwnerId(Long id, Integer ownerId);

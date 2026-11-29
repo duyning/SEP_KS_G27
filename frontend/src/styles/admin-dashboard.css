@@ -43,3 +43,31 @@
 .ad-account-dialog .p-button.primary { background: var(--ad-teal); color: #fff; }
 .ad-account-dialog .ad-danger-confirm { background: #991b1b; border-color: #991b1b; color: #fff; }
 .ad-account-dialog .p-button[aria-disabled="true"] { cursor: wait; opacity: .65; }
+.ad-staff-form {
+  display: grid;
+  gap: 16px;
+  max-width: 42rem;
+  padding: clamp(16px, 3vw, 24px);
+  font-size: 1rem;
+}
+.ad-staff-form .field { margin: 0; }
+.ad-staff-form .field > label { display: block; margin-bottom: 6px; font-weight: 600; }
+.ad-staff-form input {
+  width: 100%; min-height: 44px; padding: 8px 12px; background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+}
+.ad-staff-form input[aria-invalid=true] { border-color: var(--ui-danger); }
+.ad-staff-form .field-error { color: var(--ui-danger); margin: 6px 0 0; font-size: .875rem; }
+.ad-staff-hint { margin: -8px 0 0; color: var(--ad-muted); font-size: .875rem; line-height: 1.5; }
+.ad-staff-feedback {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px;
+  border-radius: 8px; background: #ecfdf5; color: #065f46; overflow-wrap: anywhere; line-height: 1.5;
+}
+.ad-staff-feedback > svg { flex-shrink: 0; }
+.ad-staff-feedback a { color: inherit; text-decoration: underline; }
+.ad-staff-feedback.is-error { background: #fef2f2; color: #991b1b; }
+.ad-page .ad-staff-submit { justify-self: start; min-height: 44px; background: var(--ad-teal); color: white; font-size: .875rem; }
+.ad-staff-submit:hover:enabled { background: #115e59; }
+@media (max-width: 500px) {
+  .ad-page .ad-staff-submit { justify-self: stretch; }
+}

@@ -2,6 +2,17 @@
 
 Đối chiếu source nhánh DungDT ngày **2026-11-28**. Danh mục bên dưới mô tả snapshot đó và các phần bổ sung trên nhánh tích hợp. Số bảng và cột thực tế phụ thuộc phiên bản triển khai.
 
+2026-11-29: `bookings` có các cột đề xuất giờ (không có entity quan hệ mới);
+`bookings ||--o| viewing_sms_reminders` qua PK/FK booking_id, ON DELETE CASCADE.
+Unique notification theo `(booking_id,event_key,occurrence)`. Xem [giờ rảnh](VIEWING_AVAILABILITY.md).
+
+2026-11-27: `registration_otps.provider_reference` VARCHAR(160) nullable là tham chiếu
+SMS bên ngoài, không có FK hoặc quan hệ entity mới; đăng ký SĐT dùng eSMS thay Zalo.
+
+2026-11-27: `password_reset_challenges` là bảng challenge tạm, PK SHA-256 định danh,
+lưu `userId`/`sessionVersion` snapshot và BCrypt hash cùng thời hạn/bộ đếm.
+Không có quan hệ JPA/FK tới User; xem [Password Recovery](PASSWORD_RECOVERY.md).
+
 ## Nhắn tin dùng chung (2026-11-25)
 
 ```mermaid

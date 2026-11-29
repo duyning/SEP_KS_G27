@@ -13,6 +13,7 @@ import '../styles/room-tenancy.css';
 const amount = value => value == null ? 'Chưa cập nhật' : money(value);
 const nameInitials = name => name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toLocaleUpperCase('vi');
 const signatureLabel = lease => {
+  if (lease.managementOnly) return 'Hợp đồng tạm · Chỉ dùng để quản lý';
   if (lease.contractSource === 'EXTERNAL_UPLOADED') {
     return lease.externalSignedConfirmed ? 'Hợp đồng bên ngoài · Đã xác nhận ký' : 'Hợp đồng bên ngoài';
   }
@@ -283,7 +284,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
             <section className="ht-lease-card ht-lease-line">
               <div>
                 <h3><FileText size={18} aria-hidden="true" /> Hợp đồng thuê phòng</h3>
-                <span className="ht-lease-tag" data-pending={!current.contractId || (current.contractSource !== 'EXTERNAL_UPLOADED' && (!current.landlordSigned || !current.tenantSigned))}>
+                <span className="ht-lease-tag" data-pending={!current.managementOnly && (!current.contractId || (current.contractSource !== 'EXTERNAL_UPLOADED' && (!current.landlordSigned || !current.tenantSigned)))}>
                   {current.contractId ? signatureLabel(current) : 'Thiếu hợp đồng'}
                 </span>
               </div>

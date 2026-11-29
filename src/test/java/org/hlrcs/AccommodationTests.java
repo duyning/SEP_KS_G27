@@ -94,6 +94,60 @@ class AccommodationTests {
         return "/api/properties/" + type.getProperty().getPropertyId() + "/room-types/" + type.getRoomTypeId();
     }
 
+    @Test void postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy() throws Exception {
+        var listing = property("ACTIVE", RegistrationStatus.APPROVED);
+        var registration = listing.getRegistration();
+        registration.setRegistrationDetails("{\"contactPhone\":\"0900 000 001\"}");
+        registrations.save(registration);
+        var shared = type(listing, 2_000_000);
+        var occupied = type(listing, 2_500_000);
+        var privateVacancy = type(listing, 3_000_000);
+        rooms.save(Room.builder().property(listing).roomType(privateVacancy).roomNumber("private")
+                .floor("1").status("VACANT").publicVisible(false).build());
+        var lastVacancy = rooms.save(Room.builder().property(listing).roomType(shared).roomNumber("shared")
+                .floor("1").status("VACANT").publicVisible(true).build());
+        var hidden = type(property("HIDDEN", RegistrationStatus.APPROVED), 2_000_000);
+        room(hidden, "vacant", "VACANT");
+        var otherHost = users.save(User.builder().email(prefix + "-other@test.local").passwordHash("unused")
+                .fullName("Other host").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
+
+        String path = "/api/host/post-templates";
+        String token = jwt.generateTokenFromUser(host);
+        assertEquals(401, get(path, null).statusCode());
+        var foreign = get(path + "?ownerId=" + host.getUserId(), jwt.generateTokenFromUser(otherHost));
+        assertEquals(200, foreign.statusCode(), foreign.body());
+        assertTrue(json.readTree(foreign.body()).path("data").isEmpty());
+
+        var response = get(path, token);
+        assertEquals(200, response.statusCode(), response.body());
+        var data = json.readTree(response.body()).path("data");
+        assertEquals(1, data.size());
+        var model = data.get(0);
+        assertEquals(listing.getPropertyId().intValue(), model.path("propertyId").asInt());
+        assertEquals("0900000001", model.path("publicContact").path("phone").asString());
+        var candidates = model.path("roomTypes");
+        assertEquals(1, candidates.size());
+        assertEquals(shared.getRoomTypeId().intValue(), candidates.get(0).path("roomTypeId").asInt());
+        assertEquals(1, candidates.get(0).path("availableRooms").asInt());
+
+        String link = detailUrl(shared) + "/details";
+        var before = get(link, null);
+        assertEquals(200, before.statusCode(), before.body());
+        assertTrue(before.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+        assertEquals(1, json.readTree(before.body()).path("data").path("summary").path("availableRooms").asInt());
+
+        lastVacancy.setStatus("OCCUPIED");
+        rooms.save(lastVacancy);
+        var after = get(link, null);
+        assertEquals(200, after.statusCode(), after.body());
+        assertEquals(0, json.readTree(after.body()).path("data").path("summary").path("availableRooms").asInt());
+        assertTrue(json.readTree(get(path, token).body()).path("data").isEmpty());
+
+        listing.setReverificationRequired(true);
+        properties.save(listing);
+        assertEquals(404, get(link, null).statusCode());
+    }
+
     @Test void radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging() throws Exception {
         var outside = located("21.04354");
         var edge = located("21.022533216059187");

@@ -183,9 +183,9 @@ export function LoginView() {
               <AuthInput
                 ref={emailRef}
                 testID="auth-email"
-                label="Email"
+                label="Email hoặc số điện thoại"
                 icon="mail"
-                placeholder="Nhập email của bạn"
+                placeholder="Nhập email hoặc số điện thoại"
                 value={values.email}
                 onChangeText={text => handleUpdate('email', text)}
                 error={errors.email}
@@ -193,8 +193,8 @@ export function LoginView() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
-                autoComplete="email"
-                textContentType="emailAddress"
+                autoComplete="username"
+                textContentType="username"
                 maxLength={255}
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}

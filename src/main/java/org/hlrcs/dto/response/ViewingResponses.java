@@ -14,7 +14,8 @@ public final class ViewingResponses {
     public record Viewing(Integer bookingId, Integer propertyId, String propertyName, Integer roomTypeId,
                           String roomType, String renterName, String renterPhone, LocalDateTime scheduledDate,
                           BookingStatus status, String note, LocalDateTime createdAt, String decisionReason,
-                          LocalDateTime processedAt) {
+                          LocalDateTime processedAt, LocalDateTime offerFrom, LocalDateTime offerTo,
+                          LocalDateTime offerExpiresAt, long offerRevision) {
         public static Viewing from(Booking booking) {
             var type = booking.getRoomType();
             var property = type.getProperty();
@@ -23,7 +24,8 @@ public final class ViewingResponses {
                     booking.getContactName() == null ? booking.getRenter().getFullName() : booking.getContactName(),
                     booking.getContactPhone() == null ? booking.getRenter().getPhoneNumber() : booking.getContactPhone(),
                     booking.getScheduledDate(), booking.getStatus(), booking.getNote(), booking.getCreatedAt(),
-                    booking.getDecisionReason(), booking.getProcessedAt());
+                    booking.getDecisionReason(), booking.getProcessedAt(), booking.getOfferFrom(), booking.getOfferTo(),
+                    booking.getOfferExpiresAt(), booking.getOfferRevision());
         }
     }
 

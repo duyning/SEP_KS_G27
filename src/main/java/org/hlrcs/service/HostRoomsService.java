@@ -197,7 +197,7 @@ public class HostRoomsService {
         type.setAvailabilityConfirmedAt(null);
         type.setAvailabilityConfirmedBy(null);
     }
-    private void active(org.hlrcs.entity.Property property){
+    void active(org.hlrcs.entity.Property property){
         if(!"ACTIVE".equalsIgnoreCase(property.getStatus())||(property.getRegistration()!=null&&property.getRegistration().getStatus()!=RegistrationStatus.APPROVED))
             throw new AppException("Nhà trọ chưa được phê duyệt hoặc chưa hoạt động.",HttpStatus.CONFLICT);
     }
@@ -210,6 +210,25 @@ public class HostRoomsService {
         if(start.getYear()<1||start.getYear()>9999||end.getYear()<1||end.getYear()>9999)throw new BadRequestException("Ngày thuê không hợp lệ.");
         if(end.isBefore(start))throw new BadRequestException("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu thuê.");
         room.setLeaseStartDate(start);room.setLeaseEndDate(end);
+    }
+
+    void checkSheetStatusChange(Room room) {
+        active(room.getProperty());
+        // A roster edit cannot close a managed tenancy or contract.
+        tenancies.requireNoCurrent(room);
+    }
+
+    void applySheetStatus(Room room, String status, java.time.LocalDate start, java.time.LocalDate end) {
+        if ("OCCUPIED".equals(status) && start == null && end == null) {
+            // The roster confirms occupancy alone. No lease dates or tenant records are fabricated.
+            room.setLeaseStartDate(null);
+            room.setLeaseEndDate(null);
+        } else {
+            applyLease(room, status, start, end, true);
+        }
+        invalidate(room.getRoomType());
+        room.setStatus(status);
+        room.setConfirmedAt(null);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED, rollbackFor=Exception.class)
     public java.util.List<HostRoomsResponse.RoomSummary> updateStatuses(org.hlrcs.dto.request.RoomStatusRequest value){

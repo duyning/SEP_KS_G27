@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
-import { useColorScheme, View } from 'react-native';
+import { Modal, useColorScheme, View } from 'react-native';
 import { authColors } from '@/components/auth/tokens';
 import {
   GlobalLoadingOverlay,
@@ -21,6 +21,7 @@ import {
   subscribeBillNotificationTap,
   syncDevicePushToken,
 } from '@/services/push-notifications';
+import { PasswordForm } from '@/components/profile/password-form';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -130,6 +131,11 @@ function AppBootstrapShell() {
             <Stack.Screen name="login" options={{ animation: 'fade' }} />
             <Stack.Screen name="register" options={{ animation: 'slide_from_right' }} />
           </Stack>
+          {user?.passwordChangeRequired && (
+            <Modal animationType="none" onRequestClose={() => { /* Use the explicit logout action. */ }}>
+              <PasswordForm key={user.userId} initialChange onExit={() => router.replace('/login')} />
+            </Modal>
+          )}
         </ThemeProvider>
       )}
       <GlobalLoadingOverlay />

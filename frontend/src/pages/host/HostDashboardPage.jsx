@@ -1,7 +1,7 @@
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, CheckCircle2, Clock, FileText, Home, Layers, Plus, RefreshCw, MessagesSquare } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, FilePenLine, FileText, Home, Layers, Plus, RefreshCw, MessagesSquare } from 'lucide-react';
 import { hostApi } from '../../services/host.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { StateView, StatusBadge } from '../../components/PortalUI.jsx';
@@ -164,6 +164,10 @@ export function HostDashboardContent({ data, onRefresh, loading }) {
           <Link to="/host/viewings" className="btn-quick-action" id="btnQuickViewRequests">
             <Calendar size={15} />
             <span>Xem lịch hẹn</span>
+          </Link>
+          <Link to="/host/post-templates" className="btn-quick-action">
+            <FilePenLine size={15} aria-hidden="true" />
+            <span>Mẫu bài đăng</span>
           </Link>
         </div>
       </section>

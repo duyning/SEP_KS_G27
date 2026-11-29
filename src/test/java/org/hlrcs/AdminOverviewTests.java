@@ -8,18 +8,29 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
 import org.hlrcs.repository.*;
 import org.hlrcs.security.JwtTokenProvider;
+import org.hlrcs.service.EsmsSmsClient;
 import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT) @ActiveProfiles("test")
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
+ "app.registration.mail-from=nesthub@test.local",
+ "app.staff-invitation.sms-template=NestHub: TK {username}. MK tam {password}. Doi mat khau lan dau."
+}) @ActiveProfiles("test")
 class AdminOverviewTests {
  @Autowired Environment environment;
  @Autowired UserRepository users;
@@ -29,6 +40,8 @@ class AdminOverviewTests {
  @Autowired JwtTokenProvider tokens;
  @Autowired ObjectMapper json;
  @Autowired PasswordEncoder passwords;
+ @MockitoBean JavaMailSender mail;
+ @MockitoBean EsmsSmsClient sms;
  private final HttpClient client=HttpClient.newHttpClient();
  private User admin,staff,host,member;
  private String prefix;
@@ -166,5 +179,105 @@ class AdminOverviewTests {
   var response=get(admin,"assignments?q="+prefix+"&unassigned=true");assertEquals(200,response.statusCode(),response.body());assertEquals(1,json.readTree(response.body()).path("data").path("totalElements").asInt());
   assertEquals("PENDING",json.readTree(response.body()).path("data").path("content").get(0).path("status").asString());
   assertEquals(2,json.readTree(get(admin,"assignments?q="+prefix).body()).path("data").path("totalElements").asInt());
+ }
+
+ @Test void adminProvisionsEmailStaffAndTemporarySessionOnlyPermitsPasswordChange() throws Exception {
+  String email = prefix + "@test.local";
+  var payload = Map.of("identifier", email.toUpperCase(Locale.ROOT), "fullName", "New Staff", "role", "ADMIN");
+  assertEquals(401, createStaff(null, payload).statusCode());
+  assertEquals(403, createStaff(staff, payload).statusCode());
+  assertEquals(400, createStaff(admin, Map.of("identifier", "invalid email")).statusCode());
+  verifyNoInteractions(mail, sms);
+
+  var response = createStaff(admin, payload);
+  assertEquals(201, response.statusCode(), response.body());
+  var data = json.readTree(response.body()).path("data");
+  assertEquals("STAFF", data.path("role").asString());
+  assertEquals("EMAIL", data.path("channel").asString());
+  assertEquals(email, data.path("identifier").asString());
+  assertFalse(data.has("password"));
+  assertFalse(data.has("passwordHash"));
+  var invitation = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+  verify(mail).send(invitation.capture());
+  assertArrayEquals(new String[]{email}, invitation.getValue().getTo());
+  String text = invitation.getValue().getText();
+  assertTrue(text.contains(email));
+  String temporary = text.lines().filter(line -> line.startsWith("Mật khẩu tạm thời: "))
+    .findFirst().orElseThrow().substring("Mật khẩu tạm thời: ".length());
+  assertTrue(temporary.matches("(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{18}"));
+
+  var account = users.findByEmail(email).orElseThrow();
+  assertTrue(account.isPasswordChangeRequired());
+  assertTrue(passwords.matches(temporary, account.getPasswordHash()));
+  var audit = logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("USER_ACCOUNT", account.getUserId());
+  assertEquals(List.of("CREATED"), audit.stream().map(ModerationLog::getAction).toList());
+  assertNull(audit.get(0).getNote());
+  assertEquals(409, createStaff(admin, payload).statusCode());
+  verifyNoMoreInteractions(mail);
+
+  var firstLogin = login(account, temporary);
+  assertEquals(200, firstLogin.statusCode(), firstLogin.body());
+  var session = json.readTree(firstLogin.body()).path("data");
+  assertTrue(session.path("passwordChangeRequired").asBoolean());
+  String token = session.path("accessToken").asString();
+  assertTrue(json.readTree(profile(token).body()).path("data").path("passwordChangeRequired").asBoolean());
+  assertEquals(403, send("GET", "/api/test/staff", token, null).statusCode());
+  assertEquals(403, send("PUT", "/api/auth/profile", token, Map.of("fullName", "Blocked")).statusCode());
+  String endpoint = "/api/auth/change-password";
+  assertEquals(400, send("PUT", endpoint, token, Map.of("oldPassword", temporary, "newPassword", "weakpass")).statusCode());
+  assertEquals(400, send("PUT", endpoint, token, Map.of("oldPassword", temporary, "newPassword", temporary)).statusCode());
+  var rotation = Map.of("oldPassword", temporary, "newPassword", "NewPassword42");
+  var workers = java.util.concurrent.Executors.newFixedThreadPool(2);
+  try {
+   var change = workers.submit(() -> send("PUT", endpoint, token, rotation).statusCode());
+   var concurrent = workers.submit(() -> send("PUT", endpoint, token, rotation).statusCode());
+   assertEquals(List.of(200, 401), java.util.stream.Stream.of(change.get(), concurrent.get()).sorted().toList());
+  } finally {
+   workers.shutdownNow();
+  }
+  assertEquals(401, profile(token).statusCode());
+  assertEquals(401, login(account, temporary).statusCode());
+  var next = login(account, "NewPassword42");
+  assertEquals(200, next.statusCode(), next.body());
+  var newSession = json.readTree(next.body()).path("data");
+  assertFalse(newSession.path("passwordChangeRequired").asBoolean());
+  assertEquals(200, send("GET", "/api/test/staff", newSession.path("accessToken").asString(), null).statusCode());
+ }
+
+ @Test void phoneStaffUsesSmsAndEmailDeliveryFailureRollsBackAccountAndAudit() throws Exception {
+  String phone = "0354278196";
+  when(sms.send(eq(phone), any())).thenReturn("accepted-test-sms");
+  var response = createStaff(admin, Map.of("identifier", "+84354278196"));
+  assertEquals(201, response.statusCode(), response.body());
+  var payload = json.readTree(response.body()).path("data");
+  assertEquals("SMS", payload.path("channel").asString());
+  assertEquals(phone, payload.path("identifier").asString());
+  var message = org.mockito.ArgumentCaptor.forClass(String.class);
+  verify(sms).send(eq(phone), message.capture());
+  assertTrue(message.getValue().contains("TK " + phone + "."));
+  var password = message.getValue().split("MK tam ")[1].split("\\.")[0];
+  var signIn = send("POST", "/api/auth/login", null, Map.of("email", "+84354278196", "password", password));
+  assertEquals(200, signIn.statusCode(), signIn.body());
+  assertEquals(409, createStaff(admin, Map.of("identifier", phone)).statusCode());
+
+  long auditCount = logs.count();
+  String email = prefix + "@test.local";
+  doThrow(new MailSendException("test SMTP rejection")).when(mail).send(any(SimpleMailMessage.class));
+  assertEquals(502, createStaff(admin, Map.of("identifier", email)).statusCode());
+  assertFalse(users.existsByEmail(email));
+  assertEquals(auditCount, logs.count());
+ }
+
+ private HttpResponse<String> createStaff(User actor, Map<String, String> payload) throws Exception {
+  return send("POST", "/api/admin/accounts/staff", actor == null ? null : tokens.generateTokenFromUser(actor), payload);
+ }
+
+ private HttpResponse<String> send(String method, String path, String token, Map<String, String> body) throws Exception {
+  var builder = request(path);
+  if (token != null) builder.header("Authorization", "Bearer " + token);
+  if (body != null) builder.header("Content-Type", "application/json");
+  var publisher = body == null ? HttpRequest.BodyPublishers.noBody()
+    : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body));
+  return client.send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString());
  }
 }

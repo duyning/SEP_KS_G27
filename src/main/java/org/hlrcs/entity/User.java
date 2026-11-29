@@ -49,6 +49,9 @@ public class User {
     @Column(name = "session_version", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
     private long sessionVersion;
 
+    @Column(name = "password_change_required", nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    private boolean passwordChangeRequired;
+
     @Column(name = "organization", length = 255)
     private String organization;
 

@@ -14,6 +14,7 @@ import {
   Droplets,
   Eye,
   FilePlus2,
+  FileSpreadsheet,
   Receipt,
   Filter,
   House,
@@ -403,6 +404,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
 
   const headerActions = (
     <>
+      <Link className="hm-btn" to={`/host/room-sheet?propertyId=${property.propertyId}`}><FileSpreadsheet size={16} aria-hidden="true" /> Đồng bộ Google Sheets</Link>
       <Link className="hm-btn" to={roomBillingPath(property.propertyId)}><Receipt size={16} aria-hidden="true" /> Hóa đơn &amp; công nợ</Link>
       <Link className="hm-btn" to={roomUtilitiesPath(property.propertyId)}><Droplets size={16} aria-hidden="true" /> Ghi điện nước</Link>
       <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}><Eye size={16}/>Chọn phòng công khai</Link>

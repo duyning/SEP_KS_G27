@@ -61,3 +61,25 @@
 @media (max-width: 480px) {
   .viewing-fields, .viewing-details dl { grid-template-columns: minmax(0, 1fr); }
 }
+/* Availability proposals use the same teal surface and button tokens as viewing details. */
+.viewing-offer { margin: 16px 0; padding: 16px; border: 1px solid var(--p-primary, #0f766e); border-radius: 12px; background: var(--p-primary-light, #f0fdfa); color: var(--p-text, #0f172a); }
+.viewing-offer p { margin: 8px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.viewing-offer-deadline { color: var(--p-muted, #475569); font-size: 0.875rem; }
+.viewing-offer .viewing-actions { flex-wrap: wrap; }
+.viewing-offer button { min-height: 44px; border-radius: 999px; }
+@media(max-width: 540px) { .viewing-offer .viewing-actions { flex-direction: column; align-items: stretch; } }
+
+/* Keep viewing dialogs centered and padded despite the public-page prototype reset. */
+dialog.portal-modal.viewing-dialog,
+dialog.portal-modal.notice-dialog:has(.viewing-smart-details) {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  padding: 0; overflow-y: auto;
+}
+dialog.portal-modal.viewing-dialog > header { padding: 16px 20px; }
+dialog.portal-modal.viewing-dialog .viewing-smart-details { padding: 20px; }
+dialog.portal-modal.viewing-dialog .viewing-offer,
+dialog.portal-modal.notice-dialog .viewing-offer { padding: 16px; margin: 16px 0; }
+dialog.portal-modal.notice-dialog:has(.viewing-smart-details) > .notice-dialog-body { padding: 20px; }
+dialog.portal-modal.viewing-dialog > .notice-viewing-footer { padding: 14px 20px; gap: 8px; }
+dialog.portal-modal.viewing-dialog .notice-button { min-height: 44px; padding: 10px 16px; border: 1px solid var(--p-border, #e2e8f0); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }

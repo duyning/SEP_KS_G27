@@ -54,6 +54,15 @@ public class Booking {
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
+    @Column(name = "offer_from")
+    private LocalDateTime offerFrom;
+    @Column(name = "offer_to")
+    private LocalDateTime offerTo;
+    @Column(name = "offer_expires_at")
+    private LocalDateTime offerExpiresAt;
+    @Column(name = "offer_revision", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
+    private long offerRevision;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

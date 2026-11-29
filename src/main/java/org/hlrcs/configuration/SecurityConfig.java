@@ -114,9 +114,10 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, org.hlrcs.service.RoomSheetSyncService.WEBHOOK_PATH).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
-                        .requestMatchers("/api/auth/profile/phone/**").authenticated()
+                        .requestMatchers("/api/auth/profile/phone/**", "/api/auth/profile/password-reset/**").authenticated()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/properties/search", "/api/properties/location/nearby",
                                 "/api/properties/*/room-types/*", "/api/properties/*/room-types/*/details",
                                 "/api/properties/*/room-types/*/images/*").permitAll()

@@ -4,6 +4,7 @@ import {Activity, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronLeft
 import {MotionButton, MotionDialog} from '../../components/motion/MotionUI.jsx';
 import {useToast} from '../../components/PortalUI.jsx';
 import AdminServiceSummary from '../../components/AdminServiceSummary.jsx';
+import StaffAccountForm from './StaffAccountForm.jsx';
 import {useAuth} from '../../context/AuthContext.jsx';
 import {adminDashboardViews, getAdminDashboardView} from '../../routing/admin-navigation.js';
 import {roleLabels} from '../../routing/screens.js';
@@ -13,7 +14,7 @@ import {beginCommunityLoad,failCommunityLoad} from '../../services/community-loa
 import '../../styles/admin-dashboard.css';
 
 const statuses={PENDING:'Chờ xét duyệt',NEEDS_SUPPLEMENT:'Cần bổ sung',APPROVED:'Đã phê duyệt',REJECTED:'Đã từ chối',ACTIVE:'Đang hoạt động',INACTIVE:'Đã vô hiệu hóa'};
-const actions={APPROVED:'Phê duyệt',REJECTED:'Từ chối',REQUESTED_SUPPLEMENT:'Yêu cầu bổ sung',REQUEST_SUPPLEMENT:'Yêu cầu bổ sung',RESOLVED:'Đã xử lý',COMPLETED:'Hoàn tất',DISMISSED:'Bỏ qua báo cáo',HIDDEN:'Ẩn bài viết',ACTIVATED:'Kích hoạt',DEACTIVATED:'Vô hiệu hóa'};
+const actions={APPROVED:'Phê duyệt',REJECTED:'Từ chối',REQUESTED_SUPPLEMENT:'Yêu cầu bổ sung',REQUEST_SUPPLEMENT:'Yêu cầu bổ sung',RESOLVED:'Đã xử lý',COMPLETED:'Hoàn tất',DISMISSED:'Bỏ qua báo cáo',HIDDEN:'Ẩn bài viết',ACTIVATED:'Kích hoạt',DEACTIVATED:'Vô hiệu hóa',CREATED:'Tạo tài khoản'};
 const types={PROPERTY_REGISTRATION:'Hồ sơ nhà trọ',SERVICE_REGISTRATION:'Hồ sơ dịch vụ',HOST_APPLICATION:'Đăng ký chủ trọ',COMMUNITY_POST:'Bài đăng cộng đồng',COMMUNITY_POST_REPORT:'Báo cáo cộng đồng',USER_ACCOUNT:'Tài khoản'};
 const date=value=>value&&!Number.isNaN(Date.parse(value))?new Date(value).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Chưa có thời gian';
 const count=value=>value==null?'—':value.toLocaleString('vi-VN');
@@ -104,7 +105,7 @@ export default function AdminDashboardPage(){
  const [overview,setOverview]=useState({loading:true,data:null,error:''}),[list,setList]=useState({loading:true,data:null,error:''});
  useEffect(()=>{const timer=setTimeout(()=>setQuery(q),250);return()=>clearTimeout(timer);},[q]);
  useEffect(()=>{const controller=new AbortController(),scope=`overview:${user.userId}`;setOverview(current=>beginCommunityLoad(current,scope));adminApi.dashboard(controller.signal).then(data=>{if(!controller.signal.aborted)setOverview({loading:false,data,error:'',scope});}).catch(error=>{if(!controller.signal.aborted)setOverview(current=>[401,403,404].includes(error.status)?{loading:false,data:null,error:error.message,scope}:failCommunityLoad(current,scope,error.message));});return()=>controller.abort();},[user.userId,revision,overviewRevision]);
- useEffect(()=>{if(view==='overview')return;const controller=new AbortController(),scope=JSON.stringify([user.userId,view,query,role,unassigned,page]);setList(current=>beginCommunityLoad(current,scope));adminApi.list(view,{q:query,role,unassigned:String(unassigned),page:String(page),size:'8'},controller.signal).then(data=>{if(!controller.signal.aborted)setList({loading:false,data,error:'',scope});}).catch(error=>{if(!controller.signal.aborted)setList(current=>[401,403,404].includes(error.status)?{loading:false,data:null,error:error.message,scope}:failCommunityLoad(current,scope,error.message));});return()=>controller.abort();},[view,query,role,unassigned,page,user.userId,revision]);
+ useEffect(()=>{if(view==='overview'||view==='create-staff')return;const controller=new AbortController(),scope=JSON.stringify([user.userId,view,query,role,unassigned,page]);setList(current=>beginCommunityLoad(current,scope));adminApi.list(view,{q:query,role,unassigned:String(unassigned),page:String(page),size:'8'},controller.signal).then(data=>{if(!controller.signal.aborted)setList({loading:false,data,error:'',scope});}).catch(error=>{if(!controller.signal.aborted)setList(current=>[401,403,404].includes(error.status)?{loading:false,data:null,error:error.message,scope}:failCommunityLoad(current,scope,error.message));});return()=>controller.abort();},[view,query,role,unassigned,page,user.userId,revision]);
  function change(key,value){const next=new URLSearchParams(params);if(value===''||value==='ALL'||value===false)next.delete(key);else next.set(key,String(value));if(key!=='page')next.delete('page');setParams(next,{replace:key==='q'});}
  function openStatusChange(change) {
   setStatusError('');
@@ -134,7 +135,7 @@ export default function AdminDashboardPage(){
  const pageData=list.data,waiting=list.loading||q!==query;
  return <div className="ad-page">
   <section className="ad-hero"><div><span className="ad-eyebrow">NestHub · ADMIN CONSOLE</span><h1>Quản trị hệ thống</h1><p>Xin chào, <strong>{user.fullName||user.email}</strong>. Theo dõi dữ liệu và giám sát hoạt động của nền tảng.</p><span className="ad-hero-caption"><LockKeyhole size={13}/>Khu vực dành cho Quản trị viên</span></div><div className="ad-hero-side"><ShieldCheck size={37} strokeWidth={1.5}/><span>TỔNG QUAN VẬN HÀNH</span><small>{data?`Cập nhật: ${date(data.fetchedAt)}`:'Đang kết nối dữ liệu hệ thống'}</small><MotionButton className="ad-button ad-hero-refresh" disabled={overview.loading} onClick={refresh}><RefreshCw size={14} className={overview.loading?'spin':''}/>Làm mới dữ liệu</MotionButton></div></section>
-  {view==='overview'?<>
+  {view==='create-staff'?<StaffAccountForm onCreated={()=>setOverviewRevision(value=>value+1)}/>:view==='overview'?<>
    <AdminServiceSummary />
    {overview.error&&<LoadState state={overview} retry={refresh}/>}
    <div className="ad-metrics">{[

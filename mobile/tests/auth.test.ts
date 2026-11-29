@@ -469,3 +469,22 @@ test('expired authentication on a profile write clears private account state and
   await assert.rejects(f.session.updateProfile({ fullName: 'Tên mới' }), { status: 401 });
   assert.equal(f.session.getSnapshot().user, null); assert.equal(f.token(), null); f.session.stop();
 });
+
+test('a Staff login can use a phone and the first password change ends the temporary session', async () => {
+  const f = fixture();
+  const temporary = { email: '+84354278196', password: 'TempStaff1234' };
+  const replacement = { oldPassword: temporary.password, newPassword: 'FreshStaff1234', confirmNewPassword: 'FreshStaff1234' };
+  assert.equal(Object.keys(f.service.validateLogin(temporary)).length, 0);
+  assert.ok(f.service.validatePasswordChange({ ...replacement, newPassword: 'lowercase', confirmNewPassword: 'lowercase' }, true).newPassword);
+  const pending = { ...user, role: 'STAFF' as const, passwordChangeRequired: true };
+  const api = f.service.createAuthApi(async () => response({ success: true, data: { ...pending, accessToken: 'temporary-token' } }));
+  assert.equal((await api.login(temporary)).user.passwordChangeRequired, true);
+  f.api.login = async () => ({ user: pending, accessToken: 'temporary-token' });
+  f.session.start();
+  await tick();
+  await f.session.signIn(temporary);
+  await f.session.changePassword(replacement);
+  assert.equal(f.session.getSnapshot().user, null);
+  assert.equal(f.token(), null);
+  f.session.stop();
+});

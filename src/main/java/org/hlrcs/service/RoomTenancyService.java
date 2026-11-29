@@ -42,7 +42,7 @@ public class RoomTenancyService {
                           boolean externalSignedConfirmed, String contractStatus,
                           BigDecimal initialElectricityReading, BigDecimal finalElectricityReading,
                           BigDecimal initialWaterReading, BigDecimal finalWaterReading,
-                          List<Occupant> occupants) {}
+                          List<Occupant> occupants, boolean managementOnly) {}
     public record Occupant(Long id, String name, String phone, LocalDate joinedOn, LocalDate leftOn, boolean primaryTenant) {}
 
     static LocalDate today() {
@@ -102,6 +102,27 @@ public class RoomTenancyService {
                         + c.getStartDate() + " – " + c.getEndDate() + ").", HttpStatus.CONFLICT);
             }
         }
+    }
+
+    boolean hasSheetLeaseOverlap(Room room, LocalDate start) {
+        return tenancies.existsByRoomIdAndOwnerIdAndClosedDateGreaterThan(room.getRoomId(), ownerId(room), start)
+                || contracts.existsByRoomIdAndOwnerIdAndClosedAtGreaterThan(room.getRoomId(), ownerId(room), start.plusDays(1).atStartOfDay());
+    }
+
+    void attachSheetManagement(Room room, RentalContract contract, RoomSheetManagementData.Draft draft) {
+        requireNoCurrentTenancy(room);
+        var lease = newTenancy(room);
+        lease.setContractId(contract.getId());
+        var primary = draft.primary();
+        lease.addOccupant(primary.name(), primary.phone(), draft.start(), true);
+        for (var person : draft.companions()) {
+            lease.addOccupant(person.name(), person.phone(), person.arrival(), false);
+        }
+        tenancies.saveAndFlush(lease);
+    }
+
+    private void requireNoCurrentTenancy(Room room) {
+        if (current(room) != null) throw new AppException("Phòng đã có hồ sơ đợt thuê.", HttpStatus.CONFLICT);
     }
 
     void attach(Room room, RentalContract contract, RentalContractRequest details) {
@@ -343,7 +364,7 @@ public class RoomTenancyService {
                 handoverWater,
                 lease.getFinalWaterReading(),
                 lease.getOccupants().stream().map(person -> new Occupant(person.getId(), person.getName(), person.getPhone(),
-                        person.getJoinedOn(), person.getLeftOn(), person.isPrimaryTenant())).toList());
+                        person.getJoinedOn(), person.getLeftOn(), person.isPrimaryTenant())).toList(), managementOnly(contract));
     }
 
     private Tenancy fromContract(RentalContract contract) {
@@ -364,7 +385,11 @@ public class RoomTenancyService {
                 null,
                 handoverWater,
                 null,
-                List.of(new Occupant(null, details.tenantName(), details.tenantPhone(), contract.getStartDate(), closed, true)));
+                List.of(new Occupant(null, details.tenantName(), details.tenantPhone(), contract.getStartDate(), closed, true)), managementOnly(contract));
+    }
+
+    private boolean managementOnly(RentalContract contract) {
+        return contract != null && contract.getSheetLeaseKey() != null;
     }
 
     private boolean signedByOwner(RentalContract contract) {
