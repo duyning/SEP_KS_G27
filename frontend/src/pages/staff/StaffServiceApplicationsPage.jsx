@@ -1,3 +1,4 @@
+import { hasServiceIdentity, identityLabel } from '../../services/service-registration.js';
 import useServiceLive from '../../hooks/useServiceLive.js';
 import { StaffListPanel, StaffListFilters, StaffListStatus, StaffListOpen, StaffListTag } from '../../components/StaffServiceListUI.jsx';
 import ServicePrice from '../../components/ServicePrice.jsx';
@@ -41,15 +42,25 @@ const historyNote = note => String(note || '').replace(/\b(CREATE|UPDATE|DELETE|
 function ReviewDocument({ applicationId, doc, onError }) {
   const [file, setFile] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [loadingFile, setLoadingFile] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
   const [preview, setPreview] = useState(false), [previewUrl, setPreviewUrl] = useState('');
+  const label = identityLabel(doc);
   const mime = file?.type || doc.contentType || '';
   const isImage = ['image/png','image/jpeg','image/webp','image/gif'].includes(mime);
-  useEffect(() => { if (!preview || !file) return; const url = URL.createObjectURL(file); setPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [preview, file]);
+  useEffect(() => { if (!file) return; const url = URL.createObjectURL(file); setPreviewUrl(url); setImageFailed(false); return () => URL.revokeObjectURL(url); }, [file]);
   useEffect(() => {
     let active = true;
-    api.file(applicationId, doc.documentId).then(blob => { if (active) setFile(blob); }).catch(() => { if (active) setFailed(true); });
+    api.file(applicationId, doc.documentId).then(blob => { if (active) setFile(blob); }).catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoadingFile(false); });
     return () => { active = false; };
   }, [applicationId, doc.documentId]);
+  async function retry() {
+    setLoadingFile(true); setFailed(false);
+    try { setFile(await api.file(applicationId, doc.documentId)); }
+    catch { setFailed(true); }
+    finally { setLoadingFile(false); }
+  }
   async function download() {
     try {
       const blob = file || await api.file(applicationId, doc.documentId);
@@ -58,7 +69,23 @@ function ReviewDocument({ applicationId, doc, onError }) {
       link.href = url; link.download = doc.name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { onError(error.message); }
   }
-  return <div className="service-document-item"><div className="service-document-name">{isImage ? <ImageIcon size={24} aria-hidden="true" /> : <FileText size={24} aria-hidden="true" />}<div><strong title={doc.name}>{serviceFileName(doc.name)}</strong><small>{file ? `${(file.size / (file.size >= 1048576 ? 1048576 : 1024)).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${file.size >= 1048576 ? 'MB' : 'KB'}` : failed ? 'Chưa đọc được dung lượng' : 'Đang đọc dung lượng…'}</small></div></div><div className="service-document-actions">{(isImage || mime === 'application/pdf') && <UIButton className="service-app-action" disabled={!file} onClick={() => setPreview(true)} aria-label={'Xem trước ' + doc.name}><Eye size={16} aria-hidden="true" />Xem trước</UIButton>}<UIButton className="service-app-action" aria-label={`Tải xuống ${doc.name}`} onClick={download}><Download size={16} aria-hidden="true" />Tải xuống</UIButton></div>{preview && <Modal title={doc.name} maxWidth="1000px" className="service-file-preview" onClose={() => setPreview(false)}>{previewUrl && (isImage ? <img src={previewUrl} alt={doc.name} /> : <object data={previewUrl} type="application/pdf" aria-label={doc.name}><p>Trình duyệt không hỗ trợ xem PDF. <UIButton onClick={download}>Tải xuống để xem</UIButton></p></object>)}</Modal>}</div>;
+  const canPreview = !!file && (isImage || mime === 'application/pdf');
+  const size = file && `${(file.size / (file.size >= 1048576 ? 1048576 : 1024)).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${file.size >= 1048576 ? 'MB' : 'KB'}`;
+  return <article className="service-document-item" aria-label={label}>
+    <button type="button" className="service-document-thumbnail" disabled={!canPreview || imageFailed} onClick={() => setPreview(true)} aria-label={'Phóng to ảnh ' + label}>
+      {isImage && previewUrl && !imageFailed ? <img src={previewUrl} alt={'Ảnh thu nhỏ ' + label} onError={() => setImageFailed(true)} />
+        : loadingFile ? <LoaderCircle size={24} aria-hidden="true" /> : isImage ? <ImageIcon size={28} aria-hidden="true" /> : <FileText size={28} aria-hidden="true" />}
+    </button>
+    <div className="service-document-name"><strong title={doc.name}>{serviceFileName(label)}</strong>
+      <small>{loadingFile ? 'Đang tải tài liệu…' : failed ? 'Không tải được tài liệu' : imageFailed ? 'Không hiển thị được ảnh' : [mime === 'application/pdf' ? 'PDF' : mime.split('/')[1]?.toUpperCase(), size].filter(Boolean).join(' · ')}</small>
+    </div>
+    <div className="service-document-actions">
+      {failed ? <UIButton className="service-app-action" onClick={retry} disabled={loadingFile} aria-label={'Thử tải lại ' + label}><RefreshCw size={16} aria-hidden="true" />Thử lại</UIButton>
+        : (isImage || mime === 'application/pdf') && <UIButton className="service-app-action service-document-preview-action" disabled={!canPreview || imageFailed} onClick={() => setPreview(true)} aria-label={'Xem trước ' + label}><Eye size={16} aria-hidden="true" />{isImage ? 'Phóng to' : 'Xem trước'}</UIButton>}
+      <UIButton className="service-app-action" aria-label={`Tải xuống ${label}`} disabled={loadingFile} onClick={download}><Download size={16} aria-hidden="true" />Tải xuống</UIButton>
+    </div>
+    {preview && <Modal title={label} maxWidth="1000px" className="service-file-preview" onClose={() => setPreview(false)}>{previewUrl && (isImage ? <img src={previewUrl} alt={label} /> : <object data={previewUrl} type="application/pdf" aria-label={doc.name}><p>Trình duyệt không hỗ trợ xem PDF. <UIButton onClick={download}>Tải xuống để xem</UIButton></p></object>)}</Modal>}
+  </article>;
 }
 
 export default function StaffServiceApplicationsPage() {
@@ -94,6 +121,7 @@ export default function StaffServiceApplicationsPage() {
   const visibleRows = activeStatus === 'ALL' ? rows : rows.filter(item => item.status === activeStatus);
   const listUrl = '/staff/service-applications' + (activeStatus === 'ALL' ? '' : `?status=${activeStatus}`);
   const row = detail?.application;
+  const identityComplete = row?.operation === 'DELETE' || hasServiceIdentity(row?.documents);
   const reasonLabel = decision === 'SUPPLEMENT' ? 'Nội dung cần bổ sung' : decision === 'REJECT' ? 'Lý do từ chối' : 'Nhận xét xét duyệt';
   const submitLabel = decision === 'SUPPLEMENT' ? 'Gửi yêu cầu bổ sung' : decision === 'REJECT' ? 'Xác nhận từ chối' : decision === 'APPROVE' ? 'Xác nhận duyệt hồ sơ' : 'Xác nhận quyết định';
   async function mutate(action) {
@@ -109,7 +137,9 @@ export default function StaffServiceApplicationsPage() {
   }
   function review(event) {
     event.preventDefault(); if (busy) return;
-    const errors = validateServiceReview(decision, reason); setFieldErrors(errors);
+    const errors = validateServiceReview(decision, reason);
+    if (decision === 'APPROVE' && !identityComplete) errors.decision = 'Cần đủ hai mặt CCCD. Hãy yêu cầu chủ dịch vụ bổ sung.';
+    setFieldErrors(errors);
     if (Object.keys(errors).length) {
       const target = errors.decision ? decisionInput.current : reasonInput.current;
       target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
@@ -148,14 +178,14 @@ export default function StaffServiceApplicationsPage() {
         ].map(([label, value]) => <div key={label} className={label === 'Mô tả' ? 'service-fact-description' : undefined}><dt>{label}</dt><dd className={label === 'Mô tả' ? 'service-text' : undefined}>{value}</dd></div>)}</dl>
         </div>
         {row.targetServiceId && row.publicEligible && <Link className="service-app-action service-public-compare" to={'/services/detail?id=' + row.targetServiceId} target="_blank"><Eye size={16} aria-hidden="true" />Xem bản đang công khai để đối chiếu</Link>}
-        <h3 className="service-documents-heading">Tài liệu xác minh</h3>{!row.documents.length && <p>Hồ sơ không có tài liệu.</p>}<div className="service-review-documents">{row.documents.map(doc => <ReviewDocument key={row.registrationId + '-' + row.revision + '-' + doc.documentId} applicationId={row.registrationId} doc={doc} onError={setError} />)}</div>
+        <div className="service-documents-header"><h3 className="service-documents-heading">CCCD và tài liệu xác minh</h3>{row.operation !== 'DELETE' && <span className={`service-identity-receipt${identityComplete ? '' : ' is-incomplete'}`}>{identityComplete ? 'Đã nhận đủ 2 mặt' : 'Cần bổ sung CCCD'}</span>}</div>{row.operation !== 'DELETE' && <p className="service-documents-hint" role="note">{identityComplete ? 'Đã có đủ hai mặt CCCD. Mở ảnh, đối chiếu thông tin chủ dịch vụ trước khi duyệt.' : 'Thiếu ảnh hai mặt CCCD. Hồ sơ chưa thể được duyệt; hãy yêu cầu bổ sung.'}</p>}{!row.documents.length && <p>Hồ sơ không có tài liệu.</p>}<div className="service-review-documents">{row.documents.map(doc => <ReviewDocument key={row.registrationId + '-' + row.revision + '-' + doc.documentId} applicationId={row.registrationId} doc={doc} onError={setError} />)}</div>
       </section>
       {row.operation === 'DELETE' ? <section className="service-delete-banner" role="note"><span className="service-delete-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" /></svg></span><div><h2>Yêu cầu xóa dịch vụ</h2><p>Dịch vụ sẽ ngừng hiển thị công khai sau khi bạn phê duyệt.</p></div></section> : detail.currentListing && row.operation !== 'CREATE' && <section><h2>Đối chiếu nội dung đề nghị</h2><p>Bản dịch vụ hiện tại: phiên bản {detail.currentListing.revision}. Các ô thay đổi được tô vàng nhạt.</p><div className="service-table-wrap" role="region" aria-label="Đối chiếu nội dung dịch vụ, cuộn ngang để xem đủ thông tin" tabIndex={0}><table className="service-comparison"><colgroup><col style={{ width: '20%' }} /><col style={{ width: '40%' }} /><col style={{ width: '40%' }} /></colgroup><thead><tr><th>Thông tin</th><th>Hiện tại</th><th>Đề nghị</th></tr></thead><tbody>{[['serviceName','Tên dịch vụ'],['pricingType','Loại giá'],['price','Giá'],['priceUnit','Đơn vị tính'],['description','Mô tả'],['serviceArea','Khu vực chuẩn'],['customServiceAreas','Khu vực khác']].map(([key,label]) => { const before = comparisonValue(detail.currentListing, key), after = comparisonValue(row, key); return <tr key={key}><th scope="row">{label}</th><td className={`service-text${before !== after ? ' is-changed' : ''}`}>{key === 'price' ? <ServicePrice service={detail.currentListing} /> : before}</td><td className={`service-text${before !== after ? ' is-changed' : ''}`}>{key === 'price' ? <ServicePrice service={row} /> : after}</td></tr>; })}</tbody></table></div></section>}
       {row.status === 'PENDING' && row.applicantId === user.userId && <p>Hồ sơ của bạn cần được một nhân viên hoặc quản trị viên khác xét duyệt.</p>}
       {row.status === 'PENDING' && row.applicantId !== user.userId && <section className={`service-review-panel${row.operation === 'DELETE' ? ' service-delete-review' : ''}`}><h2>{row.operation === 'DELETE' ? 'Duyệt yêu cầu xóa' : 'Quyết định xét duyệt'}</h2><p className="service-review-intro">{row.operation === 'DELETE' ? 'Kiểm tra yêu cầu và xác nhận bên dưới để hoàn tất.' : 'Chọn cách xử lý hồ sơ. Nhận xét của bạn sẽ được hiển thị cho người đăng ký.'}</p><form noValidate onSubmit={review}><fieldset disabled={busy}>
         <fieldset className="service-review-choices" aria-describedby={fieldErrors.decision ? 'service-decision-error' : undefined}><legend>{row.operation === 'DELETE' ? 'Xác nhận xử lý' : 'Hướng xử lý'} <span className="service-required">*</span></legend>
-          {reviewChoices.filter(choice => row.operation !== 'DELETE' || choice.value === 'APPROVE').map(({ value, label, description }, index) => <UIField key={value} className={`service-review-choice${decision === value ? ' is-selected' : ''}`}>
-            <input ref={index === 0 ? decisionInput : undefined} type="radio" name="reviewDecision" value={value} checked={decision === value} aria-invalid={!!fieldErrors.decision} aria-describedby={fieldErrors.decision ? 'service-decision-error' : undefined} onChange={() => { setDecision(value); setFieldErrors({}); }} /><span><strong>{row.operation === 'DELETE' ? 'Đồng ý duyệt yêu cầu xóa' : label}</strong><small>{row.operation === 'DELETE' ? 'Chấp nhận yêu cầu xóa và ngừng công khai dịch vụ.' : description}</small></span>
+          {reviewChoices.filter(choice => row.operation !== 'DELETE' || choice.value === 'APPROVE').map(({ value, label, description }) => <UIField key={value} className={`service-review-choice${decision === value ? ' is-selected' : ''}`}>
+            <input ref={value === (identityComplete ? 'APPROVE' : 'SUPPLEMENT') ? decisionInput : undefined} type="radio" name="reviewDecision" value={value} disabled={value === 'APPROVE' && !identityComplete} checked={decision === value} aria-invalid={!!fieldErrors.decision} aria-describedby={fieldErrors.decision ? 'service-decision-error' : undefined} onChange={() => { setDecision(value); setFieldErrors({}); }} /><span><strong>{row.operation === 'DELETE' ? 'Đồng ý duyệt yêu cầu xóa' : label}</strong><small>{row.operation === 'DELETE' ? 'Chấp nhận yêu cầu xóa và ngừng công khai dịch vụ.' : description}</small></span>
           </UIField>)}
         </fieldset>
         {fieldErrors.decision && <p id="service-decision-error" className="service-review-error" role="alert">{fieldErrors.decision}</p>}

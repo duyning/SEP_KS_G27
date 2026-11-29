@@ -51,7 +51,7 @@ Danh mục dưới đây thay thế snapshot 2026-11-05. Mỗi trường liệt 
 | [ServiceCategory](../src/main/java/org/hlrcs/entity/ServiceCategory.java) | `service_categories` | 3 |
 | [ServiceComplaint](../src/main/java/org/hlrcs/entity/ServiceComplaint.java) | `service_complaints` | 10 |
 | [ServiceComplaintEvent](../src/main/java/org/hlrcs/entity/ServiceComplaintEvent.java) | `service_complaint_events` | 7 |
-| [ServiceDocument](../src/main/java/org/hlrcs/entity/ServiceDocument.java) | `service_documents` | 7 |
+| [ServiceDocument](../src/main/java/org/hlrcs/entity/ServiceDocument.java) | `service_documents` | 8 |
 | [ServiceRating](../src/main/java/org/hlrcs/entity/ServiceRating.java) | `service_ratings` | 9 |
 | [ServiceRegistration](../src/main/java/org/hlrcs/entity/ServiceRegistration.java) | `service_registrations` | 33 |
 | [ServiceRequest](../src/main/java/org/hlrcs/entity/ServiceRequest.java) | `service_requests` | 14 |
@@ -870,11 +870,14 @@ Nguồn: [ServiceDocument.java](../src/main/java/org/hlrcs/entity/ServiceDocumen
 
 Mapping bảng: `@Table(name = "service_documents")`.
 
+Bổ sung 2026-11-29: `documentType` = `ID_CARD_FRONT` / `ID_CARD_BACK` cho hai mặt CCCD riêng tư; NULL cho tài liệu chung/cũ. Không đổi quan hệ.
+
 | Java field | Kiểu Java | Cột | Annotation nguồn |
 | --- | --- | --- | --- |
 | `documentId` | `Integer` | `document_id` | `@Id @GeneratedValue(strategy = GenerationType.IDENTITY) @Column(name = "document_id")` |
 | `registration` | `ServiceRegistration` | `registration_id` | `@ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "registration_id", nullable = false)` |
 | `documentName` | `String` | `document_name` | `@Column(name = "document_name")` |
+| `documentType` | `String` | `document_type` | `@Column(name = "document_type", length = 30)` |
 | `documentUrl` | `String` | `document_url` | `@Column(name = "document_url")` |
 | `verificationStatus` | `String` | `verification_status` | `@Column(name = "verification_status")` |
 | `contentType` | `String` | `content_type` | `@Column(name = "content_type", length = 100)` |

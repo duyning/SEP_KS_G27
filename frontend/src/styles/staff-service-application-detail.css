@@ -22,15 +22,22 @@
 .staff-service-detail-page .service-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
 .staff-service-detail-page .svc-gallery{min-width:0;max-width:100%;margin:0}
 .staff-service-detail-page .svc-gallery>.svc-photo{width:100%;max-width:100%;height:230px;object-fit:contain;background:var(--p-background);border:1px solid var(--p-border);border-radius:10px}
-.staff-service-detail-page .service-documents-heading{margin:24px 0 14px;padding-top:22px;border-top:1px solid var(--p-border)}
-.staff-service-detail-page .service-review-documents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.staff-service-detail-page .service-document-item{display:flex;flex-direction:column;justify-content:space-between;min-width:0;gap:18px;padding:18px;border:1px solid var(--p-border);border-radius:12px;background:var(--p-background)}
-.staff-service-detail-page .service-document-name{display:flex;align-items:flex-start;gap:12px;min-width:0}
-.staff-service-detail-page .service-document-name>svg{box-sizing:content-box;padding:9px;border-radius:10px;background:var(--ui-tint);color:var(--ui-primary);flex-shrink:0}
-.staff-service-detail-page .service-document-name>div{min-width:0}
+.staff-service-detail-page .service-documents-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-top:24px;padding-top:22px;border-top:1px solid var(--p-border)}
+.staff-service-detail-page .service-documents-header .service-documents-heading{margin:0;padding:0;border:0}
+.staff-service-detail-page .service-identity-receipt{padding:4px 10px;border-radius:6px;background:var(--ui-tint);color:var(--ui-primary);font-size:.75rem;font-weight:650}
+.staff-service-detail-page .service-identity-receipt.is-incomplete{background:var(--p-background);color:var(--ui-muted);border:1px solid var(--p-border)}
+.staff-service-detail-page .service-documents-hint{margin:8px 0 16px;color:var(--ui-muted);font-size:.8125rem;line-height:1.7}
+.staff-service-detail-page .service-review-documents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.staff-service-detail-page .service-document-item{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;align-content:start;min-width:0;gap:12px 16px;padding:16px;border:1px solid var(--p-border);border-radius:12px;background:var(--ui-surface)}
+.staff-service-detail-page .service-document-thumbnail{grid-row:1 / 3;display:flex;align-items:center;justify-content:center;width:100%;height:108px;min-width:0;padding:6px;margin:0;border:1px solid var(--p-border);border-radius:8px;background:var(--p-background);color:var(--ui-primary);cursor:zoom-in;overflow:hidden}
+.staff-service-detail-page .service-document-thumbnail img{display:block;width:100%;height:100%;object-fit:contain}
+.staff-service-detail-page .service-document-thumbnail:disabled{cursor:default}
+.staff-service-detail-page .service-document-name{display:block;min-width:0;text-align:left}
 .staff-service-detail-page .service-document-name strong{display:block;overflow-wrap:anywhere;font-size:.875rem;font-weight:650;line-height:1.6}
 .staff-service-detail-page .service-document-name small{display:block;color:var(--ui-muted);font-size:.75rem;margin-top:4px}
-.staff-service-detail-page .service-document-actions{display:flex;flex-wrap:wrap;gap:8px}
+.staff-service-detail-page .service-document-actions{display:flex;flex-wrap:wrap;gap:8px;align-self:end}
+.staff-service-detail-page .service-document-actions .service-app-action{padding:9px 10px;gap:6px}
+.staff-service-detail-page .service-document-actions .service-document-preview-action{background:var(--ui-tint);border-color:transparent}
 .staff-service-detail-page .service-app-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface);color:var(--ui-primary);font:inherit;font-size:.8125rem;font-weight:650;text-decoration:none;line-height:1.5}
 .staff-service-detail-page .service-app-action:disabled{opacity:.6;cursor:wait}
 .staff-service-detail-page .service-public-compare{margin-top:20px}
@@ -80,7 +87,7 @@
 .service-file-preview :is(img,object){display:block;width:100%;max-height:70dvh;object-fit:contain}
 .service-file-preview object{min-height:55dvh}
 @media(hover:hover){.staff-service-detail-page .service-app-action:hover:not(:disabled){background:var(--ui-tint);border-color:var(--ui-primary)}.staff-service-detail-page .service-review-submit:hover:not(:disabled){filter:brightness(.94)}}
-@media(max-width:1100px){.staff-service-detail-page .service-application-overview{grid-template-columns:minmax(0,1fr)}.staff-service-detail-page .svc-gallery{max-width:420px}}
+@media(max-width:1100px){.staff-service-detail-page .service-application-overview{grid-template-columns:minmax(0,1fr)}.staff-service-detail-page .svc-gallery{max-width:420px}.staff-service-detail-page .service-review-documents{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){.staff-service-detail-page .service-review-choices{grid-template-columns:minmax(0,1fr)}.staff-service-detail-page .service-review-documents{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
  .portal-app .staff-service-detail-page{padding:0 16px 28px;font-size:.875rem}
@@ -88,8 +95,9 @@
  .portal-app .staff-service-detail-page .service-applications-heading h1{font-size:1.375rem}
  .staff-service-detail-page .service-detail-navigation{gap:10px;margin-bottom:16px}
  .staff-service-detail-page .service-application-facts{grid-template-columns:minmax(0,1fr);gap:16px}
- .staff-service-detail-page .service-document-item{padding:14px}
- .staff-service-detail-page .service-document-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-service-detail-page .service-document-item{grid-template-columns:80px minmax(0,1fr);padding:14px;gap:12px}
+ .staff-service-detail-page .service-document-thumbnail{grid-row:auto;height:64px}
+ .staff-service-detail-page .service-document-actions{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
  .staff-service-detail-page .service-app-action{padding:10px 8px}
  .staff-service-detail-page .service-review-submit{width:100%}
  .staff-service-detail-page .service-result-facts{grid-template-columns:minmax(0,1fr);gap:8px}

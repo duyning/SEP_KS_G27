@@ -32,7 +32,7 @@ public class ServiceRegistrationService {
     private final ModerationLogRepository logs;
     private final tools.jackson.databind.ObjectMapper json;
 
-    public record DocumentInfo(Integer documentId, String name, String contentType) {}
+    public record DocumentInfo(Integer documentId, String name, String contentType, String documentType) {}
     public record RegistrationInfo(Integer registrationId, Integer applicantId, String applicantName,
             Integer categoryId, String categoryName, String serviceName, String description,
             String pricingType, BigDecimal price, String serviceArea, String contactPhone, String contactEmail,
@@ -102,7 +102,7 @@ public class ServiceRegistrationService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public RegistrationInfo change(Integer serviceId, org.hlrcs.dto.request.ServiceChangeRequest request, List<MultipartFile> images) throws IOException {
+    public RegistrationInfo change(Integer serviceId, org.hlrcs.dto.request.ServiceChangeRequest request, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
         var listing = listings.findById(serviceId).filter(s -> s.getProvider().getUserId().equals(owner.getUserId()))
                 .orElseThrow(() -> new AppException("Không tìm thấy dịch vụ của bạn.", HttpStatus.NOT_FOUND));
@@ -135,8 +135,9 @@ public class ServiceRegistrationService {
         if ("UPDATE".equals(request.operation())) saveImages(row, images);
         registrations.save(row);
         for (var file : documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(previous.getRegistrationId()))
-            documents.save(ServiceDocument.builder().registration(row).documentName(file.getDocumentName()).contentType(file.getContentType())
+            documents.save(ServiceDocument.builder().registration(row).documentName(file.getDocumentName()).documentType(file.getDocumentType()).contentType(file.getContentType())
                     .fileContent(file.getFileContent()).verificationStatus("PENDING").build());
+        if (!"DELETE".equals(request.operation())) saveIdentity(row, idCardFront, idCardBack);
         logs.save(org.hlrcs.entity.ModerationLog.builder().staff(owner).targetType("SERVICE_REGISTRATION").targetId(row.getRegistrationId())
                 .action("CHANGE_REQUESTED").note(request.operation() + ": " + request.note().trim()).build());
         return info(row);
@@ -201,7 +202,7 @@ public class ServiceRegistrationService {
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public RegistrationInfo submit(ServiceRegistrationRequest value, List<MultipartFile> files, List<MultipartFile> images) throws IOException {
+    public RegistrationInfo submit(ServiceRegistrationRequest value, List<MultipartFile> files, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
         validate(value);
         if (images == null || images.isEmpty())
             throw new BadRequestException("Vui lòng chọn ít nhất 1 ảnh dịch vụ.");
@@ -224,11 +225,12 @@ public class ServiceRegistrationService {
                 .status(RegistrationStatus.PENDING).build());
         for (var file : files) saveFile(row, file);
         saveImages(row, images);
+        saveIdentity(row, idCardFront, idCardBack);
         return info(row);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public RegistrationInfo resubmit(Integer id, ServiceResubmissionRequest request, List<MultipartFile> uploads, List<MultipartFile> images) throws IOException {
+    public RegistrationInfo resubmit(Integer id, ServiceResubmissionRequest request, List<MultipartFile> uploads, List<MultipartFile> images, MultipartFile idCardFront, MultipartFile idCardBack) throws IOException {
         var row = registrations.findForReview(id).filter(r -> r.getUser().getUserId().equals(auth.getCurrentUser().getUserId()))
                 .orElseThrow(() -> new AppException("Không tìm thấy hồ sơ của bạn.", HttpStatus.NOT_FOUND));
         if (row.getStatus() != RegistrationStatus.NEEDS_SUPPLEMENT || row.getRevision() != request.revision())
@@ -245,7 +247,8 @@ public class ServiceRegistrationService {
         if (new HashSet<>(keep).size() != keep.size() || keep.stream().anyMatch(key -> oldFiles.stream().noneMatch(f -> key.equals(f.getDocumentId()))))
             throw new BadRequestException("Tài liệu giữ lại không hợp lệ hoặc không thuộc hồ sơ.");
         var files = uploads == null ? List.<MultipartFile>of() : uploads;
-        if (keep.size() + files.size() > 5) throw new BadRequestException("Hồ sơ có tối đa 5 tài liệu.");
+        if (oldFiles.stream().filter(f -> keep.contains(f.getDocumentId()) && !ServiceIdentityPolicy.isIdentity(f)).count() + files.size() > 5)
+            throw new BadRequestException("Hồ sơ có tối đa 5 tài liệu.");
         var value = request.details();
         var areas = ServiceAreaPolicy.normalize(value.serviceArea(), value.customServiceAreas(), Boolean.TRUE.equals(value.otherAreasEnabled()));
         row.setCategory(categories.findById(value.categoryId()).orElseThrow(() -> new BadRequestException("Danh mục không hợp lệ.")));
@@ -258,6 +261,7 @@ public class ServiceRegistrationService {
             if (!keep.contains(file.getDocumentId())) documents.delete(file);
             else file.setVerificationStatus("PENDING");
         }
+        if (!"DELETE".equals(row.getOperation())) saveIdentity(row, idCardFront, idCardBack);
         row.setStatus(RegistrationStatus.PENDING); row.setRevision(row.getRevision() + 1);
         row.setResubmittedAt(LocalDateTime.now()); row.setResubmissionNote(note);
         row.setCapabilityDecision(null); row.setListingDecision(null); row.setReasonNote(null);
@@ -266,6 +270,20 @@ public class ServiceRegistrationService {
         logs.saveAndFlush(org.hlrcs.entity.ModerationLog.builder().staff(auth.getCurrentUser()).targetType("SERVICE_REGISTRATION")
                 .targetId(id).action("RESUBMITTED").note("Revision " + row.getRevision() + ": " + json.writeValueAsString(request)).build());
         return info(row);
+    }
+
+    private void saveIdentity(ServiceRegistration row, MultipartFile front, MultipartFile back) throws IOException {
+        var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(row.getRegistrationId());
+        var next = new ArrayList<>(files);
+        for (String type : List.of(ServiceIdentityPolicy.FRONT, ServiceIdentityPolicy.BACK)) {
+            var upload = ServiceIdentityPolicy.FRONT.equals(type) ? front : back;
+            if (upload == null) continue;
+            var replacement = ServiceIdentityPolicy.validate(upload, type);
+            replacement.setRegistration(row);
+            for (var old : files) if (type.equals(old.getDocumentType())) { documents.delete(old); next.remove(old); }
+            documents.save(replacement); next.add(replacement);
+        }
+        ServiceIdentityPolicy.requireBoth(next);
     }
 
     private void saveFile(ServiceRegistration row, MultipartFile file) throws IOException {
@@ -292,7 +310,7 @@ public class ServiceRegistrationService {
                 row.getPricingType(), row.getPrice(), row.getServiceArea(), row.getContactInfo(), row.getContactEmail(),
                 row.getStatus(), row.getReasonNote(), row.getCreatedAt(),
                 documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(row.getRegistrationId()).stream()
-                        .map(d -> new DocumentInfo(d.getDocumentId(), d.getDocumentName(), d.getContentType())).toList(),
+                        .map(d -> new DocumentInfo(d.getDocumentId(), d.getDocumentName(), d.getContentType(), d.getDocumentType())).toList(),
                 row.getAssignedStaff() == null ? null : row.getAssignedStaff().getUserId(),
                 row.getAssignedStaff() == null ? null : row.getAssignedStaff().getFullName(), row.getAssignedAt(),
                 row.getCapabilityDecision(), row.getListingDecision(), row.getReviewedAt(),

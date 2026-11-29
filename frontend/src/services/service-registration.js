@@ -3,6 +3,14 @@ import { serviceAreaErrors } from './service-areas.js';
 import { ApiError, request } from './auth.js';
 import { isVietnamesePhone, validateRegistrationFile } from './property-registration.js';
 
+export const identitySides = [
+  { name: 'idCardFront', type: 'ID_CARD_FRONT', label: 'Mặt trước CCCD' },
+  { name: 'idCardBack', type: 'ID_CARD_BACK', label: 'Mặt sau CCCD' },
+];
+export const hasServiceIdentity = documents => identitySides.every(side => (documents || []).some(doc => doc.documentType === side.type));
+export const identityLabel = doc => identitySides.find(side => side.type === doc.documentType)?.label || doc.name;
+const appendIdentity = (body, identity) => identitySides.forEach(({ name }) => { if (identity?.[name]) body.append(name, identity[name]); });
+
 const basePath = '/api/service-registrations';
 const validRegistration = data => data && Number.isInteger(data.registrationId) && data.registrationId > 0
   && ['PENDING', 'NEEDS_SUPPLEMENT', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(data.status)
@@ -31,9 +39,10 @@ export const serviceRegistrationApi = {
     return rows;
   },
   image: (id, signal, index = 0) => request('/' + id + '/image?index=' + index, { basePath, signal, responseType: 'blob' }),
-  change: async (id, details, image, signal) => {
+  change: async (id, details, image, signal, identity) => {
     const body = new FormData(); body.append('details', new Blob([JSON.stringify(details)], { type: 'application/json' }));
     for (const file of (Array.isArray(image) ? image : image ? [image] : [])) body.append('image', file);
+    appendIdentity(body, identity);
     const data = await request('/services/' + id + '/changes', { basePath, method: 'POST', body, signal });
     if (!validRegistration(data) || data.status !== 'PENDING' || data.targetServiceId !== id || data.operation !== details.operation) throw new ApiError('Chưa xác nhận được yêu cầu. Vui lòng tải lại danh sách.', 502);
     return data;
@@ -46,23 +55,25 @@ export const serviceRegistrationApi = {
       throw new ApiError('Không thể xác minh trạng thái hồ sơ. Vui lòng thử lại.', 502);
     return data;
   },
-  submit: async (details, documents, image, signal) => {
+  submit: async (details, documents, image, signal, identity) => {
     // Retain the original cancellable submit contract for existing callers.
     if (image && typeof image.aborted === "boolean" && typeof image.addEventListener === "function") { signal = image; image = undefined; }
     const body = new FormData();
     body.append('details', new Blob([JSON.stringify(details)], { type: 'application/json' }));
     documents.forEach(file => body.append('documents', file));
     for (const file of (Array.isArray(image) ? image : image ? [image] : [])) body.append('image', file);
+    appendIdentity(body, identity);
     const data = await request('', { basePath, method: 'POST', body, signal });
     if (!validRegistration(data) || data.status !== 'PENDING')
       throw new ApiError('Chưa xác nhận được hồ sơ đã lưu. Vui lòng đóng và mở lại để kiểm tra trạng thái trước khi gửi lại.', 502);
     return data;
   },
-  resubmit: async (id, details, documents, image, signal) => {
+  resubmit: async (id, details, documents, image, signal, identity) => {
     const body = new FormData();
     body.append('details', new Blob([JSON.stringify(details)], { type: 'application/json' }));
     documents.forEach(file => body.append('documents', file));
     for (const file of (Array.isArray(image) ? image : image ? [image] : [])) body.append('image', file);
+    appendIdentity(body, identity);
     const data = await request('/' + id + '/resubmit', { basePath, method: 'POST', body, signal });
     if (!validRegistration(data) || data.status !== 'PENDING' || data.registrationId !== id || data.revision !== details.revision + 1)
       throw new ApiError('Chưa xác nhận được lần nộp lại. Vui lòng cập nhật kết quả hồ sơ.', 502);
@@ -73,6 +84,11 @@ export const serviceRegistrationApi = {
 
 export function validateServiceRegistrationFields(form, files, options = {}) {
   const errors = {};
+  if (options.identityRequired) for (const { name, type, label } of identitySides) {
+    const file = options.identity?.[name];
+    if (!file && !(options.existingIdentity || []).some(doc => doc.documentType === type)) errors[name] = 'Vui lòng tải ảnh ' + label.replace('Mặt', 'mặt') + '.';
+    else if (file && (!['image/jpeg', 'image/png'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)) errors[name] = label + ' chỉ nhận JPG/PNG, có nội dung và tối đa 5 MB.';
+  }
   const length = (key, min, max, label) => {
     const size = String(form[key] ?? '').trim().length;
     if (size < min || size > max) errors[key] = label + ' phải có từ ' + min + ' đến ' + max + ' ký tự.';
@@ -103,11 +119,12 @@ export function serviceRegistrationFieldErrors(error) {
   const result = {};
   for (const [key, value] of Object.entries(error.fields || {})) {
     const name = key.split('.').pop();
-    if (['image', 'applicantName', 'serviceName', 'categoryId', 'description', 'pricingType', 'price', 'priceUnit', 'serviceArea', 'customServiceAreas', 'otherAreasEnabled', 'contactPhone', 'contactEmail', 'note', 'documents'].includes(name)) result[name] = String(value);
+    if (['idCardFront', 'idCardBack', 'image', 'applicantName', 'serviceName', 'categoryId', 'description', 'pricingType', 'price', 'priceUnit', 'serviceArea', 'customServiceAreas', 'otherAreasEnabled', 'contactPhone', 'contactEmail', 'note', 'documents'].includes(name)) result[name] = String(value);
   }
   if (!Object.keys(result).length) {
     const message = error.message || '';
-    if (/tên dịch vụ|trùng tên/i.test(message)) result.serviceName = message;
+    if (/CCCD/i.test(message) && error.status === 400) { result.idCardFront = message; result.idCardBack = message; }
+    else if (/tên dịch vụ|trùng tên/i.test(message)) result.serviceName = message;
     else if (/ảnh/i.test(message) && error.status === 400) result.image = message;
     else if (/tài liệu|định dạng tệp/i.test(message) && error.status === 400) result.documents = message;
     else if (/điện thoại/i.test(message) && error.status === 400) result.contactPhone = message;

@@ -71,7 +71,9 @@ class ServiceRegistrationSubmitUnitTest {
             ServiceRegistration row = inv.getArgument(0); row.setRegistrationId(101); saved.add(row); return row;
         });
         when(documents.save(any())).thenAnswer(inv -> {
-            ServiceDocument row = inv.getArgument(0); row.setDocumentId(201 + savedDocs.size()); savedDocs.add(row); return row;
+            ServiceDocument row = inv.getArgument(0);
+            if (ServiceIdentityPolicy.isIdentity(row)) return row;
+            row.setDocumentId(201 + savedDocs.size()); savedDocs.add(row); return row;
         });
         when(documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(101)).thenAnswer(inv -> savedDocs);
         when(listings.findByRegistration_RegistrationId(101)).thenReturn(Optional.empty());
@@ -103,7 +105,7 @@ class ServiceRegistrationSubmitUnitTest {
         var images = uploads(in.get("images"));
         String actualMessage = null;
         if (!expected.path("exception").isNull()) {
-            var error = assertThrows(Exception.class, () -> service.submit(request, files, images));
+            var error = assertThrows(Exception.class, () -> service.submit(request, files, images, identity("idCardFront"), identity("idCardBack")));
             actualMessage = error.getMessage();
             assertEquals(expected.path("exception").asText(), error.getClass().getSimpleName(), scenario.id());
             if (!expected.path("message").isNull()) assertEquals(expected.path("message").asText(), error.getMessage());
@@ -112,7 +114,7 @@ class ServiceRegistrationSubmitUnitTest {
             assertEquals(expected.path("savedDocs").asInt(), savedDocs.size(), "document saves before failure");
             if (!fault.isEmpty()) assertSame(failure, error, "dependency error must propagate unchanged");
         } else {
-            var result = service.submit(request, files, images);
+            var result = service.submit(request, files, images, identity("idCardFront"), identity("idCardBack"));
             assertEquals(1, saved.size());
             var row = saved.get(0);
             assertSame(user, row.getUser(), "ownership must come from authenticated user");
@@ -167,6 +169,12 @@ class ServiceRegistrationSubmitUnitTest {
         var directory = Path.of("target", "service-registration-submit-evidence");
         Files.createDirectories(directory);
         Files.writeString(directory.resolve(scenario.id() + ".json"), new ObjectMapper().writeValueAsString(evidence));
+    }
+
+    static MultipartFile identity(String name) throws IOException {
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(16, 10, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
+        return new org.springframework.mock.web.MockMultipartFile(name, "identity.png", "image/png", bytes.toByteArray());
     }
 
     static List<MultipartFile> uploads(JsonNode specs) throws IOException {

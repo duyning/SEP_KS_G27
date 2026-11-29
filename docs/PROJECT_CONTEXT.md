@@ -1,5 +1,10 @@
 # HL-RCS — context và kiến trúc hiện tại
 
+Cập nhật 2026-11-29: hồ sơ dịch vụ bắt buộc hai ảnh CCCD riêng tư (mặt trước/sau),
+Staff/Admin kiểm tra thủ công trước khi duyệt; đã gỡ cơ chế AI tự duyệt dịch vụ.
+UPDATE giữ/thay CCCD; hồ sơ cũ thiếu ảnh dùng vòng bổ sung. Xem [SERVICE_MANAGEMENT.md](SERVICE_MANAGEMENT.md).
+
+
 Đối chiếu bổ sung 2026-11-28: JPA có **53 @Entity, 2 @Embeddable và 12 enum độc lập và 6 enum lồng trong entity**; catalog và ERD đã được dựng lại từ source hiện tại. Các mục mang ngày 2026-11-05 bên dưới là lịch sử kiến trúc, không phải trạng thái tích hợp mới nhất. Dịch vụ: CREATE/UPDATE là proposal; chủ sở hữu gỡ trực tiếp thành DELETED, giữ lịch sử. Yêu cầu dịch vụ đã có API PENDING → ACCEPTED/REJECTED; xem SERVICE_MANAGEMENT.md và SERVICE_REQUESTS.md.
 
 Bổ sung 2026-11-19: [module bài đăng tổng hợp Facebook](COLLECTED_POSTS.md)
