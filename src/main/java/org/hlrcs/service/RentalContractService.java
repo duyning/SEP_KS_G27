@@ -606,6 +606,36 @@ public class RentalContractService {
         return contracts.existsBySheetLeaseKey(sheetLeaseKey(room, start));
     }
 
+    RoomSheetManagementData.Export exportToSheet(Room room) {
+        var active = contracts.findByRoomIdAndOwnerIdAndStatus(room.getRoomId(), room.getProperty().getOwner().getUserId(), "ACTIVE");
+        if (active.size() != 1) return null;
+        var contract = active.get(0);
+        if (contract.getSheetLeaseKey() != null || !Objects.equals(room.getLeaseStartDate(), contract.getStartDate())
+                || !Objects.equals(room.getLeaseEndDate(), contract.getEndDate())) return null;
+        var details = tenantDetails(contract);
+        if (details.tenantName() == null || details.tenantName().isBlank()) return null;
+        var electricity = contract.getInitialElectricityReading() != null ? contract.getInitialElectricityReading() : details.initialElectricityReading();
+        var water = contract.getInitialWaterReading() != null ? contract.getInitialWaterReading() : details.initialWaterReading();
+        return new RoomSheetManagementData.Export(contract.getId(), details, contract.getStartDate(), contract.getEndDate(), electricity, water);
+    }
+
+    void fillMissingSheetIdentity(Room room, RoomSheetManagementData.Draft draft) {
+        var primary = draft.primary();
+        if (primary.identity() == null) return;
+        var contract = contracts.findBySheetLeaseKeyAndOwnerIdAndStatus(sheetLeaseKey(room, draft.start()),
+                room.getProperty().getOwner().getUserId(), "ACTIVE").orElse(null);
+        if (contract == null) return;
+
+        var details = (ObjectNode) json.readTree(contract.getDetailsJson());
+        if (!details.path("tenantIdentity").asString("").isBlank()
+                || !primary.name().equalsIgnoreCase(details.path("tenantName").asString(""))) return;
+        var savedPhone = RoomTenancyService.phoneDigits(details.path("tenantPhone").asString(""));
+        if (!savedPhone.isEmpty() && !savedPhone.equals(RoomTenancyService.phoneDigits(primary.phone()))) return;
+
+        details.put("tenantIdentity", primary.identity());
+        contract.setDetailsJson(json.writeValueAsString(details));
+    }
+
     void recordSheetManagement(Room room, RoomSheetManagementData.Draft draft) {
         var property = room.getProperty();
         var owner = property.getOwner();

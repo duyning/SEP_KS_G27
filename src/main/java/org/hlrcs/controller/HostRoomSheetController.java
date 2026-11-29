@@ -2,6 +2,8 @@ package org.hlrcs.controller;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.response.ApiResponse;
@@ -11,6 +13,8 @@ import org.hlrcs.service.RoomSheetSyncService.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('ROOM_HOST', 'ADMIN')")
@@ -19,6 +23,8 @@ public class HostRoomSheetController {
     private final RoomSheetSyncService service;
 
     public record Source(@NotBlank @Size(max = 300) String spreadsheetUrl) {}
+    public record SyncRequest(@Size(max = 40) Map<@Positive Integer,
+            @NotBlank @Pattern(regexp = "[a-f0-9]{64}:[0-9-]{10}:[0-9-]{10}") String> confirmedLeases) {}
 
     @GetMapping
     public ApiResponse<State> state(@PathVariable Integer propertyId) {
@@ -47,8 +53,9 @@ public class HostRoomSheetController {
     }
 
     @PostMapping("/sync")
-    public ApiResponse<State> sync(@PathVariable Integer propertyId) {
-        return ApiResponse.success(service.syncNow(propertyId));
+    public ApiResponse<State> sync(@PathVariable Integer propertyId, @Valid @RequestBody(required = false) SyncRequest request) {
+        var confirmed = request == null || request.confirmedLeases() == null ? Map.<Integer, String>of() : request.confirmedLeases();
+        return ApiResponse.success(service.syncNow(propertyId, confirmed));
     }
 
     @DeleteMapping

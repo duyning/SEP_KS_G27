@@ -120,7 +120,7 @@ class RoomSheetSyncTests {
         assertEquals("VACANT", statusOf(first));
         assertTrue(writes.isEmpty());
         enable(mapping);
-        service.poll(property.getPropertyId());
+        runNext();
         assertEquals("OCCUPIED", statusOf(first));
         assertNull(rooms.findById(first.getRoomId()).orElseThrow().getLeaseEndDate());
         assertEquals("VACANT", statusOf(second));
@@ -158,7 +158,7 @@ class RoomSheetSyncTests {
         mvc.perform(get(base + "/columns").header("Authorization", token(host))).andExpect(status().isConflict());
         when(google.tabs(file)).thenReturn(List.of(TAB, new Tab(42, connection().getProofTab(), 100, 20)));
         enable(mapping);
-        service.poll(property.getPropertyId());
+        runNext();
         assertTrue(writes.isEmpty());
         seedLegacyOccupancy(room);
         var before = connection();
@@ -202,7 +202,7 @@ class RoomSheetSyncTests {
         var mapping = new Mapping(7, 1, 0, null, 1, null, null, 2, false, "Còn trống", "Đang thuê");
         prepare();
         enable(mapping);
-        service.poll(property.getPropertyId());
+        runNext();
         assertEquals("OCCUPIED", statusOf(room));
         assertEquals("Đang thuê", sheet.get(2).get(1));
         assertEquals("", sheet.get(1).get(1));
@@ -212,7 +212,7 @@ class RoomSheetSyncTests {
         prepare();
         sheet.get(1).set(1, "Người thử A");
         enable(new Mapping(7, 1, 0, null, 1, null, null, 2, true, "Còn trống", "Đang thuê"));
-        service.poll(property.getPropertyId());
+        runNext();
         markVacant(room);
         runNext();
         assertEquals("Còn trống", sheet.get(2).get(1));
@@ -264,7 +264,7 @@ class RoomSheetSyncTests {
         assertFalse(preview.toString().contains("012345678901"));
         assertFalse(preview.toString().contains("tenant@example.test"));
         enable(mapping);
-        service.poll(property.getPropertyId());
+        runNext();
         var stored = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId());
         assertEquals(1, stored.size());
         var contract = stored.get(0);
@@ -324,9 +324,257 @@ class RoomSheetSyncTests {
         mvc.perform(delete(base).header("Authorization", token(host))).andExpect(status().isOk());
         prepare();
         enable(mapping);
-        service.poll(property.getPropertyId());
+        runNext();
         assertEquals("VACANT", statusOf(room));
         assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
+    }
+
+    @Test
+    void importsIncompleteIdentityAndFillsItOnceForTheSameTenant() throws Exception {
+        var room = room("501", "VACANT");
+        var second = room("502", "VACANT");
+        var start = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        values(0, "Phòng ở", "501", "502");
+        values(1, "Họ và tên", "Người thuê thứ nhất", "Người thuê thứ hai");
+        values(2, "Trạng thái NestHub", "", "");
+        values(3, "Ngày đến", start.toString(), start.toString());
+        values(4, "Thời hạn HĐ", "6 tháng", "6 tháng");
+        values(5, "Số CCCD", "12345678901", "1234567890");
+        values(6, "Số điện thoại", "0912345678", "");
+        var mapping = new Mapping(7, 1, 0, null, 1, 3, null, 2, true, "Còn trống", "Đang thuê",
+                new Columns(null, 5, null, 6, null, null, 4, null, null, null));
+
+        prepare();
+        var preview = requestPreview(mapping);
+        assertEquals(2, preview.path("managementContracts").asInt());
+        assertEquals(2, preview.path("issueCount").asInt());
+        assertTrue(preview.path("issues").get(0).path("message").asString().contains("dưới dạng văn bản"));
+        assertFalse(preview.toString().contains("1234567890"));
+        enable(mapping);
+        runNext();
+        assertEquals("OCCUPIED", statusOf(room));
+        assertEquals("OCCUPIED", statusOf(second));
+        var firstImport = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId());
+        assertEquals(1, firstImport.size());
+        var contractId = firstImport.get(0).getId();
+        assertTrue(json.readTree(firstImport.get(0).getDetailsJson()).path("tenantIdentity").isNull());
+
+        sheet.get(5).set(1, "012345678901");
+        sheet.get(6).set(1, "0900000000");
+        runNext();
+        assertTrue(json.readTree(contracts.findById(contractId).orElseThrow().getDetailsJson()).path("tenantIdentity").isNull());
+
+        sheet.get(6).set(1, "+84 912 345 678");
+        runNext();
+        assertEquals("012345678901",
+                json.readTree(contracts.findById(contractId).orElseThrow().getDetailsJson()).path("tenantIdentity").asString());
+        assertEquals(1, json.readTree(connection().getSummaryJson()).path("issueCount").asInt());
+
+        sheet.get(5).set(1, "112345678901");
+        runNext();
+        var afterCorrection = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId());
+        assertEquals(1, afterCorrection.size());
+        assertEquals(contractId, afterCorrection.get(0).getId());
+        assertEquals("012345678901", json.readTree(afterCorrection.get(0).getDetailsJson()).path("tenantIdentity").asString());
+    }
+
+    @Test
+    void importsSeparatePeriodsAndRequiresFreshOwnerConfirmationForUnusedOverlappingSheetHistory() throws Exception {
+        var separate = room("601", "VACANT");
+        var overlapping = room("602", "VACANT");
+        var protectedRoom = room("603", "VACANT");
+        var today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var oldStart = today.minusMonths(10);
+        var overlap = oldStart.plusMonths(1);
+        var afterEnd = oldStart.plusMonths(4);
+        values(0, "Phòng ở", "601", "602", "603");
+        values(1, "Họ và tên", "Người thuê phòng một", "Người thuê phòng hai", "Người thuê phòng ba");
+        values(2, "Trạng thái NestHub", "", "", "");
+        values(3, "Ngày đến", oldStart.toString(), oldStart.toString(), oldStart.toString());
+        values(4, "Thời hạn HĐ", "3 tháng", "3 tháng", "3 tháng");
+        var mapping = new Mapping(7, 1, 0, null, 1, 3, null, 2, true, "Còn trống", "Đang thuê",
+                new Columns(null, null, null, null, null, null, 4, null, null, null));
+        prepare();
+        enable(mapping);
+        runNext();
+        markVacant(separate);
+        markVacant(overlapping);
+        markVacant(protectedRoom);
+        var protectedContract = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(protectedRoom.getRoomId(), host.getUserId()).get(0);
+        protectedContract.setOwnerSignatureJson("{}");
+        contracts.saveAndFlush(protectedContract);
+
+        sheet.get(3).set(1, afterEnd.toString());
+        sheet.get(3).set(2, overlap.toString());
+        sheet.get(3).set(3, overlap.toString());
+        mvc.perform(delete(base).header("Authorization", token(host))).andExpect(status().isOk());
+        prepare();
+        enable(mapping);
+        runNext();
+        assertEquals("OCCUPIED", statusOf(separate));
+        assertEquals("VACANT", statusOf(overlapping));
+        assertEquals("VACANT", statusOf(protectedRoom));
+        assertEquals(List.of("Đang thuê", "Còn trống", "Còn trống"), sheet.get(2).subList(1, 4));
+        var reviews = json.readTree(connection().getSummaryJson()).path("leaseReviews");
+        assertEquals(1, reviews.size());
+        var review = reviews.get(0);
+        assertEquals(overlapping.getRoomId(), review.path("roomId").asInt());
+        var request = Map.of("confirmedLeases", Map.of(overlapping.getRoomId(), review.path("revision").asString()));
+        mvc.perform(post(base + "/sync").header("Authorization", token(host())).contentType("application/json")
+                .content(json.writeValueAsString(request))).andExpect(status().isNotFound());
+
+        sheet.get(4).set(2, "4 tháng");
+        var stale = mvc.perform(post(base + "/sync").header("Authorization", token(host)).contentType("application/json")
+                .content(json.writeValueAsString(request))).andExpect(status().isOk()).andReturn();
+        assertTrue(json.readTree(stale.getResponse().getContentAsByteArray()).path("data").path("error").asString().contains("đã thay đổi"));
+        assertEquals("VACANT", statusOf(overlapping));
+        runNext();
+        var updated = json.readTree(connection().getSummaryJson()).path("leaseReviews").get(0).path("revision").asString();
+        mvc.perform(post(base + "/sync").header("Authorization", token(host)).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("confirmedLeases", Map.of(overlapping.getRoomId(), updated)))))
+                .andExpect(status().isOk());
+        assertEquals("OCCUPIED", statusOf(overlapping));
+        assertEquals("Đang thuê", sheet.get(2).get(2));
+        assertEquals("VACANT", statusOf(protectedRoom));
+        runNext();
+        var history = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(overlapping.getRoomId(), host.getUserId());
+        assertEquals(List.of("ACTIVE", "CLOSED"), history.stream().map(RentalContract::getStatus).toList());
+        assertEquals(overlap, history.get(0).getStartDate());
+        assertEquals(oldStart, history.get(1).getStartDate());
+        assertEquals(0, json.readTree(connection().getSummaryJson()).path("leaseReviews").size());
+    }
+
+    @Test
+    void exportsMappedContractFieldsOnWebOccupancyAndDoesNotImportItsOwnWrites() throws Exception {
+        var room = room("701", "VACANT");
+        var start = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var end = start.plusYears(1);
+        values(0, "Mã phòng", "701");
+        values(1, "Trạng thái NestHub", "");
+        values(2, "Họ tên", "");
+        values(3, "Ngày đến", start.minusMonths(3).toString());
+        values(4, "Thời hạn HĐ", "");
+        values(5, "Số CCCD", "");
+        values(6, "Điện thoại", "");
+        values(7, "Email", "");
+        values(8, "Địa chỉ thường trú", "");
+        values(9, "Ngày sinh", "");
+        values(10, "Điện bàn giao", "");
+        values(11, "Nước bàn giao", "");
+        values(12, "Ngày ghi chỉ số", "");
+        var mapping = new Mapping(7, 1, 0, null, 2, 3, null, 1, true, "Còn trống", "Đang thuê",
+                new Columns(9, 5, 8, 6, 7, null, 4, 10, 11, 12));
+        prepare();
+        enable(mapping);
+        runNext();
+        rentOnWeb(room, start, end);
+        writes.clear();
+        runNext();
+
+        assertEquals(List.of("Đang thuê", "Người thuê trên web", start.toString(), end.toString(),
+                        "012345678901", "0912345678", "tenant@example.test", "Hòa Lạc", "05/06/2000", "52.5", "18", start.toString()),
+                java.util.stream.IntStream.rangeClosed(1, 12).mapToObj(column -> sheet.get(column).get(1)).toList());
+        assertEquals(12, writes.size());
+        var originalContract = contracts.findByRoomIdAndOwnerIdAndStatus(room.getRoomId(), host.getUserId(), "ACTIVE").get(0);
+        assertNull(originalContract.getSheetLeaseKey());
+        assertEquals(0, json.readTree(connection().getSummaryJson()).path("importedRooms").asInt());
+
+        writes.clear();
+        runNext();
+        assertTrue(writes.isEmpty());
+        assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
+        sheet.get(7).set(1, "edited@example.test");
+        runNext();
+        assertTrue(writes.isEmpty());
+        assertEquals("edited@example.test", sheet.get(7).get(1));
+        markVacant(room);
+        runNext();
+        assertEquals("Còn trống", sheet.get(1).get(1));
+        runNext();
+        assertEquals("VACANT", statusOf(room));
+        assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
+    }
+
+    @Test
+    void exportsStatusWhilePreservingConflictingResidentDataAndFormulas() throws Exception {
+        var existing = room("702", "VACANT");
+        var formula = room("703", "VACANT");
+        var start = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        values(0, "Mã phòng", "702", "703");
+        values(1, "Trạng thái", "Còn trống", "Còn trống");
+        values(2, "Họ tên", "", "");
+        values(3, "Ngày đến", "", "");
+        values(4, "Ngày hết hạn", "", "");
+        values(5, "Điện thoại", "0900000000", "");
+        var formulaActive = new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(google.columns(eq(file), eq(TAB), eq(1), anySet(), eq(true))).thenAnswer(invocation -> {
+            Set<Integer> requested = invocation.getArgument(3);
+            var result = new HashMap<Integer, List<String>>();
+            for (int column : requested) {
+                var cells = new ArrayList<>(sheet.get(column));
+                if (column == 5 && formulaActive.get()) cells.set(2, "=IF(TRUE,\"\",\"x\")");
+                result.put(column, cells);
+            }
+            return result;
+        });
+        var mapping = new Mapping(7, 1, 0, 1, 2, 3, 4, null, false, "Còn trống", "Đang thuê",
+                new Columns(null, null, null, 5, null, null, null, null, null, null));
+        prepare();
+        enable(mapping);
+        runNext();
+        rentOnWeb(existing, start, start.plusYears(1));
+        rentOnWeb(formula, start, start.plusYears(1));
+        runNext();
+
+        assertEquals(List.of("Đang thuê", "Đang thuê"), sheet.get(1).subList(1, 3));
+        assertEquals(List.of("", ""), sheet.get(2).subList(1, 3));
+        assertEquals("0900000000", sheet.get(5).get(1));
+        assertTrue(connection().getSummaryJson().contains("có công thức"));
+        assertTrue(connection().getSummaryJson().contains("có dữ liệu khác hợp đồng"));
+        formulaActive.set(false);
+        runNext();
+        assertEquals("Người thuê trên web", sheet.get(2).get(2));
+        assertEquals("0912345678", sheet.get(5).get(2));
+        assertEquals("0900000000", sheet.get(5).get(1));
+        assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(formula.getRoomId(), host.getUserId()).size());
+    }
+
+    @Test
+    void retriesUnexportedContractWhenTheHostClearsAnOldTenantRow() throws Exception {
+        var room = room("704", "VACANT");
+        var start = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        rentOnWeb(room, start, start.plusYears(1));
+        values(0, "Mã phòng", "704");
+        values(1, "Trạng thái NestHub", "");
+        values(2, "Họ tên", "Người thuê cũ");
+        values(3, "Ngày đến", start.minusMonths(3).toString());
+        var mapping = new Mapping(7, 1, 0, null, 2, 3, null, 1, true, "Còn trống", "Đang thuê");
+        prepare();
+        enable(mapping);
+        runNext();
+        assertEquals("Người thuê cũ", sheet.get(2).get(1));
+        sheet.get(2).set(1, "");
+        runNext();
+        assertEquals("Người thuê trên web", sheet.get(2).get(1));
+        assertEquals(start.toString(), sheet.get(3).get(1));
+        assertEquals("OCCUPIED", statusOf(room));
+        assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
+    }
+
+    private void rentOnWeb(Room room, LocalDate start, LocalDate end) throws Exception {
+        var contract = Map.ofEntries(Map.entry("roomId", room.getRoomId()), Map.entry("template", "BASIC"),
+                Map.entry("landlordName", "Chủ nhà mẫu"), Map.entry("landlordPhone", "0901234567"),
+                Map.entry("tenantName", "Người thuê trên web"), Map.entry("tenantPhone", "0912345678"),
+                Map.entry("tenantIdentity", "012345678901"), Map.entry("tenantAddress", "Hòa Lạc"),
+                Map.entry("tenantBirthDate", "05/06/2000"), Map.entry("tenantEmail", "tenant@example.test"),
+                Map.entry("rent", 2_000_000), Map.entry("deposit", 2_000_000), Map.entry("paymentDay", 5),
+                Map.entry("terms", "Nội dung hợp đồng đã kiểm tra."), Map.entry("reviewed", true),
+                Map.entry("startDate", start.toString()), Map.entry("endDate", end.toString()),
+                Map.entry("initialElectricityReading", new BigDecimal("52.5")), Map.entry("initialWaterReading", 18));
+        var body = Map.of("propertyId", property.getPropertyId(), "roomIds", List.of(room.getRoomId()),
+                "status", "OCCUPIED", "contracts", List.of(contract));
+        mvc.perform(patch("/api/host/rooms/status").header("Authorization", token(host)).contentType("application/json")
+                .content(json.writeValueAsString(body))).andExpect(status().isOk());
     }
 
     private void markVacant(Room room) throws Exception {
