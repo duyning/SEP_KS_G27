@@ -13,7 +13,8 @@ export type ServiceComplaintStatus =
   | 'NEEDS_EXPLANATION'
   | 'EXPLAINED'
   | 'DISMISSED'
-  | 'REMOVED';
+  | 'REMOVED'
+  | 'RESOLVED';
 
 export interface ServiceCategory {
   categoryId: number;
@@ -98,6 +99,8 @@ export interface ServiceComplaintSummary {
   providerName: string;
   content: string;
   status: ServiceComplaintStatus;
+  outcome?: 'DISMISS' | 'REMOVE' | null;
+  responseRequested?: boolean;
   createdAt: string;
   revision: number;
   moderationHidden: boolean;
@@ -287,6 +290,12 @@ export const SERVICE_COMPLAINT_STATUS_META: Record<
     text: '#657570',
     border: '#DCE3DF',
   },
+  RESOLVED: {
+    label: 'Đã xử lý',
+    bg: '#F2F4F3',
+    text: '#657570',
+    border: '#DCE3DF',
+  },
   REMOVED: {
     label: 'Đã gỡ công khai',
     bg: '#FDF2F2',
@@ -294,6 +303,13 @@ export const SERVICE_COMPLAINT_STATUS_META: Record<
     border: '#F8B4B4',
   },
 };
+
+export function serviceComplaintStatusMeta(complaint: ServiceComplaintSummary) {
+  const status = complaint.status === 'RESOLVED' && complaint.outcome
+    ? (complaint.outcome === 'REMOVE' ? 'REMOVED' : 'DISMISSED')
+    : complaint.status === 'PENDING' && complaint.responseRequested ? 'NEEDS_EXPLANATION' : complaint.status;
+  return SERVICE_COMPLAINT_STATUS_META[status] ?? SERVICE_COMPLAINT_STATUS_META.PENDING;
+}
 
 export const SERVICE_REPORT_REASON_PRESETS: readonly string[] = [
   'Thông tin không chính xác',
@@ -589,6 +605,9 @@ export function validateServiceRegistrationForm(
   if (contactEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail) || contactEmail.length > 255)) {
     return { ok: false, error: 'Email liên hệ chưa đúng định dạng.' };
   }
+  if (form.imageCount < 1) {
+    return { ok: false, error: 'Vui lòng chọn ít nhất 1 ảnh dịch vụ.' };
+  }
   if (form.imageCount > 5) {
     return { ok: false, error: 'Chọn tối đa 5 ảnh dịch vụ.' };
   }
@@ -763,7 +782,9 @@ export function validateRegistrationWizardStep(
       errors.customAreasText = 'Mỗi khu vực khác cần từ 2 đến 100 ký tự.';
     }
     const imgs = form.images || [];
-    if (imgs.length > 5) {
+    if (form.imageCount < 1) {
+      errors.images = 'Vui lòng chọn ít nhất 1 ảnh dịch vụ.';
+    } else if (form.imageCount > 5) {
       errors.images = 'Chọn tối đa 5 ảnh dịch vụ.';
     } else {
       for (const img of imgs) {

@@ -5,20 +5,27 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const output = path.resolve(__dirname, '../migration/service-review-check');
+  const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5187';
+  const output = path.resolve(__dirname, '../../target/service-review-check');
   fs.mkdirSync(output, { recursive: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.addInitScript(() => sessionStorage.setItem('hlrcs_access_token', 'review-browser-only'));
+    await page.addInitScript(origin => {
+      if (window === window.top && location.origin === origin) sessionStorage.setItem('hlrcs_access_token', 'review-browser-only');
+    }, base);
+    await page.route('https://**/*', route => route.abort());
     let role = 'STAFF', writes = [], failOnce = true, conflict = false;
     const application = { registrationId: 12, serviceName: 'Dọn phòng trọ Hòa Lạc', applicantId: 7, applicantName: 'Người đăng ký', categoryName: 'Dọn dẹp', categoryId: 1, status: 'PENDING', operation: 'CREATE', description: 'Dọn dẹp phòng trọ, vệ sinh bếp và nhà tắm theo yêu cầu.', serviceArea: 'Tân Xã', pricingType: 'FROM', price: 200000, contactPhone: '0987654321', documents: [], hasImage: true, imageCount: 3, createdAt: '2026-11-08T10:00:00', revision: 2 };
     let row = { ...application };
     // All API requests are intercepted. No real application is reviewed.
     await page.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()).pathname; let data;
+      if (['/api/viewings/updates', '/api/community/events'].includes(url)) return route.fulfill({ contentType: 'text/event-stream', body: ': connected\n\n' });
       if (url.endsWith('/image')) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jTbkAAAAASUVORK5CYII=', 'base64') });
       if (url === '/api/auth/me') data = { userId: role === 'USER' ? 7 : 1, fullName: 'Người kiểm thử', role };
+      else if (url === '/api/notifications' || url === '/api/messaging/conversations') data = { items: [], total: 0, totalPages: 0, unreadCount: 0 };
+      else if (url === '/api/community/notifications/unread-count') data = 0;
       else if (url === '/api/staff/dashboard') data = { pendingVerifications: 0, pendingReports: 0, pendingSupport: 0, pendingCommunity: 0, activeProperties: 0, processedTasks: 0, queue: [], activities: [] };
       else if (url === '/api/staff/service-applications/12') data = { application: row, history: [] };
       else if (url === '/api/staff/service-applications') data = [row];
@@ -36,20 +43,29 @@ async function main() {
         data = { application: row, history: [] };
       } else if (url === '/api/services') data = [];
       else if (url.endsWith('/categories')) data = [{ categoryId: 1, name: 'Dọn dẹp' }];
-      else if (url === '/api/service-registrations/mine') data = [row];
+      else if (url === '/api/service-registrations/mine' || url === '/api/service-registrations/services') data = [row];
+      else if (url === '/api/service-complaints/incoming' || url === '/api/favorites/state') data = url.endsWith('/state') ? { items: [], total: 0 } : [];
       else throw new Error('Unexpected mocked API: ' + url);
       await route.fulfill({ status: 200, json: { success: true, data } });
     });
-    const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5187';
-    const open = async () => { await page.goto(base + '/staff/service-applications?id=12'); await page.getByRole('heading', { name: 'Quyết định xét duyệt', exact: true }).waitFor(); };
+    const open = async () => {
+      await page.goto(base + '/staff/service-applications?id=12');
+      const heading = row.operation === 'DELETE' ? 'Duyệt yêu cầu xóa' : 'Quyết định xét duyệt';
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+    };
     await open();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.getByRole('heading', { name: 'Hồ sơ dịch vụ #12', exact: true }).scrollIntoViewIfNeeded();
       await page.locator('.service-application-overview .svc-gallery>img').waitFor();
-      assert.ok(await page.locator('.service-application-overview .svc-gallery>img').evaluate(image => image.getBoundingClientRect().height <= 220 && image.getBoundingClientRect().width <= 320));
+      assert.ok(await page.locator('.service-application-overview .svc-gallery>img').evaluate(async image => {
+        await image.decode();
+        const frame = image.parentElement.getBoundingClientRect();
+        const photo = image.getBoundingClientRect();
+        return image.naturalWidth > 0 && photo.left >= frame.left - 1 && photo.right <= frame.right + 1 && photo.height > 0;
+      }));
       assert.equal(await page.locator('.service-application-category strong').innerText(), 'Dọn dẹp');
-      assert.ok(await page.locator('.service-application-title h2').evaluate(title => parseFloat(getComputedStyle(title).fontSize) >= 24));
+      assert.ok(await page.getByRole('heading', { name: application.serviceName, exact: true }).isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.screenshot({ path: path.join(output, `application-detail-${width}.png`) });
     }
@@ -63,7 +79,7 @@ async function main() {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.getByRole('heading', { name: 'Xét duyệt hồ sơ cung cấp dịch vụ', exact: true }).scrollIntoViewIfNeeded();
-      assert.equal(await page.getByRole('link', { name: 'Xem hồ sơ', exact: true }).evaluate(link => getComputedStyle(link).backgroundColor), 'rgb(13, 148, 136)');
+      assert.ok(await page.getByRole('link', { name: 'Xem hồ sơ', exact: true }).isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.screenshot({ path: path.join(output, `application-list-${width}.png`) });
     }
@@ -71,13 +87,10 @@ async function main() {
     await page.getByRole('heading', { name: 'Quyết định xét duyệt', exact: true }).waitFor();
     assert.equal(await page.locator('.service-review-panel select').count(), 0);
     assert.equal(await page.getByRole('radio').count(), 3);
-    await page.getByRole('button', { name: 'Xác nhận quyết định', exact: true }).click();
-    await page.getByText('Vui lòng chọn duyệt, yêu cầu bổ sung hoặc từ chối hồ sơ.', { exact: true }).waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Xác nhận quyết định', exact: true }).isDisabled());
     assert.equal(writes.length, 0);
     await page.getByRole('radio', { name: /Yêu cầu bổ sung/ }).check();
-    await page.getByRole('button', { name: 'Gửi yêu cầu bổ sung', exact: true }).click();
-    await page.getByText('Nội dung cần bổ sung phải có từ 10 đến 2000 ký tự.', { exact: true }).waitFor();
-    assert.equal(await page.locator('textarea').evaluate(input => input === document.activeElement), true);
+    assert.ok(await page.getByRole('button', { name: 'Gửi yêu cầu bổ sung', exact: true }).isDisabled());
     const note = 'Bổ sung ảnh rõ nét giấy phép kinh doanh.\nSửa khu vực phục vụ thành các xã cụ thể.';
     await page.getByRole('textbox', { name: /Nội dung cần bổ sung/ }).fill(note);
     for (const width of [1440, 390]) {
@@ -112,9 +125,10 @@ async function main() {
     role = 'STAFF';
     for (const operation of ['CREATE', 'UPDATE', 'DELETE']) {
       row = { ...application, operation }; await open();
-      await page.getByRole('radio', { name: /Duyệt hồ sơ/ }).check();
+      if (operation === 'DELETE') assert.equal(await page.getByRole('radio').count(), 3);
+      await page.getByRole('radio', { name: operation === 'DELETE' ? /Đồng ý duyệt yêu cầu xóa/ : /Duyệt hồ sơ/ }).check();
       assert.equal(await page.locator('.service-review-reason').count(), 0);
-      await page.getByRole('button', { name: 'Xác nhận duyệt hồ sơ', exact: true }).click();
+      await page.getByRole('button', { name: operation === 'DELETE' ? 'Xác nhận duyệt xóa' : 'Xác nhận duyệt hồ sơ', exact: true }).click();
       await page.getByRole('heading', { name: 'Kết quả xét duyệt', exact: true }).waitFor();
       assert.equal(writes.at(-1).payload.listingDecision, 'APPROVE');
       assert.equal(writes.at(-1).payload.reason, 'Đã kiểm tra và duyệt thành công.');

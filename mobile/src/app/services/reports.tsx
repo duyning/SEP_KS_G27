@@ -20,7 +20,7 @@ import { triggerHaptic } from '@/constants/motion';
 import { useAuth } from '@/context/auth-context';
 import { serviceApi } from '@/services/services-api';
 import {
-  SERVICE_COMPLAINT_STATUS_META,
+  serviceComplaintStatusMeta,
   formatVietnamTimestamp,
   type ServiceComplaintDetail,
   type ServiceComplaintSummary,
@@ -181,8 +181,7 @@ export default function MyServiceReportsScreen() {
             />
           }
           renderItem={({ item }) => {
-            const meta =
-              SERVICE_COMPLAINT_STATUS_META[item.status] || SERVICE_COMPLAINT_STATUS_META.PENDING;
+            const meta = serviceComplaintStatusMeta(item);
             return (
               <AnimatedPressable
                 scaleTo={0.985}
@@ -265,7 +264,7 @@ export default function MyServiceReportsScreen() {
                 <Text style={s.provider}>
                   Trạng thái:{' '}
                   <Text style={{ color: SVC_TEAL, fontWeight: '800' }}>
-                    {SERVICE_COMPLAINT_STATUS_META[detail.complaint.status]?.label || detail.complaint.status}
+                    {serviceComplaintStatusMeta(detail.complaint).label}
                   </Text>
                 </Text>
                 <Text style={s.content}>{detail.complaint.content}</Text>

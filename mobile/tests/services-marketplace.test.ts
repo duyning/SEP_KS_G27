@@ -262,7 +262,7 @@ test('validateServiceRequestForm, validateServiceComplaintForm, and validateServ
       customAreasText: '',
       contactPhone: '0912345678',
       contactEmail: '',
-      imageCount: 0,
+      imageCount: 1,
     }).ok,
     true
   );
@@ -377,8 +377,8 @@ test('validateRegistrationWizardStep validates each of the 3 wizard steps with i
     customAreasText: '',
     contactPhone: '0912345678',
     contactEmail: 'minh@example.com',
-    imageCount: 0,
-    images: [] as { uri: string; fileName: string; mimeType: string; fileSize?: number }[],
+    imageCount: 1,
+    images: [{ uri: 'file:///cover.jpg', fileName: 'cover.jpg', mimeType: 'image/jpeg' }],
     documents: [] as { uri: string; fileName: string; mimeType: string; fileSize?: number }[],
   };
 
@@ -399,6 +399,10 @@ test('validateRegistrationWizardStep validates each of the 3 wizard steps with i
   assert.ok(s1Err.serviceName);
   assert.ok(s1Err.categoryId);
   assert.ok(s1Err.description);
+
+  const noImages = { ...baseForm, imageCount: 0, images: [] };
+  assert.ok(svc.validateRegistrationWizardStep(2, noImages).images);
+  assert.equal(svc.validateServiceRegistrationForm(noImages).ok, false);
 
   // Step 2: NEGOTIABLE skips price; missing area errors; >5 custom areas errors
   assert.deepEqual(
@@ -459,4 +463,16 @@ test('parseServiceAreaChips, formatVndDigits, and formatFileSize normalize value
   assert.equal(svc.formatVndDigits('200000'), '200.000');
   assert.equal(svc.formatVndDigits('1.500.000đ'), '1.500.000');
   assert.equal(svc.formatFileSize(1536), '1.5 KB');
+});
+
+test('complaint presentation supports normalized outcomes and legacy states', () => {
+  const complaint = {
+    complaintId: 1, serviceId: 2, serviceName: 'Giặt sấy', providerName: 'Kiểm thử',
+    content: 'Nội dung báo cáo kiểm thử', status: 'PENDING' as const,
+    createdAt: '2026-11-28T00:00:00Z', revision: 1, moderationHidden: false,
+  };
+  assert.equal(svc.serviceComplaintStatusMeta({ ...complaint, responseRequested: true }).label, 'Chờ giải trình');
+  assert.equal(svc.serviceComplaintStatusMeta({ ...complaint, status: 'RESOLVED', outcome: 'REMOVE' }).label, 'Đã gỡ công khai');
+  assert.equal(svc.serviceComplaintStatusMeta({ ...complaint, status: 'RESOLVED', outcome: 'DISMISS' }).label, 'Đã đóng báo cáo');
+  assert.equal(svc.serviceComplaintStatusMeta({ ...complaint, status: 'EXPLAINED' }).label, 'Đã giải trình');
 });

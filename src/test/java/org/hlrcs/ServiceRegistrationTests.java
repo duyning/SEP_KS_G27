@@ -35,6 +35,19 @@ class ServiceRegistrationTests {
     @Autowired ServiceComplaintRepository complaints;
     private final HttpClient client = HttpClient.newHttpClient();
 
+    @Autowired org.hlrcs.service.ServiceReviewService serviceReviews;
+    @Test void automaticApprovalUsesSamePublicationRulesAndSerializesWithStaff() throws Exception {
+        var owner = account(); int id = application(owner);
+        var actor = users.save(User.builder().email("service-review-ai@system.invalid").fullName("AI xét duyệt dịch vụ")
+                .passwordHash(encoder.encode(UUID.randomUUID().toString())).role(UserRole.USER).status(UserStatus.ACTIVE).build());
+        serviceReviews.approveAutomatically(id, 0, "AI (test): Nội dung và ảnh phù hợp với dịch vụ.", actor.getUserId());
+        assertEquals(RegistrationStatus.APPROVED, registrations.findById(id).orElseThrow().getStatus());
+        int serviceId = listings.findByRegistration_RegistrationId(id).orElseThrow().getServiceId();
+        assertEquals(200, api(null, "GET", "/api/services/" + serviceId, null).statusCode());
+        assertEquals(409, review(token(account(UserRole.STAFF)), id, "APPROVE", "APPROVE", "Hồ sơ đã được kiểm tra đầy đủ.").statusCode());
+        assertTrue(logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_REGISTRATION", id).stream().anyMatch(l -> "AI_APPROVED".equals(l.getAction())));
+    }
+
     private User account() {
         return account(UserRole.USER);
     }
@@ -64,10 +77,14 @@ class ServiceRegistrationTests {
         String boundary = "ServiceTestBoundary";
         var body = new StringBuilder("--" + boundary + "\r\nContent-Disposition: form-data; name=\"details\"\r\nContent-Type: application/json\r\n\r\n" + json.writeValueAsString(data) + "\r\n");
         for (int i = 0; i < count; i++) body.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"documents\"; filename=\"license.pdf\"\r\nContent-Type: application/pdf\r\n\r\n").append(fileContent).append("\r\n");
-        body.append("--").append(boundary).append("--\r\n");
+        body.append("--").append(boundary).append("\r\nContent-Disposition: form-data; name=\"image\"; filename=\"cover.png\"\r\nContent-Type: image/png\r\n\r\n");
+        var bytes = new java.io.ByteArrayOutputStream();
+        bytes.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        bytes.write(cover());
+        bytes.write(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         var request = HttpRequest.newBuilder(uri("/api/service-registrations")).header("Content-Type", "multipart/form-data; boundary=" + boundary);
         if (token != null) request.header("Authorization", "Bearer " + token);
-        return client.send(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
     private HttpResponse<String> api(String token, String method, String path, Object data) throws Exception {
         var builder = HttpRequest.newBuilder(uri(path));
@@ -101,6 +118,21 @@ class ServiceRegistrationTests {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
     private byte[] cover() { return Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jTbkAAAAASUVORK5CYII="); }
+    @Test void newRegistrationRequiresAtLeastOneImage() throws Exception {
+        var owner = account(); var own = token(owner);
+        for (byte[] image : new byte[][] { null, new byte[0] }) {
+            var response = serviceMultipart(own, "/api/service-registrations", details(), false, image);
+            assertEquals(400, response.statusCode(), response.body());
+            String message = json.readTree(response.body()).path("message").asString();
+            assertEquals(image == null ? "Vui lòng chọn ít nhất 1 ảnh dịch vụ." : "Ảnh phải có nội dung, tối đa 5 MB.", message);
+            assertTrue(registrations.findByUser_UserIdOrderByRegistrationIdDesc(owner.getUserId()).isEmpty());
+        }
+        var response = serviceMultipart(own, "/api/service-registrations", details(), false, cover());
+        assertEquals(201, response.statusCode(), response.body());
+        var data = json.readTree(response.body()).path("data");
+        assertEquals(1, data.path("imageCount").asInt());
+        assertEquals("PENDING", data.path("status").asString());
+    }
     @Test void pendingApplicationsCanBeCancelledOnlyByOwnerWithFreshRevision() throws Exception {
         var owner = account(); var own = token(owner); var staff = token(account(UserRole.STAFF));
         int id = application(owner); String path = "/api/service-registrations/" + id + "/cancel";
@@ -395,6 +427,8 @@ class ServiceRegistrationTests {
         var current = json.readTree(get(token(provider), "/current").body()).path("data").path("registration");
         assertEquals("APPROVE", current.path("capabilityDecision").asString());
         assertEquals("REJECT", current.path("listingDecision").asString());
+        assertTrue(logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_REGISTRATION", providerId).stream()
+                .anyMatch(log -> log.getNote().contains("Capability: APPROVE; Listing: REJECT.")));
         assertTrue(current.path("capabilityActive").asBoolean());
         assertTrue(current.path("serviceId").isNull());
         assertFalse(current.path("publicEligible").asBoolean());
@@ -647,7 +681,12 @@ class ServiceRegistrationTests {
         assertEquals(403, api(customer, "GET", "/api/staff/service-complaints", null).statusCode());
         assertTrue(api(staff, "GET", "/api/staff/service-complaints", null).body().contains("Đã chuyển khoản"));
         assertTrue(api(staff, "GET", "/api/staff/dashboard", null).body().contains("/staff/service-complaints?id=" + complaintId));
-        assertEquals(200, decide(staff, complaintId, 0, "REQUEST_EXPLANATION").statusCode());
+        var requested = decide(staff, complaintId, 0, "REQUEST_EXPLANATION");
+        assertEquals(200, requested.statusCode());
+        var waiting = json.readTree(requested.body()).path("data").path("complaint");
+        assertEquals("PENDING", waiting.path("status").asString());
+        assertTrue(waiting.path("responseRequested").asBoolean());
+        assertEquals(409, decide(staff, complaintId, 1, "REQUEST_EXPLANATION").statusCode());
         assertEquals(409, decide(admin, complaintId, 0, "REMOVE").statusCode());
         var explanation = Map.of("revision", 1, "content", "Chúng tôi đã hoàn trả tiền, gửi kèm bằng chứng.");
         assertEquals(404, serviceMultipart(customer, path + "/explanation", explanation, false, cover()).statusCode());
@@ -655,13 +694,19 @@ class ServiceRegistrationTests {
         var explained = serviceMultipart(own, path + "/explanation", explanation, false, cover());
         assertEquals(200, explained.statusCode(), explained.body());
         var explainedData = json.readTree(explained.body()).path("data");
-        assertEquals("EXPLAINED", explainedData.path("complaint").path("status").asString());
+        assertEquals("PENDING", explainedData.path("complaint").path("status").asString());
+        assertFalse(explainedData.path("complaint").path("responseRequested").asBoolean());
         assertEquals(2, explainedData.path("history").size());
         String proof = explainedData.path("history").get(1).path("imageUrls").get(0).asString();
         assertEquals(404, api(outsider, "GET", proof, null).statusCode());
         assertEquals(200, api(staff, "GET", proof, null).statusCode());
         assertEquals(409, serviceMultipart(own, path + "/explanation", explanation, false, null).statusCode());
-        assertEquals(200, decide(admin, complaintId, 2, "DISMISS").statusCode());
+        var closed = decide(admin, complaintId, 2, "DISMISS");
+        assertEquals(200, closed.statusCode());
+        var resolution = json.readTree(closed.body()).path("data").path("complaint");
+        assertEquals("RESOLVED", resolution.path("status").asString());
+        assertEquals("DISMISS", resolution.path("outcome").asString());
+        assertFalse(resolution.path("responseRequested").asBoolean());
         assertEquals(409, decide(staff, complaintId, 3, "REMOVE").statusCode());
         assertEquals(200, api(null, "GET", "/api/services/" + id, null).statusCode());
         assertEquals(3, logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("SERVICE_COMPLAINT", complaintId).size());
@@ -685,7 +730,7 @@ class ServiceRegistrationTests {
         assertEquals(200, review(staff, proposal, "APPROVE", "APPROVE", "").statusCode());
         assertEquals(404, api(null, "GET", "/api/services/" + id, null).statusCode());
         assertFalse(api(null, "GET", "/api/services", null).body().contains("Thông tin mới sau khi bị gỡ"));
-        assertTrue(api(own, "GET", "/api/service-complaints/incoming", null).body().contains("REMOVED"));
+        assertTrue(api(own, "GET", "/api/service-complaints/incoming", null).body().contains("RESOLVED"));
     }
     @Test void staffCannotModerateOwnServiceOrOwnReportAndConcurrentDecisionsAreSafe() throws Exception {
         var owner = account(UserRole.STAFF); String own = token(owner), staff = token(account(UserRole.STAFF)), admin = token(account(UserRole.ADMIN));

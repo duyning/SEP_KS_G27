@@ -18,8 +18,8 @@ import ServiceMoneyInput from './ServiceMoneyInput.jsx';
 import ServiceExpandableText from './ServiceExpandableText.jsx';
 import '../styles/service-registration-form.css';
 import { useAuth } from '../context/AuthContext.jsx';
+import { validateRegistrationFile } from '../services/property-registration.js';
 import { serviceRegistrationApi as api, validateServiceRegistrationFields, serviceRegistrationFieldErrors } from '../services/service-registration.js';
-import {validateRegistrationFile} from '../services/property-registration.js';
 
 
 const statuses = { PENDING: 'Chờ xét duyệt', NEEDS_SUPPLEMENT: 'Cần bổ sung hồ sơ', APPROVED: 'Đã được duyệt', REJECTED: 'Bị từ chối', CANCELLED: 'Đã hủy' };

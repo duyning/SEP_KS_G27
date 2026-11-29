@@ -958,7 +958,7 @@ export default function ServiceRegistrationScreen() {
                   )}
                 </View>
 
-                {/* Optional Service Images */}
+                {/* Required service images */}
                 <View style={s.card}>
                   <View style={s.labelRow}>
                     <Text style={s.cardHeading}>Ảnh dịch vụ ({images.length}/5)</Text>
@@ -970,7 +970,7 @@ export default function ServiceRegistrationScreen() {
                     )}
                   </View>
                   <Text style={s.helperText}>
-                    Ảnh đại diện dịch vụ hiển thị công khai (tùy chọn, JPG/PNG/WebP ≤ 5 MB).
+                    Chọn từ 1 đến 5 ảnh JPG/PNG/WebP, tối đa 5 MB mỗi ảnh. Ảnh đầu tiên hiển thị công khai làm ảnh đại diện.
                   </Text>
                   {images.length > 0 && (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

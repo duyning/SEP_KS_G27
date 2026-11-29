@@ -63,3 +63,14 @@ scraper-python/.venv/
 scraper-python/__pycache__/
 scraper-python/data/
 scraper-python/.env
+
+# Local temporary work
+.tmp/
+
+# Office lock files and generated working artifacts
+~$*
+/output/*
+!/output/*.drawio
+
+# Generated reports and local verification artifacts
+/outputs/
