@@ -1,7 +1,8 @@
+import Link from '../../components/OperationsLink.jsx';
 import UIField from '../../components/common/Field.jsx';
 import UIButton from '../../components/common/Button.jsx';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { motion, useIsPresent } from 'motion/react';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';

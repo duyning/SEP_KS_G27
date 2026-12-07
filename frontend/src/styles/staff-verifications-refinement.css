@@ -1,6 +1,6 @@
 /* Operational verification workspace: status-segmented tabs, state-driven actions, Animate UI motion tokens. */
 .sv-list,
-.staff-portal .svd-page {
+:is(.staff-portal, .admin-portal) .svd-page {
   --sv-action: #0f766e;
   --sv-wait-text: #92400e;
   --sv-wait-background: #fffbeb;
@@ -20,12 +20,12 @@
 }
 
 .sv-list :is(button, input, select, textarea, h2, h3, h4, p, span, strong, small),
-.staff-portal .svd-page :is(h2, h3, h4, p, span, dt, dd, button, a, strong, small, time) {
+:is(.staff-portal, .admin-portal) .svd-page :is(h2, h3, h4, p, span, dt, dd, button, a, strong, small, time) {
   font-family: inherit;
 }
 
 .sv-list :is(button, a, input, select, textarea):focus-visible,
-.staff-portal .svd-page :is(button, a, input, select, textarea):focus-visible {
+:is(.staff-portal, .admin-portal) .svd-page :is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--sv-action);
   outline-offset: 2px;
 }
@@ -1127,7 +1127,7 @@
 }
 
 .sv-list .sw-status,
-.staff-portal .svd-page .sw-status {
+:is(.staff-portal, .admin-portal) .svd-page .sw-status {
   font-size: 12px;
   padding: 4px 10px;
   font-weight: 650;
@@ -1136,16 +1136,16 @@
 /* ==========================================================================
    Detail Page Refinements & State-Driven Decision Panel
    ========================================================================== */
-.staff-portal .svd-page :is(#svd-section-property, #svd-section-owner, #svd-section-documents, #svd-section-history, #svd-feedback-banner) {
+:is(.staff-portal, .admin-portal) .svd-page :is(#svd-section-property, #svd-section-owner, #svd-section-documents, #svd-section-history, #svd-feedback-banner) {
   scroll-margin-top: 90px;
 }
 
-.staff-portal .svd-page .svd-page-toolbar {
+:is(.staff-portal, .admin-portal) .svd-page .svd-page-toolbar {
   margin-bottom: 16px;
   gap: 12px;
 }
 
-.staff-portal .svd-page .svd-page-toolbar .sw-back {
+:is(.staff-portal, .admin-portal) .svd-page .svd-page-toolbar .sw-back {
   font-size: 13px;
   min-height: 38px;
   padding: 8px 14px;
@@ -1153,7 +1153,7 @@
   color: #334155;
 }
 
-.staff-portal .svd-page .svd-record-code {
+:is(.staff-portal, .admin-portal) .svd-page .svd-record-code {
   font-size: 12px;
   padding: 5px 10px;
   border-radius: 6px;
@@ -1245,18 +1245,18 @@
 }
 
 /* Detail Sections Typography & Spacing */
-.staff-portal .svd-page .svd-grid {
+:is(.staff-portal, .admin-portal) .svd-page .svd-grid {
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 24px;
   align-items: start;
 }
 
-.staff-portal .svd-page .svd-main {
+:is(.staff-portal, .admin-portal) .svd-page .svd-main {
   display: grid;
   gap: 20px;
 }
 
-.staff-portal .svd-page .svd-section {
+:is(.staff-portal, .admin-portal) .svd-page .svd-section {
   margin: 0;
   padding: 24px;
   border-radius: 14px;
@@ -1264,7 +1264,7 @@
   box-shadow: 0 2px 4px rgb(15 23 42 / 0.03);
 }
 
-.staff-portal .svd-page .svd-section-heading {
+:is(.staff-portal, .admin-portal) .svd-page .svd-section-heading {
   border-bottom: 1px solid #edf2f7;
   padding-bottom: 16px;
   margin-bottom: 20px;
@@ -1272,13 +1272,13 @@
   gap: 12px;
 }
 
-.staff-portal .svd-page .svd-section-heading h3 {
+:is(.staff-portal, .admin-portal) .svd-page .svd-section-heading h3 {
   font-size: 16px;
   font-weight: 650;
   line-height: 1.5;
 }
 
-.staff-portal .svd-page .svd-section-heading h3 > span {
+:is(.staff-portal, .admin-portal) .svd-page .svd-section-heading h3 > span {
   width: 34px;
   height: 34px;
   background: #f0fdfa;
@@ -1286,20 +1286,20 @@
   border-radius: 9px;
 }
 
-.staff-portal .svd-page .svd-property-name {
+:is(.staff-portal, .admin-portal) .svd-page .svd-property-name {
   font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: -0.4px;
 }
 
-.staff-portal .svd-page .svd-property-address {
+:is(.staff-portal, .admin-portal) .svd-page .svd-property-address {
   font-size: 14px;
   color: #64748b;
   margin: 8px 0 20px !important;
 }
 
-.staff-portal .svd-page :is(.svd-type-badge, .svd-account-tag, .svd-owner-role, .svd-private-badge) {
+:is(.staff-portal, .admin-portal) .svd-page :is(.svd-type-badge, .svd-account-tag, .svd-owner-role, .svd-private-badge) {
   font-size: 12px;
   line-height: 1.5;
   padding: 4px 8px;
@@ -1307,105 +1307,105 @@
   border-radius: 6px;
 }
 
-.staff-portal .svd-page .svd-location {
+:is(.staff-portal, .admin-portal) .svd-page .svd-location {
   padding: 18px;
   border-color: var(--sv-border);
   border-radius: 10px;
   margin-bottom: 24px;
 }
 
-.staff-portal .svd-page .svd-location h4 {
+:is(.staff-portal, .admin-portal) .svd-page .svd-location h4 {
   font-size: 14px;
   margin: 0 0 4px;
   font-weight: 650;
 }
 
-.staff-portal .svd-page .svd-location header p {
+:is(.staff-portal, .admin-portal) .svd-page .svd-location header p {
   font-size: 13px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-location-actions {
+:is(.staff-portal, .admin-portal) .svd-page .svd-location-actions {
   gap: 10px;
 }
 
-.staff-portal .svd-page .svd-coordinate-status {
+:is(.staff-portal, .admin-portal) .svd-page .svd-coordinate-status {
   font-size: 12px;
 }
 
-.staff-portal .svd-page .svd-small-button {
+:is(.staff-portal, .admin-portal) .svd-page .svd-small-button {
   min-height: 34px;
   font-size: 12px;
   border-radius: 6px;
   padding: 6px 10px;
 }
 
-.staff-portal .svd-page .svd-address > div {
+:is(.staff-portal, .admin-portal) .svd-page .svd-address > div {
   font-size: 13px;
   padding: 12px;
   grid-template-columns: 130px minmax(0, 1fr);
   border-radius: 7px;
 }
 
-.staff-portal .svd-page .svd-address dt {
+:is(.staff-portal, .admin-portal) .svd-page .svd-address dt {
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-map {
+:is(.staff-portal, .admin-portal) .svd-page .svd-map {
   height: 260px;
   border-radius: 8px;
 }
 
-.staff-portal .svd-page .svd-map-empty {
+:is(.staff-portal, .admin-portal) .svd-page .svd-map-empty {
   min-height: 165px;
   border-style: dashed;
   border-radius: 8px;
 }
 
-.staff-portal .svd-page .svd-map-empty strong {
+:is(.staff-portal, .admin-portal) .svd-page .svd-map-empty strong {
   font-size: 14px;
 }
 
-.staff-portal .svd-page .svd-map-empty p,
-.staff-portal .svd-page .svd-map-note {
+:is(.staff-portal, .admin-portal) .svd-page .svd-map-empty p,
+:is(.staff-portal, .admin-portal) .svd-page .svd-map-note {
   font-size: 12px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-gallery {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery {
   border-radius: 10px;
   border-color: var(--sv-border);
   margin-bottom: 24px;
 }
 
-.staff-portal .svd-page .svd-gallery-main {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery-main {
   height: auto;
   aspect-ratio: 16 / 9;
   max-height: 400px;
 }
 
-.staff-portal .svd-page .svd-gallery-main img {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery-main img {
   object-fit: contain;
 }
 
-.staff-portal .svd-page .svd-gallery-caption {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery-caption {
   font-size: 12px;
   color: #64748b;
   padding: 0 12px 12px;
 }
 
-.staff-portal .svd-page .svd-gallery-thumbnails {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery-thumbnails {
   padding: 12px;
 }
 
-.staff-portal .svd-page .svd-gallery-thumbnails button {
+:is(.staff-portal, .admin-portal) .svd-page .svd-gallery-thumbnails button {
   width: 76px;
   height: 54px;
   border-radius: 7px;
 }
 
-.staff-portal .svd-page .svd-property-copy h4,
-.staff-portal .svd-page .svd-label {
+:is(.staff-portal, .admin-portal) .svd-page .svd-property-copy h4,
+:is(.staff-portal, .admin-portal) .svd-page .svd-label {
   font-size: 13px;
   text-transform: none;
   letter-spacing: 0;
@@ -1414,8 +1414,8 @@
   margin: 18px 0 10px;
 }
 
-.staff-portal .svd-page .svd-property-copy p,
-.staff-portal .svd-page .svd-custom-rules {
+:is(.staff-portal, .admin-portal) .svd-page .svd-property-copy p,
+:is(.staff-portal, .admin-portal) .svd-page .svd-custom-rules {
   font-size: 14px;
   line-height: 1.8;
   padding: 16px;
@@ -1424,7 +1424,7 @@
   border-radius: 8px;
 }
 
-.staff-portal .svd-page .svd-tags > span {
+:is(.staff-portal, .admin-portal) .svd-page .svd-tags > span {
   font-size: 12px;
   line-height: 1.5;
   padding: 5px 9px;
@@ -1432,53 +1432,53 @@
   color: #065f46;
 }
 
-.staff-portal .svd-page .svd-tags.rules > span {
+:is(.staff-portal, .admin-portal) .svd-page .svd-tags.rules > span {
   color: #475569;
 }
 
-.staff-portal .svd-page .svd-tags p {
+:is(.staff-portal, .admin-portal) .svd-page .svd-tags p {
   font-size: 13px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-consent {
+:is(.staff-portal, .admin-portal) .svd-page .svd-consent {
   font-size: 12px;
   color: #64748b;
   padding-top: 18px;
 }
 
-.staff-portal .svd-page .svd-owner {
+:is(.staff-portal, .admin-portal) .svd-page .svd-owner {
   margin-bottom: 24px;
 }
 
-.staff-portal .svd-page .svd-owner strong {
+:is(.staff-portal, .admin-portal) .svd-page .svd-owner strong {
   font-size: 17px;
 }
 
-.staff-portal .svd-page .svd-owner-avatar {
+:is(.staff-portal, .admin-portal) .svd-page .svd-owner-avatar {
   background: var(--sv-action);
   width: 48px;
   height: 48px;
 }
 
-.staff-portal .svd-page .svd-fields {
+:is(.staff-portal, .admin-portal) .svd-page .svd-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px 24px;
 }
 
-.staff-portal .svd-page .svd-fields dt {
+:is(.staff-portal, .admin-portal) .svd-page .svd-fields dt {
   font-size: 13px;
   color: #64748b;
   margin: 0 0 6px;
 }
 
-.staff-portal .svd-page .svd-fields dd {
+:is(.staff-portal, .admin-portal) .svd-page .svd-fields dd {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.6;
 }
 
-.staff-portal .svd-page .svd-security-notice {
+:is(.staff-portal, .admin-portal) .svd-page .svd-security-notice {
   font-size: 13px;
   color: #065f46;
   border-radius: 8px;
@@ -1486,60 +1486,60 @@
   line-height: 1.7;
 }
 
-.staff-portal .svd-page .svd-document-list {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-list {
   display: grid;
   gap: 14px;
 }
 
-.staff-portal .svd-page .svd-document {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document {
   margin: 0;
   padding: 18px;
   border-color: var(--sv-border);
   border-radius: 10px;
 }
 
-.staff-portal .svd-page .svd-document h4 {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document h4 {
   font-size: 14px;
   margin: 0;
   font-weight: 650;
 }
 
-.staff-portal .svd-page .svd-document header p {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document header p {
   font-size: 13px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-document-file {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file {
   padding: 12px;
   background: #f8fafc;
   border-color: #e2e8f0;
   border-radius: 7px;
 }
 
-.staff-portal .svd-page .svd-document-file.missing {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file.missing {
   background: #fffbeb;
   border-color: #fde68a;
 }
 
-.staff-portal .svd-page .svd-document-file.rejected {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file.rejected {
   background: #fff1f2;
   border-color: #fecdd3;
 }
 
-.staff-portal .svd-page .svd-document-file strong {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file strong {
   font-size: 13px;
 }
 
-.staff-portal .svd-page .svd-document-file small {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file small {
   font-size: 12px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-document-file > span {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document-file > span {
   font-size: 12px;
 }
 
-.staff-portal .svd-page .svd-document footer button {
+:is(.staff-portal, .admin-portal) .svd-page .svd-document footer button {
   font-size: 13px;
   min-height: 36px;
   color: var(--sv-action);
@@ -1548,30 +1548,30 @@
   border-radius: 7px;
 }
 
-.staff-portal .svd-page .svd-history {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history {
   padding: 0 0 0 8px;
 }
 
-.staff-portal .svd-page .svd-history li {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history li {
   font-size: 14px;
   padding-bottom: 24px;
 }
 
-.staff-portal .svd-page .svd-history li:last-child {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history li:last-child {
   padding-bottom: 0;
 }
 
-.staff-portal .svd-page .svd-history strong {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history strong {
   font-size: 14px;
 }
 
-.staff-portal .svd-page .svd-history p,
-.staff-portal .svd-page .svd-history time {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history p,
+:is(.staff-portal, .admin-portal) .svd-page .svd-history time {
   font-size: 12px;
   color: #64748b;
 }
 
-.staff-portal .svd-page .svd-history blockquote {
+:is(.staff-portal, .admin-portal) .svd-page .svd-history blockquote {
   font-size: 13px;
   color: #475569;
   line-height: 1.7;
@@ -1579,12 +1579,12 @@
 }
 
 /* Sticky Right-Hand Decision Card */
-.staff-portal .svd-page .svd-decision-column {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-column {
   position: sticky;
   top: 84px;
 }
 
-.staff-portal .svd-page .svd-decision-card {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card {
   position: static;
   top: auto;
   padding: 22px;
@@ -1593,17 +1593,17 @@
   box-shadow: 0 4px 12px rgb(15 23 42 / 0.04);
 }
 
-.staff-portal .svd-page .svd-decision-card > header {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card > header {
   padding-bottom: 16px;
   margin-bottom: 16px;
 }
 
-.staff-portal .svd-page .svd-decision-card h3 {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card h3 {
   font-size: 17px;
   font-weight: 700;
 }
 
-.staff-portal .svd-page .svd-reviewer-tag {
+:is(.staff-portal, .admin-portal) .svd-page .svd-reviewer-tag {
   display: inline-flex;
   font-size: 11px;
   font-weight: 650;
@@ -1614,34 +1614,34 @@
   color: #0f766e;
 }
 
-.staff-portal .svd-page .svd-current-status {
+:is(.staff-portal, .admin-portal) .svd-page .svd-current-status {
   font-size: 13px;
   padding: 12px;
   border-radius: 9px;
   flex-wrap: wrap;
 }
 
-.staff-portal .svd-page .svd-decision-card .svd-fields {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields {
   display: grid;
   grid-template-columns: 1fr;
   gap: 11px;
   padding-bottom: 18px;
 }
 
-.staff-portal .svd-page .svd-decision-card .svd-fields > div {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 14px;
 }
 
-.staff-portal .svd-page .svd-decision-card .svd-fields dt {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields dt {
   font-size: 12px;
   flex: 0 0 42%;
   margin: 0;
 }
 
-.staff-portal .svd-page .svd-decision-card .svd-fields dd {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields dd {
   font-size: 12.5px;
   text-align: right;
   min-width: 0;
@@ -1664,7 +1664,7 @@
   margin-bottom: 10px;
 }
 
-.staff-portal .svd-page .svd-checklist-header .svd-label {
+:is(.staff-portal, .admin-portal) .svd-page .svd-checklist-header .svd-label {
   margin: 0;
   font-size: 12.5px;
 }
@@ -1796,7 +1796,7 @@
   color: #9f1239;
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-review-actions {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-review-actions {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px;
@@ -1808,7 +1808,7 @@
   gap: 5px;
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-review-actions button {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-review-actions button {
   width: 100%;
   min-height: 44px;
   font-size: 13.5px;
@@ -1817,18 +1817,18 @@
   line-height: 1.45;
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-primary {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-primary {
   background: var(--sv-action);
   border-color: var(--sv-action);
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-amber-outline {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-amber-outline {
   color: #92400e;
   background: #fffbeb;
   border: 1px solid #fcd34d;
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-amber-outline.is-recommended {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-amber-outline.is-recommended {
   border-color: #d97706;
   box-shadow: 0 0 0 1px #d97706;
 }
@@ -1850,11 +1850,11 @@
   padding-inline: 2px;
 }
 
-.staff-portal .svd-page .svd-decision-card .sw-danger {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-danger {
   color: #be123c;
 }
 
-.staff-portal .svd-page button:disabled {
+:is(.staff-portal, .admin-portal) .svd-page button:disabled {
   opacity: 0.55;
 }
 
@@ -1924,7 +1924,7 @@
   }
   .sv-row-btn.primary:hover,
   .svd-public-link:hover,
-  .staff-portal .svd-page .sw-primary:not(:disabled):hover {
+  :is(.staff-portal, .admin-portal) .svd-page .sw-primary:not(:disabled):hover {
     background: var(--sv-action-strong);
   }
   .sv-row-btn.amber-outline:hover,
@@ -1957,7 +1957,7 @@
     padding-inline: 18px;
     gap: 12px;
   }
-  .staff-portal .svd-page .svd-grid {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-grid {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 18px;
   }
@@ -2007,20 +2007,20 @@
     justify-content: space-between;
     flex-wrap: wrap;
   }
-  .staff-portal .svd-page .svd-grid {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .staff-portal .svd-page .svd-decision-column {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-column {
     position: static;
     grid-row: auto;
   }
-  .staff-portal .svd-page .svd-decision-card .svd-fields {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .staff-portal .svd-page .svd-decision-card .svd-fields > div {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields > div {
     display: block;
   }
-  .staff-portal .svd-page .svd-decision-card .svd-fields dd {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields dd {
     text-align: left;
     margin-top: 4px;
   }
@@ -2071,21 +2071,21 @@
     font-size: 12px;
     padding: 6px 8px;
   }
-  .staff-portal .svd-page .svd-section,
-  .staff-portal .svd-page .svd-decision-card {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-section,
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card {
     padding: 18px;
   }
-  .staff-portal .svd-page .svd-property-name {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-property-name {
     font-size: 20px;
   }
-  .staff-portal .svd-page .svd-address > div {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-address > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
-  .staff-portal .svd-page .svd-gallery-main {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-gallery-main {
     aspect-ratio: 4 / 3;
   }
-  .staff-portal .svd-page .svd-map {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-map {
     height: 220px;
   }
 }
@@ -2101,8 +2101,8 @@
   .svd-nav-pills {
     grid-template-columns: minmax(0, 1fr);
   }
-  .staff-portal .svd-page .svd-fields,
-  .staff-portal .svd-page .svd-decision-card .svd-fields {
+  :is(.staff-portal, .admin-portal) .svd-page .svd-fields,
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .svd-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2117,11 +2117,11 @@
 }
 
 /* Adapt the review columns to the available content width, including browser zoom. */
-.staff-portal .svd-page { container-type: inline-size; container-name: verification-detail; }
+:is(.staff-portal, .admin-portal) .svd-page { container-type: inline-size; container-name: verification-detail; }
 @container verification-detail (max-width: 900px) {
-  .staff-portal .svd-page .svd-grid { grid-template-columns: minmax(0, 1fr); }
-  .staff-portal .svd-page .svd-decision-column,
-  .staff-portal .svd-page .svd-decision-card { position: static; }
+  :is(.staff-portal, .admin-portal) .svd-page .svd-grid { grid-template-columns: minmax(0, 1fr); }
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-column,
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-card { position: static; }
 }
 
 /* Pending review reminder: time-based and distinct from submission kind. */
@@ -2142,39 +2142,39 @@
 .sv-list .sv-wait-warning svg { flex: 0 0 auto; margin-top: 2px; }
 
 /* Compact review panel: decisions first, supporting detail available on demand. */
-.staff-portal .svd-page .svd-grid { grid-template-areas: "record decision"; }
-.staff-portal .svd-page .svd-main { grid-area: record; }
-.staff-portal .svd-page .svd-decision-column { grid-area: decision; }
-.staff-portal .svd-page .svd-tags > span,
-.staff-portal .svd-page .svd-tags.rules > span {
+:is(.staff-portal, .admin-portal) .svd-page .svd-grid { grid-template-areas: "record decision"; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-main { grid-area: record; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-column { grid-area: decision; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-tags > span,
+:is(.staff-portal, .admin-portal) .svd-page .svd-tags.rules > span {
   color: #065f46;
   border-color: #a7f3d0;
   background: #ecfdf5;
 }
-.staff-portal .svd-page .svd-decision-card { padding: 18px; }
-.staff-portal .svd-page .svd-decision-card > header { padding-bottom: 12px; margin-bottom: 12px; flex-wrap: wrap; }
-.staff-portal .svd-page .svd-current-status { padding: 8px 10px; margin-bottom: 10px; }
-.staff-portal .svd-page .svd-decision-readiness {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card { padding: 18px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card > header { padding-bottom: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-current-status { padding: 8px 10px; margin-bottom: 10px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-readiness {
   display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.5;
   margin: 0 0 12px;
 }
 .svd-decision-readiness svg { flex-shrink: 0; margin-top: 2px; }
 .svd-decision-readiness.ready { color: #065f46; }
 .svd-decision-readiness.missing { color: #92400e; }
-.staff-portal .svd-page .svd-decision-card .sw-review-actions { gap: 8px; }
-.staff-portal .svd-page .svd-decision-card .sw-review-actions button { min-height: 44px; padding: 10px 12px; }
-.staff-portal .svd-page .svd-decision-details { margin: 12px 0 0; border-top: 1px solid var(--sv-border); padding-top: 8px; }
-.staff-portal .svd-page .svd-decision-details > summary {
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-review-actions { gap: 8px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-card .sw-review-actions button { min-height: 44px; padding: 10px 12px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-details { margin: 12px 0 0; border-top: 1px solid var(--sv-border); padding-top: 8px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-details > summary {
   cursor: pointer; color: var(--sv-subtext); font-weight: 600; font-size: 13px;
   padding: 8px 0; min-height: 36px; line-height: 1.5;
 }
-.staff-portal .svd-page .svd-decision-details > summary:focus-visible { outline: 2px solid var(--sv-action); outline-offset: 3px; }
-.staff-portal .svd-page .svd-decision-details-body { padding-top: 8px; }
-.staff-portal .svd-page .svd-decision-details .svd-checklist-box { margin-bottom: 0; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-details > summary:focus-visible { outline: 2px solid var(--sv-action); outline-offset: 3px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-details-body { padding-top: 8px; }
+:is(.staff-portal, .admin-portal) .svd-page .svd-decision-details .svd-checklist-box { margin-bottom: 0; }
 @media (max-width: 1100px) {
-  .staff-portal .svd-page .svd-grid { grid-template-areas: "decision" "record"; grid-template-columns: minmax(0, 1fr); }
-  .staff-portal .svd-page .svd-decision-column { position: static; }
+  :is(.staff-portal, .admin-portal) .svd-page .svd-grid { grid-template-areas: "decision" "record"; grid-template-columns: minmax(0, 1fr); }
+  :is(.staff-portal, .admin-portal) .svd-page .svd-decision-column { position: static; }
 }
 @container verification-detail (max-width: 900px) {
-  .staff-portal .svd-page .svd-grid { grid-template-areas: "decision" "record"; }
+  :is(.staff-portal, .admin-portal) .svd-page .svd-grid { grid-template-areas: "decision" "record"; }
 }

@@ -8,6 +8,7 @@ import ServiceRegistrationModal from '../../components/ServiceRegistrationModal.
 import {Editor as PropertyEditor} from '../host/HostPropertyEditForm.jsx';
 import {hostApi} from '../../services/host.js';
 import {CopyPhoneButton,useViewingData,ViewingDetails,ViewingLoadState} from '../../components/ViewingUI.jsx';
+import ViewingOffer from '../../components/ViewingOffer.jsx';
 import {useAuth} from '../../context/AuthContext.jsx';
 import {useViewingUpdates} from '../../hooks/useViewingUpdates.js';
 import useCommunityLive from '../../components/useCommunityLive.js';
@@ -18,12 +19,21 @@ import '../../styles/home-prototype.css';
 import '../../styles/home-prototype-integration.css';
 import '../../styles/notification-center.css';
 
-const categories={ALL:'Tất cả',UNREAD:'Chưa đọc',BILLING:'Phiếu thu & điện nước',VIEWING:'Lịch xem phòng',APPLICATION:'Đơn duyệt',COMMUNITY:'Cộng đồng',ADMIN:'Từ Admin'};
-const kinds={APPROVED:'Đã duyệt',NEEDS_SUPPLEMENT:'Yêu cầu bổ sung',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',COMMENT:'Bình luận bài đăng',REPLY:'Phản hồi bình luận',POST_REPORT:'Báo cáo bài viết',COMMENT_REPORT:'Báo cáo bình luận',REQUESTED:'Yêu cầu mới',EXPIRED:'Quá hạn',ANNOUNCEMENT:'Thông báo Admin',INVOICE_ISSUED:'Phiếu thu mới',UTILITY_READING:'Thông báo chỉ số',PAYMENT_CONFIRMED:'Xác nhận thanh toán',PAYMENT_PROOF_SUBMITTED:'Minh chứng chuyển khoản',PAYMENT_PROOF_REJECTED:'Minh chứng chưa duyệt',TIME_OFFERED:'Đề xuất giờ mới',OFFER_DECLINED:'Khách chọn ngày khác',OFFER_ACCEPTED:'Khách đồng ý giờ mới'};
-const icons={BILLING:Receipt,VIEWING:CalendarDays,APPLICATION:FileText,COMMUNITY:MessageCircle,ADMIN:ShieldCheck};
+const categories={ALL:'Tất cả',UNREAD:'Chưa đọc',BILLING:'Phiếu thu & điện nước',DEPOSIT:'Đặt cọc phòng',VIEWING:'Lịch xem phòng',APPLICATION:'Đơn duyệt',COMMUNITY:'Cộng đồng',ADMIN:'Từ Admin'};
+const kinds={DEPOSIT_REQUESTED:'Yêu cầu đặt cọc',DEPOSIT_PAID:'Đã nhận tiền cọc',DEPOSIT_REVIEW:'Cần đối soát cọc',APPROVED:'Đã duyệt',NEEDS_SUPPLEMENT:'Yêu cầu bổ sung',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',COMMENT:'Bình luận bài đăng',REPLY:'Phản hồi bình luận',POST_REPORT:'Báo cáo bài viết',COMMENT_REPORT:'Báo cáo bình luận',REQUESTED:'Yêu cầu mới',EXPIRED:'Quá hạn',ANNOUNCEMENT:'Thông báo Admin',INVOICE_ISSUED:'Phiếu thu mới',UTILITY_READING:'Thông báo chỉ số',PAYMENT_CONFIRMED:'Xác nhận thanh toán',PAYMENT_PROOF_SUBMITTED:'Minh chứng chuyển khoản',PAYMENT_PROOF_REJECTED:'Minh chứng chưa duyệt',TIME_OFFERED:'Đề xuất giờ mới',OFFER_DECLINED:'Khách chọn ngày khác',OFFER_ACCEPTED:'Khách đồng ý giờ mới'};
+const icons={DEPOSIT:Receipt,BILLING:Receipt,VIEWING:CalendarDays,APPLICATION:FileText,COMMUNITY:MessageCircle,ADMIN:ShieldCheck};
 const dayKey=value=>value.slice(0,10);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
-function NoticeViewing({item,onContactChange,onBusy}){const navigate=useNavigate();const load=useCallback(signal=>noticesApi.viewing(item.id,signal),[item.id]);const {data,error,reload}=useViewingData(load,item.id);return data?<ViewingDetails item={data} host={item.target?.startsWith('/host')} onContactChange={onContactChange} onBusy={onBusy} onOfferResult={(updated,accept)=>{reload();if(!accept)navigate(`/bookings?id=${updated.bookingId}&reschedule=1`);}} compact/>:<ViewingLoadState error={error} retry={reload}/>;}
+function NoticeViewing({item,onContactChange,onBusy}) {
+ const navigate=useNavigate();
+ const load=useCallback(signal=>noticesApi.viewing(item.id,signal),[item.id]);
+ const {data,error,reload}=useViewingData(load,item.id);
+ const host=item.target?.startsWith('/host');
+ return data?<>
+  <ViewingOffer item={data} host={host} onBusy={onBusy} onResult={(updated,accept)=>{reload();if(!accept)navigate(`/bookings?id=${updated.bookingId}&reschedule=1`);}}/>
+  <ViewingDetails item={data} host={host} onContactChange={onContactChange}/>
+ </>:<ViewingLoadState error={error} retry={reload}/>;
+}
 function PropertySupplement({id,onClose}){const load=useCallback(signal=>hostApi.propertyEdit(id,signal),[id]);const {data,error,reload}=useViewingData(load,id);return <Modal className="notice-dialog" title={`Bổ sung hồ sơ #${id}`} onClose={onClose}><div className="notice-dialog-body">{data?<PropertyEditor snapshot={data} onDone={onClose}/>:<ViewingLoadState error={error} retry={reload}/>}</div></Modal>;}
 
 export default function NotificationsPage({ host = false }) {

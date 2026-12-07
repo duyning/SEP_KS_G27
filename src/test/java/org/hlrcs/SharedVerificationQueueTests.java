@@ -105,7 +105,7 @@ class SharedVerificationQueueTests {
         related.setTargetPropertyId(property.getPropertyId());registrations.saveAndFlush(related);
         assertFalse(listed(a,related.getRegistrationId()));assertEquals(404,review(a,related,"REJECT").statusCode());
         var normal=row(owner);
-        assertEquals(403,review(admin,normal,"REJECT").statusCode());assertEquals(403,review(owner,normal,"REJECT").statusCode());
+        assertEquals(200,review(admin,normal,"REJECT").statusCode());assertEquals(403,review(owner,normal,"REJECT").statusCode());
         assertEquals(401,review(null,normal,"REJECT").statusCode());
         b.setStatus(UserStatus.INACTIVE);users.saveAndFlush(b);assertEquals(401,review(b,normal,"REJECT").statusCode());
     }

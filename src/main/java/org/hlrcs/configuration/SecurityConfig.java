@@ -40,6 +40,8 @@ public class SecurityConfig {
     private String googleMobileBrowserOrigin;
     @Value("${app.contract-signing.public-url:}")
     private String contractSigningPublicUrl;
+    @Value("${app.public-base-url:}")
+    private String publicBaseUrl;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
@@ -72,23 +74,17 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         var allowedOrigins = new ArrayList<>(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
-        if (contractSigningPublicUrl != null && !contractSigningPublicUrl.isBlank()) {
-            try {
-                var signingUrl = URI.create(contractSigningPublicUrl.strip());
-                if ("https".equalsIgnoreCase(signingUrl.getScheme()) && signingUrl.getHost() != null && signingUrl.getUserInfo() == null) {
-                    allowedOrigins.add("https://" + signingUrl.getRawAuthority());
-                }
-            } catch (IllegalArgumentException ignored) {
-                // An invalid signing URL is unavailable and grants no CORS access.
-            }
-        }
+        addHttpsOrigin(allowedOrigins, contractSigningPublicUrl);
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "X-Receipt-Token"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/rental-contract-signing/**", new CorsConfiguration(configuration));
+        addHttpsOrigin(allowedOrigins, publicBaseUrl);
+        configuration.setAllowedOrigins(allowedOrigins);
         if (googleMobileBrowserOrigin != null && googleMobileBrowserOrigin.startsWith("https://")) {
             var googleBrowser = new CorsConfiguration();
             googleBrowser.setAllowedOrigins(List.of(googleMobileBrowserOrigin.trim().replaceFirst("/$", "")));
@@ -98,6 +94,19 @@ public class SecurityConfig {
         }
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    private void addHttpsOrigin(List<String> allowedOrigins, String configuredUrl) {
+        if (configuredUrl == null || configuredUrl.isBlank()) return;
+        try {
+            var url = URI.create(configuredUrl.strip());
+            if ("https".equalsIgnoreCase(url.getScheme()) && url.getHost() != null && url.getUserInfo() == null) {
+                var origin = "https://" + url.getRawAuthority();
+                if (!allowedOrigins.contains(origin)) allowedOrigins.add(origin);
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Invalid URLs do not grant cross-origin access.
+        }
     }
 
     @Bean
@@ -111,6 +120,11 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/public/houses/*/viewing-rooms", "/api/public/houses/*/viewing-rooms/*",
+                                "/api/public/deposits/*", "/api/rooms/stream").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                "/api/public/houses/*/deposits", "/api/webhook/sepay/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()

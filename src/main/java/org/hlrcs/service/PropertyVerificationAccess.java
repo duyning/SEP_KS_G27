@@ -20,8 +20,8 @@ public class PropertyVerificationAccess {
     @org.springframework.beans.factory.annotation.Value("${app.verification.assignment-required:true}")
     private boolean assignmentRequired;
 
-    private boolean eligibleAssignment(PropertyRegistration row, Integer staffId) {
-        return !assignmentRequired || row.getAssignedStaff()!=null && row.getAssignedStaff().getUserId().equals(staffId);
+    private boolean eligibleAssignment(PropertyRegistration row, User staff) {
+        return staff.getRole() == UserRole.ADMIN || !assignmentRequired || row.getAssignedStaff()!=null && row.getAssignedStaff().getUserId().equals(staff.getUserId());
     }
 
     public User actor() {
@@ -41,17 +41,8 @@ public class PropertyVerificationAccess {
             : assignmentRequired ? registrations.findAssignedById(id, actor.getUserId()) : registrations.findSharedQueueById(id,actor.getUserId()))
             .orElseThrow(this::missing);
     }
-    private boolean adminAuthority() {
-        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getAuthorities().stream().anyMatch(value -> "ROLE_ADMIN".equals(value.getAuthority()));
-    }
-    /** Operation eligibility is independent of assignment and conflicts of interest. */
-    public User reviewActor() {
-        var actor = actor();
-        if (actor.getRole() != UserRole.STAFF || adminAuthority())
-            throw new AppException("Admin chỉ được giám sát hồ sơ xác minh; chỉ Staff hợp lệ được xét duyệt.", HttpStatus.FORBIDDEN);
-        return actor;
-    }
+    /** Admin may review any eligible dossier; Staff keeps the assignment scope. */
+    public User reviewActor() { return actor(); }
     public boolean conflict(PropertyRegistration row, Integer staffId) {
         return row.getUser().getUserId().equals(staffId) || properties.findByOwner_UserIdOrderByPropertyIdAsc(staffId).stream()
             .anyMatch(p -> Objects.equals(p.getPropertyId(), row.getTargetPropertyId()) || p.getRegistration() != null && Objects.equals(p.getRegistration().getRegistrationId(), row.getRegistrationId()));
@@ -61,8 +52,8 @@ public class PropertyVerificationAccess {
         // Lock fresh account state too: disabling/role changes cannot race the save.
         var staff = users.findForRegistrationUpdate(current.getUserId()).orElseThrow(this::missing);
         entityManager.refresh(staff, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        if (staff.getRole() != UserRole.STAFF || staff.getStatus() != UserStatus.ACTIVE
-                || !eligibleAssignment(locked,staff.getUserId()) || conflict(locked, staff.getUserId())) throw missing();
+        if (!Set.of(UserRole.STAFF, UserRole.ADMIN).contains(staff.getRole()) || staff.getStatus() != UserStatus.ACTIVE
+                || !eligibleAssignment(locked,staff) || conflict(locked, staff.getUserId())) throw missing();
         if (expectedVersion == null || expectedVersion != locked.getAssignmentVersion())
             throw new AppException("Phân công hồ sơ đã thay đổi. Vui lòng tải lại trước khi xét duyệt.", HttpStatus.CONFLICT);
         // All outcomes, including rejection/supplement, need trustworthy current ownership.
@@ -80,8 +71,8 @@ public class PropertyVerificationAccess {
     }
     public boolean canReview(PropertyRegistration row) {
         var actor = actor();
-        if (actor.getRole() != UserRole.STAFF || adminAuthority()
-                || !eligibleAssignment(row,actor.getUserId()) || conflict(row, actor.getUserId())
+        if (!Set.of(UserRole.STAFF, UserRole.ADMIN).contains(actor.getRole())
+                || !eligibleAssignment(row,actor) || conflict(row, actor.getUserId())
                 || !Set.of(RegistrationStatus.PENDING, RegistrationStatus.NEEDS_SUPPLEMENT).contains(row.getStatus())) return false;
         if (row.getTargetPropertyId() == null) return row.getBaseRegistrationId() == null && properties.findByRegistration_RegistrationId(row.getRegistrationId())
             .map(p -> p.getOwner() != null && p.getOwner().getUserId().equals(row.getUser().getUserId())).orElse(true);

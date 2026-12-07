@@ -128,7 +128,6 @@ class PropertyAssignmentSecurityTests {
         assertEquals(200,get(owner,"/api/host/property/photos/"+photoA.getDocumentId()).statusCode());
         assertEquals(403,get(a,"/api/host/property/photos/"+photoA.getDocumentId()).statusCode());
         for(var decision:List.of("APPROVE","REJECT","REQUEST_SUPPLEMENT")) {
-            assertEquals(403,review(admin,first,decision,1).statusCode());
             assertEquals(404,review(b,first,decision,1).statusCode());
         }
     }
@@ -277,18 +276,19 @@ class PropertyAssignmentSecurityTests {
         }
     }
 
-    @Test void adminAndSelfApplicantAreBlockedForEveryDecisionAndSubmissionStageWithoutAnySideEffects() throws Exception {
+    @Test void adminMayReviewEverySubmissionStageButSelfApplicantRemainsBlocked() throws Exception {
         for(var stage:List.of("NEW","RESUBMITTED","CHANGE")) {
-            var normal=staged(stage,owner);transition(normal,0,null,a.getUserId());
-            var adminAssigned=staged(stage,owner);legacyAssignment(adminAssigned,admin);
-            var self=staged(stage,a);legacyAssignment(self,a);
+            var self=staged(stage,admin);
             for(var decision:List.of("APPROVE","REJECT","REQUEST_SUPPLEMENT")) {
-                blockedUnchanged(admin,normal,decision,1,403);blockedUnchanged(admin,adminAssigned,decision,1,403);blockedUnchanged(a,self,decision,1,404);
+                blockedUnchanged(admin,self,decision,0,404);
+                var normal=staged(stage,owner);transition(normal,0,null,a.getUserId());
+                var detail=get(admin,path(normal));assertEquals(200,detail.statusCode());
+                assertTrue(json.readTree(detail.body()).path("data").path("canReview").asBoolean());
+                blockedUnchanged(admin,normal,decision,0,409);
+                var response=review(admin,normal,decision,1);assertEquals(200,response.statusCode(),response.body());
+                assertEquals(admin.getUserId(),jdbc.queryForObject("select reviewed_by from property_registrations where registration_id=?",Integer.class,normal.getRegistrationId()));
             }
-            for(var row:List.of(normal,adminAssigned,self)) {
-                var detail=get(admin,path(row));assertEquals(200,detail.statusCode());assertFalse(json.readTree(detail.body()).path("data").path("canReview").asBoolean());
-                int fileId=documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(row.getRegistrationId()).get(0).getDocumentId();assertEquals(200,get(admin,path(row)+"/files/"+fileId).statusCode());
-            }
+            assertFalse(json.readTree(get(admin,path(self)).body()).path("data").path("canReview").asBoolean());
         }
     }
 
@@ -322,21 +322,25 @@ class PropertyAssignmentSecurityTests {
         }
     }
 
-    @Test void serviceGuardRejectsAdminOrDualAuthorityEvenWithoutControllerAndControllerRejectsDualAuthority() throws Exception {
+    @Test void currentAccountPolicyAllowsAdminAndDualAuthorityWithoutChangingStaffScope() throws Exception {
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(webContext).apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
-        for(var decision:List.of("APPROVE","REJECT","REQUEST_SUPPLEMENT")) {
-            var before=businessSnapshot();
-            var dual=org.springframework.security.core.userdetails.User.withUsername(a.getEmail()).password("unused").authorities("ROLE_STAFF","ROLE_ADMIN").build();
-            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path(first)+"/review")
-                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(dual))
-                .contentType("application/json").content(json.writeValueAsString(Map.of("decision",decision,"note","Nội dung đầy đủ cho kiểm thử quyền.","assignmentVersion",1))))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
-            for(var actor:List.of(admin,a)) {
-                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor.getEmail(),null,List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_STAFF"),new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
-                try {var exception=assertThrows(org.hlrcs.exception.AppException.class,()->staffService.review(first.getRegistrationId(),decision,"Đủ nội dung",null,1L));assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,exception.getStatus());}
-                finally {SecurityContextHolder.clearContext();}
-            }
-            assertEquals(before,businessSnapshot());
+        var dual=org.springframework.security.core.userdetails.User.withUsername(a.getEmail()).password("unused").authorities("ROLE_STAFF","ROLE_ADMIN").build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path(first)+"/review")
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(dual))
+            .contentType("application/json").content(json.writeValueAsString(Map.of("decision","REJECT","note","Nội dung đầy đủ cho kiểm thử quyền.","assignmentVersion",1))))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        // Authorities cannot bypass the current account's role or assignment policy.
+        for(var actor:List.of(admin,a)) {
+            SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor.getEmail(),null,List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_STAFF"),new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
+            try {
+                var row=staged("NEW",owner);
+                if(actor==admin) {
+                    new TransactionTemplate(transactions).execute(status->staffService.review(row.getRegistrationId(),"REJECT","Đủ nội dung phản hồi",null,0L));
+                    assertEquals(admin.getUserId(),jdbc.queryForObject("select reviewed_by from property_registrations where registration_id=?",Integer.class,row.getRegistrationId()));
+                } else {
+                    assertThrows(org.hlrcs.exception.ResourceNotFoundException.class,()->new TransactionTemplate(transactions).execute(status->staffService.review(row.getRegistrationId(),"REJECT","Đủ nội dung phản hồi",null,0L)));
+                }
+            } finally {SecurityContextHolder.clearContext();}
         }
     }
 }

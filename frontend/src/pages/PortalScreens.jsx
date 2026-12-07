@@ -1,3 +1,4 @@
+import {HostPlanPage} from '../components/HostPlans.jsx';
 import {lazyPage as lazy} from '../routing/lazy-page.js';
 
 // Public Pages (lazy-loaded per route)
@@ -51,6 +52,7 @@ const StaffHostRegistrationDetailPage = lazy(() => import('./staff/StaffHostRegi
 const StaffServiceComplaintsPage = lazy(() => import('./staff/StaffServiceComplaintsPage.jsx'));
 
 // Admin Pages (lazy-loaded per route)
+const AdminHostPlansPage=lazy(()=>import('./admin/AdminHostPlansPage.jsx'));
 const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage.jsx'));
 
 export default function PortalScreens({ screen }) {
@@ -58,7 +60,9 @@ export default function PortalScreens({ screen }) {
     return <HostManagementWorkspace activePath={screen.path} />;
   }
 
-  switch (screen.path) {
+  switch (screen.componentPath || screen.path) {
+    case '/admin/host-plans':return <AdminHostPlansPage/>;
+    case '/host/plan':return <HostPlanPage/>;
     case '/collected-posts': return <CollectedPostsPage />;
     case '/staff/collected-posts': return <StaffCollectedPostsPage />;
     case '/staff/host-registrations': return <StaffHostRegistrationsPage />;

@@ -22,6 +22,7 @@ import java.util.Map;
 
 @Service @RequiredArgsConstructor
 public class HostRoomsService {
+    @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     private final AuthService auth;
     private final UserRepository users;
     private final RoomRepository rooms;
@@ -191,7 +192,7 @@ public class HostRoomsService {
             tenancies.syncDates(room);
         }
         room.setRoomType(type);room.setRoomNumber(number);room.setFloor(floor);room.setStatus(value.status());room.setCustomPrice(value.customPrice());
-        try{rooms.saveAndFlush(room);}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã tồn tại. Vui lòng tải lại và chọn ký hiệu khác.",HttpStatus.CONFLICT);}return mapper.summary(room);
+        try{rooms.saveAndFlush(room);if(id==null)hostPlans.checkRooms(owner.getUserId());}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã tồn tại. Vui lòng tải lại và chọn ký hiệu khác.",HttpStatus.CONFLICT);}return mapper.summary(room);
     }
     private void invalidate(org.hlrcs.entity.RoomType type) {
         type.setAvailabilityConfirmedAt(null);
@@ -316,7 +317,7 @@ public class HostRoomsService {
             created.add(Room.builder().property(property).roomType(type).roomNumber(number).floor(floor).status("VACANT").publicVisible(false).build());
         }
         created.stream().map(Room::getRoomType).distinct().forEach(this::invalidate);
-        try{rooms.saveAllAndFlush(created);}catch(org.springframework.dao.DataIntegrityViolationException e){throw new AppException("Có số phòng đã tồn tại. Tải lại dữ liệu và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        try{rooms.saveAllAndFlush(created);hostPlans.checkRooms(auth.getCurrentUser().getUserId());}catch(org.springframework.dao.DataIntegrityViolationException e){throw new AppException("Có số phòng đã tồn tại. Tải lại dữ liệu và kiểm tra danh sách.",HttpStatus.CONFLICT);}
         return created.stream().map(mapper::summary).toList();
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)

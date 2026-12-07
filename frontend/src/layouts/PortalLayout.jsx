@@ -1,3 +1,5 @@
+import { operationsDestination } from '../routing/operations-navigation.js';
+import {HostPlanProvider,HostPlanRouteGate} from '../components/HostPlans.jsx';
 import { AnimatePresence, MotionMenu, MotionButton } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -37,7 +39,7 @@ const hostFooterTitles = {
 
 const menus = {
   host: [
-    ['TỔNG QUAN', [['Bảng điều khiển', '/host', LayoutDashboard]]],
+    ['TỔNG QUAN', [['Bảng điều khiển', '/host', LayoutDashboard], ['Gói sử dụng', '/host/plan', Layers]]],
     ['QUẢN LÝ NHÀ TRỌ', [
       ['Nhà trọ của tôi', '/host/property', House],
       ['Đăng ký nhà trọ', '/host/property/new', PlusCircle],
@@ -65,10 +67,14 @@ const menus = {
   admin: [
     ['TỔNG QUAN', [adminDashboardViews.overview, adminDashboardViews.accounts, adminDashboardViews['create-staff']]],
     ['ĐIỀU PHỐI', [adminDashboardViews.assignment, adminReportsLink, adminCommentReportsLink]],
-    ['HỆ THỐNG', [adminDashboardViews.activity]],
-    ['CỔNG NHÂN VIÊN', [['Hồ sơ dịch vụ', '/staff/service-applications', Wrench], ['Báo cáo dịch vụ', '/staff/service-complaints', Flag], ['Bài đăng tổng hợp', '/staff/collected-posts', Globe]]],
+    ['HỆ THỐNG', [adminDashboardViews.activity, ['Gói chủ trọ', '/admin/host-plans', Layers]]],
   ],
 };
+// Reuse Staff navigation in the Admin portal; operational modules have one implementation.
+menus.admin.push(...menus.staff.map(([group, links]) => [
+  group === 'TỔNG QUAN' ? 'VẬN HÀNH' : group,
+  links.map(([label, to, Icon]) => [to === '/staff' ? 'Hàng đợi vận hành' : label, operationsDestination('ADMIN', to), Icon]),
+]));
 const adminLinks = menus.admin.flatMap(([, links]) => links).filter(([, to]) => to.startsWith('/admin'));
 
 function HeaderRow({ workspace, children }) {
@@ -143,7 +149,8 @@ function OperationsLayout({ screen, children }) {
   const sidebar = useRef();
   const popoverRef = useRef();
   const portal = screen.portal;
-  const workspace = portal === 'host' || portal === 'staff';
+  const workspace = ['host', 'staff', 'admin'].includes(portal);
+  const operationsPortal = portal === 'staff' || portal === 'admin';
   const communityReports = ['/admin/community/reports', '/admin/community/comment-reports'].includes(screen.path);
   const adminDestination = location.pathname === '/admin'
     ? adminDashboardViews[getAdminDashboardView(new URLSearchParams(location.search))][1]
@@ -159,15 +166,15 @@ function OperationsLayout({ screen, children }) {
     return () => controller.abort();
   }, [portal, user?.userId, location.key]);
   const [staffRevision, setStaffRevision] = useState(0);
-  useCommunityLive('posts', () => { if (portal === 'staff') setStaffRevision(value => value + 1); });
+  useCommunityLive('posts', () => { if (operationsPortal) setStaffRevision(value => value + 1); });
   useEffect(() => {
-    if (portal !== 'staff') return;
+    if (!operationsPortal) return;
     const refresh = () => setStaffRevision(value => value + 1);
     window.addEventListener('hlrcs:staff-updated', refresh);
     return () => window.removeEventListener('hlrcs:staff-updated', refresh);
   }, [portal]);
   useEffect(() => {
-    if (portal !== 'staff') return;
+    if (!operationsPortal) return;
     const controller = new AbortController();
     staffApi.dashboard(controller.signal).then(data => {
       if (!controller.signal.aborted) setStaffCounts(data);
@@ -176,7 +183,8 @@ function OperationsLayout({ screen, children }) {
     });
     return () => controller.abort();
   }, [portal, user?.userId, location.pathname, staffRevision]);
-  const staffBadges = { '/staff/verifications': staffCounts?.pendingVerifications, '/staff?view=content-moderation': staffCounts?.pendingReports, '/staff/community': staffCounts?.pendingCommunity, '/staff?view=feedback-verification': staffCounts?.pendingFeedback, '/staff/assistance': staffCounts?.pendingSupport };
+  const staffBadgeValues = { '/staff/verifications': staffCounts?.pendingVerifications, '/staff?view=content-moderation': staffCounts?.pendingReports, '/staff/community': staffCounts?.pendingCommunity, '/staff?view=feedback-verification': staffCounts?.pendingFeedback, '/staff/assistance': staffCounts?.pendingSupport };
+  const staffBadges = Object.fromEntries(Object.entries(staffBadgeValues).map(([path, count]) => [operationsDestination(user?.role, path), count]));
   const closeMenu = () => { setOpen(false); toggle.current?.focus(); };
 
   useEffect(() => {
@@ -334,7 +342,7 @@ function OperationsLayout({ screen, children }) {
             </MotionButton>
             <div className="portal-topbar-title">
               <h1 title={topbarTitle}>{topbarTitle}</h1>
-              {portal === 'staff' && staffCounts && <div className="topbar-status-chip hide-mobile"><span className="live-dot-green" /><span>{screen.path.startsWith('/staff/verifications') ? 'Thẩm định hồ sơ' : 'Hệ thống trực tuyến'}</span></div>}
+              {operationsPortal && staffCounts && <div className="topbar-status-chip hide-mobile"><span className="live-dot-green" /><span>{(screen.componentPath || screen.path).startsWith('/staff/verifications') ? 'Thẩm định hồ sơ' : 'Hệ thống trực tuyến'}</span></div>}
             </div>
           </div>
           <div className="portal-topbar-right">
@@ -367,12 +375,21 @@ function OperationsLayout({ screen, children }) {
                 if (portal === 'host' && to === '/host/property/new' && !canRegister) return null;
                 const selectedPropertyId = new URLSearchParams(location.search).get('propertyId') || new URLSearchParams(location.search).get('id') || (portal === 'host' ? getHostWorkspaceMemory(user?.userId).selectedPropertyId : null);
                 const scopedLink = portal === 'host' && selectedPropertyId && ['/host/room-types', '/host/rooms', '/host/utilities/electricity', '/host/utilities/water', '/host/utilities/settings', '/host/billing'].includes(to) ? `${to}?propertyId=${encodeURIComponent(selectedPropertyId)}` : to;
-                const active = portal === 'admin' ? to === adminDestination : to === '/staff' ? location.pathname === '/staff' && !new URLSearchParams(location.search).has('view') : location.pathname === to || `${location.pathname}${location.search}` === to || (!to.includes('?') && to !== `/${portal}` && location.pathname.startsWith(`${to}/`) && !(to === '/host/property' && location.pathname === '/host/property/new') && !(to === '/host/billing' && location.pathname === '/host/billing/settings'));
+                const target = new URL(to, window.location.origin);
+                const viewMatches = (target.searchParams.get('view') || '') === (new URLSearchParams(location.search).get('view') || '');
+                // Pick the most specific parent, so community reports do not select moderation too.
+                const exactParent = menus[portal].flatMap(([, items]) => items).map(([, path]) => path)
+                  .filter(path => !path.includes('?') && path !== '/' + portal && (location.pathname === path || location.pathname.startsWith(path + '/')))
+                  .sort((a, b) => b.length - a.length)[0];
+                const active = to.includes('?') ? location.pathname === target.pathname && viewMatches
+                  : exactParent ? to === exactParent && (to !== '/admin/operations' || viewMatches)
+                  : location.pathname === to && viewMatches;
+
                 return (
                   <Link key={to} to={scopedLink} className={`portal-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
                     <Icon size={19} />
                     <span>{label}</span>
-                    {portal === 'staff' && staffBadges[to] != null && <span className="sw-nav-count">{staffBadges[to]}</span>}
+                    {operationsPortal && staffBadges[to] != null && <span className="sw-nav-count">{staffBadges[to]}</span>}
                   </Link>
                 );
               })}
@@ -417,17 +434,7 @@ function OperationsLayout({ screen, children }) {
             <span aria-current="page">{adminLinks.find(([, to]) => to === adminDestination)?.[0] ?? screen.title}</span>
           </nav>
         )}
-        {portal === 'admin' && !communityReports && (
-          <nav className="portal-admin-nav" aria-label="Mục quản trị">
-            {adminLinks.map(([label, to, Icon]) => (
-              <Link key={to} to={to} aria-current={to === adminDestination ? 'page' : undefined}>
-                <Icon size={17} aria-hidden="true" />
-                {label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <HostHeaderTarget.Provider value={hostHeaderTarget}>{children}</HostHeaderTarget.Provider>
+        <HostHeaderTarget.Provider value={hostHeaderTarget}>{portal==='host'?<HostPlanProvider><HostPlanRouteGate path={location.pathname}>{children}</HostPlanRouteGate></HostPlanProvider>:children}</HostHeaderTarget.Provider>
       </main>
 
       {portal === 'host' && (

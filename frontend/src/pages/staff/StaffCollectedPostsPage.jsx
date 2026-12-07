@@ -1,5 +1,6 @@
+import Link from '../../components/OperationsLink.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import { Check, Download, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/PortalUI.jsx';
 import { collectedPostsApi } from '../../services/collected-posts.js';

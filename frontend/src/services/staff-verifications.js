@@ -452,7 +452,7 @@ export function getVerificationDetailActions(detail) {
     };
   }
 
-  // Read-only supervision (e.g., ADMIN or non-assigned Staff)
+  // Read-only supervision when the current actor is not eligible to review
   return {
     mode: 'READ_ONLY_SUPERVISION',
     tone: 'slate',

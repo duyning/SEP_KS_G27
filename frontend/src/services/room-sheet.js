@@ -15,7 +15,10 @@ export const roomSheetApi = {
   activate: (id, mapping, signal) => request('', {
     basePath: `/api/host/room-sheet/${id}`, method: 'PUT', body: mapping, signal,
   }),
-  sync: (id, signal) => request('/sync', { basePath: `/api/host/room-sheet/${id}`, method: 'POST', signal }),
+  sync: (id, signal, confirmedLeases) => request('/sync', {
+    basePath: `/api/host/room-sheet/${id}`, method: 'POST', signal,
+    body: confirmedLeases ? { confirmedLeases } : undefined,
+  }),
   disconnect: (id, signal) => request('', { basePath: `/api/host/room-sheet/${id}`, method: 'DELETE', signal }),
 };
 

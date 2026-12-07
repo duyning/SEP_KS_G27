@@ -28,13 +28,17 @@ import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Pattern;
 
 import static org.hlrcs.service.RoomSheetData.*;
+import static org.hlrcs.service.RoomTenancyService.SheetHistory.*;
 
 @Service
 public class RoomSheetSyncService {
+    @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     public static final String WEBHOOK_PATH = "/api/integrations/google-drive/room-sheets";
     private static final Pattern SHEET_LINK = Pattern.compile("https://docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]{10,128})(?:/[^#?]*)?(?:[?#].*)?");
     private static final String MANAGED_HEADING = "TRANG THAI NESTHUB";
@@ -46,12 +50,13 @@ public class RoomSheetSyncService {
     public record Column(int index, String title) {}
     public record Inspection(List<Tab> tabs, List<Column> columns) {}
     public record Issue(String room, String message) {}
+    public record LeaseReview(int roomId, String room, LocalDate startDate, LocalDate endDate, String revision) {}
     public record Summary(int matchedRooms, int importedRooms, int exportedCells, int unlinkedGroups, int unlinkedRows,
-                          int issueCount, List<Issue> issues, Integer managementContracts) {}
+                          int issueCount, List<Issue> issues, Integer managementContracts, List<LeaseReview> leaseReviews) {}
     private record LocalChange(Room room, String status, java.time.LocalDate start, java.time.LocalDate end) {}
     private record ManagementChange(Room room, RoomSheetManagementData.Draft draft) {}
     private record Plan(List<Cell> writes, List<LocalChange> imports, List<ManagementChange> contracts,
-                        Map<Integer, Baseline> baselines, Summary summary) {}
+                        List<ManagementChange> identityUpdates, Map<Integer, Baseline> baselines, Summary summary) {}
 
     private final RoomSheetConnectionRepository connections;
     private final RoomRepository rooms;
@@ -124,7 +129,7 @@ public class RoomSheetSyncService {
         var tab = tab(verifiedTabs(connection), mapping.tabId(), mapping.headerRow());
         var saved = saveHeaders(connection, tab, mapping);
         var input = read(connection, tab, saved);
-        return plan(property, mapping, input, Map.of()).summary();
+        return plan(property, saved, connection.getProofTab(), input, Map.of(), Map.of(), Set.of()).summary();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -133,12 +138,12 @@ public class RoomSheetSyncService {
         var connection = draft(connections.lock(propertyId).orElseThrow(RoomSheetSyncService::notConnected));
         var tab = tab(verifiedTabs(connection), mapping.tabId(), mapping.headerRow());
         var saved = saveHeaders(connection, tab, mapping);
-        var preview = plan(property, mapping, read(connection, tab, saved), Map.of()).summary();
+        var preview = plan(property, saved, connection.getProofTab(), read(connection, tab, saved), Map.of(), Map.of(), Set.of()).summary();
         if (preview.matchedRooms() == 0) throw new BadRequestException("Chưa có mã phòng nào khớp với nhà trọ.");
         connection.setSourceKey(connection.getSpreadsheetId() + ":" + tab.id());
         connection.setMappingJson(encode(saved));
         connection.setSummaryJson(encode(preview));
-        connection.setNextSyncAt(Instant.now());
+        connection.setNextSyncAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         try {
             connections.flush();
         } catch (org.springframework.dao.DataIntegrityViolationException duplicate) {
@@ -171,18 +176,19 @@ public class RoomSheetSyncService {
     public void wake(String channelId, String channelToken, String resourceId, String resourceState) {
         if (channelId.length() != 36 || !channelToken.matches("[a-f0-9]{64}") || resourceId.isBlank()
                 || resourceId.length() > 255 || !Set.of("update", "change", "trash", "untrash", "remove").contains(resourceState)) return;
-        connections.wake(channelId, channelToken, resourceId, Instant.now());
+        connections.wake(channelId, channelToken, resourceId, Instant.now().truncatedTo(ChronoUnit.MICROS));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public State syncNow(Integer propertyId) {
+    public State syncNow(Integer propertyId, Map<Integer, String> confirmedLeases) {
         var property = hostForUpdate(propertyId);
         var connection = connections.lock(propertyId).filter(c -> c.getMappingJson() != null)
                 .orElseThrow(RoomSheetSyncService::notConnected);
-        if (connection.getLastSyncAt() != null && connection.getLastSyncAt().plusSeconds(10).isAfter(Instant.now())) {
+        if (confirmedLeases.isEmpty() && connection.getLastSyncAt() != null
+                && connection.getLastSyncAt().plusSeconds(10).isAfter(Instant.now())) {
             throw conflict("Vừa đồng bộ. Vui lòng thử lại sau vài giây.");
         }
-        synchronize(property, connection);
+        synchronize(property, connection, confirmedLeases);
         return state(connection);
     }
 
@@ -193,6 +199,7 @@ public class RoomSheetSyncService {
             connections.lock(propertyId).ifPresent(connections::delete);
             return;
         }
+        if(!hostPlans.has(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC))return;
         var owner = users.findForRegistrationUpdate(property.getOwner().getUserId()).orElse(null);
         var connection = connections.lock(propertyId).orElse(null);
         if (connection == null || connection.getNextSyncAt() == null || connection.getNextSyncAt().isAfter(Instant.now())) return;
@@ -206,10 +213,11 @@ public class RoomSheetSyncService {
             connection.setNextSyncAt(Instant.now().plus(Duration.ofHours(1)));
             return;
         }
-        synchronize(property, connection);
+        synchronize(property, connection, Map.of());
     }
 
-    private void synchronize(Property property, RoomSheetConnection connection) {
+    private void synchronize(Property property, RoomSheetConnection connection, Map<Integer, String> confirmedLeases) {
+        hostPlans.require(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC);
         var saved = json.readValue(connection.getMappingJson(), SavedMapping.class);
         var mapping = saved.mapping();
         Plan plan;
@@ -223,20 +231,35 @@ public class RoomSheetSyncService {
             var input = read(connection, tab, saved);
             var baselines = connection.getBaselineJson() == null ? Map.<Integer, Baseline>of()
                     : json.readValue(connection.getBaselineJson(), BASELINES);
-            plan = plan(property, mapping, input, baselines);
-            if (!plan.writes().isEmpty()) {
-                // Recheck headers, room keys, inputs and output coordinates just before a batch write.
+            plan = plan(property, saved, connection.getProofTab(), input, baselines, confirmedLeases, Set.of());
+            if (!plan.writes().isEmpty() || !confirmedLeases.isEmpty()) {
+                // Recheck reviewed dates and output coordinates just before applying the plan.
                 var current = read(connection, tab, saved);
                 if (!input.equals(current)) throw conflict("Trang tính vừa thay đổi. Sẽ kiểm tra lại trong lần đồng bộ kế tiếp.");
-                var targets = new HashMap<Integer, String>();
-                input.sources().values().forEach(source -> source.cells().forEach(cell -> targets.put(cell.row(), cell.value())));
-                var formulas = google.columns(connection.getSpreadsheetId(), tab, mapping.headerRow(), Set.of(mapping.writeColumn()), true);
+            }
+            if (!plan.writes().isEmpty()) {
+                var columns = new HashSet<Integer>();
+                plan.writes().forEach(write -> columns.add(write.column()));
+                var formulas = google.columns(connection.getSpreadsheetId(), tab, mapping.headerRow(), columns, true);
+                var blockedTenantRows = new HashSet<Integer>();
                 for (var write : plan.writes()) {
-                    String value = cell(formulas.get(mapping.writeColumn()), write.row() - mapping.headerRow() + 1);
-                    if (value.startsWith("=")) throw conflict("Có công thức trong ô trạng thái cần ghi. Hãy dùng cột trạng thái bằng văn bản.");
-                    if (!value.equals(targets.get(write.row()))) throw conflict("Ô trạng thái vừa thay đổi. Sẽ kiểm tra lại trong lần đồng bộ kế tiếp.");
+                    int column = write.column();
+                    String value = cell(formulas.get(column), write.row() - mapping.headerRow() + 1);
+                    boolean statusCell = column == mapping.writeColumn();
+                    if (value.startsWith("=")) {
+                        if (statusCell) throw conflict("Có công thức trong ô trạng thái cần ghi. Hãy dùng cột trạng thái bằng văn bản.");
+                        blockedTenantRows.add(write.row());
+                        continue;
+                    }
+                    String expected = input.value(write.row(), column, mapping.headerRow());
+                    if ((statusCell || expected.isBlank()) && !value.equals(expected)) {
+                        throw conflict("Ô trên Sheet vừa thay đổi. Sẽ kiểm tra lại trong lần đồng bộ kế tiếp.");
+                    }
                 }
-                google.write(connection.getSpreadsheetId(), tab.id(), plan.writes());
+                if (!blockedTenantRows.isEmpty()) {
+                    plan = plan(property, saved, connection.getProofTab(), input, baselines, confirmedLeases, blockedTenantRows);
+                }
+                if (!plan.writes().isEmpty()) google.write(connection.getSpreadsheetId(), tab.id(), plan.writes());
             }
         } catch (AppException failure) {
             connection.setError(failure.getMessage());
@@ -254,6 +277,9 @@ public class RoomSheetSyncService {
             }
             rentalContracts.recordSheetManagement(room, draft);
         }
+        for (var change : plan.identityUpdates()) {
+            rentalContracts.fillMissingSheetIdentity(change.room(), change.draft());
+        }
         connection.setBaselineJson(encode(plan.baselines()));
         connection.setSummaryJson(encode(plan.summary()));
         connection.setError(null);
@@ -262,11 +288,14 @@ public class RoomSheetSyncService {
         renewWatch(connection);
     }
 
-    private Plan plan(Property property, Mapping mapping, Read input, Map<Integer, Baseline> previous) {
+    private Plan plan(Property property, SavedMapping saved, String salt, Read input, Map<Integer, Baseline> previous,
+                      Map<Integer, String> confirmedLeases, Set<Integer> blockedTenantRows) {
+        var mapping = saved.mapping();
         var local = rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc(
                 property.getPropertyId(), property.getOwner().getUserId());
         var byKey = new HashMap<String, List<Room>>();
         var baselines = new HashMap<Integer, Baseline>();
+        var appliedRooms = new HashMap<Integer, String>();
         for (var room : local) {
             byKey.computeIfAbsent(RoomRules.numberKey(room.getRoomNumber()), key -> new ArrayList<>()).add(room);
             if (previous.containsKey(room.getRoomId())) baselines.put(room.getRoomId(), previous.get(room.getRoomId()));
@@ -274,7 +303,10 @@ public class RoomSheetSyncService {
         var writes = new ArrayList<Cell>();
         var imports = new ArrayList<LocalChange>();
         var contracts = new ArrayList<ManagementChange>();
+        var identityUpdates = new ArrayList<ManagementChange>();
         var issues = new ArrayList<Issue>();
+        var reviews = new ArrayList<LeaseReview>();
+        int confirmedCount = 0;
         int matched = 0, unlinked = 0;
         for (var entry : input.sources().entrySet()) {
             var candidates = byKey.get(entry.getKey());
@@ -293,19 +325,38 @@ public class RoomSheetSyncService {
                 issues.add(new Issue(room.getRoomNumber(), "Cột Trạng thái NestHub chứa giá trị ngoài danh sách. Hãy kiểm tra trước khi ghi."));
                 continue;
             }
-            if (source.issue() != null) {
-                issues.add(new Issue(room.getRoomNumber(), source.issue()));
-                // In inferred mode an unresolved roster can still receive the room's existing status.
-                if (mapping.inferred()) addWrites(writes, mapping, source, room.getStatus());
-                continue;
-            }
             if (!Set.of(VACANT, OCCUPIED).contains(room.getStatus())) {
                 issues.add(new Issue(room.getRoomNumber(), "Trạng thái phòng trên NestHub nằm ngoài phạm vi đồng bộ."));
                 continue;
             }
-            var direction = direction(previous.get(room.getRoomId()), source, room.getStatus());
+            var prior = previous.get(room.getRoomId());
+            var direction = source.issue() == null ? direction(prior, source, room.getStatus()) : null;
             if (direction == Direction.CONFLICT) {
                 issues.add(new Issue(room.getRoomNumber(), "Cả Google Sheets và NestHub đã thay đổi. Hãy đối chiếu để hai bên cùng trạng thái."));
+                continue;
+            }
+            Long exportedId = prior == null ? null : prior.exportedContractId();
+            if (mapping.tenantColumn() != null && OCCUPIED.equals(room.getStatus())
+                    && (direction != Direction.SHEET || prior == null || mapping.inferred() && VACANT.equals(source.status()))
+                    && (source.issue() == null || mapping.inferred() || source.cells().stream().allMatch(cell -> cell.value().isBlank()))) {
+                var export = rentalContracts.exportToSheet(room);
+                if (export != null && !Objects.equals(exportedId, export.contractId())) {
+                    var tenantWrites = export.writes(mapping, input, source);
+                    if (tenantWrites == null) {
+                        issues.add(new Issue(room.getRoomNumber(), "Dòng người thuê trên Sheet chưa trống hoặc có dữ liệu khác hợp đồng. Hãy đối chiếu trước khi ghi."));
+                    } else if (tenantWrites.stream().anyMatch(write -> blockedTenantRows.contains(write.row()))) {
+                        issues.add(new Issue(room.getRoomNumber(), "Ô thông tin người thuê trên Sheet có công thức. Hãy kiểm tra dòng này trước khi ghi."));
+                    } else {
+                        writes.addAll(tenantWrites);
+                        exportedId = export.contractId();
+                        direction = Direction.NESTHUB;
+                    }
+                }
+            }
+            if (direction == null) {
+                issues.add(new Issue(room.getRoomNumber(), source.issue()));
+                // In inferred mode an unresolved roster can still receive the room's existing status.
+                if (mapping.inferred()) addWrites(writes, mapping, source, room.getStatus());
                 continue;
             }
             String desired = room.getStatus();
@@ -324,31 +375,59 @@ public class RoomSheetSyncService {
             }
             RoomSheetManagementData.Draft draft = null;
             if (source.management() != null && direction != Direction.NESTHUB && OCCUPIED.equals(desired)) {
-                draft = source.management().draft();
-                if (draft == null) {
+                if (source.management().issue() != null) {
                     issues.add(new Issue(room.getRoomNumber(), source.management().issue()));
-                } else if (rentalContracts.alreadyImported(room, draft.start()) || tenancies.hasSheetLeaseOverlap(room, draft.start())) {
-                    if (direction == Direction.SHEET) {
-                        issues.add(new Issue(room.getRoomNumber(), "Ngày đến thuộc đợt thuê đã lưu. Kiểm tra hồ sơ trước khi mở lại phòng."));
-                        continue;
+                }
+                draft = source.management().draft();
+                if (draft != null) {
+                    if (rentalContracts.alreadyImported(room, draft.start())) {
+                        if (direction == Direction.SHEET) {
+                            issues.add(new Issue(room.getRoomNumber(), "Ngày đến trùng hợp đồng tạm đã lưu. Hãy kiểm tra ngày đến thực tế trên Sheet."));
+                            if (mapping.inferred()) addWrites(writes, mapping, source, room.getStatus());
+                            continue;
+                        }
+                        if (draft.primary().identity() != null) identityUpdates.add(new ManagementChange(room, draft));
+                        draft = null;
+                    } else {
+                        var history = tenancies.checkSheetHistory(room, draft.start(), draft.end());
+                        if (direction == Direction.SHEET && history != CLEAR) {
+                            var revision = source.fingerprint() + ":" + draft.start() + ":" + draft.end();
+                            if (history == PROTECTED || !revision.equals(confirmedLeases.get(room.getRoomId()))) {
+                                if (history == NEEDS_CONFIRMATION) {
+                                    reviews.add(new LeaseReview(room.getRoomId(), room.getRoomNumber(), draft.start(), draft.end(), revision));
+                                }
+                                String message = history == NEEDS_CONFIRMATION
+                                        ? "Kỳ thuê trên Sheet trùng kỳ của một hợp đồng tạm đã đóng. Hãy đối chiếu và xác nhận ngày thuê."
+                                        : "Kỳ thuê trên Sheet trùng lịch sử thuê cần bảo vệ. Hãy kiểm tra ngày thuê và hồ sơ của phòng.";
+                                issues.add(new Issue(room.getRoomNumber(), message));
+                                if (mapping.inferred()) addWrites(writes, mapping, source, room.getStatus());
+                                continue;
+                            }
+                            confirmedCount++;
+                        }
+                        if ((history == CLEAR || direction == Direction.SHEET) && managementAvailable(room, draft, issues)) {
+                            contracts.add(new ManagementChange(room, draft));
+                        } else {
+                            draft = null;
+                        }
                     }
-                    draft = null;
-                } else if (managementAvailable(room, draft, issues)) {
-                    contracts.add(new ManagementChange(room, draft));
-                } else {
-                    draft = null;
                 }
             }
             if (direction == Direction.SHEET) imports.add(new LocalChange(room, source.status(),
                     draft == null ? source.start() : draft.start(), draft == null ? source.end() : draft.end()));
             if (mapping.inferred() || direction == Direction.NESTHUB) addWrites(writes, mapping, source, desired);
-            // The explicit column also serves as input. Record the value we just wrote as its baseline.
-            String expected = !mapping.inferred() && direction == Direction.NESTHUB ? source.oppositeFingerprint() : source.fingerprint();
-            baselines.put(room.getRoomId(), new Baseline(expected, desired));
+            baselines.put(room.getRoomId(), new Baseline(source.fingerprint(), desired, exportedId));
+            appliedRooms.put(room.getRoomId(), entry.getKey());
         }
+        if (confirmedCount != confirmedLeases.size()) {
+            throw conflict("Dữ liệu cần xác nhận đã thay đổi. Hãy đồng bộ lại để xem kỳ thuê mới nhất.");
+        }
+        var projected = input.afterWrites(saved, salt, writes);
+        appliedRooms.forEach((id, key) -> baselines.computeIfPresent(id, (roomId, baseline) ->
+                new Baseline(projected.sources().get(key).fingerprint(), baseline.localStatus(), baseline.exportedContractId())));
         var summary = new Summary(matched, imports.size(), writes.size(), unlinked, input.rowsWithoutRoom(),
-                issues.size(), issues.stream().limit(40).toList(), contracts.size());
-        return new Plan(writes, imports, contracts, baselines, summary);
+                issues.size(), issues.stream().limit(40).toList(), contracts.size(), reviews.stream().limit(40).toList());
+        return new Plan(writes, imports, contracts, identityUpdates, baselines, summary);
     }
 
     private boolean managementAvailable(Room room, RoomSheetManagementData.Draft draft, List<Issue> issues) {

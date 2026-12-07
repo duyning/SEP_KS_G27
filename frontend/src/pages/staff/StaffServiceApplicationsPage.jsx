@@ -1,3 +1,4 @@
+import Link from '../../components/OperationsLink.jsx';
 import { hasServiceIdentity, identityLabel } from '../../services/service-registration.js';
 import useServiceLive from '../../hooks/useServiceLive.js';
 import { StaffListPanel, StaffListFilters, StaffListStatus, StaffListOpen, StaffListTag } from '../../components/StaffServiceListUI.jsx';
@@ -10,7 +11,7 @@ import UIButton from '../../components/common/Button.jsx';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import { serviceFileName } from '../../services/service-form.js';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { serviceReviewApi as api, validateServiceReview } from '../../services/service-review.js';
 import '../../styles/service-applications.css';

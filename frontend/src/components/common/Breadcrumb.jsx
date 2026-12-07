@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import Link from '../OperationsLink.jsx';
+import { operationsDestination } from '../../routing/operations-navigation.js';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 export const PageTitleContext = createContext(null);
 export function useBreadcrumbTitle(title) {
@@ -16,10 +17,10 @@ export function breadcrumbItems(screen, portal, title, search = '') {
   if (screen.path === '/') return [{ label: 'NestHub' }];
   const items = [{ label: 'NestHub', to: '/' }];
   if (portal !== 'public' && screen.path !== '/' + portal) items.push({ label: { host: 'Chủ trọ', staff: 'Nhân viên', admin: 'Quản trị hệ thống' }[portal], to: '/' + portal });
-  const parent = parents[screen.path]; if (parent) items.push({ to: parent[0], label: parent[1] });
+  const parent = parents[screen.componentPath || screen.path]; if (parent) items.push({ to: operationsDestination(portal === 'admin' ? 'ADMIN' : 'STAFF', parent[0]), label: parent[1] });
   const applicationId = new URLSearchParams(search).get('id');
-  if (screen.path === '/staff/service-applications' && applicationId) items.push({ to: screen.path, label: screen.title });
-  items.push({ label: title || (screen.path === '/staff/service-applications' && applicationId ? 'Hồ sơ #' + applicationId : screen.title) });
+  if ((screen.componentPath || screen.path) === '/staff/service-applications' && applicationId) items.push({ to: screen.path, label: screen.title });
+  items.push({ label: title || ((screen.componentPath || screen.path) === '/staff/service-applications' && applicationId ? 'Hồ sơ #' + applicationId : screen.title) });
   return items;
 }
 export default function Breadcrumb({ items, mobileBackTo }) {

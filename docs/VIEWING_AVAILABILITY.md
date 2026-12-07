@@ -16,7 +16,9 @@ Lịch xem không giữ chỗ/không trừ phòng trống, không tự đổi tr
 
 Đề xuất chứa khoảng giờ và một giờ hẹn cụ thể là **đầu khoảng giờ rảnh**. Khoảng giờ
 phải cùng ngày và bắt đầu cách hiện tại hơn 30 phút, tối đa 30 ngày tới (giờ Việt Nam).
-Người đặt nhận thông báo và thấy hai lựa chọn ở thông báo hoặc chi tiết `/bookings`:
+Người đặt nhận thông báo và trả lời ngay trong phần Thông báo. Khối đề xuất và hai
+nút trả lời không hiển thị trong chi tiết `/bookings`; danh sách lịch và hồ sơ có
+liên kết **Mở thông báo để trả lời**. Hai lựa chọn trong thông báo:
 
 - **Chấp nhận giờ mới**: đổi cùng request sang giờ đầu khoảng, APPROVED ngay,
   thông báo cả hai bên. Máy chủ kiểm tra quyền, revision, phòng còn công khai/trống,

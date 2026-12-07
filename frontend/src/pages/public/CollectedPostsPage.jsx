@@ -1,5 +1,6 @@
+import Link from '../../components/OperationsLink.jsx';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import { Globe, Newspaper, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';

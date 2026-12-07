@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Clipboard, Download, ExternalLink, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Modal, StateView } from '../../components/PortalUI.jsx';
+import CommonModal from '../../components/common/Modal.jsx';
 import { roomSheetApi, sheetColumnLetter, suggestRoomSheetMapping } from '../../services/room-sheet.js';
 import '../../styles/host-room-sheet.css';
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 const date = value => value ? dateFormat.format(new Date(value)) : 'Chưa có';
+const leaseDateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const leaseDate = value => leaseDateFormat.format(new Date(`${value}T00:00:00`));
 const optional = value => value === '' || value == null ? null : Number(value);
 const button = 'p-button';
 const primary = 'p-button primary';
@@ -211,7 +214,7 @@ function Setup({ id, state, setState, perform, busy }) {
             columns={columns} value={fields.endColumn} disabled={busy} onChange={value => changeField('endColumn', value)} />
         </div>
         {mode === 'tenant' && <>
-          <p>Tạo cột <strong>Trạng thái NestHub</strong> trong trang tính rồi bấm <strong>Đọc cột</strong> để chọn cột đó. NestHub ghi kết quả vào cột này và giữ nguyên tên người thuê.</p>
+          <p>Tạo cột <strong>Trạng thái NestHub</strong> trong trang tính rồi bấm <strong>Đọc cột</strong> để chọn cột ghi trạng thái.</p>
           <fieldset className="sheet-options" disabled={busy}>
             <legend>Khi mọi dòng của phòng đều thiếu tên người thuê</legend>
             <label><input type="radio" name="blank-sheet-rule" checked={!blankMeansVacant} onChange={() => { setBlankMeansVacant(false); resetPreview(); }} /> Đánh dấu cần xác minh</label>
@@ -220,6 +223,7 @@ function Setup({ id, state, setState, perform, busy }) {
         </>}
         <fieldset className="sheet-options sheet-management-options" disabled={busy}>
           <legend>Hợp đồng và điện nước</legend>
+          <p>Khi phòng chuyển sang Đang thuê trên NestHub, lượt đồng bộ kế tiếp điền thông tin người thuê chính và kỳ thuê vào các cột đã ánh xạ.</p>
           <label><input type="checkbox" checked={createManagement} onChange={event => {
             setCreateManagement(event.target.checked);
             resetPreview();
@@ -264,8 +268,10 @@ function RoomSheet({ id }) {
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [leaseReviews, setLeaseReviews] = useState(null);
   const operation = useRef(null);
   const roomsUrl = `/host/rooms?propertyId=${id}`;
+  const availableReviews = state?.summary?.leaseReviews ?? [];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -316,8 +322,8 @@ function RoomSheet({ id }) {
       <a className={button} href="/nesthub-mau-dong-bo-phong.xlsx" download><Download size={16} aria-hidden="true" /> Tải mẫu sổ người thuê</a>
       <p>Nhập mẫu vào Google Sheets hoặc kết nối sổ đang dùng.</p>
     </div>
-    {failure && !confirmDisconnect && <p className="sheet-error" role="alert">{failure}</p>}
-    {busy && !confirmDisconnect && <p className="sheet-progress" role="status">Đang xử lý với Google Sheets…</p>}
+    {failure && !confirmDisconnect && !leaseReviews && <p className="sheet-error" role="alert">{failure}</p>}
+    {busy && !confirmDisconnect && !leaseReviews && <p className="sheet-progress" role="status">Đang xử lý với Google Sheets…</p>}
     {!state && (failure ? <button className={button} onClick={() => { setFailure(''); setRevision(value => value + 1); }}>Thử lại</button> : <StateView kind="loading" />)}
     {state && !state.configured && <StateView message="Máy chủ chưa cấu hình tài khoản kết nối Google Sheets." />}
     {state?.configured && !state.active && <Setup id={id} state={state} setState={setState} perform={perform} busy={busy} />}
@@ -332,10 +338,34 @@ function RoomSheet({ id }) {
         <button type="button" className={primary} disabled={busy || !state.configured} onClick={() => perform(async signal => setState(await roomSheetApi.sync(id, signal)))}>
           <RefreshCw size={16} aria-hidden="true" /> Đồng bộ ngay
         </button>
+        {availableReviews.length > 0 && <button type="button" className={button} disabled={busy} onClick={() => {
+          setFailure('');
+          setLeaseReviews(availableReviews);
+        }}>Đối chiếu kỳ thuê ({availableReviews.length})</button>}
         <a className={button} href={state.spreadsheetUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> Mở bảng tính</a>
         <button type="button" className={button} disabled={busy} onClick={() => { setFailure(''); setConfirmDisconnect(true); }}>Ngắt kết nối</button>
       </div>
     </section>}
+    {leaseReviews && <CommonModal title="Đối chiếu kỳ thuê từ Google Sheets" className="sheet-lease-review" closeDisabled={busy}
+      onClose={() => setLeaseReviews(null)} footer={<div className="sheet-actions">
+        <button type="button" className={button} disabled={busy} onClick={() => setLeaseReviews(null)}>Quay lại</button>
+        <button type="button" className={primary} disabled={busy} onClick={() => perform(async signal => {
+          const confirmedLeases = Object.fromEntries(leaseReviews.map(({ roomId, revision }) => [roomId, revision]));
+          const result = await roomSheetApi.sync(id, signal, confirmedLeases);
+          setState(result);
+          if (result.error) setFailure(result.error);
+          else setLeaseReviews(null);
+        })}>Xác nhận {leaseReviews.length} phòng theo Sheet</button>
+      </div>}>
+      <p>Xác nhận khi các phòng dưới đây đang có người thuê và ngày thuê trên Sheet đã đúng. NestHub sẽ cập nhật trạng thái và tạo hợp đồng tạm cho các kỳ này.</p>
+      <ul className="sheet-issues">
+        {leaseReviews.map(({ roomId, room, startDate, endDate }) => <li key={roomId}>
+          <strong>{room}</strong> · {leaseDate(startDate)} – {leaseDate(endDate)}
+        </li>)}
+      </ul>
+      {failure && <p className="sheet-error" role="alert">{failure}</p>}
+      {busy && <p className="sheet-progress" role="status">Đang cập nhật phòng từ Google Sheets…</p>}
+    </CommonModal>}
     {confirmDisconnect && <Modal title="Ngắt kết nối Google Sheets?" onClose={() => { if (!busy) setConfirmDisconnect(false); }}>
       <p>NestHub sẽ dừng đồng bộ. Những cập nhật đã thực hiện sẽ được giữ lại.</p>
       {failure && <p className="sheet-error" role="alert">{failure}</p>}

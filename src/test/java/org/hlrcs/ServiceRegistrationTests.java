@@ -17,6 +17,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
 class ServiceRegistrationTests {
@@ -33,7 +34,65 @@ class ServiceRegistrationTests {
     @Autowired ModerationLogRepository logs;
     @Autowired ServiceRatingRepository ratings;
     @Autowired ServiceComplaintRepository complaints;
+    @Autowired UserNoticeRepository notices;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     private final HttpClient client = HttpClient.newHttpClient();
+
+    @Test void approvedAndRejectedServiceNoticesUseTheExistingInboxAndExactApplicationLink() throws Exception {
+        for (var decisions : List.of(List.of("APPROVE","APPROVE"),List.of("REJECT","REJECT"),List.of("APPROVE","REJECT"))) {
+            var owner=account();String own=token(owner), stranger=token(account());int id=application(owner);
+            var reviewed=review(token(account(UserRole.STAFF)),id,decisions.get(0),decisions.get(1),"Đã kiểm tra nội dung và giấy tờ dịch vụ.");
+            assertEquals(200,reviewed.statusCode(),reviewed.body());
+            var feed=api(own,"GET","/api/notifications?category=APPLICATION",null);
+            var data=json.readTree(feed.body()).path("data");assertEquals(1,data.path("unreadCount").asInt());
+            assertEquals(1,data.path("items").size());var notification=data.path("items").get(0);
+            assertEquals(decisions.get(1).equals("APPROVE")?"APPROVED":"REJECTED",notification.path("kind").asString());
+            assertEquals(id,notification.path("referenceId").asInt());
+            assertEquals("/services?applicationId="+id,notification.path("target").asString());
+            assertTrue(notification.path("title").asString().contains("dịch vụ"));
+            assertTrue(notification.path("content").asString().contains("Đã kiểm tra nội dung và giấy tờ dịch vụ."));
+            if(decisions.get(0).equals("APPROVE")&&decisions.get(1).equals("REJECT"))
+                assertTrue(notification.path("content").asString().contains("chưa được duyệt để công khai"));
+            assertEquals(404,api(stranger,"PUT","/api/notifications/"+notification.path("id").asString()+"/read",null).statusCode());
+            assertEquals(200,api(own,"PUT","/api/notifications/"+notification.path("id").asString()+"/read",null).statusCode());
+            assertEquals(0,json.readTree(api(own,"GET","/api/notifications",null).body()).path("data").path("unreadCount").asInt());
+            assertEquals(409,review(token(account(UserRole.ADMIN)),id,decisions.get(0),decisions.get(1),"Không xử lý lại hồ sơ đã duyệt.").statusCode());
+            assertEquals(1,notices.findByRecipient_UserId(owner.getUserId()).size());
+        }
+    }
+
+    @Test void supplementRoundsAndFinalReviewNotifyApplicantInRealtimeWithoutLeakingToOthers() throws Exception {
+        var owner=account();String own=token(owner), stranger=token(account()), staff=token(account(UserRole.STAFF));int id=application(owner);
+        var ownerStream=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/viewings/updates")
+                .header("Authorization","Bearer "+own)).andReturn();
+        var otherStream=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/viewings/updates")
+                .header("Authorization","Bearer "+stranger)).andReturn();
+        assertEquals(200,supplement(staff,id,0).statusCode());
+        assertEquals(409,supplement(staff,id,0).statusCode());
+        var first=json.readTree(api(own,"GET","/api/notifications?kind=NEEDS_SUPPLEMENT",null).body()).path("data").path("items").get(0);
+        assertEquals(id,first.path("referenceId").asInt());assertEquals("/services?applicationId="+id,first.path("target").asString());
+        assertTrue(first.path("content").asString().contains("Vui lòng bổ sung giấy phép và sửa mô tả dịch vụ."));
+        var submitted=resubmit(own,id,1,List.of(),"",0);assertEquals(200,submitted.statusCode(),submitted.body());
+        assertEquals(200,supplement(staff,id,2).statusCode());
+        submitted=resubmit(own,id,3,List.of(),"",0);assertEquals(200,submitted.statusCode(),submitted.body());
+        assertEquals(200,reviewRevision(staff,id,"APPROVE","APPROVE","",4).statusCode());
+        assertEquals(3,notices.findByRecipient_UserId(owner.getUserId()).size());
+        assertEquals(4,ownerStream.getResponse().getContentAsString().split("data:refresh",-1).length-1);
+        assertEquals(1,otherStream.getResponse().getContentAsString().split("data:refresh",-1).length-1);
+        assertEquals(0,json.readTree(api(stranger,"GET","/api/notifications?category=APPLICATION",null).body()).path("data").path("items").size());
+    }
+
+    @Test void concurrentReviewsCreateOnlyOneNoticeAndFailedActionsCreateNone() throws Exception {
+        var owner=account();String own=token(owner), staff=token(account(UserRole.STAFF)), admin=token(account(UserRole.ADMIN));int id=application(owner);
+        assertEquals(403,review(own,id,"APPROVE","APPROVE","").statusCode());
+        assertEquals(400,review(staff,id,"REJECT","REJECT","").statusCode());
+        assertEquals(409,reviewRevision(staff,id,"APPROVE","APPROVE","",1).statusCode());
+        assertTrue(notices.findByRecipient_UserId(owner.getUserId()).isEmpty());
+        var a=java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return review(staff,id,"APPROVE","APPROVE","").statusCode();}catch(Exception e){throw new RuntimeException(e);}});
+        var b=java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return review(admin,id,"REJECT","REJECT","Thông tin đăng ký chưa đủ điều kiện.").statusCode();}catch(Exception e){throw new RuntimeException(e);}});
+        var codes=new ArrayList<>(List.of(a.get(),b.get()));codes.sort(Integer::compareTo);assertEquals(List.of(200,409),codes);
+        assertEquals(1,notices.findByRecipient_UserId(owner.getUserId()).size());
+    }
 
     @Test void formerAiAccountCannotReviewApplications() throws Exception {
         var owner = account(); int id = application(owner);

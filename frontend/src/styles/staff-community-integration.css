@@ -89,6 +89,6 @@
  .staff-community-prototype .verif-results-count {grid-column:1/-1;text-align:left;margin:0;color:#475569}
  .staff-community-prototype :is(.verif-search-input,.verif-select,.btn-reset-filters,.comm-action-btn,.btn-staff-primary,.btn-staff-secondary) {min-height:44px}
  .staff-community-prototype .staff-footer {margin-top:20px;padding-top:12px;gap:6px}
- .staff-portal:has(.staff-community-prototype #mobileCommunityPosts, .staff-community-prototype .moderation-filter-toggle) .portal-menu-toggle {min-width:44px;min-height:44px}
+ :is(.staff-portal, .admin-portal):has(.staff-community-prototype #mobileCommunityPosts, .staff-community-prototype .moderation-filter-toggle) .portal-menu-toggle {min-width:44px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.staff-community-prototype * {animation:none!important;transition:none!important}}

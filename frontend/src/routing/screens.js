@@ -1,3 +1,4 @@
+import { operationsDestination } from './operations-navigation.js';
 // Roles mirror SecurityConfig, including ADMIN access to host/staff areas.
 export const roleLabels = { USER: 'Người thuê', ROOM_HOST: 'Chủ trọ', STAFF: 'Nhân viên vận hành', ADMIN: 'Quản trị viên' };
 export const portalRoles = { public: null, favorites: ['USER', 'ROOM_HOST'], member: ['USER', 'ROOM_HOST', 'STAFF', 'ADMIN'], host: ['ROOM_HOST', 'ADMIN'], staff: ['STAFF', 'ADMIN'], admin: ['ADMIN'] };
@@ -64,9 +65,16 @@ export const screens = [
   screen('staff-community-moderation-detail.html', '/staff/community/detail', 'staff', 'Chi tiết thẩm định bài viết', 'detail', { sections: ['Nội dung bài viết', 'Tác giả & thông tin liên quan', 'Lịch sử kiểm duyệt'], actions: ['Yêu cầu chỉnh sửa', 'Từ chối bài viết', 'Duyệt bài viết'] }),
   screen('staff-assistance-requests.html', '/staff/assistance', 'staff', 'Yêu cầu hỗ trợ từ đối tác', 'list', { metrics: ['Tổng yêu cầu', 'Chờ xử lý', 'Đang xử lý', 'Đã hoàn tất'], columns: ['Mã yêu cầu & nội dung', 'Chủ trọ', 'Vấn đề', 'Ngày gửi', 'Trạng thái', 'Thao tác'], filters: ['Tất cả trạng thái', 'Chờ xử lý', 'Đang xử lý', 'Chờ chủ trọ bổ sung', 'Đã giải quyết'] }),
   screen('staff-assistance-request-detail.html', '/staff/assistance/detail', 'staff', 'Chi tiết yêu cầu hỗ trợ', 'supportDetail', { sections: ['Nội dung yêu cầu từ Chủ trọ', 'Thông tin liên quan (Nhà trọ)', 'Lịch sử xử lý & Nhật ký nghiệp vụ'] }),
+  screen(null, '/admin/host-plans', 'admin', 'Gói chủ trọ', 'hostPlans', { integration:'connected' }),
+  screen(null, '/host/plan', 'host', 'Gói sử dụng', 'hostPlan', { integration:'connected' }),
   screen('admin-dashboard.html', '/admin', 'admin', 'Bảng điều khiển quản trị', 'admin', { integration: 'connected', metrics: ['Tài khoản hệ thống', 'Hồ sơ chờ xác minh', 'Bài viết chờ duyệt', 'Công việc cần xử lý'] }),
   screen(null, '/admin/community/reports', 'admin', 'Báo cáo bài viết cộng đồng', 'communityReports', { integration: 'connected' }),
   screen(null, '/admin/community/comment-reports', 'admin', 'Báo cáo bình luận cộng đồng', 'communityCommentReports', { integration: 'connected' }),
 ];
+// Derive Admin routes from Staff screens so new operational modules are inherited.
+screens.push(...screens.filter(item => item.portal === 'staff').map(item => ({
+  ...item, source: null, path: operationsDestination('ADMIN', item.path), portal: 'admin',
+  componentPath: item.path, ...(item.path === '/staff' ? { title: 'Hàng đợi vận hành' } : {}),
+})));
 export const findScreen = pathname => screens.find(item => item.path === pathname);
 export const legacyTarget = filename => screens.find(item => item.source === filename)?.path;

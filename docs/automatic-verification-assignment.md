@@ -1,5 +1,7 @@
 # Tự động phân công xác minh nhà trọ
 
+> Cập nhật 03/12/2026: Admin kế thừa quyền xử lý của Staff, được xét duyệt hồ sơ nhà trọ mà không cần phân công; vẫn cấm tự duyệt và kiểm tra ownership/version/khóa giao dịch. Các mô tả Admin chỉ giám sát bên dưới là lịch sử, đã được thay thế. Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#admin-operational-inheritance-2026-12-03).
+
 ## Chính sách
 
 Tự động phân công áp dụng cho hồ sơ xác minh nhà trọ mới và đề nghị thay đổi

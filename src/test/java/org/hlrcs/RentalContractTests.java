@@ -43,6 +43,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
         "app.maps.vietmap.enabled=false","rental.contract.scan.key=","tenant.identity.vlm.key=","tenant.identity.claude.key=","xai.grok.api-key=",
         "app.contract-signing.public-url=https://nesthub.example","app.contract-signing.otp-template=OTP {code}",
+        "app.public-base-url=https://viewing.nesthub.example",
         "app.registration.mail-from=no-reply@nesthub.example","app.billing.email.allowlist="})
 @ActiveProfiles("test") @TestPropertySource("classpath:application-test.properties")
 class RentalContractTests {
@@ -156,6 +157,28 @@ class RentalContractTests {
         var unexpected = HttpRequest.newBuilder(endpoint).header("Content-Type", "application/json")
                 .header("Origin", "https://unconfigured.example").POST(HttpRequest.BodyPublishers.ofString(body)).build();
         assertEquals(403, http.send(unexpected, HttpResponse.BodyHandlers.discarding()).statusCode());
+        var viewing = HttpRequest.newBuilder(endpoint).header("Content-Type", "application/json")
+                .header("Origin", "https://viewing.nesthub.example").POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        assertEquals(403, http.send(viewing, HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+
+    @Test void depositReceiptCorsAllowsTheConfiguredViewingOrigin() throws Exception {
+        var endpoint = URI.create("http://localhost:" + env.getProperty("local.server.port") + "/api/public/deposits/test");
+        var viewingOrigin = "https://viewing.nesthub.example";
+        var allowed = http.send(depositPreflight(endpoint, viewingOrigin), HttpResponse.BodyHandlers.discarding());
+        assertEquals(200, allowed.statusCode());
+        assertEquals(viewingOrigin, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+        assertEquals("X-Receipt-Token", allowed.headers().firstValue("Access-Control-Allow-Headers").orElseThrow());
+
+        var rejected = http.send(depositPreflight(endpoint, "https://unconfigured.trycloudflare.com"), HttpResponse.BodyHandlers.discarding());
+        assertEquals(403, rejected.statusCode());
+    }
+
+    private static HttpRequest depositPreflight(URI endpoint, String origin) {
+        return HttpRequest.newBuilder(endpoint).header("Origin", origin)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "X-Receipt-Token")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
     }
 
     @Test void tenantScanRequiresRoomOwnershipConsentAndVlmConfiguration() throws Exception {

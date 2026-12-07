@@ -29,6 +29,6 @@ public class StaffController {
     }
     public record Review(@NotBlank String decision, @Size(max = 2000) String note, @Size(max=18) List<String> requestedFields, @Size(max=18) Map<String, @Size(max = 500) String> fieldNotes, @NotNull @PositiveOrZero Long assignmentVersion) {}
     @PostMapping("/verifications/{id}/review")
-    @PreAuthorize("hasRole('STAFF') and !hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     public ApiResponse<Detail> review(@PathVariable Integer id, @Valid @RequestBody Review review) { return ApiResponse.success(service.review(id, review.decision(), review.note(),review.requestedFields(),review.fieldNotes(),review.assignmentVersion())); }
 }

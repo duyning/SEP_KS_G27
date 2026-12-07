@@ -1,5 +1,7 @@
 # Phân công Staff xác minh nhà trọ
 
+> Cập nhật 03/12/2026: Admin kế thừa quyền xử lý của Staff, được xét duyệt hồ sơ nhà trọ mà không cần phân công; vẫn cấm tự duyệt và kiểm tra ownership/version/khóa giao dịch. Các mô tả Admin chỉ giám sát bên dưới là lịch sử, đã được thay thế. Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#admin-operational-inheritance-2026-12-03).
+
 > Cập nhật: vận hành thường đã có [tự động phân công](automatic-verification-assignment.md).
 > Phần provisioning thủ công bên dưới chỉ dành cho phát triển/test; không còn là
 > cách cấp người phụ trách cho hồ sơ mới trong vận hành.

@@ -10,6 +10,7 @@ import org.hlrcs.exception.AppException;
 import org.hlrcs.exception.BadRequestException;
 import org.hlrcs.exception.ResourceNotFoundException;
 import org.hlrcs.repository.RentalContractRepository;
+import org.hlrcs.repository.RoomBillRepository;
 import org.hlrcs.repository.RoomTenancyRepository;
 import org.hlrcs.repository.RoomUtilityReadingRepository;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,7 @@ public class RoomTenancyService {
     private final RoomTenancyRepository tenancies;
     private final RoomUtilityReadingRepository utilityReadings;
     private final RentalContractRepository contracts;
+    private final RoomBillRepository bills;
     private final ObjectMapper json;
 
     public record Profile(LocalDate today, Tenancy current, List<Tenancy> history) {}
@@ -104,9 +106,31 @@ public class RoomTenancyService {
         }
     }
 
-    boolean hasSheetLeaseOverlap(Room room, LocalDate start) {
-        return tenancies.existsByRoomIdAndOwnerIdAndClosedDateGreaterThan(room.getRoomId(), ownerId(room), start)
-                || contracts.existsByRoomIdAndOwnerIdAndClosedAtGreaterThan(room.getRoomId(), ownerId(room), start.plusDays(1).atStartOfDay());
+    enum SheetHistory { CLEAR, NEEDS_CONFIRMATION, PROTECTED }
+
+    SheetHistory checkSheetHistory(Room room, LocalDate start, LocalDate end) {
+        var oldContracts = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), ownerId(room))
+                .stream().collect(Collectors.toMap(RentalContract::getId, Function.identity()));
+        var result = SheetHistory.CLEAR;
+        for (var lease : tenancies.findByRoomIdAndOwnerIdOrderByIdDesc(room.getRoomId(), ownerId(room))) {
+            var contract = lease.getContractId() == null ? null : oldContracts.remove(lease.getContractId());
+            if (lease.getClosedDate() == null || !start.isBefore(lease.getClosedDate()) || end.isBefore(lease.getStartDate())) continue;
+            if (!canReviewSheetHistory(lease, contract)) return SheetHistory.PROTECTED;
+            // An unused management record may have been closed after its planned term.
+            if (!start.isAfter(lease.getEndDate())) result = SheetHistory.NEEDS_CONFIRMATION;
+        }
+        for (var contract : oldContracts.values()) {
+            if (contract.getClosedAt() != null && start.isBefore(contract.getClosedAt().toLocalDate())
+                    && !end.isBefore(contract.getStartDate())) return SheetHistory.PROTECTED;
+        }
+        return result;
+    }
+
+    private boolean canReviewSheetHistory(RoomTenancy lease, RentalContract contract) {
+        return contract != null && contract.getSheetLeaseKey() != null && "CLOSED".equals(contract.getStatus())
+                && contract.getOwnerSignatureJson() == null && contract.getTenantSignatureJson() == null
+                && lease.getFinalElectricityReading() == null && lease.getFinalWaterReading() == null
+                && !bills.existsByTenancyId(lease.getId()) && !utilityReadings.existsByTenancyId(lease.getId());
     }
 
     void attachSheetManagement(Room room, RentalContract contract, RoomSheetManagementData.Draft draft) {
@@ -414,7 +438,7 @@ public class RoomTenancyService {
         return value.trim();
     }
 
-    private String phoneDigits(String value) {
+    static String phoneDigits(String value) {
         var digits = value == null ? "" : value.replaceAll("\\D", "");
         return digits.startsWith("84") && digits.length() == 11 ? "0" + digits.substring(2) : digits;
     }

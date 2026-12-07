@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronRight, RefreshCw } from 'lucide-react';
 import { ViewingStatus } from './ViewingUI.jsx';
-import { formatViewingSlot, viewingLink } from '../services/viewings.js';
+import { formatViewingSlot, viewingLink, viewingOfferLink } from '../services/viewings.js';
 import '../styles/profile-appointments.css';
 
 export default function ProfileUpcomingViewings({ items, error, reload }) {
@@ -18,7 +18,7 @@ export default function ProfileUpcomingViewings({ items, error, reload }) {
       <div className="appointment-main-info">
         <div className="profile-appointment-title"><h3 className="appointment-room-title">{item.propertyName}</h3><span className="profile-appointment-type">{item.roomType}</span></div>
         <p className="appointment-meta-row"><CalendarDays size={16} aria-hidden="true" /><time dateTime={item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate}>{formatViewingSlot(item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate)}</time></p>
-        {item.status==='PENDING'&&item.offerFrom&&<p>Chủ trọ đề xuất giờ mới. Mở chi tiết để trả lời.</p>}
+        {item.status==='PENDING'&&item.offerFrom&&<p>Chủ trọ đề xuất giờ mới. <Link to={viewingOfferLink(item.bookingId)}>Mở thông báo để trả lời</Link>.</p>}
         <ViewingStatus status={item.status} />
       </div>
       <Link className="btn-secondary" to={viewingLink(item.bookingId)} aria-label={`Xem lịch #${item.bookingId} tại ${item.propertyName}`}>Xem chi tiết<ChevronRight size={16} aria-hidden="true" /></Link>

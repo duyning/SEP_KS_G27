@@ -11,6 +11,7 @@ import HostSetupRequired from '../../components/HostSetupRequired.jsx';
 
 import { Modal, StateView, useToast } from '../../components/PortalUI.jsx';
 import { CopyPhoneButton, useViewingData, ViewingDetails, ViewingStatus } from '../../components/ViewingUI.jsx';
+import ViewingOffer from '../../components/ViewingOffer.jsx';
 import { viewingApi, canReviewViewing, hasViewingOffer, canRespondViewingOffer, viewingStatuses, viewingDateRange } from '../../services/viewings.js';
 
 
@@ -73,6 +74,7 @@ function HostViewingDetail({ item, canDecide, onDecision, onRefresh, onBusy, onC
   const { data: availableRooms, error, reload } = useViewingData(load, item.bookingId);
   return <>
     <ViewingDetails item={item} host onContactChange={onContactChange} />
+    <ViewingOffer item={item} host />
     <div className="host-viewings-availability">
       {error ? <><p role="alert">{error}</p><UIButton type="button" className="p-button" onClick={reload}>Kiểm tra lại phòng trống</UIButton></>
         : <p role="status">{availableRooms === undefined ? 'Đang kiểm tra phòng trống…' : availableRooms > 0

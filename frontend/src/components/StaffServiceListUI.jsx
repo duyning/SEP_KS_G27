@@ -1,5 +1,6 @@
+import Link from './OperationsLink.jsx';
 import UIButton from './common/Button.jsx';
-import { Link } from 'react-router-dom';
+
 import '../styles/staff-service-lists.css';
 
 export function StaffListIcon({ type }) {

@@ -3,6 +3,7 @@ package org.hlrcs.service;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.hlrcs.exception.BadRequestException;
+import org.hlrcs.service.sheets.GoogleSheetClient.Cell;
 
 import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
@@ -81,11 +82,30 @@ public final class RoomSheetData {
     }
 
     public record SavedMapping(Mapping mapping, Map<Integer, String> headers) {}
-    public record Baseline(String sheetFingerprint, String localStatus) {}
-    record Source(String status, String fingerprint, String oppositeFingerprint, LocalDate start, LocalDate end,
+    public record Baseline(String sheetFingerprint, String localStatus, Long exportedContractId) {}
+    record Source(String status, String fingerprint, LocalDate start, LocalDate end,
                   List<CellState> cells, String issue, RoomSheetManagementData.Result management) {}
     record CellState(int row, String value) {}
-    record Read(Map<String, Source> sources, int rowsWithoutRoom) {}
+    record Read(Map<String, Source> sources, int rowsWithoutRoom, Map<Integer, List<String>> columns) {
+        String value(int row, int column, int headerRow) {
+            return cell(columns.get(column), row - headerRow + 1);
+        }
+
+        Read afterWrites(SavedMapping saved, String salt, List<Cell> writes) {
+            if (writes.isEmpty()) return this;
+            var updated = new HashMap<>(columns);
+            var changed = new HashSet<Integer>();
+            for (var write : writes) {
+                int column = write.column();
+                if (changed.add(column)) updated.put(column, new ArrayList<>(updated.get(column)));
+                var values = updated.get(column);
+                int index = write.row() - saved.mapping().headerRow() + 1;
+                while (values.size() <= index) values.add("");
+                values.set(index, write.value());
+            }
+            return read(saved, updated, salt);
+        }
+    }
     enum Direction { MATCHED, SHEET, NESTHUB, CONFLICT }
 
     static Direction direction(Baseline baseline, Source source, String local) {
@@ -130,7 +150,7 @@ public final class RoomSheetData {
         }
         var result = new LinkedHashMap<String, Source>();
         groups.forEach((room, rows) -> result.put(room, source(rows, mapping, salt)));
-        return new Read(result, withoutRoom);
+        return new Read(result, withoutRoom, columns);
     }
 
     private record Row(int index, String tenant, String status, String arrival, String end, String output,
@@ -160,18 +180,17 @@ public final class RoomSheetData {
                 end = ends.get(0);
             }
         }
-        // Output cells are excluded in inferred mode. A NestHub write must not change the input fingerprint.
+        // In inferred mode the status output column is separate from the roster evidence.
         var evidence = occupants.stream().map(row -> mapping.inferred()
                 ? fold(row.tenant()) + "\u001f" + row.arrival() + "\u001f" + row.end()
                 : row.arrival() + "\u001f" + row.end())
                 .sorted().toList();
         String evidenceKey = "\u001e" + String.join("\u001e", evidence);
         String fingerprint = fingerprint(salt, Objects.toString(state, "") + evidenceKey);
-        String opposite = mapping.inferred() || state == null ? null : fingerprint(salt, (VACANT.equals(state) ? OCCUPIED : VACANT) + evidenceKey);
         var cells = rows.stream().map(row -> new CellState(row.index(), row.output())).toList();
         var management = mapping.management() != null && OCCUPIED.equals(state)
                 ? RoomSheetManagementData.draft(rows.stream().map(Row::person).filter(Objects::nonNull).toList()) : null;
-        return new Source(state, fingerprint, opposite, start, end, cells, issue, management);
+        return new Source(state, fingerprint, start, end, cells, issue, management);
     }
 
     static String status(String value, Mapping mapping) {

@@ -1,3 +1,4 @@
+import { operationsDestination } from './routing/operations-navigation.js';
 
 import { Suspense, useLayoutEffect, useRef } from 'react';
 import {lazyPage as lazy} from './routing/lazy-page.js';
@@ -18,6 +19,7 @@ import { canAccess, landingFor, screens } from './routing/screens.js';
 
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const LegalPolicyPage = lazy(() => import('./pages/LegalPolicyPage.jsx'));
+const RoomDepositPage = lazy(() => import('./pages/public/RoomDepositPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const BecomeHostPage = lazy(() => import('./pages/HostOnboardingPage.jsx'));
 const ContractSigningPage = lazy(() => import('./pages/ContractSigningPage.jsx'));
@@ -30,6 +32,9 @@ function ScreenRoute({ screen }) {
   if (!canAccess(screen.portal, user)) {
     if (!user) return <Navigate to="/login" replace state={explicitLogout ? null : { from: `${location.pathname}${location.search}${location.hash}` }} />;
     return <Navigate to={landingFor(user)} replace />;
+  }
+  if (user?.role === 'ADMIN' && screen.portal === 'staff') {
+    return <Navigate to={operationsDestination(user.role, location.pathname + location.search + location.hash)} replace state={location.state} />;
   }
   if (screen.kind === 'redirect') return <Navigate to={`${screen.to}${location.search}${location.hash}`} replace />;
   if (screen.kind === 'legal') return <LegalPolicyPage policy={screen.policy} />;
@@ -114,6 +119,7 @@ export default function App() {
     <ToastProvider key={`${user?.userId || 'guest'}:${user?.role || 'public'}`}>
       <Suspense fallback={<GlobalLoading message={DEFAULT_GLOBAL_LOADING_MESSAGE} />}>
         <Routes>
+          <Route path="/viewing/:houseId" element={<Suspense fallback={<PageLoading/>}><RoomDepositPage/></Suspense>}/>
           {screens.map(screen => (
             <Route key={screen.path} path={screen.path} element={<ScreenRoute screen={screen} />} />
           ))}

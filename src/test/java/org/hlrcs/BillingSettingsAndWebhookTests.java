@@ -298,6 +298,14 @@ class BillingSettingsAndWebhookTests {
         assertEquals("UNMATCHED", unmatchedJson.path("status").asText());
         long unmatchedTxId = unmatchedJson.path("transactionId").asLong();
 
+        // Reconciliation of an issued invoice still works after transition access is revoked.
+        var admin = createUser(UserRole.ADMIN, "Quản trị viên đối soát", "0909888778");
+        var revoked = call(tokens.generateTokenFromUser(admin), "DELETE", "/api/admin/hosts/" + owner.getUserId() + "/plan", null);
+        assertEquals(200, revoked.statusCode(), revoked.body());
+        assertEquals("FREE", json.readTree(revoked.body()).path("data").path("type").asString());
+        var blocked = call(hostToken, "PUT", "/api/host/billing-settings", Map.of());
+        assertEquals(403, blocked.statusCode(), blocked.body());
+
         var assignRes = call(hostToken, "POST",
                 "/api/host/billing-settings/transactions/" + unmatchedTxId + "/assign",
                 Map.of("billId", bill2Id));

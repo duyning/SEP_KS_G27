@@ -1,5 +1,17 @@
 # HL-RCS — context và kiến trúc hiện tại
 
+Bổ sung 2026-12-03: [gói Freemium chủ trọ](HOST_FREEMIUM.md), Free mặc định, gói do Admin cấu hình/cấp/thu hồi, snapshot quyền theo lần cấp và kiểm tra hạn ở backend/worker.
+
+Bổ sung 2026-12-02: [QR xem phòng và đặt cọc trực tiếp](ROOM_DEPOSITS.md), cọc tiền
+mặt chủ trọ xác nhận, receiver SePay có audit/idempotency và SSE. Liên kết SePay
+cá nhân bằng API Token, chỉ gọi GET đọc tài khoản/giao dịch API v2 và hỗ trợ webhook
+cá nhân; không cần OAuth/Client ID/Secret. Module không tự thay thế hợp đồng cũ.
+
+Cập nhật 2026-11-30: thông báo xét duyệt đăng ký dịch vụ dùng `NoticeService` hiện có
+cho APPROVED/REJECTED/NEEDS_SUPPLEMENT, kèm lý do và link mở đúng hồ sơ qua
+`/services?applicationId=...`; quyền quản lý được duyệt không đồng nghĩa listing
+đã công khai. Xem [SERVICE_MANAGEMENT.md](SERVICE_MANAGEMENT.md).
+
 Bổ sung 2026-11-29: [giờ rảnh và phản hồi lịch xem phòng](VIEWING_AVAILABILITY.md),
 đề xuất có revision/deadline, người đặt đồng ý sẽ đổi giờ và xác nhận ngay; từ chối
 đóng lịch cũ để chọn lịch mới. SMS nhắc chủ trọ qua outbox/eSMS riêng, cần mẫu đã duyệt.
@@ -115,7 +127,7 @@ flowchart LR
     Browser[Browser] --> SPA[React SPA :5173]
     SPA --> HTTP[services/*.js - fetch/JWT]
     HTTP --> Proxy[Vite proxy /api]
-    Proxy --> Security[Spring Security / JWT :8080]
+    Proxy --> Security[Spring Security / JWT :18080]
     Security --> Controller[REST controllers / DTO validation]
     Controller --> Service[Business services / transactions]
     Service --> Repository[Spring Data JPA repositories]
@@ -355,8 +367,9 @@ Không tự import SQL hay chạy cleanup database để "đồng bộ" tài li�
 
 ## 10. Chạy và kiểm chứng
 
-- Backend: MySQL `hlrcs`, API mặc định 8080; frontend Vite 5173, proxy `/api`
-  tới 8080 hoặc `API_TARGET` cấu hình ở môi trường frontend.
+- Backend: MySQL `hlrcs`, Web API mặc định 18080; Vite 5173 proxy `/api`
+  tới 18080 hoặc `API_TARGET` cấu hình ở môi trường frontend. App API dùng
+  8081 và Expo dùng 8082.
 - CORS hỗ trợ localhost/127.0.0.1:5173. SPA cần fallback index.html khi deploy.
 - Lệnh từ root: `./mvnw.cmd spring-boot:run`; trong frontend:
   `npm install` lần đầu, `npm run dev`, `npm run build`, `npm test`.
@@ -404,3 +417,21 @@ Bộ lọc Admin có API `GET /api/admin/community/reports/stats` dành cho Admi
 Đã thêm phân tích report dành riêng cho Admin ACTIVE, dùng chung Gemini key/model/transport với kiểm duyệt bài nhưng prompt và hàng đợi riêng. Mỗi report mới có tác vụ; ảnh/video của bài và ảnh bằng chứng được kiểm tra lần lượt, kết quả tổng hợp theo bài. AI không tự giữ/ẩn bài hoặc đóng report. Admin vẫn xử lý một lần cho các report đang mở, kể cả khi AI lỗi/chưa xong. Dấu vân tay snapshot, generation và kiểm tra trạng thái khi hoàn tất loại bỏ kết quả trễ/cũ. Tác vụ/kết quả lưu tại `community_report_analyses`; API `/api/admin/community/reports/{id}/ai` (GET/POST), kết quả/tiến độ cập nhật qua realtime admin hiện có.
 
 Rule, giới hạn và cấu hình: [COMMUNITY_REPORT_AI_RULES.md](COMMUNITY_REPORT_AI_RULES.md). Kiểm thử model dùng giả lập, không phải kết quả đo độ chính xác Gemini thật.
+
+### Admin operational inheritance (2026-12-03)
+
+Admin now uses all Staff operational screens under /admin (for example
+/admin/collected-posts, /admin/verifications, /admin/community and
+/admin/service-applications). /admin/operations reuses the Staff work queue.
+Old Staff links redirect Admin users to the matching Admin screen, preserving
+query parameters, anchors and navigation state. Staff accounts retain /staff.
+Admin-specific accounts, assignment, audit, community reports and host plans
+remain available in the same sidebar. Shared REST endpoints remain /api/staff.
+
+Active Admins may now approve, reject or request supplements for property
+verification dossiers without a Staff assignment. Self-review and property
+ownership conflicts remain blocked. Account/record locks, assignment-version
+checks, document requirements, audit and notifications still apply. Staff
+assignment scope is unchanged. This supersedes the earlier Admin read-only
+verification policy. Assistance screens retain their existing labeled demo
+data; navigation inheritance does not turn prototype workflows into live APIs.

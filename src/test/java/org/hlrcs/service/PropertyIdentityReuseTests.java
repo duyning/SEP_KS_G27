@@ -8,6 +8,7 @@ import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,11 +21,13 @@ class PropertyIdentityReuseTests {
     PropertyDocumentRepository documents=mock(PropertyDocumentRepository.class);
     HostApplicationRepository applications=mock(HostApplicationRepository.class);
     HostApplicationIdentityRepository identities=mock(HostApplicationIdentityRepository.class);
+    HostPlanService hostPlans=mock(HostPlanService.class);
     PropertyRegistrationService service=new PropertyRegistrationService(auth,users,registrations,documents,
             new ObjectMapper(),mock(ApplicationEventPublisher.class),applications,identities);
     User owner=new User(); HostApplication application=new HostApplication(); HostApplicationIdentity identity=new HostApplicationIdentity();
     byte[] png={(byte)137,80,78,71,13,10,26,10,1};
     @BeforeEach void setup(){
+        ReflectionTestUtils.setField(service, "hostPlans", hostPlans);
         owner.setUserId(10);when(auth.getCurrentUser()).thenReturn(owner);
         when(users.findForRegistrationUpdate(10)).thenReturn(Optional.of(owner));
         when(registrations.findByUser_UserIdOrderByCreatedAtDesc(10)).thenReturn(List.of());
@@ -43,6 +46,7 @@ class PropertyIdentityReuseTests {
     @Test void copiesOnlyAuthenticatedOwnersApprovedIdentityAsPrivateRegistrationSnapshot() throws Exception {
         assertEquals(99,service.eligibility().identityApplicationId());
         service.submit(request(),List.of(photo()),pdf(),null,pdf());
+        verify(hostPlans).checkProperty(10);
         var capture=ArgumentCaptor.forClass(PropertyDocument.class);verify(documents,times(4)).save(capture.capture());
         var copy=capture.getAllValues().stream().filter(row->row.getDocumentType().equals("ID_CARD")).findFirst().orElseThrow();
         assertEquals(25,copy.getRegistration().getRegistrationId());assertEquals(10,copy.getRegistration().getUser().getUserId());

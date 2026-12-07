@@ -1,5 +1,28 @@
 # Quản lý nhiều dịch vụ, ảnh và duyệt thay đổi
 
+## Thông báo kết quả xét duyệt (2026-11-30)
+
+Tái sử dụng `NoticeService`/`user_notices`, danh mục **Đơn duyệt** (`APPLICATION`),
+chuông chưa đọc và SSE hiện có. Mỗi thao tác Staff/Admin thành công tạo đúng một
+thông báo chưa đọc cho người gửi hồ sơ, cùng transaction với quyết định và audit:
+
+- Duyệt đầy đủ: `APPROVED`, mã hồ sơ, tên dịch vụ và nhận xét.
+- Từ chối: `REJECTED`, mã hồ sơ, tên dịch vụ và lý do. Nếu chỉ quyền quản lý được
+  duyệt nhưng listing bị từ chối, thông báo nêu rõ nội dung chưa được duyệt công khai;
+  không đổi ý nghĩa status/capability của hồ sơ hoặc trạng thái public đã có.
+- Yêu cầu bổ sung: `NEEDS_SUPPLEMENT`, nội dung cần bổ sung; giữ từng vòng thông báo
+  sau mỗi lần người gửi bổ sung và nhân viên yêu cầu tiếp.
+
+Nút xem mở `/services?applicationId={registrationId}` và modal hồ sơ hiện có,
+không mở nhầm hồ sơ mới nhất. Nút **Bổ sung hồ sơ** trong thông báo vẫn mở trực tiếp
+modal có form sửa/nộp lại. Modal đọc `/api/service-registrations/mine`, chỉ có hồ sơ
+của chính tài khoản; đóng modal xóa riêng `applicationId`, giữ các bộ lọc trên URL.
+Khách chưa đăng nhập được yêu cầu đăng nhập và giữ đường dẫn quay lại đúng hồ sơ.
+Thông báo cũ là lịch sử, modal luôn đọc trạng thái mới nhất và chỉ cho sửa khi
+backend còn cho bổ sung. Không tạo thông báo cho thao tác lỗi/không đủ quyền/phiên
+bản cũ; khóa hồ sơ ngăn hai người duyệt tạo thông báo trùng. SSE gửi sau commit
+cho người nhận, không gửi sang tài khoản khác. Không thêm email/SMS hay bảng mới.
+
 ## Chủ dịch vụ gỡ trực tiếp (2026-11-26)
 
 Web dùng `POST /api/service-registrations/services/{id}/remove` với `{revision}`:

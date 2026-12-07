@@ -162,7 +162,7 @@ export default function ServiceRegistrationModal({ onClose, applicationId, creat
   const row = state?.registration;
   return <Modal title={editService ? "Cập nhật dịch vụ — chờ nhân viên duyệt" : "Hồ sơ cung cấp dịch vụ"} onClose={close} maxWidth="680px"><div className="svc-registration-content" ref={content}>
     {submitted && <p role="status" tabIndex={-1} className="svc-submit-success">Đã gửi hồ sơ thành công. Bạn có thể theo dõi kết quả xét duyệt tại đây.</p>}
-    {!user ? <p>Bạn cần <Link to="/login" state={{ from: '/services' }}>đăng nhập</Link> để gửi và theo dõi hồ sơ.</p> : loading ? <p role="status">Đang tải hồ sơ...</p> : <>
+    {!user ? <p>Bạn cần <Link to="/login" state={{ from: applicationId ? '/services?applicationId=' + applicationId : '/services' }}>đăng nhập</Link> để gửi và theo dõi hồ sơ.</p> : loading ? <p role="status">Đang tải hồ sơ...</p> : <>
       {error && <p role="alert" data-form-error tabIndex={-1} style={{ color: '#b91c1c' }}>{error}</p>}
       {!state && <UIButton className="svc-btn" onClick={() => setReload(v => v + 1)}>Thử lại</UIButton>}
       {supplement && <section className="svc-supplement-request" role="status" aria-label="Yêu cầu bổ sung từ nhân viên">

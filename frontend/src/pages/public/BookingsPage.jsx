@@ -8,7 +8,7 @@ import { DetailImage } from '../../components/detail/DetailPrototypeParts.jsx';
 import ViewingRequestForm from '../../components/detail/ViewingRequestForm.jsx';
 import { Modal, useToast } from '../../components/PortalUI.jsx';
 import { CopyPhoneButton, useViewingData, ViewingDetails, ViewingLoadState, ViewingPagination } from '../../components/ViewingUI.jsx';
-import { accommodationViewingLink, formatViewingSlot, viewingApi, viewingStatuses } from '../../services/viewings.js';
+import { accommodationViewingLink, formatViewingSlot, viewingApi, viewingStatuses, viewingOfferLink } from '../../services/viewings.js';
 import { money } from '../../services/room-types.js';
 import { fetchMemberBookings } from '../../services/member-bookings.js';
 
@@ -69,8 +69,7 @@ function BookingDetail({ id, close, onSaved, initialCancel = false, initialResch
   if (editing && data && user) return <ViewingRequestForm item={{ ...data, roomTypeName: data.roomType }}
     user={user} pending={newSchedule ? null : data} onSaved={onSaved} onClose={closeEditor} onViewSaved={closeEditor} />;
   return <Modal className="viewing-dialog" title={`Lịch xem phòng #${id}`} onClose={() => { if (!cancelling.current && !busy) close(); }}>
-    {data ? <><ViewingDetails item={data} showAccommodationLink onContactChange={setContactPhone} onBusy={setBusy}
-      onOfferResult={(updated,accepted)=>{reload();onSaved();if(accepted)notify?.('Đã đổi giờ và xác nhận lịch xem phòng.');else{setNewSchedule(true);setEditing(true);}}} />
+    {data ? <><ViewingDetails item={data} showAccommodationLink onContactChange={setContactPhone} />
       {data.status === 'PENDING' && confirming && <form className="viewing-decision" onSubmit={cancel}>
         <p><strong>Xác nhận hủy lịch xem phòng?</strong> Chủ trọ sẽ nhận được thông báo.</p>
         <UIField>Lý do hủy (không bắt buộc)<textarea autoFocus name="reason" rows={3} maxLength={500} disabled={busy} /></UIField>
@@ -181,7 +180,7 @@ export default function BookingsPage() {
                     {data.rooms?.[item.roomTypeId]?.unavailable && <p>Thông tin phòng hiện không khả dụng.</p>}
                   </div>
                 </div>
-                <div className="bookings-card-schedule"><div className="bookings-schedule-heading"><span>THỜI GIAN HẸN XEM</span><span className={`bookings-badge ${item.status?.toLowerCase()}`}>{viewingStatuses[item.status] || item.status}</span></div><p className="bookings-slot"><CalendarDays size={17} aria-hidden="true" /><strong>{formatViewingSlot(item.scheduledDate)}</strong></p><p className={`bookings-status-note ${item.status?.toLowerCase()}`}>{item.status === 'PENDING' ? item.offerFrom ? `Chủ trọ đề xuất: ${formatViewingSlot(item.offerFrom)}. Mở chi tiết để trả lời.` : 'Đang chờ chủ trọ phản hồi' : item.status === 'APPROVED' ? 'Chủ trọ đã xác nhận lịch xem phòng' : item.decisionReason || viewingStatuses[item.status]}</p></div>
+                <div className="bookings-card-schedule"><div className="bookings-schedule-heading"><span>THỜI GIAN HẸN XEM</span><span className={`bookings-badge ${item.status?.toLowerCase()}`}>{viewingStatuses[item.status] || item.status}</span></div><p className="bookings-slot"><CalendarDays size={17} aria-hidden="true" /><strong>{formatViewingSlot(item.scheduledDate)}</strong></p><p className={`bookings-status-note ${item.status?.toLowerCase()}`}>{item.status === 'PENDING' ? item.offerFrom ? <>Chủ trọ đề xuất: {formatViewingSlot(item.offerFrom)}. <Link to={viewingOfferLink(item.bookingId)}>Mở thông báo để trả lời</Link></> : 'Đang chờ chủ trọ phản hồi' : item.status === 'APPROVED' ? 'Chủ trọ đã xác nhận lịch xem phòng' : item.decisionReason || viewingStatuses[item.status]}</p></div>
                 <div className="bookings-card-actions">{item.status === 'PENDING' && <UIButton type="button" className="bookings-button bookings-cancel" onClick={() => openCancellation(item.bookingId)}>Hủy lịch</UIButton>}{item.status === 'APPROVED' && <Link className="bookings-button primary" to={accommodationViewingLink(item)}><Phone size={16} aria-hidden="true" />Liên hệ chủ trọ</Link>}<UIButton type="button" className="bookings-button bookings-detail" aria-label={`Xem chi tiết lịch hẹn #${item.bookingId} tại ${item.propertyName}`}
                   onClick={() => update('id', item.bookingId)}>Xem chi tiết<ChevronRight size={18} aria-hidden="true" /></UIButton></div>
               </li>)}</ul>}

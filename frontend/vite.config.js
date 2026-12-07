@@ -11,9 +11,10 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     ...(process.env.HLRCS_VITE_LAN_INSTANCE === '1' && { cacheDir: 'node_modules/.vite-hlrcs-lan' }),
     server: {
-      port: 5173, strictPort: true, proxy,
+      port: 5173, strictPort: true, proxy, allowedHosts: ['.trycloudflare.com'],
       // Prepare the entry graph and common lazy routes before the first visit.
-      warmup: { clientFiles: ['./src/main.jsx', './src/pages/AuthPage.jsx', './src/pages/public/HomeLandingPage.jsx', './src/pages/public/CommunityPage.jsx'] },
+      warmup: { clientFiles: ['./src/main.jsx', './src/pages/AuthPage.jsx',
+          './src/pages/public/HomeLandingPage.jsx', './src/pages/public/CommunityPage.jsx'] },
     },
     preview: { port: 5173, strictPort: true, proxy },
     build: {

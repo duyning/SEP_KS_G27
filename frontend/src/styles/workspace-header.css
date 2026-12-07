@@ -24,11 +24,12 @@
 .portal-app .workspace-header .host-user-popover{width:280px;max-width:calc(100vw - 32px);right:0}
 .portal-app .workspace-header :is(.popover-name,.popover-phone){overflow-wrap:anywhere}
 .portal-app .workspace-header .popover-links :is(a,button){min-height:44px;font-family:inherit;border-radius:8px}
-.portal-app:is(.host-portal,.staff-portal) .portal-sidebar-brand{box-sizing:border-box;min-height:var(--p-topbar-height);padding:12px 20px}
-.portal-app:is(.host-portal,.staff-portal) .brand-portal-title{font-size:22px;line-height:1.25}
-.portal-app:is(.host-portal,.staff-portal) .brand-portal-role{font-size:10px;line-height:1.4;letter-spacing:.04em}
+.portal-app:is(.host-portal,.staff-portal,.admin-portal) .portal-sidebar-brand{box-sizing:border-box;min-height:var(--p-topbar-height);padding:12px 20px}
+.portal-app:is(.host-portal,.staff-portal,.admin-portal) .brand-portal-title{font-size:22px;line-height:1.25}
+.portal-app:is(.host-portal,.staff-portal,.admin-portal) .brand-portal-role{font-size:10px;line-height:1.4;letter-spacing:.04em}
 @media(hover:hover){.portal-app .workspace-header :is(.p-icon,.btn-view-public-site,.host-user-btn,.hd-context-refresh):hover:not(:disabled){background:var(--ui-tint);color:var(--ui-primary);border-color:var(--ui-primary)}}
 @media(max-width:1200px){
+ .portal-app.admin-portal .workspace-header .btn-topbar-logout{display:none}
  .portal-app .workspace-header :is(.host-user-text,.topbar-status-chip,.hd-context-refresh>span,.btn-view-public-site>span){display:none}
  .portal-app .workspace-header :is(.hd-context-refresh,.btn-view-public-site,.host-user-btn){width:44px;height:44px;padding:5px}
  .portal-app .workspace-header .host-user-btn>.chevron-icon{display:none}

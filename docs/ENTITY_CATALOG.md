@@ -1,5 +1,27 @@
 # HL-RCS — Entity catalog
 
+03/12/2026: `HostPlan.code` unique đánh dấu FREE_DEFAULT; thêm maxProperties,
+maxRooms, maxImages (nullable = không giới hạn). `HostSubscription` lưu snapshot
+3 hạn mức và supersededAt để lịch cấp tương lai không kích hoạt gói cũ trở lại.
+
+2026-12-03: `HostPlan` (host_plans) lưu tên/loại/giá/thời hạn/cờ tính năng/revision; `HostSubscription` (host_subscriptions) lưu snapshot gói, hostId/activeHostId unique nullable, hạn, người cấp/thu hồi và ghi chú. Scalar IDs, không association JPA. Xem [HOST_FREEMIUM.md](HOST_FREEMIUM.md).
+
+Bổ sung 2026-12-02 — xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md):
+
+- `DepositLog` (`deposit_logs`): id Long, orderCode unique, activeRoomId unique
+  nullable; houseId/roomId/ownerId; tenantName/tenantPhone; amount VND;
+  paymentMethod CASH/SEPAY_TRANSFER; status PENDING_CASH_CONFIRM/WAITING_TRANSFER/
+  PAID/CANCELLED/EXPIRED/REQUIRES_REVIEW; bankRefCode unique nullable;
+  accountNumber/bankCode; receiptHash; confirmedBy; createdAt/confirmedAt/expiresAt
+  Instant; initialTenancyId. Các tham chiếu là scalar IDs, không có JPA association.
+- `SepayConnection` (`sepay_connections`): ownerId PK; personalTokenCipher;
+  personalAccountId (UUID String); bankCode/bankName/accountNumber; webhookKeyCipher;
+  lastWebhookAt/pollFrom/lastSyncedAt/nextPollAt Instant; transactionCursor UUID;
+  syncError. Token/key mã hóa AES-GCM. Các cột OAuth cũ không còn được JPA sử dụng.
+- `DepositTransactionLog` (`deposit_transaction_logs`): reference String PK,
+  ownerId, orderCode, accountNumber, amount, outcome, receivedAt Instant. Ghi nhận
+  từng delivery giao dịch vào có ID/số tiền hợp lệ, gồm các kết quả không khớp.
+
 Đối chiếu source nhánh DungDT ngày **2026-11-28**. Danh mục bên dưới mô tả snapshot đó và các phần bổ sung trên nhánh tích hợp. Số bảng và cột thực tế phụ thuộc phiên bản triển khai.
 
 Bổ sung 2026-11-29: `Booking` thêm `offerFrom`, `offerTo`, `offerExpiresAt` (nullable

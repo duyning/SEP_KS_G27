@@ -14,6 +14,7 @@ public interface RoomBillRepository extends JpaRepository<RoomBill, Long> {
     Optional<RoomBill> findByIdAndOwnerId(Long id, Integer ownerId);
     Optional<RoomBill> findByPropertyIdAndPaymentCodeIgnoreCase(Integer propertyId, String paymentCode);
     boolean existsByPaymentCodeIgnoreCase(String paymentCode);
+    boolean existsByTenancyId(Long tenancyId);
     List<RoomBill> findByOwnerIdAndIdIn(Integer ownerId, Collection<Long> ids);
     List<RoomBill> findByTenancyIdInAndIssuedAtIsNotNullOrderByBillingMonthDescIdDesc(Collection<Long> tenancyIds);
     List<RoomBill> findByTenantUserIdAndIssuedAtIsNotNullOrderByBillingMonthDescIdDesc(Integer tenantUserId);
