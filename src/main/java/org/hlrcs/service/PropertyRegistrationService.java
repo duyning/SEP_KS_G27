@@ -20,6 +20,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class PropertyRegistrationService {
+    @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     private final AuthService authService;
     private final UserRepository users;
     private final PropertyRegistrationRepository registrations;
@@ -77,6 +78,7 @@ public class PropertyRegistrationService {
                 .anyMatch(row->row.getStatus()!=RegistrationStatus.REJECTED && row.getName().trim().equalsIgnoreCase(request.name().trim())
                         && Objects.toString(row.getAddress(),"").trim().equalsIgnoreCase(address));
         if(duplicate)throw new AppException("Nhà trọ có cùng tên và địa chỉ đã được đăng ký. Vui lòng xem hồ sơ tại Nhà trọ của tôi.",HttpStatus.CONFLICT);
+        hostPlans.checkProperty(owner.getUserId());
         var registration = registrations.save(PropertyRegistration.builder().user(owner).name(request.name().trim())
                 .address(request.addressDetail().trim() + ", " + request.commune())
                 .contactInfo(request.managerName().trim() + " · " + request.contactPhone())

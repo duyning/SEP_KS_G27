@@ -34,6 +34,7 @@ export const canReviewViewing = value => asInstant(value).getTime() - Date.now()
 export const hasViewingOffer = item => item?.status === 'PENDING' && Boolean(item.offerFrom && item.offerExpiresAt);
 export const canRespondViewingOffer = item => hasViewingOffer(item) && asInstant(item.offerExpiresAt).getTime() > Date.now();
 export const viewingLink = id => '/bookings?id=' + encodeURIComponent(id);
+export const viewingOfferLink = id => '/notifications?' + new URLSearchParams({category:'VIEWING',kind:'TIME_OFFERED',q:'#'+id});
 export const hostViewingLink = id => '/host/viewings?id=' + encodeURIComponent(id);
 export const accommodationViewingLink = item => '/properties/detail?' + new URLSearchParams({
   propertyId: item.propertyId, roomTypeId: item.roomTypeId,

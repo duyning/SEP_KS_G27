@@ -1,5 +1,7 @@
 # Quyền xét duyệt hồ sơ nhà trọ
 
+> Cập nhật 03/12/2026: Admin kế thừa quyền xử lý của Staff, được xét duyệt hồ sơ nhà trọ mà không cần phân công; vẫn cấm tự duyệt và kiểm tra ownership/version/khóa giao dịch. Các mô tả Admin chỉ giám sát bên dưới là lịch sử, đã được thay thế. Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#admin-operational-inheritance-2026-12-03).
+
 Đối chiếu Report 3, Permission Matrix chú thích 5, GB-02/04/05/06 và ProjectTracking sheet HL_RCS, hàng 13 (Review Property Submission của Ning). Admin giám sát, assigned Staff độc lập đưa quyết định. Tracking chưa được đổi trạng thái; task này không tuyên bố hoàn thành toàn bộ verification/publication theo SRS.
 
 ## Thay đổi lần này

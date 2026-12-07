@@ -1,6 +1,7 @@
+import Link from '../../components/OperationsLink.jsx';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Building2, MessageSquare, RefreshCw, ShieldAlert, Star } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { StaffLoadState, StaffMetric, staffDate, useStaffLoad } from '../../components/StaffUI.jsx';

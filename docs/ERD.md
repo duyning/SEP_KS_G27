@@ -1,5 +1,13 @@
 # HL-RCS — ERD theo JPA hiện tại
 
+2026-12-03: thêm host_plans và host_subscriptions, tham chiếu scalar plan_id/host_id, unique nullable active_host_id. Không thêm FK/JPA association. Xem [HOST_FREEMIUM.md](HOST_FREEMIUM.md).
+
+Bổ sung 2026-12-02: `deposit_logs`, `deposit_transaction_logs`, `sepay_connections`.
+Chúng dùng scalar IDs tham chiếu nghiệp vụ đến user/property/room/tenancy, **không**
+khai báo JPA association hoặc FK mới. `deposit_logs.active_room_id` unique nullable
+khóa lượt giữ phòng; `order_code`, `bank_ref_code` unique, và transaction reference
+là PK chống ghi nhận delivery lặp. Xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md).
+
 Đối chiếu source nhánh DungDT ngày **2026-11-28**. Danh mục bên dưới mô tả snapshot đó và các phần bổ sung trên nhánh tích hợp. Số bảng và cột thực tế phụ thuộc phiên bản triển khai.
 
 2026-11-29: `bookings` có các cột đề xuất giờ (không có entity quan hệ mới);

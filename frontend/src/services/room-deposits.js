@@ -1,0 +1,28 @@
+import {request} from './auth.js';
+export const depositApi={
+ detail:(house,room,signal)=>request(`/houses/${house}/viewing-rooms/${room}`,{basePath:'/api/public',authenticated:false,signal}),
+ list:(id,signal)=>request(`/houses/${id}/viewing-rooms`,{basePath:'/api/public',authenticated:false,signal}),
+ create:(id,body)=>request(`/houses/${id}/deposits`,{basePath:'/api/public',authenticated:false,method:'POST',body}),
+ link:()=>request('/sepay',{basePath:'/api/host'}),
+ accounts:()=>request('/sepay/accounts',{basePath:'/api/host'}),
+ select:(id,apiToken)=>request('/sepay/account',{basePath:'/api/host',method:'POST',body:{id,apiToken}}),
+ inspect:apiToken=>request('/sepay/accounts',{basePath:'/api/host',method:'POST',body:{apiToken}}),
+ setup:()=>request('/sepay/setup',{basePath:'/api/host'}),
+ sync:()=>request('/sepay/sync',{basePath:'/api/host',method:'POST'}),
+ disconnect:()=>request('/sepay',{basePath:'/api/host',method:'DELETE'}),
+ pending:()=>request('/deposits',{basePath:'/api/host'}),
+ cash:(id,confirm)=>request(`/deposits/${id}/cash`,{basePath:'/api/host',method:'POST',body:{confirm}}),
+ handover:id=>request(`/deposits/${id}/handover`,{basePath:'/api/host',method:'POST'}),
+ receipt:async(code,token)=>{const res=await fetch(`/api/public/deposits/${encodeURIComponent(code)}`,{headers:{'X-Receipt-Token':token}});const body=await res.json();if(!res.ok||!body.success)throw new Error(body.message||'Không đọc được đơn cọc.');return body.data;},
+};
+export function publicViewingUrl(id){
+ const current=new URL(window.location.href);
+ const isPublic=location=>location.protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ // When opened through the public frontend, reuse that working origin instead of a stale tunnel in .env.
+ const value=isPublic(current)?current.origin:import.meta.env.VITE_PUBLIC_BASE_URL?.trim();
+ if(!value)throw new Error('Chưa cấu hình VITE_PUBLIC_BASE_URL. Chạy scripts/start-public-tunnel.ps1 để tạo tunnel tới frontend.');
+ const url=new URL(value);
+ if(!isPublic(url)||url.username||url.password)throw new Error('URL QR cần HTTPS công khai trỏ tới frontend, không dùng localhost hoặc cổng backend.');
+ if(!Number.isSafeInteger(Number(id))||Number(id)<=0)throw new Error('Hãy chọn nhà trọ trước khi tạo QR.');
+ return `${url.origin}/viewing/${Number(id)}`;
+}

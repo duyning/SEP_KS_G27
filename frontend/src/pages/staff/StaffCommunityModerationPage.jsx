@@ -1,6 +1,7 @@
+import Link from '../../components/OperationsLink.jsx';
 import UIButton from '../../components/common/Button.jsx';
 import {useEffect,useState} from 'react';
-import {Link,useSearchParams} from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {Search,RotateCcw,ArrowRight,ImageOff,Users,LoaderCircle,SlidersHorizontal} from 'lucide-react';
 import {MotionButton} from '../../components/motion/MotionUI.jsx';
 import {useCommunityLoad} from '../../components/CommunityUI.jsx';

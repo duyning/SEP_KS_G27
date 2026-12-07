@@ -37,6 +37,8 @@ const categoryAliases = { moving: 'Chuyển phòng trọ', laundry: 'Giặt là 
 export default function ServicesCatalog({ detail = false }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams(); const id = params.get('id'); const category = params.get('category') || 'all';
+  const applicationParam = params.get('applicationId') || '';
+  const applicationId = /^[1-9]\d{0,9}$/.test(applicationParam) && Number(applicationParam) <= 2147483647 ? applicationParam : null;
   const query = params.get('q') || ''; const area = params.get('area') || 'all';
   const [rows, setRows] = useState([]); const [row, setRow] = useState(null);
   useBreadcrumbTitle(detail ? row?.serviceName : 'Dịch vụ');
@@ -189,7 +191,8 @@ export default function ServicesCatalog({ detail = false }) {
           label: 'Xem yêu cầu của tôi', onClick: () => setRequestsOpen(true),
         });
       }} />}
-    {register && <ServiceRegistrationModal onClose={() => { setRegister(false); setRevision(value => value + 1); }} />}
+    {(register || applicationId) && <ServiceRegistrationModal key={applicationId || 'current'} applicationId={applicationId}
+      onClose={() => { setRegister(false); if (applicationId) setParams(previous => { const next = new URLSearchParams(previous); next.delete('applicationId'); return next; }, { replace: true }); setRevision(value => value + 1); }} />}
     {manage && <ServiceManagement onClose={() => { setManage(false); refresh(); }} />}
     {contact && <Modal title={`Liên hệ ${contact.serviceName}`} onClose={() => setContact(null)}><div className="svc-form"><p>{contact.providerName} · {serviceAreaText(contact)}</p><a className="svc-btn svc-btn-primary" href={`tel:${contact.contactPhone}`}><Phone size={16} />Gọi {contact.contactPhone}</a>{contact.contactEmail && <a className="svc-btn" href={`mailto:${contact.contactEmail}`}>Gửi email · {contact.contactEmail}</a>}</div></Modal>}
   </main></DetailPrototypeShell>;

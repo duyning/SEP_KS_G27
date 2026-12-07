@@ -7,7 +7,6 @@ import { useViewingUpdates } from '../hooks/useViewingUpdates.js';
 import { StateView, StatusBadge } from './PortalUI.jsx';
 import { accommodationViewingLink, formatViewingDate, viewingStatuses } from '../services/viewings.js';
 import '../styles/viewing-flow.css';
-import ViewingOffer from './ViewingOffer.jsx';
 
 export function useViewingData(load, key) {
   const { user } = useAuth();
@@ -45,7 +44,7 @@ export function CopyPhoneButton({phone}) {
   return phone?<><button type="button" className="notice-button primary" onClick={async()=>{try{await navigator.clipboard.writeText(phone);setMessage('Đã sao chép SĐT');}catch{setMessage('Không sao chép được, vui lòng chọn số điện thoại.');}}}>Sao chép SĐT</button><span className="notice-copy-result" role="status">{message}</span></>:null;
 }
 
-export function ViewingDetails({ item, showAccommodationLink = false, host = false, onContactChange, onOfferResult, onBusy }) {
+export function ViewingDetails({ item, showAccommodationLink = false, host = false, onContactChange }) {
   const load=useCallback(signal=>accommodationApi.detail(item.propertyId,item.roomTypeId,signal),[item.propertyId,item.roomTypeId]);
   const {data:room}=useViewingData(load,`${item.propertyId}/${item.roomTypeId}`);
   const [copied,setCopied]=useState('');
@@ -56,7 +55,7 @@ export function ViewingDetails({ item, showAccommodationLink = false, host = fal
     <div><span>Trạng thái &amp; Mã lịch</span><ViewingStatus status={item.status}/><strong>#{item.bookingId}</strong></div>
     <div><span>Thời gian hẹn xem</span><strong>{formatViewingDate(item.scheduledDate)}</strong></div>
     <div><span>{host?'Người liên hệ & SĐT':'Chủ trọ & SĐT'}</span><strong>{host?item.renterName:room?.publicContact?.hostName||'Thông tin liên hệ'}</strong>{phone?<><a href={`tel:${phone}`}>{phone}</a>{!onContactChange&&<button type="button" className="notice-button" onClick={async()=>{try{await navigator.clipboard.writeText(phone);setCopied('Đã sao chép SĐT');}catch{setCopied('Không sao chép được. Vui lòng chọn số điện thoại.');}}}>Sao chép SĐT</button>}</>:<p>{item.status==='APPROVED'?'Chưa có SĐT công khai':'Mở khóa khi lịch đã xác nhận'}</p>}</div>
-   </div><ViewingOffer item={item} host={host} onResult={onOfferResult} onBusy={onBusy}/>{copied&&<p role="status">{copied}</p>}{item.note&&<p className="viewing-smart-note"><strong>Ghi chú:</strong> {item.note}</p>}{item.decisionReason&&<p className="viewing-smart-note"><strong>{item.status==='CANCELLED'?'Lý do hủy':'Phản hồi'}:</strong> {item.decisionReason}</p>}<p className="viewing-smart-timestamps">Gửi: {formatViewingDate(item.createdAt)}{item.processedAt?` · Xử lý: ${formatViewingDate(item.processedAt)}`:''}</p>{showAccommodationLink&&<Link className="notice-button" to={accommodationViewingLink(item)}>Xem thông tin phòng</Link>}</div>;
+   </div>{copied&&<p role="status">{copied}</p>}{item.note&&<p className="viewing-smart-note"><strong>Ghi chú:</strong> {item.note}</p>}{item.decisionReason&&<p className="viewing-smart-note"><strong>{item.status==='CANCELLED'?'Lý do hủy':'Phản hồi'}:</strong> {item.decisionReason}</p>}<p className="viewing-smart-timestamps">Gửi: {formatViewingDate(item.createdAt)}{item.processedAt?` · Xử lý: ${formatViewingDate(item.processedAt)}`:''}</p>{showAccommodationLink&&<Link className="notice-button" to={accommodationViewingLink(item)}>Xem thông tin phòng</Link>}</div>;
 }
 
 export function ViewingPagination({ page, hasNext, onPage }) {

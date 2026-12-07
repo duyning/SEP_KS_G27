@@ -224,7 +224,10 @@ class ServiceReviewUnitTests {
         assertEquals(USER, owner.getRole());
         verify(registrations).saveAndFlush(row);
         verify(service).detail(ID);
-        verify(notices).send(owner, "APPLICATION", status.name(), NAME, note, null, "/services", ID, null, null);
+        String noticeKind = status == NEEDS_SUPPLEMENT ? "NEEDS_SUPPLEMENT" : "REJECT".equals(listing) ? "REJECTED" : status.name();
+        verify(notices).send(eq(owner), eq("APPLICATION"), eq(noticeKind),
+                argThat(title -> title.contains(NAME)), argThat(content -> content.contains(note) && content.contains("#" + ID)),
+                eq("Hồ sơ dịch vụ #" + ID), eq("/services?applicationId=" + ID), eq(ID), isNull(), isNull());
 
         var audit = ArgumentCaptor.forClass(ModerationLog.class);
         verify(logs).saveAndFlush(audit.capture());

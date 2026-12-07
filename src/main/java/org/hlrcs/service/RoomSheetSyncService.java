@@ -38,6 +38,7 @@ import static org.hlrcs.service.RoomTenancyService.SheetHistory.*;
 
 @Service
 public class RoomSheetSyncService {
+    @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     public static final String WEBHOOK_PATH = "/api/integrations/google-drive/room-sheets";
     private static final Pattern SHEET_LINK = Pattern.compile("https://docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]{10,128})(?:/[^#?]*)?(?:[?#].*)?");
     private static final String MANAGED_HEADING = "TRANG THAI NESTHUB";
@@ -198,6 +199,7 @@ public class RoomSheetSyncService {
             connections.lock(propertyId).ifPresent(connections::delete);
             return;
         }
+        if(!hostPlans.has(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC))return;
         var owner = users.findForRegistrationUpdate(property.getOwner().getUserId()).orElse(null);
         var connection = connections.lock(propertyId).orElse(null);
         if (connection == null || connection.getNextSyncAt() == null || connection.getNextSyncAt().isAfter(Instant.now())) return;
@@ -215,6 +217,7 @@ public class RoomSheetSyncService {
     }
 
     private void synchronize(Property property, RoomSheetConnection connection, Map<Integer, String> confirmedLeases) {
+        hostPlans.require(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC);
         var saved = json.readValue(connection.getMappingJson(), SavedMapping.class);
         var mapping = saved.mapping();
         Plan plan;

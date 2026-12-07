@@ -38,6 +38,8 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { hostApi } from '../../services/host.js';
 import { Modal, StateView, useToast } from '../../components/PortalUI.jsx';
 import RoomDetailModal from '../../components/RoomDetailModal.jsx';
+import RoomDepositTools from '../../components/RoomDepositTools.jsx';
+import {useViewingUpdates} from '../../hooks/useViewingUpdates.js';
 import RoomEditorModal from '../../components/RoomEditorModal.jsx';
 import RoomStatusModal from '../../components/RoomStatusModal.jsx';
 import { RoomContractReader } from '../../components/RoomContractsPanel.jsx';
@@ -538,6 +540,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
     >
       <section className="hm-surface" aria-label="Danh sách phòng của nhà trọ">
         <div className="hm-toolbar hm-rooms-toolbar">
+          <RoomDepositTools houseId={property.propertyId}/>
           <HostInlinePropertySelect
             properties={data.properties}
             selectedPropertyId={property.propertyId}
@@ -988,23 +991,31 @@ export default function HostRoomsPage() {
   const initialDetailRoomId = Number(params.get('detailRoomId')) || null;
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
+  useViewingUpdates(user?.userId,()=>setRevision(value=>value+1));
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ loading: true, data: null, error: '' });
+    const scope = `${user?.userId}:${propertyId || ''}:${roomTypeId || ''}`;
+    // Keep dialogs and entered credentials mounted while realtime refreshes the same list.
+    setState(previous => previous.scope === scope && previous.data
+      ? { ...previous, loading: false, error: '', refreshError: '' }
+      : { loading: true, data: null, error: '', scope });
     hostApi
       .rooms(controller.signal, propertyId, roomTypeId)
       .then(data => {
-        if (!controller.signal.aborted) setState({ loading: false, data, error: '' });
+        if (!controller.signal.aborted) setState({ loading: false, data, error: '', scope });
       })
       .catch(error => {
-        if (!controller.signal.aborted) setState({ loading: false, data: null, error: error.message });
+        if (!controller.signal.aborted) setState(previous => previous.scope === scope && previous.data
+          ? { ...previous, refreshError: error.message }
+          : { loading: false, data: null, error: error.message, scope });
       });
     return () => controller.abort();
   }, [user?.userId, propertyId, roomTypeId, revision]);
 
   return (
     <div className="host-rooms-page">
+      {state.refreshError && <p role="status" className="deposit-refresh-warning">Chưa làm mới được danh sách phòng: {state.refreshError}</p>}
       {state.loading ? (
         <HostManagementShell activePath="/host/rooms">
           <HostManagementSkeleton kind="rooms" />

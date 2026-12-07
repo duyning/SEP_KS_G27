@@ -1,5 +1,7 @@
 # Tái xác minh thông tin quan trọng — N05–N08
 
+> Cập nhật 03/12/2026: Admin kế thừa quyền xử lý của Staff, được xét duyệt hồ sơ nhà trọ mà không cần phân công; vẫn cấm tự duyệt và kiểm tra ownership/version/khóa giao dịch. Các mô tả Admin chỉ giám sát bên dưới là lịch sử, đã được thay thế. Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#admin-operational-inheritance-2026-12-03).
+
 Triển khai 11/11/2026 cho Spring Boot/React. Tách riêng khỏi xác nhận độ mới phòng trống N01–N04; không sửa prototype giao_dien hoặc mobile.
 
 ## Quy tắc

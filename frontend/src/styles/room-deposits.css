@@ -1,0 +1,192 @@
+.deposit-page{max-width:1100px;margin:auto;padding:24px 16px;color:#0f172a;font-family:inherit}
+.deposit-page header{padding:24px;background:#eefaf7;border-radius:16px;margin-bottom:20px}
+.deposit-page h1{font-size:clamp(22px,4vw,36px);margin:6px 0 8px}
+.deposit-page header p{margin:0}
+.deposit-page p,.deposit-form p{line-height:1.5;overflow-wrap:anywhere}
+
+/* Nhóm hiển thị theo tầng */
+.deposit-floors{display:grid;gap:16px}
+.deposit-floor{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.deposit-page .deposit-floor-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px;min-height:36px;border:none;background:transparent;color:#0f172a;border-radius:10px;text-align:left}
+.deposit-page .deposit-floor-toggle:hover{background:#f8fafc}
+.deposit-floor-left{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.deposit-floor-chevron{color:#64748b;flex-shrink:0;transform:rotate(-90deg);transition:transform .18s ease}
+.deposit-floor-chevron.is-open{transform:rotate(0deg)}
+.deposit-floor-title{font-size:17px;font-weight:700;color:#0f172a}
+.deposit-floor-count{font-size:12px;font-weight:500;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.deposit-floor-avail{font-size:12px;font-weight:600;color:#0D7A6E;background:#e6f8f1;border-radius:999px;padding:3px 10px;white-space:nowrap}
+
+/* Lưới thẻ phòng bên trong từng tầng */
+.deposit-floor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+.deposit-room-card{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
+.deposit-room-card.is-available{background:#f4fcf8;border-color:#bbf7d0}
+.deposit-room-card.is-upcoming{background:#f8fbff;border-color:#dbeafe}
+.deposit-room-card.is-held{opacity:.82}
+
+.deposit-room-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.deposit-room-top h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em;color:#0f172a}
+.deposit-status-dot{width:9px;height:9px;border-radius:999px;flex-shrink:0}
+.deposit-status-dot.is-available{background:#16a34a}
+.deposit-status-dot.is-upcoming{background:#3b82f6}
+
+.deposit-room-status{margin:0;font-size:13px;font-weight:600}
+.deposit-room-status.is-available{color:#15803d}
+.deposit-room-status.is-upcoming{color:#1d4ed8}
+
+.deposit-room-type{margin:0;font-size:13px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deposit-room-pricing{margin-top:2px}
+.deposit-room-pricing strong{display:block;font-size:15px;color:#0f172a}
+.deposit-room-deposit{margin:2px 0 0;font-size:13px;color:#475569}
+.deposit-room-note{margin:2px 0 0;font-size:12px;line-height:1.4;color:#64748b}
+
+.deposit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.deposit-grid article,.deposit-form article{border:1px solid #e2e8f0;border-radius:16px;padding:20px;background:white}
+.deposit-badge{color:#0D7A6E;background:#e6f8f1;border-radius:999px;padding:6px 12px;display:inline-block}
+.deposit-page button,.deposit-form button{padding:12px 18px;min-height:44px;border:1px solid #0D7A6E;background:#0D7A6E;color:white;border-radius:999px;font:inherit;cursor:pointer}
+.deposit-page .deposit-room-card button{margin-top:auto;width:100%;padding:9px 12px;min-height:38px;border-radius:10px;font-size:14px;font-weight:600}
+.deposit-page button:disabled,.deposit-form button:disabled{opacity:.55;cursor:not-allowed}
+.deposit-form{display:grid;gap:16px}
+.deposit-form label{display:grid;gap:8px}
+.deposit-form input,.deposit-form select{padding:12px;border:1px solid #cbd5e1;border-radius:10px;min-width:0;max-width:100%;font:inherit}
+.deposit-form img{width:min(100%,320px);height:auto;justify-self:center}
+.deposit-form :focus-visible,.deposit-page :focus-visible{outline:2px solid #0D7A6E;outline-offset:3px}
+.deposit-url{overflow-wrap:anywhere}
+.deposit-form [role=alert],.deposit-page [role=alert]{color:#9f1239}
+
+.deposit-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.deposit-tools>.hm-btn{border-color:#0D7A6E;color:#0D7A6E;border-radius:999px;white-space:normal}
+.hm-workspace .hm-toolbar.hm-rooms-toolbar{display:flex;flex-wrap:wrap;gap:12px}
+.hm-workspace .hm-toolbar.hm-rooms-toolbar>.hm-prop-select{flex:0 1 190px;width:190px;max-width:100%}
+.hm-workspace .hm-toolbar.hm-rooms-toolbar .hm-search-box{flex:1 1 220px;width:auto;min-width:0}
+.deposit-form article button+button{margin:8px 0 0 8px}
+.deposit-form{font-size:16px}
+.deposit-page{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+
+@media(max-width:640px){
+    .deposit-page{padding:12px 10px max(24px,env(safe-area-inset-bottom))}
+    .deposit-page header{padding:16px;border-radius:14px;margin-bottom:12px}
+    .deposit-floors{gap:12px}
+    .deposit-floor{padding:12px;border-radius:14px}
+    .deposit-floor-title{font-size:15px}
+    .deposit-floor-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .deposit-room-card{padding:10px;border-radius:12px;gap:4px}
+    .deposit-room-top h2{font-size:14px}
+    .deposit-room-status{font-size:12px}
+    .deposit-room-type{font-size:12px}
+    .deposit-room-pricing strong{font-size:13.5px}
+    .deposit-room-deposit{font-size:11.5px}
+    .deposit-room-note{font-size:11px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .deposit-page .deposit-room-card button{padding:8px;min-height:36px;font-size:12.5px;border-radius:8px}
+
+    .hm-workspace .hm-toolbar.hm-rooms-toolbar>.hm-prop-select,.hm-workspace .hm-toolbar.hm-rooms-toolbar .hm-search-box{flex-basis:100%;width:100%}
+    .deposit-tools{width:100%}
+    .deposit-tools>.hm-btn{flex:1 1 160px}
+    .deposit-form article button{width:100%}
+    .deposit-form article button+button{margin:8px 0 0}
+}
+
+.deposit-tools>.deposit-linked{background:#ecfdf5;border-color:#86efac;color:#166534}
+.deposit-form>form{display:grid;gap:12px}
+.deposit-help{color:#475569;margin:0}
+.deposit-connection{display:grid;gap:12px;padding:16px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;min-width:0}
+.deposit-connection p{margin:0}
+.deposit-connection h4{margin:0}
+.deposit-actions{display:flex;flex-wrap:wrap;gap:8px}
+.deposit-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.deposit-form .deposit-secondary{background:white;color:#0D7A6E}
+.deposit-connection input[readonly]{width:100%;box-sizing:border-box;min-height:44px}
+.deposit-form form button{justify-self:start}
+.deposit-refresh-warning{margin:16px;padding:12px 16px;border:1px solid #fcd34d;border-radius:12px;background:#fffbeb;color:#92400e}/* Compact public inventory. The whole room card opens details. */
+.deposit-page{--deposit-accent:#0D7A6E;font-size:16px;min-width:0;box-sizing:border-box}
+.deposit-eyebrow{font-size:13px;font-weight:600;color:#0f766e}
+.deposit-page header p{font-size:14px;color:#475569;max-width:60ch}
+.deposit-page .deposit-resume{margin-top:12px;padding:8px 14px;min-height:40px;background:white;color:var(--deposit-accent);font-size:14px}
+.deposit-page .deposit-floor-toggle{min-height:44px}
+.deposit-page .deposit-room-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;min-height:146px;padding:14px;border:1px solid #d9e6e2;border-radius:12px;background:#f6fbf9;color:#0f172a;text-align:left;font-size:15px;line-height:1.4;box-shadow:none}
+.deposit-page .deposit-room-card.is-upcoming{background:#f8fafc;border-color:#dbe4ee}
+.deposit-page .deposit-room-card:hover{border-color:var(--deposit-accent);box-shadow:0 3px 12px #0d7a6e10}
+.deposit-room-top{align-items:flex-start}
+.deposit-room-top strong{overflow-wrap:anywhere;font-size:15px;line-height:1.4}
+.deposit-room-top svg{flex:0 0 auto;color:#64748b;margin-top:2px}
+.deposit-page .deposit-room-type{font-size:13px;color:#64748b;white-space:normal;overflow-wrap:anywhere}
+.deposit-room-price{margin-top:auto;display:block;font-weight:750;color:#0f172a;font-size:15px;overflow-wrap:anywhere}
+.deposit-room-price small{font-size:11px;font-weight:500;color:#64748b}
+.deposit-page .deposit-room-status{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#0D7A6E}
+.deposit-room-status i{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.deposit-page .is-held .deposit-room-status{color:#64748b}
+.deposit-load-error{padding:12px;border:1px solid #fecdd3;border-radius:12px;margin-bottom:16px}
+.deposit-muted{color:#64748b;font-size:14px;line-height:1.5}
+.deposit-detail-dialog .modal-container,.deposit-payment-dialog .modal-container,.deposit-booking-dialog .modal-container{max-height:calc(100dvh - 24px)!important}
+.deposit-detail-dialog .modal-body{padding:0!important}
+.deposit-detail-dialog .modal-header h3,.deposit-payment-dialog .modal-header h3{min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.deposit-detail-dialog .modal-header>button,.deposit-payment-dialog .modal-header>button{min-width:44px;min-height:44px;flex:none}
+.deposit-room-detail{display:grid;gap:20px;padding:16px 20px 24px}
+.deposit-room-detail section h3{font-size:16px;margin:0 0 12px;font-weight:700;color:#0f172a}
+.deposit-gallery{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;border-radius:12px;background:#f1f5f9}
+.deposit-gallery>img{width:100%;height:100%;object-fit:contain;display:block}
+.deposit-gallery>button{position:absolute;top:calc(50% - 22px);display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;background:#ffffffed;color:#0f172a;border:1px solid #e2e8f0;border-radius:50%;box-shadow:0 2px 8px #0f172a12}
+.deposit-gallery-prev{left:8px}.deposit-gallery-next{right:8px}
+.deposit-photo-count{position:absolute;bottom:10px;right:10px;background:#0f172ac9;color:white;border-radius:999px;padding:4px 10px;font-size:12px}
+.deposit-photo-empty{display:flex;align-items:center;justify-content:center;gap:10px;min-height:130px;padding:20px;border:1px dashed #cbd5e1;border-radius:12px;color:#64748b;background:#f8fafc;font-size:14px}
+.deposit-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deposit-detail-heading h2{font-size:20px;margin:10px 0 0;overflow-wrap:anywhere}
+.deposit-detail-heading>strong{font-size:22px;color:#0D7A6E;overflow-wrap:anywhere}
+.deposit-detail-heading small{display:block;font-size:13px;font-weight:500;color:#64748b;text-align:right}
+.deposit-room-specs{display:flex;flex-wrap:wrap;gap:10px 20px;color:#475569;font-size:14px}
+.deposit-room-specs span{display:flex;align-items:center;gap:8px}
+.deposit-description{margin:0;white-space:pre-wrap;color:#475569;font-size:15px;line-height:1.65}
+.deposit-fees{margin:0;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}
+.deposit-fees>div{display:flex;justify-content:space-between;gap:16px;padding:12px;background:#fafcfb}
+.deposit-fees>div+div{border-top:1px solid #e2e8f0}
+.deposit-fees dt{display:flex;align-items:center;gap:8px;font-size:14px;color:#475569}
+.deposit-fees dd{margin:0;text-align:right;overflow-wrap:anywhere;font-size:14px;font-weight:650;color:#0f172a}
+.deposit-fees dd small{display:block;font-size:12px;font-weight:400;color:#64748b}
+.deposit-amenities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;margin:0;padding:0}
+.deposit-amenities li{display:flex;align-items:flex-start;gap:7px;font-size:14px;color:#334155;overflow-wrap:anywhere}
+.deposit-amenities svg{flex:none;margin-top:2px;color:#0D7A6E}
+.deposit-room-notice{margin:0;padding:12px;border-radius:10px;background:#fffbeb;color:#92400e;font-size:14px}
+.deposit-detail-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px max(14px,env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:white}
+.deposit-detail-footer>div{display:grid;gap:4px;min-width:0}
+.deposit-detail-footer span{font-size:12px;color:#64748b}
+.deposit-detail-footer strong{font-size:18px;color:#0D7A6E;overflow-wrap:anywhere}
+.deposit-detail-footer .deposit-primary{font-size:14px;font-weight:700;min-height:46px;border-radius:12px}
+.deposit-detail-footer .deposit-primary:disabled{background:#e2e8f0;color:#475569;border-color:#e2e8f0;opacity:1}
+.deposit-dialog-error{color:#9f1239;font-size:14px;line-height:1.5}
+.deposit-form-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#effaf6;border-radius:12px}
+.deposit-form-total strong{color:#0D7A6E;font-size:20px}
+/* Payment sheet keeps the QR intact and account/reference text selectable. */
+.deposit-payment-dialog .modal-header{padding:8px 12px 8px 18px!important}
+.deposit-payment-dialog .modal-header h3{font-size:13px!important;font-weight:650!important;color:#64748b!important}
+.deposit-payment-dialog .modal-body{padding:16px!important;background:#f5f7fa}
+.deposit-payment{display:grid;gap:14px;min-width:0}
+.deposit-payment-total{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.deposit-payment-total>strong{font-size:clamp(28px,7vw,36px);line-height:1.2;letter-spacing:-1px;color:#0f172a;overflow-wrap:anywhere}
+.deposit-payment-state{display:inline-flex;align-items:center;gap:5px;max-width:100%;border-radius:999px;background:#fff3d9;color:#92400e;padding:6px 10px;font-size:12px;font-weight:650}
+.deposit-payment-state.is-paid{background:#dcfce7;color:#166534}
+.deposit-payment-message{margin:0;color:#64748b;font-size:13px;line-height:1.4}
+.deposit-payment-qr{display:grid;justify-items:center;gap:8px;padding:16px;border:1px solid #e2e8f0;border-radius:16px;background:white;text-align:center;min-width:0}
+.deposit-payment-qr>img{display:block;width:min(100%,240px,38dvh);height:auto;aspect-ratio:1;object-fit:contain;border-radius:8px}
+.deposit-payment-qr p{margin:0;max-width:30ch;font-size:14px;line-height:1.5;color:#64748b}
+.deposit-payment-info{border:1px solid #e2e8f0;background:white;border-radius:16px;overflow:hidden;min-width:0}
+.deposit-payment-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 14px}
+.deposit-payment-row+.deposit-payment-row{border-top:1px solid #e2e8f0}
+.deposit-payment-row>div{min-width:0;display:grid;gap:4px}
+.deposit-payment-row span{font-size:12px;color:#64748b}
+.deposit-payment-row strong{font-size:16px;color:#0f172a;line-height:1.4;overflow-wrap:anywhere;user-select:all}
+.deposit-payment-row>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:8px 10px;border:none;border-radius:10px;background:#e9f7f3;color:#0D7A6E;font-size:13px;white-space:nowrap}
+.deposit-payment-note{margin:0;font-size:12px;line-height:1.5;color:#64748b}
+.deposit-copy-feedback{margin:0;min-height:0;font-size:13px;color:#0D7A6E}
+.deposit-copy-feedback:empty{display:none}
+.deposit-qr-error{display:grid;justify-items:center;gap:8px;min-height:160px;align-content:center}
+.deposit-payment-success{padding:20px;text-align:center;background:#ecfdf5;border-radius:14px;color:#166534}
+.deposit-payment-success svg{margin:auto}
+@media(max-width:640px){
+ .deposit-page header{padding:16px}.deposit-page h1{font-size:24px}
+ .deposit-page .deposit-room-card{padding:12px;gap:7px;min-height:140px}
+ .deposit-room-detail{padding:12px 16px 20px;gap:18px}
+ .deposit-detail-footer{padding-left:16px;padding-right:16px}
+ .deposit-detail-dialog .modal-header{padding:8px 10px 8px 16px!important}
+ .deposit-detail-dialog .modal-header h3{font-size:16px!important}
+}
+@media(max-width:340px){.deposit-floor-grid{grid-template-columns:minmax(0,1fr)}.deposit-payment-row{gap:8px;padding:12px}.deposit-payment-row>button svg{display:none}.deposit-amenities{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.deposit-page .deposit-room-card,.deposit-floor-chevron{transition:none}}

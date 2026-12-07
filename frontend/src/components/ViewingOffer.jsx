@@ -28,6 +28,6 @@ export default function ViewingOffer({item, host=false, onResult, onBusy}) {
       <button type="button" className="p-button primary" disabled={busy||!available} onClick={()=>respond(true)}>{busy?'Đang xử lý…':'Chấp nhận giờ mới'}</button>
       <button type="button" className="p-button" disabled={busy||!available} onClick={()=>respond(false)}>Từ chối, chọn ngày khác</button>
     </div></>}
-    {error&&<p role="alert" className="viewing-error">{error} Vui lòng mở lại chi tiết để cập nhật.</p>}
+    {error&&<p role="alert" className="viewing-error">{error} Vui lòng mở lại thông báo để cập nhật.</p>}
   </section>;
 }

@@ -1,6 +1,7 @@
+import Link from '../../components/OperationsLink.jsx';
 import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,

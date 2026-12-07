@@ -1,5 +1,6 @@
+import Link from '../../components/OperationsLink.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Check, Copy } from 'lucide-react';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 import { StateView } from '../../components/PortalUI.jsx';

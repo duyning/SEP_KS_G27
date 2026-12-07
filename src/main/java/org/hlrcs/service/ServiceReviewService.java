@@ -136,7 +136,12 @@ public class ServiceReviewService {
         String auditNote = "Capability: " + capabilityDecision + "; Listing: " + listingDecision + ". " + note;
         logs.saveAndFlush(ModerationLog.builder().staff(actor).targetType("SERVICE_REGISTRATION").targetId(id)
                 .action(auditAction).note(auditNote).build());
-        notices.send(row.getUser(),"APPLICATION",row.getStatus().name(),row.getServiceName(),note,null,"/services",id,null,null);
+        String kind = approved ? "APPROVED" : "REJECTED";
+        String result = approved ? "Yêu cầu đã được duyệt." : approveCapability
+                ? "Quyền quản lý dịch vụ đã được duyệt, nhưng nội dung dịch vụ chưa được duyệt để công khai."
+                : "Yêu cầu đã bị từ chối.";
+        notifyApplicant(row, kind, approved ? "Đã duyệt hồ sơ dịch vụ" : "Từ chối hồ sơ dịch vụ",
+                result + "\n" + (approved ? "Nhận xét: " : "Lý do: ") + note);
         return detail(id);
     }
 
@@ -154,7 +159,20 @@ public class ServiceReviewService {
         row.setReviewedAt(LocalDateTime.now()); row.setReasonNote(note); row.setRevision(row.getRevision() + 1);
         registrations.saveAndFlush(row);
         audit(row, "REQUESTED_SUPPLEMENT", "Revision " + row.getRevision() + ": " + note);
-        notices.send(row.getUser(),"APPLICATION","NEEDS_SUPPLEMENT",row.getServiceName(),note,null,"/services",id,null,null);
+        notifyApplicant(row, "NEEDS_SUPPLEMENT", "Yêu cầu bổ sung hồ sơ dịch vụ",
+                "Hồ sơ cần bổ sung thông tin trước khi tiếp tục xét duyệt.\nNội dung cần bổ sung: " + note);
         return detail(id);
+    }
+
+    private void notifyApplicant(ServiceRegistration row, String kind, String title, String content) {
+        String operation = switch (Objects.toString(row.getOperation(), "CREATE")) {
+            case "UPDATE" -> "Đề nghị cập nhật dịch vụ";
+            case "DELETE" -> "Đề nghị gỡ dịch vụ";
+            default -> "Đăng ký dịch vụ";
+        };
+        notices.send(row.getUser(), "APPLICATION", kind, title + ": " + row.getServiceName(),
+                operation + " #" + row.getRegistrationId() + ". " + content,
+                "Hồ sơ dịch vụ #" + row.getRegistrationId(),
+                "/services?applicationId=" + row.getRegistrationId(), row.getRegistrationId(), null, null);
     }
 }

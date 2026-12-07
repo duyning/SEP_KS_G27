@@ -30,6 +30,7 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class HostRoomTypeService {
+    @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     private final AuthService authService;
     private final PropertyRepository properties;
     private final PropertyRegistrationRepository registrations;
@@ -78,7 +79,7 @@ public class HostRoomTypeService {
         var now=java.time.LocalDateTime.now();
         for(var draft:layout.rooms())rooms.save(org.hlrcs.entity.Room.builder().property(type.getProperty()).roomType(type)
                 .roomNumber(RoomRules.number(draft.roomNumber())).floor(RoomRules.floor(draft.floor())).status("VACANT").confirmedAt(now).build());
-        try{rooms.flush();}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã được sử dụng. Vui lòng tải lại và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        try{rooms.flush();hostPlans.checkRooms(authService.getCurrentUser().getUserId());}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã được sử dụng. Vui lòng tải lại và kiểm tra danh sách.",HttpStatus.CONFLICT);}
         return summary(type);
     }
 
@@ -103,6 +104,7 @@ public class HostRoomTypeService {
         var keep = value.retainedImageIds() == null ? existing.stream().map(RoomTypeImageRepository.Metadata::getImageId).toList() : value.retainedImageIds();
         if (keep.stream().distinct().count() != keep.size() || keep.stream().anyMatch(key -> existing.stream().noneMatch(row -> key.equals(row.getImageId())))) throw new BadRequestException("Ảnh giữ lại không thuộc loại phòng này.");
         var uploads = photos == null ? List.<MultipartFile>of() : photos;
+        hostPlans.checkImages(owner.getUserId(),keep.size()+uploads.size(),existing.size());
         if (keep.size() + uploads.size() > 10) throw new BadRequestException("Mỗi loại phòng được tối đa 10 ảnh.");
         type.setRoomType(name);type.setPrice(value.price());type.setAreaSqm(value.areaSqm().floatValue());type.setCapacity(value.capacity());
         type.setDeposit(value.deposit() == null ? value.price() : value.deposit());type.setImageUrl(image.isEmpty() ? null : image);

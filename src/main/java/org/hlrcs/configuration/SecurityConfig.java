@@ -40,6 +40,8 @@ public class SecurityConfig {
     private String googleMobileBrowserOrigin;
     @Value("${app.contract-signing.public-url:}")
     private String contractSigningPublicUrl;
+    @Value("${app.public-base-url:}")
+    private String publicBaseUrl;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
@@ -72,6 +74,10 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         var allowedOrigins = new ArrayList<>(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
+        if(publicBaseUrl!=null&&!publicBaseUrl.isBlank()) {
+            try {var origin=URI.create(publicBaseUrl.strip());if("https".equals(origin.getScheme())&&origin.getHost()!=null&&origin.getUserInfo()==null)allowedOrigins.add("https://"+origin.getRawAuthority());}
+            catch(IllegalArgumentException ignored) { /* Invalid origin grants no access. */ }
+        }
         if (contractSigningPublicUrl != null && !contractSigningPublicUrl.isBlank()) {
             try {
                 var signingUrl = URI.create(contractSigningPublicUrl.strip());
@@ -84,7 +90,7 @@ public class SecurityConfig {
         }
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "X-Receipt-Token"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
@@ -104,6 +110,18 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .cors(cors -> cors.configurationSource(request -> {
+                    CorsConfiguration config = new CorsConfiguration();
+                    config.setAllowedOriginPatterns(List.of(
+                            "http://localhost:*",
+                            "http://127.0.0.1:*",
+                            "https://*.trycloudflare.com"
+                    ));
+                    config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                    config.setAllowedHeaders(List.of("*"));
+                    config.setAllowCredentials(true);
+                    return config;
+                }))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex
@@ -111,6 +129,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/public/houses/*/viewing-rooms","/api/public/houses/*/viewing-rooms/*","/api/public/deposits/*","/api/rooms/stream").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/public/houses/*/deposits","/api/webhook/sepay/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()

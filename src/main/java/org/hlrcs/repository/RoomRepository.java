@@ -5,6 +5,11 @@ import java.util.List;
 
 public interface RoomRepository extends JpaRepository<Room,Integer> {
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Room r where r.roomId=:id")
+    java.util.Optional<Room> lockDepositRoom(Integer id);
+    @EntityGraph(attributePaths={"property","roomType","property.owner","property.registration"})
+    List<Room> findByProperty_PropertyIdAndPublicVisibleTrueOrderByRoomNumberAsc(Integer id);
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Room r where r.roomId in :ids and r.property.owner.userId = :ownerId and r.property.propertyId = :propertyId order by r.roomId")
     List<Room> findForStatusUpdate(@org.springframework.data.repository.query.Param("ids") java.util.Set<Integer> ids,
             @org.springframework.data.repository.query.Param("ownerId") Integer ownerId,
