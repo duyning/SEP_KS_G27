@@ -23,5 +23,5 @@ Kiểm thử: typecheck/lint, 53 test hiện có đạt. UI fixture Profile đ�
 UI fixture Favorites cũng đạt: Detail/Back, bỏ lưu/rollback, phân trang, guest/đổi tài khoản và lỗi refresh giữ cache.
 Chưa kiểm thử thiết bị iOS/Android, Home Indicator/Dynamic Island, Android gesture/3-button, font scaling hệ điều hành hoặc animation native trên thiết bị. Viewport browser không thay kiểm thử thiết bị.
 
-Chạy: npm run dev (web API8080, mobile API8081, web5173, Expo8082 giữ nguyên).
+Chạy: npm run dev (web API18080, mobile API8081, web5173, Expo8082 giữ nguyên).
 

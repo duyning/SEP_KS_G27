@@ -40,7 +40,7 @@ public final class LocalFrontend {
         builder.directory(frontend.toFile()).inheritIO();
         builder.environment().put("PATH", node.getParent() + java.io.File.pathSeparator + (path == null ? "" : path));
         builder.environment().put("API_TARGET", "http://127.0.0.1:"
-                + context.getEnvironment().getProperty("local.server.port", "8080"));
+                + context.getEnvironment().getProperty("local.server.port", "18080"));
         Process process = builder.start();
         context.addApplicationListener(event -> {
             if (event instanceof ContextClosedEvent) process.destroy();

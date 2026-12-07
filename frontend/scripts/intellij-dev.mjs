@@ -49,7 +49,7 @@ try {
   console.log('[frontend] Preparing browser modules...');
   await server.warmupRequest('/src/main.jsx');
   console.log('\n[frontend] Ready: http://127.0.0.1:5173/login');
-  console.log(`[frontend] API: ${process.env.API_TARGET || 'http://localhost:8080'}`);
+  console.log(`[frontend] API: ${process.env.API_TARGET || 'http://localhost:18080'}`);
 } catch (error) {
   console.error('[frontend]', error);
   await stop(1);

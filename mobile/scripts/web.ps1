@@ -2,7 +2,7 @@ param([string]$LanIp)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location (Join-Path $projectRoot 'frontend')
-$env:API_TARGET = 'http://127.0.0.1:8080'
+$env:API_TARGET = 'http://127.0.0.1:18080'
 $webBindAddress = '0.0.0.0'
 if ($LanIp) {
     $webBindAddress = $LanIp
