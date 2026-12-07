@@ -16,7 +16,6 @@ import { staffHostApi } from '../services/staff-host-applications.js';
 import PublicNavbar from '../components/layout/PublicNavbar.jsx';
 import { BrandIcon, BRAND, formatDocumentTitle } from '../components/brand/index.js';
 import NotificationBell from '../components/NotificationBell.jsx';
-import MessagingBell from '../components/messaging/MessagingBell.jsx';
 import { getHostWorkspaceMemory } from '../services/host-management.js';
 import '../styles/host-workspace.css';
 import '../styles/host-header.css';
@@ -59,6 +58,7 @@ const menus = {
     ]],
     ['HỖ TRỢ / LIÊN KẾT', [
       ['Yêu cầu Staff hỗ trợ', '/host/support', MessagesSquare],
+      ['Tin nhắn', '/messages', MessagesSquare],
       ['Thông báo', '/host/notifications', Bell],
       ['Xem trang khách thuê', '/', Globe]
     ]]
@@ -350,7 +350,6 @@ function OperationsLayout({ screen, children }) {
             <Link className="btn-view-public-site" to="/" title="Xem giao diện tìm kiếm phòng của người thuê">
               <ExternalLink size={15} /> <span className="hide-mobile">Trang người thuê</span>
             </Link>
-            <MessagingBell />
             <NotificationBell className="p-icon workspace-notification" to={portal === 'host' ? '/host/notifications' : '/notifications'} />
             {portal === 'admin' && topbarLogoutButton}
             {account}

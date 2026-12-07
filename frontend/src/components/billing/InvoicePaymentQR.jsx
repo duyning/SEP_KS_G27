@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Check, CheckCircle2, Copy, Download, Info, QrCode, Settings } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Info,
+  LoaderCircle,
+  QrCode,
+  RefreshCw,
+  Settings,
+} from 'lucide-react';
 import { billingSettingsPath, vndValue } from '../../services/room-billing.js';
 import { downloadDataUrlImage } from '../../services/payment-settings.js';
 import { money } from '../../services/room-types.js';
@@ -11,6 +22,9 @@ export default function InvoicePaymentQR({
   propertyId,
   showSettingsLink = true,
   large = false,
+  loading = false,
+  error = '',
+  onRetry = null,
 }) {
   const [copied, setCopied] = useState('');
 
@@ -19,11 +33,44 @@ export default function InvoicePaymentQR({
     try {
       await navigator.clipboard.writeText(String(text));
       setCopied(key);
-      setTimeout(() => setCopied(''), 1600);
+      setTimeout(() => setCopied(''), 1800);
     } catch {
       // Clipboard API unavailable in restricted context
     }
   };
+
+  if (loading && !paymentQr) {
+    return (
+      <div className="hid-qr-card hid-qr-loading" role="status" aria-label="Đang tải mã VietQR thanh toán">
+        <div className="hid-qr-skeleton-box" aria-hidden="true" />
+        <div className="hid-qr-skeleton-lines" aria-hidden="true">
+          <div className="hid-skel-line is-w60" />
+          <div className="hid-skel-line is-w85" />
+          <div className="hid-skel-line is-w70" />
+          <div className="hid-skel-line is-w90" />
+        </div>
+        <span className="hid-sr-only">Đang tạo mã VietQR thanh toán…</span>
+      </div>
+    );
+  }
+
+  if (error && !paymentQr) {
+    return (
+      <div className="hid-qr-error-card" role="alert">
+        <AlertTriangle size={18} aria-hidden="true" />
+        <div className="hid-qr-error-copy">
+          <strong>Chưa tạo được mã QR thanh toán</strong>
+          <span>{error}</span>
+        </div>
+        {onRetry && (
+          <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onRetry}>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Thử lại</span>
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (!paymentQr) return null;
 
@@ -41,9 +88,14 @@ export default function InvoicePaymentQR({
 
   if (paymentQr.paid || vndValue(paymentQr.amount) <= 0n) {
     return (
-      <div className="hb-qr-paid-banner" role="status">
-        <CheckCircle2 size={16} aria-hidden="true" />
-        <span>Hóa đơn đã thanh toán đủ — Không hiển thị mã QR thu tiền.</span>
+      <div className="hid-qr-paid-card" role="status">
+        <span className="hid-qr-paid-icon" aria-hidden="true">
+          <CheckCircle2 size={20} />
+        </span>
+        <div>
+          <strong>Hóa đơn đã thanh toán đủ</strong>
+          <span>Công nợ hóa đơn bằng 0 đ. Không hiển thị mã QR thu tiền.</span>
+        </div>
       </div>
     );
   }
@@ -71,122 +123,145 @@ export default function InvoicePaymentQR({
 
   const isDynamicVietQr = Boolean(paymentQr.qrPayload);
   const isUploadedQr = !isDynamicVietQr && paymentQr.setupMethod === 'UPLOADED_QR';
-  const showQr = paymentDisplay ? Boolean(paymentDisplay.showQr && paymentQr.qrDataUrl) : Boolean(paymentQr.qrDataUrl);
+  const qrExpected = paymentDisplay ? Boolean(paymentDisplay.showQr) : true;
+  const hasQrImage = Boolean(paymentQr.qrDataUrl);
+  const showQr = qrExpected && hasQrImage;
+  const qrFailed = qrExpected && !hasQrImage;
   const showBank = paymentDisplay ? Boolean(paymentDisplay.showBankInformation) : true;
   const showContent = paymentDisplay ? Boolean(paymentDisplay.showTransferContent) : true;
   const amountDigits = String(paymentQr.amount || '0');
-  const warningText = paymentDisplay?.warningMessage || paymentQr.warningMessage || null;
   const bankTitle = paymentQr.bankShortName || paymentQr.bankName;
 
+  // Never show static-QR manual-entry warning when QR is genuinely dynamic VietQR!
+  const rawWarning = paymentDisplay?.warningMessage || paymentQr.warningMessage || null;
+  const warningText = isDynamicVietQr
+    ? null
+    : rawWarning || 'Mã QR tĩnh không tự điền sẵn số tiền và nội dung. Người thuê cần nhập đúng số tiền và nội dung chuyển khoản khi thanh toán.';
+
   return (
-    <div className="hb-qr-block" aria-label="Thông tin chuyển khoản và mã QR thanh toán hóa đơn">
-      <div className="hb-qr-block-head">
-        <span className="hb-qr-block-title">
-          <QrCode size={14} aria-hidden="true" />
-          {isUploadedQr ? 'Quét mã QR tĩnh của chủ trọ' : 'Quét mã VietQR để thanh toán'}
+    <div className="hid-qr-card" aria-label="Thông tin chuyển khoản và mã QR thanh toán hóa đơn">
+      <div className="hid-qr-head">
+        <span className="hid-qr-title">
+          <QrCode size={15} aria-hidden="true" />
+          <span>{isUploadedQr ? 'Mã QR tĩnh nhận chuyển khoản' : 'Quét mã VietQR để thanh toán'}</span>
         </span>
-        <span className={`hb-mini-status ${isDynamicVietQr ? 'is-ok' : 'is-warn'}`}>
-          {isDynamicVietQr ? 'VietQR động · Xác nhận thủ công' : 'QR tĩnh · Nhập tay số tiền'}
+        <span className={`hid-pill ${isDynamicVietQr ? 'is-ok' : 'is-warn'}`}>
+          {isDynamicVietQr ? 'VietQR động' : 'QR tĩnh · Nhập tay'}
         </span>
       </div>
 
-      <div className="hb-qr-body-row">
-        {showQr && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-            <div className="hb-qr-frame">
-              <img
-                src={paymentQr.qrDataUrl}
-                alt={`Mã QR thanh toán ${paymentQr.transferContent || ''}`}
-                className={`hb-qr-img ${large ? 'is-lg' : ''}`}
-                style={{ objectFit: 'contain' }}
-              />
+      <div className="hid-qr-grid">
+        <div className="hid-qr-visual-col">
+          {loading && (
+            <div className="hid-qr-refresh-overlay" role="status">
+              <LoaderCircle size={18} className="spin" aria-hidden="true" />
+              <span>Đang cập nhật QR…</span>
             </div>
-            <button
-              type="button"
-              className="hm-btn"
-              style={{ fontSize: '12px', padding: '5px 10px', minHeight: '30px' }}
-              onClick={() =>
-                downloadDataUrlImage(
-                  paymentQr.qrDataUrl,
-                  `payment-qr-${paymentQr.transferContent || 'nesthub'}.png`
-                )
-              }
-            >
-              <Download size={13} aria-hidden="true" />
-              <span>Tải ảnh QR</span>
-            </button>
-          </div>
-        )}
+          )}
+          {showQr ? (
+            <>
+              <div className="hid-qr-frame">
+                <img
+                  src={paymentQr.qrDataUrl}
+                  alt={`Mã QR thanh toán ${paymentQr.transferContent || ''}`}
+                  className={`hid-qr-img ${large ? 'is-lg' : ''}`}
+                />
+              </div>
+              <button
+                type="button"
+                className="hb-btn hb-btn-secondary hb-btn-sm hid-qr-dl-btn"
+                onClick={() =>
+                  downloadDataUrlImage(
+                    paymentQr.qrDataUrl,
+                    `vietqr-${(paymentQr.transferContent || 'nesthub').replace(/\s+/g, '-')}.png`
+                  )
+                }
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Tải ảnh QR</span>
+              </button>
+            </>
+          ) : qrFailed ? (
+            <div className="hid-qr-missing-box" role="alert">
+              <AlertTriangle size={20} aria-hidden="true" />
+              <strong>Chưa tạo được ảnh QR</strong>
+              <span>Bạn vẫn có thể dùng thông tin chuyển khoản bên cạnh.</span>
+              {onRetry && (
+                <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onRetry}>
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>Tải lại QR</span>
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
 
-        <dl className="hb-qr-details">
+        <dl className="hid-qr-details">
           {showBank && bankTitle && (
-            <div>
+            <div className="hid-qr-row">
               <dt>Ngân hàng</dt>
               <dd>
                 <strong>{bankTitle}</strong>
               </dd>
             </div>
           )}
-          {showBank && paymentQr.accountNumber && (
-            <div>
-              <dt>Số tài khoản</dt>
-              <dd className="is-mono">
-                <span className="hb-qr-copy-inline">
-                  <strong>{paymentQr.accountNumber}</strong>
-                  <button
-                    type="button"
-                    className="hb-qr-copy-btn"
-                    title="Sao chép số tài khoản"
-                    aria-label="Sao chép số tài khoản"
-                    onClick={() => handleCopy(paymentQr.accountNumber, 'acc')}
-                  >
-                    {copied === 'acc' ? <Check size={12} /> : <Copy size={12} />}
-                  </button>
-                </span>
-              </dd>
-            </div>
-          )}
           {showBank && paymentQr.accountHolder && (
-            <div>
+            <div className="hid-qr-row">
               <dt>Chủ tài khoản</dt>
               <dd>
                 <strong>{paymentQr.accountHolder}</strong>
               </dd>
             </div>
           )}
-          <div>
-            <dt>Số tiền chuyển</dt>
-            <dd className="is-teal">
-              <span className="hb-qr-copy-inline">
-                <strong>{money(vndValue(amountDigits))}</strong>
+          {showBank && paymentQr.accountNumber && (
+            <div className="hid-qr-row">
+              <dt>Số tài khoản</dt>
+              <dd className="is-copy-row">
+                <strong className="is-mono">{paymentQr.accountNumber}</strong>
                 <button
                   type="button"
-                  className="hb-qr-copy-btn"
-                  title="Sao chép số tiền"
-                  aria-label="Sao chép số tiền"
-                  onClick={() => handleCopy(amountDigits, 'amt')}
+                  className={`hid-copy-btn ${copied === 'acc' ? 'is-copied' : ''}`}
+                  title="Sao chép số tài khoản"
+                  aria-label="Sao chép số tài khoản"
+                  onClick={() => handleCopy(paymentQr.accountNumber, 'acc')}
                 >
-                  {copied === 'amt' ? <Check size={12} /> : <Copy size={12} />}
+                  {copied === 'acc' ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copied === 'acc' ? 'Đã chép' : 'Sao chép'}</span>
                 </button>
-              </span>
+              </dd>
+            </div>
+          )}
+          <div className="hid-qr-row">
+            <dt>Số tiền chuyển khoản</dt>
+            <dd className="is-copy-row">
+              <strong className="is-amount-teal">{money(vndValue(amountDigits))}</strong>
+              <button
+                type="button"
+                className={`hid-copy-btn ${copied === 'amt' ? 'is-copied' : ''}`}
+                title="Sao chép số tiền"
+                aria-label="Sao chép số tiền"
+                onClick={() => handleCopy(amountDigits, 'amt')}
+              >
+                {copied === 'amt' ? <Check size={13} /> : <Copy size={13} />}
+                <span>{copied === 'amt' ? 'Đã chép' : 'Sao chép'}</span>
+              </button>
             </dd>
           </div>
           {showContent && paymentQr.transferContent && (
-            <div>
-              <dt>Nội dung chuyển khoản gợi ý</dt>
-              <dd className="is-mono">
-                <span className="hb-qr-copy-inline">
-                  <strong>{paymentQr.transferContent}</strong>
-                  <button
-                    type="button"
-                    className="hb-qr-copy-btn"
-                    title="Sao chép nội dung chuyển khoản"
-                    aria-label="Sao chép nội dung chuyển khoản"
-                    onClick={() => handleCopy(paymentQr.transferContent, 'memo')}
-                  >
-                    {copied === 'memo' ? <Check size={12} /> : <Copy size={12} />}
-                  </button>
-                </span>
+            <div className="hid-qr-row">
+              <dt>Nội dung chuyển khoản</dt>
+              <dd className="is-copy-row">
+                <strong className="is-mono">{paymentQr.transferContent}</strong>
+                <button
+                  type="button"
+                  className={`hid-copy-btn ${copied === 'memo' ? 'is-copied' : ''}`}
+                  title="Sao chép nội dung chuyển khoản"
+                  aria-label="Sao chép nội dung chuyển khoản"
+                  onClick={() => handleCopy(paymentQr.transferContent, 'memo')}
+                >
+                  {copied === 'memo' ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copied === 'memo' ? 'Đã chép' : 'Sao chép'}</span>
+                </button>
               </dd>
             </div>
           )}
@@ -194,21 +269,18 @@ export default function InvoicePaymentQR({
       </div>
 
       {paymentDisplay?.paymentInstruction && (
-        <p style={{ margin: '10px 0 0', fontSize: '12.5px', color: 'var(--hb-text-body)', lineHeight: 1.5 }}>
-          {paymentDisplay.paymentInstruction}
-        </p>
+        <p className="hid-qr-note">{paymentDisplay.paymentInstruction}</p>
       )}
 
       {warningText && (
-        <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#92400e', background: '#fffbeb', padding: '8px 10px', borderRadius: 8, border: '1px solid #fde68a' }}>
-          {warningText}
-        </p>
+        <div className="hid-qr-warn-box" role="status">
+          <AlertTriangle size={15} aria-hidden="true" />
+          <span>{warningText}</span>
+        </div>
       )}
 
       {paymentDisplay?.paymentNote && (
-        <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--hb-text-muted)' }}>
-          {paymentDisplay.paymentNote}
-        </p>
+        <p className="hid-qr-subnote">{paymentDisplay.paymentNote}</p>
       )}
     </div>
   );

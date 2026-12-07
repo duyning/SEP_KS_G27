@@ -1,6 +1,15 @@
 package org.hlrcs.service;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
+import jakarta.mail.Part;
+import jakarta.mail.internet.ContentType;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 import org.hlrcs.dto.request.RoomBillingRequest;
 import org.hlrcs.entity.BankAccount;
 import org.hlrcs.entity.RoomBill;
@@ -9,35 +18,42 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
  * Branded NestHub HTML + plain-text invoice email delivery service.
- * - Uses Spring Boot JavaMailSender configured strictly through environment variables (never logs credentials).
- * - Uses email-client-compatible table layout + inline CSS (Gmail, Outlook, iOS/Android Mail), max-width 600px.
- * - Strictly separates Rent & Service vs Electricity & Water templates on a single shared layout shell.
- * - Embeds high-resolution (512px) payment QR PNG as an inline MIME CID attachment ("cid:payment-qr").
- * - Sends plain-text fallback alongside HTML (multipart/alternative).
- * - Enforces Development Test Mode banner, [TEST] prefix, and strict recipient allowlist when configured.
+ *
+ * Key guarantees:
+ * - Clean table-based HTML layout with inline CSS (max-width 600px, #F5F7F8 outer bg, #FFFFFF card, NestHub teal #0D9488).
+ * - Strictly separates RENT_AND_SERVICE and UTILITIES templates on a shared branded shell.
+ * - Zero technical invoice codes (#043), UUIDs, or "Mã hóa đơn" rows exposed in visible email text
+ *   (invoice ID is retained strictly in DB, API, audit log, and the CTA deep-link URL).
+ * - Links the embedded logo and VietQR to the HTML using unique MIME Content-IDs.
+ * - Includes a QR attachment for email clients that hide inline images.
+ * - Validates PNG/image magic bytes before embedding; never embeds localhost URLs or SVG images.
+ * - Never stamps official invoices with real bank details as test invoices; only shows the test warning
+ *   banner when testMode is enabled for simulated/test-fixture accounts or test payloads without real bank details.
  */
 @Service
 public class BillingEmailService {
@@ -47,6 +63,8 @@ public class BillingEmailService {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$");
     private static final Pattern DATA_URL_IMAGE = Pattern.compile("^data:(image/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\\s]+)$");
 
+    private static final String QR_IMAGE_NAME = "payment-qr";
+    private static final String LOGO_IMAGE_NAME = "nesthub-logo";
     public static final String TEST_WARNING_TEXT = "ĐÂY LÀ HÓA ĐƠN KIỂM THỬ. VUI LÒNG KHÔNG CHUYỂN TIỀN.";
 
     private final ObjectProvider<JavaMailSender> mailSender;
@@ -57,6 +75,17 @@ public class BillingEmailService {
     private final boolean sendPaymentConfirmationEmail;
 
     public record EmailResult(boolean success, String errorReason) {}
+
+    public record ServiceLineItem(
+            String label,
+            String billingMethod,
+            Integer cycleMonths,
+            LocalDate periodFrom,
+            LocalDate periodThrough,
+            BigDecimal quantity,
+            BigDecimal unitPrice,
+            BigDecimal amount
+    ) {}
 
     public record PaymentConfirmationEmailPayload(
             String toEmail,
@@ -102,8 +131,49 @@ public class BillingEmailService {
             Long billId,
             PropertyBillingConfigService.PaymentQrView paymentQr,
             byte[] qrImageBytes,
-            String qrImageContentType
-    ) {}
+            String qrImageContentType,
+            List<ServiceLineItem> serviceItems,
+            Integer billingCycleMonths
+    ) {
+        /**
+         * Backward-compatible 27-argument constructor preserved for existing callers and tests.
+         */
+        public InvoiceEmailPayload(
+                String toEmail,
+                String tenantName,
+                String propertyName,
+                String roomNumber,
+                String billCode,
+                String billingPeriodLabel,
+                RoomBill.InvoiceType invoiceType,
+                Instant issuedAt,
+                LocalDate dueDate,
+                boolean overdue,
+                boolean reminder,
+                LocalDate rentFrom,
+                LocalDate rentThrough,
+                BigDecimal rentAmount,
+                boolean includesElectricity,
+                BigDecimal electricityAmount,
+                boolean includesWater,
+                BigDecimal waterAmount,
+                RoomBillingService.UtilitySnapshot utilitySnapshot,
+                List<RoomBillingRequest.Charge> charges,
+                BigDecimal totalAmount,
+                BigDecimal paidAmount,
+                BigDecimal outstanding,
+                Long billId,
+                PropertyBillingConfigService.PaymentQrView paymentQr,
+                byte[] qrImageBytes,
+                String qrImageContentType
+        ) {
+            this(toEmail, tenantName, propertyName, roomNumber, billCode, billingPeriodLabel, invoiceType,
+                    issuedAt, dueDate, overdue, reminder, rentFrom, rentThrough, rentAmount,
+                    includesElectricity, electricityAmount, includesWater, waterAmount,
+                    utilitySnapshot, charges, totalAmount, paidAmount, outstanding, billId,
+                    paymentQr, qrImageBytes, qrImageContentType, List.of(), null);
+        }
+    }
 
     public BillingEmailService(
             ObjectProvider<JavaMailSender> mailSender,
@@ -186,6 +256,40 @@ public class BillingEmailService {
         return publicAppUrl + "/my-bills?billId=" + billId;
     }
 
+    /**
+     * Determines whether an invoice uses simulated/test-fixture receiving details.
+     * Official invoices with real landlord bank details NEVER display the test warning banner.
+     */
+    public boolean shouldShowTestWarning(PropertyBillingConfigService.PaymentQrView qr) {
+        if (isSimulatedPaymentAccount(qr)) {
+            return true;
+        }
+        return testMode && (qr == null || !qr.bankConfigured());
+    }
+
+    public static boolean isSimulatedPaymentAccount(PropertyBillingConfigService.PaymentQrView qr) {
+        if (qr == null || !qr.bankConfigured()) return false;
+        String combined = (safeStr(qr.bankName()) + " " + safeStr(qr.accountHolder()) + " " + safeStr(qr.accountNumber()))
+                .toUpperCase(Locale.ROOT);
+        if (combined.contains("KHONG CHUYEN TIEN")
+                || combined.contains("KHÔNG CHUYỂN TIỀN")
+                || combined.contains("DO NOT TRANSFER")
+                || combined.contains("NGÂN HÀNG TEST")
+                || combined.contains("NGAN HANG TEST")
+                || combined.contains("CHU TRO TEST")
+                || combined.contains("TEST QR")
+                || combined.contains("MOCK")
+                || combined.contains("FAKE")
+                || combined.contains("DEMO")) {
+            return true;
+        }
+        String accDigits = safeStr(qr.accountNumber()).replaceAll("\\s+", "");
+        return accDigits.startsWith("00000000")
+                || "1234567890".equals(accDigits)
+                || "0123456789".equals(accDigits)
+                || "9999999999".equals(accDigits);
+    }
+
     public String subjectFor(String roomNumber, String billingPeriodLabel, boolean reminder) {
         return subjectFor(roomNumber, billingPeriodLabel, RoomBill.InvoiceType.LEGACY_COMBINED, reminder);
     }
@@ -196,14 +300,17 @@ public class BillingEmailService {
 
     public String subjectFor(InvoiceEmailPayload p) {
         if (p == null) return (testMode ? "[TEST] " : "") + "[NestHub] Hóa đơn";
-        return subjectFor(
+        boolean showTestPrefix = shouldShowTestWarning(p.paymentQr());
+        boolean serviceOnly = isServiceOnlyRentBill(p);
+        return buildSubject(
                 p.roomNumber(),
                 p.billingPeriodLabel(),
                 p.rentFrom(),
                 p.rentThrough(),
-                p.billCode(),
                 p.invoiceType(),
-                p.reminder()
+                p.reminder(),
+                serviceOnly,
+                showTestPrefix
         );
     }
 
@@ -215,29 +322,44 @@ public class BillingEmailService {
             String billCode,
             RoomBill.InvoiceType invoiceType,
             boolean reminder) {
+        return buildSubject(roomNumber, billingPeriodLabel, rentFrom, rentThrough, invoiceType, reminder, false, testMode);
+    }
+
+    private static String buildSubject(
+            String roomNumber,
+            String billingPeriodLabel,
+            LocalDate rentFrom,
+            LocalDate rentThrough,
+            RoomBill.InvoiceType invoiceType,
+            boolean reminder,
+            boolean serviceOnly,
+            boolean includeTestPrefix) {
         String roomName = cleanRoomName(roomNumber);
-        String prefix = testMode ? "[TEST] " : "";
+        String prefix = includeTestPrefix ? "[TEST] " : "";
         RoomBill.InvoiceType effectiveType = invoiceType != null ? invoiceType : RoomBill.InvoiceType.LEGACY_COMBINED;
+        String periodText = resolveSubjectPeriod(billingPeriodLabel, rentFrom, rentThrough);
 
         if (reminder) {
-            String codePart = (billCode != null && !billCode.isBlank()) ? " " + billCode.trim() : "";
-            return prefix + "[NestHub] Nhắc thanh toán hóa đơn" + codePart + " - " + roomName;
+            return prefix + "[NestHub] Nhắc thanh toán hóa đơn - " + roomName + " - " + periodText;
         }
 
         return switch (effectiveType) {
             case UTILITIES ->
                     prefix + "[NestHub] Hóa đơn điện nước phòng " + roomName + " - Tháng " + safeStr(billingPeriodLabel);
             case RENT_AND_SERVICE -> {
-                String periodText = resolveSubjectPeriod(billingPeriodLabel, rentFrom, rentThrough);
-                yield prefix + "[NestHub] Hóa đơn tiền phòng và dịch vụ - " + roomName + " - " + periodText;
+                String label = serviceOnly ? "Hóa đơn dịch vụ" : "Hóa đơn tiền phòng và dịch vụ";
+                yield prefix + "[NestHub] " + label + " - " + roomName + " - " + periodText;
             }
             case LEGACY_COMBINED ->
                     prefix + "[NestHub] Hóa đơn " + formatRoomDisplay(roomNumber) + " - Tháng " + safeStr(billingPeriodLabel);
         };
     }
 
-    public String paymentConfirmationSubjectFor(String billCode) {
-        return (testMode ? "[TEST] " : "") + "[NestHub] Xác nhận đã nhận thanh toán - " + safeStr(billCode);
+    public String paymentConfirmationSubjectFor(String roomOrPeriodLabel) {
+        String clean = safeStr(roomOrPeriodLabel).trim();
+        if (clean.startsWith("#")) clean = "";
+        String suffix = clean.isBlank() ? "" : " - " + clean;
+        return (testMode ? "[TEST] " : "") + "[NestHub] Xác nhận đã nhận thanh toán" + suffix;
     }
 
     /**
@@ -285,9 +407,13 @@ public class BillingEmailService {
             return new EmailResult(false, "Địa chỉ email không nằm trong danh sách cho phép (allowlist) của môi trường kiểm thử.");
         }
 
+        BigDecimal outstanding = payload.outstanding() != null ? payload.outstanding() : BigDecimal.ZERO;
         byte[] inlineQrBytes = payload.qrImageBytes();
         String inlineQrMime = payload.qrImageContentType();
+
+        // Fallback decode from data URL if caller did not pass raw PNG bytes directly
         if ((inlineQrBytes == null || inlineQrBytes.length == 0)
+                && outstanding.signum() > 0
                 && payload.paymentQr() != null
                 && !payload.paymentQr().paid()
                 && payload.paymentQr().qrDataUrl() != null) {
@@ -297,29 +423,53 @@ public class BillingEmailService {
                 inlineQrMime = decoded.contentType();
             }
         }
-        boolean hasInlineQr = inlineQrBytes != null
-                && inlineQrBytes.length > 0
-                && payload.outstanding() != null
-                && payload.outstanding().signum() > 0;
+
+        // Strict image validation: never attach corrupt/empty bytes or broken QR CID
+        boolean qrExpected = outstanding.signum() > 0
+                && payload.paymentQr() != null
+                && payload.paymentQr().bankConfigured()
+                && !payload.paymentQr().paid()
+                && ((payload.paymentQr().qrPayload() != null && !payload.paymentQr().qrPayload().isBlank())
+                        || (inlineQrBytes != null && inlineQrBytes.length > 0));
+
+        if (inlineQrBytes != null && inlineQrBytes.length > 0) {
+            String effectiveMime = (inlineQrMime == null || inlineQrMime.isBlank()) ? "image/png" : inlineQrMime.trim().toLowerCase(Locale.ROOT);
+            if (!isValidImageBytes(inlineQrBytes, effectiveMime)) {
+                log.error("Refusing to send invoice email with invalid QR image bytes: billId={} size={} mime={}",
+                        payload.billId(), inlineQrBytes.length, effectiveMime);
+                return new EmailResult(false, "Ảnh mã QR thanh toán không hợp lệ. Vui lòng thử lại hoặc kiểm tra thiết lập thanh toán.");
+            }
+            inlineQrMime = effectiveMime;
+        } else if (qrExpected) {
+            log.error("Refusing to send invoice email claiming VietQR ready without QR PNG bytes: billId={}", payload.billId());
+            return new EmailResult(false, "Không thể tạo ảnh mã QR VietQR cho hóa đơn. Vui lòng thử lại.");
+        }
+
+        String qrContentId = inlineQrBytes != null && inlineQrBytes.length > 0 && qrExpected
+                ? newContentId(QR_IMAGE_NAME) : null;
+        byte[] logoBytes = NestHubBrandLogoRenderer.getLogoPngBytes();
+        String logoContentId = isValidImageBytes(logoBytes, "image/png") ? newContentId(LOGO_IMAGE_NAME) : null;
+
         String subject = subjectFor(payload);
-        String html = buildHtml(payload, hasInlineQr, hasPortalAccess);
+        String html = buildHtml(payload, qrContentId, logoContentId, hasPortalAccess);
         String plainText = buildPlainText(payload, hasPortalAccess);
 
         try {
             var mime = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(mime, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
-            helper.setFrom(from);
-            helper.setTo(payload.toEmail().trim());
-            helper.setSubject(subject);
-            helper.setText(plainText, html);
-            if (hasInlineQr) {
-                String mimeType = (inlineQrMime == null || inlineQrMime.isBlank()) ? "image/png" : inlineQrMime;
-                helper.addInline("payment-qr", new ByteArrayResource(inlineQrBytes), mimeType);
+            List<InlineImagePart> inlineImages = new ArrayList<>();
+            if (logoContentId != null) {
+                inlineImages.add(new InlineImagePart(logoContentId, logoBytes, "nesthub-logo.png", "image/png"));
             }
-            mime.saveChanges();
+            InlineImagePart qrImage = null;
+            if (qrContentId != null) {
+                qrImage = new InlineImagePart(qrContentId, inlineQrBytes, filenameForMime(inlineQrMime), inlineQrMime);
+                inlineImages.add(qrImage);
+            }
+            populateMimeMessage(mime, from, payload.toEmail().trim(), subject, plainText, html, inlineImages, qrImage);
             String messageId = mime.getMessageID();
             sender.send(mime);
-            log.info("SMTP accepted invoice email billId={} reminder={} messageId={}", payload.billId(), payload.reminder(), messageId);
+            log.info("SMTP accepted invoice email billId={} reminder={} hasQr={} messageId={}",
+                    payload.billId(), payload.reminder(), qrContentId != null, messageId);
             return new EmailResult(true, null);
         } catch (MailException | MessagingException ex) {
             log.warn("Invoice email delivery failed billId={}: {}", payload.billId(), ex.getMessage());
@@ -340,16 +490,18 @@ public class BillingEmailService {
             log.warn("Blocked payment confirmation email outside dev allowlist: billId={} to={}", payload.billId(), payload.toEmail());
             return new EmailResult(false, "Địa chỉ email không nằm trong danh sách cho phép (allowlist) của môi trường kiểm thử.");
         }
-        String subject = paymentConfirmationSubjectFor(payload.billCode());
-        String html = buildPaymentConfirmationHtml(payload);
+        String subject = paymentConfirmationSubjectFor(
+                cleanRoomName(payload.roomNumber()) + " - Tháng " + safeStr(payload.billingPeriodLabel()));
+        byte[] logoBytes = NestHubBrandLogoRenderer.getLogoPngBytes();
+        String logoContentId = isValidImageBytes(logoBytes, "image/png") ? newContentId(LOGO_IMAGE_NAME) : null;
+        String html = buildPaymentConfirmationHtml(payload, logoContentId);
         String plainText = buildPaymentConfirmationPlainText(payload);
         try {
             var mime = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(mime, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
-            helper.setFrom(from);
-            helper.setTo(payload.toEmail().trim());
-            helper.setSubject(subject);
-            helper.setText(plainText, html);
+            List<InlineImagePart> inlineImages = logoContentId != null
+                    ? List.of(new InlineImagePart(logoContentId, logoBytes, "nesthub-logo.png", "image/png"))
+                    : List.of();
+            populateMimeMessage(mime, from, payload.toEmail().trim(), subject, plainText, html, inlineImages, null);
             sender.send(mime);
             log.info("Dispatched payment confirmation email billId={} to={}", payload.billId(), payload.toEmail());
             return new EmailResult(true, null);
@@ -359,30 +511,35 @@ public class BillingEmailService {
         }
     }
 
-    // ---- Shared Email Shell & Templates ----
+    // ---- Shared Branded Email Shell & Templates ----
 
     public String buildPaymentConfirmationHtml(PaymentConfirmationEmailPayload p) {
+        return buildPaymentConfirmationHtml(p, newContentId(LOGO_IMAGE_NAME));
+    }
+
+    private String buildPaymentConfirmationHtml(PaymentConfirmationEmailPayload p, String logoContentId) {
         String roomDisplay = formatRoomDisplay(p.roomNumber());
         String typeDisplay = p.invoiceType() == RoomBill.InvoiceType.UTILITIES
                 ? "Hóa đơn tiền điện & nước"
-                : p.invoiceType() == RoomBill.InvoiceType.RENT_AND_SERVICE ? "Hóa đơn tiền phòng & dịch vụ" : "Hóa đơn tổng hợp";
+                : p.invoiceType() == RoomBill.InvoiceType.RENT_AND_SERVICE ? "Hóa đơn tiền phòng & dịch vụ" : "Hóa đơn tiền phòng";
         String paidOnText = p.paidOn() != null ? p.paidOn().format(VN_DATE) : LocalDate.now(VN_ZONE).format(VN_DATE);
         String link = billUrl(p.billId());
         BigDecimal open = p.outstanding() != null ? p.outstanding() : BigDecimal.ZERO;
 
         StringBuilder body = new StringBuilder();
-        body.append("<p style=\"margin:0 0 10px;font-size:15px;line-height:1.5;color:#0f172a;\">Xin chào <strong>")
+        body.append("<p style=\"margin:0 0 8px;font-size:15px;line-height:1.55;color:#0f172a;\">Xin chào <strong>")
                 .append(esc(p.tenantName())).append("</strong>,</p>");
-        body.append("<p style=\"margin:0 0 18px;font-size:14px;line-height:1.6;color:#475569;\">Chủ trọ đã xác nhận nhận khoản thanh toán <strong>")
-                .append(esc(formatVnd(p.confirmedAmount()))).append("</strong> cho hóa đơn <strong>")
-                .append(esc(p.billCode())).append("</strong> (")
-                .append(open.signum() == 0 ? "đã hoàn tất toàn bộ hóa đơn" : "thanh toán một phần")
+        body.append("<p style=\"margin:0 0 20px;font-size:15px;line-height:1.6;color:#475569;\">Chủ trọ đã xác nhận nhận khoản thanh toán <strong>")
+                .append(esc(formatVnd(p.confirmedAmount()))).append("</strong> cho ")
+                .append(esc(typeDisplay.toLowerCase(Locale.ROOT))).append(" kỳ tháng ")
+                .append(esc(safeStr(p.billingPeriodLabel()))).append(" (")
+                .append(open.signum() == 0 ? "đã thanh toán đủ" : "thanh toán một phần")
                 .append(").</p>");
 
         body.append(renderHeroAmountCard(
                 "SỐ TIỀN ĐÃ XÁC NHẬN",
                 formatVnd(p.confirmedAmount()),
-                open.signum() == 0 ? "Đã thanh toán đủ" : "Còn lại " + formatVnd(open),
+                open.signum() == 0 ? "Đã thanh toán đủ" : "Còn lại: " + formatVnd(open),
                 open.signum() == 0 ? "#065f46" : "#92400e",
                 open.signum() == 0 ? "#ecfdf5" : "#fffbeb"
         ));
@@ -390,30 +547,30 @@ public class BillingEmailService {
         StringBuilder metaRows = new StringBuilder();
         appendMetaRow(metaRows, "Nhà trọ", p.propertyName(), false);
         appendMetaRow(metaRows, "Phòng", roomDisplay, true);
-        appendMetaRow(metaRows, "Mã hóa đơn", p.billCode(), true);
-        appendMetaRow(metaRows, "Loại hóa đơn", typeDisplay, true);
         appendMetaRow(metaRows, "Kỳ thanh toán", "Tháng " + safeStr(p.billingPeriodLabel()), true);
-        appendMetaRow(metaRows, "Ngày xác nhận thu", paidOnText + " (" + safeStr(p.paymentMethodLabel() != null ? p.paymentMethodLabel() : "Chuyển khoản") + ")", true);
-        appendMetaRow(metaRows, "Tổng tiền hóa đơn", formatVnd(p.totalAmount()), true);
-        appendMetaRow(metaRows, "Tổng đã thanh toán", formatVnd(p.paidAmount()), true);
-        appendMetaRow(metaRows, "Công nợ còn lại", formatVnd(open), true);
+        appendMetaRow(metaRows, "Ngày xác nhận", paidOnText + " (" + safeStr(p.paymentMethodLabel() != null ? p.paymentMethodLabel() : "Chuyển khoản") + ")", true);
+        appendMetaRow(metaRows, "Tổng hóa đơn", formatVnd(p.totalAmount()), true);
+        appendMetaRow(metaRows, "Đã thanh toán", formatVnd(p.paidAmount()), true);
+        appendMetaRow(metaRows, "Còn phải thanh toán", formatVnd(open), true);
         body.append(wrapMetaCard(metaRows.toString()));
 
-        body.append(renderCtaButton(link, "Xem biên nhận hóa đơn"));
+        body.append(renderCtaButton(link, "Xem chi tiết hóa đơn"));
 
         return renderEmailShell(
-                "Xác nhận thanh toán · " + safeStr(p.billCode()),
-                "Biên nhận xác nhận thanh toán",
+                "Xác nhận thanh toán",
+                "Tháng " + safeStr(p.billingPeriodLabel()),
                 body.toString(),
-                true
+                logoContentId,
+                true,
+                testMode
         );
     }
 
     public String buildHtml(InvoiceEmailPayload p, boolean hasInlineQr) {
-        return buildHtml(p, hasInlineQr, true);
+        return buildHtml(p, hasInlineQr ? newContentId(QR_IMAGE_NAME) : null, newContentId(LOGO_IMAGE_NAME), true);
     }
 
-    private String buildHtml(InvoiceEmailPayload p, boolean hasInlineQr, boolean hasPortalAccess) {
+    private String buildHtml(InvoiceEmailPayload p, String qrContentId, String logoContentId, boolean hasPortalAccess) {
         String roomDisplay = formatRoomDisplay(p.roomNumber());
         String issuedText = p.issuedAt() != null
                 ? p.issuedAt().atZone(VN_ZONE).toLocalDate().format(VN_DATE)
@@ -426,74 +583,88 @@ public class BillingEmailService {
         RoomBill.InvoiceType effectiveType = p.invoiceType() != null ? p.invoiceType() : RoomBill.InvoiceType.LEGACY_COMBINED;
         boolean isRentService = effectiveType == RoomBill.InvoiceType.RENT_AND_SERVICE;
         boolean isUtilities = effectiveType == RoomBill.InvoiceType.UTILITIES;
+        boolean isServiceOnly = isServiceOnlyRentBill(p);
+        boolean isPaid = outstanding.signum() <= 0;
 
         String invoiceTitle = isUtilities
                 ? "Hóa đơn tiền điện & nước"
+                : isServiceOnly ? "Hóa đơn dịch vụ theo hợp đồng"
                 : isRentService ? "Hóa đơn tiền phòng & dịch vụ" : "Hóa đơn tiền phòng";
-        String headerBadge = p.reminder()
-                ? (p.overdue() ? "Nhắc thanh toán · Quá hạn" : "Nhắc thanh toán")
-                : invoiceTitle;
 
         String periodRowLabel = isUtilities ? "Kỳ sử dụng" : "Kỳ thanh toán";
         String periodRowValue = resolveDisplayPeriod(p);
+        String headerPeriod = p.reminder()
+                ? (p.overdue() ? "Nhắc thanh toán · Quá hạn · " + periodRowValue : "Nhắc thanh toán · " + periodRowValue)
+                : periodRowValue;
 
         StringBuilder body = new StringBuilder();
-        body.append("<p style=\"margin:0 0 8px;font-size:15px;line-height:1.5;color:#0f172a;\">Xin chào <strong>")
+
+        // Greeting (zero #043 or technical identifiers!)
+        body.append("<p style=\"margin:0 0 8px;font-size:15px;line-height:1.55;color:#0f172a;\">Xin chào <strong>")
                 .append(esc(p.tenantName())).append("</strong>,</p>");
 
-        String intro = p.reminder()
-                ? "Chủ trọ gửi lời nhắc thanh toán cho <strong>" + esc(invoiceTitle.toLowerCase(Locale.ROOT)) + " " + esc(p.billCode())
-                        + "</strong> (" + esc(periodRowValue) + ")" + (p.overdue() ? " — hóa đơn đã quá hạn thanh toán." : ".")
-                : "Chủ trọ vừa phát hành <strong>" + esc(invoiceTitle.toLowerCase(Locale.ROOT)) + " " + esc(p.billCode())
-                        + "</strong> cho <strong>" + esc(periodRowValue) + "</strong>.";
-        if (!p.reminder() && hasPortalAccess) {
-            intro += " Sau khi chuyển khoản, bạn có thể bấm \"Tôi đã thanh toán\" trên NestHub để chủ trọ kiểm tra và xác nhận.";
+        String greetingLead;
+        if (isPaid) {
+            greetingLead = "Hóa đơn " + esc(invoiceTitle.toLowerCase(Locale.ROOT)) + " (" + esc(periodRowValue)
+                    + ") của bạn đã được thanh toán đủ. Cảm ơn bạn đã hoàn tất đúng hạn.";
+        } else if (p.reminder()) {
+            greetingLead = "Chủ trọ gửi lời nhắc thanh toán cho " + esc(invoiceTitle.toLowerCase(Locale.ROOT))
+                    + " (" + esc(periodRowValue) + ") của bạn."
+                    + (p.overdue() ? " Hóa đơn đã quá hạn thanh toán, vui lòng thanh toán sớm." : " Vui lòng thanh toán trước ngày đến hạn.");
+        } else {
+            greetingLead = "Chủ trọ đã gửi " + esc(invoiceTitle.toLowerCase(Locale.ROOT))
+                    + " " + esc(periodRowValue.toLowerCase(Locale.ROOT)) + " của bạn. Vui lòng thanh toán trước ngày đến hạn.";
         }
-        body.append("<p style=\"margin:0 0 18px;font-size:14px;line-height:1.6;color:#475569;\">").append(intro).append("</p>");
+        body.append("<p style=\"margin:0 0 20px;font-size:15px;line-height:1.6;color:#475569;\">").append(greetingLead).append("</p>");
 
-        // Prominent Hero Amount Card (28–32px)
-        String dueChipText = outstanding.signum() <= 0
-                ? "Đã thanh toán đủ"
+        // Payment Summary Hero Card (28–32px prominent amount + due date)
+        String dueChipText = isPaid
+                ? "Đã thanh toán"
                 : (p.overdue() ? "Quá hạn · Hạn thanh toán " + dueText : "Hạn thanh toán: " + dueText);
-        String dueChipColor = outstanding.signum() <= 0 ? "#065f46" : (p.overdue() ? "#b91c1c" : "#0f766e");
-        String dueChipBg = outstanding.signum() <= 0 ? "#ecfdf5" : (p.overdue() ? "#fef2f2" : "#f0fdfa");
+        String dueChipColor = isPaid ? "#065f46" : (p.overdue() ? "#b91c1c" : "#0f766e");
+        String dueChipBg = isPaid ? "#ecfdf5" : (p.overdue() ? "#fef2f2" : "#ffffff");
         body.append(renderHeroAmountCard(
-                outstanding.signum() <= 0 ? "TRẠNG THÁI HÓA ĐƠN" : "SỐ TIỀN CẦN THANH TOÁN",
-                outstanding.signum() <= 0 ? "0 đ" : formatVnd(outstanding),
+                isPaid ? "TRẠNG THÁI THANH TOÁN" : "SỐ TIỀN CẦN THANH TOÁN",
+                isPaid ? "Đã thanh toán" : formatVnd(outstanding),
                 dueChipText,
                 dueChipColor,
                 dueChipBg
         ));
 
-        // Clean Info Block
+        // Clean Invoice Information (ONLY 4 rows — no Mã hóa đơn, no redundant Loại hóa đơn / Hạn thanh toán)
         StringBuilder metaRows = new StringBuilder();
         appendMetaRow(metaRows, "Nhà trọ", p.propertyName(), false);
         appendMetaRow(metaRows, "Phòng", roomDisplay, true);
-        appendMetaRow(metaRows, "Mã hóa đơn", p.billCode(), true);
-        appendMetaRow(metaRows, "Loại hóa đơn", isUtilities ? "Tiền điện & nước" : isRentService ? "Tiền phòng & dịch vụ" : "Hóa đơn tổng hợp", true);
         appendMetaRow(metaRows, periodRowLabel, periodRowValue, true);
         appendMetaRow(metaRows, "Ngày phát hành", issuedText, true);
-        appendMetaRow(metaRows, "Hạn thanh toán", dueText + (p.overdue() ? " (Quá hạn)" : ""), true);
         body.append(wrapMetaCard(metaRows.toString()));
 
-        // Type-Specific Line Items (STRICTLY SEPARATED)
+        // Type-Specific Invoice Items (STRICTLY SEPARATED)
         String itemsHeading = isUtilities
-                ? "Chi tiết chỉ số & tiền điện nước"
-                : isRentService ? "Chi tiết tiền phòng & dịch vụ theo hợp đồng" : "Chi tiết khoản thu";
+                ? "Chi tiết tiền điện & nước"
+                : isServiceOnly ? "Chi tiết dịch vụ theo hợp đồng" : "Chi tiết tiền phòng & dịch vụ";
         StringBuilder itemsRows = new StringBuilder();
+
         if (!isUtilities) {
             if (p.rentAmount() != null && p.rentAmount().signum() > 0) {
-                String sub = (p.rentFrom() != null && p.rentThrough() != null)
+                String cycleText = resolveRentCycleDescription(p);
+                String spanText = (p.rentFrom() != null && p.rentThrough() != null)
                         ? p.rentFrom().format(VN_DATE) + " – " + p.rentThrough().format(VN_DATE)
-                        : "Kỳ tháng " + safeStr(p.billingPeriodLabel());
-                appendLineRow(itemsRows, "Tiền phòng", sub, formatVnd(p.rentAmount()), itemsRows.length() > 0);
+                        : "Tháng " + safeStr(p.billingPeriodLabel());
+                String detail = cycleText.isBlank() ? spanText : (cycleText + " · " + spanText);
+                appendLineRow(itemsRows, "Tiền phòng", detail, formatVnd(p.rentAmount()), itemsRows.length() > 0);
             }
-            if (p.charges() != null) {
+            if (p.serviceItems() != null && !p.serviceItems().isEmpty()) {
+                for (var svc : p.serviceItems()) {
+                    appendLineRow(itemsRows, svc.label(), buildServiceDetail(svc), formatVnd(svc.amount()), itemsRows.length() > 0);
+                }
+            } else if (p.charges() != null) {
                 for (var c : p.charges()) {
                     appendLineRow(itemsRows, c.label(), "Dịch vụ theo hợp đồng", formatVnd(c.amount()), itemsRows.length() > 0);
                 }
             }
         }
+
         if (!isRentService) {
             if (p.includesElectricity()) {
                 appendLineRow(itemsRows, "Tiền điện", buildElectricityDetail(p.utilitySnapshot()), formatVnd(p.electricityAmount()), itemsRows.length() > 0);
@@ -502,91 +673,106 @@ public class BillingEmailService {
                 appendLineRow(itemsRows, "Tiền nước", buildWaterDetail(p.utilitySnapshot()), formatVnd(p.waterAmount()), itemsRows.length() > 0);
             }
         }
+
         if (itemsRows.isEmpty()) {
-            appendLineRow(itemsRows, "Khoản phải thu (" + periodRowValue + ")", "", formatVnd(total), false);
+            appendLineRow(itemsRows, "Khoản thu (" + periodRowValue + ")", "", formatVnd(total), false);
         }
 
-        body.append("<div style=\"font-size:13px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.03em;margin:20px 0 8px;\">")
+        body.append("<div style=\"font-size:13px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.04em;margin:22px 0 8px;\">")
                 .append(esc(itemsHeading)).append("</div>");
-        body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;font-size:14px;\">")
+        body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:14.5px;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;\">")
                 .append(itemsRows)
-                .append("<tr style=\"background:#f8fafc;\">")
-                .append("<td style=\"padding:10px 14px;color:#475569;border-top:1px solid #e2e8f0;\">Tổng hóa đơn</td>")
-                .append("<td style=\"padding:10px 14px;text-align:right;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;white-space:nowrap;\">").append(esc(formatVnd(total))).append("</td>")
+                .append("</table>");
+
+        // Clean Total Section
+        body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;margin-top:12px;font-size:14.5px;\">")
+                .append("<tr>")
+                .append("<td style=\"padding:6px 4px;color:#64748b;\">Tổng hóa đơn</td>")
+                .append("<td style=\"padding:6px 4px;text-align:right;font-weight:600;color:#0f172a;white-space:nowrap;\">").append(esc(formatVnd(total))).append("</td>")
                 .append("</tr>")
-                .append("<tr style=\"background:#f8fafc;\">")
-                .append("<td style=\"padding:8px 14px;color:#475569;border-top:1px solid #f1f5f9;\">Số tiền đã thanh toán</td>")
-                .append("<td style=\"padding:8px 14px;text-align:right;font-weight:700;color:#059669;border-top:1px solid #f1f5f9;white-space:nowrap;\">").append(esc(formatVnd(paid))).append("</td>")
+                .append("<tr>")
+                .append("<td style=\"padding:6px 4px;color:#64748b;\">Đã thanh toán</td>")
+                .append("<td style=\"padding:6px 4px;text-align:right;font-weight:600;color:#059669;white-space:nowrap;\">").append(esc(formatVnd(paid))).append("</td>")
                 .append("</tr>")
-                .append("<tr style=\"background:#f0fdfa;\">")
-                .append("<td style=\"padding:12px 14px;font-weight:700;font-size:15px;color:#0f172a;border-top:1px solid #99f6e4;\">Công nợ còn lại</td>")
-                .append("<td style=\"padding:12px 14px;text-align:right;font-weight:800;font-size:17px;color:#0d9488;border-top:1px solid #99f6e4;white-space:nowrap;\">").append(esc(formatVnd(outstanding))).append("</td>")
+                .append("<tr>")
+                .append("<td style=\"padding:10px 4px 4px;border-top:1px solid #e2e8f0;font-weight:700;font-size:15.5px;color:#0f172a;\">Còn phải thanh toán</td>")
+                .append("<td style=\"padding:10px 4px 4px;border-top:1px solid #e2e8f0;text-align:right;font-weight:800;font-size:18px;color:")
+                .append(isPaid ? "#059669" : "#0d9488").append(";white-space:nowrap;\">").append(esc(formatVnd(outstanding))).append("</td>")
                 .append("</tr>")
                 .append("</table>");
 
-        // Payment Section (VietQR + Text Fallback)
+        // Payment Section (VietQR + Clean Bank Info — HIDDEN when paid / outstanding == 0)
         var qr = p.paymentQr();
-        if (outstanding.signum() > 0 && qr != null && qr.bankConfigured()) {
+        if (!isPaid && qr != null && qr.bankConfigured()) {
             boolean isDynamicVietQr = qr.qrPayload() != null && !qr.qrPayload().isBlank();
             boolean isStaticUploadedQr = !isDynamicVietQr && BankAccount.SetupMethod.UPLOADED_QR.name().equals(qr.setupMethod());
-            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;margin-top:20px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;\">")
-                    .append("<tr><td style=\"padding:18px;\">")
-                    .append("<div style=\"font-size:14px;font-weight:700;color:#0f766e;margin:0 0 12px;\">")
-                    .append(isDynamicVietQr ? "Thanh toán chuyển khoản nhanh qua VietQR" : "Thông tin chuyển khoản trực tiếp đến chủ trọ")
+
+            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;margin-top:22px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;\">")
+                    .append("<tr><td style=\"padding:20px;\">")
+                    .append("<div style=\"font-size:16px;font-weight:700;color:#0f172a;margin:0 0 14px;text-align:center;\">")
+                    .append(isStaticUploadedQr ? "Thông tin chuyển khoản" : "Thanh toán bằng VietQR")
                     .append("</div>");
 
-            if (hasInlineQr) {
-                body.append("<div style=\"text-align:center;margin:0 0 16px;\">")
-                        .append("<img src=\"cid:payment-qr\" width=\"220\" height=\"220\" alt=\"")
-                        .append(esc("Mã QR thanh toán hóa đơn " + safeStr(p.billCode()) + " - " + formatVnd(outstanding)))
-                        .append("\" style=\"display:inline-block;width:220px;height:220px;max-width:220px;height:auto;background:#ffffff;padding:10px;border:1px solid #e2e8f0;border-radius:12px;\" />")
-                        .append("<div style=\"font-size:12.5px;color:#475569;margin-top:8px;line-height:1.45;\">")
-                        .append(isDynamicVietQr
-                                ? "Quét mã bằng ứng dụng ngân hàng hỗ trợ VietQR để tự điền số tiền và nội dung chuyển khoản."
-                                : "Quét mã QR bằng ứng dụng ngân hàng và kiểm tra kỹ số tiền cùng nội dung chuyển khoản.")
+            if (qrContentId != null) {
+                body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;margin:0 0 16px;\">")
+                        .append("<tr><td align=\"center\">")
+                        .append("<div style=\"display:inline-block;background:#ffffff;padding:12px;border:1px solid #e2e8f0;border-radius:12px;\">")
+                        .append("<img src=\"cid:").append(qrContentId).append("\" alt=\"Quét VietQR để thanh toán\" width=\"240\" height=\"240\" style=\"display:block;width:240px;height:240px;max-width:100%;border:0;\" />")
                         .append("</div>")
-                        .append("</div>");
+                        .append("<p style=\"margin:8px 0 0;font-size:13px;color:#475569;\">Bạn cũng có thể mở ảnh VietQR đính kèm để quét.</p>")
+                        .append("</td></tr></table>");
             }
 
-            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:13.5px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;\">");
+            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;font-size:14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;\">");
+            boolean firstRow = true;
             if (qr.bankName() != null && !qr.bankName().isBlank()) {
-                appendPaymentInfoRow(body, "Ngân hàng", qr.bankName(), false, false);
+                appendPaymentInfoRow(body, "Ngân hàng", qr.bankName(), !firstRow, false);
+                firstRow = false;
             }
             if (qr.accountHolder() != null && !qr.accountHolder().isBlank()) {
-                appendPaymentInfoRow(body, "Chủ tài khoản", qr.accountHolder(), true, false);
+                appendPaymentInfoRow(body, "Chủ tài khoản", qr.accountHolder(), !firstRow, false);
+                firstRow = false;
             }
             if (qr.accountNumber() != null && !qr.accountNumber().isBlank()) {
-                appendPaymentInfoRow(body, "Số tài khoản", qr.accountNumber(), true, true);
+                appendPaymentInfoRow(body, "Số tài khoản", qr.accountNumber(), !firstRow, true);
+                firstRow = false;
             }
-            appendPaymentInfoRow(body, "Số tiền cần thanh toán", formatVnd(outstanding), true, false);
+            appendPaymentInfoRow(body, "Số tiền chuyển khoản", formatVnd(outstanding), !firstRow, false);
             if (qr.transferContent() != null && !qr.transferContent().isBlank()) {
                 appendPaymentInfoRow(body, "Nội dung chuyển khoản", qr.transferContent(), true, true);
             }
             body.append("</table>");
 
             if (isStaticUploadedQr) {
-                body.append("<div style=\"margin-top:12px;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12.5px;color:#92400e;line-height:1.5;\">")
-                        .append("<strong>Lưu ý mã QR tĩnh:</strong> Ảnh mã QR do chủ trọ tải lên không tự điền số tiền và nội dung. Vui lòng nhập thủ công đúng số tiền <strong>")
+                body.append("<p style=\"margin:12px 0 0;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;color:#92400e;line-height:1.5;\">")
+                        .append("Mã QR tĩnh không tự điền số tiền và nội dung. Vui lòng nhập đúng số tiền <strong>")
                         .append(esc(formatVnd(outstanding))).append("</strong> và nội dung chuyển khoản ở trên.")
-                        .append("</div>");
+                        .append("</p>");
+            } else {
+                body.append("<p style=\"margin:12px 0 0;font-size:13px;color:#64748b;text-align:center;line-height:1.5;\">")
+                        .append("Mở ứng dụng ngân hàng, quét mã VietQR và kiểm tra lại số tiền cùng nội dung chuyển khoản trước khi xác nhận.")
+                        .append("</p>");
             }
 
-            body.append("<div style=\"margin-top:12px;font-size:12px;color:#64748b;line-height:1.5;\">")
-                    .append("Lưu ý: Số tiền cần thanh toán có thể thay đổi nếu bạn đã thanh toán một phần sau khi nhận email này. ")
-                    .append(hasPortalAccess
-                            ? "Vui lòng mở trang chi tiết hóa đơn trên NestHub để lấy công nợ và mã QR mới nhất. Chủ trọ sẽ kiểm tra và xác nhận thủ công sau khi nhận được tiền."
-                            : "Nếu đã thanh toán một phần, hãy hỏi chủ trọ số tiền còn lại trước khi chuyển khoản.")
-                    .append("</div>")
+            body.append("</td></tr></table>");
+        } else if (isPaid) {
+            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;margin-top:20px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;\">")
+                    .append("<tr><td style=\"padding:14px 16px;text-align:center;font-size:14px;font-weight:600;color:#065f46;\">")
+                    .append("Hóa đơn đã thanh toán đủ — không cần chuyển khoản thêm.")
                     .append("</td></tr></table>");
         }
 
-        if (hasPortalAccess) body.append(renderCtaButton(billUrl(p.billId()), "Xem chi tiết hóa đơn"));
+        if (hasPortalAccess) {
+            body.append(renderCtaButton(billUrl(p.billId()), "Xem chi tiết hóa đơn"));
+        }
 
         return renderEmailShell(
-                headerBadge,
                 invoiceTitle,
+                headerPeriod,
                 body.toString(),
-                hasPortalAccess
+                logoContentId,
+                hasPortalAccess,
+                shouldShowTestWarning(p.paymentQr())
         );
     }
 
@@ -596,24 +782,31 @@ public class BillingEmailService {
 
     private String buildPlainText(InvoiceEmailPayload p, boolean hasPortalAccess) {
         StringBuilder sb = new StringBuilder();
-        if (testMode) {
+        if (shouldShowTestWarning(p.paymentQr())) {
             sb.append("*** ").append(TEST_WARNING_TEXT).append(" ***\n\n");
         }
         RoomBill.InvoiceType effectiveType = p.invoiceType() != null ? p.invoiceType() : RoomBill.InvoiceType.LEGACY_COMBINED;
         boolean isUtilities = effectiveType == RoomBill.InvoiceType.UTILITIES;
         boolean isRentService = effectiveType == RoomBill.InvoiceType.RENT_AND_SERVICE;
+        boolean isServiceOnly = isServiceOnlyRentBill(p);
         BigDecimal total = p.totalAmount() != null ? p.totalAmount() : BigDecimal.ZERO;
         BigDecimal paid = p.paidAmount() != null ? p.paidAmount() : BigDecimal.ZERO;
         BigDecimal outstanding = p.outstanding() != null ? p.outstanding() : BigDecimal.ZERO;
         String dueText = p.dueDate() != null ? p.dueDate().format(VN_DATE) : "—";
+        String issuedText = p.issuedAt() != null
+                ? p.issuedAt().atZone(VN_ZONE).toLocalDate().format(VN_DATE)
+                : LocalDate.now(VN_ZONE).format(VN_DATE);
+        String title = isUtilities
+                ? "HÓA ĐƠN TIỀN ĐIỆN & NƯỚC"
+                : isServiceOnly ? "HÓA ĐƠN DỊCH VỤ THEO HỢP ĐỒNG" : "HÓA ĐƠN TIỀN PHÒNG & DỊCH VỤ";
 
-        sb.append("NESTHUB — ").append(isUtilities ? "HÓA ĐƠN TIỀN ĐIỆN & NƯỚC" : "HÓA ĐƠN TIỀN PHÒNG & DỊCH VỤ").append("\n");
+        sb.append("NESTHUB — ").append(title).append("\n");
         sb.append("========================================\n");
         sb.append("Xin chào ").append(safeStr(p.tenantName())).append(",\n\n");
         sb.append("Nhà trọ: ").append(safeStr(p.propertyName())).append("\n");
         sb.append("Phòng: ").append(formatRoomDisplay(p.roomNumber())).append("\n");
-        sb.append("Mã hóa đơn: ").append(safeStr(p.billCode())).append("\n");
         sb.append(isUtilities ? "Kỳ sử dụng: " : "Kỳ thanh toán: ").append(resolveDisplayPeriod(p)).append("\n");
+        sb.append("Ngày phát hành: ").append(issuedText).append("\n");
         sb.append("Hạn thanh toán: ").append(dueText).append(p.overdue() ? " (Quá hạn)" : "").append("\n\n");
 
         sb.append("CHI TIẾT KHOẢN THU:\n");
@@ -621,7 +814,11 @@ public class BillingEmailService {
             if (p.rentAmount() != null && p.rentAmount().signum() > 0) {
                 sb.append("- Tiền phòng: ").append(formatVnd(p.rentAmount())).append("\n");
             }
-            if (p.charges() != null) {
+            if (p.serviceItems() != null && !p.serviceItems().isEmpty()) {
+                for (var svc : p.serviceItems()) {
+                    sb.append("- ").append(safeStr(svc.label())).append(": ").append(formatVnd(svc.amount())).append("\n");
+                }
+            } else if (p.charges() != null) {
                 for (var c : p.charges()) {
                     sb.append("- ").append(safeStr(c.label())).append(": ").append(formatVnd(c.amount())).append("\n");
                 }
@@ -639,30 +836,27 @@ public class BillingEmailService {
         }
         sb.append("\nTổng hóa đơn: ").append(formatVnd(total)).append("\n");
         sb.append("Đã thanh toán: ").append(formatVnd(paid)).append("\n");
-        sb.append("CÔNG NỢ CÒN LẠI: ").append(formatVnd(outstanding)).append("\n\n");
+        sb.append("Còn phải thanh toán: ").append(formatVnd(outstanding)).append("\n\n");
 
         var qr = p.paymentQr();
         if (outstanding.signum() > 0 && qr != null && qr.bankConfigured()) {
-            sb.append("THÔNG TIN CHUYỂN KHOẢN:\n");
+            sb.append("THANH TOÁN BẰNG VIETQR / CHUYỂN KHOẢN:\n");
             if (qr.bankName() != null && !qr.bankName().isBlank()) sb.append("- Ngân hàng: ").append(qr.bankName()).append("\n");
             if (qr.accountHolder() != null && !qr.accountHolder().isBlank()) sb.append("- Chủ tài khoản: ").append(qr.accountHolder()).append("\n");
             if (qr.accountNumber() != null && !qr.accountNumber().isBlank()) sb.append("- Số tài khoản: ").append(qr.accountNumber()).append("\n");
-            sb.append("- Số tiền: ").append(formatVnd(outstanding)).append("\n");
+            sb.append("- Số tiền chuyển khoản: ").append(formatVnd(outstanding)).append("\n");
             if (qr.transferContent() != null && !qr.transferContent().isBlank()) {
                 sb.append("- Nội dung chuyển khoản: ").append(qr.transferContent()).append("\n");
             }
-            sb.append("Lưu ý: Số tiền có thể thay đổi nếu bạn đã thanh toán một phần. ")
-                    .append(hasPortalAccess ? "Mở NestHub để xem công nợ và mã QR mới nhất."
-                            : "Hãy hỏi chủ trọ số tiền còn lại trước khi chuyển khoản.").append("\n\n");
+            sb.append("\nSau khi chuyển khoản, chủ trọ sẽ kiểm tra và xác nhận thanh toán thủ công cho bạn.\n\n");
+        } else if (outstanding.signum() <= 0) {
+            sb.append("Trạng thái: Đã thanh toán đủ.\n\n");
         }
+
         if (hasPortalAccess) {
             sb.append("Xem chi tiết hóa đơn: ").append(billUrl(p.billId())).append("\n");
-            if (isLocalhostPublicUrl()) {
-                sb.append("(Lưu ý môi trường nội bộ: đường dẫn trỏ về máy chủ cục bộ ").append(publicAppUrl).append(")\n");
-            }
-        } else {
-            sb.append("Bạn có thể xem hóa đơn ngay trong email này. Hãy liên hệ chủ trọ để xác nhận thanh toán hoặc hỏi về khoản thu.\n");
         }
+        sb.append("Email được gửi tự động từ hệ thống quản lý nhà trọ NestHub.\n");
         return sb.toString();
     }
 
@@ -674,25 +868,34 @@ public class BillingEmailService {
         sb.append("NESTHUB — XÁC NHẬN ĐÃ NHẬN THANH TOÁN\n");
         sb.append("Xin chào ").append(safeStr(p.tenantName())).append(",\n");
         sb.append("Chủ trọ đã xác nhận nhận ").append(formatVnd(p.confirmedAmount()))
-                .append(" cho hóa đơn ").append(safeStr(p.billCode())).append(" (").append(formatRoomDisplay(p.roomNumber())).append(").\n");
+                .append(" cho ").append(formatRoomDisplay(p.roomNumber()))
+                .append(" (Tháng ").append(safeStr(p.billingPeriodLabel())).append(").\n");
         sb.append("Tổng hóa đơn: ").append(formatVnd(p.totalAmount())).append("\n");
-        sb.append("Tổng đã thanh toán: ").append(formatVnd(p.paidAmount())).append("\n");
-        sb.append("Công nợ còn lại: ").append(formatVnd(p.outstanding())).append("\n");
-        sb.append("Xem biên nhận: ").append(billUrl(p.billId())).append("\n");
+        sb.append("Đã thanh toán: ").append(formatVnd(p.paidAmount())).append("\n");
+        sb.append("Còn phải thanh toán: ").append(formatVnd(p.outstanding())).append("\n");
+        sb.append("Xem chi tiết hóa đơn: ").append(billUrl(p.billId())).append("\n");
         return sb.toString();
     }
 
-    private String renderEmailShell(String headerSubtitle, String headerTitle, String bodyContent, boolean hasPortalAccess) {
-        String testBanner = testMode
+    private String renderEmailShell(
+            String invoiceTypeTitle,
+            String periodSubtitle,
+            String bodyContent,
+            String logoContentId,
+            boolean hasPortalAccess,
+            boolean showTestBanner) {
+        String testBanner = showTestBanner
                 ? "<tr><td style=\"background:#fef3c7;border-bottom:2px solid #f59e0b;padding:12px 20px;color:#92400e;font-size:13px;font-weight:700;text-align:center;\">"
                         + TEST_WARNING_TEXT + "</td></tr>"
                 : "";
-        String localNote = hasPortalAccess && isLocalhostPublicUrl()
-                ? "<p style=\"margin:10px 0 0;font-size:12px;color:#92400e;text-align:center;line-height:1.45;\">Lưu ý môi trường local: đường dẫn chỉ mở được trên máy đang chạy ứng dụng (" + esc(publicAppUrl) + ").</p>"
+        String logoHtml = logoContentId != null
+                ? "<td width=\"44\" valign=\"middle\" style=\"padding-right:12px;\"><img src=\"cid:" + logoContentId
+                        + "\" alt=\"NestHub\" width=\"36\" height=\"36\" style=\"display:block;width:36px;height:36px;border:0;\" /></td>"
                 : "";
-        String recipientNote = hasPortalAccess
-                ? "Lưu ý bảo mật: Để bảo vệ thông tin thuê phòng, bạn cần đăng nhập đúng tài khoản NestHub của mình để xem hóa đơn và gửi xác nhận thanh toán."
-                : "Bạn có thể xem hóa đơn ngay trong email này. Hãy liên hệ chủ trọ để xác nhận thanh toán hoặc hỏi về khoản thu.";
+        String confirmNote = hasPortalAccess
+                ? "Sau khi chuyển khoản, chủ trọ sẽ kiểm tra giao dịch thực tế và xác nhận thanh toán thủ công cho bạn trên NestHub."
+                : "Sau khi chuyển khoản, vui lòng báo chủ trọ để kiểm tra và xác nhận thanh toán thủ công.";
+
         return """
                 <!DOCTYPE html>
                 <html lang="vi">
@@ -701,28 +904,35 @@ public class BillingEmailService {
                   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
                   <title>NestHub — %s</title>
                 </head>
-                <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,Helvetica,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased;">
-                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;background-color:#f1f5f9;padding:24px 12px;">
+                <body style="margin:0;padding:0;background-color:#F5F7F8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,Helvetica,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased;">
+                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;background-color:#F5F7F8;padding:24px 12px;">
                     <tr>
                       <td align="center">
-                        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+                        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background-color:#FFFFFF;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
                           <tr>
                             <td style="background-color:#0d9488;padding:22px 24px;color:#ffffff;">
-                              <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;">NestHub</div>
-                              <div style="font-size:13px;color:#ccfbf1;margin-top:4px;font-weight:500;">%s</div>
+                              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;border-collapse:collapse;">
+                                <tr>
+                                  %s
+                                  <td valign="middle">
+                                    <div style="font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#ccfbf1;line-height:1.2;">NestHub</div>
+                                    <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-0.015em;margin-top:3px;line-height:1.25;">%s</div>
+                                    <div style="font-size:13.5px;color:#e6fffa;margin-top:3px;font-weight:500;">%s</div>
+                                  </td>
+                                </tr>
+                              </table>
                             </td>
                           </tr>
                           %s
                           <tr>
                             <td style="padding:24px;">
                               %s
-                              %s
                             </td>
                           </tr>
                           <tr>
-                            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;font-size:12px;color:#64748b;line-height:1.55;">
-                              <div>%s</div>
-                              <div style="margin-top:6px;color:#94a3b8;">Email tự động từ hệ thống quản lý nhà trọ NestHub.</div>
+                            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;font-size:12.5px;color:#64748b;line-height:1.55;">
+                              <div style="color:#475569;">%s</div>
+                              <div style="margin-top:8px;color:#94a3b8;"><strong style="color:#0f766e;">NestHub</strong> · Email này được gửi tự động, vui lòng không trả lời trực tiếp.</div>
                             </td>
                           </tr>
                         </table>
@@ -732,23 +942,24 @@ public class BillingEmailService {
                 </body>
                 </html>
                 """.formatted(
-                esc(headerTitle),
-                esc(headerSubtitle),
+                esc(invoiceTypeTitle),
+                logoHtml,
+                esc(invoiceTypeTitle),
+                esc(periodSubtitle),
                 testBanner,
                 bodyContent,
-                localNote,
-                esc(recipientNote)
+                esc(confirmNote)
         );
     }
 
     private static String renderHeroAmountCard(String label, String amountText, String pillText, String pillColor, String pillBg) {
         return """
-                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:0 0 18px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:14px;">
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:0 0 20px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;">
                   <tr>
-                    <td style="padding:18px 20px;text-align:center;">
-                      <div style="font-size:11.5px;font-weight:700;letter-spacing:0.06em;color:#0f766e;text-transform:uppercase;">%s</div>
-                      <div style="font-size:30px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;margin:6px 0 10px;line-height:1.15;">%s</div>
-                      <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:%s;color:%s;font-size:12.5px;font-weight:700;border:1px solid #e2e8f0;">%s</span>
+                    <td style="padding:20px;text-align:center;">
+                      <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;color:#0f766e;text-transform:uppercase;">%s</div>
+                      <div style="font-size:30px;font-weight:800;color:#0f172a;letter-spacing:-0.02em;margin:8px 0 10px;line-height:1.15;">%s</div>
+                      <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:%s;color:%s;font-size:13px;font-weight:700;border:1px solid #cbd5e1;">%s</span>
                     </td>
                   </tr>
                 </table>
@@ -756,51 +967,84 @@ public class BillingEmailService {
     }
 
     private static String wrapMetaCard(String rowsHtml) {
-        return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13.5px;\">"
+        return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;\">"
                 + rowsHtml + "</table>";
     }
 
     private static void appendMetaRow(StringBuilder sb, String label, String value, boolean withTopBorder) {
         String border = withTopBorder ? "border-top:1px solid #e2e8f0;" : "";
         sb.append("<tr>")
-                .append("<td style=\"padding:9px 14px;color:#64748b;").append(border).append("\">").append(esc(label)).append("</td>")
-                .append("<td style=\"padding:9px 14px;text-align:right;font-weight:600;color:#0f172a;").append(border).append("\">").append(esc(value)).append("</td>")
+                .append("<td style=\"padding:10px 14px;color:#64748b;").append(border).append("\">").append(esc(label)).append("</td>")
+                .append("<td style=\"padding:10px 14px;text-align:right;font-weight:600;color:#0f172a;").append(border).append("\">").append(esc(value)).append("</td>")
                 .append("</tr>");
     }
 
     private static void appendLineRow(StringBuilder sb, String title, String detail, String amount, boolean withTopBorder) {
         String border = withTopBorder ? "border-top:1px solid #f1f5f9;" : "";
-        sb.append("<tr><td style=\"padding:11px 14px;").append(border).append("\">")
-                .append("<div style=\"font-weight:600;color:#0f172a;\">").append(esc(title)).append("</div>");
+        sb.append("<tr><td style=\"padding:12px 4px;").append(border).append("\">")
+                .append("<div style=\"font-weight:600;color:#0f172a;font-size:14.5px;\">").append(esc(title)).append("</div>");
         if (detail != null && !detail.isBlank()) {
-            sb.append("<div style=\"font-size:12px;color:#64748b;margin-top:3px;line-height:1.4;\">").append(esc(detail)).append("</div>");
+            sb.append("<div style=\"font-size:13px;color:#64748b;margin-top:3px;line-height:1.45;\">").append(esc(detail)).append("</div>");
         }
-        sb.append("</td><td style=\"padding:11px 14px;text-align:right;font-weight:700;color:#0f172a;white-space:nowrap;vertical-align:top;").append(border).append("\">")
+        sb.append("</td><td style=\"padding:12px 4px;text-align:right;font-weight:700;color:#0f172a;font-size:14.5px;white-space:nowrap;vertical-align:top;").append(border).append("\">")
                 .append(esc(amount)).append("</td></tr>");
     }
 
     private static void appendPaymentInfoRow(StringBuilder sb, String label, String value, boolean withTopBorder, boolean monospace) {
         String border = withTopBorder ? "border-top:1px solid #f1f5f9;" : "";
         String valueStyle = monospace
-                ? "font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:13.5px;color:#0f766e;background:#f0fdfa;padding:3px 8px;border-radius:6px;display:inline-block;"
+                ? "font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;color:#0f766e;background:#f0fdfa;padding:3px 8px;border-radius:6px;display:inline-block;"
                 : "color:#0f172a;";
         sb.append("<tr>")
-                .append("<td style=\"padding:9px 12px;color:#64748b;").append(border).append("\">").append(esc(label)).append("</td>")
-                .append("<td style=\"padding:9px 12px;text-align:right;font-weight:700;").append(border).append("\"><span style=\"").append(valueStyle).append("\">")
+                .append("<td style=\"padding:10px 14px;color:#64748b;").append(border).append("\">").append(esc(label)).append("</td>")
+                .append("<td style=\"padding:10px 14px;text-align:right;font-weight:700;").append(border).append("\"><span style=\"").append(valueStyle).append("\">")
                 .append(esc(value)).append("</span></td>")
                 .append("</tr>");
     }
 
     private static String renderCtaButton(String href, String label) {
         return """
-                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:22px 0 6px;">
+                <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width:100%%;margin:22px 0 4px;">
                   <tr>
                     <td align="center">
-                      <a href="%s" style="display:inline-block;background-color:#0d9488;color:#ffffff;text-decoration:none;font-weight:700;font-size:14.5px;padding:13px 26px;border-radius:10px;">%s</a>
+                      <a href="%s" style="display:inline-block;background-color:#0d9488;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:10px;">%s</a>
                     </td>
                   </tr>
                 </table>
                 """.formatted(esc(href), esc(label));
+    }
+
+    private static boolean isServiceOnlyRentBill(InvoiceEmailPayload p) {
+        if (p == null || p.invoiceType() != RoomBill.InvoiceType.RENT_AND_SERVICE) return false;
+        boolean hasRent = p.rentAmount() != null && p.rentAmount().signum() > 0;
+        boolean hasServices = (p.serviceItems() != null && !p.serviceItems().isEmpty())
+                || (p.charges() != null && !p.charges().isEmpty());
+        return !hasRent && hasServices;
+    }
+
+    private static String resolveRentCycleDescription(InvoiceEmailPayload p) {
+        Integer months = p.billingCycleMonths();
+        if (months == null && p.rentFrom() != null && p.rentThrough() != null) {
+            long approxMonths = ChronoUnit.MONTHS.between(p.rentFrom().withDayOfMonth(1), p.rentThrough().plusDays(1).withDayOfMonth(1));
+            if (approxMonths >= 1) months = (int) approxMonths;
+        }
+        if (months == null || months <= 1) return "Chu kỳ hằng tháng";
+        return "Chu kỳ " + months + " tháng/lần";
+    }
+
+    private static String buildServiceDetail(ServiceLineItem svc) {
+        StringBuilder sb = new StringBuilder();
+        if ("PER_PERSON".equalsIgnoreCase(svc.billingMethod())) {
+            sb.append("Theo đầu người");
+        } else {
+            sb.append("Dịch vụ theo hợp đồng");
+        }
+        if (svc.quantity() != null && svc.unitPrice() != null && svc.unitPrice().signum() > 0) {
+            sb.append(" · ").append(fmtNum(svc.quantity())).append(" × ").append(formatVnd(svc.unitPrice()));
+        } else if (svc.unitPrice() != null && svc.unitPrice().signum() > 0) {
+            sb.append(" · Đơn giá ").append(formatVnd(svc.unitPrice()));
+        }
+        return sb.toString();
     }
 
     private static String resolveSubjectPeriod(String billingPeriodLabel, LocalDate rentFrom, LocalDate rentThrough) {
@@ -823,7 +1067,7 @@ public class BillingEmailService {
 
     private static String buildElectricityDetail(RoomBillingService.UtilitySnapshot snap) {
         if (snap == null || !snap.includesElectricity() || snap.electricityStart() == null) {
-            return "Tiền điện đã chốt từ module Điện";
+            return "Tiền điện đã chốt kỳ này";
         }
         return String.format("Chỉ số: %s → %s kWh · Tiêu thụ: %s kWh · Đơn giá: %s/kWh",
                 fmtNum(snap.electricityStart()), fmtNum(snap.electricityEnd()),
@@ -832,7 +1076,7 @@ public class BillingEmailService {
 
     private static String buildWaterDetail(RoomBillingService.UtilitySnapshot snap) {
         if (snap == null || !snap.includesWater()) {
-            return "Tiền nước đã chốt từ module Nước";
+            return "Tiền nước đã chốt kỳ này";
         }
         if ("METER".equals(snap.waterMode()) && snap.waterStart() != null) {
             return String.format("Theo đồng hồ: %s → %s m³ · Tiêu thụ: %s m³ · Đơn giá: %s/m³",
@@ -844,6 +1088,109 @@ public class BillingEmailService {
                     snap.occupantCount() != null ? snap.occupantCount() : 0, formatVnd(snap.waterRate()));
         }
         return "Thu cố định theo phòng: " + formatVnd(snap.waterRate()) + "/tháng";
+    }
+
+    private record InlineImagePart(String contentId, byte[] bytes, String filename, String mimeType) {}
+
+    private static String newContentId(String name) {
+        return name + "." + UUID.randomUUID() + "@nesthub.vn";
+    }
+
+    private static void populateMimeMessage(
+            MimeMessage mime,
+            String from,
+            String to,
+            String subject,
+            String plainText,
+            String html,
+            List<InlineImagePart> inlineImages,
+            InlineImagePart downloadableQr) throws MessagingException {
+        mime.setFrom(new InternetAddress(from));
+        mime.setRecipient(Message.RecipientType.TO, new InternetAddress(to));
+        mime.setSubject(subject, StandardCharsets.UTF_8.name());
+
+        MimeMultipart alternative = new MimeMultipart("alternative");
+
+        MimeBodyPart plainPart = new MimeBodyPart();
+        plainPart.setText(plainText, StandardCharsets.UTF_8.name(), "plain");
+        alternative.addBodyPart(plainPart);
+
+        if (!inlineImages.isEmpty()) {
+            var rootId = "<" + newContentId("email-html") + ">";
+            MimeMultipart related = new MimeMultipart("related");
+
+            MimeBodyPart htmlPart = new MimeBodyPart();
+            htmlPart.setText(html, StandardCharsets.UTF_8.name(), "html");
+            htmlPart.setContentID(rootId);
+            related.addBodyPart(htmlPart);
+
+            for (InlineImagePart img : inlineImages) {
+                MimeBodyPart part = imagePart(img, Part.INLINE);
+                part.setContentID("<" + img.contentId() + ">");
+                part.setHeader("X-Attachment-Id", img.contentId());
+                related.addBodyPart(part);
+            }
+
+            MimeBodyPart relatedWrapper = new MimeBodyPart();
+            relatedWrapper.setContent(related);
+            ContentType relatedType = new ContentType(related.getContentType());
+            relatedType.setParameter("type", "text/html");
+            relatedType.setParameter("start", rootId);
+            relatedWrapper.setHeader("Content-Type", relatedType.toString());
+            alternative.addBodyPart(relatedWrapper);
+        } else {
+            MimeBodyPart htmlPart = new MimeBodyPart();
+            htmlPart.setText(html, StandardCharsets.UTF_8.name(), "html");
+            alternative.addBodyPart(htmlPart);
+        }
+
+        if (downloadableQr == null) {
+            mime.setContent(alternative);
+        } else {
+            MimeMultipart mixed = new MimeMultipart("mixed");
+            MimeBodyPart body = new MimeBodyPart();
+            body.setContent(alternative);
+            mixed.addBodyPart(body);
+            mixed.addBodyPart(imagePart(downloadableQr, Part.ATTACHMENT));
+            mime.setContent(mixed);
+        }
+        mime.saveChanges();
+    }
+
+    private static MimeBodyPart imagePart(InlineImagePart image, String disposition) throws MessagingException {
+        MimeBodyPart part = new MimeBodyPart();
+        part.setDataHandler(new DataHandler(new ByteArrayDataSource(image.bytes(), image.mimeType())));
+        part.setDisposition(disposition);
+        part.setFileName(image.filename());
+        part.setHeader("Content-Transfer-Encoding", "base64");
+        return part;
+    }
+
+    private static String filenameForMime(String mimeType) {
+        if ("image/jpeg".equalsIgnoreCase(mimeType) || "image/jpg".equalsIgnoreCase(mimeType)) {
+            return "vietqr-thanh-toan.jpg";
+        }
+        if ("image/webp".equalsIgnoreCase(mimeType)) {
+            return "vietqr-thanh-toan.webp";
+        }
+        return "vietqr-thanh-toan.png";
+    }
+
+    public static boolean isValidImageBytes(byte[] bytes, String declaredMime) {
+        if (bytes == null || bytes.length < 12) return false;
+        boolean isPng = (bytes[0] & 0xFF) == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
+                && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+        boolean isJpeg = (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF;
+        boolean isWebp = bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+        if (declaredMime == null || declaredMime.isBlank()) {
+            return isPng || isJpeg || isWebp;
+        }
+        String m = declaredMime.trim().toLowerCase(Locale.ROOT);
+        if ("image/png".equals(m)) return isPng;
+        if ("image/jpeg".equals(m) || "image/jpg".equals(m)) return isJpeg;
+        if ("image/webp".equals(m)) return isWebp;
+        return false;
     }
 
     private record DecodedImage(String contentType, byte[] bytes) {}

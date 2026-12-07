@@ -34,6 +34,9 @@ public class PropertyLocationService {
     public record Nearby(List<Place> places, String attribution) {}
     public record Location(double latitude, double longitude, String addressDetail, String commune, String nearby,
                            List<Place> places, List<String> warnings, String attribution) {}
+    public record SearchSuggestion(String id, String refId, String display, Double latitude, Double longitude,
+                                   String commune, String provider) {}
+    public record ResolvedPlace(double latitude, double longitude, String display, String commune, String attribution) {}
     public record MobileLookup(Location location, String addressQuery) {}
     private record MapTarget(double[] point, String addressQuery) {}
     private record Cached(long at, Object value) {}
@@ -255,5 +258,136 @@ public class PropertyLocationService {
     static long distance(double lat,double lng,double plat,double plng){
         double a=Math.pow(Math.sin(Math.toRadians(plat-lat)/2),2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(plat))*Math.pow(Math.sin(Math.toRadians(plng-lng)/2),2);
         return Math.round(6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a))));
+    }
+
+    public synchronized List<SearchSuggestion> searchPublic(String rawQuery, Double focusLat, Double focusLng) {
+        String query = rawQuery == null ? "" : rawQuery.trim();
+        if (query.length() > 200) throw new BadRequestException("Từ khóa địa điểm tối đa 200 ký tự.");
+        if ((focusLat == null) != (focusLng == null)) throw new BadRequestException("Cần đủ vĩ độ và kinh độ.");
+        double lat = focusLat == null ? 21.01354 : focusLat;
+        double lng = focusLng == null ? 105.52522 : focusLng;
+        validate(lat, lng);
+        if (query.length() < 2) return List.of();
+        if (vietmap != null && vietmap.enabled()) {
+            if (query.length() < 3) return List.of();
+            return vietmap.autocomplete(query, lat, lng).stream()
+                    .map(item -> new SearchSuggestion(item.refId(), item.refId(), item.display(), null, null, item.commune(), "VIETMAP"))
+                    .toList();
+        }
+        String searchBase = photonSearchUrl();
+        if (searchBase == null) return List.of();
+        String cacheKey = "search-public:" + normalize(query) + ":" + key(lat, lng);
+        var stored = cached(cacheKey);
+        if (stored instanceof List<?> list) {
+            @SuppressWarnings("unchecked")
+            var typed = (List<SearchSuggestion>) list;
+            return typed;
+        }
+        try {
+            long wait = 1100 - (System.currentTimeMillis() - lastReverse);
+            if (wait > 0) Thread.sleep(wait);
+            lastReverse = System.currentTimeMillis();
+            String sep = searchBase.contains("?") ? "&" : "?";
+            URI uri = URI.create(searchBase + sep + "q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                    + "&lat=" + lat + "&lon=" + lng + "&limit=6");
+            JsonNode data = fetch(uri, null);
+            var results = new ArrayList<SearchSuggestion>();
+            if (data.path("features").isArray()) {
+                int index = 0;
+                for (var feature : data.path("features")) {
+                    var props = feature.path("properties");
+                    var coords = feature.path("geometry").path("coordinates");
+                    if (coords.size() < 2 || !coords.get(0).isNumber() || !coords.get(1).isNumber()) continue;
+                    double plng = coords.get(0).asDouble(), plat = coords.get(1).asDouble();
+                    if (!Double.isFinite(plat) || !Double.isFinite(plng) || Math.abs(plat) > 90 || Math.abs(plng) > 180) continue;
+                    var parts = new LinkedHashSet<String>();
+                    for (var field : List.of("name", "street", "locality", "district", "county", "city")) {
+                        String part = text(props, field);
+                        if (!part.isBlank()) parts.add(part);
+                    }
+                    String display = String.join(", ", parts);
+                    if (display.isBlank()) continue;
+                    if (display.length() > 255) display = display.substring(0, 255);
+                    var administrativeFields = List.of("hamlet", "village", "suburb", "locality", "district", "county", "municipality", "town", "city", "state");
+                    String commune = PropertyAreas.fromAdministrativeNames(administrativeFields.stream().map(f -> text(props, f)).toList());
+                    String id = "photon:" + text(props, "osm_type") + ":" + props.path("osm_id").asString("") + ":" + (index++);
+                    results.add(new SearchSuggestion(id, null, display, plat, plng, commune, "PHOTON"));
+                    if (results.size() >= 6) break;
+                }
+            }
+            var immutable = List.copyOf(results);
+            remember(cacheKey, immutable);
+            return immutable;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AppException("Đã dừng tìm kiếm địa điểm.", HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (IOException | RuntimeException e) {
+            throw new AppException("Chưa tải được gợi ý địa điểm. Vui lòng thử lại hoặc chọn địa điểm nhanh.", HttpStatus.BAD_GATEWAY);
+        }
+    }
+
+    public ResolvedPlace resolvePublicPlace(String refId) {
+        if (vietmap == null || !vietmap.enabled()) {
+            throw new AppException("Dịch vụ tra cứu địa điểm chưa được cấu hình.", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        var loc = vietmap.place(refId);
+        return new ResolvedPlace(loc.latitude(), loc.longitude(), loc.addressDetail(), loc.commune(), loc.attribution());
+    }
+
+    public synchronized ResolvedPlace reversePublic(double latitude, double longitude) {
+        validate(latitude, longitude);
+        if (vietmap != null && vietmap.enabled()) {
+            try {
+                var loc = vietmap.reverse(latitude, longitude);
+                return new ResolvedPlace(latitude, longitude, loc.addressDetail(), loc.commune(), loc.attribution());
+            } catch (AppException e) {
+                if (Thread.currentThread().isInterrupted()) throw e;
+                return new ResolvedPlace(latitude, longitude, null, null, null);
+            }
+        }
+        if (reverseUrl.isBlank()) return new ResolvedPlace(latitude, longitude, null, null, null);
+        String cacheKey = "reverse-public:" + key(latitude, longitude);
+        var stored = cached(cacheKey);
+        if (stored instanceof ResolvedPlace resolved) return resolved;
+        try {
+            long wait = 1100 - (System.currentTimeMillis() - lastReverse);
+            if (wait > 0) Thread.sleep(wait);
+            lastReverse = System.currentTimeMillis();
+            JsonNode data = fetch(URI.create(reverseUrl + (reverseUrl.contains("?") ? "&" : "?")
+                    + ("photon".equals(provider) ? "limit=1&lat=" : "format=jsonv2&addressdetails=1&accept-language=vi&lat=")
+                    + latitude + "&lon=" + longitude), null);
+            String display = text(data, "display_name");
+            var administrativeFields = List.of("hamlet", "village", "suburb", "locality", "district", "county", "municipality", "town", "city", "state");
+            var addressData = data.path("address");
+            List<String> areaNames = administrativeFields.stream().map(field -> text(addressData, field)).toList();
+            if (data.path("features").isArray() && !data.path("features").isEmpty()) {
+                var props = data.path("features").get(0).path("properties");
+                var parts = new LinkedHashSet<String>();
+                for (var field : List.of("name", "housenumber", "street", "locality", "district", "county", "city")) {
+                    var part = text(props, field);
+                    if (!part.isBlank()) parts.add(part);
+                }
+                display = String.join(", ", parts);
+                areaNames = administrativeFields.stream().map(field -> text(props, field)).toList();
+            }
+            String address = display.isBlank() ? null : display.substring(0, Math.min(255, display.length()));
+            String commune = PropertyAreas.fromAdministrativeNames(areaNames);
+            var resolved = new ResolvedPlace(latitude, longitude, address, commune, "© OpenStreetMap contributors");
+            if (address != null) remember(cacheKey, resolved);
+            return resolved;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AppException("Đã dừng tra địa chỉ.", HttpStatus.SERVICE_UNAVAILABLE);
+        } catch (IOException | RuntimeException e) {
+            return new ResolvedPlace(latitude, longitude, null, null, null);
+        }
+    }
+
+    private String photonSearchUrl() {
+        if (!"photon".equals(provider) || reverseUrl.isBlank()) return null;
+        if (reverseUrl.endsWith("/reverse")) {
+            return reverseUrl.substring(0, reverseUrl.length() - "/reverse".length()) + "/api";
+        }
+        return null;
     }
 }

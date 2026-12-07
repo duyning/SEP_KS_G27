@@ -53,30 +53,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Breadcrumb */
-.prototype-tenant-bills .tb-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--tb-text-muted);
-}
-
-.prototype-tenant-bills .tb-breadcrumb a {
-  color: var(--tb-primary-hover);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.prototype-tenant-bills .tb-breadcrumb a:hover {
-  text-decoration: underline;
-}
-
-.prototype-tenant-bills .tb-breadcrumb-current {
-  color: var(--tb-text-body);
-  font-weight: 600;
-}
-
 /* Header */
 .prototype-tenant-bills .tb-page-header {
   display: flex;

@@ -130,4 +130,47 @@ class PropertyLocationServiceTests {
             assertDoesNotThrow(()->registrations.validate(request));
         }
     }
+
+    @Test void publicSearchAndReverseUsePhotonCacheAndFailSafely() {
+        var searchCalls = new AtomicInteger();
+        provider.createContext("/photon-public/api", exchange -> {
+            searchCalls.incrementAndGet();
+            assertTrue(exchange.getRequestURI().getRawQuery().contains("q="));
+            byte[] body = """
+                    {"features":[{"properties":{"osm_type":"N","osm_id":99,"name":"Đại học FPT","street":"Khu CNC Hòa Lạc","district":"Thạch Hòa","city":"Hà Nội"},
+                    "geometry":{"coordinates":[105.52522,21.01354]}}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) { out.write(body); }
+        });
+        provider.createContext("/photon-public/reverse", exchange -> {
+            reverseCalls.incrementAndGet();
+            byte[] body = """
+                    {"features":[{"properties":{"name":"Cổng ĐH FPT","street":"Đường N16","locality":"Tân Xã","city":"Hà Nội"}}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) { out.write(body); }
+        });
+        var service = new PropertyLocationService(new ObjectMapper(), base + "/photon-public/reverse", base + "/missing", "NestHub-tests/1.0", "photon");
+        var first = service.searchPublic("FPT", null, null);
+        assertEquals(1, first.size());
+        assertEquals(21.01354, first.get(0).latitude());
+        assertEquals(105.52522, first.get(0).longitude());
+        assertEquals("PHOTON", first.get(0).provider());
+        assertEquals(first, service.searchPublic("FPT", null, null));
+        assertEquals(1, searchCalls.get());
+        assertTrue(service.searchPublic("a", null, null).isEmpty());
+        assertThrows(BadRequestException.class, () -> service.searchPublic("FPT", 21.0, null));
+
+        var rev = service.reversePublic(21.01354, 105.52522);
+        assertEquals("Cổng ĐH FPT, Đường N16, Tân Xã, Hà Nội", rev.display());
+        assertEquals(rev, service.reversePublic(21.01354, 105.52522));
+        assertEquals(1, reverseCalls.get());
+
+        var unconfigured = new PropertyLocationService(new ObjectMapper(), "", "", "NestHub-tests/1.0", "nominatim");
+        assertTrue(unconfigured.searchPublic("FPT", null, null).isEmpty());
+        var fallbackRev = unconfigured.reversePublic(21.01354, 105.52522);
+        assertEquals(21.01354, fallbackRev.latitude());
+        assertNull(fallbackRev.display());
+    }
 }

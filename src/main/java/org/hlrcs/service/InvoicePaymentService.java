@@ -628,15 +628,7 @@ public class InvoicePaymentService {
     }
 
     public String resolveTransferContent(RoomBill bill, InvoicePaymentSnapshot snapshot) {
-        if (snapshot != null && snapshot.getTransferContent() != null && !snapshot.getTransferContent().isBlank()) {
-            return snapshot.getTransferContent();
-        }
-        String generated = transferContentService.generateForBill(bill).vietQrTransferContent();
-        if (generated != null && !generated.isBlank()) {
-            return generated;
-        }
-        String fallbackCode = snapshot != null ? snapshot.getPaymentCode() : bill.getPaymentCode();
-        return fallbackCode != null ? fallbackCode : "";
+        return transferContentService.paymentMemo(bill, snapshot);
     }
 
     public record ResolvedQrOutput(

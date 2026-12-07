@@ -9,9 +9,8 @@ import {
 import {
   countActiveAdvancedFilters,
   countActiveDrawerExtras,
-  isFptOneKmActive,
 } from '../src/services/search-prototype.js';
-import { FPT_ORIGIN } from '../src/services/search-origin.js';
+import { FPT_ORIGIN, predefinedLocationForOrigin } from '../src/services/search-origin.js';
 
 test('groupRoomsByCoordinate merges multiple room types sharing the same property location', () => {
   const rooms = [
@@ -54,10 +53,9 @@ test('filterRoomsInBounds filters rooms cleanly to active map viewport', () => {
   assert.deepEqual(filtered.map(r => r.roomTypeId), [1]);
 });
 
-test('search filter helpers compute active counts and FPT 1km chip state', () => {
-  assert.equal(isFptOneKmActive(FPT_ORIGIN, 1), true);
-  assert.equal(isFptOneKmActive(FPT_ORIGIN, 2), false);
-  assert.equal(isFptOneKmActive(null, 1), false);
+test('search filter helpers compute active counts and predefined location match', () => {
+  assert.equal(predefinedLocationForOrigin(FPT_ORIGIN)?.id, 'fpt');
+  assert.equal(predefinedLocationForOrigin(null), null);
 
   const filters = { location: 'tan-xa', price: '15-25', type: 'all', amenities: ['airConditioner', 'balcony'], availableOnly: true };
   assert.equal(countActiveDrawerExtras(filters), 3);

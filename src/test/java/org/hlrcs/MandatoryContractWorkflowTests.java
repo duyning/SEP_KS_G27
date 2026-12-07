@@ -5,6 +5,7 @@ import org.hlrcs.entity.enums.*;
 import org.hlrcs.repository.*;
 import org.hlrcs.security.JwtTokenProvider;
 import org.hlrcs.service.ExternalContractOcrParser;
+import org.hlrcs.service.RentalContractService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,7 +27,9 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false", "rental.contract.scan.key="})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.maps.vietmap.enabled=false", "rental.contract.scan.key=", "app.contracts.activation-interval=PT1H"
+})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
 class MandatoryContractWorkflowTests {
@@ -34,7 +37,9 @@ class MandatoryContractWorkflowTests {
     @Autowired PropertyRepository properties;
     @Autowired RoomTypeRepository types;
     @Autowired RoomRepository rooms;
+    @Autowired PropertyRegistrationRepository registrations;
     @Autowired RentalContractRepository contracts;
+    @Autowired RentalContractService rentalContracts;
     @Autowired RentalContractDocumentRepository documents;
     @Autowired RoomTenancyRepository tenancies;
     @Autowired JwtTokenProvider tokens;
@@ -269,6 +274,65 @@ class MandatoryContractWorkflowTests {
         assertEquals("VACANT", data.path("room").path("status").asText());
         assertEquals(futureStart.toString(), data.path("room").path("scheduledStartDate").asText());
         assertEquals("VACANT", rooms.findById(room.getRoomId()).orElseThrow().getStatus());
+
+        var registration = registrations.save(PropertyRegistration.builder().user(f.owner())
+                .name(f.property().getName()).status(RegistrationStatus.APPROVED).build());
+        f.property().setRegistration(registration);
+        properties.save(f.property());
+        for (var fixtureRoom : f.rooms()) {
+            fixtureRoom.setPublicVisible(true);
+            rooms.save(fixtureRoom);
+        }
+        var viewingRooms = callJson(null, "GET", "/api/public/houses/" + f.property().getPropertyId() + "/viewing-rooms", null);
+        assertEquals(200, viewingRooms.statusCode(), viewingRooms.body());
+        var available = json.readTree(viewingRooms.body()).path("data").path("rooms");
+        assertEquals(1, available.size());
+        assertEquals(f.rooms().get(1).getRoomId(), available.get(0).path("roomId").asInt());
+    }
+
+    @Test
+    void activatesAContractOnItsStartDateAndPreservesItsExistingTenancy() throws Exception {
+        var f = fixture();
+        var room = f.rooms().get(0);
+        var today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var futureStart = today.plusDays(2);
+        var end = futureStart.plusMonths(6);
+        var response = postExternalMultipart(f.token(), room.getRoomId(),
+                externalDetails(room.getRoomId(), futureStart, end), List.of(tinyPng()));
+        assertEquals(200, response.statusCode(), response.body());
+        var contractId = json.readTree(response.body()).path("data").path("contract").path("id").asLong();
+        var ownerId = f.owner().getUserId();
+        var tenancyId = tenancies.findByActiveRoomIdAndOwnerId(room.getRoomId(), ownerId).orElseThrow().getId();
+
+        rentalContracts.activateScheduledContracts();
+        assertEquals("SCHEDULED", contracts.findById(contractId).orElseThrow().getStatus());
+        assertEquals("VACANT", rooms.findById(room.getRoomId()).orElseThrow().getStatus());
+
+        // Move the persisted schedule to today's Vietnam date without changing the machine clock.
+        var contract = contracts.findById(contractId).orElseThrow();
+        contract.setStartDate(today);
+        contracts.saveAndFlush(contract);
+        rentalContracts.activateScheduledContracts();
+        rentalContracts.activateScheduledContracts();
+
+        var current = rooms.findById(room.getRoomId()).orElseThrow();
+        assertEquals("OCCUPIED", current.getStatus());
+        assertEquals(today, current.getLeaseStartDate());
+        assertEquals(end, current.getLeaseEndDate());
+        assertEquals("ACTIVE", contracts.findById(contractId).orElseThrow().getStatus());
+        var lease = tenancies.findByActiveRoomIdAndOwnerId(room.getRoomId(), ownerId).orElseThrow();
+        assertEquals(tenancyId, lease.getId());
+        assertEquals(contractId, lease.getContractId());
+        assertEquals(today, lease.getStartDate());
+        assertEquals(1, tenancies.findByRoomIdAndOwnerIdOrderByIdDesc(room.getRoomId(), ownerId).size());
+
+        var list = callJson(f.token(), "GET", "/api/host/rooms?propertyId=" + f.property().getPropertyId(), null);
+        assertEquals(200, list.statusCode(), list.body());
+        var summary = json.readTree(list.body()).path("data").path("rooms").get(0);
+        assertEquals(room.getRoomId(), summary.path("roomId").asInt());
+        assertEquals("OCCUPIED", summary.path("status").asText());
+        assertTrue(summary.path("hasActiveContract").asBoolean());
+        assertTrue(summary.path("scheduledStartDate").isNull());
     }
 
     @Test

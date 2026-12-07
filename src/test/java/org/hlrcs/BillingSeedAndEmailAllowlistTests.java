@@ -200,17 +200,19 @@ class BillingSeedAndEmailAllowlistTests {
 
         assertEquals("[TEST] [NestHub] Hóa đơn tiền phòng và dịch vụ - P.102 - Tháng 11/2026", sent.get(0).getSubject());
         assertEquals("[TEST] [NestHub] Hóa đơn điện nước phòng P.103 - Tháng 11/2026", sent.get(1).getSubject());
-        assertEquals("[TEST] [NestHub] Nhắc thanh toán hóa đơn #012 - P.106", sent.get(2).getSubject());
-        assertEquals("[TEST] [NestHub] Xác nhận đã nhận thanh toán - #019", sent.get(3).getSubject());
+        assertEquals("[TEST] [NestHub] Nhắc thanh toán hóa đơn - P.106 - 01/11/2026 - 31/12/2026", sent.get(2).getSubject());
+        assertEquals("[TEST] [NestHub] Xác nhận đã nhận thanh toán - P.101 - Tháng 10/2026", sent.get(3).getSubject());
 
         for (MimeMessage m : sent) {
             assertEquals("billing@nesthub.vn", m.getFrom()[0].toString());
             assertNotNull(m.getMessageID());
             String html = extractHtml(m);
             assertTrue(html.contains("ĐÂY LÀ HÓA ĐƠN KIỂM THỬ. VUI LÒNG KHÔNG CHUYỂN TIỀN."),
-                    "Every test email must contain the prominent test warning banner!");
+                    "Test-fixture email without real bank account must contain the test warning banner!");
             assertTrue(html.contains("NestHub"));
-            assertTrue(html.contains("môi trường local"), "Localhost public URL must disclose local-only link!");
+            assertFalse(html.contains("Mã hóa đơn"), "Email must not show redundant Mã hóa đơn row");
+            assertFalse(html.contains("#010") || html.contains("#011") || html.contains("#012") || html.contains("#019"),
+                    "Email must not expose technical invoice codes like #012");
         }
     }
 }

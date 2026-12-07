@@ -12,6 +12,7 @@ export function discoverServices(rows,{category='all',q='',area='all',sort='reco
    if(left==null&&right!=null)return 1;if(left!=null&&right==null)return -1;if(left!=null&&right!=null&&left!==right)return sort==='price-asc'?left-right:right-left;
   }
   if(sort==='name')return String(a.serviceName).localeCompare(String(b.serviceName),'vi');
+  if(sort==='newest')return b.serviceId-a.serviceId;
   return b.serviceId-a.serviceId;
  });
 }

@@ -1,7 +1,7 @@
 import { MotionButton } from '../components/motion/MotionUI.jsx';
 // Original markup from Code/giao_dien/html/profile.html, bound to the authenticated profile API.
 import {Link} from 'react-router-dom';
-import {ChevronDown,UserRound} from 'lucide-react';
+import {ChevronDown,MessagesSquare,UserRound} from 'lucide-react';
 import ProfileUpcomingViewings from '../components/ProfileUpcomingViewings.jsx';
 const mobileTabLabels={info:'Thông tin cá nhân',favorites:'Phòng yêu thích',appointments:'Lịch xem phòng',reports:'Báo cáo của tôi',security:'Bảo mật & Mật khẩu'};
 export default function ProfilePrototype({user,roleLabel,perks,values,passwords,eyes,editing,tab,errors,busy,accountMenuOpen,onClick,onSubmit,onChange,alert,appointments}) {
@@ -114,6 +114,14 @@ return <div className="prototype-home prototype-profile profile-mobile" onClick=
                 </span>
                 <span className="profile-nav-badge" id="sidebarApptBadge">{appointments.items?.length ?? '—'}</span>
               </MotionButton>
+            </li>
+            <li>
+              <Link className="profile-nav-btn" to="/messages">
+                <span className="profile-nav-item-left">
+                  <MessagesSquare size={18} aria-hidden="true" />
+                  <span>Tin nhắn</span>
+                </span>
+              </Link>
             </li>
             <li>
               <Link className="profile-nav-btn" style={{"textDecoration": "none"}} id="navBtnServices" title="Xem dịch vụ hỗ trợ quanh trọ" to="/services">

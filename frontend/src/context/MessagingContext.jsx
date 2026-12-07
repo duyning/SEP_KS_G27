@@ -8,16 +8,14 @@ import MessagingDock from '../components/messaging/MessagingDock.jsx';
 import '../styles/messaging.css';
 
 export function MessagingProvider({children}){
- const {user,loading}=useAuth(),navigate=useNavigate(),location=useLocation();
+ const {user}=useAuth(),navigate=useNavigate(),location=useLocation();
  const token=getToken(),session=`${user?.userId??''}:${token??''}`,identity=useRef(session);identity.current=session;
- const [revision,setRevision]=useState(0),[inbox,setInbox]=useState({items:[],unreadCount:0}),[inboxError,setInboxError]=useState('');
- const [inboxLoading,setInboxLoading]=useState(true);
- const inboxLoaded=useRef('');
+ const [revision,setRevision]=useState(0);
  const [active,setActive]=useState(null),[minimized,setMinimized]=useState(false),[drafts,setDrafts]=useState({}),[references,setReferences]=useState({});
  const [replies,setReplies]=useState({}),[files,setFiles]=useState({});
  const openings=useRef(new Set());
  const pendingPayloads=useRef(new Map()),returnFocus=useRef(null);
- useEffect(()=>{setActive(null);setDrafts({});setReferences({});setReplies({});setFiles({});setInbox({items:[],unreadCount:0});setInboxError('');inboxLoaded.current='';pendingPayloads.current.clear();},[session]);
+ useEffect(()=>{setActive(null);setDrafts({});setReferences({});setReplies({});setFiles({});pendingPayloads.current.clear();},[session]);
  useEffect(()=>{const update=()=>document.documentElement.style.setProperty('--msg-viewport-height',`${window.visualViewport?.height||window.innerHeight}px`);update();window.visualViewport?.addEventListener('resize',update);return()=>{window.visualViewport?.removeEventListener('resize',update);document.documentElement.style.removeProperty('--msg-viewport-height');};},[]);
  useEffect(()=>{
   let timer;
@@ -25,12 +23,6 @@ export function MessagingProvider({children}){
   window.addEventListener('hlrcs:community-live',update);
   return()=>{clearTimeout(timer);window.removeEventListener('hlrcs:community-live',update);};
  },[]);
- useEffect(()=>{
-  if(!user||loading)return;
-  const c=new AbortController();setInboxLoading(inboxLoaded.current!==session);
-  messagingApi.inbox(0,'',c.signal).then(data=>{if(!c.signal.aborted){inboxLoaded.current=session;setInbox(data);setInboxError('');}}).catch(e=>{if(!c.signal.aborted)setInboxError(e.message);}).finally(()=>{if(!c.signal.aborted)setInboxLoading(false);});
-  return()=>c.abort();
- },[session,loading,revision]);
  useEffect(()=>()=>{openings.current.forEach(c=>c.abort());openings.current.clear();},[session]);
  const refresh=()=>setRevision(v=>v+1);
  function openId(id){
@@ -47,7 +39,7 @@ export function MessagingProvider({children}){
    openId(opened.conversation.id);refresh();return opened.conversation.id;
   }finally{openings.current.delete(c);}
  }
- const value={user,revision,inbox,inboxError,inboxLoading,inboxReady:inboxLoaded.current===session,active,minimized,drafts,references,replies,files,openTo,openId,refresh,
+ const value={user,revision,active,minimized,drafts,references,replies,files,openTo,openId,refresh,
   close:()=>{setActive(null);requestAnimationFrame(()=>{if(returnFocus.current?.isConnected)returnFocus.current.focus();});},minimize:()=>setMinimized(v=>!v),
   prepare:(id,text,reference,reply,uploads=[])=>{const context=reference?{kind:reference.kind,referenceId:reference.referenceId}:null,previous=pendingPayloads.current.get(id);if(previous&&previous.payload.content===text.trim()&&JSON.stringify(previous.payload.context)===JSON.stringify(context)&&(previous.payload.replyToId??null)===(reply?.id??null)&&previous.files.length===uploads.length&&previous.files.every((file,i)=>file===uploads[i]))return previous.payload;const payload=messagePayload(text,context,crypto.randomUUID(),reply?.id);pendingPayloads.current.set(id,{payload,files:uploads});return payload;},
   delivered:(id,key,text,ref,reply,uploads)=>{if(pendingPayloads.current.get(id)?.payload.clientMessageId===key)pendingPayloads.current.delete(id);setDrafts(v=>v[id]===text?{...v,[id]:''}:v);setReferences(v=>v[id]===ref?{...v,[id]:null}:v);setReplies(v=>v[id]===reply?{...v,[id]:null}:v);setFiles(v=>v[id]===uploads?{...v,[id]:[]}:v);},

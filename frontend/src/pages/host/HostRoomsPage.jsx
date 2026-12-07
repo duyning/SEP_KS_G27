@@ -11,11 +11,9 @@ import {
   ChevronRight,
   Clock3,
   DoorOpen,
-  Droplets,
   Eye,
   FilePlus2,
   FileSpreadsheet,
-  Receipt,
   Filter,
   House,
   Info,
@@ -58,6 +56,7 @@ import HostManagementShell, {
 import { money } from '../../services/room-types.js';
 import { roomUtilitiesPath } from '../../services/room-utilities.js';
 import { roomBillingPath } from '../../services/room-billing.js';
+import { contractToday } from '../../services/rental-contracts.js';
 import {
   ROOM_TABLE_PAGE_SIZE,
   compareFloorNames,
@@ -407,15 +406,8 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   const headerActions = (
     <>
       <Link className="hm-btn" to={`/host/room-sheet?propertyId=${property.propertyId}`}><FileSpreadsheet size={16} aria-hidden="true" /> Đồng bộ Google Sheets</Link>
-      <Link className="hm-btn" to={roomBillingPath(property.propertyId)}><Receipt size={16} aria-hidden="true" /> Hóa đơn &amp; công nợ</Link>
-      <Link className="hm-btn" to={roomUtilitiesPath(property.propertyId)}><Droplets size={16} aria-hidden="true" /> Ghi điện nước</Link>
-      <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}><Eye size={16}/>Chọn phòng công khai</Link>
-      <Link
-        className="hm-btn hm-btn-subtle"
-        to={`/host/room-types?propertyId=${property.propertyId}`}
-      >
-        <Layers size={15} />
-        <span className="hm-hide-xs">Loại phòng ({types.length})</span>
+      <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}>
+        <Eye size={16} aria-hidden="true" /> Chọn phòng công khai
       </Link>
       <MotionButton
         type="button"
@@ -430,7 +422,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         }
         onClick={openCreateRoom}
       >
-        <Plus size={16} />
+        <Plus size={16} aria-hidden="true" />
         <span>Thêm phòng</span>
       </MotionButton>
     </>
@@ -991,6 +983,7 @@ export default function HostRoomsPage() {
   const initialDetailRoomId = Number(params.get('detailRoomId')) || null;
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
+  const rooms = state.data?.rooms;
   useViewingUpdates(user?.userId,()=>setRevision(value=>value+1));
 
   useEffect(() => {
@@ -1012,6 +1005,52 @@ export default function HostRoomsPage() {
       });
     return () => controller.abort();
   }, [user?.userId, propertyId, roomTypeId, revision]);
+
+  useEffect(() => {
+    if (!rooms?.some(room => room.scheduledStartDate)) return;
+    const controller = new AbortController();
+    let refreshing = false;
+
+    async function refreshDueRooms() {
+      if (document.hidden || refreshing) return;
+      const today = contractToday();
+      const due = new Map(rooms
+        .filter(room => room.scheduledStartDate && room.scheduledStartDate <= today)
+        .map(room => [room.roomId, room]));
+      if (!due.size) return;
+
+      refreshing = true;
+      try {
+        const latest = await hostApi.rooms(controller.signal, propertyId, roomTypeId);
+        if (controller.signal.aborted) return;
+        const activated = new Map(latest.rooms.filter(room => {
+          const scheduled = due.get(room.roomId);
+          return scheduled && room.status === 'OCCUPIED' && room.hasActiveContract
+            && room.activeContractId === scheduled.activeContractId;
+        }).map(room => [room.roomId, room]));
+        if (!activated.size) return;
+        setState(previous => {
+          const current = previous.data?.rooms;
+          if (!current?.some(room => due.get(room.roomId) === room && activated.has(room.roomId))) return previous;
+          const next = current.map(room => due.get(room.roomId) === room ? activated.get(room.roomId) ?? room : room);
+          return { ...previous, data: { ...previous.data, rooms: next } };
+        });
+      } catch {
+        // Leave the open form intact on a refresh failure and retry on the next check.
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    void refreshDueRooms();
+    const timer = window.setInterval(refreshDueRooms, 30000);
+    document.addEventListener('visibilitychange', refreshDueRooms);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshDueRooms);
+    };
+  }, [rooms, user?.userId, propertyId, roomTypeId]);
 
   return (
     <div className="host-rooms-page">

@@ -177,7 +177,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
       .then(data => { if (!controller.signal.aborted) setProfile(data); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [roomId, retry]);
+  }, [roomId, room.hasActiveContract, retry]);
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (section === 'history') setAction(null);

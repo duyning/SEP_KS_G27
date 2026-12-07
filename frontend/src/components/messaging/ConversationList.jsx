@@ -24,7 +24,7 @@ export default function ConversationList({selected,onChoose}){
   {state.loading&&<p className="msg-state" role="status">Đang tải hội thoại…</p>}
   {state.error&&<div className="msg-state" role="alert">{state.error}<button type="button" onClick={()=>setRetry(v=>v+1)}>Thử lại</button></div>}
   {state.refreshError&&<p className="msg-error" role="status">Chưa cập nhật được hội thoại. Danh sách hiện tại vẫn được giữ.<button type="button" onClick={()=>setRetry(v=>v+1)}>Thử lại</button></p>}
-  {!state.loading&&!state.error&&!state.items.length&&<div className="msg-state"><MessageSquare size={30} aria-hidden="true"/><p>{q?'Không tìm thấy hội thoại phù hợp.':'Chưa có hội thoại. Bấm Nhắn tin trên bài Community để bắt đầu.'}</p></div>}
+  {!state.loading&&!state.error&&!state.items.length&&<div className="msg-state"><MessageSquare size={30} aria-hidden="true"/><p>{q?'Không tìm thấy hội thoại phù hợp.':'Chưa có hội thoại.'}</p></div>}
   <div className="msg-list-items">{state.items.map(c=><ConversationItem key={c.id} item={c} selected={selected===c.id} onChoose={onChoose}/>)}</div>
   {state.moreError&&<p role="alert">{state.moreError}</p>}
   {state.hasMore&&<button className="msg-load" type="button" disabled={moreBusy} onClick={more}>{moreBusy?'Đang tải…':'Xem thêm hội thoại'}</button>}

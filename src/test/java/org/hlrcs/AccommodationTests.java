@@ -180,9 +180,19 @@ class AccommodationTests {
         assertEquals(all.get(2).path("distanceKm"), json.readTree(summary.body()).path("data").path("summary").path("distanceKm"));
         assertEquals(404, get(detailUrl(hidden), null).statusCode());
         for (var invalid : List.of("&sort=nearest", "&radiusKm=1", "&originLat=0", "&originLat=91&originLng=0",
-                "&originLat=0&originLng=181", "&originLat=NaN&originLng=0", point + "&radiusKm=0", point + "&radiusKm=51")) {
+                "&originLat=0&originLng=181", "&originLat=NaN&originLng=0", point + "&radiusKm=0", point + "&radiusKm=-2",
+                point + "&radiusKm=abc", point + "&radiusKm=50.01", point + "&radiusKm=51")) {
             assertEquals(400, get(listUrl(invalid), null).statusCode(), invalid);
         }
+        // Decimal and boundary radius values (0.5 km and 50 km) and latitude/longitude aliases work cleanly.
+        var halfKm = list("&latitude=21.01354&longitude=105.52522&radiusKm=0.5&sort=nearest");
+        assertEquals(2, halfKm.path("totalElements").asInt());
+        var fiftyKm = list(point + "&radiusKm=50&sort=nearest");
+        assertEquals(4, fiftyKm.path("totalElements").asInt());
+        // Public location endpoints are accessible anonymously and validate parameters.
+        assertEquals(200, get("/api/properties/location/search?q=FPT", null).statusCode());
+        assertEquals(200, get("/api/properties/location/reverse?latitude=21.01354&longitude=105.52522", null).statusCode());
+        assertEquals(400, get("/api/properties/location/reverse?latitude=95&longitude=105.52522", null).statusCode());
     }
 
     private RoomType located(String latitude) {

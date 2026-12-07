@@ -1,4 +1,11 @@
-import { MAX_RADIUS_KM, readSearchOrigin, FPT_ORIGIN, SEARCH_CAMPUSES } from './search-origin.js';
+import {
+  LOCATION_SOURCES,
+  MAX_RADIUS_KM,
+  PREDEFINED_LOCATIONS,
+  defaultLabelForLocationSource,
+  predefinedLocationForOrigin,
+  readSearchOrigin,
+} from './search-origin.js';
 
 export const searchLocations = [
   ['all', 'Tất cả khu vực'],
@@ -15,6 +22,14 @@ export const searchPrices = [
   ['25-35', '2.5 - 3.5 triệu / tháng'],
   ['above-35', 'Trên 3.5 triệu / tháng'],
 ];
+
+export const PRICE_BOUNDS = Object.freeze({
+  all: { minPrice: null, maxPrice: null },
+  'under-15': { minPrice: null, maxPrice: 1_500_000 },
+  '15-25': { minPrice: 1_500_000, maxPrice: 2_500_000 },
+  '25-35': { minPrice: 2_500_000, maxPrice: 3_500_000 },
+  'above-35': { minPrice: 3_500_000, maxPrice: null },
+});
 
 export const searchTypes = [
   ['all', 'Tất cả loại phòng'],
@@ -51,11 +66,18 @@ export const searchSorts = [
   ['area-desc', 'Diện tích lớn nhất'],
 ];
 
-export const HOA_LAC_LANDMARKS = [
-  ...SEARCH_CAMPUSES.map(school => ({ id: school.id, label: school.name, ...school.origin })),
-  { id: 'cnc', label: 'Khu Công nghệ cao Hòa Lạc', originLat: 21.00125, originLng: 105.53482 },
-  { id: 'tanxa', label: 'Ngã ba Tân Xã', originLat: 21.02114, originLng: 105.53371 },
-];
+export const HOA_LAC_LANDMARKS = PREDEFINED_LOCATIONS.map(place => ({
+  id: place.id,
+  label: place.name,
+  originLat: place.origin.originLat,
+  originLng: place.origin.originLng,
+}));
+
+const URL_LOCATION_SOURCES = new Set([
+  LOCATION_SOURCES.PREDEFINED_PLACE,
+  LOCATION_SOURCES.MAP_PIN,
+  LOCATION_SOURCES.SEARCHED_PLACE,
+]);
 
 const option = (values, value, fallback) => (values.some(([key]) => key === value) ? value : fallback);
 
@@ -65,17 +87,42 @@ export function readSearchFilters(params) {
   const radius = Number(params.get('radiusKm'));
   const requestedSort = params.get('sort');
   const sort = origin && requestedSort === 'nearest' ? 'nearest' : option(searchSorts, requestedSort, DEFAULT_SEARCH_SORT);
+  const price = option(searchPrices, params.get('price'), 'all');
+  const location = option(searchLocations, params.get('location'), 'all');
+  const type = option(searchTypes, params.get('type'), 'all');
+  const matchedPredefined = predefinedLocationForOrigin(origin);
+  const rawSource = params.get('locationSource');
+  const locationSource = origin
+    ? matchedPredefined
+      ? LOCATION_SOURCES.PREDEFINED_PLACE
+      : URL_LOCATION_SOURCES.has(rawSource)
+        ? rawSource
+        : LOCATION_SOURCES.MAP_PIN
+    : null;
+  const rawOriginName = (params.get('originName') || '').trim().slice(0, 120);
+  const originName = origin
+    ? matchedPredefined
+      ? matchedPredefined.name
+      : rawOriginName || defaultLabelForLocationSource(locationSource)
+    : '';
+  const radiusKm = origin && Number.isFinite(radius) && radius > 0 && radius <= MAX_RADIUS_KM ? radius : undefined;
+  const bounds = PRICE_BOUNDS[price] || PRICE_BOUNDS.all;
+
   return {
     page: Number.isSafeInteger(raw) && raw > 0 ? raw : 1,
     q: (params.get('q') || params.get('keyword') || '').slice(0, 200),
-    location: option(searchLocations, params.get('location'), 'all'),
-    price: option(searchPrices, params.get('price'), 'all'),
-    type: option(searchTypes, params.get('type'), 'all'),
+    location,
+    price,
+    minPrice: bounds.minPrice,
+    maxPrice: bounds.maxPrice,
+    type,
     sort,
     amenities: [...new Set((params.get('amenities') || '').split(',').filter(key => searchAmenities.some(([id]) => key === id)))],
     availableOnly: params.get('availableOnly') === 'true',
+    verifiedOnly: true,
     ...origin,
-    ...(origin && radius > 0 && radius <= MAX_RADIUS_KM ? { radiusKm: radius } : {}),
+    ...(radiusKm !== undefined ? { radiusKm } : {}),
+    ...(origin ? { locationSource, originName } : {}),
   };
 }
 
@@ -92,13 +139,34 @@ export function updateSearchFilters(params, updates) {
   return next;
 }
 
-export function isFptOneKmActive(origin, radiusKm) {
-  if (!origin) return false;
-  return (
-    Math.abs(origin.originLat - FPT_ORIGIN.originLat) < 0.0002
-    && Math.abs(origin.originLng - FPT_ORIGIN.originLng) < 0.0002
-    && Number(radiusKm) === 1
-  );
+export function buildSelectedLocationFromFilters(filters, ephemeralGps = null) {
+  if (ephemeralGps && Number.isFinite(ephemeralGps.originLat) && Number.isFinite(ephemeralGps.originLng)) {
+    return {
+      id: null,
+      label: ephemeralGps.label || defaultLabelForLocationSource(LOCATION_SOURCES.CURRENT_LOCATION),
+      address: ephemeralGps.address || null,
+      originLat: ephemeralGps.originLat,
+      originLng: ephemeralGps.originLng,
+      latitude: ephemeralGps.originLat,
+      longitude: ephemeralGps.originLng,
+      source: LOCATION_SOURCES.CURRENT_LOCATION,
+    };
+  }
+  if (!Number.isFinite(filters.originLat) || !Number.isFinite(filters.originLng)) return null;
+  const predefined = predefinedLocationForOrigin(filters);
+  const source = predefined
+    ? LOCATION_SOURCES.PREDEFINED_PLACE
+    : filters.locationSource || LOCATION_SOURCES.MAP_PIN;
+  return {
+    id: predefined?.id ?? null,
+    label: predefined?.name || filters.originName || defaultLabelForLocationSource(source),
+    address: predefined?.site || (source === LOCATION_SOURCES.SEARCHED_PLACE ? filters.originName : null),
+    originLat: filters.originLat,
+    originLng: filters.originLng,
+    latitude: filters.originLat,
+    longitude: filters.originLng,
+    source,
+  };
 }
 
 export function countActiveAdvancedFilters(filters, origin) {

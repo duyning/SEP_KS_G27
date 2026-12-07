@@ -1,17 +1,42 @@
 package org.hlrcs.repository;
 import jakarta.persistence.LockModeType;
 import org.hlrcs.entity.RentalContract;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Collection;
 
 public interface RentalContractRepository extends JpaRepository<RentalContract,Long> {
+    interface ScheduledActivation {
+        Long getContractId();
+        Integer getRoomId();
+        Integer getOwnerId();
+        Integer getPropertyId();
+    }
+
+    @Query("""
+            select c.id as contractId, r.roomId as roomId, c.ownerId as ownerId, p.propertyId as propertyId
+            from RentalContract c
+            join Room r on r.roomId = c.roomId
+            join r.property p
+            left join p.registration registration
+            join RoomTenancy t on t.activeRoomId = r.roomId and t.ownerId = c.ownerId and t.contractId = c.id
+            where c.status = 'SCHEDULED' and c.startDate <= :today and c.endDate >= :today
+              and r.status = 'VACANT' and p.owner.userId = c.ownerId and p.status = 'ACTIVE'
+              and (registration is null or registration.status = org.hlrcs.entity.enums.RegistrationStatus.APPROVED)
+              and t.closedDate is null
+            order by c.startDate, c.id
+            """)
+    List<ScheduledActivation> findDueActivations(LocalDate today, Pageable limit);
+
     List<RentalContract> findByRoomIdOrderByCreatedAtDesc(Integer roomId);
     List<RentalContract> findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(Integer roomId,Integer ownerId);
     List<RentalContract> findByRoomIdAndOwnerIdAndStatus(Integer roomId,Integer ownerId,String status);
+    boolean existsByRoomIdAndOwnerIdAndStatus(Integer roomId, Integer ownerId, String status);
     List<RentalContract> findByRoomIdAndOwnerIdAndStatusIn(Integer roomId,Integer ownerId,Collection<String> statuses);
     List<RentalContract> findByOwnerIdAndRoomIdIn(Integer ownerId, Collection<Integer> roomIds);
     List<RentalContract> findByOwnerIdAndRoomIdInAndStatusIn(Integer ownerId, Collection<Integer> roomIds, Collection<String> statuses);

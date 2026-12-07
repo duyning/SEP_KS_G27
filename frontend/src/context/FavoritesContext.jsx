@@ -65,7 +65,36 @@ function FavoritesSession({user, children}) {
       if (mounted.current) {publish();setRevision(value=>value+1);}
     }
   };
-  return <FavoritesContext.Provider value={{...snapshot, eligible, user, load, revision, actionError, toggle:mutate,
+  const restore = async roomTypeId => {
+    if (!user || !eligible) return null;
+    if (store.current.pending.has(roomTypeId)) return null;
+    store.current.pending.add(roomTypeId);
+    setActionError('');
+    publish();
+    const c = new AbortController();
+    requests.current.add(c);
+    version.current++;
+    try {
+      const item = await favoritesApi.save(roomTypeId, c.signal);
+      if (!mounted.current) return null;
+      if (!store.current.items.has(roomTypeId) && store.current.total != null) store.current.total++;
+      store.current.items.set(roomTypeId, item.favoriteId);
+      store.current.known.add(roomTypeId);
+      return item;
+    } catch (error) {
+      if (!c.signal.aborted && mounted.current) setActionError(error.message);
+      return null;
+    } finally {
+      requests.current.delete(c);
+      version.current++;
+      store.current.pending.delete(roomTypeId);
+      if (mounted.current) {
+        publish();
+        setRevision(value => value + 1);
+      }
+    }
+  };
+  return <FavoritesContext.Provider value={{...snapshot, eligible, user, load, revision, actionError, toggle:mutate, restore,
     remove:(favoriteId,roomTypeId)=>mutate(roomTypeId,favoriteId), clearError:()=>setActionError('')}}>{children}</FavoritesContext.Provider>;
 }
 export const useFavorites = () => useContext(FavoritesContext);

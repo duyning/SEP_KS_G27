@@ -161,7 +161,10 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   const [drawer, setDrawer] = useState(null); // detail | draft | schedule | rentCycle | missingUtility
   const [sendTarget, setSendTarget] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const [drawerError, setDrawerError] = useState('');
+  const [emailFeedback, setEmailFeedback] = useState(null);
   const [working, setWorking] = useState(false);
 
   const mutationRef = useRef(null);
@@ -229,26 +232,65 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     detailReadRef.current?.abort();
     setDrawer(null);
     setDrawerError('');
+    setEmailFeedback(null);
+    setDetailError('');
+    setDetailLoading(false);
     setDetail(null);
   }, []);
 
-  const openDetail = useCallback(bill => {
+  const fetchBillDetail = useCallback((bill, { silent = false } = {}) => {
+    if (!bill?.id || bill.status === 'DRAFT') {
+      setDetailLoading(false);
+      setDetailError('');
+      return;
+    }
     detailReadRef.current?.abort();
-    setDrawerError('');
-    setDetail(null);
-    setDrawer({ type: 'detail', bill });
-    if (bill.status === 'DRAFT') return;
+    setDetailError('');
+    if (!silent) {
+      setDetail(null);
+    }
+    setDetailLoading(true);
     const controller = new AbortController();
     detailReadRef.current = controller;
     roomBillingApi
       .detail(bill.id, controller.signal)
       .then(data => {
-        if (!controller.signal.aborted) setDetail(data);
+        if (!controller.signal.aborted) {
+          setDetail(data);
+          if (data?.bill) {
+            setDrawer(prev =>
+              prev?.type === 'detail' && prev.bill?.id === data.bill.id
+                ? { ...prev, bill: data.bill }
+                : prev
+            );
+          }
+          setDetailLoading(false);
+        }
       })
       .catch(failure => {
-        if (!controller.signal.aborted) setDrawerError(failure.message || 'Chưa tải được chi tiết hóa đơn.');
+        if (!controller.signal.aborted) {
+          setDetailError(failure.message || 'Chưa tải được chi tiết hóa đơn.');
+          setDetailLoading(false);
+        }
       });
   }, []);
+
+  const openDetail = useCallback(
+    bill => {
+      detailReadRef.current?.abort();
+      setDrawerError('');
+      setEmailFeedback(null);
+      setDetailError('');
+      setDetail(null);
+      setDrawer({ type: 'detail', bill });
+      if (bill.status === 'DRAFT') {
+        setDetailLoading(false);
+        return;
+      }
+      fetchBillDetail(bill, { silent: false });
+    },
+    [fetchBillDetail]
+  );
 
   const openDetailById = useCallback(
     billId => {
@@ -304,6 +346,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     mutationRef.current = controller;
     setWorking(true);
     setDrawerError('');
+    setEmailFeedback(null);
     try {
       const result = await operation(controller.signal);
       if (!controller.signal.aborted) await onSuccess(result);
@@ -322,6 +365,15 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   const refreshWithToast = (message, tone = 'success') => {
     toast?.(message, tone);
+    setRevision(value => value + 1);
+  };
+
+  const showEmailResult = (bill, message, tone, inDetail) => {
+    if (!inDetail) {
+      refreshWithToast(message, tone);
+      return;
+    }
+    setEmailFeedback({ billId: bill.id, message, tone });
     setRevision(value => value + 1);
   };
 
@@ -557,31 +609,33 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     toast?.(`Đã xuất báo cáo ${exportBills.length} hóa đơn (${formatBillingMonth(month)}).`, 'success');
   };
 
-  const handleSendInvoiceEmail = bill => {
+  const dispatchInvoiceEmail = (bill, reminder) => {
+    const send = reminder ? roomBillingApi.remindEmail : roomBillingApi.sendEmail;
+    const inDetail = drawer?.type === 'detail' && drawer.bill.id === bill.id;
     void runMutation(
-      signal => roomBillingApi.sendEmail(bill.id, paymentKey(), signal),
+      signal => send(bill.id, paymentKey(), signal),
       res => {
-        if (res?.success) {
-          refreshWithToast(`Đã gửi email hóa đơn ${formatBillCode(bill.id)} (${formatRoomCode(bill.roomNumber)}).`);
-        } else {
-          refreshWithToast(res?.summary || 'Gửi email hóa đơn thất bại — bạn có thể gửi lại.', 'error');
+        if (inDetail) fetchBillDetail(bill, { silent: true });
+        if (!res?.success) {
+          const fallback = reminder ? 'Không thể gửi email nhắc thanh toán.' : 'Không thể gửi email hóa đơn.';
+          showEmailResult(bill, res?.summary || fallback, 'error', inDetail);
+          return;
         }
+        const action = reminder
+          ? 'Đã gửi email nhắc thanh toán hóa đơn'
+          : bill.emailSendCount > 0 ? 'Đã gửi lại email hóa đơn' : 'Đã gửi email hóa đơn';
+        showEmailResult(
+          bill,
+          `${action} ${formatBillCode(bill.id)} (${formatRoomCode(bill.roomNumber)}) thành công.`,
+          'success',
+          inDetail
+        );
       }
     ).catch(() => {});
   };
 
-  const handleRemindInvoiceEmail = bill => {
-    void runMutation(
-      signal => roomBillingApi.remindEmail(bill.id, paymentKey(), signal),
-      res => {
-        if (res?.success) {
-          refreshWithToast(`Đã gửi email nhắc thanh toán hóa đơn ${formatBillCode(bill.id)}.`);
-        } else {
-          refreshWithToast(res?.summary || 'Không thể gửi email nhắc thanh toán.', 'error');
-        }
-      }
-    ).catch(() => {});
-  };
+  const handleSendInvoiceEmail = bill => dispatchInvoiceEmail(bill, false);
+  const handleRemindInvoiceEmail = bill => dispatchInvoiceEmail(bill, true);
 
   const handleDownloadPdf = async bill => {
     try {
@@ -901,12 +955,11 @@ export default function RoomBillingPage({ property, properties, standalone = fal
                 setSelectedRowKeys(new Set());
                 const cr = res.createResult || {};
                 const dr = res.dispatchResult || null;
-                const emailNote = dr
-                  ? dr.failedCount > 0
-                    ? ` · Đã gửi ${dr.sentCount}, lỗi gửi ${dr.failedCount} (có thể gửi lại).`
-                    : ` · Đã gửi email & thông báo cho ${dr.sentCount} hóa đơn.`
-                  : '';
-                refreshWithToast(`Đã phát hành ${cr.issuedCount || 0} hóa đơn${emailNote}`, dr?.failedCount > 0 ? 'error' : 'success');
+                const notes = [`Đã phát hành ${cr.issuedCount || 0} hóa đơn.`];
+                if (dr?.sentCount > 0) notes.push(`Đã gửi thông báo thành công cho ${dr.sentCount} hóa đơn.`);
+                if (dr?.failedCount > 0) notes.push(`${dr.failedCount} hóa đơn gửi thất bại.`);
+                if (dr?.skippedCount > 0) notes.push(`Bỏ qua ${dr.skippedCount} hóa đơn.`);
+                refreshWithToast(notes.join(' '), dr && (!dr.sentCount || dr.failedCount > 0) ? 'error' : 'success');
               }
             ).catch(() => {})
           }
@@ -1000,11 +1053,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               ({ issuedBill, emailRes }) => {
                 openDetail(issuedBill);
                 if (emailRes?.success) {
-                  refreshWithToast(`Đã phát hành và gửi email hóa đơn ${formatBillCode(issuedBill.id)}.`);
+                  showEmailResult(issuedBill, `Đã phát hành và gửi email hóa đơn ${formatBillCode(issuedBill.id)} thành công.`, 'success', true);
                 } else {
-                  refreshWithToast(
-                    `Đã phát hành hóa đơn ${formatBillCode(issuedBill.id)}, nhưng ${emailRes?.summary || 'chưa gửi được email'}.`,
-                    'error'
+                  showEmailResult(
+                    issuedBill,
+                    `Đã phát hành hóa đơn ${formatBillCode(issuedBill.id)}. ${emailRes?.summary || 'Chưa gửi được email.'}`,
+                    'error',
+                    true
                   );
                 }
               }
@@ -1019,12 +1074,17 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           key={drawer.bill.id}
           bill={drawer.bill}
           detail={detail}
+          detailLoading={detailLoading}
+          detailError={detailError}
           propertyId={propertyId}
           floor={floorByRoom.get(drawer.bill.roomId)}
           today={selectedMonth?.today}
           busy={working}
           error={drawerError}
+          emailFeedback={emailFeedback?.billId === drawer.bill.id ? emailFeedback : null}
           onClose={closeDrawer}
+          onRefreshDetail={targetBill => fetchBillDetail(targetBill, { silent: true })}
+          onDownloadPdf={handleDownloadPdf}
           onEditDraft={
             selectableCandidate
               ? () => openDraft(selectableCandidate, drawer.bill.kind, drawer.bill)
@@ -1045,6 +1105,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               signal => roomBillingApi.cancel(targetBill.id, reason, signal),
               cancelled => {
                 setDrawer({ type: 'detail', bill: cancelled });
+                fetchBillDetail(cancelled, { silent: true });
                 refreshWithToast('Đã hủy hóa đơn.');
               }
             ).catch(() => {})

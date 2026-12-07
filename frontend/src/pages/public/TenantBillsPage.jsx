@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -383,14 +383,6 @@ export default function TenantBillsPage() {
   return (
     <DetailPrototypeShell className="prototype-tenant-bills">
       <main className="tb-page">
-        <nav className="tb-breadcrumb" aria-label="Đường dẫn">
-          <Link to="/">Trang chủ</Link>
-          <span aria-hidden="true">/</span>
-          <span className="tb-breadcrumb-current" aria-current="page">
-            Hóa đơn &amp; thanh toán
-          </span>
-        </nav>
-
         <header className="tb-page-header">
           <div>
             <div className="tb-page-title-row">

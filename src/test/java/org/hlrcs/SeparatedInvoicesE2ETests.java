@@ -161,7 +161,7 @@ class SeparatedInvoicesE2ETests {
                 BodyPart part = mp.getBodyPart(i);
                 String ct = part.getContentType() != null ? part.getContentType().toLowerCase(Locale.ROOT) : "";
                 String[] cidHeaders = part.getHeader("Content-ID");
-                if (cidHeaders != null && cidHeaders.length > 0 && cidHeaders[0].contains("payment-qr")) {
+                if (cidHeaders != null && cidHeaders.length > 0 && cidHeaders[0].startsWith("<payment-qr.")) {
                     qrBytes[0] = part.getInputStream().readAllBytes();
                 } else if (ct.startsWith("multipart/")) {
                     extractParts(part.getContent(), html, qrBytes);

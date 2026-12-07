@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import {
-  Check,
   Clock,
   Filter,
-  GraduationCap,
   List,
+  LoaderCircle,
   Map as MapIcon,
-  MapPin,
-  MessageCircle,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -17,6 +14,7 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import UIField from '../../components/common/Field.jsx';
 import UIButton from '../../components/common/Button.jsx';
 import { useFavoriteActions } from '../../context/FavoritesContext.jsx';
@@ -26,20 +24,29 @@ import { MAX_COMPARE_ROOMS, parseComparisonIds } from '../../services/room-compa
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';
 import SearchPrototypeCard from '../../components/SearchPrototypeCard.jsx';
 import { useToast } from '../../components/PortalUI.jsx';
-import SearchOriginDialog from '../../components/SearchOriginDialog.jsx';
-import AccommodationRecommendations from '../../components/AccommodationRecommendations.jsx';
 import SearchHeroBanner from '../../components/search/SearchHeroBanner.jsx';
+import SearchLocationFilter from '../../components/search/SearchLocationFilter.jsx';
 import SearchFilterDrawer from '../../components/search/SearchFilterDrawer.jsx';
 import SearchMapWorkspace from '../../components/search/SearchMapWorkspace.jsx';
 import { RoomCardSkeletonGrid } from '../../components/search/SearchSkeletonGrid.jsx';
-import troMayAvatar from '../../assets/tro-may.webp';
-import { CAMPUS_RADIUS_KM, FPT_ORIGIN, SEARCH_CAMPUSES, formatDistance, parseSearchOrigin, readSearchOrigin, searchCampusForOrigin } from '../../services/search-origin.js';
+import {
+  DEFAULT_LOCATION_RADIUS_KM,
+  LOCATION_SOURCES,
+  defaultLabelForLocationSource,
+  formatRadiusValue,
+  nextSuggestedRadii,
+  parseSearchOrigin,
+  predefinedLocationForOrigin,
+  resolveGeolocationError,
+} from '../../services/search-origin.js';
+import { publicLocationApi } from '../../services/public-location.js';
 import useAccommodations from '../../hooks/useAccommodations.js';
 import { accommodationQuery } from '../../services/accommodations.js';
 import { paginationRange } from '../../services/pagination.js';
 import {
+  DEFAULT_SEARCH_SORT,
+  buildSelectedLocationFromFilters,
   countActiveDrawerExtras,
-  isFptOneKmActive,
   readSearchFilters,
   searchAmenities,
   searchLocations,
@@ -48,7 +55,6 @@ import {
   searchTypes,
   updateSearchFilters,
 } from '../../services/search-prototype.js';
-import '../../styles/location-search.css';
 import '../../styles/home-prototype.css';
 import '../../styles/home-prototype-integration.css';
 import '../../styles/search-prototype.css';
@@ -56,7 +62,6 @@ import '../../styles/search-prototype-integration.css';
 import '../../styles/room-comparison.css';
 import '../../styles/accommodation-map.css';
 import '../../styles/search-redesign.css';
-import '../../styles/search-campus.css';
 
 const LIST_PAGE_SIZE = 6;
 const MAP_PAGE_SIZE = 24;
@@ -85,26 +90,59 @@ function SelectField({ id, label, options, value, onChange }) {
 
 export default function SearchPage({ mapView = false }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const locationObj = useLocation();
+  const locationState = locationObj.state;
+  const reduceMotion = useShouldReduceMotion();
   const filters = readSearchFilters(params);
-  const { state: locationState } = useLocation();
   const keywordEdit = useNavigationType() === 'REPLACE' && locationState?.searchKeywordEdit === true;
   const [keyword, setKeyword] = useState(filters.q);
   const composingKeyword = useRef(false);
   const notify = useToast();
 
+  // Ephemeral GPS state stays out of the shareable URL while preserving Current Location across List <-> Map switches.
+  const [ephemeralGps, setEphemeralGps] = useState(() => locationState?.ephemeralGps || null);
+  const [pickMode, setPickMode] = useState(() => Boolean(mapView && locationState?.startPickMode));
+  const [locating, setLocating] = useState(false);
+  const [locationFeedback, setLocationFeedback] = useState('');
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
-  const [locationDialog, setLocationDialog] = useState(false);
-  const [aiDialog, setAiDialog] = useState(false);
-  const [aiDescription, setAiDescription] = useState('');
 
-  const origin = readSearchOrigin(params);
-  const campus = searchCampusForOrigin(origin);
-  const draftOrigin = parseSearchOrigin(draft.originLat, draft.originLng);
+  const reverseAbortRef = useRef(null);
+  const locationSeqRef = useRef(0);
+  const routerRef = useRef({ search: locationObj.search, setParams });
+  routerRef.current = { search: locationObj.search, setParams };
+
+  // Unified search location state (URL-backed for predefined/searched/map pin; memory-backed for exact GPS)
+  const selectedLocation = useMemo(
+    () => buildSelectedLocationFromFilters(filters, ephemeralGps),
+    [
+      filters.originLat,
+      filters.originLng,
+      filters.locationSource,
+      filters.originName,
+      ephemeralGps,
+    ]
+  );
+  const activeOrigin = selectedLocation
+    ? { originLat: selectedLocation.originLat, originLng: selectedLocation.originLng }
+    : null;
+  const activeRadiusKm = selectedLocation
+    ? ephemeralGps
+      ? ephemeralGps.radiusKm
+      : (filters.radiusKm ?? null)
+    : null;
+  const activeSort = ephemeralGps
+    ? (ephemeralGps.sort || (params.get('sort') === 'nearest' ? 'nearest' : filters.sort))
+    : filters.sort;
   const pageSize = mapView ? MAP_PAGE_SIZE : LIST_PAGE_SIZE;
 
   const query = accommodationQuery({
     ...filters,
+    ...(activeOrigin || {}),
+    radiusKm: activeRadiusKm ?? undefined,
+    sort: activeSort,
     page: filters.page - 1,
     size: pageSize,
     amenities: filters.amenities.join(','),
@@ -114,14 +152,45 @@ export default function SearchPage({ mapView = false }) {
   const { data, previousData, loading, error, retry } = useAccommodations(query);
   const paramKey = params.toString();
 
-  // In map view, keep showing previous rooms gently during filter fetches so the Leaflet map never unmounts
+  // Keep showing previous rooms softly during filter updates so the Leaflet map never unmounts and list doesn't flash blank
   const mapRooms = data?.items ?? (loading ? previousData?.items ?? [] : []);
+  const listItems = data?.items ?? (loading && previousData?.items ? previousData.items : []);
+  const showListUpdating = loading && !data && Boolean(previousData?.items?.length);
   const activeItemsForFavorites = (data?.items || mapRooms || []).map(item => item.roomTypeId);
   const favorites = useFavoriteActions(activeItemsForFavorites);
 
   // Comparison routes expect account-owned favorite IDs, not public room-type IDs.
   const selection = parseComparisonIds(params.get('compare') || '');
   const selected = selection.ids;
+
+  const scrollToResults = useCallback(() => {
+    requestAnimationFrame(() => {
+      document.getElementById('resultsArea')?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+  }, [reduceMotion]);
+
+  // Handle one-shot navigation into map pick mode & preserve ephemeralGps on route transitions
+  useEffect(() => {
+    if (locationState?.ephemeralGps && !ephemeralGps) {
+      setEphemeralGps(locationState.ephemeralGps);
+    }
+    if (mapView && locationState?.startPickMode) {
+      setPickMode(true);
+      scrollToResults();
+      const { startPickMode: _ignored, ...restState } = locationState;
+      navigate(`${locationObj.pathname}${locationObj.search}`, {
+        replace: true,
+        state: Object.keys(restState).length ? restState : null,
+      });
+    } else if (!mapView && pickMode) {
+      setPickMode(false);
+    }
+  }, [mapView, locationState, locationObj.pathname, locationObj.search, navigate, scrollToResults]);
+
+  useEffect(() => () => reverseAbortRef.current?.abort(), []);
 
   function select(value) {
     setParams(
@@ -169,9 +238,11 @@ export default function SearchPage({ mapView = false }) {
     if (!keywordEdit && !composingKeyword.current) setKeyword(filters.q);
   }, [filters.q, keywordEdit]);
 
-  function change(updates) {
-    setParams(updateSearchFilters(params, updates), {
-      replace: Object.keys(updates).length === 1 && 'q' in updates,
+  function change(updates, options = {}) {
+    const liveSearch = typeof window !== 'undefined' ? window.location.search : routerRef.current.search;
+    const next = updateSearchFilters(new URLSearchParams(liveSearch), updates);
+    routerRef.current.setParams(next, {
+      replace: options.replace ?? (Object.keys(updates).length === 1 && 'q' in updates),
     });
   }
 
@@ -179,31 +250,219 @@ export default function SearchPage({ mapView = false }) {
     const value = event.currentTarget.value;
     setKeyword(value);
     if (composingKeyword.current || event.nativeEvent.isComposing) return;
-    setParams(updateSearchFilters(params, { q: value }), {
+    setParams(previous => updateSearchFilters(previous, { q: value }), {
       replace: true,
       state: { ...locationState, searchKeywordEdit: true },
     });
   }
 
-  function chooseCampus(school) {
-    chooseOrigin(school.origin, campus ? filters.radiusKm : CAMPUS_RADIUS_KM);
+  function handleSelectLocation(loc) {
+    locationSeqRef.current += 1;
+    reverseAbortRef.current?.abort();
+    setEphemeralGps(null);
+    setLocationFeedback('');
+    const predefined = predefinedLocationForOrigin(loc);
+    const source = predefined
+      ? LOCATION_SOURCES.PREDEFINED_PLACE
+      : loc.source || LOCATION_SOURCES.SEARCHED_PLACE;
+    const nextRadius = activeOrigin ? activeRadiusKm : DEFAULT_LOCATION_RADIUS_KM;
+    const nextSort = activeOrigin ? activeSort : 'nearest';
+    change({
+      originLat: loc.originLat,
+      originLng: loc.originLng,
+      radiusKm: nextRadius,
+      locationSource: source,
+      originName: source === LOCATION_SOURCES.PREDEFINED_PLACE ? null : (loc.label || '').slice(0, 120),
+      sort: nextSort,
+    });
   }
 
-  function chooseOrigin(point, radiusKm) {
-    change({ ...point, radiusKm, sort: 'nearest' });
-    setLocationDialog(false);
+  function handleCampusSelectFromMap(place) {
+    handleSelectLocation({
+      id: place.id,
+      label: place.name,
+      address: place.site,
+      originLat: place.origin.originLat,
+      originLng: place.origin.originLng,
+      source: LOCATION_SOURCES.PREDEFINED_PLACE,
+    });
+  }
+
+  function handleRadiusChange(nextRadiusKm) {
+    if (!activeOrigin) return;
+    setLocationFeedback('');
+    if (ephemeralGps) {
+      setEphemeralGps(prev => (prev ? { ...prev, radiusKm: nextRadiusKm } : null));
+      if (filters.page > 1) change({ page: 1 }, { replace: true });
+      return;
+    }
+    change({ radiusKm: nextRadiusKm });
+  }
+
+  function handleSortChange(nextSort) {
+    if (ephemeralGps) {
+      setEphemeralGps(prev => (prev ? { ...prev, sort: nextSort } : null));
+      change({ sort: nextSort === 'nearest' ? null : nextSort });
+      return;
+    }
+    change({ sort: nextSort });
   }
 
   function clearOrigin() {
+    locationSeqRef.current += 1;
+    reverseAbortRef.current?.abort();
+    setEphemeralGps(null);
+    setPickMode(false);
+    setLocationFeedback('');
     change({
       originLat: null,
       originLng: null,
       radiusKm: null,
-      sort: filters.sort === 'nearest' ? null : filters.sort,
+      locationSource: null,
+      originName: null,
+      sort: activeSort === 'nearest' ? null : filters.sort,
     });
   }
 
+  function handleUseCurrentLocation() {
+    setLocationFeedback('');
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationFeedback(resolveGeolocationError(null, { supported: false }));
+      return;
+    }
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setLocationFeedback(resolveGeolocationError(null, { supported: true, isSecureContext: false }));
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setLocating(false);
+        const seq = ++locationSeqRef.current;
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        const nextRadius = activeOrigin ? activeRadiusKm : DEFAULT_LOCATION_RADIUS_KM;
+        const nextSort = activeOrigin ? activeSort : 'nearest';
+
+        // Keep exact GPS coordinates in memory only (never auto-inserted into shareable URL).
+        setEphemeralGps({
+          originLat: lat,
+          originLng: lng,
+          label: defaultLabelForLocationSource(LOCATION_SOURCES.CURRENT_LOCATION),
+          address: null,
+          radiusKm: nextRadius,
+          sort: nextSort,
+        });
+        setPickMode(false);
+        change(
+          {
+            originLat: null,
+            originLng: null,
+            radiusKm: null,
+            locationSource: null,
+            originName: null,
+            sort: nextSort === 'nearest' ? null : nextSort,
+          },
+          { replace: true }
+        );
+
+        // Non-blocking reverse geocode for friendly display without leaking coordinates to URL
+        reverseAbortRef.current?.abort();
+        const controller = new AbortController();
+        reverseAbortRef.current = controller;
+        publicLocationApi
+          .reverse(lat, lng, controller.signal)
+          .then(resolved => {
+            if (!controller.signal.aborted && locationSeqRef.current === seq && resolved?.display) {
+              setEphemeralGps(prev =>
+                prev && prev.originLat === lat && prev.originLng === lng
+                  ? { ...prev, address: resolved.display }
+                  : prev
+              );
+            }
+          })
+          .catch(() => {
+            // Keep default "Vị trí hiện tại" label if reverse geocoding is unavailable.
+          });
+      },
+      err => {
+        setLocating(false);
+        setLocationFeedback(resolveGeolocationError(err, { supported: true, isSecureContext: true }));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  function handleToggleMapPickMode() {
+    setLocationFeedback('');
+    if (mapView) {
+      setPickMode(prev => {
+        const next = !prev;
+        if (next) scrollToResults();
+        return next;
+      });
+      return;
+    }
+    // Switch from List -> Map preserving filters + GPS state and start pick mode
+    const nextParams = new URLSearchParams(params);
+    nextParams.delete('page');
+    const qs = nextParams.toString();
+    navigate(qs ? `/map?${qs}` : '/map', {
+      state: { startPickMode: true, ephemeralGps },
+    });
+  }
+
+  function handleMapPickLocation(rawLat, rawLng) {
+    const parsed = parseSearchOrigin(rawLat.toFixed(6), rawLng.toFixed(6));
+    if (!parsed) return;
+    const seq = ++locationSeqRef.current;
+    reverseAbortRef.current?.abort();
+    setEphemeralGps(null);
+    setLocationFeedback('');
+
+    const fallbackLabel = defaultLabelForLocationSource(LOCATION_SOURCES.MAP_PIN);
+    const nextRadius = activeOrigin ? activeRadiusKm : DEFAULT_LOCATION_RADIUS_KM;
+    const nextSort = activeOrigin ? activeSort : 'nearest';
+    change({
+      originLat: parsed.originLat,
+      originLng: parsed.originLng,
+      radiusKm: nextRadius,
+      locationSource: LOCATION_SOURCES.MAP_PIN,
+      originName: fallbackLabel,
+      sort: nextSort,
+    });
+
+    const controller = new AbortController();
+    reverseAbortRef.current = controller;
+    publicLocationApi
+      .reverse(parsed.originLat, parsed.originLng, controller.signal)
+      .then(resolved => {
+        if (controller.signal.aborted || locationSeqRef.current !== seq || !resolved?.display) return;
+        const liveSearch = typeof window !== 'undefined' ? window.location.search : routerRef.current.search;
+        const liveParams = new URLSearchParams(liveSearch);
+        const currentLat = Number(liveParams.get('originLat'));
+        const currentLng = Number(liveParams.get('originLng'));
+        if (
+          liveParams.get('locationSource') !== LOCATION_SOURCES.MAP_PIN
+          || Math.abs(currentLat - parsed.originLat) >= 1e-5
+          || Math.abs(currentLng - parsed.originLng) >= 1e-5
+        ) {
+          return;
+        }
+        liveParams.set('originName', resolved.display.slice(0, 120));
+        routerRef.current.setParams(liveParams, { replace: true });
+      })
+      .catch(() => {
+        // Keep "Vị trí đã chọn trên bản đồ" when reverse geocoding fails.
+      });
+  }
+
   function reset() {
+    locationSeqRef.current += 1;
+    reverseAbortRef.current?.abort();
+    setEphemeralGps(null);
+    setPickMode(false);
+    setLocationFeedback('');
     setParams({});
     setDraft(readSearchFilters(new URLSearchParams()));
   }
@@ -216,33 +475,65 @@ export default function SearchPage({ mapView = false }) {
     });
   }
 
-  const fptOneKmActive = isFptOneKmActive(origin, filters.radiusKm);
-
-  function toggleFptOneKm() {
-    if (fptOneKmActive) {
-      clearOrigin();
-    } else {
-      chooseOrigin(FPT_ORIGIN, 1);
-    }
-  }
-
   function openFilterDrawer() {
-    setDraft(filters);
+    setDraft({
+      ...filters,
+      ...(activeOrigin || {}),
+      radiusKm: activeRadiusKm ?? undefined,
+      originName: selectedLocation?.label || '',
+      locationSource: selectedLocation?.source || undefined,
+      sort: activeSort,
+    });
     setDrawerOpen(true);
   }
 
   function applyDrawerFilters() {
-    change({
-      location: draft.location,
-      price: draft.price,
-      type: draft.type,
-      amenities: draft.amenities,
-      availableOnly: draft.availableOnly,
-      originLat: draftOrigin?.originLat,
-      originLng: draftOrigin?.originLng,
-      radiusKm: draftOrigin ? draft.radiusKm : null,
-      sort: draft.sort,
-    });
+    const draftOrigin = parseSearchOrigin(draft.originLat, draft.originLng);
+    const isKeepingGps =
+      Boolean(ephemeralGps)
+      && draftOrigin
+      && Math.abs(draftOrigin.originLat - ephemeralGps.originLat) < 1e-5
+      && Math.abs(draftOrigin.originLng - ephemeralGps.originLng) < 1e-5;
+
+    if (isKeepingGps) {
+      setEphemeralGps(prev =>
+        prev
+          ? {
+              ...prev,
+              radiusKm: draft.radiusKm ?? null,
+              sort: draft.sort || prev.sort,
+            }
+          : null
+      );
+      change({
+        location: draft.location,
+        price: draft.price,
+        type: draft.type,
+        amenities: draft.amenities,
+        availableOnly: draft.availableOnly,
+        sort: draft.sort === 'nearest' ? null : draft.sort,
+      });
+    } else {
+      setEphemeralGps(null);
+      const predefined = predefinedLocationForOrigin(draftOrigin);
+      change({
+        location: draft.location,
+        price: draft.price,
+        type: draft.type,
+        amenities: draft.amenities,
+        availableOnly: draft.availableOnly,
+        originLat: draftOrigin?.originLat,
+        originLng: draftOrigin?.originLng,
+        radiusKm: draftOrigin ? (draft.radiusKm ?? null) : null,
+        locationSource: draftOrigin
+          ? predefined
+            ? LOCATION_SOURCES.PREDEFINED_PLACE
+            : draft.locationSource || LOCATION_SOURCES.MAP_PIN
+          : null,
+        originName: draftOrigin && !predefined ? draft.originName || null : null,
+        sort: draftOrigin ? draft.sort : (draft.sort === 'nearest' ? DEFAULT_SEARCH_SORT : draft.sort),
+      });
+    }
     setDrawerOpen(false);
   }
 
@@ -257,15 +548,10 @@ export default function SearchPage({ mapView = false }) {
       originLat: null,
       originLng: null,
       radiusKm: null,
-      sort: prev.sort === 'nearest' ? null : prev.sort,
+      locationSource: null,
+      originName: '',
+      sort: prev.sort === 'nearest' ? DEFAULT_SEARCH_SORT : prev.sort,
     }));
-  }
-
-  function openFiltersFromAssistant(description) {
-    setAiDescription(description);
-    setAiDialog(false);
-    setDraft(filters);
-    setDrawerOpen(true);
   }
 
   async function save(id) {
@@ -326,10 +612,12 @@ export default function SearchPage({ mapView = false }) {
       remove: () => toggleAmenity(key),
     });
   }
-  if (origin) {
+  if (selectedLocation) {
     chips.push({
       key: 'origin',
-      text: (campus?.name ?? 'Ghim đã chọn') + (filters.radiusKm ? ' · ≤ ' + formatDistance(filters.radiusKm) : ''),
+      text:
+        selectedLocation.label
+        + (activeRadiusKm ? ` · ≤ ${formatRadiusValue(activeRadiusKm)}` : ' · Không giới hạn'),
       remove: clearOrigin,
     });
   }
@@ -342,7 +630,8 @@ export default function SearchPage({ mapView = false }) {
   }
 
   const extraFilterCount = countActiveDrawerExtras(filters);
-  const allQuickActive = !filters.amenities.length && !fptOneKmActive;
+  const allQuickActive = !filters.amenities.length;
+  const emptySuggestedRadii = activeOrigin && activeRadiusKm ? nextSuggestedRadii(activeRadiusKm) : [];
 
   // Preserve all search filters when toggling List <-> Map (reset page because page size differs)
   const viewSwitchParams = new URLSearchParams(params);
@@ -350,6 +639,7 @@ export default function SearchPage({ mapView = false }) {
   const viewSwitchQuery = viewSwitchParams.toString();
   const listUrl = viewSwitchQuery ? `/search?${viewSwitchQuery}` : '/search';
   const mapUrl = viewSwitchQuery ? `/map?${viewSwitchQuery}` : '/map';
+  const viewSwitchState = ephemeralGps ? { ephemeralGps } : undefined;
 
   return (
     <DetailPrototypeShell className="prototype-search nh-search-page">
@@ -373,17 +663,20 @@ export default function SearchPage({ mapView = false }) {
           </div>
         </div>
 
-        {/* HERO + SEARCH CARD */}
+        {/* 1. BANNER + 2. MAIN SEARCH + 3. INLINE LOCATION FILTER + 4. QUICK FILTERS */}
         <section className="search-header-section nh-search-top-section">
           <div className="container">
             <SearchHeroBanner totalCount={data?.totalElements} loading={loading} />
 
             <div className="search-controls-box nh-search-card">
+              {/* 2. THANH TÌM KIẾM CHÍNH */}
               <form
                 id="searchControlsForm"
                 onSubmit={event => {
                   event.preventDefault();
-                  if (!composingKeyword.current) document.getElementById('resultsArea')?.scrollIntoView({ block: 'start' });
+                  if (!composingKeyword.current) {
+                    document.getElementById('resultsArea')?.scrollIntoView({ block: 'start' });
+                  }
                 }}
               >
                 <div className="search-main-inputs-row">
@@ -449,37 +742,26 @@ export default function SearchPage({ mapView = false }) {
                       <Search size={16} aria-hidden="true" />
                       <span>Tìm kiếm</span>
                     </UIButton>
-                    <UIButton
-                      type="button"
-                      className={`search-origin-trigger${origin ? ' is-active' : ''}`}
-                      onClick={() => setLocationDialog(true)}
-                      aria-haspopup="dialog"
-                    >
-                      <MapPin size={16} aria-hidden="true" />
-                      <span>{origin ? 'Đổi địa điểm' : 'Tìm quanh địa điểm'}</span>
-                    </UIButton>
                   </div>
                 </div>
               </form>
 
-              <section className="search-campus-strip" aria-labelledby="searchCampusHeading">
-                <div className="search-campus-heading">
-                  <span className="search-campus-icon"><GraduationCap size={21} aria-hidden="true" /></span>
-                  <div>
-                    <h2 id="searchCampusHeading">Tìm quanh trường</h2>
-                    <p>{campus ? campus.name : 'Chọn trường để tìm trong ' + CAMPUS_RADIUS_KM + ' km'}</p>
-                  </div>
-                </div>
-                <div className="search-campus-options">
-                  {SEARCH_CAMPUSES.map(school => (
-                    <button type="button" key={school.id} aria-pressed={campus?.id === school.id} onClick={() => chooseCampus(school)}>
-                      <span>{school.name}</span>{campus?.id === school.id && <Check size={15} aria-hidden="true" />}
-                    </button>
-                  ))}
-                </div>
-              </section>
+              {/* 3. BỘ LỌC TÌM PHÒNG QUANH ĐỊA ĐIỂM (INLINE) */}
+              <SearchLocationFilter
+                selectedLocation={selectedLocation}
+                radiusKm={activeRadiusKm}
+                pickMode={pickMode}
+                locating={locating}
+                locationFeedback={locationFeedback}
+                onDismissFeedback={() => setLocationFeedback('')}
+                onSelectLocation={handleSelectLocation}
+                onRadiusChange={handleRadiusChange}
+                onUseCurrentLocation={handleUseCurrentLocation}
+                onToggleMapPickMode={handleToggleMapPickMode}
+                onResetLocation={clearOrigin}
+              />
 
-              {/* QUICK CHIPS + ADVANCED FILTER DRAWER TRIGGER */}
+              {/* 4. BỘ LỌC NHANH + BỘ LỌC NÂNG CAO */}
               <div className="search-secondary-row">
                 <div className="quick-filter-pills" role="group" aria-label="Bộ lọc nhanh">
                   <span className="search-quick-label">Lọc nhanh:</span>
@@ -488,16 +770,7 @@ export default function SearchPage({ mapView = false }) {
                     type="button"
                     className={`filter-pill-btn${allQuickActive ? ' active' : ''}`}
                     aria-pressed={allQuickActive}
-                    onClick={() => {
-                      const next = { amenities: [] };
-                      if (fptOneKmActive) {
-                        next.originLat = null;
-                        next.originLng = null;
-                        next.radiusKm = null;
-                        if (filters.sort === 'nearest') next.sort = null;
-                      }
-                      change(next);
-                    }}
+                    onClick={() => change({ amenities: [] })}
                   >
                     Tất cả
                   </UIButton>
@@ -530,16 +803,6 @@ export default function SearchPage({ mapView = false }) {
                   >
                     <Wind size={14} aria-hidden="true" />
                     Có ban công
-                  </UIButton>
-
-                  <UIButton
-                    type="button"
-                    className={`filter-pill-btn${fptOneKmActive ? ' active' : ''}`}
-                    aria-pressed={fptOneKmActive}
-                    onClick={toggleFptOneKm}
-                  >
-                    <GraduationCap size={14} aria-hidden="true" />
-                    Trong 1 km từ ĐH FPT
                   </UIButton>
 
                   <UIButton
@@ -614,26 +877,39 @@ export default function SearchPage({ mapView = false }) {
           </div>
         </section>
 
-        {/* RESULTS AREA */}
+        {/* 5. THANH THÔNG TIN KẾT QUẢ & 6. DANH SÁCH HOẶC BẢN ĐỒ */}
         <section className="listing-results-section" id="resultsArea" aria-busy={loading}>
           <div className="container">
             <div className="results-meta-header">
-              <h2 className="results-count-title" id="resultsCount" aria-live="polite">
-                {loading && !data ? (
-                  'Đang tìm kiếm phòng trọ phù hợp...'
-                ) : data ? (
-                  <>
-                    Tìm thấy <strong>{data.totalElements}</strong> loại phòng phù hợp
-                  </>
-                ) : (
-                  'Kết quả tìm kiếm'
+              <div className="results-title-cluster">
+                <h2 className="results-count-title" id="resultsCount" aria-live="polite">
+                  {loading && !data && !previousData ? (
+                    'Đang tìm kiếm phòng trọ phù hợp...'
+                  ) : data ? (
+                    <>
+                      Tìm thấy <strong>{data.totalElements}</strong> loại phòng phù hợp
+                    </>
+                  ) : previousData ? (
+                    <>
+                      Tìm thấy <strong>{previousData.totalElements}</strong> loại phòng phù hợp
+                    </>
+                  ) : (
+                    'Kết quả tìm kiếm'
+                  )}
+                </h2>
+                {showListUpdating && !mapView && (
+                  <span className="nh-results-updating-pill" role="status">
+                    <LoaderCircle size={13} className="spin" aria-hidden="true" />
+                    Đang cập nhật kết quả...
+                  </span>
                 )}
-              </h2>
+              </div>
 
               <div className="results-header-actions">
                 <nav className="view-switcher-group" aria-label="Chế độ hiển thị">
                   <Link
                     to={listUrl}
+                    state={viewSwitchState}
                     className={`view-switch-btn${!mapView ? ' active' : ''}`}
                     aria-current={!mapView ? 'page' : undefined}
                   >
@@ -642,6 +918,7 @@ export default function SearchPage({ mapView = false }) {
                   </Link>
                   <Link
                     to={mapUrl}
+                    state={viewSwitchState}
                     className={`view-switch-btn${mapView ? ' active' : ''}`}
                     aria-current={mapView ? 'page' : undefined}
                   >
@@ -657,10 +934,10 @@ export default function SearchPage({ mapView = false }) {
                   <select
                     id="sortSelect"
                     className="sort-select"
-                    value={filters.sort}
-                    onChange={e => change({ sort: e.target.value })}
+                    value={activeSort}
+                    onChange={e => handleSortChange(e.target.value)}
                   >
-                    {origin && <option value="nearest">Gần địa điểm đã chọn nhất</option>}
+                    {activeOrigin && <option value="nearest">Gần nhất</option>}
                     {searchSorts.map(([key, text]) => (
                       <option key={key} value={key}>
                         {text}
@@ -688,7 +965,7 @@ export default function SearchPage({ mapView = false }) {
               </p>
             )}
 
-            {/* CONTENT: MAP VIEW OR LIST VIEW */}
+            {/* CONTENT: SINGLE MAP WORKSPACE OR LIST VIEW */}
             {mapView ? (
               <div className="listing-map-container" id="listingGrid">
                 <SearchMapWorkspace
@@ -697,15 +974,21 @@ export default function SearchPage({ mapView = false }) {
                   error={error}
                   onRetry={retry}
                   onOpenFilters={openFilterDrawer}
-                  origin={origin}
-                  radiusKm={filters.radiusKm}
-                  onCampusSelect={chooseCampus}
+                  origin={activeOrigin}
+                  selectedLocation={selectedLocation}
+                  radiusKm={activeRadiusKm}
+                  pickMode={pickMode}
+                  onExitPickMode={() => setPickMode(false)}
+                  onMapPickLocation={handleMapPickLocation}
+                  onCampusSelect={handleCampusSelectFromMap}
+                  onExpandRadius={handleRadiusChange}
+                  onResetLocation={clearOrigin}
                   favorites={favorites}
                   onSaveFavorite={save}
                   onResetFilters={reset}
                 />
               </div>
-            ) : loading ? (
+            ) : loading && !listItems.length ? (
               <RoomCardSkeletonGrid count={LIST_PAGE_SIZE} />
             ) : error ? (
               <div className="search-empty-container" role="alert">
@@ -715,13 +998,17 @@ export default function SearchPage({ mapView = false }) {
                   Thử lại
                 </UIButton>
               </div>
-            ) : data?.items.length ? (
-              <div className="listing-grid-container" id="listingGrid">
-                {data.items.map(item => (
+            ) : listItems.length ? (
+              <div
+                className={`listing-grid-container${showListUpdating ? ' is-updating' : ''}`}
+                id="listingGrid"
+              >
+                {listItems.map(item => (
                   <SearchPrototypeCard
                     key={item.roomTypeId}
                     item={item}
-                    origin={origin}
+                    origin={activeOrigin}
+                    selectedLocation={selectedLocation}
                     saved={favorites.isSaved(item.roomTypeId)}
                     saveBusy={favorites.busy(item.roomTypeId)}
                     onSave={save}
@@ -734,14 +1021,42 @@ export default function SearchPage({ mapView = false }) {
                 <div className="search-empty-icon">
                   <Search size={30} />
                 </div>
-                <h3 className="search-empty-title">Không tìm thấy phòng trọ phù hợp</h3>
+                <h3 className="search-empty-title">
+                  {activeOrigin && activeRadiusKm
+                    ? `Không tìm thấy phòng trong bán kính ${formatRadiusValue(activeRadiusKm)}`
+                    : 'Không tìm thấy phòng trọ phù hợp'}
+                </h3>
                 <p className="search-empty-desc">
-                  Không có kết quả nào thỏa mãn toàn bộ tiêu chí tìm kiếm hiện tại. Bạn vui lòng thử điều chỉnh lại bộ lọc, nới rộng khoảng giá hoặc xóa bớt tiện ích.
+                  {activeOrigin && activeRadiusKm
+                    ? `Hiện chưa có phòng phù hợp quanh ${selectedLocation.label} trong bán kính ${formatRadiusValue(activeRadiusKm)} (đường chim bay). Bạn có thể mở rộng bán kính tìm kiếm hoặc điều chỉnh các bộ lọc khác.`
+                    : 'Không có kết quả nào thỏa mãn toàn bộ tiêu chí tìm kiếm hiện tại. Bạn vui lòng thử điều chỉnh lại bộ lọc, nới rộng khoảng giá hoặc xóa bớt tiện ích.'}
                 </p>
-                <UIButton type="button" className="btn-empty-reset" onClick={reset}>
-                  <RotateCcw size={16} />
-                  Xóa toàn bộ bộ lọc
-                </UIButton>
+                {emptySuggestedRadii.length > 0 && (
+                  <div className="nh-empty-radius-suggestions">
+                    {emptySuggestedRadii.map(nextKm => (
+                      <button
+                        key={String(nextKm)}
+                        type="button"
+                        className="nh-empty-radius-btn"
+                        onClick={() => handleRadiusChange(nextKm)}
+                      >
+                        {nextKm ? `Mở rộng bán kính lên ${nextKm} km` : 'Tìm không giới hạn bán kính'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="nh-empty-action-row">
+                  {activeOrigin && (
+                    <UIButton type="button" className="btn-empty-secondary" onClick={clearOrigin}>
+                      <RotateCcw size={15} />
+                      Đặt lại vị trí
+                    </UIButton>
+                  )}
+                  <UIButton type="button" className="btn-empty-reset" onClick={reset}>
+                    <RotateCcw size={16} />
+                    Xóa toàn bộ bộ lọc
+                  </UIButton>
+                </div>
               </div>
             )}
 
@@ -792,60 +1107,48 @@ export default function SearchPage({ mapView = false }) {
         </section>
 
         {/* ADVANCED FILTER DRAWER */}
-        {drawerOpen && <SearchFilterDrawer
-          draft={draft}
-          setDraft={setDraft}
-          onOpenOrigin={() => setLocationDialog(true)}
-          onClearOrigin={() => setDraft(value => ({ ...value, originLat: null, originLng: null, radiusKm: null, sort: value.sort === 'nearest' ? null : value.sort }))}
-          onReset={resetDrawerDraft}
-          onApply={applyDrawerFilters}
-          onClose={() => setDrawerOpen(false)}
-        />}
-
-        {/* ORIGIN LOCATION DIALOG */}
-        {locationDialog && (
-          <SearchOriginDialog
-            origin={drawerOpen ? draftOrigin : origin}
-            radiusKm={drawerOpen ? draft.radiusKm : filters.radiusKm}
-            onApply={drawerOpen ? (point, radiusKm) => {
-              setDraft(value => ({ ...value, ...point, radiusKm, sort: 'nearest' }));
-              setLocationDialog(false);
-            } : chooseOrigin}
-            onClose={() => setLocationDialog(false)}
-          />
-        )}
-
-        {/* TRỌ MÂY AI ASSISTANT */}
-        {aiDialog && (
-          <AccommodationRecommendations
-            origin={origin}
-            initialDescription={aiDescription}
-            onClose={() => {
-              setAiDialog(false);
-              setAiDescription('');
+        {drawerOpen && (
+          <SearchFilterDrawer
+            draft={draft}
+            setDraft={setDraft}
+            onPickOnMap={() => {
+              setDrawerOpen(false);
+              if (mapView) {
+                setPickMode(true);
+                scrollToResults();
+              } else {
+                handleToggleMapPickMode();
+              }
             }}
-            onUseFilters={openFiltersFromAssistant}
+            onClearOrigin={() =>
+              setDraft(value => ({
+                ...value,
+                originLat: null,
+                originLng: null,
+                radiusKm: null,
+                locationSource: null,
+                originName: '',
+                sort: value.sort === 'nearest' ? DEFAULT_SEARCH_SORT : value.sort,
+              }))
+            }
+            onReset={resetDrawerDraft}
+            onApply={applyDrawerFilters}
+            onClose={() => setDrawerOpen(false)}
           />
         )}
 
-        {/* FLOATING ACTIONS: TRỌ MÂY & COMPARISON BAR */}
-        <div className="search-floating-actions">
-          <button
-            className="search-assistant-launcher"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setAiDialog(true)}
-          >
-            <span className="search-assistant-label">
-              <MessageCircle size={16} aria-hidden="true" />
-              Hỏi Trọ Mây
-            </span>
-            <span className="search-assistant-avatar">
-              <img src={troMayAvatar} alt="" width="56" height="56" />
-            </span>
-          </button>
-          <ComparisonBar ids={selected} origin={origin} onClear={() => select([])} />
-        </div>
+        <ComparisonBar
+          ids={selected}
+          items={(data?.items || mapRooms || [])
+            .map(item => {
+              const favoriteId = favorites.items.get(item.roomTypeId);
+              return favoriteId ? { ...item, favoriteId } : null;
+            })
+            .filter(Boolean)}
+          origin={activeOrigin}
+          onRemove={favId => select(ids => ids.filter(value => value !== favId))}
+          onClear={() => select([])}
+        />
       </main>
     </DetailPrototypeShell>
   );

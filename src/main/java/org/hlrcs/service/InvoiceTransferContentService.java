@@ -1,11 +1,14 @@
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
+import org.hlrcs.entity.InvoicePaymentSnapshot;
 import org.hlrcs.entity.Property;
+import org.hlrcs.entity.PropertyBillingConfig.ReconciliationMode;
 import org.hlrcs.entity.Room;
 import org.hlrcs.entity.RoomBill;
 import org.hlrcs.entity.RoomBill.InvoiceType;
 import org.hlrcs.repository.PropertyRepository;
+import org.hlrcs.repository.PropertyBillingConfigRepository;
 import org.hlrcs.repository.RoomBillRepository;
 import org.hlrcs.repository.RoomRepository;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,7 @@ public class InvoiceTransferContentService {
     private final PropertyRepository properties;
     private final RoomRepository rooms;
     private final RoomBillRepository bills;
+    private final PropertyBillingConfigRepository billingConfigs;
 
     public record Input(
             Long invoiceId,
@@ -66,6 +70,34 @@ public class InvoiceTransferContentService {
             String vietQrTransferContent,
             String billingPeriodLabel
     ) {}
+
+    public String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot) {
+        boolean webhook = bill.getPropertyId() != null && billingConfigs.findByPropertyId(bill.getPropertyId())
+                .map(config -> config.getReconciliationMode() == ReconciliationMode.WEBHOOK).orElse(false);
+        return paymentMemo(bill, snapshot, webhook);
+    }
+
+    String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot, boolean webhook) {
+        String code = bill.getPaymentCode();
+        if ((code == null || code.isBlank()) && snapshot != null) code = snapshot.getPaymentCode();
+        String memo = snapshot == null ? "" : Objects.toString(snapshot.getTransferContent(), "").trim();
+        if (memo.isBlank() || memo.contains("#") || memo.matches("^[A-Z]{2,4}[A-Z0-9]{6,}$")) {
+            memo = generateForBill(bill).vietQrTransferContent();
+        }
+        if (memo.isBlank()) return Objects.toString(code, "");
+        if (!webhook || code == null || code.isBlank()) return memo;
+
+        // The bank webhook matches an exact payment code. Keep it first, and fit full description words in the rest.
+        String normalized = normalizeAscii(memo);
+        String stableCode = code.toUpperCase(Locale.ROOT);
+        StringBuilder result = new StringBuilder(stableCode);
+        for (String token : normalized.split(" ")) {
+            if (token.isBlank() || token.equals(stableCode)) continue;
+            if (result.length() + 1 + token.length() > MAX_VIETQR_CONTENT_LENGTH) break;
+            result.append(' ').append(token);
+        }
+        return result.toString();
+    }
 
     public TransferContentResult generateForBill(RoomBill bill) {
         if (bill == null) {

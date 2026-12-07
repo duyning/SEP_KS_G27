@@ -1,6 +1,7 @@
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.hlrcs.dto.request.ExternalContractRequest;
 import org.hlrcs.dto.request.RentalContractRequest;
 import org.hlrcs.dto.request.RentalContractSignatureRequest;
@@ -10,7 +11,9 @@ import org.hlrcs.entity.enums.ContractSource;
 import org.hlrcs.entity.enums.RegistrationStatus;
 import org.hlrcs.exception.*;
 import org.hlrcs.repository.*;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -34,6 +37,7 @@ import static org.hlrcs.service.ContractSigningOtp.Party.TENANT;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class RentalContractService {
     private static final List<String> OPEN_STATUSES = List.of("ACTIVE", "SCHEDULED");
 
@@ -432,18 +436,58 @@ public class RentalContractService {
         tenancies.attach(room, saved, snapshot);
 
         if (!scheduled) {
-            if (!"OCCUPIED".equals(room.getStatus())) {
-                room.getRoomType().setAvailabilityConfirmedAt(null);
-                room.getRoomType().setAvailabilityConfirmedBy(null);
-            }
-            room.setStatus("OCCUPIED");
-            room.setLeaseStartDate(request.startDate());
-            room.setLeaseEndDate(request.endDate());
-            room.setConfirmedAt(LocalDateTime.now());
+            occupyRoom(room, saved);
             rooms.saveAndFlush(room);
         }
 
         return new ExternalUploadResult(roomMapping.summary(room), view(saved, savedDocs), scheduled);
+    }
+
+    @Scheduled(fixedDelayString = "${app.contracts.activation-interval:PT30S}",
+            initialDelayString = "${app.contracts.activation-interval:PT30S}")
+    public void activateScheduledContracts() {
+        var today = RoomTenancyService.today();
+        var transaction = new TransactionTemplate(transactions);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        for (var candidate : contracts.findDueActivations(today, PageRequest.of(0, 100))) {
+            try {
+                transaction.executeWithoutResult(status -> activateScheduledContract(candidate, today));
+            } catch (RuntimeException error) {
+                log.warn("Scheduled activation failed for rental contract {}", candidate.getContractId(), error);
+            }
+        }
+    }
+
+    private void activateScheduledContract(RentalContractRepository.ScheduledActivation candidate, LocalDate today) {
+        // Use the same owner → room → contract lock order as room status changes.
+        if (users.findForRegistrationUpdate(candidate.getOwnerId()).isEmpty()) return;
+        var room = rooms.findForStatusUpdate(Set.of(candidate.getRoomId()), candidate.getOwnerId(), candidate.getPropertyId())
+                .stream().findFirst().orElse(null);
+        if (room == null || !"VACANT".equals(room.getStatus())) return;
+        requireActiveProperty(room.getProperty());
+
+        var contract = contracts.findByIdAndOwnerId(candidate.getContractId(), candidate.getOwnerId()).orElse(null);
+        if (contract == null || !"SCHEDULED".equals(contract.getStatus())
+                || !room.getRoomId().equals(contract.getRoomId())
+                || contract.getStartDate().isAfter(today) || contract.getEndDate().isBefore(today)) return;
+
+        var tenancy = tenancyRepo.findByActiveRoomIdAndOwnerId(room.getRoomId(), candidate.getOwnerId()).orElse(null);
+        if (tenancy == null || tenancy.getClosedDate() != null || !contract.getId().equals(tenancy.getContractId())) return;
+
+        occupyRoom(room, contract);
+        tenancies.syncDates(room);
+        contract.setStatus("ACTIVE");
+    }
+
+    private void occupyRoom(Room room, RentalContract contract) {
+        if (!"OCCUPIED".equals(room.getStatus())) {
+            room.getRoomType().setAvailabilityConfirmedAt(null);
+            room.getRoomType().setAvailabilityConfirmedBy(null);
+        }
+        room.setStatus("OCCUPIED");
+        room.setLeaseStartDate(contract.getStartDate());
+        room.setLeaseEndDate(contract.getEndDate());
+        room.setConfirmedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     @Transactional(readOnly = true)

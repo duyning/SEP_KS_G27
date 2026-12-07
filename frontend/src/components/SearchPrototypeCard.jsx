@@ -14,7 +14,7 @@ import { ROOM_AMENITIES } from '../services/room-types.js';
 import { detailMoney } from '../services/detail-prototype.js';
 import { waterMethodMeta } from '../services/utilities-v2.js';
 import AvailabilityNotice from './AvailabilityNotice.jsx';
-import { formatDistance, searchCampusForOrigin, withSearchOrigin } from '../services/search-origin.js';
+import { formatDistance, predefinedLocationForOrigin, searchCampusForOrigin, withSearchOrigin } from '../services/search-origin.js';
 import { accommodationDetailUrl } from '../services/map-location.js';
 
 export default function SearchPrototypeCard({
@@ -24,8 +24,11 @@ export default function SearchPrototypeCard({
   saveBusy = false,
   comparisonControl,
   origin,
+  selectedLocation = null,
 }) {
+  const predefined = predefinedLocationForOrigin(origin);
   const campus = searchCampusForOrigin(origin);
+  const originLabel = selectedLocation?.label || predefined?.name || campus?.name || '';
   const url = withSearchOrigin(accommodationDetailUrl(item), origin);
   const amenities = (item.amenities || []).map(
     key => ROOM_AMENITIES.find(([id]) => id === key)?.[1] || key
@@ -78,9 +81,9 @@ export default function SearchPrototypeCard({
             <span>{item.address || 'Chưa cập nhật địa chỉ'}</span>
           </div>
           {origin && (
-            <span className="nh-card-distance-badge">
+            <span className="nh-card-distance-badge" title="Khoảng cách đường chim bay">
               <Navigation size={11} aria-hidden="true" />
-              {campus ? 'Cách ' + campus.name + ': ' : ''}{formatDistance(item.distanceKm)}
+              {originLabel ? `Cách ${originLabel}: ` : ''}{formatDistance(item.distanceKm)}
             </span>
           )}
         </div>

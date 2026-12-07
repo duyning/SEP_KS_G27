@@ -2,7 +2,9 @@ package org.hlrcs;
 
 import jakarta.mail.BodyPart;
 import jakarta.mail.Multipart;
+import jakarta.mail.Part;
 import jakarta.mail.Session;
+import jakarta.mail.internet.ContentType;
 import jakarta.mail.internet.MimeMessage;
 import org.hlrcs.dto.request.RoomBillingRequest;
 import org.hlrcs.entity.*;
@@ -29,6 +31,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -368,20 +372,20 @@ class DynamicVietQrAndEmailRedesignTests {
                 "duyning28012004@gmail.com,ninhddhe186113@fpt.edu.vn", true);
         assertEquals("hoadon@nesthub.local", emailService.effectiveFrom());
 
-        // 1. Verify exact subjects with [TEST] prefix
+        // 1. Verify exact subjects without technical billCode (#021)
         assertEquals("[TEST] [NestHub] Hóa đơn điện nước phòng P.101 - Tháng 11/2026",
                 emailService.subjectFor("P.101", "11/2026", null, null, "#019", RoomBill.InvoiceType.UTILITIES, false));
         assertEquals("[TEST] [NestHub] Hóa đơn tiền phòng và dịch vụ - P.102 - Tháng 11/2026",
                 emailService.subjectFor("P.102", "11/2026", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), "#020", RoomBill.InvoiceType.RENT_AND_SERVICE, false));
         assertEquals("[TEST] [NestHub] Hóa đơn tiền phòng và dịch vụ - P.103 - 01/11/2026 - 31/01/2027",
                 emailService.subjectFor("P.103", "11/2026", LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 31), "#021", RoomBill.InvoiceType.RENT_AND_SERVICE, false));
-        assertEquals("[TEST] [NestHub] Nhắc thanh toán hóa đơn #021 - P.103",
+        assertEquals("[TEST] [NestHub] Nhắc thanh toán hóa đơn - P.103 - 01/11/2026 - 31/01/2027",
                 emailService.subjectFor("P.103", "11/2026", LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 31), "#021", RoomBill.InvoiceType.RENT_AND_SERVICE, true));
 
         // 2. Allowlist blocks external email
         String dynPayload = payloadGenerator.buildPayload("970436", "0123456789", BigDecimal.valueOf(645000), "P101 DIEN NUOC T1126");
         byte[] qr512 = qrImageRenderer.renderPngBytes(dynPayload, 512);
-        var qrView = new PropertyBillingConfigService.PaymentQrView(
+        var testFixtureQrView = new PropertyBillingConfigService.PaymentQrView(
                 true, false, null, dynPayload, "VCB", "Vietcombank", "0123456789", "CHU TRO TEST",
                 "645000", "P101 DIEN NUOC T1126",
                 PropertyBillingConfig.ReconciliationMode.MANUAL,
@@ -393,55 +397,262 @@ class DynamicVietQrAndEmailRedesignTests {
                 RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 11, 25), false, false,
                 null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(525000), true, BigDecimal.valueOf(120000),
                 null, List.of(), BigDecimal.valueOf(645000), BigDecimal.ZERO, BigDecimal.valueOf(645000),
-                99L, qrView, qr512, "image/png"
+                99L, testFixtureQrView, qr512, "image/png"
         ));
         assertFalse(blockedRes.success());
         assertEquals(0, sent.size());
 
-        // 3. Allowed email sends multipart (plain text + HTML + inline 512px CID QR that decodes back to exact dynamic VietQR!)
+        // 3. The sent message includes a related HTML body and a downloadable QR.
         var okRes = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
                 "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.101", "#099", "11/2026",
                 RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 11, 25), false, false,
                 null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(525000), true, BigDecimal.valueOf(120000),
                 null, List.of(), BigDecimal.valueOf(645000), BigDecimal.ZERO, BigDecimal.valueOf(645000),
-                99L, qrView, qr512, "image/png"
+                99L, testFixtureQrView, qr512, "image/png"
         ));
         assertTrue(okRes.success());
         assertEquals(1, sent.size());
 
-        MimeMessage msg = sent.get(0);
-        msg.saveChanges();
+        MimeMessage msg = readWireMessage(sent.get(0));
         assertEquals("[TEST] [NestHub] Hóa đơn điện nước phòng P.101 - Tháng 11/2026", msg.getSubject());
+        assertTrue(msg.isMimeType("multipart/mixed"));
+        Multipart mixed = (Multipart) msg.getContent();
+        assertEquals(2, mixed.getCount());
+        assertTrue(mixed.getBodyPart(0).isMimeType("multipart/alternative"));
+        Multipart alternatives = (Multipart) mixed.getBodyPart(0).getContent();
+        assertEquals(2, alternatives.getCount());
+        assertTrue(alternatives.getBodyPart(0).isMimeType("text/plain"));
+        BodyPart relatedBody = alternatives.getBodyPart(1);
+        assertTrue(relatedBody.isMimeType("multipart/related"));
+        ContentType relatedType = new ContentType(relatedBody.getContentType());
+        assertEquals("text/html", relatedType.getParameter("type"));
+        Multipart related = (Multipart) relatedBody.getContent();
+        BodyPart htmlRoot = related.getBodyPart(0);
+        assertTrue(htmlRoot.isMimeType("text/html"));
+        assertEquals(relatedType.getParameter("start"), htmlRoot.getHeader("Content-ID")[0]);
 
-        // Extract text/plain, text/html, and inline CID QR PNG bytes recursively
+        BodyPart attachment = mixed.getBodyPart(1);
+        assertTrue(Part.ATTACHMENT.equalsIgnoreCase(attachment.getDisposition()));
+        assertTrue(attachment.isMimeType("image/png"));
+        assertEquals("vietqr-thanh-toan.png", attachment.getFileName());
+        try (var image = attachment.getInputStream()) {
+            assertArrayEquals(qr512, image.readAllBytes(), "Downloadable QR must contain the same current invoice QR");
+        }
+
+        // Extract text/plain, text/html, and inline CID images mapped by Content-ID
         List<String> texts = new ArrayList<>();
         List<String> htmls = new ArrayList<>();
-        List<byte[]> inlinePngs = new ArrayList<>();
-        collectParts(msg.getContent(), texts, htmls, inlinePngs);
+        Map<String, byte[]> inlineByCid = new LinkedHashMap<>();
+        Map<String, String> dispositionByCid = new LinkedHashMap<>();
+        collectPartsByCid(msg.getContent(), texts, htmls, inlineByCid, dispositionByCid);
 
+        String qrCid = contentId(inlineByCid, "payment-qr.");
+        String logoCid = contentId(inlineByCid, "nesthub-logo.");
         assertFalse(texts.isEmpty(), "Must include plain-text fallback");
         assertFalse(htmls.isEmpty(), "Must include HTML email body");
-        assertFalse(inlinePngs.isEmpty(), "Must include inline CID QR PNG");
+        assertTrue(inlineByCid.containsKey(qrCid), "Must include inline CID <" + qrCid + ">");
+        assertTrue(inlineByCid.containsKey(logoCid), "Must include inline CID <" + logoCid + ">");
+        assertTrue(dispositionByCid.get(qrCid).toLowerCase(Locale.ROOT).contains("inline"));
+        assertTrue(dispositionByCid.get(qrCid).contains("vietqr-thanh-toan.png"));
 
         String plain = texts.get(0);
         String html = htmls.get(0);
         assertTrue(plain.contains("P101 DIEN NUOC T1126"));
         assertTrue(plain.contains("645.000"));
-        assertTrue(html.contains(BillingEmailService.TEST_WARNING_TEXT));
-        assertTrue(html.contains("cid:payment-qr"));
+        assertFalse(plain.contains("#099"), "Plain text must not contain #099");
+        assertFalse(plain.contains("Mã hóa đơn"), "Plain text must not contain Mã hóa đơn");
+        assertTrue(html.contains(BillingEmailService.TEST_WARNING_TEXT), "Simulated test account must retain warning banner");
+        assertTrue(html.contains("cid:" + qrCid));
+        assertTrue(html.contains("cid:" + logoCid));
+        assertFalse(html.contains("#099"), "HTML must not contain #099");
+        assertFalse(html.contains("Mã hóa đơn"), "HTML must not contain Mã hóa đơn row");
+        assertFalse(html.contains("src=\"http://localhost"), "Img src must never reference localhost");
         assertTrue(html.contains("P101 DIEN NUOC T1126"));
         assertTrue(html.contains("Tiền điện"));
         assertTrue(html.contains("Tiền nước"));
         assertFalse(html.contains("Dịch vụ theo hợp đồng"), "Utilities email must not include contract services");
 
         // Independently decode the inline email QR PNG attachment -> must match 645000 + P101 DIEN NUOC T1126!
-        String decodedEmailQr = UploadedQrImage.readPayload(inlinePngs.get(0));
+        assertTrue(BillingEmailService.isValidImageBytes(inlineByCid.get(qrCid), "image/png"));
+        assertTrue(BillingEmailService.isValidImageBytes(inlineByCid.get(logoCid), "image/png"));
+        String decodedEmailQr = UploadedQrImage.readPayload(inlineByCid.get(qrCid));
         var validated = payloadValidator.parseAndValidate(decodedEmailQr);
         assertEquals("970436", validated.bankBin());
         assertEquals("0123456789", validated.accountNumber());
         assertEquals(0, BigDecimal.valueOf(645000).compareTo(validated.amount()));
         assertEquals("P101 DIEN NUOC T1126", validated.transferContent());
         assertTrue(validated.crcValid());
+    }
+
+    @Test
+    void officialInvoiceEmailHidesTestBannerHandlesPartialPaidAllTypesAndRejectsCorruptQr() throws Exception {
+        List<MimeMessage> sent = new ArrayList<>();
+        JavaMailSender fakeSender = new JavaMailSenderImpl() {
+            @Override
+            public MimeMessage createMimeMessage() {
+                return new MimeMessage(Session.getInstance(new Properties()));
+            }
+            @Override
+            public void send(MimeMessage mimeMessage) {
+                sent.add(mimeMessage);
+            }
+        };
+        ObjectProvider<JavaMailSender> provider = new ObjectProvider<>() {
+            @Override public JavaMailSender getObject(Object... args) { return fakeSender; }
+            @Override public JavaMailSender getIfAvailable() { return fakeSender; }
+            @Override public JavaMailSender getIfUnique() { return fakeSender; }
+            @Override public JavaMailSender getObject() { return fakeSender; }
+        };
+
+        // Even with testMode=true in dev config, an official invoice with a real receiving bank account
+        // MUST NOT show "ĐÂY LÀ HÓA ĐƠN KIỂM THỬ" or "[TEST]"!
+        var emailService = new BillingEmailService(
+                provider, "hoadon@nesthub.vn", "dangky@nesthub.vn", "smtp@nesthub.vn",
+                "http://localhost:5173", true,
+                "duyning28012004@gmail.com,ninhddhe186113@fpt.edu.vn", true);
+
+        // 1. Official UTILITIES invoice: 357,000 elec + 30,000 water = 387,000 VND, real MB bank account
+        String payload387 = payloadGenerator.buildPayload("970422", "0988777666", BigDecimal.valueOf(387000), "P102 DIEN NUOC T1126");
+        byte[] qr387 = qrImageRenderer.renderPngBytes(payload387, 512);
+        var realQr387 = new PropertyBillingConfigService.PaymentQrView(
+                true, false, null, payload387, "MB", "MBBank", "0988777666", "NGUYEN VAN MINH",
+                "387000", "P102 DIEN NUOC T1126",
+                PropertyBillingConfig.ReconciliationMode.MANUAL,
+                PropertyBillingConfig.ReconciliationStatus.DISCONNECTED
+        );
+        var utilSnap = new RoomBillingService.UtilitySnapshot(
+                true, BigDecimal.valueOf(100), BigDecimal.valueOf(202), BigDecimal.valueOf(102), BigDecimal.valueOf(3500), "357000", LocalDate.of(2026, 11, 28),
+                true, "PER_PERSON", null, null, null, BigDecimal.valueOf(30000), 1, "30000", LocalDate.of(2026, 11, 28)
+        );
+        var r1 = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
+                "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.102", "#043", "11/2026",
+                RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 12, 5), false, false,
+                null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(357000), true, BigDecimal.valueOf(30000),
+                utilSnap, List.of(), BigDecimal.valueOf(387000), BigDecimal.ZERO, BigDecimal.valueOf(387000),
+                43L, realQr387, qr387, "image/png"
+        ));
+        assertTrue(r1.success());
+
+        MimeMessage m1 = readWireMessage(sent.get(0));
+        assertEquals("[NestHub] Hóa đơn điện nước phòng P.102 - Tháng 11/2026", m1.getSubject());
+        List<String> t1 = new ArrayList<>(), h1 = new ArrayList<>();
+        Map<String, byte[]> c1 = new LinkedHashMap<>();
+        Map<String, String> d1 = new LinkedHashMap<>();
+        collectPartsByCid(m1.getContent(), t1, h1, c1, d1);
+        assertFalse(h1.get(0).contains(BillingEmailService.TEST_WARNING_TEXT), "Official invoice must NOT display test warning banner");
+        assertFalse(h1.get(0).contains("#043"), "Official invoice must NOT display #043");
+        assertFalse(h1.get(0).contains("Mã hóa đơn"), "Official invoice must NOT display Mã hóa đơn");
+        assertTrue(h1.get(0).contains("Thanh toán bằng VietQR"));
+        assertTrue(h1.get(0).contains("100 → 202 kWh"));
+        String firstQrCid = contentId(c1, "payment-qr.");
+        assertTrue(h1.get(0).contains("cid:" + firstQrCid));
+        var dec387 = payloadValidator.parseAndValidate(UploadedQrImage.readPayload(c1.get(firstQrCid)));
+        assertEquals("970422", dec387.bankBin());
+        assertEquals("0988777666", dec387.accountNumber());
+        assertEquals("704", dec387.currencyCode());
+        assertEquals(0, BigDecimal.valueOf(387000).compareTo(dec387.amount()));
+        assertEquals("P102 DIEN NUOC T1126", dec387.transferContent());
+        assertTrue(dec387.crcValid());
+
+        // 2. Partial payment (100,000 confirmed) + resend -> QR amount MUST be 287,000!
+        String payload287 = payloadGenerator.buildPayload("970422", "0988777666", BigDecimal.valueOf(287000), "P102 DIEN NUOC T1126");
+        byte[] qr287 = qrImageRenderer.renderPngBytes(payload287, 512);
+        var realQr287 = new PropertyBillingConfigService.PaymentQrView(
+                true, false, null, payload287, "MB", "MBBank", "0988777666", "NGUYEN VAN MINH",
+                "287000", "P102 DIEN NUOC T1126",
+                PropertyBillingConfig.ReconciliationMode.MANUAL,
+                PropertyBillingConfig.ReconciliationStatus.DISCONNECTED
+        );
+        var r2 = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
+                "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.102", "#043", "11/2026",
+                RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 12, 5), false, true,
+                null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(357000), true, BigDecimal.valueOf(30000),
+                utilSnap, List.of(), BigDecimal.valueOf(387000), BigDecimal.valueOf(100000), BigDecimal.valueOf(287000),
+                43L, realQr287, qr287, "image/png"
+        ));
+        assertTrue(r2.success());
+        MimeMessage m2 = readWireMessage(sent.get(1));
+        assertEquals("[NestHub] Nhắc thanh toán hóa đơn - P.102 - Tháng 11/2026", m2.getSubject());
+        List<String> t2 = new ArrayList<>(), h2 = new ArrayList<>();
+        Map<String, byte[]> c2 = new LinkedHashMap<>();
+        Map<String, String> d2 = new LinkedHashMap<>();
+        collectPartsByCid(m2.getContent(), t2, h2, c2, d2);
+        String reminderQrCid = contentId(c2, "payment-qr.");
+        assertNotEquals(firstQrCid, reminderQrCid, "Resends must reference a new image, even in the same email thread");
+        assertNotEquals(contentId(c1, "nesthub-logo."), contentId(c2, "nesthub-logo."));
+        assertTrue(h2.get(0).contains("cid:" + reminderQrCid));
+        var dec287 = payloadValidator.parseAndValidate(UploadedQrImage.readPayload(c2.get(reminderQrCid)));
+        assertEquals(0, BigDecimal.valueOf(287000).compareTo(dec287.amount()));
+
+        // 3. Full payment (outstanding == 0) -> NO QR inline part & displays "Đã thanh toán"!
+        var r3 = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
+                "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.102", "#043", "11/2026",
+                RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 12, 5), false, false,
+                null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(357000), true, BigDecimal.valueOf(30000),
+                utilSnap, List.of(), BigDecimal.valueOf(387000), BigDecimal.valueOf(387000), BigDecimal.ZERO,
+                43L, realQr287, null, null
+        ));
+        assertTrue(r3.success());
+        MimeMessage m3 = sent.get(2);
+        m3.saveChanges();
+        List<String> t3 = new ArrayList<>(), h3 = new ArrayList<>();
+        Map<String, byte[]> c3 = new LinkedHashMap<>();
+        Map<String, String> d3 = new LinkedHashMap<>();
+        collectPartsByCid(m3.getContent(), t3, h3, c3, d3);
+        assertTrue(m3.isMimeType("multipart/alternative"), "Paid invoice has no downloadable QR");
+        assertFalse(c3.keySet().stream().anyMatch(cid -> cid.startsWith("payment-qr.")));
+        assertTrue(h3.get(0).contains("Đã thanh toán"));
+
+        // 4. Multi-month RENT_AND_SERVICE with itemized contract services (unit price + quantity)
+        String payloadMulti = payloadGenerator.buildPayload("970422", "0988777666", BigDecimal.valueOf(7050000), "P102 PHONG 1126 0127");
+        byte[] qrMulti = qrImageRenderer.renderPngBytes(payloadMulti, 512);
+        var realQrMulti = new PropertyBillingConfigService.PaymentQrView(
+                true, false, null, payloadMulti, "MB", "MBBank", "0988777666", "NGUYEN VAN MINH",
+                "7050000", "P102 PHONG 1126 0127",
+                PropertyBillingConfig.ReconciliationMode.MANUAL,
+                PropertyBillingConfig.ReconciliationStatus.DISCONNECTED
+        );
+        var svcItems = List.of(
+                new BillingEmailService.ServiceLineItem("Internet cáp quang", "FIXED", 3,
+                        LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 31),
+                        BigDecimal.valueOf(3), BigDecimal.valueOf(100000), BigDecimal.valueOf(300000)),
+                new BillingEmailService.ServiceLineItem("Vệ sinh chung", "FIXED", 3,
+                        LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 31),
+                        BigDecimal.valueOf(3), BigDecimal.valueOf(50000), BigDecimal.valueOf(150000))
+        );
+        var r4 = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
+                "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.102", "#055", "11/2026",
+                RoomBill.InvoiceType.RENT_AND_SERVICE, Instant.now(), LocalDate.of(2026, 11, 5), false, false,
+                LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 31), BigDecimal.valueOf(6600000),
+                false, BigDecimal.ZERO, false, BigDecimal.ZERO, null, List.of(),
+                BigDecimal.valueOf(7050000), BigDecimal.ZERO, BigDecimal.valueOf(7050000),
+                55L, realQrMulti, qrMulti, "image/png", svcItems, 3
+        ));
+        assertTrue(r4.success());
+        MimeMessage m4 = sent.get(3);
+        m4.saveChanges();
+        List<String> t4 = new ArrayList<>(), h4 = new ArrayList<>();
+        Map<String, byte[]> c4 = new LinkedHashMap<>();
+        Map<String, String> d4 = new LinkedHashMap<>();
+        collectPartsByCid(m4.getContent(), t4, h4, c4, d4);
+        assertTrue(h4.get(0).contains("Chu kỳ 3 tháng/lần"));
+        assertTrue(h4.get(0).contains("Internet cáp quang"));
+        assertFalse(h4.get(0).contains("Tiền điện"), "Rent email must not show electricity");
+        assertFalse(h4.get(0).contains("#055"), "Rent email must not show #055");
+        var decMulti = payloadValidator.parseAndValidate(UploadedQrImage.readPayload(c4.get(contentId(c4, "payment-qr."))));
+        assertEquals(0, BigDecimal.valueOf(7050000).compareTo(decMulti.amount()));
+        assertEquals("P102 PHONG 1126 0127", decMulti.transferContent());
+
+        // 5. Corrupt QR PNG bytes MUST fail safely without sending broken email!
+        var rCorrupt = emailService.sendInvoiceEmail(new BillingEmailService.InvoiceEmailPayload(
+                "duyning28012004@gmail.com", "Đào Duy Ninh", "Nhà trọ An Khang", "P.102", "#043", "11/2026",
+                RoomBill.InvoiceType.UTILITIES, Instant.now(), LocalDate.of(2026, 12, 5), false, false,
+                null, null, BigDecimal.ZERO, true, BigDecimal.valueOf(357000), true, BigDecimal.valueOf(30000),
+                utilSnap, List.of(), BigDecimal.valueOf(387000), BigDecimal.ZERO, BigDecimal.valueOf(387000),
+                43L, realQr387, "NOT-A-VALID-PNG".getBytes(), "image/png"
+        ));
+        assertFalse(rCorrupt.success());
+        assertEquals(4, sent.size(), "Corrupt QR must not send broken email");
     }
 
     private RoomBill createIssuedBill(RoomBill.InvoiceType type, BigDecimal total, BigDecimal paid,
@@ -473,21 +684,38 @@ class DynamicVietQrAndEmailRedesignTests {
         return bills.saveAndFlush(b);
     }
 
-    private static void collectParts(Object content, List<String> texts, List<String> htmls, List<byte[]> inlinePngs) throws Exception {
+    private static MimeMessage readWireMessage(MimeMessage sent) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        sent.writeTo(bytes);
+        return new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(bytes.toByteArray()));
+    }
+
+    private static String contentId(Map<String, byte[]> images, String prefix) {
+        return images.keySet().stream().filter(cid -> cid.startsWith(prefix)).findFirst().orElseThrow();
+    }
+
+    private static void collectPartsByCid(Object content, List<String> texts, List<String> htmls,
+                                          Map<String, byte[]> inlineByCid, Map<String, String> dispositionByCid) throws Exception {
         if (content instanceof Multipart mp) {
             for (int i = 0; i < mp.getCount(); i++) {
                 BodyPart part = mp.getBodyPart(i);
                 Object partContent = part.getContent();
                 String ct = part.getContentType().toLowerCase(Locale.ROOT);
                 if (partContent instanceof Multipart) {
-                    collectParts(partContent, texts, htmls, inlinePngs);
+                    collectPartsByCid(partContent, texts, htmls, inlineByCid, dispositionByCid);
                 } else if (ct.startsWith("text/plain")) {
                     texts.add(String.valueOf(partContent));
                 } else if (ct.startsWith("text/html")) {
                     htmls.add(String.valueOf(partContent));
-                } else if (ct.startsWith("image/png")) {
+                } else if (ct.startsWith("image/")) {
+                    String[] cids = part.getHeader("Content-ID");
+                    if (cids == null || cids.length == 0) continue;
+                    String cid = cids[0].replace("<", "").replace(">", "").trim();
+                    String[] disps = part.getHeader("Content-Disposition");
+                    String disp = (disps != null && disps.length > 0) ? disps[0] : "";
                     try (InputStream is = part.getInputStream()) {
-                        inlinePngs.add(is.readAllBytes());
+                        inlineByCid.put(cid, is.readAllBytes());
+                        dispositionByCid.put(cid, disp);
                     }
                 }
             }

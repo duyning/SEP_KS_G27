@@ -199,6 +199,7 @@ class BillingSettingsAndWebhookTests {
         String tc = preview.path("paymentQr").path("transferContent").asText();
         assertTrue(tc.contains("P102") && tc.contains("PHONG") && tc.length() <= 25,
                 "Expected normalized VietQR transfer content for P.102, got: " + tc);
+        assertTrue(tc.startsWith(paymentCode1 + " "), "The QR memo must carry the exact webhook match key");
         assertTrue(preview.path("paymentQr").path("qrDataUrl").asText().startsWith("data:image/png;base64,"));
         assertTrue(preview.path("paymentQr").path("qrPayload").asText().contains("2050000"));
 
@@ -208,6 +209,7 @@ class BillingSettingsAndWebhookTests {
         var tenantDetail = json.readTree(tenantDetailRes.body()).path("data");
         assertEquals(0, new BigDecimal("2050000").compareTo(new BigDecimal(tenantDetail.path("paymentQr").path("amount").asText())));
         assertTrue(tenantDetail.path("paymentQr").path("qrDataUrl").asText().startsWith("data:image/png;base64,"));
+        assertEquals(tc, tenantDetail.path("paymentQr").path("transferContent").asText());
 
         // 5. Webhook with invalid secret MUST be rejected (401)
         var badWebhook = call(null, "POST", "/api/webhooks/bank-reconciliation/" + prop.getPropertyId(), Map.of(
@@ -222,7 +224,7 @@ class BillingSettingsAndWebhookTests {
         var partialWh = call(null, "POST", "/api/webhooks/bank-reconciliation/" + prop.getPropertyId(), Map.of(
                 "externalTxId", "TX-VCB-001",
                 "amount", "1000000",
-                "transferContent", "NGUYEN DUY NINH CHUYEN " + paymentCode1,
+            "transferContent", "NGUYEN DUY NINH CHUYEN " + tc,
                 "accountNumber", "1029384756"
         ), Map.of("X-Webhook-Secret", secret));
         assertEquals(200, partialWh.statusCode(), partialWh.body());

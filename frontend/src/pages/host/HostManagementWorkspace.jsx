@@ -35,7 +35,13 @@ export default function HostManagementWorkspace({ activePath }) {
   return (
     <HostWorkspaceContext.Provider value={{ actionTarget, activePath }}>
       <div className="hm-workspace">
-        {!isUtilities && <HostManagementChrome activePath={activePath} actionSlotRef={setActionTarget} />}
+        {!isUtilities && (
+          <HostManagementChrome
+            activePath={activePath}
+            actionSlotRef={setActionTarget}
+            showTabs={activePath !== '/host/rooms' || params.get('publication') === '1'}
+          />
+        )}
 
         <div className="hm-workspace-stage">
           <motion.div

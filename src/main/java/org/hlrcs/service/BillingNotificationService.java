@@ -42,6 +42,7 @@ public class BillingNotificationService {
     private final RoomTenancyRepository tenancies;
     private final RentalContractRepository contracts;
     private final RoomBillRepository bills;
+    private final RoomBillItemRepository billItems;
     private final RoomBillNotificationLogRepository logs;
     private final RoomUtilityReadingRepository readings;
     private final PropertyBillingConfigRepository billingConfigs;
@@ -647,54 +648,92 @@ public class BillingNotificationService {
                     var qrView = buildQrView(bill, cfg, outstanding, paymentCode);
                     byte[] rawQrBytes = null;
                     String rawQrMime = null;
+                    String qrRenderError = null;
                     if (outstanding.signum() > 0 && qrView.bankConfigured()) {
                         if (qrView.qrPayload() != null && !qrView.qrPayload().isBlank()) {
-                            // High-resolution 512x512 PNG for crisp scannability in Gmail / Outlook / mobile email clients
-                            rawQrBytes = vietQr.renderQrPngBytes(qrView.qrPayload(), 512);
-                            rawQrMime = "image/png";
+                            try {
+                                // High-resolution 512x512 PNG for crisp scannability in Gmail / Outlook / mobile email clients
+                                rawQrBytes = vietQr.renderQrPngBytes(qrView.qrPayload(), 512);
+                                rawQrMime = "image/png";
+                                if (!BillingEmailService.isValidImageBytes(rawQrBytes, rawQrMime)) {
+                                    qrRenderError = "Ảnh PNG mã VietQR sinh ra không hợp lệ (dữ liệu rỗng hoặc sai định dạng).";
+                                    rawQrBytes = null;
+                                }
+                            } catch (Exception ex) {
+                                qrRenderError = "Không thể tạo ảnh mã VietQR: " + ex.getMessage();
+                            }
                         } else if (BankAccount.SetupMethod.UPLOADED_QR.name().equals(qrView.setupMethod())) {
                             var snap = paymentSnapshots.findByInvoiceId(bill.getId()).orElse(null);
                             String assetId = snap != null ? snap.getQrImageId()
                                     : accountResolver.resolveForProperty(bill.getPropertyId(), ownerId).qrImageId();
                             var assetOpt = qrAssetService.loadRawAsset(assetId);
-                            if (assetOpt.isPresent()) {
+                            if (assetOpt.isPresent() && BillingEmailService.isValidImageBytes(assetOpt.get().bytes(), assetOpt.get().contentType())) {
                                 rawQrBytes = assetOpt.get().bytes();
                                 rawQrMime = assetOpt.get().contentType();
+                            } else {
+                                qrRenderError = "Không tìm thấy hoặc không đọc được ảnh mã QR đã tải lên.";
                             }
                         }
                     }
-                    var chargesList = Arrays.asList(json.readValue(bill.getChargesJson(), RoomBillingRequest.Charge[].class));
-                    var utilSnap = parseSnapshot(bill);
-                    var emailPayload = new BillingEmailService.InvoiceEmailPayload(
-                            recipientEmail,
-                            bill.getTenantName(),
-                            propertyName,
-                            bill.getRoomNumber(),
-                            code,
-                            monthLabel,
-                            bill.effectiveInvoiceType(),
-                            bill.getIssuedAt(),
-                            bill.getDueDate(),
-                            overdue,
-                            reminder,
-                            bill.getRentFrom(),
-                            bill.getRentThrough(),
-                            bill.getRentAmount(),
-                            bill.effectiveIncludesElectricity(),
-                            bill.getElectricityAmount(),
-                            bill.effectiveIncludesWater(),
-                            bill.getWaterAmount(),
-                            utilSnap,
-                            chargesList,
-                            bill.getTotalAmount(),
-                            bill.getPaidAmount(),
-                            outstanding,
-                            bill.getId(),
-                            qrView,
-                            rawQrBytes,
-                            rawQrMime
-                    );
-                    var emailRes = emailService.sendInvoiceEmail(emailPayload, recipientUser != null);
+
+                    BillingEmailService.EmailResult emailRes;
+                    if (qrRenderError != null) {
+                        emailRes = new BillingEmailService.EmailResult(false, qrRenderError);
+                    } else {
+                        var chargesList = Arrays.asList(json.readValue(bill.getChargesJson(), RoomBillingRequest.Charge[].class));
+                        var storedItems = billItems.findByBillIdOrderByIdAsc(bill.getId());
+                        var serviceLines = storedItems.stream()
+                                .filter(it -> it.getItemType() == RoomBillItem.ItemType.CONTRACT_SERVICE)
+                                .map(it -> new BillingEmailService.ServiceLineItem(
+                                        it.getLabel(),
+                                        it.getBillingMethod(),
+                                        it.getCycleMonths(),
+                                        it.getPeriodFrom(),
+                                        it.getPeriodThrough(),
+                                        it.getQuantity(),
+                                        it.getUnitPrice(),
+                                        it.getAmount()
+                                ))
+                                .toList();
+                        Integer cycleMonths = storedItems.stream()
+                                .filter(it -> it.getItemType() == RoomBillItem.ItemType.RENT && it.getCycleMonths() != null)
+                                .map(RoomBillItem::getCycleMonths)
+                                .findFirst()
+                                .orElse(null);
+                        var utilSnap = parseSnapshot(bill);
+                        var emailPayload = new BillingEmailService.InvoiceEmailPayload(
+                                recipientEmail,
+                                bill.getTenantName(),
+                                propertyName,
+                                bill.getRoomNumber(),
+                                code,
+                                monthLabel,
+                                bill.effectiveInvoiceType(),
+                                bill.getIssuedAt(),
+                                bill.getDueDate(),
+                                overdue,
+                                reminder,
+                                bill.getRentFrom(),
+                                bill.getRentThrough(),
+                                bill.getRentAmount(),
+                                bill.effectiveIncludesElectricity(),
+                                bill.getElectricityAmount(),
+                                bill.effectiveIncludesWater(),
+                                bill.getWaterAmount(),
+                                utilSnap,
+                                chargesList,
+                                bill.getTotalAmount(),
+                                bill.getPaidAmount(),
+                                outstanding,
+                                bill.getId(),
+                                qrView,
+                                rawQrBytes,
+                                rawQrMime,
+                                serviceLines,
+                                cycleMonths
+                        );
+                        emailRes = emailService.sendInvoiceEmail(emailPayload, recipientUser != null);
+                    }
                     if (emailRes.success()) {
                         log.setDeliveryStatus(DeliveryStatus.SENT);
                         bill.setEmailStatus(RoomBill.EmailStatus.SENT);
@@ -810,6 +849,10 @@ public class BillingNotificationService {
     private PropertyBillingConfigService.PaymentQrView buildQrView(RoomBill bill, PropertyBillingConfig cfg,
                                                                    BigDecimal outstanding, String paymentCode) {
         boolean paid = bill.getIssuedAt() != null && outstanding.signum() == 0;
+        ReconciliationMode mode = cfg != null && cfg.getReconciliationMode() != null
+                ? cfg.getReconciliationMode() : ReconciliationMode.MANUAL;
+        ReconciliationStatus status = cfg != null && cfg.getReconciliationStatus() != null
+                ? cfg.getReconciliationStatus() : ReconciliationStatus.DISCONNECTED;
         var display = invoicePaymentSettings.resolveEntityForLandlord(bill.getOwnerId());
         if (!display.allowsBankTransfer()) {
             return new PropertyBillingConfigService.PaymentQrView(false, paid, null, null, null, null, null, null,
@@ -826,9 +869,7 @@ public class BillingNotificationService {
                 String bankDisplay = snap.getBankShortName() != null ? snap.getBankShortName()
                         : (snap.getBankName() != null ? snap.getBankName()
                         : (snap.effectiveSetupMethod() == BankAccount.SetupMethod.UPLOADED_QR ? "Ảnh mã QR chủ trọ" : snap.getBankCode()));
-                ReconciliationMode mode = ReconciliationMode.MANUAL;
-                ReconciliationStatus status = ReconciliationStatus.DISCONNECTED;
-                String transferText = resolveNotificationTransferContent(bill, snap);
+                String transferText = transferContentService.paymentMemo(bill, snap, mode == ReconciliationMode.WEBHOOK);
                 if (paid) {
                     return new PropertyBillingConfigService.PaymentQrView(true, true, null, null,
                             snap.getBankCode(), bankDisplay, snap.getAccountNumber(), snap.getAccountHolder(),
@@ -872,7 +913,7 @@ public class BillingNotificationService {
         }
 
         var resolved = accountResolver.resolveForProperty(bill.getPropertyId(), bill.getOwnerId());
-        String fallbackTransferText = resolveNotificationTransferContent(bill, null);
+        String fallbackTransferText = transferContentService.paymentMemo(bill, null, mode == ReconciliationMode.WEBHOOK);
         if (!resolved.isValid()) {
             return new PropertyBillingConfigService.PaymentQrView(false, paid, null, null, null, null, null, null,
                     outstanding.toPlainString(), fallbackTransferText,
@@ -883,8 +924,6 @@ public class BillingNotificationService {
         String bankDisplay = resolved.bankShortName() != null ? resolved.bankShortName()
                 : (resolved.bankName() != null ? resolved.bankName()
                 : (resolved.isUploadedQr() ? "Ảnh mã QR chủ trọ" : resolved.bankCode()));
-        ReconciliationMode mode = ReconciliationMode.MANUAL;
-        ReconciliationStatus status = ReconciliationStatus.DISCONNECTED;
         if (paid) {
             return new PropertyBillingConfigService.PaymentQrView(true, true, null, null,
                     resolved.bankCode(), bankDisplay, resolved.accountNumber(), resolved.accountHolder(),
@@ -924,18 +963,6 @@ public class BillingNotificationService {
                 outstanding.toPlainString(), fallbackTransferText, mode, status,
                 BankAccount.SetupMethod.MANUAL_ACCOUNT.name(), null,
                 InvoicePaymentService.AMOUNT_CHECK_WARNING);
-    }
-
-    private String resolveNotificationTransferContent(RoomBill bill, InvoicePaymentSnapshot snap) {
-        if (snap != null && snap.getTransferContent() != null && !snap.getTransferContent().isBlank()) {
-            return snap.getTransferContent();
-        }
-        String generated = transferContentService.generateForBill(bill).vietQrTransferContent();
-        if (generated != null && !generated.isBlank()) {
-            return generated;
-        }
-        String fallbackCode = snap != null ? snap.getPaymentCode() : bill.getPaymentCode();
-        return PropertyBillingConfigService.formatTransferContent(bill, fallbackCode);
     }
 
     private RoomBillingService.UtilitySnapshot parseSnapshot(RoomBill bill) {

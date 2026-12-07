@@ -132,7 +132,9 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
                         .requestMatchers("/api/auth/profile/phone/**", "/api/auth/profile/password-reset/**").authenticated()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/properties/search", "/api/properties/location/nearby",
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/properties/search",
+                                "/api/properties/location/nearby", "/api/properties/location/search",
+                                "/api/properties/location/place", "/api/properties/location/reverse",
                                 "/api/properties/*/room-types/*", "/api/properties/*/room-types/*/details",
                                 "/api/properties/*/room-types/*/images/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/community/events", "/api/community/posts",

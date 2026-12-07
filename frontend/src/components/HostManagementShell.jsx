@@ -76,7 +76,7 @@ function resolveScopedTabHref(targetPath, selectedPropertyId) {
   return targetPath;
 }
 
-export function HostManagementChrome({ activePath, actions, actionSlotRef }) {
+export function HostManagementChrome({ activePath, actions, actionSlotRef, showTabs = true }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -130,7 +130,7 @@ export function HostManagementChrome({ activePath, actions, actionSlotRef }) {
         </div>
       </header>
 
-      <div className="hm-tabs-bar">
+      {showTabs && <div className="hm-tabs-bar">
         <Highlight
           value={activeTab.path}
           onValueChange={val => {
@@ -173,7 +173,7 @@ export function HostManagementChrome({ activePath, actions, actionSlotRef }) {
             })}
           </div>
         </Highlight>
-      </div>
+      </div>}
     </div>
   );
 }

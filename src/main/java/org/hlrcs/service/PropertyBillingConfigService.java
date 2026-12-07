@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class PropertyBillingConfigService {
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final Pattern PAYMENT_CODE_TOKEN = Pattern.compile("(?i)\\b([A-Z]{2,8}[A-Z0-9]{4,12})\\b");
+    private static final Pattern PAYMENT_CODE_TOKEN = Pattern.compile("(?i)\\b([A-Z0-9]{6,20})\\b");
 
     private final AuthService auth;
     private final PropertyRepository properties;
@@ -278,7 +278,7 @@ public class PropertyBillingConfigService {
                         ? cfg.getReconciliationMode() : ReconciliationMode.MANUAL;
                 ReconciliationStatus status = cfg != null && cfg.getReconciliationStatus() != null
                         ? cfg.getReconciliationStatus() : ReconciliationStatus.DISCONNECTED;
-                String transferText = resolveBillTransferContent(bill, snap);
+                String transferText = transferContentService.paymentMemo(bill, snap, mode == ReconciliationMode.WEBHOOK);
                 if (paid) {
                     return new PaymentQrView(true, true, null, null,
                             snap.getBankCode(), displayBank, snap.getAccountNumber(), snap.getAccountHolder(),
@@ -325,7 +325,8 @@ public class PropertyBillingConfigService {
 
         // 2. Resolve via multi-tenant PaymentAccountResolver (property custom -> landlord default -> legacy config)
         var resolved = accountResolver.resolveForProperty(bill.getPropertyId(), bill.getOwnerId());
-        String fallbackTransferText = resolveBillTransferContent(bill, null);
+        String fallbackTransferText = transferContentService.paymentMemo(
+                bill, null, cfg != null && cfg.getReconciliationMode() == ReconciliationMode.WEBHOOK);
         if (!resolved.isValid()) {
             return new PaymentQrView(false, paid, null, null, null, null, null, null,
                     outstanding.toPlainString(), fallbackTransferText,
@@ -381,18 +382,6 @@ public class PropertyBillingConfigService {
                 resolved.bankCode(), displayBank, resolved.accountNumber(), resolved.accountHolder(),
                 outstanding.toPlainString(), fallbackTransferText, mode, status,
                 resolvedMethod, resolved.qrImageUrl(), null);
-    }
-
-    private String resolveBillTransferContent(RoomBill bill, InvoicePaymentSnapshot snap) {
-        if (snap != null && snap.getTransferContent() != null && !snap.getTransferContent().isBlank()) {
-            return snap.getTransferContent();
-        }
-        String generated = transferContentService.generateForBill(bill).vietQrTransferContent();
-        if (generated != null && !generated.isBlank()) {
-            return generated;
-        }
-        String fallbackCode = snap != null ? snap.getPaymentCode() : bill.getPaymentCode();
-        return formatTransferContent(bill, fallbackCode);
     }
 
     /**

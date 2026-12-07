@@ -190,7 +190,7 @@ class InvoiceAndDebtRedesignE2ETests {
                 BodyPart part = mp.getBodyPart(i);
                 String ct = part.getContentType() != null ? part.getContentType().toLowerCase(Locale.ROOT) : "";
                 String[] cidHeaders = part.getHeader("Content-ID");
-                if (cidHeaders != null && cidHeaders.length > 0 && cidHeaders[0].contains("payment-qr")) {
+                if (cidHeaders != null && cidHeaders.length > 0 && cidHeaders[0].startsWith("<payment-qr.")) {
                     qrBytes[0] = part.getInputStream().readAllBytes();
                     qrType[0] = ct;
                 } else if (ct.startsWith("multipart/")) {
@@ -479,7 +479,7 @@ class InvoiceAndDebtRedesignE2ETests {
         assertTrue(email101.htmlBody().contains("100.000"));
         assertTrue(email101.htmlBody().contains("275.000"));
         assertTrue(email101.htmlBody().contains("1029384756"));
-        assertTrue(email101.htmlBody().contains("cid:payment-qr"));
+        assertTrue(email101.htmlBody().contains("cid:payment-qr."));
         assertTrue(email101.htmlBody().contains("https://nesthub.vn/my-bills?billId="), "Must use APP_PUBLIC_URL");
         assertFalse(email101.htmlBody().contains("localhost"), "Production email must never contain localhost URL");
         assertNotNull(email101.inlineQrBytes(), "Inline CID QR PNG attachment must be attached");
@@ -489,7 +489,7 @@ class InvoiceAndDebtRedesignE2ETests {
         ParsedMime guestInvoice = sentEmails.stream().filter(e -> e.to().contains(guestEmail)).findFirst().orElseThrow();
         assertTrue(guestInvoice.htmlBody().contains("Trần Thị B"));
         assertTrue(guestInvoice.htmlBody().contains("300.000"));
-        assertTrue(guestInvoice.htmlBody().contains("Bạn có thể xem hóa đơn ngay trong email này."));
+        assertTrue(guestInvoice.htmlBody().contains("Sau khi chuyển khoản, vui lòng báo chủ trọ để kiểm tra và xác nhận thanh toán thủ công."));
         assertFalse(guestInvoice.htmlBody().contains("/my-bills"));
         assertNotNull(guestInvoice.inlineQrBytes());
     }

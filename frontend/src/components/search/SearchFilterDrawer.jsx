@@ -3,7 +3,15 @@ import { Check, MapPin, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'luc
 import UIButton from '../common/Button.jsx';
 import useAccommodations from '../../hooks/useAccommodations.js';
 import { accommodationQuery } from '../../services/accommodations.js';
-import { CAMPUS_RADIUS_KM, SEARCH_CAMPUSES, parseSearchOrigin, searchCampusForOrigin } from '../../services/search-origin.js';
+import {
+  DEFAULT_LOCATION_RADIUS_KM,
+  LOCATION_SOURCES,
+  PREDEFINED_LOCATIONS,
+  RADIUS_PRESETS,
+  formatRadiusValue,
+  parseSearchOrigin,
+  predefinedLocationForOrigin,
+} from '../../services/search-origin.js';
 import {
   BUILDING_SECURITY_KEYS,
   ROOM_EQUIPMENT_KEYS,
@@ -19,7 +27,7 @@ const amenityLabelMap = new Map(searchAmenities);
 export default function SearchFilterDrawer({
   draft,
   setDraft,
-  onOpenOrigin,
+  onPickOnMap,
   onClearOrigin,
   onReset,
   onApply,
@@ -29,7 +37,8 @@ export default function SearchFilterDrawer({
   const close = useRef(onClose);
   close.current = onClose;
   const origin = parseSearchOrigin(draft.originLat, draft.originLng);
-  const campus = searchCampusForOrigin(origin);
+  const predefined = predefinedLocationForOrigin(origin);
+  const originLabel = predefined?.name || draft.originName || 'Vị trí đã chọn';
   const { data, loading, error } = useAccommodations(accommodationQuery({
     ...draft, page: 0, size: 1, amenities: draft.amenities.join(','),
   }));
@@ -156,55 +165,82 @@ export default function SearchFilterDrawer({
                   <strong>
                     {origin
                       ? draft.radiusKm
-                        ? `Trong bán kính ${draft.radiusKm} km quanh địa điểm đã chọn`
-                        : 'Đang sắp xếp khoảng cách từ địa điểm đã chọn'
+                        ? `${originLabel} · Trong bán kính ${formatRadiusValue(draft.radiusKm)}`
+                        : `${originLabel} · Không giới hạn bán kính`
                       : 'Chưa chọn địa điểm tính khoảng cách'}
                   </strong>
-                  <span>Khoảng cách được tính theo đường thẳng.</span>
+                  <span>Khoảng cách được tính theo đường chim bay.</span>
                 </div>
               </div>
               <div className="nh-drawer-origin-actions">
-                <button
-                  type="button"
-                  className="nh-drawer-inline-btn"
-                  onClick={onOpenOrigin}
-                >
-                  {origin ? 'Đổi địa điểm' : 'Chọn địa điểm'}
-                </button>
+                {onPickOnMap && (
+                  <button
+                    type="button"
+                    className="nh-drawer-inline-btn"
+                    onClick={onPickOnMap}
+                  >
+                    Chọn trên bản đồ
+                  </button>
+                )}
                 {origin && (
                   <button
                     type="button"
                     className="nh-drawer-inline-btn subtle"
                     onClick={onClearOrigin}
                   >
-                    Xóa điểm mốc
+                    Đặt lại vị trí
                   </button>
                 )}
               </div>
               <div className="nh-drawer-selects">
                 <label className="nh-drawer-field">
-                  <span>Trường học</span>
-                  <select value={campus?.id ?? ''} onChange={event => {
-                    const school = SEARCH_CAMPUSES.find(item => item.id === event.target.value);
-                    if (!school) { onClearOrigin(); return; }
-                    setDraft(value => ({ ...value, ...school.origin, radiusKm: origin ? value.radiusKm : CAMPUS_RADIUS_KM, sort: 'nearest' }));
-                  }}>
-                    <option value="">{origin && !campus ? 'Vị trí đã chọn trên bản đồ' : 'Chọn trường học'}</option>
-                    {SEARCH_CAMPUSES.map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
-                  </select>
-                </label>
-                {origin && <label className="nh-drawer-field">
-                  <span>Bán kính</span>
-                  <select value={draft.radiusKm ?? ''} onChange={event => {
-                    const radiusKm = event.target.value ? Number(event.target.value) : null;
-                    setDraft(value => ({ ...value, radiusKm }));
-                  }}>
-                    <option value="">Không giới hạn</option>
-                    {[...new Set([1, 2, 3, 5, 10, ...(draft.radiusKm ? [draft.radiusKm] : [])])].sort((a, b) => a - b).map(km => (
-                      <option key={km} value={km}>{km} km</option>
+                  <span>Địa điểm nhanh</span>
+                  <select
+                    value={predefined?.id ?? ''}
+                    onChange={event => {
+                      const place = PREDEFINED_LOCATIONS.find(item => item.id === event.target.value);
+                      if (!place) {
+                        onClearOrigin();
+                        return;
+                      }
+                      setDraft(value => ({
+                        ...value,
+                        originLat: place.origin.originLat,
+                        originLng: place.origin.originLng,
+                        locationSource: LOCATION_SOURCES.PREDEFINED_PLACE,
+                        originName: place.name,
+                        radiusKm: origin ? value.radiusKm : DEFAULT_LOCATION_RADIUS_KM,
+                        sort: 'nearest',
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {origin && !predefined ? originLabel : 'Chọn địa điểm nhanh'}
+                    </option>
+                    {PREDEFINED_LOCATIONS.map(place => (
+                      <option key={place.id} value={place.id}>{place.name}</option>
                     ))}
                   </select>
-                </label>}
+                </label>
+                {origin && (
+                  <label className="nh-drawer-field">
+                    <span>Bán kính</span>
+                    <select
+                      value={draft.radiusKm ?? ''}
+                      onChange={event => {
+                        const radiusKm = event.target.value ? Number(event.target.value) : null;
+                        setDraft(value => ({ ...value, radiusKm }));
+                      }}
+                    >
+                      <option value="">Không giới hạn</option>
+                      {[...new Set([...RADIUS_PRESETS, ...(draft.radiusKm ? [draft.radiusKm] : [])])]
+                        .sort((a, b) => a - b)
+                        .map(km => (
+                          <option key={km} value={km}>{formatRadiusValue(km)}</option>
+                        ))}
+                    </select>
+                  </label>
+                )}
               </div>
             </div>
           </section>

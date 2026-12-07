@@ -36,14 +36,26 @@ import {
   Tags,
   X,
 } from 'lucide-react';
-import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
+import { AnimatePresence, motion } from 'motion/react';
+import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 import NearbyMapPlaces from '../NearbyMapPlaces.jsx';
 import VietMapLayer from '../VietMapLayer.jsx';
 import GoogleMapCanvas, { googleMapsEnabled } from '../GoogleMapCanvas.jsx';
 import { MapListSkeleton } from './SearchSkeletonGrid.jsx';
 import { AREA_CENTERS } from '../../services/property-registration.js';
 import { accommodationDetailUrl, roomCoordinates } from '../../services/map-location.js';
-import { SEARCH_CAMPUSES, availabilityWarning, formatDistance, searchCampusForOrigin, withSearchOrigin } from '../../services/search-origin.js';
+import {
+  PREDEFINED_LOCATIONS,
+  SEARCH_CAMPUSES,
+  availabilityWarning,
+  formatDistance,
+  formatRadiusValue,
+  nextSuggestedRadii,
+  predefinedLocationForOrigin,
+  resolveGeolocationError,
+  searchCampusForOrigin,
+  withSearchOrigin,
+} from '../../services/search-origin.js';
 import { MAP_PROVIDER, VIETMAP_KEY, vietmapSatelliteUrl } from '../../services/map-provider.js';
 import {
   clusterCoordinateGroups,
@@ -106,6 +118,30 @@ function createClusterIcon(cluster) {
   });
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function createSearchOriginIcon(label) {
+  const shortLabel = String(label || 'Điểm tìm kiếm').slice(0, 26);
+  return L.divIcon({
+    className: 'nh-search-origin-marker',
+    html: `<div class="nh-origin-pin-wrap">
+      <span class="nh-origin-pin-label">${escapeHtml(shortLabel)}</span>
+      <span class="nh-origin-pin-dot" aria-hidden="true">
+        <span class="nh-origin-pin-core"></span>
+      </span>
+    </div>`,
+    iconSize: [160, 56],
+    iconAnchor: [80, 46],
+    popupAnchor: [0, -44],
+  });
+}
+
 function focusMapPoints(map, points, animate = false) {
   if (points.length === 1) {
     map.setView(points[0], 16, { animate });
@@ -121,10 +157,21 @@ function focusMapPoints(map, points, animate = false) {
   }
 }
 
+function isInteractiveMapTarget(target) {
+  if (!target || typeof target.closest !== 'function') return false;
+  return Boolean(
+    target.closest(
+      '.leaflet-marker-icon, .leaflet-popup, .leaflet-control, .nh-map-actions, .nh-map-layers, .nh-map-pick-banner, .nh-map-area-search, button, a'
+    )
+  );
+}
+
 function MapRuntimeController({
   points,
   cardSelectSignal,
   markerRefs,
+  pickMode,
+  onMapPickLocation,
   onZoomChange,
   onUserViewportMoved,
   onPopupStateChange,
@@ -136,12 +183,22 @@ function MapRuntimeController({
   const pointsKey = useMemo(() => JSON.stringify(points), [points]);
   const latestPoints = useRef(points);
   latestPoints.current = points;
+  const pickModeRef = useRef(pickMode);
+  pickModeRef.current = pickMode;
+  const onMapPickRef = useRef(onMapPickLocation);
+  onMapPickRef.current = onMapPickLocation;
 
   useEffect(() => {
     onMapReady?.(map);
   }, [map, onMapReady]);
 
   useMapEvents({
+    click(event) {
+      if (!pickModeRef.current || !onMapPickRef.current) return;
+      if (isInteractiveMapTarget(event.originalEvent?.target)) return;
+      const wrapped = event.latlng.wrap();
+      onMapPickRef.current(wrapped.lat, wrapped.lng);
+    },
     zoomend() {
       onZoomChange(map.getZoom());
       if (programmaticMoveRef.current) {
@@ -279,7 +336,7 @@ function RoomThumb({ room }) {
   return <img src={room.imageUrl} alt="" loading="lazy" onError={() => setFailed(true)} />;
 }
 
-function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
+function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRoom }) {
   const activeIndex = Math.max(0, group.rooms.findIndex(room => room.roomTypeId === selectedId));
   const [localIndex, setLocalIndex] = useState(activeIndex);
 
@@ -291,7 +348,8 @@ function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
   const safeIndex = Math.min(localIndex, group.rooms.length - 1);
   const room = group.rooms[safeIndex];
   const detailUrl = withSearchOrigin(accommodationDetailUrl(room), origin);
-  const campus = searchCampusForOrigin(origin);
+  const predefined = predefinedLocationForOrigin(origin);
+  const originLabel = selectedLocation?.label || predefined?.name || searchCampusForOrigin(origin)?.name || '';
   const total = group.rooms.length;
 
   function stepRoom(delta) {
@@ -367,8 +425,9 @@ function RoomPopupCard({ group, selectedId, origin, onSelectRoom }) {
           </p>
         )}
         {origin && (
-          <p className="nh-popup-distance">
-            {campus ? 'Cách ' + campus.name : 'Khoảng cách'}: <strong>{formatDistance(room.distanceKm)}</strong>
+          <p className="nh-popup-distance" title="Khoảng cách đường chim bay">
+            {originLabel ? `Cách ${originLabel}` : 'Khoảng cách'}: <strong>{formatDistance(room.distanceKm)}</strong>{' '}
+            <small>(đường chim bay)</small>
           </p>
         )}
         <Link className="nh-popup-cta" to={detailUrl}>
@@ -393,8 +452,14 @@ export default function SearchMapWorkspace({
   rooms = [],
   loading = false,
   origin = null,
+  selectedLocation = null,
   radiusKm = null,
+  pickMode = false,
+  onExitPickMode = null,
+  onMapPickLocation = null,
   onCampusSelect,
+  onExpandRadius = null,
+  onResetLocation = null,
   favorites = null,
   onSaveFavorite = null,
   onResetFilters = null,
@@ -412,6 +477,7 @@ export default function SearchMapWorkspace({
   const [expanded, setExpanded] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [showGoogleMap, setShowGoogleMap] = useState(googleMapsEnabled);
+  const { transition: motionTransition } = useMotionTokens();
 
   // Tile layer & error states
   const useVietmap = MAP_PROVIDER === 'vietmap';
@@ -448,6 +514,17 @@ export default function SearchMapWorkspace({
     setActiveBounds(null);
     setPendingBounds(null);
   }, [originKey, roomIdsSignature]);
+
+  // Exit pick mode cleanly with Escape key; force Leaflet canvas while pick mode is active
+  useEffect(() => {
+    if (!pickMode) return undefined;
+    if (showGoogleMap) setShowGoogleMap(false);
+    const onKey = event => {
+      if (event.key === 'Escape' && !expanded) onExitPickMode?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [pickMode, expanded, showGoogleMap, onExitPickMode]);
 
   // Fullscreen keyboard Escape handling
   useEffect(() => {
@@ -494,20 +571,32 @@ export default function SearchMapWorkspace({
   );
 
   const campus = searchCampusForOrigin(origin);
+  const predefined = predefinedLocationForOrigin(origin);
+  const activeLocationLabel = selectedLocation?.label || predefined?.name || campus?.name || 'Vị trí đã chọn trên bản đồ';
   const originPoint = origin ? [origin.originLat, origin.originLng] : null;
   const radiusArea = originPoint && radiusKm ? { center: originPoint, meters: radiusKm * 1000 } : null;
-  const campusMarkers = SEARCH_CAMPUSES.map(school => ({
-    id: school.id,
-    point: [school.origin.originLat, school.origin.originLng],
-    title: school.name,
-    landmarkLabel: school.mapLabel,
-    active: school.id === campus?.id,
-    popup: <div className="nh-map-landmark-popup">
-      <p>{school.site}</p>
-      {school.id === campus?.id ? <span>Đang dùng làm mốc tìm phòng</span> : (
-        <button type="button" onClick={() => onCampusSelect(school)}>Tìm phòng quanh trường này</button>
-      )}
-    </div>,
+  const originMarkerIcon = useMemo(
+    () => (originPoint ? createSearchOriginIcon(activeLocationLabel) : null),
+    [originPoint ? `${originPoint[0]},${originPoint[1]}` : '', activeLocationLabel]
+  );
+  const campusMarkers = PREDEFINED_LOCATIONS.map(place => ({
+    id: place.id,
+    point: [place.origin.originLat, place.origin.originLng],
+    title: place.name,
+    landmarkLabel: place.mapLabel,
+    active: place.id === predefined?.id,
+    popup: (
+      <div className="nh-map-landmark-popup">
+        <p>{place.site}</p>
+        {place.id === predefined?.id ? (
+          <span>Đang dùng làm mốc tìm phòng</span>
+        ) : (
+          <button type="button" onClick={() => onCampusSelect?.(place)}>
+            Tìm phòng quanh đây
+          </button>
+        )}
+      </div>
+    ),
   }));
   const fitPoints = useMemo(() => {
     if (origin && radiusKm) {
@@ -582,7 +671,11 @@ export default function SearchMapWorkspace({
   const handleLocateUser = useCallback(
     map => {
       if (!navigator.geolocation) {
-        setGeoError('Trình duyệt của bạn không hỗ trợ định vị vị trí hiện tại.');
+        setGeoError(resolveGeolocationError(null, { supported: false }));
+        return;
+      }
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setGeoError(resolveGeolocationError(null, { supported: true, isSecureContext: false }));
         return;
       }
       setLocating(true);
@@ -601,11 +694,7 @@ export default function SearchMapWorkspace({
         },
         err => {
           setLocating(false);
-          if (err.code === 1) {
-            setGeoError('Bạn đã từ chối quyền truy cập vị trí. Hãy bật định vị trong cài đặt trình duyệt.');
-          } else {
-            setGeoError('Không thể xác định vị trí hiện tại. Vui lòng thử lại sau.');
-          }
+          setGeoError(resolveGeolocationError(err, { supported: true, isSecureContext: true }));
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
@@ -664,17 +753,17 @@ export default function SearchMapWorkspace({
       ? satelliteAttribution
       : streetAttribution;
 
-  const googleMapProps = showGoogleMap ? {
+  const googleMapProps = showGoogleMap && !pickMode ? {
     points: fitPoints,
     markers: [
       ...campusMarkers,
-      ...(originPoint && !campus ? [{ id: 'search-origin', point: originPoint, title: 'Điểm mốc tìm kiếm', landmarkLabel: 'Mốc tìm', active: true }] : []),
+      ...(originPoint && !predefined ? [{ id: 'search-origin', point: originPoint, title: activeLocationLabel, landmarkLabel: 'Mốc tìm', active: true }] : []),
       ...groups.map(group => ({
         id: group.id,
         point: group.point,
         title: group.title,
         price: formatPinPriceLabel(group.rooms),
-        popup: <RoomPopupCard group={group} selectedId={selectedId} origin={origin} onSelectRoom={setSelectedId} />,
+        popup: <RoomPopupCard group={group} selectedId={selectedId} origin={origin} selectedLocation={selectedLocation} onSelectRoom={setSelectedId} />,
       })),
     ],
     selectedKey: roomToGroupKey.get(selectedId),
@@ -685,8 +774,10 @@ export default function SearchMapWorkspace({
     focusRequest: cardSelectSignal.seq,
     focusPoint: cardSelectSignal.point,
     radiusArea,
-    legend: 'Chọn ghim trường để tìm phòng gần trường, hoặc chọn ghim giá để xem nhà trọ.',
+    legend: 'Chọn ghim địa điểm để tìm phòng xung quanh, hoặc chọn ghim giá để xem nhà trọ.',
   } : null;
+
+  const suggestedRadii = origin && radiusKm ? nextSuggestedRadii(radiusKm) : [];
 
   return (
     <section
@@ -695,8 +786,12 @@ export default function SearchMapWorkspace({
       aria-label="Bản đồ khám phá phòng trọ Hòa Lạc"
     >
       <div className="nh-map-search-heading">
-        <h3>{campus ? 'Phòng trọ quanh ' + campus.name : 'Bản đồ nhà trọ Hòa Lạc'}</h3>
-        {googleMapsEnabled && (
+        <h3>
+          {origin
+            ? `Phòng trọ quanh ${activeLocationLabel}${radiusKm ? ` · ${formatRadiusValue(radiusKm)}` : ''}`
+            : 'Bản đồ nhà trọ Hòa Lạc'}
+        </h3>
+        {googleMapsEnabled && !pickMode && (
           <button type="button" className="p-button" onClick={() => setShowGoogleMap(value => !value)}>
             {showGoogleMap ? 'Dùng OpenStreetMap' : 'Dùng Google Maps'}
           </button>
@@ -760,10 +855,36 @@ export default function SearchMapWorkspace({
             ) : error || !rooms.length ? (
               <div className="nh-map-sidebar-empty" role={error ? 'alert' : 'status'}>
                 <strong>{error ? 'Không thể tải danh sách nhà trọ' : 'Không tìm thấy phòng trọ phù hợp'}</strong>
-                <p>{error || (radiusKm ? 'Thử nới bán kính hoặc bỏ bớt tiêu chí lọc.' : 'Thử mở rộng tiêu chí tìm kiếm.')}</p>
-                <button type="button" className="nh-map-sidebar-reset" onClick={error ? onRetry : onOpenFilters}>
-                  {error ? 'Thử tải phòng lại' : 'Chỉnh bộ lọc'}
-                </button>
+                <p>
+                  {error
+                    || (origin && radiusKm
+                      ? `Không có phòng trọ nào trong bán kính ${formatRadiusValue(radiusKm)} quanh ${activeLocationLabel}. Hãy thử mở rộng bán kính hoặc điều chỉnh bộ lọc.`
+                      : 'Thử mở rộng tiêu chí tìm kiếm hoặc chọn vị trí khác.')}
+                </p>
+                {!error && suggestedRadii.length > 0 && onExpandRadius && (
+                  <div className="nh-empty-radius-suggestions">
+                    {suggestedRadii.map(nextKm => (
+                      <button
+                        key={String(nextKm)}
+                        type="button"
+                        className="nh-empty-radius-btn"
+                        onClick={() => onExpandRadius(nextKm)}
+                      >
+                        {nextKm ? `Mở rộng ${nextKm} km` : 'Không giới hạn'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="nh-map-empty-actions">
+                  <button type="button" className="nh-map-sidebar-reset" onClick={error ? onRetry : onOpenFilters}>
+                    {error ? 'Thử tải phòng lại' : 'Chỉnh bộ lọc'}
+                  </button>
+                  {!error && origin && onResetLocation && (
+                    <button type="button" className="nh-map-sidebar-reset subtle" onClick={onResetLocation}>
+                      Đặt lại vị trí
+                    </button>
+                  )}
+                </div>
               </div>
             ) : !visibleRooms.length ? (
               <div className="nh-map-sidebar-empty">
@@ -850,8 +971,8 @@ export default function SearchMapWorkspace({
                         </span>
 
                         {origin && (
-                          <span className="nh-map-list-distance">
-                            {campus ? 'Cách ' + campus.name : 'Khoảng cách'}: {formatDistance(room.distanceKm)}
+                          <span className="nh-map-list-distance" title="Khoảng cách đường chim bay">
+                            Cách {activeLocationLabel}: {formatDistance(room.distanceKm)}
                           </span>
                         )}
 
@@ -902,7 +1023,7 @@ export default function SearchMapWorkspace({
 
         <SearchMapCanvas google={googleMapProps}>
         <div className="nh-map-canvas-wrap accommodation-map">
-          <div className="nh-map-stage">
+          <div className={`nh-map-stage${pickMode ? ' is-pick-mode' : ''}`}>
             <MapContainer
               center={AREA_CENTERS['Tân Xã']}
               zoom={14}
@@ -953,6 +1074,8 @@ export default function SearchMapWorkspace({
                 points={fitPoints}
                 cardSelectSignal={cardSelectSignal}
                 markerRefs={markerRefs}
+                pickMode={pickMode}
+                onMapPickLocation={onMapPickLocation}
                 onZoomChange={setMapZoom}
                 onUserViewportMoved={handleUserViewportMoved}
                 onPopupStateChange={setPopupOpen}
@@ -960,29 +1083,88 @@ export default function SearchMapWorkspace({
                 onMapReady={handleMapReady}
               />
 
-              {radiusArea && <Circle center={radiusArea.center} radius={radiusArea.meters} pathOptions={{ color: '#6d348c', fillOpacity: 0.13 }} interactive={false} />}
-              {campusMarkers.map(marker => {
-                const label = document.createElement('span');
-                label.className = marker.active ? 'nh-map-landmark-label is-selected' : 'nh-map-landmark-label';
-                label.textContent = marker.landmarkLabel;
-                const icon = L.divIcon({ className: 'nh-map-landmark-marker', html: label, iconSize: [54, 30], iconAnchor: [27, 30] });
-                return <Marker key={marker.id} position={marker.point} icon={icon} title={marker.title} alt={marker.title} zIndexOffset={marker.active ? 700 : 500}>
-                  <Popup><strong>{marker.title}</strong>{marker.popup}</Popup>
-                </Marker>;
-              })}
-              {origin && !campus && (
-                <CircleMarker
-                  center={[origin.originLat, origin.originLng]}
-                  radius={7}
-                  pathOptions={{ color: '#0F766E', fillColor: '#0D9488', fillOpacity: 0.9, weight: 2.5 }}
+              {/* NestHub Teal Radius Circle (hidden when radiusKm is null / Unlimited) */}
+              {radiusArea && (
+                <Circle
+                  center={radiusArea.center}
+                  radius={radiusArea.meters}
+                  pathOptions={{
+                    color: '#0d9488',
+                    fillColor: '#0d9488',
+                    fillOpacity: 0.12,
+                    weight: 2,
+                  }}
+                  interactive={false}
+                />
+              )}
+
+              {/* Predefined Hòa Lạc landmarks (active one is shown via the distinct draggable origin marker) */}
+              {campusMarkers
+                .filter(marker => !marker.active)
+                .map(marker => {
+                  const label = document.createElement('span');
+                  label.className = 'nh-map-landmark-label';
+                  label.textContent = marker.landmarkLabel;
+                  const icon = L.divIcon({
+                    className: 'nh-map-landmark-marker',
+                    html: label,
+                    iconSize: [64, 30],
+                    iconAnchor: [32, 30],
+                  });
+                  return (
+                    <Marker
+                      key={marker.id}
+                      position={marker.point}
+                      icon={icon}
+                      title={marker.title}
+                      alt={marker.title}
+                      zIndexOffset={500}
+                      eventHandlers={{
+                        click(event) {
+                          L.DomEvent.stopPropagation(event);
+                        },
+                      }}
+                    >
+                      <Popup>
+                        <strong>{marker.title}</strong>
+                        {marker.popup}
+                      </Popup>
+                    </Marker>
+                  );
+                })}
+
+              {/* Distinct draggable search-origin marker */}
+              {originPoint && originMarkerIcon && (
+                <Marker
+                  key="active-search-origin"
+                  position={originPoint}
+                  icon={originMarkerIcon}
+                  draggable={Boolean(onMapPickLocation)}
+                  title={activeLocationLabel}
+                  alt={activeLocationLabel}
+                  zIndexOffset={950}
+                  eventHandlers={{
+                    click(event) {
+                      L.DomEvent.stopPropagation(event);
+                    },
+                    dragend(event) {
+                      const wrapped = event.target.getLatLng().wrap();
+                      onMapPickLocation?.(wrapped.lat, wrapped.lng);
+                    },
+                  }}
                 >
                   <Popup>
                     <div className="nh-origin-popup">
-                      <strong>Điểm mốc tìm kiếm</strong>
-                      <span>Tìm phòng quanh vị trí này</span>
+                      <strong>{activeLocationLabel}</strong>
+                      <span>
+                        {radiusKm
+                          ? `Bán kính ${formatRadiusValue(radiusKm)} (đường chim bay)`
+                          : 'Không giới hạn bán kính'}
+                      </span>
+                      {onMapPickLocation && <small>Kéo ghim để thay đổi vị trí tìm phòng.</small>}
                     </div>
                   </Popup>
-                </CircleMarker>
+                </Marker>
               )}
 
               {/* Current user geolocation marker */}
@@ -1018,7 +1200,10 @@ export default function SearchMapWorkspace({
                       title={`${item.propertyCount} nhà trọ trong khu vực này`}
                       zIndexOffset={300}
                       eventHandlers={{
-                        click: () => handleClusterClick(item),
+                        click: event => {
+                          L.DomEvent.stopPropagation(event);
+                          handleClusterClick(item);
+                        },
                       }}
                     />
                   );
@@ -1040,7 +1225,10 @@ export default function SearchMapWorkspace({
                     title={group.title}
                     zIndexOffset={isSelected ? 1000 : isHovered ? 650 : 0}
                     eventHandlers={{
-                      click: () => handleMarkerClick(group),
+                      click: event => {
+                        L.DomEvent.stopPropagation(event);
+                        handleMarkerClick(group);
+                      },
                     }}
                   >
                     <Popup
@@ -1054,6 +1242,7 @@ export default function SearchMapWorkspace({
                         group={group}
                         selectedId={selectedId}
                         origin={origin}
+                        selectedLocation={selectedLocation}
                         onSelectRoom={id => setSelectedId(id)}
                       />
                     </Popup>
@@ -1117,8 +1306,34 @@ export default function SearchMapWorkspace({
               )}
             </div>
 
-            {/* Top-center Floating "Search in this map area" button (hidden while a popup is open) */}
-            {pendingBounds && !popupOpen && (
+            {/* Top-center Pick Mode Floating Banner */}
+            <AnimatePresence>
+              {pickMode && (
+                <motion.div
+                  key="pick-mode-banner"
+                  className="nh-map-pick-banner"
+                  role="status"
+                  aria-live="polite"
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                  animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, transition: motionTransition.fade }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, transition: motionTransition.dismiss }}
+                >
+                  <MapPin size={15} aria-hidden="true" />
+                  <span>Nhấn vào bản đồ để chọn địa điểm tìm phòng</span>
+                  <button
+                    type="button"
+                    className="nh-map-pick-exit"
+                    onClick={() => onExitPickMode?.()}
+                  >
+                    <X size={13} aria-hidden="true" />
+                    Thoát chọn vị trí
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Top-center Floating "Search in this map area" button (hidden while popup open or pick mode active) */}
+            {pendingBounds && !popupOpen && !pickMode && (
               <div className="nh-map-area-search">
                 <button
                   type="button"
