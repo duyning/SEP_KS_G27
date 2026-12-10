@@ -96,6 +96,11 @@ class ContractVisionGateway {
         return send(http, instructions, parts, schema, maxTokens, documentTimeout, "contract-document");
     }
 
+    HttpResponse<byte[]> describePlan(String instructions, String facts, Object schema)
+            throws IOException, InterruptedException {
+        return send(client, instructions, List.of(Map.of("text", facts)), schema, 1024, timeout, "plan-description");
+    }
+
     private HttpResponse<byte[]> send(HttpClient http, String instructions, List<? extends Map<String, ?>> parts,
                                       Object schema, int maxTokens, Duration requestTimeout, String operation)
             throws IOException, InterruptedException {
@@ -144,13 +149,13 @@ class ContractVisionGateway {
             return response.get(requestTimeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException ex) {
             response.cancel(true);
-            throw new HttpTimeoutException("HH Tech OCR response timed out");
+            throw new HttpTimeoutException("HH Tech response timed out");
         } catch (InterruptedException ex) {
             response.cancel(true);
             throw ex;
         } catch (ExecutionException ex) {
             if (ex.getCause() instanceof IOException io) throw io;
-            throw new IOException("HH Tech OCR request failed", ex.getCause());
+            throw new IOException("HH Tech request failed", ex.getCause());
         }
     }
 

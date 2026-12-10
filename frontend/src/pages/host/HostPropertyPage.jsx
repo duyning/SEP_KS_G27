@@ -49,6 +49,7 @@ import {
 import { RoomLocationMap } from '../../components/AccommodationMap.jsx';
 import HostEmptyState from '../../components/HostEmptyState.jsx';
 import HostActionMenu from '../../components/HostActionMenu.jsx';
+import { useHostPlan } from '../../components/HostPlans.jsx';
 import HostManagementShell, {
   HostManagementSkeleton,
   HostResults,
@@ -63,7 +64,7 @@ export function HostPropertyEmpty() {
     <HostEmptyState
       id="stateNoProperty"
       title="Bạn chưa có nhà trọ nào"
-      description="Đăng ký nhà trọ để bắt đầu quản lý thông tin, loại phòng và phòng thực tế. Bạn có thể quản lý nhiều nhà trọ trên cùng tài khoản."
+      description="Đăng ký nhà trọ để bắt đầu quản lý thông tin, loại phòng và phòng thực tế."
       action={{ to: '/host/property/new', label: 'Đăng ký nhà trọ' }}
     >
       <details>
@@ -636,6 +637,8 @@ function PropertyThumb({ property, compact = false }) {
 
 export function HostPropertyContent({ data, selectedId, selectedRegistrationId, onRefresh }) {
   const { user } = useAuth();
+  const hostPlan = useHostPlan();
+  const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
   const [params, setParams] = useSearchParams();
   const memory = getHostWorkspaceMemory(user?.userId);
   const [viewMode, setViewMode] = useState(memory.propertyView || 'grid');
@@ -688,7 +691,12 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     setParams(next);
   };
 
-  const headerActions = (
+  const headerActions = propertyQuotaReached ? (
+    <button type="button" className="hm-btn hm-btn-primary" disabled>
+      <LockKeyhole size={16} aria-hidden="true" />
+      <span>Đã đủ {hostPlan.access.maxProperties} nhà trọ</span>
+    </button>
+  ) : (
     <Link className="hm-btn hm-btn-primary" to="/host/property/new">
       <Plus size={16} aria-hidden="true" />
       <span>Thêm nhà trọ</span>

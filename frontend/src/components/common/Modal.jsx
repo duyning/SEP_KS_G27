@@ -3,11 +3,11 @@ import { X } from 'lucide-react';
 import { motion, useIsPresent } from 'motion/react';
 import { AnimatePresence, useSurfaceMotion } from '../motion/MotionUI.jsx';
 
-export default function Modal({ title, isOpen = true, onClose, children, maxWidth = '560px', closeOnBackdrop = true, closeOnEscape = true, className = '', footer, initialFocus, closeDisabled = false }) {
-  return <AnimatePresence propagate>{isOpen && <ModalBody {...{ title, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }} />}</AnimatePresence>;
+export default function Modal({ title, subtitle = null, icon = null, isOpen = true, onClose, children, maxWidth = '560px', closeOnBackdrop = true, closeOnEscape = true, className = '', footer, initialFocus, closeDisabled = false }) {
+  return <AnimatePresence propagate>{isOpen && <ModalBody {...{ title, subtitle, icon, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }} />}</AnimatePresence>;
 }
 
-function ModalBody({ title, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }) {
+function ModalBody({ title, subtitle, icon, onClose, children, maxWidth, closeOnBackdrop, closeOnEscape, className, footer, initialFocus, closeDisabled }) {
   const titleId = useId();
   const overlayRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -97,9 +97,19 @@ function ModalBody({ title, onClose, children, maxWidth, closeOnBackdrop, closeO
             flexShrink: 0,
           }}
         >
-          <h3 id={titleId} style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
-            {title}
-          </h3>
+          <div className="modal-title-group" style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+            {icon && <span className="modal-title-icon" aria-hidden="true">{icon}</span>}
+            <div style={{ minWidth: 0 }}>
+              <h3 id={titleId} style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>
+                {title}
+              </h3>
+              {subtitle && (
+                <p className="modal-subtitle" style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748b', lineHeight: 1.4 }}>
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
           <button
             type="button"
             disabled={closeDisabled}

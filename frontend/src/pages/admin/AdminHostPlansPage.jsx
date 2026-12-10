@@ -1,55 +1,465 @@
-import {useEffect,useState} from 'react';
-import {RefreshCw,Plus,UserPlus,Layers,Users,History,AlertTriangle} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  History,
+  Layers,
+  Plus,
+  RefreshCw,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
-import {planApi,featureNames} from '../../components/HostPlans.jsx';
-import HostPlanCard,{planFeatures} from '../../components/HostPlanCard.jsx';
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
-const date=value=>value?new Date(value).toLocaleDateString('vi-VN'):'Không thời hạn';
-const blank=()=>({name:'',type:'PAID',price:'',durationDays:30,description:'',active:true,features:[],maxProperties:null,maxRooms:null,maxImages:null});
-const statusOf=row=>row.revokedAt?'Đã thu hồi':row.supersededAt&&Date.parse(row.supersededAt)<=Date.now()?'Đã thay gói':Date.parse(row.startsAt)>Date.now()?'Chờ hiệu lực':row.expiresAt&&Date.parse(row.expiresAt)<=Date.now()?'Hết hạn':'Đang hiệu lực';
-export default function AdminHostPlansPage(){
- const [plans,setPlans]=useState([]),[overview,setOverview]=useState(null),[tab,setTab]=useState('catalog'),[edit,setEdit]=useState(null),[drawer,setDrawer]=useState(false);
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[q,setQ]=useState('');
- const [hosts,setHosts]=useState([]),[chosenHost,setChosenHost]=useState(null),[host,setHost]=useState(''),[status,setStatus]=useState(null),[plan,setPlan]=useState(''),[days,setDays]=useState(30),[startsOn,setStartsOn]=useState(today()),[note,setNote]=useState('');
- async function load(){try{const [rows,summary]=await Promise.all([planApi.list(),planApi.overview()]);setPlans(rows);setOverview(summary);}catch(e){setError(e.message);}}
- useEffect(()=>{load();const timer=setInterval(load,15000);return()=>clearInterval(timer);},[]);
- useEffect(()=>{if(!drawer)return;let active=true;const timer=setTimeout(()=>planApi.hosts(q).then(rows=>{if(active)setHosts(rows);}).catch(e=>{if(active)setError(e.message);}),250);return()=>{active=false;clearTimeout(timer);};},[drawer,q]);
- useEffect(()=>{let active=true;setStatus(null);if(host&&drawer)planApi.status(host).then(value=>{if(active)setStatus(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[host,drawer]);
- async function run(work){if(busy)return;setBusy(true);setError('');setMessage('');try{await work();}catch(e){setError(e.message);}finally{setBusy(false);}}
- function openGrant(id=''){setChosenHost(overview?.hosts?.find(h=>String(h.id)===String(id))||null);setHost(String(id));setQ('');setPlan('');setDays(30);setNote('');setStartsOn(today());setStatus(null);setError('');setDrawer(true);}
- const selected=plans.find(p=>String(p.id)===plan),selectedHost=(chosenHost&&String(chosenHost.id)===host?chosenHost:null)||hosts.find(h=>String(h.id)===host)||overview?.hosts?.find(h=>String(h.id)===host);
- const end=selected?.type==='FREE'?null:new Date(Date.parse(startsOn+'T00:00:00+07:00')+Number(days)*86400000);
- const currentRows=overview?.hosts||[],history=overview?.history||[];
- const paid=currentRows.filter(h=>h.access.type==='PAID').length;
- const inputLimit=(key,label)=><label key={key}>{label}<input type="number" min="1" max={key==='maxImages'?10:1000000} value={edit[key]??''} placeholder="Không giới hạn" onChange={e=>setEdit({...edit,[key]:e.target.value===''?null:Number(e.target.value)})}/></label>;
- return <div className="hp-page hp-admin-page">
-  <div className="hp-heading"><div><h1>Gói chủ trọ</h1><p>Quản lý danh mục gói và việc cấp gói cho chủ trọ.</p></div><div className="hp-heading-actions"><button className="hp-secondary" onClick={()=>{setEdit(blank());setError('');}}><Plus size={17}/>Tạo gói mới</button><button onClick={()=>openGrant()}><UserPlus size={17}/>Cấp gói cho chủ trọ</button></div></div>
-  {!drawer&&!edit&&error&&<p role="alert" className="hp-error">{error}</p>}{message&&<p role="status">{message}</p>}
-  <div className="hp-stat-grid">{[[Layers,'Gói đang cung cấp',overview?.offered],[Users,'Chủ trọ dùng gói trả phí',overview?paid:null],[History,'Tổng lượt cấp gói',overview?.grantsTotal]].map(([Icon,label,value])=><section className="hp-stat" key={label}><div><span>{label}</span><strong>{value??'—'}</strong></div><Icon size={22}/></section>)}</div>
-  <div className="hp-tabbar"><div role="tablist" aria-label="Quản lý gói">{[['catalog','Danh mục gói'],['hosts','Chủ trọ đang dùng'],['history','Lịch sử cấp gói']].map(([key,label])=><button role="tab" id={`hp-tab-${key}`} aria-controls={`hp-panel-${key}`} aria-selected={tab===key} key={key} onClick={()=>setTab(key)}>{label}</button>)}</div><button className="hp-refresh" aria-label="Làm mới dữ liệu" onClick={()=>run(load)} disabled={busy}><RefreshCw size={17}/></button></div>
-  <section role="tabpanel" id={`hp-panel-${tab}`} aria-labelledby={`hp-tab-${tab}`}>
-  {tab==='catalog'&&<div className="hp-catalog-grid">{plans.map(p=><HostPlanCard key={p.id} plan={p} admin busy={busy} onEdit={value=>{setEdit({...value,features:planFeatures(value)});setError('');}} onToggle={value=>{if(window.confirm(`${value.active?'Ngừng':'Mở lại'} cung cấp gói ${value.name}? Gói đã cấp vẫn giữ hiệu lực.`))run(async()=>{await planApi.save(value.id,{...value,features:planFeatures(value),active:!value.active});await load();setMessage('Đã cập nhật trạng thái cung cấp.');});}}/>)}</div>}
-  {tab==='hosts'&&<div className="hp-table-wrap"><table><thead><tr><th>Chủ trọ</th><th>Gói hiện tại</th><th>Hiệu lực đến</th><th>Thao tác</th></tr></thead><tbody>{currentRows.map(h=><tr key={h.id}><td><strong>{h.name}</strong><small>{h.email} · #{h.id}</small></td><td>{h.access.name}</td><td>{date(h.access.expiresAt)}</td><td><div className="hp-heading-actions"><button className="hp-secondary" onClick={()=>openGrant(h.id)}>Cấp / thay gói</button>{h.access.type!=='FREE'&&<button className="hp-text-button" disabled={busy} onClick={()=>{if(window.confirm('Thu hồi toàn bộ gói hiện tại và lịch cấp tương lai của chủ trọ này?'))run(async()=>{await planApi.revoke(h.id);await load();setMessage('Đã thu hồi về Free.');});}}>Thu hồi</button>}</div></td></tr>)}</tbody></table>{!currentRows.length&&<p className="hp-empty">Chưa có chủ trọ đang hoạt động.</p>}</div>}
-  {tab==='history'&&<div className="hp-table-wrap"><table><thead><tr><th>Chủ trọ</th><th>Gói</th><th>Thời gian</th><th>Trạng thái</th><th>Lý do</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{currentRows.find(u=>u.id===h.hostId)?.name||`Chủ trọ #${h.hostId}`}</td><td>{h.planName}</td><td>{date(h.startsAt)} → {date(h.expiresAt)}</td><td>{statusOf(h)}</td><td>{h.note||'—'}<small>Admin #{h.grantedBy}</small></td></tr>)}</tbody></table>{!history.length&&<p className="hp-empty">Chưa có lịch sử cấp gói.</p>}<p className="hp-muted">Hiển thị tối đa 500 lượt cấp gần nhất.</p></div>}
-  </section>
-  {edit&&<Modal title={edit.code==='FREE_DEFAULT'?'Sửa gói Free · Mặc định bị khóa':edit.id?'Chỉnh sửa gói':'Tạo gói trả phí'} onClose={()=>{if(!busy)setEdit(null);}} closeDisabled={busy} maxWidth="600px"><form className="hp-form" onSubmit={e=>{e.preventDefault();run(async()=>{await planApi.save(edit.id,{...edit,price:Number(edit.price),durationDays:Number(edit.durationDays)});await load();setEdit(null);setMessage('Đã lưu gói. Danh mục tự cập nhật; gói đã cấp giữ snapshot cũ.');});}}>
-   {error&&<p role="alert" className="hp-error">{error}</p>}
-   {edit.code!=='FREE_DEFAULT'?<><label>Tên gói<input required maxLength={100} value={edit.name} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><div className="hp-two-fields"><label>Giá (VND / kỳ)<input type="number" required min="1" step="1" max="99999999999999" value={edit.price} onChange={e=>setEdit({...edit,price:e.target.value})}/></label><label>Thời hạn (ngày)<input type="number" required min="1" max="3650" value={edit.durationDays} onChange={e=>setEdit({...edit,durationDays:e.target.value})}/></label></div></>:<p className="hp-muted">Tên Free, giá 0đ, không thời hạn và các tính năng cơ bản được khóa.</p>}
-   <label>Mô tả<textarea maxLength={1000} value={edit.description||''} onChange={e=>setEdit({...edit,description:e.target.value})}/></label>
-   <fieldset><legend>Hạn mức · để trống nếu không giới hạn</legend>{[['maxProperties','Nhà trọ / hồ sơ'],['maxRooms','Tổng phòng'],['maxImages','Ảnh mỗi loại phòng']].map(([key,label])=>inputLimit(key,label))}</fieldset>
-   {edit.code!=='FREE_DEFAULT'&&<><fieldset><legend>Tính năng nâng cao</legend>{Object.entries(featureNames).map(([key,label])=><label className="hp-check" key={key}><input type="checkbox" checked={edit.features.includes(key)} onChange={e=>setEdit({...edit,features:e.target.checked?[...edit.features,key]:edit.features.filter(f=>f!==key)})}/>{label}</label>)}</fieldset><label className="hp-check"><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/>Đang cung cấp</label></>}
-   <button disabled={busy}>{busy?'Đang lưu…':'Lưu thay đổi'}</button>
-  </form></Modal>}
-  {drawer&&<Modal className="hp-grant-drawer" maxWidth="440px" title="Cấp gói cho chủ trọ" closeDisabled={busy} onClose={()=>{if(!busy)setDrawer(false);}} footer={<div className="hp-drawer-footer"><button className="hp-secondary" disabled={busy} onClick={()=>setDrawer(false)}>Hủy</button><button form="hp-grant-form" type="submit" disabled={busy||!status||!selected||!note.trim()}> {busy?'Đang cấp…':'Xác nhận cấp gói'}</button></div>}>
-   <form id="hp-grant-form" className="hp-form" onSubmit={e=>{e.preventDefault();run(async()=>{await planApi.grant(host,{planId:Number(plan),durationDays:selected.type==='FREE'?null:Number(days),startsOn,note:note.trim()});await load();setDrawer(false);setMessage(`Đã lưu quyết định cấp gói cho ${selectedHost?.name||'chủ trọ'}. Không phát sinh thu tiền.`);});}}>
-    <p className="hp-muted">Gói có hiệu lực theo ngày áp dụng bạn chọn.</p>{error&&<p role="alert" className="hp-error">{error}</p>}
-    <label>Chủ trọ<input aria-label="Tìm và chọn chủ trọ" list="hp-host-options" value={host&&selectedHost?`${selectedHost.name} · ${selectedHost.email} (#${selectedHost.id})`:q} onChange={e=>{const input=e.target.value;const found=hosts.find(h=>`${h.name} · ${h.email} (#${h.id})`===input);setChosenHost(found||null);setHost(found?String(found.id):'');setQ(found?'':input);}} placeholder="Tìm tên, email hoặc mã chủ trọ" required/><datalist id="hp-host-options">{hosts.map(h=><option key={h.id} value={`${h.name} · ${h.email} (#${h.id})`}/>)}</datalist></label>
-    <div className="hp-drawer-current">{status?<>Gói hiện tại: <strong>{status.current.name} · {status.current.expiresAt?`đến ${date(status.current.expiresAt)}`:'không thời hạn'}</strong></>:host?'Đang đọc gói hiện tại…':'Chọn chủ trọ để xem gói hiện tại'}</div>
-    <label>Gói<select required value={plan} onChange={e=>{setPlan(e.target.value);const row=plans.find(p=>String(p.id)===e.target.value);setDays(row?.durationDays||30);}}><option value="">Chọn gói</option>{plans.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} · {Number(p.price).toLocaleString('vi-VN')}đ{p.type==='FREE'?' · không thời hạn':` / ${p.durationDays} ngày`}</option>)}</select></label>
-    <div className="hp-two-fields"><label>Ngày bắt đầu<input type="date" required min={today()} value={startsOn} onChange={e=>setStartsOn(e.target.value)}/></label><label>Thời hạn (ngày)<input type="number" required={selected?.type!=='FREE'} disabled={selected?.type==='FREE'} min="1" max="3650" value={selected?.type==='FREE'?'':days} placeholder={selected?.type==='FREE'?'Không thời hạn':''} onChange={e=>setDays(e.target.value)}/></label></div>
-    <label>Lý do (bắt buộc)<textarea required maxLength={500} value={note} onChange={e=>setNote(e.target.value)} placeholder="Ví dụ: Tặng gói dùng thử theo thỏa thuận"/></label>
-    <div className="hp-grant-preview"><AlertTriangle size={19} aria-hidden="true"/><div><p>Xem trước: <strong>{selectedHost?.name||'Chủ trọ'}</strong>: {status?.current?.name||'—'} → <strong>{selected?.name||'Chưa chọn gói'}</strong></p><p>Hiệu lực {startsOn?date(startsOn+'T00:00:00+07:00'):'—'}{end&&Number.isFinite(end.getTime())?` → ${date(end)}`:selected?.type==='FREE'?' · không thời hạn':''}.</p><strong>Cấp thủ công, không phát sinh thu tiền.</strong><p>Gói áp dụng từ ngày đã chọn sẽ thay các lịch cấp trước đó từ thời điểm này. Lịch sử được giữ lại.</p></div></div>
-   </form>
-  </Modal>}
- </div>;
+import { planApi } from '../../components/HostPlans.jsx';
+import { extractPlanFeatures } from '../../components/subscription/subscription-helpers.js';
+import AdminPlanCatalogCard from '../../components/admin-plans/AdminPlanCatalogCard.jsx';
+import CreatePlanShortcutCard from '../../components/admin-plans/CreatePlanShortcutCard.jsx';
+import HostSubscriptionTable from '../../components/admin-plans/HostSubscriptionTable.jsx';
+import SubscriptionHistoryTable from '../../components/admin-plans/SubscriptionHistoryTable.jsx';
+import PlanFormDialog from '../../components/admin-plans/PlanFormDialog.jsx';
+import AssignPlanDrawer from '../../components/admin-plans/AssignPlanDrawer.jsx';
+import RevokeSubscriptionDialog from '../../components/admin-plans/RevokeSubscriptionDialog.jsx';
+import '../../styles/host-subscription.css';
+import '../../styles/admin-host-plans.css';
+
+export default function AdminHostPlansPage() {
+  const [plans, setPlans] = useState([]);
+  const [overview, setOverview] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [tab, setTab] = useState('catalog');
+
+  const [editTarget, setEditTarget] = useState(undefined); // undefined = closed, null = create new, object = edit
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerHostId, setDrawerHostId] = useState('');
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [revokeTarget, setRevokeTarget] = useState(null);
+
+  const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [revokeError, setRevokeError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const inFlightRef = useRef(false);
+
+  const loadData = useCallback(async ({ manual = false } = {}) => {
+    if (manual && inFlightRef.current) return;
+    inFlightRef.current = true;
+    if (manual) setRefreshing(true);
+    try {
+      const [rows, summary] = await Promise.all([planApi.list(), planApi.overview()]);
+      setPlans(Array.isArray(rows) ? rows : []);
+      setOverview(summary || null);
+      setError('');
+    } catch (e) {
+      setError(e.message || 'Không tải được dữ liệu gói chủ trọ.');
+    } finally {
+      setLoaded(true);
+      inFlightRef.current = false;
+      if (manual) setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    const timer = setInterval(() => {
+      if (!inFlightRef.current) loadData();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [loadData]);
+
+  function openCreateModal() {
+    setModalError('');
+    setEditTarget(null);
+  }
+
+  function openEditModal(plan) {
+    setModalError('');
+    setEditTarget({ ...plan, features: extractPlanFeatures(plan) });
+  }
+
+  function openGrantDrawer(hostId = '') {
+    setModalError('');
+    setDrawerHostId(String(hostId || ''));
+    setDrawerOpen(true);
+  }
+
+  async function handleSavePlan(planId, payload) {
+    if (busy) return;
+    setBusy(true);
+    setModalError('');
+    setMessage('');
+    try {
+      await planApi.save(planId, payload);
+      await loadData();
+      setEditTarget(undefined);
+      setMessage('Đã lưu gói dịch vụ. Danh mục tự cập nhật; gói đã cấp trước đó vẫn giữ nguyên quyền lợi đã chốt.');
+    } catch (e) {
+      setModalError(e.message || 'Không thể lưu gói dịch vụ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmGrant(host, payload) {
+    if (busy) return;
+    setBusy(true);
+    setModalError('');
+    setMessage('');
+    try {
+      await planApi.grant(host.id, payload);
+      await loadData();
+      setDrawerOpen(false);
+      setMessage(`Đã lưu quyết định cấp gói cho ${host?.name || `chủ trọ #${host.id}`}. Không phát sinh thu tiền.`);
+    } catch (e) {
+      setModalError(e.message || 'Không thể cấp gói cho chủ trọ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmToggle() {
+    if (!toggleTarget || busy) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await planApi.save(toggleTarget.id, {
+        ...toggleTarget,
+        features: extractPlanFeatures(toggleTarget),
+        active: !toggleTarget.active,
+      });
+      await loadData();
+      setMessage(
+        toggleTarget.active
+          ? `Đã ngừng cung cấp gói "${toggleTarget.name}". Các gói đã cấp vẫn giữ hiệu lực.`
+          : `Đã mở cung cấp lại gói "${toggleTarget.name}".`
+      );
+      setToggleTarget(null);
+    } catch (e) {
+      setError(e.message || 'Không thể cập nhật trạng thái gói.');
+      setToggleTarget(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmRevoke(host) {
+    if (!host || busy) return;
+    setBusy(true);
+    setRevokeError('');
+    setMessage('');
+    try {
+      await planApi.revoke(host.id);
+      await loadData();
+      setRevokeTarget(null);
+      setMessage(`Đã thu hồi quyền/gói của ${host.name || `chủ trọ #${host.id}`} về gói Free mặc định.`);
+    } catch (e) {
+      // Keep RevokeSubscriptionDialog open and display exact API error inline
+      setRevokeError(e.message || 'Không thể thu hồi gói của chủ trọ.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hostRows = overview?.hosts || [];
+  const historyRows = overview?.history || [];
+  const paidHostCount = hostRows.filter(h => h.access?.type === 'PAID').length;
+  const catalogIsCompact = plans.length <= 1;
+
+  return (
+    <div className="ahp-page">
+      {/* 4.1 Page Header */}
+      <header className="ahp-header">
+        <div className="ahp-header-copy">
+          <h1>Gói chủ trọ</h1>
+          <p>Quản lý gói dịch vụ, quyền lợi và cấp gói cho chủ trọ.</p>
+        </div>
+
+        <div className="ahp-header-actions">
+          <button
+            type="button"
+            className="ahp-btn ahp-btn-secondary"
+            onClick={openCreateModal}
+            disabled={busy}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span>Tạo gói mới</span>
+          </button>
+
+          <button
+            type="button"
+            className="ahp-btn ahp-btn-primary"
+            onClick={() => openGrantDrawer()}
+            disabled={busy}
+          >
+            <UserPlus size={16} aria-hidden="true" />
+            <span>Cấp gói cho chủ trọ</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Feedback & Error Banners */}
+      {message && (
+        <div className="ahp-banner ahp-banner--success" role="status">
+          <div className="ahp-banner-body">
+            <CheckCircle2 size={17} aria-hidden="true" />
+            <span>{message}</span>
+          </div>
+          <button
+            type="button"
+            className="ahp-clear-btn"
+            aria-label="Đóng thông báo"
+            onClick={() => setMessage('')}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="ahp-banner ahp-banner--danger" role="alert">
+          <div className="ahp-banner-body">
+            <AlertCircle size={17} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            className="ahp-btn ahp-btn-secondary ahp-btn-sm"
+            onClick={() => loadData({ manual: true })}
+            disabled={refreshing}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      )}
+
+      {/* 4.2 KPI Overview */}
+      <section className="ahp-kpi-grid" aria-label="Tổng quan gói chủ trọ">
+        <article className="ahp-kpi-card" title="Số lượng gói đang ở trạng thái cung cấp (bao gồm gói Free mặc định)">
+          <div className="ahp-kpi-content">
+            <span className="ahp-kpi-label">Gói đang cung cấp</span>
+            <strong className="ahp-kpi-value">
+              {overview ? overview.offered.toLocaleString('vi-VN') : '—'}
+            </strong>
+            <span className="ahp-kpi-hint">
+              {loaded ? `Trên tổng ${plans.length} gói trong hệ thống` : 'Đang đồng bộ số liệu…'}
+            </span>
+          </div>
+          <div className="ahp-kpi-icon ahp-kpi-icon--teal" aria-hidden="true">
+            <Layers size={20} />
+          </div>
+        </article>
+
+        <article className="ahp-kpi-card" title="Số chủ trọ đang hoạt động có gói trả phí còn hiệu lực">
+          <div className="ahp-kpi-content">
+            <span className="ahp-kpi-label">Chủ trọ dùng gói trả phí</span>
+            <strong className="ahp-kpi-value">
+              {overview ? paidHostCount.toLocaleString('vi-VN') : '—'}
+            </strong>
+            <span className="ahp-kpi-hint">
+              {overview ? `Trong ${hostRows.length} chủ trọ đang hoạt động` : 'Đang đồng bộ số liệu…'}
+            </span>
+          </div>
+          <div className="ahp-kpi-icon ahp-kpi-icon--blue" aria-hidden="true">
+            <Users size={20} />
+          </div>
+        </article>
+
+        <article className="ahp-kpi-card" title="Tổng số bản ghi cấp và thu hồi gói đã lưu trong lịch sử hệ thống">
+          <div className="ahp-kpi-content">
+            <span className="ahp-kpi-label">Tổng lượt cấp gói</span>
+            <strong className="ahp-kpi-value">
+              {overview ? overview.grantsTotal.toLocaleString('vi-VN') : '—'}
+            </strong>
+            <span className="ahp-kpi-hint">Ghi nhận xuyên suốt lịch sử vận hành</span>
+          </div>
+          <div className="ahp-kpi-icon ahp-kpi-icon--amber" aria-hidden="true">
+            <History size={20} />
+          </div>
+        </article>
+      </section>
+
+      {/* 4.3 Navigation Tabs */}
+      <div className="ahp-tabs-bar">
+        <div className="ahp-tabs-list" role="tablist" aria-label="Quản lý gói chủ trọ">
+          {[
+            { key: 'catalog', label: 'Danh mục gói', count: loaded ? plans.length : null },
+            { key: 'hosts', label: 'Chủ trọ đang dùng', count: overview ? hostRows.length : null },
+            { key: 'history', label: 'Lịch sử cấp gói', count: overview ? historyRows.length : null },
+          ].map(item => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              id={`ahp-tab-${item.key}`}
+              aria-controls={`ahp-panel-${item.key}`}
+              aria-selected={tab === item.key}
+              className="ahp-tab-btn"
+              onClick={() => setTab(item.key)}
+            >
+              <span>{item.label}</span>
+              {item.count != null && <span className="ahp-tab-count">{item.count}</span>}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="ahp-btn ahp-btn-secondary ahp-refresh-btn"
+          title="Làm mới danh mục và thống kê"
+          aria-label="Làm mới dữ liệu"
+          aria-busy={refreshing}
+          disabled={refreshing || busy}
+          onClick={() => loadData({ manual: true })}
+        >
+          <RefreshCw size={15} className={refreshing ? 'ahp-spin' : undefined} aria-hidden="true" />
+          <span>{refreshing ? 'Đang làm mới…' : 'Làm mới'}</span>
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      <section
+        role="tabpanel"
+        id={`ahp-panel-${tab}`}
+        aria-labelledby={`ahp-tab-${tab}`}
+      >
+        {tab === 'hosts' ? (
+          <HostSubscriptionTable
+            rows={hostRows}
+            plans={plans}
+            loading={!loaded}
+            error={error}
+            busy={busy}
+            onRetry={() => loadData({ manual: true })}
+            onGrantHost={openGrantDrawer}
+            onRevokeHost={host => {
+              setRevokeError('');
+              setRevokeTarget(host);
+            }}
+          />
+        ) : !loaded ? (
+          <div className="ahp-catalog-grid is-compact" role="status" aria-label="Đang tải danh mục gói">
+            {[0, 1].map(idx => (
+              <div className="ahp-skeleton-card" key={idx}>
+                <div className="ahp-sk" style={{ width: '36%', height: 22 }} />
+                <div className="ahp-sk" style={{ width: '58%', height: 28 }} />
+                <div className="ahp-sk" style={{ width: '88%', height: 14 }} />
+                <div className="ahp-sk" style={{ width: '42%', height: 34 }} />
+                <div className="ahp-sk" style={{ width: '100%', height: 52 }} />
+                <div className="ahp-sk" style={{ width: '100%', height: 42, marginTop: 'auto' }} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            {tab === 'catalog' && (
+              <div className={`ahp-catalog-grid ${catalogIsCompact ? 'is-compact' : ''}`}>
+                {plans.map(plan => (
+                  <AdminPlanCatalogCard
+                    key={plan.id}
+                    plan={plan}
+                    busy={busy}
+                    onEdit={openEditModal}
+                    onToggle={setToggleTarget}
+                  />
+                ))}
+
+                <CreatePlanShortcutCard onCreate={openCreateModal} disabled={busy} />
+              </div>
+            )}
+
+            {tab === 'history' && (
+              <SubscriptionHistoryTable rows={historyRows} hosts={hostRows} />
+            )}
+          </>
+        )}
+      </section>
+
+      {/* 7. Create / Edit Plan Modal */}
+      {editTarget !== undefined && (
+        <PlanFormDialog
+          initialPlan={editTarget}
+          busy={busy}
+          serverError={modalError}
+          onSave={handleSavePlan}
+          onClose={() => setEditTarget(undefined)}
+        />
+      )}
+
+      {/* 8. Assign Plan Right-Side Drawer */}
+      {drawerOpen && (
+        <AssignPlanDrawer
+          initialHostId={drawerHostId}
+          knownHosts={hostRows}
+          plans={plans}
+          busy={busy}
+          serverError={modalError}
+          onConfirmGrant={handleConfirmGrant}
+          onClose={() => setDrawerOpen(false)}
+        />
+      )}
+
+      {/* 9. Dedicated Revoke Subscription Dialog */}
+      <RevokeSubscriptionDialog
+        host={revokeTarget}
+        busy={busy}
+        serverError={revokeError}
+        onConfirm={handleConfirmRevoke}
+        onClose={() => {
+          setRevokeError('');
+          setRevokeTarget(null);
+        }}
+      />
+
+      {/* Confirmation Modal for Toggle Plan Active/Inactive */}
+      {toggleTarget && (
+        <Modal
+          title={
+            toggleTarget.active
+              ? `Ngừng cung cấp gói "${toggleTarget.name}"?`
+              : `Mở cung cấp lại gói "${toggleTarget.name}"?`
+          }
+          maxWidth="460px"
+          className="ahp-modal"
+          closeDisabled={busy}
+          onClose={() => { if (!busy) setToggleTarget(null); }}
+          footer={
+            <div className="ahp-modal-footer">
+              <button
+                type="button"
+                className="ahp-btn ahp-btn-secondary"
+                disabled={busy}
+                onClick={() => setToggleTarget(null)}
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                className={`ahp-btn ${toggleTarget.active ? 'ahp-btn-danger' : 'ahp-btn-primary'}`}
+                disabled={busy}
+                onClick={handleConfirmToggle}
+              >
+                {busy
+                  ? 'Đang xử lý…'
+                  : toggleTarget.active
+                  ? 'Ngừng cung cấp'
+                  : 'Mở cung cấp lại'}
+              </button>
+            </div>
+          }
+        >
+          <div className="ahp-confirm-body">
+            <p>
+              {toggleTarget.active
+                ? 'Gói sẽ không còn hiển thị để cấp mới hoặc chọn trong danh mục chủ trọ. Các chủ trọ đã được cấp gói này vẫn tiếp tục giữ hiệu lực đến hết hạn.'
+                : 'Gói sẽ xuất hiện trở lại trong danh mục và có thể được chọn khi cấp gói cho chủ trọ.'}
+            </p>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
 }

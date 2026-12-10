@@ -45,6 +45,13 @@ public interface PropertyRegistrationRepository extends JpaRepository<PropertyRe
     @org.springframework.data.jpa.repository.Query("select r from PropertyRegistration r where r.registrationId = :id")
     java.util.Optional<PropertyRegistration> findForReview(@org.springframework.data.repository.query.Param("id") Integer id);
     java.util.List<PropertyRegistration> findByUser_UserIdOrderByCreatedAtDesc(Integer userId);
+    @org.springframework.data.jpa.repository.Query("""
+            select count(r) from PropertyRegistration r
+            where r.user.userId = :ownerId and r.targetPropertyId is null and r.status in
+                (org.hlrcs.entity.enums.RegistrationStatus.PENDING, org.hlrcs.entity.enums.RegistrationStatus.NEEDS_SUPPLEMENT)
+                and not exists (select p.propertyId from Property p where p.registration = r)
+            """)
+    long countNewPropertyReservations(@org.springframework.data.repository.query.Param("ownerId") Integer ownerId);
     java.util.Optional<PropertyRegistration> findFirstByUser_UserIdAndStatusOrderByCreatedAtDesc(Integer userId, RegistrationStatus status);
     java.util.Optional<PropertyRegistration> findFirstByUser_UserIdAndHostOnboardingTrueAndStatusOrderByRegistrationIdDesc(
             Integer userId, RegistrationStatus status);

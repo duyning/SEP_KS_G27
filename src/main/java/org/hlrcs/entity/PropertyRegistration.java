@@ -79,6 +79,9 @@ public class PropertyRegistration {
     @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;
 
+    @Column(name = "official_verification_reference", length = 128)
+    private String officialVerificationReference;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

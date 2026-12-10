@@ -1,14 +1,10 @@
 import Link from '../../components/OperationsLink.jsx';
-import UIField from '../../components/common/Field.jsx';
-import UIButton from '../../components/common/Button.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, useIsPresent } from 'motion/react';
-import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';
 import { useMotionTokens, useShouldReduceMotion, useTempoTransition } from '@animate-ui/react/utils/motion';
 import {
-  ArrowUpDown,
   Building2,
   CheckCircle2,
   ChevronLeft,
@@ -22,18 +18,14 @@ import {
   Phone,
   RefreshCw,
   RotateCcw,
-  Search,
   Sparkles,
   UserCheck,
-  X,
   XCircle,
 } from 'lucide-react';
 import { AnimatePresence, MotionButton } from '../../components/motion/MotionUI.jsx';
 import { StaffLoadState, StaffStatus, StaffThumbnail, staffDate, useStaffLoad } from '../../components/StaffUI.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
-  SUBMISSION_KIND_FILTERS,
-  VERIFICATION_SORT_OPTIONS,
   VERIFICATION_STATUS_TABS,
   classifyVerificationRecord,
   computeVerificationMetrics,
@@ -45,14 +37,6 @@ import '../../styles/staff-verifications-refinement.css';
 
 const PAGE_SIZE = 8;
 const VALID_STATUS_VALUES = new Set(VERIFICATION_STATUS_TABS.map(tab => tab.value));
-
-const STATUS_TAB_ICONS = {
-  ALL: FolderKanban,
-  PENDING: Clock3,
-  NEEDS_SUPPLEMENT: FilePenLine,
-  APPROVED: CheckCircle2,
-  REJECTED: XCircle,
-};
 
 function VerificationQueueRow({ item, now, reflowSpring, fadeTransition, reduce }) {
   const present = useIsPresent();
@@ -175,9 +159,6 @@ export default function StaffPropertyVerificationsPage() {
   const initialStatusParam = searchParams.get('status');
   const status = VALID_STATUS_VALUES.has(initialStatusParam) ? initialStatusParam : 'PENDING';
 
-  const [kind, setKind] = useState('ALL');
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState('NEWEST');
   const [page, setPage] = useState(1);
 
   const [now, setNow] = useState(Date.now);
@@ -188,12 +169,8 @@ export default function StaffPropertyVerificationsPage() {
 
   const reduce = useShouldReduceMotion();
   const tokens = useMotionTokens();
-  const selectionSpring = useTempoTransition(tokens.spring.selection);
-  const highlightSpring = useTempoTransition(tokens.spring.highlight);
   const reflowSpring = useTempoTransition(tokens.spring.reflow);
   const fadeTransition = useTempoTransition(tokens.transition.fade);
-  const swapTransition = useTempoTransition(tokens.transition.swap);
-
 
   const selectStatus = nextValue => {
     if (!nextValue || !VALID_STATUS_VALUES.has(nextValue)) return;
@@ -204,33 +181,10 @@ export default function StaffPropertyVerificationsPage() {
     setPage(1);
   };
 
-  const handleTabKeyDown = event => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    const list = event.currentTarget.closest('[role="tablist"]');
-    if (!list) return;
-    const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
-    const currentIndex = tabs.indexOf(event.currentTarget);
-    if (currentIndex === -1) return;
-    event.preventDefault();
-    const nextIndex =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? tabs.length - 1
-          : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-    const targetButton = tabs[nextIndex];
-    if (targetButton) {
-      targetButton.focus();
-      const targetVal = targetButton.getAttribute('data-tab-value');
-      if (targetVal) selectStatus(targetVal);
-    }
-  };
-
   const metrics = useMemo(() => computeVerificationMetrics(state.data || []), [state.data]);
   const rows = useMemo(
-    () => filterAndSortVerifications(state.data || [], { status, kind, search, sort }),
-    [state.data, status, kind, search, sort]
+    () => filterAndSortVerifications(state.data || [], { status, kind: 'ALL', search: '', sort: 'NEWEST' }),
+    [state.data, status]
   );
 
   if (state.loading || state.error) {
@@ -245,7 +199,6 @@ export default function StaffPropertyVerificationsPage() {
   const current = Math.min(page, totalPages);
   const pagedRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const activeTab = VERIFICATION_STATUS_TABS.find(tab => tab.value === status) || VERIFICATION_STATUS_TABS[0];
-  const hasActiveFilters = status !== 'PENDING' || kind !== 'ALL' || Boolean(search.trim()) || sort !== 'NEWEST';
 
   const kpiCards = [
     {
@@ -347,184 +300,8 @@ export default function StaffPropertyVerificationsPage() {
         })}
       </section>
 
-      <section className="sw-panel sv-results" aria-label="Không gian lọc và danh sách hồ sơ xác minh">
-        <div className="sv-status-bar">
-          <Highlight
-            value={status}
-            onValueChange={val => val && selectStatus(val)}
-            controlledItems
-            transition={selectionSpring}
-            className="sv-tab-highlight"
-          >
-            <div className="sv-status-tabs" role="tablist" aria-label="Chia tag theo trạng thái hồ sơ">
-              {VERIFICATION_STATUS_TABS.map(tab => {
-                const TabIcon = STATUS_TAB_ICONS[tab.value] || FolderKanban;
-                const isSelected = status === tab.value;
-                return (
-                  <HighlightItem
-                    key={tab.value}
-                    value={tab.value}
-                    activeClassName={`tone-${tab.tone}`}
-                    className="sv-tab-item"
-                  >
-                    <UIButton
-                      type="button"
-                      role="tab"
-                      id={`sv-tab-${tab.value}`}
-                      data-tab-value={tab.value}
-                      aria-selected={isSelected}
-                      aria-controls="sv-verification-tabpanel"
-                      tabIndex={isSelected ? 0 : -1}
-                      className={`sv-tab-btn tone-${tab.tone} ${isSelected ? 'is-active' : ''}`}
-                      onClick={() => selectStatus(tab.value)}
-                      onKeyDown={handleTabKeyDown}
-                    >
-                      <TabIcon size={15} className="sv-tab-icon" />
-                      <span className="sv-tab-label">{tab.label}</span>
-                      <span className="sv-tab-count">{metrics.counts[tab.value] ?? 0}</span>
-                    </UIButton>
-                  </HighlightItem>
-                );
-              })}
-            </div>
-          </Highlight>
-
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p
-              key={activeTab.value}
-              initial={{ opacity: 0, filter: reduce ? 'none' : tokens.blur.icon }}
-              animate={{ opacity: 1, filter: 'blur(0px)', transition: swapTransition }}
-              exit={{ opacity: 0, filter: reduce ? 'none' : tokens.blur.icon, transition: swapTransition }}
-              className={`sv-status-context tone-${activeTab.tone}`}
-            >
-              {activeTab.description}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-
-        <div className="sv-toolbar">
-          <div className="sv-kind-row" aria-label="Phân loại nguồn hồ sơ">
-            <Highlight
-              value={kind}
-              onValueChange={val => {
-                if (val) {
-                  setKind(val);
-                  setPage(1);
-                }
-              }}
-              controlledItems
-              transition={highlightSpring}
-              className="sv-kind-highlight"
-            >
-              <div className="sv-kind-chips" role="group" aria-label="Lọc nhanh theo phân loại hồ sơ">
-                {SUBMISSION_KIND_FILTERS.map(chip => {
-                  const chipActive = kind === chip.value;
-                  return (
-                    <HighlightItem key={chip.value} value={chip.value} className="sv-kind-item">
-                      <UIButton
-                        type="button"
-                        aria-pressed={chipActive}
-                        className={`sv-kind-filter-btn ${chipActive ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setKind(chip.value);
-                          setPage(1);
-                        }}
-                      >
-                        <span>{chip.label}</span>
-                        <small>{metrics.kinds[chip.value] ?? 0}</small>
-                      </UIButton>
-                    </HighlightItem>
-                  );
-                })}
-              </div>
-            </Highlight>
-          </div>
-
-          <div className="sv-controls-row">
-            <UIField className="sv-search-field">
-              <span className="sr-only">Tìm kiếm hồ sơ</span>
-              <div className="sw-search sv-search-box">
-                <Search size={16} />
-                <input
-                  aria-label="Tìm hồ sơ"
-                  value={search}
-                  onChange={event => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Tìm theo tên nhà trọ, chủ trọ, SĐT, email hoặc nhân viên phụ trách..."
-                />
-                {search && (
-                  <UIButton
-                    type="button"
-                    className="sv-clear-input"
-                    aria-label="Xóa từ khóa tìm kiếm"
-                    onClick={() => {
-                      setSearch('');
-                      setPage(1);
-                    }}
-                  >
-                    <X size={14} />
-                  </UIButton>
-                )}
-              </div>
-            </UIField>
-
-            <UIField className="sv-sort-field">
-              <ArrowUpDown size={15} aria-hidden="true" />
-              <select
-                aria-label="Sắp xếp hồ sơ"
-                value={sort}
-                onChange={event => {
-                  setSort(event.target.value);
-                  setPage(1);
-                }}
-              >
-                {VERIFICATION_SORT_OPTIONS.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </UIField>
-
-            {hasActiveFilters && (
-              <MotionButton
-                type="button"
-                className="p-button sv-reset"
-                onClick={() => {
-                  selectStatus('PENDING');
-                  setKind('ALL');
-                  setSearch('');
-                  setSort('NEWEST');
-                  setPage(1);
-                }}
-              >
-                <RotateCcw size={14} />
-                <span>Đặt lại bộ lọc</span>
-              </MotionButton>
-            )}
-          </div>
-        </div>
-
-        <div className="sv-result-summary" role="status" aria-live="polite">
-          <div>
-            <strong>{rows.length} hồ sơ</strong>
-            <span>
-              {status === 'ALL' ? `trên tổng ${metrics.counts.ALL} hồ sơ` : `thuộc trạng thái "${activeTab.label}"`}
-            </span>
-          </div>
-          <span className="sv-action-legend">
-            Mở chi tiết để phê duyệt, yêu cầu bổ sung hoặc từ chối
-          </span>
-        </div>
-
-        <div
-          id="sv-verification-tabpanel"
-          role="tabpanel"
-          aria-labelledby={`sv-tab-${status}`}
-          className="sv-queue-wrapper"
-        >
+      <section className="sw-panel sv-results" aria-label="Danh sách hồ sơ xác minh">
+        <div id="sv-verification-tabpanel" className="sv-queue-wrapper">
           {pagedRows.length > 0 ? (
             <div className="sv-queue-table">
               <div className="sv-queue-head" aria-hidden="true">
@@ -555,22 +332,12 @@ export default function StaffPropertyVerificationsPage() {
                 <FolderKanban size={26} />
               </div>
               <h3>{state.data.length ? activeTab.emptyTitle : 'Chưa có hồ sơ đăng ký nhà trọ được gửi lên'}</h3>
-              <p>
-                {search.trim() || kind !== 'ALL'
-                  ? 'Không tìm thấy hồ sơ nào khớp với từ khóa hoặc bộ lọc phân loại hiện tại.'
-                  : activeTab.emptyHint}
-              </p>
-              {hasActiveFilters && (
+              <p>{activeTab.emptyHint}</p>
+              {status !== 'ALL' && state.data.length > 0 && (
                 <MotionButton
                   type="button"
                   className="p-button"
-                  onClick={() => {
-                    selectStatus('ALL');
-                    setKind('ALL');
-                    setSearch('');
-                    setSort('NEWEST');
-                    setPage(1);
-                  }}
+                  onClick={() => selectStatus('ALL')}
                 >
                   <RotateCcw size={14} />
                   <span>Xem toàn bộ hồ sơ</span>

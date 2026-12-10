@@ -39,7 +39,7 @@ Xem README.md o thu muc project de biet dieu kien MySQL/Node.js.
 
 Neu muon chay rieng bang terminal:
 
-1. Chay Spring Boot/MySQL tren cong 18080 bang run.cmd o thu muc cha cua project.
+1. Chay Spring Boot/MySQL tren cong 8080 bang run.cmd o thu muc cha cua project.
 2. Chay run-frontend.cmd cung thu muc voi run.cmd.
 3. Mo http://localhost:5173/login hoac http://127.0.0.1:5173/login.
 
@@ -56,10 +56,10 @@ pnpm audit:prototype
 Neu chi co npm: npm install, npm run dev, npm run build.
 Frontend can Node.js 22.12+ hoac 20.19+.
 
-API mac dinh duoc proxy sang http://localhost:18080. Neu backend tren cong khac:
+API mac dinh duoc proxy sang http://localhost:8080. Neu backend tren cong khac:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ..\..\start-frontend.ps1 -ApiTarget http://localhost:18080
+powershell -NoProfile -ExecutionPolicy Bypass -File ..\..\start-frontend.ps1 -ApiTarget http://localhost:8080
 ```
 
 Co the copy .env.example thanh .env.local va sua API_TARGET khi chay pnpm dev truc tiep.

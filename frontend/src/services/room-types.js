@@ -23,14 +23,16 @@ export function editRoomType(type) {
   data.waterCalculationMethod = waterMethodMeta(type.waterCalculationMethod).id;
   data.amenities=[...(type.amenities||[])];data.retainedImages=[...(type.images||[])];return data;
 }
-export function validateRoomPhotos(photos, retained=[]) {
-  if(photos.length+retained.length>10)return 'Mỗi loại phòng tối đa 10 ảnh.';
+export function validateRoomPhotos(photos, retained=[], { maxImages = null, existingCount = 0 } = {}) {
+  const total = photos.length + retained.length;
+  if(total>10)return 'Mỗi loại phòng tối đa 10 ảnh.';
+  if(maxImages!=null&&total>existingCount&&total>maxImages)return `Gói hiện tại cho phép tối đa ${maxImages} ảnh mỗi loại phòng.`;
   if(photos.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024))return 'Chọn ảnh JPG, PNG hoặc WEBP, mỗi ảnh không rỗng và tối đa 5 MB.';
   return '';
 }
-export function validateRoomType(data, { requireDetails = false } = {}) {
+export function validateRoomType(data, { requireDetails = false, maxImages = null, existingCount = 0 } = {}) {
   const errors = {};
-  const photoError=validateRoomPhotos(data.photos||[],data.retainedImages||[]);if(photoError)errors.photos=photoError;
+  const photoError=validateRoomPhotos(data.photos||[],data.retainedImages||[],{ maxImages, existingCount });if(photoError)errors.photos=photoError;
   if (requireDetails && !photoError && !data.photos?.length && !data.retainedImages?.length) errors.photos = 'Chọn ít nhất 1 ảnh thực tế của loại phòng.';
   if (data.roomType.trim().length < 3 || data.roomType.trim().length > 100) errors.roomType = 'Tên loại phòng cần từ 3 đến 100 ký tự.';
   if (!/^\d+(?:\.\d{1,2})?$/.test(data.areaSqm) || +data.areaSqm < 1 || +data.areaSqm > 10000) errors.areaSqm = 'Diện tích từ 1 đến 10.000 m², tối đa 2 chữ số thập phân.';

@@ -2,7 +2,7 @@ import {useHostPlan} from './HostPlans.jsx';
 import {Link} from 'react-router-dom';
 import {useEffect,useState,useRef} from 'react';
 import {useSearchParams} from 'react-router-dom';
-import {Landmark,QrCode,Copy,RefreshCw} from 'lucide-react';
+import {Landmark,QrCode,Copy,Lock,RefreshCw} from 'lucide-react';
 import QRCode from 'qrcode';
 import Modal from './common/Modal.jsx';
 import {depositApi,publicViewingUrl} from '../services/room-deposits.js';
@@ -10,13 +10,22 @@ import '../styles/room-deposits.css';
 
 export default function RoomDepositTools({houseId}) {
  const hostPlan=useHostPlan();
+ const canManageDeposits=hostPlan?.has('ROOM_DEPOSIT') ?? false;
  const [params,setParams]=useSearchParams();
  const [link,setLink]=useState(null),[mode,setMode]=useState(params.get('deposits')==='1'?'orders':null);
  const [accounts,setAccounts]=useState([]),[rows,setRows]=useState([]),[qr,setQr]=useState(''),[url,setUrl]=useState('');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [apiToken,setApiToken]=useState(''),[inspectedToken,setInspectedToken]=useState(''),[setup,setSetup]=useState(null);
  const task=useRef(false);
- useEffect(()=>{depositApi.link().then(setLink).catch(e=>setError(e.message));},[]);
+ useEffect(()=>{
+  if(!canManageDeposits)return;
+  let active=true;
+  depositApi.link().then(result=>{if(active)setLink(result);}).catch(e=>{if(active)setError(e.message);});
+  return()=>{active=false;};
+ },[canManageDeposits]);
+ useEffect(()=>{
+  if(!canManageDeposits)setMode(current=>current==='orders'?current:null);
+ },[canManageDeposits]);
  useEffect(()=>{if(params.get('deposits')==='1')setMode('orders');},[params]);
  useEffect(()=>{
   if(mode!=='orders')return;
@@ -51,14 +60,14 @@ export default function RoomDepositTools({houseId}) {
  const orders=rows.filter(row=>row.houseId===Number(houseId));
  const statuses={PENDING_CASH_CONFIRM:'Chờ xác nhận tiền mặt',WAITING_TRANSFER:'Chờ chuyển khoản',PAID:'Đã nhận tiền cọc',EXPIRED:'Hết hạn',CANCELLED:'Đã hủy',REQUIRES_REVIEW:'Cần đối soát'};
  return <div className="deposit-tools">
-  {(!hostPlan||hostPlan.has('ROOM_DEPOSIT'))?<>
+  {canManageDeposits?<>
   <button type="button" className={`hm-btn ${link?.linked?'deposit-linked':''}`} onClick={showBank} disabled={busy}>
    <Landmark size={16} aria-hidden="true"/>{link?.linked?`Đã liên kết: ${link.bankName} - ****${link.accountTail}`:'Liên kết SePay'}
   </button>
   <button type="button" className="hm-btn" onClick={showQr} disabled={busy}><QrCode size={16} aria-hidden="true"/>Mã QR danh sách phòng</button>
-  </>:<Link className="hm-btn" to="/host/plan">Đặt cọc · Nâng cấp gói</Link>}
+  </>:hostPlan?.access&&<Link className="hm-btn" to="/host/plan"><Lock size={16} aria-hidden="true"/>Đặt cọc trực tuyến · Đã khóa</Link>}
   <button type="button" className="hm-btn" onClick={()=>{setError('');setRows([]);setMode('orders');}}>Đơn cọc chờ xác nhận</button>
-  {mode&&<Modal title={mode==='qr'?'Mã QR danh sách phòng':mode==='bank'?'Liên kết SePay cá nhân':'Đơn đặt cọc'} onClose={close} closeDisabled={busy} maxWidth="640px">
+  {mode&&(canManageDeposits||mode==='orders')&&<Modal title={mode==='qr'?'Mã QR danh sách phòng':mode==='bank'?'Liên kết SePay cá nhân':'Đơn đặt cọc'} onClose={close} closeDisabled={busy} maxWidth="640px">
    <div className="deposit-form" aria-busy={busy}>
     {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
     {mode==='qr'&&<>

@@ -27,7 +27,7 @@ trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân củ
 Frontend `.env.local`: `VITE_PUBLIC_BASE_URL=https://<public-origin>`.
 Đặt `NESTHUB_PUBLIC_BASE_URL` của backend thành origin HTTPS của frontend công
 khai rồi khởi động lại backend. Spring dùng origin này cho CORS và URL webhook
-SePay. Tunnel trỏ đến Vite cổng 5173, nơi proxy `/api` tới Web API cổng 18080.
+SePay. Tunnel trỏ đến Vite cổng 5173, nơi proxy `/api` tới Web API cổng 8080.
 Chỉ bật `NESTHUB_FORWARD_HEADERS_STRATEGY=framework` nếu backend nằm sau proxy
 đáng tin cậy có loại bỏ forwarded headers do client gửi.
 

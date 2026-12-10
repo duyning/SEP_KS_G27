@@ -87,7 +87,7 @@ $apiUrl = "http://${LanIp}:8081"
 Write-Host "[HL_RCS] Phone API: $apiUrl"
 
 foreach ($target in @('web', 'mobile')) {
-    $apiPort = if ($target -eq 'web') { 18080 } else { 8081 }
+    $apiPort = if ($target -eq 'web') { 8080 } else { 8081 }
     if (Test-Api "http://127.0.0.1:$apiPort") {
         if ($target -eq 'web') { continue }
         Update-MobileBackend
@@ -143,7 +143,7 @@ if (-not (Get-NetTCPConnection -State Listen -LocalPort 5173 -ErrorAction Silent
 $webResponse = Invoke-WebRequest 'http://127.0.0.1:5173/@vite/client' -UseBasicParsing -TimeoutSec 5
 if ($webResponse.Content -notmatch 'vite') { throw 'Port 5173 is occupied by an unexpected server.' }
 $webApi = Invoke-RestMethod 'http://127.0.0.1:5173/api/properties/search?page=0&size=1' -TimeoutSec 10
-if ($webApi.success -ne $true) { throw 'Web API proxy on 5173 is not ready. It must target 18080.' }
+if ($webApi.success -ne $true) { throw 'Web API proxy on 5173 is not ready. It must target 8080.' }
 $webLanUrl = "http://${LanIp}:5173"
 $mapReady = Test-WebMap $webLanUrl
 if (-not $mapReady) {
@@ -169,7 +169,7 @@ if ($mapReady) {
 } else {
     Write-Warning "The system map is unavailable at $webLanUrl. The app can still use its device map. Check .local/web-map-lan-error.log or port 5173 on the private network."
 }
-Write-Host '[HL_RCS] Web: http://localhost:5173 | Web API: 18080 | App API: 8081 | Expo: 8082'
+Write-Host '[HL_RCS] Web: http://localhost:5173 | Web API: 8080 | App API: 8081 | Expo: 8082'
 if ($CheckOnly) { return }
 if (Get-NetTCPConnection -State Listen -LocalPort 8082 -ErrorAction SilentlyContinue) {
     $status = Invoke-WebRequest 'http://127.0.0.1:8082/status' -UseBasicParsing -TimeoutSec 5

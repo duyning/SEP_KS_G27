@@ -1,9 +1,10 @@
 import { operationsDestination } from '../routing/operations-navigation.js';
-import {HostPlanProvider,HostPlanRouteGate} from '../components/HostPlans.jsx';
+import { HostPlanProvider, HostPlanRouteGate, useHostPlan } from '../components/HostPlans.jsx';
+import { hostFeatureForPath } from '../components/subscription/subscription-helpers.js';
 import { AnimatePresence, MotionMenu, MotionButton } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, Droplet, ExternalLink, Flag, Globe, History, House, Landmark, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, PlusCircle, Receipt, Shield, Star, UserRound, Users, Wrench, X, Zap } from 'lucide-react';
+import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, Droplet, ExternalLink, Flag, Globe, History, House, Landmark, Layers, LayoutDashboard, Lock, LogOut, Menu, MessagesSquare, PlusCircle, Receipt, Shield, Star, UserRound, Users, Wrench, X, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleLabels } from '../routing/screens.js';
 import { adminDashboardViews, adminReportsLink, adminCommentReportsLink, getAdminDashboardView } from '../routing/admin-navigation.js';
@@ -131,13 +132,17 @@ function PublicLayout({ screen, children }) {
 }
 
 export default function PortalLayout({ screen, children }) {
-  return ['host', 'staff', 'admin'].includes(screen.portal)
-    ? <OperationsLayout screen={screen}>{children}</OperationsLayout>
-    : <PublicLayout screen={screen}>{children}</PublicLayout>;
+  const { user } = useAuth();
+  const operations = <OperationsLayout screen={screen}>{children}</OperationsLayout>;
+  if (screen.portal === 'host') {
+    return <HostPlanProvider key={user?.userId}>{operations}</HostPlanProvider>;
+  }
+  return ['staff', 'admin'].includes(screen.portal) ? operations : <PublicLayout screen={screen}>{children}</PublicLayout>;
 }
 
 function OperationsLayout({ screen, children }) {
   const { user, logout } = useAuth();
+  const hostPlan = useHostPlan();
   const notify = useToast();
   const location = useLocation();
 
@@ -371,7 +376,7 @@ function OperationsLayout({ screen, children }) {
             <section className="portal-nav-group" key={group}>
               <p>{group}</p>
               {links.map(([label, to, Icon]) => {
-                if (portal === 'host' && to === '/host/property/new' && !canRegister) return null;
+                if (portal === 'host' && to === '/host/property/new' && (!canRegister || hostPlan?.remaining('properties') === 0)) return null;
                 const selectedPropertyId = new URLSearchParams(location.search).get('propertyId') || new URLSearchParams(location.search).get('id') || (portal === 'host' ? getHostWorkspaceMemory(user?.userId).selectedPropertyId : null);
                 const scopedLink = portal === 'host' && selectedPropertyId && ['/host/room-types', '/host/rooms', '/host/utilities/electricity', '/host/utilities/water', '/host/utilities/settings', '/host/billing'].includes(to) ? `${to}?propertyId=${encodeURIComponent(selectedPropertyId)}` : to;
                 const target = new URL(to, window.location.origin);
@@ -383,11 +388,16 @@ function OperationsLayout({ screen, children }) {
                 const active = to.includes('?') ? location.pathname === target.pathname && viewMatches
                   : exactParent ? to === exactParent && (to !== '/admin/operations' || viewMatches)
                   : location.pathname === to && viewMatches;
+                const feature = hostFeatureForPath(target.pathname);
+                const locked = feature && hostPlan?.access && !hostPlan.has(feature);
 
                 return (
                   <Link key={to} to={scopedLink} className={`portal-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
                     <Icon size={19} />
-                    <span>{label}</span>
+                    <span>
+                      {label}
+                      {locked && <small className="portal-nav-plan-lock"><Lock size={12} aria-hidden="true" /> Đã khóa</small>}
+                    </span>
                     {operationsPortal && staffBadges[to] != null && <span className="sw-nav-count">{staffBadges[to]}</span>}
                   </Link>
                 );
@@ -433,7 +443,9 @@ function OperationsLayout({ screen, children }) {
             <span aria-current="page">{adminLinks.find(([, to]) => to === adminDestination)?.[0] ?? screen.title}</span>
           </nav>
         )}
-        <HostHeaderTarget.Provider value={hostHeaderTarget}>{portal==='host'?<HostPlanProvider><HostPlanRouteGate path={location.pathname}>{children}</HostPlanRouteGate></HostPlanProvider>:children}</HostHeaderTarget.Provider>
+        <HostHeaderTarget.Provider value={hostHeaderTarget}>
+          {portal === 'host' ? <HostPlanRouteGate path={location.pathname}>{children}</HostPlanRouteGate> : children}
+        </HostHeaderTarget.Provider>
       </main>
 
       {portal === 'host' && (

@@ -102,7 +102,7 @@ export const hostApi = {
   },
   async registrationEligibility(signal) {
     const data = await request('/property-registrations/eligibility', { basePath: '/api/host', signal });
-    if (!data || typeof data.canRegister !== 'boolean' || !['HAS_PROPERTY','PENDING','NEEDS_SUPPLEMENT','ELIGIBLE'].includes(data.reason) || data.canRegister !== (data.reason === 'ELIGIBLE')) throw new ApiError('Không thể xác minh quyền đăng ký nhà trọ.', 502);
+    if (!data || typeof data.canRegister !== 'boolean' || !['HAS_PROPERTY','PENDING','NEEDS_SUPPLEMENT','PLAN_LIMIT','ELIGIBLE'].includes(data.reason) || data.canRegister !== (data.reason === 'ELIGIBLE')) throw new ApiError('Không thể xác minh quyền đăng ký nhà trọ.', 502);
     return data;
   },
   async createRoomType(data, signal, photos = []) {

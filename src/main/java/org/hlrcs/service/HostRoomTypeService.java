@@ -62,8 +62,9 @@ public class HostRoomTypeService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED,rollbackFor=Exception.class)
     public RoomTypeSummary createWithRooms(RoomTypeRequest value,org.hlrcs.dto.request.RoomBatchRequest layout,List<MultipartFile> photos) {
-        users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
+        var owner = users.findForRegistrationUpdate(authService.getCurrentUser().getUserId()).orElseThrow();
         if(layout.rooms()==null||layout.rooms().isEmpty()||layout.rooms().size()>200)throw new BadRequestException("Cần từ 1 đến 200 phòng trong danh sách xem trước.");
+        hostPlans.checkRooms(owner.getUserId(), layout.rooms().size());
         var submitted = new java.util.HashSet<String>();
         for (var draft : layout.rooms()) {
             var number = RoomRules.number(draft.roomNumber());
@@ -79,7 +80,8 @@ public class HostRoomTypeService {
         var now=java.time.LocalDateTime.now();
         for(var draft:layout.rooms())rooms.save(org.hlrcs.entity.Room.builder().property(type.getProperty()).roomType(type)
                 .roomNumber(RoomRules.number(draft.roomNumber())).floor(RoomRules.floor(draft.floor())).status("VACANT").confirmedAt(now).build());
-        try{rooms.flush();hostPlans.checkRooms(authService.getCurrentUser().getUserId());}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã được sử dụng. Vui lòng tải lại và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        try{rooms.flush();}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã được sử dụng. Vui lòng tải lại và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        hostPlans.quotaChanged(owner.getUserId());
         return summary(type);
     }
 

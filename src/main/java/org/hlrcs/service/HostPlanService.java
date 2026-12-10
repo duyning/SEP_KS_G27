@@ -1,4 +1,5 @@
 package org.hlrcs.service;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -21,6 +22,9 @@ public class HostPlanService {
  private final PropertyRegistrationRepository registrations;
  private final HostApplicationRepository hostApplications;
  private final org.springframework.context.ApplicationEventPublisher events;
+ private final PropertyRepository properties;
+ private static final int FREE_MAX_PROPERTIES = 1;
+ private static final int FREE_MAX_ROOMS = 20;
  private static final Set<Feature> LEGACY_FEATURES = Set.of(Feature.SHEET_SYNC, Feature.UTILITY_BILLING, Feature.E_INVOICE);
  private LocalDateTime legacyHostCutoff;
  private Instant legacyAccessUntil;
@@ -33,6 +37,13 @@ public class HostPlanService {
   legacyAccessUntil = until.isBlank() ? null : Instant.parse(until);
  }
  public record Access(Long planId,String name,String type,Instant startsAt,Instant expiresAt,Set<Feature> features,String description,Integer maxProperties,Integer maxRooms,Integer maxImages){}
+ public record Usage(long properties, long rooms) {}
+ public record AccessStatus(@JsonUnwrapped Access access, Usage usage) {}
+
+ @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ public AccessStatus accessStatus(int host) {
+  return new AccessStatus(access(host), new Usage(propertyUsage(host), rooms.countByProperty_Owner_UserId(host)));
+ }
  public record PlanInput(String name,String type,BigDecimal price,int durationDays,String description,boolean active,Set<Feature> features,Long revision,Integer maxProperties,Integer maxRooms,Integer maxImages){}
  @Transactional(readOnly=true) public Access access(int host){
   var user=users.findById(host).orElse(null);
@@ -71,7 +82,9 @@ public class HostPlanService {
   if(id==null&&"FREE".equals(input.type()))throw bad("Chỉ có một gói Free mặc định.");
   if("FREE_DEFAULT".equals(p.getCode())&&(!"Free".equals(input.name())||!"FREE".equals(input.type())||!input.active()||input.durationDays()!=0))throw bad("Free là gói mặc định bị khóa; chỉ sửa mô tả và hạn mức.");
   if(id!=null&&!Objects.equals(p.getRevision(),input.revision()))throw new AppException("Gói đã được sửa. Vui lòng tải lại.",HttpStatus.CONFLICT);
-  p.setMaxProperties(input.maxProperties());p.setMaxRooms(input.maxRooms());p.setMaxImages(input.maxImages());p.setName(input.name().strip());p.setType(input.type());p.setPrice(input.price());p.setDurationDays(input.durationDays());p.setDescription(input.description());p.setActive(input.active());p.setSheetSync(flags.contains(Feature.SHEET_SYNC));p.setUtilityBilling(flags.contains(Feature.UTILITY_BILLING));p.setEInvoice(flags.contains(Feature.E_INVOICE));p.setRoomDeposit(flags.contains(Feature.ROOM_DEPOSIT));return plans.saveAndFlush(p);
+  p.setMaxProperties(input.maxProperties());p.setMaxRooms(input.maxRooms());p.setMaxImages(input.maxImages());p.setName(input.name().strip());p.setType(input.type());p.setPrice(input.price());p.setDurationDays(input.durationDays());p.setDescription(input.description());p.setActive(input.active());p.setSheetSync(flags.contains(Feature.SHEET_SYNC));p.setUtilityBilling(flags.contains(Feature.UTILITY_BILLING));p.setEInvoice(flags.contains(Feature.E_INVOICE));p.setRoomDeposit(flags.contains(Feature.ROOM_DEPOSIT));
+  if ("FREE_DEFAULT".equals(p.getCode())) applyFreeQuotaDefaults(p);
+  return plans.saveAndFlush(p);
  }
  @Transactional public Object grant(int host,long planId,Integer days,String note,LocalDate startDate){
   var owner=users.findForRegistrationUpdate(host).orElseThrow(()->bad("Không tìm thấy chủ trọ."));
@@ -83,6 +96,34 @@ public class HostPlanService {
   Instant start=startDate.equals(today)?Instant.now():startDate.atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
   for(var old:subscriptions.findByHostIdAndRevokedAtIsNull(host)){if(old.getSupersededAt()==null||old.getSupersededAt().isAfter(start))old.setSupersededAt(start);old.setActiveHostId(null);}subscriptions.flush();
   var s=new HostSubscription();s.setHostId(host);s.setPlanId(p.getId());s.setPlanName(p.getName());s.setPlanType(p.getType());s.setPrice(p.getPrice());s.setSheetSync(p.isSheetSync());s.setUtilityBilling(p.isUtilityBilling());s.setEInvoice(p.isEInvoice());s.setRoomDeposit(p.isRoomDeposit());s.setMaxProperties(p.getMaxProperties());s.setMaxRooms(p.getMaxRooms());s.setMaxImages(p.getMaxImages());s.setStartsAt(start);s.setExpiresAt("FREE".equals(p.getType())?null:start.plus(Duration.ofDays(duration)));s.setGrantedBy(auth.getCurrentUser().getUserId());s.setNote(note.strip());subscriptions.saveAndFlush(s);events.publishEvent(new ViewingUpdates.Changed(host));return access(host);
+ }
+ HostSubscription activatePurchase(HostPlanPurchase purchase, Instant now) {
+  int host = purchase.getHostId();
+  Instant start = subscriptions.findByHostIdAndRevokedAtIsNull(host).stream()
+          .filter(s -> "PAID".equals(s.getPlanType()) && s.getExpiresAt() != null)
+          .filter(s -> s.getSupersededAt() == null || s.getSupersededAt().isAfter(s.getStartsAt()))
+          .map(s -> s.getSupersededAt() != null && s.getSupersededAt().isBefore(s.getExpiresAt())
+                  ? s.getSupersededAt() : s.getExpiresAt())
+          .filter(end -> end.isAfter(now)).max(Comparator.naturalOrder()).orElse(now);
+  var subscription = new HostSubscription();
+  subscription.setHostId(host);
+  subscription.setPlanId(purchase.getPlanId());
+  subscription.setPlanName(purchase.getPlanName());
+  subscription.setPlanType("PAID");
+  subscription.setPrice(BigDecimal.valueOf(purchase.getAmount()));
+  subscription.setSheetSync(purchase.isSheetSync());
+  subscription.setUtilityBilling(purchase.isUtilityBilling());
+  subscription.setEInvoice(purchase.isEInvoice());
+  subscription.setRoomDeposit(purchase.isRoomDeposit());
+  subscription.setMaxProperties(purchase.getMaxProperties());
+  subscription.setMaxRooms(purchase.getMaxRooms());
+  subscription.setMaxImages(purchase.getMaxImages());
+  subscription.setStartsAt(start);
+  subscription.setExpiresAt(start.plus(Duration.ofDays(purchase.getDurationDays())));
+  subscription.setNote("Thanh toán payOS · Đơn " + purchase.getOrderCode());
+  var saved = subscriptions.save(subscription);
+  events.publishEvent(new ViewingUpdates.Changed(host));
+  return saved;
  }
  @Transactional
  public Object revoke(int host) {
@@ -112,11 +153,59 @@ public class HostPlanService {
   return access(host);
  }
  @Transactional(readOnly=true) public Object history(int host){return subscriptions.findTop50ByHostIdOrderByIdDesc(host);}
- private Access freeAccess(){var p=plans.findByCode("FREE_DEFAULT").orElse(null);return new Access(p==null?null:p.getId(),"Free","FREE",null,null,Set.of(),p==null?"Đăng ký nhà trọ và quản lý phòng cơ bản.":p.getDescription(),p==null?null:p.getMaxProperties(),p==null?null:p.getMaxRooms(),p==null?null:p.getMaxImages());}
- @Transactional public void ensureFree(){if(plans.findByCode("FREE_DEFAULT").isEmpty()){var p=plans.findAll().stream().filter(row->"FREE".equals(row.getType())).findFirst().orElseGet(HostPlan::new);p.setCode("FREE_DEFAULT");p.setName("Free");p.setType("FREE");p.setPrice(BigDecimal.ZERO);p.setDurationDays(0);p.setActive(true);p.setDescription("Đăng ký nhà trọ, quản lý phòng và cập nhật trạng thái thủ công.");plans.saveAndFlush(p);}}
+ private Access freeAccess() {
+  var plan = plans.findByCode("FREE_DEFAULT").orElse(null);
+  return new Access(plan == null ? null : plan.getId(), "Free", "FREE", null, null, Set.of(),
+          plan == null ? "Đăng ký nhà trọ và quản lý phòng cơ bản." : plan.getDescription(),
+          plan == null || plan.getMaxProperties() == null ? FREE_MAX_PROPERTIES : plan.getMaxProperties(),
+          plan == null || plan.getMaxRooms() == null ? FREE_MAX_ROOMS : plan.getMaxRooms(),
+          plan == null ? null : plan.getMaxImages());
+ }
+
+ @Transactional public void ensureFree() {
+  var existing = plans.findByCode("FREE_DEFAULT");
+  if (existing.isPresent()) {
+   applyFreeQuotaDefaults(existing.get());
+   return;
+  }
+  var plan = plans.findAll().stream().filter(row -> "FREE".equals(row.getType())).findFirst().orElseGet(HostPlan::new);
+  plan.setCode("FREE_DEFAULT");
+  plan.setName("Free");
+  plan.setType("FREE");
+  plan.setPrice(BigDecimal.ZERO);
+  plan.setDurationDays(0);
+  plan.setActive(true);
+  plan.setDescription("Đăng ký nhà trọ, quản lý phòng và cập nhật trạng thái thủ công.");
+  applyFreeQuotaDefaults(plan);
+  plans.saveAndFlush(plan);
+ }
+
+ private static void applyFreeQuotaDefaults(HostPlan plan) {
+  if (plan.getMaxProperties() == null) plan.setMaxProperties(FREE_MAX_PROPERTIES);
+  if (plan.getMaxRooms() == null) plan.setMaxRooms(FREE_MAX_ROOMS);
+ }
  @Transactional(readOnly=true) public Object overview(){var hosts=users.findByRoleAndStatusOrderByUserIdAsc(UserRole.ROOM_HOST,UserStatus.ACTIVE);var rows=hosts.stream().map(u->Map.of("id",u.getUserId(),"name",Objects.toString(u.getFullName(),""),"email",Objects.toString(u.getEmail(),""),"access",access(u.getUserId()))).toList();return Map.of("grantsTotal",subscriptions.count(),"offered",plans.findAll().stream().filter(HostPlan::isActive).count(),"hosts",rows,"history",subscriptions.findTop500ByOrderByIdDesc());}
- public void checkRooms(int owner){Integer limit=access(owner).maxRooms();if(limit!=null&&rooms.countByProperty_Owner_UserId(owner)>limit)throw bad("Đã vượt hạn mức "+limit+" phòng của gói. Vui lòng nâng cấp trước khi thêm phòng.");}
- public void checkProperty(int owner){Integer limit=access(owner).maxProperties();if(limit!=null&&registrations.findByUser_UserIdOrderByCreatedAtDesc(owner).stream().filter(r->r.getTargetPropertyId()==null&&r.getStatus()!=RegistrationStatus.REJECTED).count()>=limit)throw bad("Đã đạt hạn mức "+limit+" nhà trọ/hồ sơ của gói.");}
+ // Creation callers hold the owner's write lock until the transaction completes.
+ public void checkRooms(int owner, int additionalRooms) {
+  if (additionalRooms == 0) return;
+  Integer limit = access(owner).maxRooms();
+  if (limit != null && rooms.countByProperty_Owner_UserId(owner) + additionalRooms > limit) {
+   throw bad("Gói hiện tại cho phép tối đa " + limit + " phòng. Hãy kiểm tra hạn mức trước khi thêm phòng.");
+  }
+ }
+ public boolean canCreateProperty(int owner) {
+  Integer limit = access(owner).maxProperties();
+  return limit == null || propertyUsage(owner) < limit;
+ }
+ public void checkProperty(int owner) {
+  if (!canCreateProperty(owner)) throw bad("Đã đạt hạn mức nhà trọ của gói hiện tại.");
+ }
+ private long propertyUsage(int owner) {
+  return properties.countByOwner_UserId(owner) + registrations.countNewPropertyReservations(owner);
+ }
+ void quotaChanged(int owner) {
+  events.publishEvent(new ViewingUpdates.Changed(owner));
+ }
  public void checkImages(int owner,int count,int previous){Integer limit=access(owner).maxImages();if(limit!=null&&count>previous&&count>limit)throw bad("Gói hiện tại cho phép tối đa "+limit+" ảnh mỗi loại phòng.");}
  private static AppException bad(String message){return new AppException(message,HttpStatus.BAD_REQUEST);}
 }

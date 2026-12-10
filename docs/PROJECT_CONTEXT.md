@@ -127,7 +127,7 @@ flowchart LR
     Browser[Browser] --> SPA[React SPA :5173]
     SPA --> HTTP[services/*.js - fetch/JWT]
     HTTP --> Proxy[Vite proxy /api]
-    Proxy --> Security[Spring Security / JWT :18080]
+    Proxy --> Security[Spring Security / JWT :8080]
     Security --> Controller[REST controllers / DTO validation]
     Controller --> Service[Business services / transactions]
     Service --> Repository[Spring Data JPA repositories]
@@ -367,8 +367,8 @@ Không tự import SQL hay chạy cleanup database để "đồng bộ" tài li�
 
 ## 10. Chạy và kiểm chứng
 
-- Backend: MySQL `hlrcs`, Web API mặc định 18080; Vite 5173 proxy `/api`
-  tới 18080 hoặc `API_TARGET` cấu hình ở môi trường frontend. App API dùng
+- Backend: MySQL `hlrcs`, Web API mặc định 8080; Vite 5173 proxy `/api`
+  tới 8080 hoặc `API_TARGET` cấu hình ở môi trường frontend. App API dùng
   8081 và Expo dùng 8082.
 - CORS hỗ trợ localhost/127.0.0.1:5173. SPA cần fallback index.html khi deploy.
 - Lệnh từ root: `./mvnw.cmd spring-boot:run`; trong frontend:

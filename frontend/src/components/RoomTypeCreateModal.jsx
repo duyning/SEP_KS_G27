@@ -12,6 +12,7 @@ import {
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Sparkles, Trash2, Upload } from 'lucide-react';
 import { MotionButton } from './motion/MotionUI.jsx';
 import { Modal } from './PortalUI.jsx';
+import { useHostPlan } from './HostPlans.jsx';
 import { hostApi } from '../services/host.js';
 import { getRoomTypeDescriptionSuggestion } from '../services/room-type-writing.js';
 import { WATER_METHOD_META, waterMethodMeta } from '../services/utilities-v2.js';
@@ -66,6 +67,12 @@ export default function RoomTypeCreateModal({
   onSaveDraft,
   missingPhotos = 0,
 }) {
+  const hostPlan = useHostPlan();
+  const planMaxImages = hostPlan?.access?.maxImages != null
+    ? Math.min(10, Math.max(1, Number(hostPlan.access.maxImages)))
+    : null;
+  const displayMaxImages = planMaxImages ?? 10;
+  const existingImageCount = type?.images?.length ?? 0;
   const draftMode = Boolean(onSaveDraft);
   const requireDetails = !type;
   const reduce = useShouldReduceMotion();
@@ -111,6 +118,9 @@ export default function RoomTypeCreateModal({
       }),
     [groups, oddRooms, excludedAutoRooms, existingRoomNumbers]
   );
+  const roomsRemaining = hostPlan?.remaining('rooms');
+  const roomQuotaExceeded = !type && !draftMode && step === 1 && roomsRemaining != null &&
+    (roomsRemaining === 0 || reconciled.totalRooms > roomsRemaining);
 
   const goTo = nextStep => {
     if (nextStep === step) return;
@@ -166,7 +176,10 @@ export default function RoomTypeCreateModal({
         combined.push(file);
       }
     }
-    const failure = validateRoomPhotos(combined, data.retainedImages);
+    const failure = validateRoomPhotos(combined, data.retainedImages, {
+      maxImages: planMaxImages,
+      existingCount: existingImageCount,
+    });
     if (failure) {
       setErrors(previous => ({ ...previous, photos: failure }));
       return;
@@ -279,8 +292,12 @@ export default function RoomTypeCreateModal({
 
   const submit = (event, deferRooms = false) => {
     event.preventDefault();
-    if (request.current) return;
-    const invalid = validateRoomType(data, { requireDetails });
+    if (request.current || roomQuotaExceeded) return;
+    const invalid = validateRoomType(data, {
+      requireDetails,
+      maxImages: planMaxImages,
+      existingCount: existingImageCount,
+    });
     setErrors(invalid);
     setError('');
     if (Object.keys(invalid).length) {
@@ -318,6 +335,7 @@ export default function RoomTypeCreateModal({
       const created = type || deferRooms
         ? await hostApi.saveRoomType(type?.roomTypeId ?? null, payload, details.photos, signal)
         : await hostApi.createRoomTypeWithRooms(payload, roomBatchPayload(reconciled.rows), details.photos, signal);
+      if (!type && !deferRooms) await hostPlan?.reload();
       if (!signal.aborted) onCreated(created);
     });
   };
@@ -482,10 +500,10 @@ export default function RoomTypeCreateModal({
                             <Upload size={15} />
                             Chọn ảnh từ máy
                           </MotionButton>
-                          <span>{data.photos.length + data.retainedImages.length}/10 ảnh</span>
+                          <span>{data.photos.length + data.retainedImages.length}/{displayMaxImages} ảnh</span>
                         </div>
                         <small id="rt-photo-hint">
-                          <Upload size={12} /> {requireDetails ? 'Ít nhất 1 ảnh' : 'Chọn nhiều ảnh từ máy'} · Tối đa 10 ảnh, 5 MB/ảnh · Ảnh đầu tiên là ảnh đại diện.
+                          <Upload size={12} /> {requireDetails ? 'Ít nhất 1 ảnh' : 'Chọn nhiều ảnh từ máy'} · Tối đa {displayMaxImages} ảnh{planMaxImages != null && planMaxImages < 10 ? ' theo gói hiện tại' : ''}, 5 MB/ảnh · Ảnh đầu tiên là ảnh đại diện.
                         </small>
                         {missingPhotos > 0 && <p role="status">
                           Chọn lại ảnh loại phòng sau khi mở bản nháp. Lần trước đã chọn {missingPhotos} ảnh.
@@ -635,6 +653,9 @@ export default function RoomTypeCreateModal({
               {error}
             </p>
           )}
+          {roomQuotaExceeded && <p className="rt-submit-error" role="status">
+            {roomsRemaining === 0 ? 'Đã đạt hạn mức phòng của gói hiện tại.' : `Gói hiện tại chỉ còn ${roomsRemaining} phòng có thể tạo.`}
+          </p>}
         </div>
 
         <footer className="rt-modal-footer">
@@ -652,7 +673,7 @@ export default function RoomTypeCreateModal({
             <MotionButton
               type="submit"
               className="p-button primary"
-              disabled={busy}
+              disabled={busy || roomQuotaExceeded}
               aria-label={!type && step === 1 && !busy ? `Tạo loại phòng và ${reconciled.totalRooms} phòng` : undefined}
             >
               {busy ? (

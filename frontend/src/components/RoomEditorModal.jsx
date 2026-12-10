@@ -8,7 +8,8 @@ import { ROOM_AMENITIES, money } from '../services/room-types.js';
 import '../styles/room-modals.css';
 import { editRoom, emptyRoom, roomPayload, validateRoom } from '../services/rooms.js';
 
-export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSaved}) {
+export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSaved,creationBlocked=false}) {
+  const quotaReached = !room && creationBlocked;
   const [data,setData]=useState(()=>room?editRoom(room):emptyRoom(defaultTypeId));
   const [errors,setErrors]=useState({});const [failure,setFailure]=useState('');const [busy,setBusy]=useState(false);
   const request=useRef();const form=useRef();
@@ -18,13 +19,13 @@ export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSave
   const input=key=>({id:`room-${key}`,value:data[key],onChange:event=>update(key,event.target.value),'aria-invalid':Boolean(errors[key]),'aria-describedby':errors[key]?`room-error-${key}`:undefined});
   const error=key=>errors[key]&&<p className="hr-field-error" id={`room-error-${key}`} role="alert">{errors[key]}</p>;
   const submit=async event=>{
-    event.preventDefault();if(request.current)return;
+    event.preventDefault();if(request.current||quotaReached)return;
     const rawInvalid=validateRoom(data,types);
     if(room&&room.status==='OCCUPIED'&&data.status==='OCCUPIED'){delete rawInvalid.leaseStartDate;delete rawInvalid.leaseEndDate;}
     const invalid=rawInvalid;setErrors(invalid);setFailure('');
     if(Object.keys(invalid).length){requestAnimationFrame(()=>form.current?.querySelector('[aria-invalid=true]')?.focus());return;}
     const controller=new AbortController();request.current=controller;setBusy(true);
-    try{const saved=await hostApi.saveRoom(room?.roomId??null,roomPayload(data),controller.signal);if(!controller.signal.aborted)onSaved(saved);}
+    try{const saved=await hostApi.saveRoom(room?.roomId??null,roomPayload(data),controller.signal);if(!controller.signal.aborted)await onSaved(saved);}
     catch(cause){if(!controller.signal.aborted){setFailure(cause.message);setErrors(cause.fields||{});}}
     finally{if(request.current===controller)request.current=null;if(!controller.signal.aborted)setBusy(false);}
   };
@@ -50,6 +51,6 @@ export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSave
       {data.overridePrice&&<div className="hr-field"><UIField htmlFor="room-customPrice">Giá thuê riêng (đ/tháng) <b>*</b></UIField><input {...input('customPrice')} inputMode="numeric" maxLength={9} required placeholder="Nhập giá thuê riêng"/>{error('customPrice')}</div>}{!data.overridePrice&&error('customPrice')}
       <div className="rm-effective-price"><span>Giá sẽ áp dụng</span><output htmlFor="room-customPrice room-roomTypeId">{data.overridePrice?(/^\d+$/.test(data.customPrice)&&+data.customPrice>0&&+data.customPrice<=999999999?`${money(+data.customPrice)} / tháng`:'Nhập giá riêng hợp lệ'):type?`${money(type.price)} / tháng`:'Chưa chọn loại phòng'}</output></div>
       </section></div>
-    </fieldset>{failure&&<p className="hr-error" role="alert">{failure}</p>}</div><footer className="hr-modal-footer rm-footer"><MotionButton type="button" className="p-button" disabled={busy} onClick={onClose}>Hủy bỏ</MotionButton><MotionButton type="submit" className="p-button primary" disabled={busy}>{busy?<><LoaderCircle size={15} className="spin"/>Đang lưu...</>:'Lưu phòng'}</MotionButton></footer></form>
+    </fieldset>{(quotaReached||failure)&&<p className="hr-error" role="alert">{quotaReached?'Đã đạt hạn mức phòng của gói hiện tại.':failure}</p>}</div><footer className="hr-modal-footer rm-footer"><MotionButton type="button" className="p-button" disabled={busy} onClick={onClose}>Hủy bỏ</MotionButton><MotionButton type="submit" className="p-button primary" disabled={busy||quotaReached}>{busy?<><LoaderCircle size={15} className="spin"/>Đang lưu...</>:'Lưu phòng'}</MotionButton></footer></form>
   </Modal>;
 }

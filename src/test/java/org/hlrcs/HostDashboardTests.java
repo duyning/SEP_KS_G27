@@ -261,7 +261,11 @@ class HostDashboardTests {
         assertEquals(1,properties.findByOwner_UserIdOrderByPropertyIdAsc(owner.getUserId()).size());
         assertEquals(409,staffReview(staff,id,"APPROVE","").statusCode());
         var next=registrationDetails();next.put("name","Second property after combined approval");
-        String host=token(users.findById(owner.getUserId()).orElseThrow());assertEquals(200,submitRegistration(host,next,true,false).statusCode());
+        String host=token(users.findById(owner.getUserId()).orElseThrow());
+        assignQuotaPlan(owner, "FREE");
+        assertEquals(400, submitRegistration(host,next,true,false).statusCode());
+        assignQuotaPlan(owner, "PAID");
+        assertEquals(200,submitRegistration(host,next,true,false).statusCode());
         var edit=json.readTree(propertyEdit(host,id).body()).path("data");
         var updated=registrationDetails();updated.put("description","Updated description after the initial combined property approval.");
         var change=resubmit(host,id,edit.path("versionToken").asString(),updated,retainedPhotos(id),"idCard","%PDF-replacement after onboarding");
@@ -303,6 +307,7 @@ class HostDashboardTests {
     @Autowired RoomRepository physicalRooms;
     @Autowired RentalContractRepository rentalContracts;
     @Autowired HostApplicationRepository hostApplications;
+    @Autowired HostSubscriptionRepository hostSubscriptions;
     @Autowired org.hlrcs.service.DevelopmentVerificationAssignments fixtureAssignments;
     @Autowired org.hlrcs.security.JwtTokenProvider fixtureTokens;
     private final HttpClient client = HttpClient.newHttpClient();
@@ -802,14 +807,42 @@ class HostDashboardTests {
         assertEquals(400, submitRegistration(token, details, true, true).statusCode());
         assertEquals(0, registrations.countByUser_UserIdAndStatus(host.getUserId(), RegistrationStatus.PENDING));
     }
-    @Test void registrationPermissionsAreEnforcedAndExistingPropertyDoesNotBlockNewSubmission() throws Exception {
+    @Test void registrationPermissionsAndFreePropertyQuotaAreEnforced() throws Exception {
         assertEquals(401, submitRegistration(null, registrationDetails(), true, false).statusCode());
         assertEquals(403, submitRegistration(token(account(UserRole.USER)), registrationDetails(), true, false).statusCode());
         assertEquals(403, currentRegistration(token(account(UserRole.STAFF))).statusCode());
         var host = account(UserRole.ROOM_HOST);
-        properties.save(Property.builder().owner(host).name("Already owned property").build());
-        assertEquals(200, submitRegistration(token(host), registrationDetails(), true, false).statusCode());
+        assignQuotaPlan(host, "FREE");
+        String jwt = token(host);
+        var first = submitRegistration(jwt, registrationDetails(), true, false);
+        assertEquals(200, first.statusCode(), first.body());
+        var free = json.readTree(hostGet(jwt, "/plan").body()).path("data");
+        assertEquals("FREE", free.path("type").asString());
+        assertEquals(1, free.path("maxProperties").asInt());
+        assertEquals(20, free.path("maxRooms").asInt());
+        assertEquals(1, free.path("usage").path("properties").asInt());
+        var eligibility = json.readTree(hostGet(jwt, "/property-registrations/eligibility").body()).path("data");
+        assertFalse(eligibility.path("canRegister").asBoolean());
+        assertEquals("PLAN_LIMIT", eligibility.path("reason").asString());
+        var second = registrationDetails();
+        second.put("name", "Second property blocked by Free");
+        assertEquals(400, submitRegistration(jwt, second, true, false).statusCode());
         assertEquals(1, registrations.countByUser_UserIdAndStatus(host.getUserId(), RegistrationStatus.PENDING));
+
+        int registrationId = json.readTree(first.body()).path("data").path("registrationId").asInt();
+        assertEquals(200, staffReview(token(account(UserRole.STAFF)), registrationId, "REJECT", "Missing ownership proof").statusCode());
+        assertTrue(json.readTree(hostGet(jwt, "/property-registrations/eligibility").body()).path("data").path("canRegister").asBoolean());
+        assertEquals(200, submitRegistration(jwt, second, true, false).statusCode());
+    }
+
+    private void assignQuotaPlan(User host, String type) {
+        var subscription = new HostSubscription();
+        subscription.setHostId(host.getUserId());
+        subscription.setPlanName("Quota test plan");
+        subscription.setPlanType(type);
+        subscription.setStartsAt(java.time.Instant.now());
+        subscription.setExpiresAt(java.time.Instant.now().plusSeconds(3600));
+        hostSubscriptions.save(subscription);
     }
     @Test void concurrentRegistrationRequestsCreateOnlyOnePendingRecord() throws Exception {
         var host = account(UserRole.ROOM_HOST);
@@ -906,6 +939,7 @@ class HostDashboardTests {
     }
     @Test void ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms() throws Exception {
         var host = account(UserRole.ROOM_HOST);
+        assignQuotaPlan(host, "PAID");
         String hostToken = token(host);
         assertTrue(json.readTree(hostGet(hostToken,"/property-registrations/eligibility").body()).path("data").path("canRegister").asBoolean());
         int id = json.readTree(submitRegistration(hostToken,registrationDetails(),true,false).body()).path("data").path("registrationId").asInt();
@@ -1162,6 +1196,45 @@ class HostDashboardTests {
     private Map<String,Object> roomDetails(int typeId,String number) {
         return new java.util.HashMap<>(Map.of("roomTypeId",typeId,"roomNumber",number,"floor","Tầng 1","status","VACANT"));
     }
+
+    @Test void freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations() throws Exception {
+        var owner = account(UserRole.ROOM_HOST);
+        assignQuotaPlan(owner, "FREE");
+        String jwt = token(owner);
+        var property = properties.save(Property.builder().owner(owner).name("Quota test property").status("ACTIVE").build());
+        var type = roomTypes.save(RoomType.builder().property(property).roomType("Standard").price(new BigDecimal("2000000")).build());
+        int typeId = type.getRoomTypeId();
+        var initial = java.util.stream.IntStream.rangeClosed(1, 19)
+                .mapToObj(number -> mixedRoom(typeId, "Quota-" + number, "Tầng 1")).toList();
+        assertEquals(200, createMixedLayout(jwt, property.getPropertyId(), initial).statusCode());
+        assertEquals(400, createMixedLayout(jwt, property.getPropertyId(), java.util.List.of(
+                mixedRoom(typeId, "Quota-20", "Tầng 1"), mixedRoom(typeId, "Quota-21", "Tầng 1"))).statusCode());
+        assertEquals(19, physicalRooms.countByProperty_Owner_UserId(owner.getUserId()));
+
+        var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> createQuotaRoom(jwt, typeId, "Quota-20"));
+        var second = java.util.concurrent.CompletableFuture.supplyAsync(() -> createQuotaRoom(jwt, typeId, "Quota-21"));
+        var results = java.util.stream.Stream.of(first.get(), second.get()).toList();
+        assertEquals(java.util.List.of(200, 400), results.stream().map(HttpResponse::statusCode).sorted().toList());
+        var usage = json.readTree(hostGet(jwt, "/plan").body()).path("data").path("usage");
+        assertEquals(20, usage.path("rooms").asInt());
+
+        var saved = results.stream().filter(response -> response.statusCode() == 200).findFirst().orElseThrow();
+        var room = json.readTree(saved.body()).path("data");
+        int id = room.path("roomId").asInt();
+        assertEquals(200, roomWrite(jwt, "PUT", id, roomDetails(typeId, room.path("roomNumber").asString())).statusCode());
+        assertEquals(200, roomWrite(jwt, "DELETE", id, null).statusCode());
+        assertEquals(200, createQuotaRoom(jwt, typeId, "Quota-reopened").statusCode());
+        assertEquals(20, physicalRooms.countByProperty_Owner_UserId(owner.getUserId()));
+    }
+
+    private HttpResponse<String> createQuotaRoom(String jwt, int typeId, String number) {
+        try {
+            return roomWrite(jwt, "POST", null, roomDetails(typeId, number));
+        } catch (Exception e) {
+            throw new java.util.concurrent.CompletionException(e);
+        }
+    }
+
     private HttpResponse<String> roomWrite(String auth,String method,Integer id,Map<String,Object> data) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms"+(id==null?"":"/"+id))).header("Content-Type","application/json");
         if(auth!=null)request.header("Authorization","Bearer "+auth);

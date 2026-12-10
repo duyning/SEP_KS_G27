@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8091
     api_token: str = ""
+    log_level: str = "INFO"
     device: str = "cpu"
     model_dir: str = "./models"
     warmup_on_startup: bool = True
@@ -14,6 +15,7 @@ class Settings(BaseSettings):
     max_workers: int = 2
 
     ocr_lang: str = "vi"
+    text_recognition_model_dir: str | None = None
     enable_structure_v3: bool = True
     ocr_confidence_threshold: float = 0.78
 

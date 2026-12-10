@@ -7,14 +7,16 @@ pydantic-settings==2.6.1
 jsonschema==4.23.0
 
 # Computer Vision & Image Quality
-opencv-python-headless==4.10.0.84
-numpy==1.26.4
+# Keep the OpenCV distribution required by PaddleX and the verified CPU NumPy version.
+opencv-contrib-python==4.10.0.84
+numpy==1.24.4
 Pillow==11.0.0
 
 # OCR & Document Layout Analysis (PaddleOCR + PP-StructureV3)
 # For GPU (NVIDIA RTX 3050 CUDA 12.4), install paddlepaddle-gpu per official PaddlePaddle matrix.
-paddlepaddle==3.0.0
-paddleocr==3.0.0
+paddlepaddle==3.1.0
+paddleocr[doc-parser]==3.3.2
+paddlex==3.3.2
 
 # PDF rendering & Testing
 pypdfium2==4.30.0

@@ -36,11 +36,13 @@ public class PropertyRegistrationService {
 
     public record Eligibility(boolean canRegister, String reason, Integer identityApplicationId, boolean hasIdentityBackImage) {}
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Eligibility eligibility() {
         var owner=authService.getCurrentUser();
         Integer identityId=approvedIdentityId(owner.getUserId());
-        return new Eligibility(true, "ELIGIBLE", identityId, identityId!=null&&hostIdentities.existsByApplicationIdAndBackContentIsNotNull(identityId));
+        boolean canRegister = hostPlans.canCreateProperty(owner.getUserId());
+        return new Eligibility(canRegister, canRegister ? "ELIGIBLE" : "PLAN_LIMIT", identityId,
+                identityId != null && hostIdentities.existsByApplicationIdAndBackContentIsNotNull(identityId));
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +77,8 @@ public class PropertyRegistrationService {
         }
         String address=request.addressDetail().trim()+", "+request.commune();
         boolean duplicate=registrations.findByUser_UserIdOrderByCreatedAtDesc(owner.getUserId()).stream()
-                .anyMatch(row->row.getStatus()!=RegistrationStatus.REJECTED && row.getName().trim().equalsIgnoreCase(request.name().trim())
+                .anyMatch(row->row.getStatus()!=RegistrationStatus.REJECTED && row.getStatus()!=RegistrationStatus.CANCELLED
+                        && row.getName().trim().equalsIgnoreCase(request.name().trim())
                         && Objects.toString(row.getAddress(),"").trim().equalsIgnoreCase(address));
         if(duplicate)throw new AppException("Nhà trọ có cùng tên và địa chỉ đã được đăng ký. Vui lòng xem hồ sơ tại Nhà trọ của tôi.",HttpStatus.CONFLICT);
         hostPlans.checkProperty(owner.getUserId());
@@ -96,6 +99,7 @@ public class PropertyRegistrationService {
                     .contentType(savedIdentity.getBackContentType()).fileContent(savedIdentity.getBackContent().clone()).build());
         saveFile(registration, "FIRE_SAFETY", fireSafety, true);
         publisher.publishEvent(new AutomaticVerificationAssignment.Submitted(registration.getRegistrationId()));
+        hostPlans.quotaChanged(owner.getUserId());
         return PropertyRegistrationResponse.from(registration);
     }
 

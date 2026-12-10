@@ -40,13 +40,13 @@ This configuration compiles with Maven and starts Spring Boot plus the Vite fron
 It has no IntelliJ `Make` step, so it does not depend on the JPS build server connection.
 Use the configured Java 17 SDK. The working directory is the repository root.
 
-The shared Full Stack configurations and `run-local.cmd` use Web API port 18080
+The shared Full Stack configurations and `run-local.cmd` use Web API port 8080
 and Vite port 5173. The launcher sets `API_TARGET` for the Vite proxy. The mobile
 launcher uses App API port 8081 and Expo port 8082.
 
 To run both, start one Full Stack configuration, wait for Vite on 5173, then run
 `npm run dev` in `mobile`. The mobile launcher reuses the running web services.
-If IntelliJ reports that port 18080 is in use, use the existing web session or stop
+If IntelliJ reports that port 8080 is in use, use the existing web session or stop
 it from its original launcher before starting a new one.
 The JVM socket temporary directory is set to `target` (created by Maven before startup).
 On this machine the default short-name TEMP path caused `Selector.open()` to fail with
@@ -73,7 +73,7 @@ by the existing full-stack launcher. Stop the command with Ctrl+C to stop both p
 
 Frontend: http://127.0.0.1:5173/community
 
-Backend: http://127.0.0.1:18080/api/community/posts
+Backend: http://127.0.0.1:8080/api/community/posts
 
 ## IntelliJ abnormal build process termination
 

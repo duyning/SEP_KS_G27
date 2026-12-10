@@ -9,6 +9,7 @@ import org.hlrcs.repository.HostApplicationRepository;
 import org.hlrcs.repository.HostPlanRepository;
 import org.hlrcs.repository.HostSubscriptionRepository;
 import org.hlrcs.repository.PropertyRegistrationRepository;
+import org.hlrcs.repository.PropertyRepository;
 import org.hlrcs.repository.RoomRepository;
 import org.hlrcs.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +38,7 @@ class HostPlanTransitionTests {
     private final AuthService auth = mock(AuthService.class);
     private final HostPlanService service = new HostPlanService(mock(HostPlanRepository.class), subscriptions,
             users, auth, mock(RoomRepository.class), mock(PropertyRegistrationRepository.class),
-            applications, mock(ApplicationEventPublisher.class));
+            applications, mock(ApplicationEventPublisher.class), mock(PropertyRepository.class));
     private final User host = User.builder().userId(42).role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE)
             .createdAt(LocalDateTime.parse("2026-12-01T10:00:00")).build();
 

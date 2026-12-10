@@ -9,7 +9,7 @@ Python + FastAPI microservice providing OpenCV image preprocessing, quality gati
 - `POST /v1/identity/scan`: OpenCV preprocessing + PaddleOCR + CCCD QR ROI crop + deterministic grounded field hints.
 - `POST /v1/contracts/analyze`: Multi-page image/PDF rendering (`pypdfium2`) + OpenCV preprocessing + PaddleOCR + PP-StructureV3 layout & section analysis.
 
-## Local Setup (Python 3.10–3.12)
+## Local Setup (Python 3.11)
 
 ```bash
 cd document-ai-service
@@ -20,14 +20,16 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-# CPU PaddlePaddle:
-pip install paddlepaddle==3.0.0
-# OR NVIDIA GPU (RTX 3050 / CUDA 12.x):
-# pip install paddlepaddle-gpu==3.0.0 -i https://www.paddlepaddle.org.cn/packages/stable/cu123/
 
 cp .env.example .env
-uvicorn app.main:app --host 0.0.0.0 --port 8091
+uvicorn app.main:app --host 127.0.0.1 --port 8091
 ```
+
+For Vietnamese recognition with a custom PP-OCRv5 export, set
+`DOC_AI_TEXT_RECOGNITION_MODEL_DIR` in `.env` to the local directory that contains
+`inference.json`, `inference.pdiparams`, and `inference.yml`. Use the dictionary
+bundled with the trained weights. Changing a dictionary alone does not add
+characters to a trained recognizer. Only use weights licensed for your deployment.
 
 ## Docker Setup
 

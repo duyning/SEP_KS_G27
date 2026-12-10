@@ -15,6 +15,13 @@ class PreprocessResult:
     applied_steps: List[str] = field(default_factory=list)
 
 
+def decode_image_bytes(data: bytes) -> np.ndarray:
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None or not image.size:
+        raise ValueError("Không thể đọc tệp ảnh.")
+    return image
+
+
 def _order_quad_points(pts: np.ndarray) -> np.ndarray:
     rect = np.zeros((4, 2), dtype="float32")
     s = pts.sum(axis=1)

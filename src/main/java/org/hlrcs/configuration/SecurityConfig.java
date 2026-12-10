@@ -129,6 +129,7 @@ public class SecurityConfig {
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, org.hlrcs.service.RoomSheetSyncService.WEBHOOK_PATH).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/webhooks/payos/host-plans").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
                         .requestMatchers("/api/auth/profile/phone/**", "/api/auth/profile/password-reset/**").authenticated()

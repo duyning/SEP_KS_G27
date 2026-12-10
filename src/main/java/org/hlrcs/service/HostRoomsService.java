@@ -161,6 +161,7 @@ public class HostRoomsService {
                 .orElseThrow(()->new ResourceNotFoundException("Loại phòng liên kết không tồn tại hoặc không thuộc nhà trọ của bạn."));
         var property=type.getProperty();
         if(!"ACTIVE".equalsIgnoreCase(property.getStatus())||(property.getRegistration()!=null&&property.getRegistration().getStatus()!=RegistrationStatus.APPROVED))throw new AppException("Nhà trọ chưa được phê duyệt hoặc chưa hoạt động.",HttpStatus.CONFLICT);
+        if (id == null) hostPlans.checkRooms(owner.getUserId(), 1);
         if(value.customPrice()==null&&(type.getPrice()==null||type.getPrice().signum()<=0))throw new BadRequestException("Loại phòng chưa có giá hợp lệ. Hãy cập nhật loại phòng hoặc nhập giá riêng.");
         var room=id==null?Room.builder().property(property).build():owned(id);
         if(!room.getProperty().getPropertyId().equals(property.getPropertyId()))throw new BadRequestException("Không được chuyển phòng sang nhà trọ khác.");
@@ -192,7 +193,9 @@ public class HostRoomsService {
             tenancies.syncDates(room);
         }
         room.setRoomType(type);room.setRoomNumber(number);room.setFloor(floor);room.setStatus(value.status());room.setCustomPrice(value.customPrice());
-        try{rooms.saveAndFlush(room);if(id==null)hostPlans.checkRooms(owner.getUserId());}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã tồn tại. Vui lòng tải lại và chọn ký hiệu khác.",HttpStatus.CONFLICT);}return mapper.summary(room);
+        try{rooms.saveAndFlush(room);}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã tồn tại. Vui lòng tải lại và chọn ký hiệu khác.",HttpStatus.CONFLICT);}
+        if (id == null) hostPlans.quotaChanged(owner.getUserId());
+        return mapper.summary(room);
     }
     private void invalidate(org.hlrcs.entity.RoomType type) {
         type.setAvailabilityConfirmedAt(null);
@@ -305,6 +308,7 @@ public class HostRoomsService {
         var property=properties.findById(request.propertyId()).filter(p->p.getOwner().getUserId().equals(owner.getUserId()))
                 .orElseThrow(()->new ResourceNotFoundException("Không tìm thấy nhà trọ của bạn."));
         active(property);
+        hostPlans.checkRooms(owner.getUserId(), request.rooms().size());
         var available=types.findByProperty_PropertyId(property.getPropertyId()).stream().collect(java.util.stream.Collectors.toMap(org.hlrcs.entity.RoomType::getRoomTypeId,t->t));
         var existing = RoomRules.numberKeys(rooms.findRoomNumbers(property.getPropertyId(), -1));
         var created=new java.util.ArrayList<Room>();
@@ -317,7 +321,8 @@ public class HostRoomsService {
             created.add(Room.builder().property(property).roomType(type).roomNumber(number).floor(floor).status("VACANT").publicVisible(false).build());
         }
         created.stream().map(Room::getRoomType).distinct().forEach(this::invalidate);
-        try{rooms.saveAllAndFlush(created);hostPlans.checkRooms(auth.getCurrentUser().getUserId());}catch(org.springframework.dao.DataIntegrityViolationException e){throw new AppException("Có số phòng đã tồn tại. Tải lại dữ liệu và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        try{rooms.saveAllAndFlush(created);}catch(org.springframework.dao.DataIntegrityViolationException e){throw new AppException("Có số phòng đã tồn tại. Tải lại dữ liệu và kiểm tra danh sách.",HttpStatus.CONFLICT);}
+        hostPlans.quotaChanged(owner.getUserId());
         return created.stream().map(mapper::summary).toList();
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
@@ -363,9 +368,10 @@ public class HostRoomsService {
 
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void delete(Integer id) {
-        users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();var room=owned(id);
+        var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();var room=owned(id);
         if("OCCUPIED".equals(room.getStatus()))throw new AppException("Phòng đang có người thuê. Cần cập nhật trạng thái thực tế trước khi xóa.",HttpStatus.CONFLICT);
         invalidate(room.getRoomType());
         rooms.delete(room);rooms.flush();
+        hostPlans.quotaChanged(owner.getUserId());
     }
 }

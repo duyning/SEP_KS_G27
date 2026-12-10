@@ -35,6 +35,7 @@ public class StaffService {
     private final jakarta.persistence.EntityManager entityManager;
     private final ServiceComplaintRepository serviceComplaints;
     private final HostOnboardingService onboarding;
+    private final HostPlanService hostPlans;
 
     private PropertyRegistrationRequest submission(PropertyRegistration registration) {
         if (registration.getRegistrationDetails() == null) return null;
@@ -60,7 +61,8 @@ public class StaffService {
                 registration.getUser().getFullName(), registration.getUser().getEmail(), registration.getUser().getPhoneNumber(),
                 details == null ? null : details.managerName(), details == null ? null : details.contactPhone(), details == null ? null : details.propertyType(),
                 registration.getStatus().name(), registration.getCreatedAt(), registration.getReviewedAt(),
-                registration.getReviewer() == null ? null : registration.getReviewer().getFullName(), count, required, cover,
+                registration.getOfficialVerificationReference() != null ? "Hệ thống xác minh"
+                        : registration.getReviewer() == null ? null : registration.getReviewer().getFullName(), count, required, cover,
                 registration.getUser().getUserId(), registration.getTargetPropertyId(), registration.getSubmittedAt(),
                 assignedStaffName, registration.getAssignmentVersion(), verificationAccess.canReview(registration),
                 readyForApproval, photoCount, publishedPropertyId, registration.getReasonNote(), !PropertyReverification.reasons(registration.getReverificationReasonsJson(),json).isEmpty(), PropertyReverification.reasons(registration.getReverificationReasonsJson(),json),registration.isHostOnboarding());
@@ -82,8 +84,12 @@ public class StaffService {
             else if (Set.of("OWNERSHIP", "ID_CARD", "ID_CARD_BACK", "FIRE_SAFETY").contains(Objects.toString(file.getDocumentType(), ""))) privateFiles.add(value);
         }
         var published=registration.getTargetPropertyId()==null||registration.getBaseRegistrationId()==null?null:properties.findById(registration.getTargetPropertyId()).filter(p->p.getOwner().getUserId().equals(registration.getUser().getUserId())).flatMap(p->registrations.findById(registration.getBaseRegistrationId())).filter(r->r.getUser().getUserId().equals(registration.getUser().getUserId())).map(this::submission).orElse(null);
-        return new Detail(summary(registration), submission(registration), photos, privateFiles, registration.getReasonNote(),
-                logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("PROPERTY_REGISTRATION", id).stream().map(this::activity).toList(),published,
+        var history = new ArrayList<>(logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("PROPERTY_REGISTRATION", id).stream().map(this::activity).toList());
+        if (registration.getOfficialVerificationReference() != null) {
+            history.add(0, new Activity(-id, "Hệ thống xác minh", "PROPERTY_REGISTRATION", id, "APPROVED",
+                    registration.getReasonNote(), registration.getReviewedAt()));
+        }
+        return new Detail(summary(registration), submission(registration), photos, privateFiles, registration.getReasonNote(), history,published,
                 submissionEvents.findByRegistration_RegistrationIdOrderByCreatedAtAsc(id).stream().map(event->new SubmissionEvent(event.getEventId(),event.getActor().getFullName(),event.getAction(),event.getCreatedAt())).toList(),
                 registration.getAssignedStaff()==null?null:registration.getAssignedStaff().getUserId(), registration.getAssignedStaff()==null?null:registration.getAssignedStaff().getFullName(), registration.getAssignmentVersion(),
                 verificationAccess.canReview(registration),onboarding.applicantNote(registration),onboarding.accountApplication(registration));
@@ -128,37 +134,82 @@ public class StaffService {
         var reviewer = users.findById(auth.getCurrentUser().getUserId()).orElseThrow();
         boolean approve = decision.equals("APPROVE");
         if(owner.getStatus()!=UserStatus.ACTIVE)throw new AppException("Tài khoản đăng ký không còn hoạt động.",HttpStatus.CONFLICT);
-        if (approve) {
-            var data = submission(registration);
-            if (data == null || !Boolean.TRUE.equals(data.termsAccepted()) || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "PHOTO_0") || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "OWNERSHIP") || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "ID_CARD")) throw new BadRequestException("Hồ sơ thiếu dữ liệu hoặc tài liệu bắt buộc, chưa thể phê duyệt.");
-            if (properties.existsByRegistration_RegistrationId(id)) throw new AppException("Hồ sơ này đã được tạo thành nhà trọ.", HttpStatus.CONFLICT);
-            onboarding.approve(registration,owner,reviewer);
-            if(registration.getTargetPropertyId()==null){
-                properties.save(Property.builder().owner(owner).registration(registration).name(registration.getName()).address(registration.getAddress())
-                        .contactInfo(registration.getContactInfo()).googleMapLink(registration.getGoogleMapLink()).description(data.description()).status("ACTIVE").build());
-            }else{
-                var property=properties.findById(registration.getTargetPropertyId()).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy nhà trọ cần cập nhật."));
-                if(!property.getOwner().getUserId().equals(owner.getUserId())||property.getRegistration()==null||!Objects.equals(registration.getBaseRegistrationId(),property.getRegistration().getRegistrationId()))throw new AppException("Phiên bản công khai đã thay đổi. Không thể phê duyệt đề nghị cũ.",HttpStatus.CONFLICT);
-                property.getRegistration().setTargetPropertyId(property.getPropertyId());
-                property.setRegistration(registration);property.setName(registration.getName());property.setAddress(registration.getAddress());property.setContactInfo(registration.getContactInfo());property.setGoogleMapLink(registration.getGoogleMapLink());property.setDescription(data.description());
-                if (!PropertyReverification.reasons(registration.getReverificationReasonsJson(),json).isEmpty()) {
-                    property.setReverificationRequired(false);
-                    property.setReverificationReasonsJson(null);
-                }
-                properties.save(property);
-            }
-            for (var document : documents.findByRegistration_RegistrationId(id)) if (!Objects.toString(document.getDocumentType(), "").startsWith("PHOTO_")) document.setVerificationStatus("APPROVED");
-        }
+        if (approve) publishApprovedProperty(registration, owner, reviewer);
         registration.setStatus(supplement ? RegistrationStatus.NEEDS_SUPPLEMENT : approve ? RegistrationStatus.APPROVED : RegistrationStatus.REJECTED);
         registration.setReviewer(reviewer);
         registration.setReviewedAt(LocalDateTime.now());
         registration.setReasonNote(reason.isBlank() ? "Hồ sơ đã được phê duyệt." : reason);
-        registrations.saveAndFlush(registration);
-        String noticeTarget = registration.isHostOnboarding() ? "/become-host" : "/host/property/edit?registrationId="+id;
-        notices.send(registration.getUser(),"APPLICATION",registration.getStatus().name(),registration.getName(),registration.getReasonNote(),null,noticeTarget,id,null,null);
+        saveReviewAndNotify(registration);
+        if (!approve && !supplement && registration.getTargetPropertyId() == null) {
+            hostPlans.quotaChanged(owner.getUserId());
+        }
         logs.saveAndFlush(ModerationLog.builder().staff(reviewer).targetType("PROPERTY_REGISTRATION").targetId(id)
                 .action(supplement ? "REQUESTED_SUPPLEMENT" : approve ? "APPROVED" : "REJECTED").note(registration.getReasonNote()).build());
         return detail(id);
+    }
+
+    /** Called within the automatic verifier's transaction after locking and rechecking the submitted evidence. */
+    void approveVerifiedRegistration(PropertyRegistration registration, User owner, String reference) {
+        publishApprovedProperty(registration, owner, null);
+        registration.setRequestedFieldsJson(null);
+        registration.setFieldNotesJson(null);
+        registration.setStatus(RegistrationStatus.APPROVED);
+        registration.setReviewedAt(LocalDateTime.now());
+        registration.setReviewer(null);
+        registration.setOfficialVerificationReference(reference);
+        registration.setReasonNote("Hệ thống tự duyệt sau khi đối chiếu hồ sơ với nguồn xác minh chính thức.");
+        saveReviewAndNotify(registration);
+    }
+
+    private void publishApprovedProperty(PropertyRegistration registration, User owner, User reviewer) {
+        Integer id = registration.getRegistrationId();
+        var data = submission(registration);
+        if (data == null || !Boolean.TRUE.equals(data.termsAccepted())
+                || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "PHOTO_0")
+                || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "OWNERSHIP")
+                || !documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull(id, "ID_CARD")) {
+            throw new BadRequestException("Hồ sơ thiếu dữ liệu hoặc tài liệu bắt buộc, chưa thể phê duyệt.");
+        }
+        if (properties.existsByRegistration_RegistrationId(id)) {
+            throw new AppException("Hồ sơ này đã được tạo thành nhà trọ.", HttpStatus.CONFLICT);
+        }
+        onboarding.approve(registration, owner, reviewer);
+        if (registration.getTargetPropertyId() == null) {
+            properties.save(Property.builder().owner(owner).registration(registration)
+                    .name(registration.getName()).address(registration.getAddress()).contactInfo(registration.getContactInfo())
+                    .googleMapLink(registration.getGoogleMapLink()).description(data.description()).status("ACTIVE").build());
+        } else {
+            var property = properties.findById(registration.getTargetPropertyId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ cần cập nhật."));
+            if (!property.getOwner().getUserId().equals(owner.getUserId()) || property.getRegistration() == null
+                    || !Objects.equals(registration.getBaseRegistrationId(), property.getRegistration().getRegistrationId())) {
+                throw new AppException("Phiên bản công khai đã thay đổi. Không thể phê duyệt đề nghị cũ.", HttpStatus.CONFLICT);
+            }
+            property.getRegistration().setTargetPropertyId(property.getPropertyId());
+            property.setRegistration(registration);
+            property.setName(registration.getName());
+            property.setAddress(registration.getAddress());
+            property.setContactInfo(registration.getContactInfo());
+            property.setGoogleMapLink(registration.getGoogleMapLink());
+            property.setDescription(data.description());
+            if (!PropertyReverification.reasons(registration.getReverificationReasonsJson(), json).isEmpty()) {
+                property.setReverificationRequired(false);
+                property.setReverificationReasonsJson(null);
+            }
+            properties.save(property);
+        }
+        for (var document : documents.findByRegistration_RegistrationId(id)) {
+            if (!Objects.toString(document.getDocumentType(), "").startsWith("PHOTO_")) {
+                document.setVerificationStatus("APPROVED");
+            }
+        }
+    }
+
+    private void saveReviewAndNotify(PropertyRegistration registration) {
+        Integer id = registration.getRegistrationId();
+        registrations.saveAndFlush(registration);
+        String noticeTarget = registration.isHostOnboarding() ? "/become-host" : "/host/property/edit?registrationId="+id;
+        notices.send(registration.getUser(),"APPLICATION",registration.getStatus().name(),registration.getName(),registration.getReasonNote(),null,noticeTarget,id,null,null);
     }
     @Transactional(readOnly = true)
     public Dashboard dashboard() {

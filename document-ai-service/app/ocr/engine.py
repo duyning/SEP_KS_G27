@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List
+from unicodedata import normalize
 import numpy as np
 
 from app.core.config import settings
@@ -41,10 +42,21 @@ class PaddleOcrEngine:
             from paddleocr import PaddleOCR  # type: ignore
 
             use_gpu = settings.device.lower() == "gpu"
+            vietnamese = settings.ocr_lang.lower() == "vi"
+            model_options = {"lang": settings.ocr_lang, "ocr_version": "PP-OCRv3" if vietnamese else None}
+            if vietnamese and settings.text_recognition_model_dir:
+                model_options = {
+                    "text_detection_model_name": "PP-OCRv5_mobile_det",
+                    "text_det_unclip_ratio": 2.0,
+                    "text_recognition_model_name": "latin_PP-OCRv5_mobile_rec",
+                    "text_recognition_model_dir": settings.text_recognition_model_dir,
+                }
             self._ocr = PaddleOCR(
-                lang=settings.ocr_lang,
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
                 use_textline_orientation=True,
                 device="gpu" if use_gpu else "cpu",
+                **model_options,
             )
             self._available = True
             logger.info("PaddleOCR initialized (lang=%s, device=%s)", settings.ocr_lang, settings.device)
@@ -94,7 +106,7 @@ class PaddleOcrEngine:
                 lines.append(
                     {
                         "pageNumber": page_number,
-                        "text": text,
+                        "text": normalize("NFC", text),
                         "confidence": round(conf, 4),
                         "boundingBox": bbox,
                         "source": "PADDLE_OCR",
@@ -138,7 +150,9 @@ class PaddleOcrEngine:
             for b_idx, block in enumerate(layout_blocks):
                 block_type = str(getattr(block, "label", None) or (block.get("block_label") if isinstance(block, dict) else "paragraph"))
                 content = str(getattr(block, "content", None) or (block.get("block_content") if isinstance(block, dict) else ""))
-                bbox = getattr(block, "bbox", None) or (block.get("block_bbox") if isinstance(block, dict) else [])
+                bbox = getattr(block, "bbox", None)
+                if bbox is None:
+                    bbox = block.get("block_bbox", []) if isinstance(block, dict) else []
                 entry = {
                     "blockId": f"P{page_number}-B{idx}-{b_idx}",
                     "pageNumber": page_number,

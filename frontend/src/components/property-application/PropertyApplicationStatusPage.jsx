@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { MotionButton } from '../motion/MotionUI.jsx';
+import { useHostPlan } from '../HostPlans.jsx';
 import { hostApi } from '../../services/host.js';
 import {
   extractFeedbackSummary,
@@ -99,6 +100,8 @@ export default function PropertyApplicationStatusPage({
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [checkingNew, setCheckingNew] = useState(false);
+  const hostPlan = useHostPlan();
+  const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
   const [registerAnotherError, setRegisterAnotherError] = useState('');
   const [revision, setRevision] = useState(0);
   const mountedRef = useRef(true);
@@ -213,7 +216,7 @@ export default function PropertyApplicationStatusPage({
   );
 
   const handleRegisterAnotherClick = useCallback(async () => {
-    if (checkingNew) return;
+    if (checkingNew || propertyQuotaReached) return;
     setCheckingNew(true);
     setRegisterAnotherError('');
     try {
@@ -223,7 +226,9 @@ export default function PropertyApplicationStatusPage({
         onRegisterAnother?.();
       } else {
         setRegisterAnotherError(
-          'Tài khoản hiện chưa được phép gửi thêm hồ sơ đăng ký nhà trọ mới theo cấu hình hệ thống.'
+          eligibility?.reason === 'PLAN_LIMIT'
+            ? 'Đã đạt hạn mức nhà trọ của gói hiện tại.'
+            : 'Tài khoản hiện chưa được phép gửi thêm hồ sơ đăng ký nhà trọ mới.'
         );
       }
     } catch (err) {
@@ -234,7 +239,7 @@ export default function PropertyApplicationStatusPage({
     } finally {
       if (mountedRef.current) setCheckingNew(false);
     }
-  }, [checkingNew, onRegisterAnother]);
+  }, [checkingNew, onRegisterAnother, propertyQuotaReached]);
 
   if (recordsState.loading) {
     return <ApplicationStatusSkeleton />;
@@ -305,10 +310,10 @@ export default function PropertyApplicationStatusPage({
               type="button"
               className="pas-btn pas-btn-primary"
               onClick={handleRegisterAnotherClick}
-              disabled={checkingNew}
+              disabled={checkingNew || propertyQuotaReached}
             >
               <Plus size={16} aria-hidden="true" />
-              <span>Đăng ký nhà trọ</span>
+              <span>{propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ'}</span>
             </MotionButton>
           ) : (
             <Link className="pas-btn pas-btn-primary" to="/host/property/new?mode=create">
@@ -340,9 +345,9 @@ export default function PropertyApplicationStatusPage({
             type="button"
             className="pas-breadcrumb-link"
             onClick={handleRegisterAnotherClick}
-            disabled={checkingNew}
+            disabled={checkingNew || propertyQuotaReached}
           >
-            Đăng ký nhà trọ
+            {propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ'}
           </button>
         ) : (
           <Link to="/host/property/new?mode=create">Đăng ký nhà trọ</Link>
@@ -491,7 +496,7 @@ export default function PropertyApplicationStatusPage({
               <button
                 type="button"
                 className="pas-register-another-btn"
-                disabled={checkingNew}
+                disabled={checkingNew || propertyQuotaReached}
                 onClick={handleRegisterAnotherClick}
               >
                 {checkingNew ? (
@@ -499,7 +504,7 @@ export default function PropertyApplicationStatusPage({
                 ) : (
                   <Plus size={16} aria-hidden="true" />
                 )}
-                <span>Đăng ký nhà trọ khác</span>
+                <span>{propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ khác'}</span>
               </button>
               {registerAnotherError && (
                 <p className="pas-register-another-error" role="alert">

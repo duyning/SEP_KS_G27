@@ -17,12 +17,12 @@ public class HostPlanConfiguration implements WebMvcConfigurer {
    String controller=org.springframework.util.ClassUtils.getUserClass(method.getBeanType()).getSimpleName(),action=method.getMethod().getName();
    Feature feature=null;
    if(controller.equals("HostRoomSheetController")&&!Set.of("disconnect","state").contains(action))feature=Feature.SHEET_SYNC;
+   if(controller.equals("RoomDepositController")&&Set.of("inspect","select","setup","accounts","sync").contains(action))feature=Feature.ROOM_DEPOSIT;
    if(!Set.of("GET","HEAD","OPTIONS").contains(request.getMethod())){
     if(Set.of("UtilityModuleController","RoomUtilityController").contains(controller))feature=Feature.UTILITY_BILLING;
     if(controller.equals("RoomBillingController")&&!Set.of("payment","cancel","approveProof","rejectProof").contains(action))feature=Feature.E_INVOICE;
-    if(controller.equals("HostInvoicePaymentSettingsController")||controller.equals("HostBillingSettingsController")&&!action.equals("assignTransaction"))feature=Feature.E_INVOICE;
+    if(controller.equals("HostInvoicePaymentSettingsController")||controller.equals("HostBankAccountController")||controller.equals("HostPropertyPaymentSettingsController")||controller.equals("HostBillingSettingsController")&&!action.equals("assignTransaction"))feature=Feature.E_INVOICE;
     if(controller.equals("InvoicePaymentController")&&action.equals("draftPaymentPreview"))feature=Feature.E_INVOICE;
-    if(controller.equals("RoomDepositController")&&Set.of("inspect","select","setup","accounts","sync").contains(action))feature=Feature.ROOM_DEPOSIT;
    }
    if(feature!=null)plans.require(auth.getCurrentUser().getUserId(),feature);
    return true;

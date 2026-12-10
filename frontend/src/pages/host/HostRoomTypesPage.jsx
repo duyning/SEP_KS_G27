@@ -31,6 +31,7 @@ import RoomTypePhoto from '../../components/RoomTypePhoto.jsx';
 import HostSetupRequired from '../../components/HostSetupRequired.jsx';
 import RoomTypeExcelImportModal from '../../components/RoomTypeExcelImportModal.jsx';
 import HostActionMenu from '../../components/HostActionMenu.jsx';
+import { useHostPlan } from '../../components/HostPlans.jsx';
 import HostManagementShell, {
   HostInlinePropertySelect,
   HostFilterPanel,
@@ -141,6 +142,8 @@ function RoomTypeCard({ type, onSelect, actions, onConfirmed }) {
 }
 
 export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDeleted }) {
+  const hostPlan = useHostPlan();
+  const setupLabel = hostPlan?.remaining('rooms') === 0 ? 'Tạo loại phòng' : 'Tạo loại phòng và phòng';
   const navigate = useNavigate();
   const { user } = useAuth();
   const notify = useToast();
@@ -306,11 +309,11 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         type="button"
         className="hm-btn hm-btn-primary"
         disabled={!canCreate}
-        title={canCreate ? 'Tạo loại phòng và thiết lập phòng' : 'Nhà trọ cần được phê duyệt và đang hoạt động'}
+        title={canCreate ? setupLabel : 'Nhà trọ cần được phê duyệt và đang hoạt động'}
         onClick={openSetup}
       >
         <Plus size={16} />
-        <span>Tạo loại phòng và phòng</span>
+        <span>{setupLabel}</span>
       </MotionButton>
     </>
   );
@@ -482,7 +485,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
               onClick={openSetup}
             >
               <Plus size={16} />
-              <span>Tạo loại phòng và phòng</span>
+              <span>{setupLabel}</span>
             </MotionButton>
           </div>
         ) : !shown.length ? (

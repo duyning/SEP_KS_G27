@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
@@ -8,6 +8,7 @@ import { hostApi } from '../../services/host.js';
 import { BRAND } from '../../config/brand.js';
 import RegistrationWizard from '../../components/property-registration/RegistrationWizard.jsx';
 import PropertyApplicationStatusPage from '../../components/property-application/PropertyApplicationStatusPage.jsx';
+import { useHostPlan } from '../../components/HostPlans.jsx';
 import '../../styles/host-empty-state.css';
 
 export function RegistrationForm(props) {
@@ -22,6 +23,8 @@ function parseRegistrationId(raw) {
 
 export default function HostPropertyCreatePage() {
   const { user } = useAuth();
+  const hostPlan = useHostPlan();
+  const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
   const [params, setParams] = useSearchParams();
   const [access, setAccess] = useState({ userId: null, loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
@@ -73,6 +76,7 @@ export default function HostPropertyCreatePage() {
   }, [user?.userId, revision, showingStatus]);
 
   function handleSubmitted(record) {
+    void hostPlan?.reload();
     setSubmittedApp(record);
     const next = new URLSearchParams(params);
     next.delete('mode');
@@ -132,8 +136,13 @@ export default function HostPropertyCreatePage() {
     return (
       <StateView
         kind="error"
-        message="Máy chủ chưa cho phép đăng ký thêm nhà trọ. Vui lòng khởi động lại backend để áp dụng quy định mới."
-      />
+        message={access.data.reason === 'PLAN_LIMIT'
+          ? 'Đã đạt hạn mức nhà trọ của gói hiện tại.'
+          : 'Tài khoản hiện chưa đủ điều kiện đăng ký thêm nhà trọ.'}
+      >
+        <Link className="p-button" to="/host/property">Nhà trọ của tôi</Link>
+        {access.data.reason === 'PLAN_LIMIT' && <Link className="p-button" to="/host/plan">Xem gói sử dụng</Link>}
+      </StateView>
     );
   }
 
@@ -174,11 +183,16 @@ export default function HostPropertyCreatePage() {
           </MotionButton>
         </p>
       )}
+      {propertyQuotaReached && (
+        <p className="registration-submit-error" role="status">
+          Đã đạt hạn mức nhà trọ của gói hiện tại. Thông tin đang nhập được giữ nguyên.
+        </p>
+      )}
 
       <RegistrationWizard
         key={`${user?.userId || 'guest'}-${wizardInstance}`}
         user={user}
-        accessBlocked={Boolean(access.error)}
+        accessBlocked={Boolean(access.error) || propertyQuotaReached}
         identityApplicationId={access.data.identityApplicationId}
         hasIdentityBackImage={access.data.hasIdentityBackImage}
         onSubmitted={handleSubmitted}

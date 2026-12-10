@@ -5,7 +5,7 @@ import {configureApiProxy} from './scripts/api-proxy.mjs';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const target=process.env.API_TARGET || env.API_TARGET || 'http://127.0.0.1:18080';
+  const target=process.env.API_TARGET || env.API_TARGET || 'http://127.0.0.1:8080';
   const proxy = { '/api': { target, changeOrigin: true, configure:instance=>configureApiProxy(instance,target) } };
   return {
     plugins: [react()],

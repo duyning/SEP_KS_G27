@@ -11,6 +11,6 @@ if exist ".local\mysql.ini" (
     if errorlevel 1 exit /b 1
 )
 if not exist "config\mysql-local.properties" echo [INFO] No local MySQL override found. Using application.properties and environment variables.
-echo [INFO] Starting Web API on 18080 and Vite on 5173. Use the existing web session if it is already running.
-call "%~dp0mvnw.cmd" spring-boot:run "-Dspring-boot.run.jvmArguments=-Dhlrcs.frontend.enabled=true -Djdk.net.unixdomain.tmpdir=target" "-Dspring-boot.run.arguments=--server.port=18080"
+echo [INFO] Starting Web API on 8080 and Vite on 5173. Use the existing web session if it is already running.
+call "%~dp0mvnw.cmd" spring-boot:run "-Dspring-boot.run.jvmArguments=-Dhlrcs.frontend.enabled=true -Djdk.net.unixdomain.tmpdir=target" "-Dspring-boot.run.arguments=--server.port=8080"
 exit /b %ERRORLEVEL%

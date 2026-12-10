@@ -28,15 +28,17 @@ E_INVOICE là quyền module hóa đơn hiện có, không phải tích hợp ph
 thuế hay chứng nhận của một nhà cung cấp bên ngoài.
 Free phải giá 0 và không có quyền nâng cao. PAID phải giá >0. Có thể ẩn gói thay
 vì xóa. Admin tìm chủ trọ đang hoạt động, cấp gói với số ngày riêng/ghi chú hoặc
-thu hồi về Free. Giá là cấu hình thương mại; chưa có checkout/thu tiền tự động.
-Cấp gói không khẳng định chủ trọ đã trả tiền.
+thu hồi về Free. Cấp gói qua Admin không ghi nhận một khoản thanh toán.
 
 Gói trả phí được cấp lưu snapshot tên/giá/quyền/hạn mức/thời hạn và người cấp.
 Sửa/ẩn gói trả phí không thay quyền đã cấp. Admin cấp lại để áp dụng; lịch sử cũ
 còn giữ. Free là bản ghi FREE_DEFAULT được tạo khi khởi động, khóa tên/giá/quyền,
 chỉ sửa mô tả và hạn mức. Hạn mức Free mới áp dụng cho tài khoản đang dùng Free.
 Không tự xóa dữ liệu vượt mức; chặn tạo thêm nhà/hồ sơ, phòng hoặc tăng ảnh tải lên.
-Hạn mức để trống nghĩa là không giới hạn, ảnh tải lên vẫn tuân thủ trần 10 ảnh/loại.
+Free mặc định có 1 nhà trọ và 20 phòng trên toàn tài khoản. Hồ sơ đăng ký mới
+đang chờ hoặc cần bổ sung giữ một suất nhà trọ cho đến khi có kết quả. Sửa hồ sơ
+nhà trọ hiện có không dùng thêm suất. Hạn mức để trống ở gói trả phí nghĩa là
+không giới hạn. Ảnh tải lên vẫn tuân thủ trần 10 ảnh mỗi loại.
 
 Cấp gói bắt buộc có lý do, chọn ngày bắt đầu hôm nay hoặc trong 1 năm tới. Hôm nay
 có hiệu lực lúc xác nhận; ngày tương lai có hiệu lực 00:00 giờ Việt Nam. Gói cũ
@@ -79,6 +81,32 @@ quyền của chủ trọ. Không ảnh hưởng gửi/duyệt yêu cầu xem ph
   kèm quyền hiện tại và tối đa 500 lượt cấp gần nhất.
 - GET `/api/admin/host-plan-hosts?q=...`.
 - GET/POST/DELETE `/api/admin/hosts/{id}/plan`.
+
+## Mua gói qua payOS
+
+Chủ trọ mua gói trả phí tại `/host/plan`. Backend chốt giá, thời hạn, quyền và hạn
+mức theo phiên bản gói tại lúc tạo đơn. Trình duyệt chuyển sang trang thanh toán
+của payOS. Sau khi quay lại, màn hình đọc trạng thái đơn từ backend. Hệ thống chỉ
+cấp gói sau khi API payOS xác nhận đúng mã đơn, mã link và toàn bộ số tiền VND.
+Webhook có chữ ký và job đối soát cùng dùng một giao dịch cơ sở dữ liệu để mỗi đơn
+chỉ cấp gói một lần. Kỳ mới bắt đầu ngay nếu chưa có kỳ trả phí, hoặc nối tiếp các
+kỳ trả phí còn hiệu lực và đã lên lịch. Khoản tiền khác với tổng đơn cần đối soát.
+
+Thiết lập `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` và
+`PAYOS_RETURN_BASE_URL` trong môi trường backend. `PAYOS_RETURN_BASE_URL` là
+origin của giao diện web, ví dụ `https://nesthub.example`. Đăng ký webhook
+`POST /api/webhooks/payos/host-plans` trên địa chỉ HTTPS công khai của backend
+trong kênh thanh toán payOS. Không lưu khóa trong Vite hoặc Git.
+
+Khi chạy IntelliJ tại máy phát triển, có thể đặt `app.payos.client-id`,
+`app.payos.api-key`, `app.payos.checksum-key` và `app.payos.return-base-url`
+trong `config/payos-local.properties`. Thư mục `config/` được Git bỏ qua.
+
+- GET `/api/host/plan-purchases/checkout` cho biết có thể mở thanh toán hay không.
+- POST `/api/host/plan-purchases` nhận ID và revision của gói.
+- GET `/api/host/plan-purchases/{orderCode}` đọc trạng thái đơn của chủ trọ.
+- Áp dụng `sql/migrations/20261208_host_plan_payos.sql` trên môi trường quản lý
+  schema bằng migration. Hibernate tự tạo bảng mới ở môi trường development.
 
 Hibernate development tự cập nhật schema. Môi trường khác dùng
 `sql/migrations/20261203_host_freemium.sql`.

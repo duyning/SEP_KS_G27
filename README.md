@@ -40,7 +40,7 @@ Mo thu muc co `pom.xml` nay nhu Maven project. Trong danh sach Run/Debug,
 chon **HL-RCS Full Stack** roi bam Run (Shift+F10). Cau hinh cung duoc cung cap
 o thu muc cha neu ban dang mo `Code/HL-RCS` trong IntelliJ.
 
-- Spring Boot khoi dong MySQL local neu can va chay API web tren cong 18080.
+- Spring Boot khoi dong MySQL local neu can va chay API web tren cong 8080.
 - Sau khi backend khoi dong thanh cong, React/Vite tu khoi dong tren cong 5173.
 - Mo http://127.0.0.1:5173/login; sua React se cap nhat ngay.
 - Bam Stop de dung ca hai. Neu frontend loi, backend cung dung va console hien nguyen nhan.
@@ -50,11 +50,11 @@ o thu muc cha neu ban dang mo `Code/HL-RCS` trong IntelliJ.
 | Thành phần | Cổng | Cách chạy |
 | --- | --- | --- |
 | Giao diện web (Vite) | 5173 | Run **HL-RCS Full Stack** trong IntelliJ |
-| API cho web | 18080 | Khởi động cùng cấu hình Full Stack |
+| API cho web | 8080 | Khởi động cùng cấu hình Full Stack |
 | API cho app | 8081 | Profile `mysql,mobile`; script mobile tự khởi động |
 | Expo cho app | 8082 | `cd mobile` rồi `npm run dev` |
 
-Web gọi API 18080, điện thoại gọi `http://<IP-LAN-máy-tính>:8081`.
+Web gọi API 8080, điện thoại gọi `http://<IP-LAN-máy-tính>:8081`.
 Hai API dùng chung MySQL nên dữ liệu được chia sẻ. Để dùng cả IntelliJ và Expo,
 chạy một cấu hình **HL-RCS Full Stack** trong IntelliJ trước, chờ web mở được trên
 cổng 5173, rồi chạy `npm run dev` trong `mobile`. Launcher mobile dùng lại phiên
@@ -76,7 +76,7 @@ khong tu khoi dong Vite. Neu cong 5173 dang bi chiem, dung frontend cu truoc khi
 ## Cau truc hien tai
 
 Day la ung dung Java 17+ / Spring Boot 4.1.1, build bang Maven Wrapper.
-Frontend React/Vite chay tren cong 5173 va goi REST API Spring Boot tren cong 18080.
+Frontend React/Vite chay tren cong 5173 va goi REST API Spring Boot tren cong 8080.
 
 ```text
 src/main/java/org/hlrcs/
@@ -108,7 +108,7 @@ De chay rieng frontend tu workspace, mo terminal thu hai:
 ```
 
 Mo http://localhost:5173/login. Dung Ctrl+C trong tung terminal de dung server.
-Cong 18080 danh rieng cho web API; cong 8081 danh rieng cho mobile API.
+Cong 8080 danh rieng cho web API; cong 8081 danh rieng cho mobile API.
 Script tu tim JDK tu JAVA_HOME hoac thu muc cai Java thong dung va su dung Maven Wrapper.
 Lan build dau can Internet de tai cac thu vien Maven.
 

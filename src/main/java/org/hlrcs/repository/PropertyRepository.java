@@ -19,4 +19,5 @@ public interface PropertyRepository extends JpaRepository<Property, Integer> {
     List<Property> findByStatusOrderByPropertyIdDesc(String status);
     boolean existsByRegistration_RegistrationId(Integer registrationId);
     List<Property> findByOwner_UserIdOrderByPropertyIdAsc(Integer ownerId);
+    long countByOwner_UserId(Integer ownerId);
 }

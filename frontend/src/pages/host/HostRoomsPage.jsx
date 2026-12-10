@@ -21,6 +21,7 @@ import {
   LayoutGrid,
   List,
   LoaderCircle,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
@@ -37,6 +38,7 @@ import { hostApi } from '../../services/host.js';
 import { Modal, StateView, useToast } from '../../components/PortalUI.jsx';
 import RoomDetailModal from '../../components/RoomDetailModal.jsx';
 import RoomDepositTools from '../../components/RoomDepositTools.jsx';
+import { useHostPlan } from '../../components/HostPlans.jsx';
 import {useViewingUpdates} from '../../hooks/useViewingUpdates.js';
 import RoomEditorModal from '../../components/RoomEditorModal.jsx';
 import RoomStatusModal from '../../components/RoomStatusModal.jsx';
@@ -187,6 +189,10 @@ function FloorAccordionSection({ group, expanded, onToggle, onSelectRoom, select
 }
 
 export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId, onRefresh, onSaved, onDeleted }) {
+  const hostPlan = useHostPlan();
+  const roomQuotaReached = hostPlan?.remaining('rooms') === 0;
+  const roomQuotaMessage = roomQuotaReached ? `Đã đủ ${hostPlan.access.maxRooms} phòng` : '';
+  const sheetLocked = hostPlan?.access && !hostPlan.has('SHEET_SYNC');
   const { user } = useAuth();
   const notify = useToast();
   const memory = getHostWorkspaceMemory(user?.userId);
@@ -325,6 +331,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   };
 
   const openCreateRoom = () => {
+    if (roomQuotaReached || hostPlan?.loading || hostPlan?.error) return;
     const defaultType =
       typeFilter !== 'ALL' && types.some(t => String(t.roomTypeId) === String(typeFilter))
         ? typeFilter
@@ -332,9 +339,10 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
     setEditor({ room: null, defaultTypeId: defaultType });
   };
 
-  const handleSaved = room => {
+  const handleSaved = async room => {
     const wasCreating = !editor?.room;
     onSaved(room);
+    if (wasCreating) await hostPlan?.reload();
     setEditor(null);
     notify?.(
       wasCreating
@@ -365,6 +373,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
       if (!controller.signal.aborted) {
         if (detailId === deleting.roomId) setDetailId(null);
         onDeleted(deleting.roomId);
+        void hostPlan?.reload();
         setDeleting(null);
         notify?.('Đã xóa phòng.', 'success');
       }
@@ -405,25 +414,28 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
 
   const headerActions = (
     <>
-      <Link className="hm-btn" to={`/host/room-sheet?propertyId=${property.propertyId}`}><FileSpreadsheet size={16} aria-hidden="true" /> Đồng bộ Google Sheets</Link>
+      <Link className="hm-btn" to={`/host/room-sheet?propertyId=${property.propertyId}`}>
+        {sheetLocked ? <Lock size={16} aria-hidden="true" /> : <FileSpreadsheet size={16} aria-hidden="true" />}
+        Đồng bộ Google Sheets{sheetLocked && ' · Đã khóa'}
+      </Link>
       <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}>
         <Eye size={16} aria-hidden="true" /> Chọn phòng công khai
       </Link>
       <MotionButton
         type="button"
         className="hm-btn hm-btn-primary"
-        disabled={!canManage || !types.length}
+        disabled={!canManage || !types.length || roomQuotaReached || hostPlan?.loading || Boolean(hostPlan?.error)}
         title={
-          !canManage
+          roomQuotaMessage || (!canManage
             ? 'Nhà trọ cần đang hoạt động để thêm phòng'
             : !types.length
             ? 'Cần tạo ít nhất một loại phòng trước khi thêm phòng lẻ'
-            : 'Thêm phòng mới cho nhà trọ'
+            : 'Thêm phòng mới cho nhà trọ')
         }
         onClick={openCreateRoom}
       >
-        <Plus size={16} aria-hidden="true" />
-        <span>Thêm phòng</span>
+        {roomQuotaReached ? <Lock size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+        <span>{roomQuotaMessage || 'Thêm phòng'}</span>
       </MotionButton>
     </>
   );
@@ -667,11 +679,11 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
               <MotionButton
                 type="button"
                 className="hm-btn hm-btn-primary"
-                disabled={!canManage}
+                disabled={!canManage || roomQuotaReached || hostPlan?.loading || Boolean(hostPlan?.error)}
                 onClick={openCreateRoom}
               >
                 <Plus size={16} />
-                <span>Thêm phòng ngay</span>
+                <span>{roomQuotaMessage || 'Thêm phòng ngay'}</span>
               </MotionButton>
               <Link
                 className="hm-btn hm-btn-subtle"
@@ -893,6 +905,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
           <RoomEditorModal
             key={editor.room?.roomId || 'new-room'}
             room={editor.room}
+            creationBlocked={roomQuotaReached}
             defaultTypeId={editor.defaultTypeId}
             types={types}
             onClose={() => setEditor(null)}

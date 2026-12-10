@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import cv2
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.layout.analyzer import analyze_contract_layout
 from app.main import app
-from app.preprocessing.pipeline import crop_cccd_qr_region, preprocess_document_image
-from app.quality.checker import evaluate_image_quality
+from app.core.config import settings
+from app.ocr.engine import ocr_engine
+from app.preprocessing.pipeline import preprocess_document_image
+from app.quality.checker import assess_image_quality
 from app.reconciliation.parser import normalize_iso_date, parse_vietnamese_identity_ocr
 
 
@@ -29,33 +35,33 @@ def _make_sharp_document_image(width: int = 1200, height: int = 800) -> np.ndarr
 
 def test_quality_checker_detects_sharp_vs_blurry_and_glare():
     sharp = _make_sharp_document_image()
-    sharp_report = evaluate_image_quality(sharp)
-    assert not sharp_report.is_blurry
-    assert not sharp_report.is_low_resolution
-    assert sharp_report.usable_for_ocr
+    sharp_report = assess_image_quality(sharp)
+    assert "BLURRY" not in sharp_report.issues
+    assert "LOW_RESOLUTION" not in sharp_report.issues
+    assert sharp_report.passed
 
     blurry = cv2.GaussianBlur(sharp, (31, 31), 0)
-    blur_report = evaluate_image_quality(blurry)
+    blur_report = assess_image_quality(blurry)
     assert blur_report.blur_score < sharp_report.blur_score
-    assert blur_report.is_blurry
-    assert "IMAGE_BLURRY" in blur_report.warnings
+    assert "BLURRY" in blur_report.issues
 
     glared = np.full((800, 1200, 3), 255, dtype=np.uint8)
-    glare_report = evaluate_image_quality(glared)
-    assert glare_report.has_glare
-    assert glare_report.is_too_bright
+    glare_report = assess_image_quality(glared)
+    assert "GLARE" in glare_report.issues
+    assert "OVEREXPOSED" in glare_report.issues
 
 
 def test_preprocessing_pipeline_preserves_shape_and_crops_qr_region():
     img = _make_sharp_document_image()
-    result = preprocess_document_image(img, document_type="IDENTITY_CARD")
-    assert result.processed_width >= 800
-    assert result.processed_height >= 500
-    assert "clahe_contrast_and_denoise" in result.applied_steps
+    result = preprocess_document_image(img, document_kind="IDENTITY_CARD")
+    assert result.processed_bgr.shape[1] >= 800
+    assert result.processed_bgr.shape[0] >= 500
+    assert "CLAHE_DENOISE" in result.applied_steps
 
-    qr_crop = crop_cccd_qr_region(result.image)
+    qr_crop = result.qr_roi_bgr
+    assert qr_crop is not None
     assert qr_crop.shape[0] > 0 and qr_crop.shape[1] > 0
-    assert qr_crop.shape[1] < result.image.shape[1]
+    assert qr_crop.shape[1] < result.processed_bgr.shape[1]
 
 
 def test_vietnamese_identity_ocr_parser_extracts_strict_grounded_fields():
@@ -103,7 +109,8 @@ def test_contract_layout_analyzer_segments_vietnamese_contract():
     assert len(summary["tables"]) == 1
 
 
-def test_health_and_quality_endpoint():
+def test_health_and_quality_endpoint(monkeypatch):
+    monkeypatch.setattr(settings, "api_token", "test-only")
     client = TestClient(app)
     resp = client.get("/health")
     assert resp.status_code == 200
@@ -112,9 +119,39 @@ def test_health_and_quality_endpoint():
     sharp = _make_sharp_document_image()
     ok, buf = cv2.imencode(".png", sharp)
     assert ok
+    blocked = client.post("/v1/quality/check", files={"file": ("sample.png", buf.tobytes(), "image/png")})
+    assert blocked.status_code == 401
     q_resp = client.post(
         "/v1/quality/check",
         files={"file": ("sample.png", buf.tobytes(), "image/png")},
+        headers={"Authorization": "Bearer test-only"},
     )
     assert q_resp.status_code == 200
     assert q_resp.json()["usableForOcr"] is True
+
+
+@pytest.mark.parametrize("file_type", ["png", "pdf"])
+def test_ocr_contract_endpoint_returns_lines_for_java_client(monkeypatch, file_type):
+    monkeypatch.setattr(settings, "api_token", "test-only")
+    monkeypatch.setattr(ocr_engine, "recognize_page", lambda image, page_number: {
+        "lines": [{"text": "Văn bản kiểm thử", "confidence": 0.99, "boundingBox": [[1, 2], [20, 3]]}],
+        "fullText": "Văn bản kiểm thử",
+        "averageConfidence": 0.99,
+    })
+    image = _make_sharp_document_image()
+    data = BytesIO()
+    if file_type == "pdf":
+        image[image == 245] = 255
+    Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB)).save(data, format=file_type.upper())
+    content_type = "application/pdf" if file_type == "pdf" else "image/png"
+    response = TestClient(app).post(
+        "/v1/contracts/analyze",
+        files={"files": (f"sample.{file_type}", data.getvalue(), content_type)},
+        data={"enableLayout": "false"},
+        headers={"Authorization": "Bearer test-only"},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["pageCount"] == 1
+    assert result["pages"][0]["quality"]["usableForOcr"] is True
+    assert result["pages"][0]["lines"][0]["text"] == "Văn bản kiểm thử"

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { StateView, StatusBadge } from '../../components/PortalUI.jsx';
 import HostHeaderSlot from '../../components/HostHeaderSlot.jsx';
 import HostEmptyState from '../../components/HostEmptyState.jsx';
+import { useHostPlan } from '../../components/HostPlans.jsx';
 import '../../styles/host-dashboard.css';
 import '../../styles/host-dashboard-mobile.css';
 
@@ -26,6 +27,8 @@ export function HostOnboarding({canRegister=false,checking=false,error='',pendin
 
 export function HostDashboardContent({ data, onRefresh, loading }) {
   const { user } = useAuth();
+  const hostPlan = useHostPlan();
+  const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
   const [canRegister,setCanRegister] = useState(false);
   const [eligibility,setEligibility] = useState({loading:true,error:''});
   useEffect(() => {
@@ -47,7 +50,7 @@ export function HostDashboardContent({ data, onRefresh, loading }) {
   const hasProperty = properties.length > 0;
 
   if(!hasProperty) return <div className="dashboard-data-container hd-start-page">
-    <HostOnboarding canRegister={canRegister} checking={eligibility.loading} error={eligibility.error} pendingCount={pendingRegistrationCount}/>
+    <HostOnboarding canRegister={canRegister && !propertyQuotaReached} checking={eligibility.loading} error={eligibility.error} pendingCount={pendingRegistrationCount}/>
   </div>;
 
   return (
@@ -149,7 +152,7 @@ export function HostDashboardContent({ data, onRefresh, loading }) {
       <section className="quick-actions-bar" aria-label="Thao tác nhanh">
         <span className="quick-actions-label">THAO TÁC NHANH:</span>
         <div className="quick-actions-list">
-          {canRegister && <Link to="/host/property/new" className="btn-quick-action" id="btnQuickAddProperty">
+          {canRegister && !propertyQuotaReached && <Link to="/host/property/new" className="btn-quick-action" id="btnQuickAddProperty">
             <Plus size={15} strokeWidth={2.5} />
             <span id="quickAddPropertyText">Đăng ký nhà trọ</span>
           </Link>}

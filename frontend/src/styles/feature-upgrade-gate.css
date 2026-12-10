@@ -1,0 +1,615 @@
+/* ============================================================================
+ * NestHub Room Host Portal — Feature Upgrade Gate
+ * Scoped cleanly under .fg-* tokens to avoid regressions on host feature pages
+ * ============================================================================ */
+
+.fg-shell {
+  --fg-primary: #0d9488;
+  --fg-primary-hover: #0f766e;
+  --fg-primary-light: #e6f5f1;
+  --fg-primary-border: #99ddd1;
+  --fg-surface: #ffffff;
+  --fg-muted-surface: #f8fafc;
+  --fg-ink: #0f172a;
+  --fg-secondary: #64748b;
+  --fg-border: #e2e8f0;
+  --fg-shadow: 0 6px 24px -8px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+
+  width: 100%;
+  max-width: 1000px;
+  margin: 32px auto 40px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.fg-card {
+  width: 100%;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  border-radius: 16px;
+  box-shadow: var(--fg-shadow);
+  padding: 36px 40px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  box-sizing: border-box;
+  animation: fg-fade-in 180ms ease-out both;
+}
+
+@keyframes fg-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Section A: Feature Illustration ─────────────────────────────────────── */
+
+.fg-illustration {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  height: 140px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fg-illustration-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fg-illustration-core {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fg-illustration-lock {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: var(--fg-surface);
+  border: 1.5px solid var(--fg-primary-border);
+  box-shadow: 0 10px 22px -10px rgba(13, 148, 136, 0.32);
+  color: var(--fg-primary);
+  display: grid;
+  place-items: center;
+}
+
+.fg-illustration-feature-chip {
+  position: absolute;
+  top: 24px;
+  right: 88px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--fg-primary);
+  color: #ffffff;
+  border: 2.5px solid var(--fg-surface);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+  display: grid;
+  place-items: center;
+}
+
+/* ── Section B, C, D: Badge, Title, Description, Current Plan ────────────── */
+
+.fg-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 640px;
+  width: 100%;
+  gap: 12px;
+}
+
+.fg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--fg-primary-light);
+  border: 1px solid var(--fg-primary-border);
+  color: var(--fg-primary-hover);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.fg-title {
+  margin: 2px 0 0;
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg-ink);
+}
+
+.fg-description {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fg-secondary);
+}
+
+.fg-plan-context {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.fg-plan-notice {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.fg-current-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--fg-muted-surface);
+  border: 1px solid var(--fg-border);
+  font-size: 13px;
+  color: #334155;
+}
+
+.fg-current-plan-prefix {
+  color: var(--fg-secondary);
+}
+
+.fg-current-plan-pill strong {
+  color: var(--fg-ink);
+  font-weight: 700;
+}
+
+.fg-current-plan-pill.is-legacy {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+.fg-current-plan-pill.is-legacy strong {
+  color: #1e3a8a;
+}
+
+.fg-current-plan-pill.is-expired {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.fg-current-plan-pill.is-expired strong,
+.fg-current-plan-suffix {
+  color: #b45309;
+  font-weight: 600;
+}
+
+/* ── Section E: Feature Benefits ─────────────────────────────────────────── */
+
+.fg-benefits-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.fg-benefits-heading {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--fg-ink);
+  text-align: center;
+}
+
+.fg-benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.fg-benefit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--fg-muted-surface);
+  border: 1px solid var(--fg-border);
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.fg-benefit-card:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.fg-benefit-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--fg-primary-light);
+  border: 1px solid rgba(13, 148, 136, 0.16);
+  color: var(--fg-primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fg-benefit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fg-benefit-copy h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--fg-ink);
+}
+
+.fg-benefit-copy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fg-secondary);
+}
+
+/* ── Section F: Upgrade CTA ──────────────────────────────────────────────── */
+
+.fg-cta-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: var(--fg-primary-light);
+  border: 1px solid var(--fg-primary-border);
+  box-sizing: border-box;
+}
+
+.fg-cta-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.fg-cta-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-primary-border);
+  color: var(--fg-primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fg-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fg-cta-copy h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg-ink);
+}
+
+.fg-cta-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+/* Buttons */
+.fg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  flex-shrink: 0;
+}
+
+.fg-btn:focus-visible,
+.fg-support-link:focus-visible {
+  outline: 2px solid var(--fg-primary);
+  outline-offset: 2px;
+}
+
+.fg-btn-primary {
+  background: var(--fg-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.24);
+}
+
+.fg-btn-primary:hover {
+  background: var(--fg-primary-hover);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
+}
+
+.fg-btn-secondary {
+  background: var(--fg-surface);
+  color: var(--fg-ink);
+  border-color: #cbd5e1;
+}
+
+.fg-btn-secondary:hover {
+  background: var(--fg-muted-surface);
+  border-color: #94a3b8;
+}
+
+/* ── Section G: Support Row ──────────────────────────────────────────────── */
+
+.fg-support-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--fg-secondary);
+  margin-top: -8px;
+}
+
+.fg-support-link {
+  color: var(--fg-primary-hover);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+.fg-support-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Error State ─────────────────────────────────────────────────────────── */
+
+.fg-error-card {
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+  gap: 14px;
+  padding: 36px 32px;
+}
+
+.fg-error-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  display: grid;
+  place-items: center;
+}
+
+.fg-error-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fg-ink);
+}
+
+.fg-error-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--fg-secondary);
+}
+
+/* ── Loading Skeleton ────────────────────────────────────────────────────── */
+
+.fg-skeleton-card {
+  gap: 18px;
+}
+
+.fg-sk-circle,
+.fg-sk-line,
+.fg-sk-box,
+.fg-sk-cta {
+  background: linear-gradient(90deg, #eef2f6 25%, #f8fafc 50%, #eef2f6 75%);
+  background-size: 200% 100%;
+  animation: fg-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes fg-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.fg-sk-circle {
+  width: 92px;
+  height: 92px;
+  border-radius: 999px;
+}
+
+.fg-sk-line {
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.fg-sk-w-140 { width: 140px; }
+.fg-sk-w-320 { width: 320px; }
+.fg-sk-w-440 { width: 440px; }
+.fg-sk-w-70 { width: 70%; }
+.fg-sk-w-95 { width: 95%; }
+.fg-sk-h-30 { height: 30px; }
+.fg-sk-h-24 { height: 24px; }
+.fg-sk-h-16 { height: 16px; }
+.fg-sk-h-13 { height: 13px; }
+
+.fg-sk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.fg-sk-benefit {
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-muted-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fg-sk-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.fg-sk-cta {
+  width: 100%;
+  height: 76px;
+  border-radius: 14px;
+}
+
+/* ── Responsive Breakpoints ──────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .fg-card {
+    padding: 28px 24px 24px;
+  }
+
+  .fg-benefits-grid,
+  .fg-sk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fg-cta-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 18px 20px;
+  }
+
+  .fg-btn-primary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .fg-shell {
+    margin: 16px auto 28px;
+    padding: 0 12px;
+  }
+
+  .fg-card {
+    padding: 22px 16px 20px;
+    gap: 20px;
+    border-radius: 14px;
+  }
+
+  .fg-illustration {
+    max-width: 230px;
+    height: 118px;
+  }
+
+  .fg-illustration-lock {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+  }
+
+  .fg-illustration-feature-chip {
+    top: 18px;
+    right: 68px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .fg-title {
+    font-size: 23px;
+  }
+
+  .fg-description {
+    font-size: 14px;
+  }
+
+  .fg-benefits-grid,
+  .fg-sk-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .fg-benefit-card {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .fg-cta-content {
+    align-items: flex-start;
+  }
+}
+
+/* Billing and utility gates start directly below the workspace top bar. */
+.portal-app:is(.host-billing-route, .host-utilities-route) .portal-content:has(> .fg-shell--locked) {
+  padding-block-start: 0;
+}
+
+.portal-app:is(.host-billing-route, .host-utilities-route) .portal-content > .fg-shell--locked {
+  margin-block-start: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-card,
+  .fg-sk-circle,
+  .fg-sk-line,
+  .fg-sk-box,
+  .fg-sk-cta {
+    animation: none;
+  }
+
+  .fg-btn,
+  .fg-benefit-card {
+    transition: none;
+  }
+}

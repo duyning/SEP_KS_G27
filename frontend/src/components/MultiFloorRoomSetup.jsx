@@ -5,6 +5,7 @@ import HostManagementShell from './HostManagementShell.jsx';
 import { Modal, useToast } from './PortalUI.jsx';
 import { MotionButton } from './motion/MotionUI.jsx';
 import RoomTypeCreateModal from './RoomTypeCreateModal.jsx';
+import { useHostPlan } from './HostPlans.jsx';
 import { hostApi } from '../services/host.js';
 import { emptyRoomType, money, roomTypePayload, validateRoomType } from '../services/room-types.js';
 import {
@@ -199,6 +200,8 @@ function CopyAssignments({ source, floors, groups, rows, onApply }) {
 }
 
 export default function MultiFloorRoomSetup({ property, types: savedTypes, userId, onDone }) {
+  const hostPlan = useHostPlan();
+  const roomsRemaining = hostPlan?.remaining('rooms');
   const storageKey = 'hlrcs:room-layout:' + userId + ':' + property.propertyId;
   const notify = useToast();
   const [initialDraft] = useState(() => readDraft(storageKey));
@@ -285,7 +288,8 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
     Object.keys(validateRoomType(type.data, { requireDetails: true })).length > 0).map(type => type.id));
   const photos = newTypes.flatMap(type => type.data.photos);
   const tooManyPhotos = photos.length > 40 || photos.reduce((bytes, file) => bytes + file.size, 0) > 80 * 1024 * 1024;
-  const canSave = canEdit && (rows.length > 0 || newTypes.length > 0) && issueCount === 0 && !missingPhotos && !tooManyPhotos && incompleteTypes.size === 0;
+  const roomQuotaExceeded = roomsRemaining != null && rows.length > roomsRemaining;
+  const canSave = canEdit && !roomQuotaExceeded && (rows.length > 0 || newTypes.length > 0) && issueCount === 0 && !missingPhotos && !tooManyPhotos && incompleteTypes.size === 0;
   const roomTypesUrl = '/host/room-types?propertyId=' + property.propertyId;
   const confirmationLabel = newTypes.length
     ? 'Tạo ' + countLabel(newTypes.length) + ' loại phòng' + (rows.length ? ' và ' + countLabel(rows.length) + ' phòng' : '')
@@ -451,6 +455,7 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
       try { sessionStorage.removeItem(storageKey); } catch { /* Creation already succeeded. */ }
       notify?.('Đã tạo ' + (createdTypeCount ? createdTypeCount + ' loại phòng' + (createdRooms.length ? ' và ' : '') : '') +
         (createdRooms.length ? countLabel(createdRooms.length) + ' phòng' : '') + '.');
+      if (createdRooms.length) await hostPlan?.reload();
       onDone(createdRooms.length);
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -488,6 +493,9 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
             </MotionButton>)}
         </nav>
         {!canEdit && <p className="ml-error" role="alert">Nhà trọ cần được phê duyệt và đang hoạt động để tạo phòng.</p>}
+        {(roomsRemaining === 0 || roomQuotaExceeded) && <p className="ml-error" role="status">
+          {roomsRemaining === 0 ? 'Đã đạt hạn mức phòng của gói hiện tại.' : `Gói hiện tại chỉ còn ${roomsRemaining} phòng có thể tạo.`}
+        </p>}
         {storageError && <p className="ml-error" role="status">{storageError}</p>}
         <section className="ml-panel ml-type-panel" hidden={step !== 'types'} aria-labelledby="ml-types-title">
           <div className="ml-list-header">
@@ -519,7 +527,7 @@ export default function MultiFloorRoomSetup({ property, types: savedTypes, userI
             </li>)}</ul>
           </details> : !newTypes.length && <p className="ml-empty">Chưa có loại phòng. Thêm loại đầu tiên, ví dụ Phòng tiêu chuẩn hoặc Studio có ban công.</p>}
         </section>
-        <fieldset className="ml-workspace" hidden={step !== 'generate'} disabled={!canEdit || busy}>
+        <fieldset className="ml-workspace" hidden={step !== 'generate'} disabled={!canEdit || busy || roomsRemaining === 0}>
           <Generator floors={floors} floor={activeFloor} inventory={inventory} rows={rows} types={types}
             mode={generatorMode} setMode={setGeneratorMode} onFloor={selectFloor} onAdd={addRooms} />
         </fieldset>

@@ -17,7 +17,7 @@ $env:JAVA_HOME = $jdk
 $javaTmp = Join-Path $projectRoot '.local/java-tmp'
 New-Item -ItemType Directory -Path $javaTmp -Force | Out-Null
 $jvmArguments = '-Djdk.net.unixdomain.tmpdir="' + $javaTmp.Replace('\', '/') + '"'
-$apiPort = if ($Target -eq 'web') { 18080 } else { 8081 }
+$apiPort = if ($Target -eq 'web') { 8080 } else { 8081 }
 $profiles = if ($Target -eq 'web') { 'mysql' } else { 'mysql,mobile' }
 $springArguments = "--server.address=0.0.0.0 --server.port=$apiPort"
 if ($Target -eq 'mobile' -and $GoogleBrowserOrigin) {

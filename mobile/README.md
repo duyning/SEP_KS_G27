@@ -22,7 +22,7 @@ npx.cmd expo whoami
 npm.cmd run dev
 ```
 
-Launcher khởi động Vite ở cổng 5173, API web ở 18080, API mobile ở 8081 và Expo Metro ở 8082. Mở [NestHub Web](http://localhost:5173) trên máy tính. Lần đầu Maven cần tải các thư viện.
+Launcher khởi động Vite ở cổng 5173, API web ở 8080, API mobile ở 8081 và Expo Metro ở 8082. Mở [NestHub Web](http://localhost:5173) trên máy tính. Lần đầu Maven cần tải các thư viện.
 
 ## Mở app trên iPhone
 

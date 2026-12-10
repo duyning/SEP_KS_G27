@@ -1,5 +1,31 @@
 # Tự động phân công xác minh nhà trọ
 
+## Tự duyệt với nguồn xác minh chính thức
+
+Hồ sơ nhà trọ mới của chủ trọ đang hoạt động có thể được hệ thống duyệt sau khi
+OCR cục bộ đọc rõ các giấy tờ và nguồn chính thức xác nhận CCCD, đăng ký kinh
+doanh và hồ sơ nghiệm thu PCCC. Hệ thống đối chiếu tên, địa chỉ, số giấy tờ và
+dấu vân tay của phiên bản tài liệu. Hồ sơ có kết quả thiếu, mâu thuẫn hoặc đã
+thay đổi trong lúc xác minh vẫn vào luồng Staff hiện có. Hồ sơ gộp cấp quyền
+Chủ trọ và đề nghị sửa hoặc tái xác minh nhà trọ đã công khai do Staff/Admin xử lý.
+
+Thiết lập `DOCUMENT_AI_HYBRID_ENABLED=true` với Document AI cục bộ và thêm
+`PROPERTY_VERIFICATION_OFFICIAL_URL`, `PROPERTY_VERIFICATION_OFFICIAL_TOKEN` cho
+dịch vụ đối chiếu đã được phép khai thác các nguồn chính thức. Mặc định để trống
+hai biến này. NestHub không tự tra cứu cổng công khai hay gửi ảnh hồ sơ đến dịch vụ AI ngoài máy.
+
+NestHub gọi `POST` qua HTTPS với Bearer token. JSON yêu cầu gồm
+`registrationId`, `fingerprint`, `applicantName`, `propertyName`,
+`propertyAddress`, `identityNumber`, `businessNumber`, `fireSafetyNumber`
+và `documentHashes`. Phản hồi HTTP 200 gồm cùng `fingerprint`, `documentHashes`
+và ba số giấy tờ đã được đối chiếu, cùng các trường `reference`, `checkedAt`
+(ISO 8601 UTC), `identityVerified`, `businessActive`, `fireSafetyValid`,
+`applicantName`, `registeredOwnerName`, `propertyName`, `businessAddress`
+và `fireSafetyAddress`. Chỉ xác nhận khi nguồn có thẩm quyền kiểm tra được
+tình trạng còn hiệu lực và liên kết bằng chứng với đúng tài liệu. Giao diện Staff
+ghi quyết định này là của hệ thống. Môi trường quản lý schema bằng SQL cần áp dụng
+`20261208_property_official_verification.sql`.
+
 > Cập nhật 03/12/2026: Admin kế thừa quyền xử lý của Staff, được xét duyệt hồ sơ nhà trọ mà không cần phân công; vẫn cấm tự duyệt và kiểm tra ownership/version/khóa giao dịch. Các mô tả Admin chỉ giám sát bên dưới là lịch sử, đã được thay thế. Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#admin-operational-inheritance-2026-12-03).
 
 ## Chính sách

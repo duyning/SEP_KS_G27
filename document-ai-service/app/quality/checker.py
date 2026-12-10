@@ -32,7 +32,7 @@ class QualityReport:
         }
 
 
-def assess_image_quality(image_bgr: np.ndarray, is_identity_card: bool = False) -> QualityReport:
+def assess_image_quality(image_bgr: np.ndarray, is_identity_card: bool = False, *, rendered_pdf: bool = False) -> QualityReport:
     """Evaluates resolution, blur (Laplacian variance), glare ratio, and brightness."""
     if image_bgr is None or image_bgr.size == 0:
         return QualityReport(
@@ -52,6 +52,8 @@ def assess_image_quality(image_bgr: np.ndarray, is_identity_card: bool = False) 
     blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     glare_ratio = float(np.mean(gray >= 248))
     brightness = float(np.mean(gray))
+    # A PDF can have a pure-white background while retaining sharp, high-contrast print.
+    high_contrast_pdf = rendered_pdf and blur_score >= settings.blur_laplacian_threshold and float(np.mean(gray < 128)) >= 0.005
 
     issues: List[str] = []
     recommendations: List[str] = []
@@ -66,14 +68,14 @@ def assess_image_quality(image_bgr: np.ndarray, is_identity_card: bool = False) 
         issues.append("BLURRY")
         recommendations.append("Ảnh bị mờ hoặc rung tay. Hãy giữ chắc máy và lấy nét rõ chữ.")
 
-    if glare_ratio > settings.max_glare_ratio:
+    if glare_ratio > settings.max_glare_ratio and not high_contrast_pdf:
         issues.append("GLARE")
         recommendations.append("Ảnh bị lóa sáng mạnh. Hãy tránh ánh đèn chiếu trực tiếp lên bề mặt giấy tờ.")
 
     if brightness < settings.min_brightness:
         issues.append("TOO_DARK")
         recommendations.append("Ảnh quá tối. Hãy chụp ở nơi đủ ánh sáng tự nhiên hoặc bật đèn.")
-    elif brightness > settings.max_brightness:
+    elif brightness > settings.max_brightness and not high_contrast_pdf:
         issues.append("OVEREXPOSED")
         recommendations.append("Ảnh quá sáng làm mất nét chữ. Hãy giảm phơi sáng hoặc tắt đèn flash.")
 
