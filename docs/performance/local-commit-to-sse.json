@@ -1,0 +1,7 @@
+{
+  "p50Ms" : 3.9433,
+  "p95Ms" : 1008.4135,
+  "stagingP95" : "NOT_MEASURED",
+  "environment" : "isolated H2 localhost HTTP SSE; Expo delivery disabled",
+  "samples" : 40
+}

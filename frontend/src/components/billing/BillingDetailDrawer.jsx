@@ -1205,7 +1205,9 @@ export default function BillingDetailDrawer({
                             <span>Ngày nhận: {leaseDateLabel(payment.paidOn)}</span>
                             <span>·</span>
                             <span>
-                              {payment.paymentSource === 'TENANT_SUBMISSION'
+                              {payment.paymentSource === 'SEPAY_TRANSFER'
+                                ? 'SePay tự động đối soát'
+                                : payment.paymentSource === 'TENANT_SUBMISSION'
                                 ? 'Xác nhận từ người thuê'
                                 : 'Chủ trọ ghi nhận'}
                             </span>

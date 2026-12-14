@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Platform,
@@ -24,6 +25,7 @@ import { AnimatedPressable } from '@/components/home/animated-pressable';
 import { ContentLoading } from '@/components/loading';
 import { triggerHaptic } from '@/constants/motion';
 import { useHost } from '@/context/host-context';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import type { HostViewing } from '@/services/host';
 import {
   MAX_BATCH_APPROVAL_ITEMS,
@@ -106,8 +108,8 @@ export function ViewingsScreen({
 
   // Tick every 30s so the 15-minute review cutoff stays live
   useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => clearInterval(id);
+    const id = subscribeUiClock(() => setNowMs(Date.now()), 30_000);
+    return () => stopUiClock(id);
   }, []);
 
   // Auto-dismiss transient toast banner
@@ -117,17 +119,14 @@ export function ViewingsScreen({
     return () => clearTimeout(id);
   }, [toastMessage]);
 
-  // Quiet sync on screen focus + gentle 15s polling while focused (mirrors website useViewingUpdates)
+  // Screen focus and push/foreground signals, never periodic data requests.
   useFocusEffect(
     useCallback(() => {
       if (!host.allowed) return;
-      void host.store.refreshViewingsOnly(Boolean(host.data.viewings));
-      const timer = setInterval(() => {
-        void host.store.refreshViewingsOnly(true);
-      }, 15_000);
-      return () => clearInterval(timer);
-    }, [host.allowed, host.store, host.data.viewings])
+      void host.store.refreshViewingsOnly(Boolean(host.store.getSnapshot().data.viewings));
+    }, [host.allowed, host.store])
   );
+  useRealtimeResource(['booking.*'],event=>{if(event.resourceId)void host.store.refreshViewing(Number(event.resourceId));else void host.store.refreshViewingsOnly(true);},host.allowed);
 
   // Resolve managed properties from authoritative host API responses
   const managedProperties = useMemo<HostPropertySummary[]>(() => {

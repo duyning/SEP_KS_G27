@@ -120,11 +120,16 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/live/session").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/live/stream").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.DELETE,"/api/live/session").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/public/houses/*/viewing-rooms", "/api/public/houses/*/viewing-rooms/*",
                                 "/api/public/deposits/*", "/api/rooms/stream").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST,
                                 "/api/public/houses/*/deposits", "/api/webhook/sepay/*").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.PATCH,
+                                "/api/public/deposits/*/contact").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()

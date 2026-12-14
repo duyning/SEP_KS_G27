@@ -3,6 +3,10 @@ import org.hlrcs.entity.DepositLog;
 import org.springframework.data.jpa.repository.*;
 import java.util.*;
 public interface DepositLogRepository extends JpaRepository<DepositLog,Long> {
+ @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+ @Query("select d from DepositLog d where d.id = :id")
+ Optional<DepositLog> lockForEmail(@org.springframework.data.repository.query.Param("id") Long id);
+ List<DepositLog> findTop20ByCashRejectionEmailStatusAndNextEmailAttemptAtLessThanEqualOrderByIdAsc(String status,java.time.Instant time);
  boolean existsByActiveRoomId(Integer id);
  boolean existsByOwnerIdAndPaymentMethodAndCreatedAtAfter(Integer ownerId,String method,java.time.Instant after);
  Optional<DepositLog> findByActiveRoomId(Integer id);

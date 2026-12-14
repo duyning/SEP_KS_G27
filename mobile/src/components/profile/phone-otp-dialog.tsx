@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import {useEffect,useRef,useState} from 'react';
 import {KeyboardAvoidingView,Modal,Platform,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useAuth} from '@/context/auth-context';
@@ -12,7 +13,7 @@ import {useReducedMotionPreference} from '@/constants/motion';
 export function PhoneOtpDialog({challenge,onCancel,onVerified}:{challenge:PhoneChallenge;onCancel():void;onVerified():Promise<void>}){
  const {sendPhoneOtp,verifyPhoneOtp}=useAuth();const reduce=useReducedMotionPreference();
  const [timing,setTiming]=useState(challenge),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState(''),[verified,setVerified]=useState(false),[now,setNow]=useState(()=>Date.now());const lock=useRef(false);
- useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{const timer=subscribeUiClock(()=>setNow(Date.now()),1000);return()=>stopUiClock(timer);},[]);
  const retry=Math.max(0,Math.ceil((Date.parse(timing.resendAt)-now)/1000)),expired=Date.parse(timing.expiresAt)<=now;
  async function submit(){
   if(lock.current)return;if(!verified&&!/^\d{6}$/.test(code)){setError('Vui lòng nhập đủ 6 chữ số OTP.');return;}

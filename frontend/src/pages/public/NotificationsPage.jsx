@@ -64,7 +64,7 @@ function NoticeCenter({host,tabs}){
  const [contactPhone,setContactPhone]=useState(null); const [busy,setBusy]=useState(false),[actionError,setActionError]=useState(''),[reply,setReply]=useState(''),[success,setSuccess]=useState('');
  const next=useRef(()=>{}),sentinel=useRef(null),mutating=useRef(false),loadedPages=useRef(1),previousFilter=useRef('');
  const reload=()=>setRevision(v=>v+1);
- useViewingUpdates(user?.userId,reload);
+ useViewingUpdates(user?.userId,reload,['notification.*']);
  useCommunityLive('reports',reload);
  useCommunityLive('comment-reports',reload);
  useEffect(()=>setQ(query),[query]);

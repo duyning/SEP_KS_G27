@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -43,7 +44,7 @@ export function HomeHeroBanner({
   useEffect(() => {
     if (slideCount <= 1 || reducedMotion) return;
 
-    const timer = setInterval(() => {
+    const timer = subscribeUiClock(() => {
       if (userInteractedRef.current) return;
       setActiveIndex(prev => {
         const next = (prev + 1) % slideCount;
@@ -52,7 +53,7 @@ export function HomeHeroBanner({
       });
     }, AUTO_ADVANCE_MS);
 
-    return () => clearInterval(timer);
+    return () => stopUiClock(timer);
   }, [slideCount, reducedMotion, pageWidth]);
 
   const handleMomentumEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

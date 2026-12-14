@@ -33,6 +33,12 @@ public class PropertyBillingConfigService {
     private static final Pattern PAYMENT_CODE_TOKEN = Pattern.compile("(?i)\\b([A-Z0-9]{6,20})\\b");
 
     private final AuthService auth;
+    private final UserRepository users;
+    private final SepayConnectionRepository sepayConnections;
+    private final DepositTransactionLogRepository sepayTransactions;
+    private final PaymentAuditService audit;
+    private final NoticeService notices;
+    private final jakarta.persistence.EntityManager entityManager;
     private final PropertyRepository properties;
     private final PropertyBillingConfigRepository configs;
     private final BankReconciliationTransactionRepository transactions;
@@ -125,7 +131,7 @@ public class PropertyBillingConfigService {
         if (resolved.isValid() && (cfg == null || !cfg.isBankConfigured())) {
             String base = backendPublicUrl == null || backendPublicUrl.isBlank() ? "" : backendPublicUrl.trim().replaceFirst("/+$", "");
             String webhookUrl = base + "/api/webhooks/bank-reconciliation/" + propertyId;
-            return new ConfigSummary(
+            return sepaySummary(ownerId, resolved, new ConfigSummary(
                     true,
                     resolved.bankCode(),
                     resolved.bankBin(),
@@ -143,9 +149,19 @@ public class PropertyBillingConfigService {
                     null,
                     null,
                     unmatched
-            );
+            ));
         }
-        return toSummary(propertyId, cfg, unmatched);
+        return sepaySummary(ownerId, resolved, toSummary(propertyId, cfg, unmatched));
+    }
+
+    private ConfigSummary sepaySummary(Integer owner, PaymentAccountResolver.ResolvedAccount resolved, ConfigSummary base) {
+        var c=sepayConnections.findById(owner).orElse(null);
+        if(!resolved.isValid() || !SepayLinkService.matches(c,resolved.bankBin(),resolved.bankCode(),resolved.accountNumber()))return base;
+        ReconciliationStatus state=c.getSyncError()!=null?ReconciliationStatus.ERROR:
+            c.getLastSyncedAt()!=null || c.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;
+        return new ConfigSummary(true,resolved.bankCode(),resolved.bankBin(),resolved.bankName(),resolved.maskedAccountNumber(),
+            resolved.accountHolder(),base.transferPrefix(),base.requireQrBeforeSend(),ReconciliationMode.WEBHOOK,"SEPAY_PERSONAL",state,
+            c.getWebhookKeyCipher()!=null,null,null,c.getLastWebhookAt(),c.getSyncError(),base.unmatchedCount());
     }
 
     @Transactional(readOnly = true)
@@ -154,7 +170,7 @@ public class PropertyBillingConfigService {
         var property = ownedProperty(propertyId, ownerId);
         var cfg = configs.findByPropertyIdAndOwnerId(propertyId, ownerId).orElse(null);
         long unmatched = transactions.countByPropertyIdAndOwnerIdAndStatus(propertyId, ownerId, Status.UNMATCHED);
-        var summary = toSummary(propertyId, cfg, unmatched);
+        var summary = summaryForProperty(propertyId, ownerId);
         String sampleQr = null;
         if (cfg != null && cfg.isBankConfigured()) {
             String payload = vietQr.buildVietQrPayload(cfg.getBankBin(), cfg.getAccountNumber(),
@@ -278,6 +294,12 @@ public class PropertyBillingConfigService {
                         ? cfg.getReconciliationMode() : ReconciliationMode.MANUAL;
                 ReconciliationStatus status = cfg != null && cfg.getReconciliationStatus() != null
                         ? cfg.getReconciliationStatus() : ReconciliationStatus.DISCONNECTED;
+                var shared=sepayConnections.findById(bill.getOwnerId()).orElse(null);
+                if(SepayLinkService.matches(shared,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
+                    mode=ReconciliationMode.WEBHOOK;
+                    status=shared.getSyncError()!=null?ReconciliationStatus.ERROR:
+                        shared.getLastSyncedAt()!=null||shared.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;
+                }
                 String transferText = transferContentService.paymentMemo(bill, snap, mode == ReconciliationMode.WEBHOOK);
                 if (paid) {
                     return new PaymentQrView(true, true, null, null,
@@ -460,7 +482,7 @@ public class PropertyBillingConfigService {
             tx.setAppliedAmount(BigDecimal.ZERO);
             tx.setOverpaymentAmount(BigDecimal.ZERO);
             tx = transactions.saveAndFlush(tx);
-            events.publishEvent(new ViewingUpdates.Changed(cfg.getOwnerId()));
+            events.publishEvent(new ViewingUpdates.Changed(cfg.getOwnerId(),"payment.transaction.updated",tx.getId()));
             return new WebhookResult(false, Status.UNMATCHED.name(), tx.getId(), null, "0", "0",
                     "Không tìm thấy mã thanh toán khớp — đã đưa vào danh sách giao dịch chưa đối soát.");
         }
@@ -476,6 +498,9 @@ public class PropertyBillingConfigService {
         if (tx.getStatus() != Status.UNMATCHED) {
             throw new AppException("Giao dịch này đã được đối soát trước đó.", HttpStatus.CONFLICT);
         }
+        if("SEPAY_PERSONAL".equals(tx.getProvider()) && sepayTransactions.findById(tx.getExternalTxId())
+                .map(log->"INVOICE_IDENTITY_MISSING".equals(log.getOutcome())).orElse(false))
+            throw new BadRequestException("Giao dịch thiếu mã tham chiếu ngân hàng ổn định. Hãy kiểm tra giao dịch SePay trước khi ghi nhận thủ công để tránh thu trùng.");
         var bill = bills.findByIdAndOwnerId(billId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu thu."));
         if (bill.getIssuedAt() == null) {
@@ -487,10 +512,54 @@ public class PropertyBillingConfigService {
         return applyTransactionToBill(tx, bill, ownerId);
     }
 
-    private WebhookResult applyTransactionToBill(BankReconciliationTransaction tx, RoomBill bill, Integer ownerId) {
-        BigDecimal outstanding = bill.getTotalAmount().subtract(bill.getPaidAmount());
-        if (outstanding.signum() < 0) outstanding = BigDecimal.ZERO;
+    /** Called only after the existing SePay webhook/API authentication and owner/connection locks. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean processSepayTransfer(int owner, String reference, String account, BigDecimal amount, String memo, LocalDate paidOn, boolean stableReference) {
+        var found=new LinkedHashMap<Long,RoomBill>();
+        var matcher=PAYMENT_CODE_TOKEN.matcher(Objects.toString(memo, ""));
+        while(matcher.find()) bills.findByOwnerIdAndPaymentCodeIgnoreCase(owner,matcher.group(1))
+            .ifPresent(bill->found.put(bill.getId(),bill));
+        if(found.isEmpty())return false;
+        if(sepayTransactions.existsById(reference))return true;
+        var bill=found.values().iterator().next();
+        var log=new DepositTransactionLog();log.setReference(reference);log.setOwnerId(owner);log.setAmount(amount);
+        log.setAccountNumber(account);log.setOrderCode(bill.getPaymentCode());log.setReceivedAt(Instant.now());
+        log.setOutcome("INVOICE_REVIEW");sepayTransactions.saveAndFlush(log);
+        boolean ambiguous=found.size()!=1 || Pattern.compile("(?i)(?<![A-Z0-9])COC[A-F0-9]{20}(?![A-Z0-9])").matcher(memo).find();
+        var snap=snapshots.findByInvoiceId(bill.getId()).orElse(null);
+        var connection=sepayConnections.findById(owner).orElse(null);
+        var tx=new BankReconciliationTransaction();tx.setPropertyId(bill.getPropertyId());tx.setOwnerId(owner);
+        tx.setExternalTxId(reference);tx.setProvider("SEPAY_PERSONAL");tx.setAccountNumber(account);tx.setAmount(amount);
+        tx.setTransferContent(memo.length()>500?memo.substring(0,500):memo);tx.setReceivedAt(Instant.now());
+        tx.setTransactionDate(paidOn!=null?paidOn:RoomTenancyService.today());tx.setStatus(Status.UNMATCHED);
+        boolean accountMatches=snap!=null && account.equals(snap.getAccountNumber()) &&
+            SepayLinkService.matches(connection,snap.getBankBin(),snap.getBankCode(),account);
+        boolean dateMatches=paidOn!=null && !paidOn.isAfter(RoomTenancyService.today()) && bill.getIssuedAt()!=null &&
+            !paidOn.isBefore(bill.getIssuedAt().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate());
+        if(ambiguous || !accountMatches || !stableReference || !dateMatches || bill.getIssuedAt()==null || bill.isCancelled()) {
+            log.setOutcome(ambiguous?"INVOICE_AMBIGUOUS":!stableReference?"INVOICE_IDENTITY_MISSING":!accountMatches?"INVOICE_ACCOUNT_MISMATCH":!dateMatches?"INVOICE_DATE_REVIEW":"INVOICE_NOT_PAYABLE");
+            transactions.saveAndFlush(tx);
+            audit.record(owner,null,"SEPAY_REQUIRES_REVIEW","INVOICE",String.valueOf(bill.getId()),log.getOutcome()+" · "+reference);
+            notices.send(users.findById(owner).orElseThrow(),"BILLING","PAYMENT_REVIEW","Giao dịch SePay cần kiểm tra",
+                "Nhận giao dịch "+amount.toPlainString()+" đ có mã hóa đơn "+bill.getPaymentCode()+" nhưng chưa tự ghi nhận. Lý do: "+log.getOutcome()+". Kiểm tra giao dịch và lịch sử thanh toán trước khi xử lý.",
+                null,"/host/billing?propertyId="+bill.getPropertyId()+"&billId="+bill.getId(),bill.getId().intValue(),null,null);
+            events.publishEvent(new ViewingUpdates.Changed(owner,"invoice.updated",bill.getId()));return true;
+        }
+        var outcome=applyTransactionToBill(tx,bill,owner);
+        log.setOutcome("INVOICE_"+outcome.status());
+        audit.record(owner,null,"SEPAY_RECONCILED","INVOICE",String.valueOf(bill.getId()),"SePay "+reference+" · "+outcome.appliedAmount()+" VND");
+        notices.send(users.findById(owner).orElseThrow(),"BILLING","PAYMENT_CONFIRMED","SePay đã đối soát hóa đơn "+bill.getPaymentCode(),
+            "Đã ghi nhận "+outcome.appliedAmount()+" đ. Tiền chuyển thừa cần xử lý: "+outcome.overpaymentAmount()+" đ.",
+            null,"/host/billing?propertyId="+bill.getPropertyId()+"&billId="+bill.getId(),bill.getId().intValue(),null,null);
+        return true;
+    }
 
+    private WebhookResult applyTransactionToBill(BankReconciliationTransaction tx, RoomBill bill, Integer ownerId) {
+        users.findForRegistrationUpdate(ownerId).orElseThrow();
+        bill=bills.lockForReconciliation(bill.getId(),ownerId).orElseThrow();
+        entityManager.refresh(bill,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(bill.isCancelled() || bill.getIssuedAt()==null)throw new BadRequestException("Hóa đơn không còn đủ điều kiện ghi nhận thanh toán.");
+        BigDecimal outstanding = bill.getTotalAmount().subtract(bill.getPaidAmount()).max(BigDecimal.ZERO);
         BigDecimal incoming = tx.getAmount();
         BigDecimal applied = incoming.min(outstanding);
         BigDecimal overpayment = incoming.subtract(applied).max(BigDecimal.ZERO);
@@ -512,6 +581,8 @@ public class PropertyBillingConfigService {
                 payment.setAmount(applied);
                 payment.setPaidOn(tx.getTransactionDate());
                 payment.setMethod(RoomBillPayment.Method.TRANSFER);
+                payment.setPaymentSource("SEPAY_PERSONAL".equals(tx.getProvider())?RoomBillPayment.Source.SEPAY_TRANSFER:RoomBillPayment.Source.MANUAL_HOST);
+                payment.setConfirmedAt(Instant.now());
                 String note = "Đối soát tự động (" + (tx.getProvider() != null ? tx.getProvider() : "Bank")
                         + " #" + tx.getExternalTxId() + ")"
                         + (overpayment.signum() > 0 ? " · Tiền thừa cần xử lý: " + overpayment.toPlainString() + " đ" : "");
@@ -532,9 +603,9 @@ public class PropertyBillingConfigService {
         }
 
         // Broadcast SSE refresh to both host and tenant without full-page reload
-        events.publishEvent(new ViewingUpdates.Changed(ownerId));
+        events.publishEvent(new ViewingUpdates.Changed(ownerId,"invoice.updated",bill.getId()));
         if (bill.getTenantUserId() != null) {
-            events.publishEvent(new ViewingUpdates.Changed(bill.getTenantUserId()));
+            events.publishEvent(new ViewingUpdates.Changed(bill.getTenantUserId(),"invoice.updated",bill.getId()));
         }
 
         return new WebhookResult(false, tx.getStatus().name(), tx.getId(), bill.getId(),

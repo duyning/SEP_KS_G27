@@ -10,6 +10,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface RoomTypeRepository extends JpaRepository<RoomType, Integer>, JpaSpecificationExecutor<RoomType> {
+    @EntityGraph(attributePaths={"property"})
+    @org.springframework.data.jpa.repository.Query("select t from RoomType t where t.property.owner.userId=:owner and (:property is null or t.property.propertyId=:property) order by t.roomTypeId")
+    List<RoomType> findManagedTypes(@org.springframework.data.repository.query.Param("owner") Integer owner,@org.springframework.data.repository.query.Param("property") Integer property);
     List<RoomType> findByProperty_PropertyId(Integer propertyId);
     @Override
     @EntityGraph(attributePaths = {"property", "property.registration"})

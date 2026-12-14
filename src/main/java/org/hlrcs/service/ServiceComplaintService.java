@@ -15,6 +15,7 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor @Transactional(readOnly = true)
 public class ServiceComplaintService {
+    private final ServiceRealtime realtime;
     private static final List<String> OPEN = List.of("PENDING", "NEEDS_EXPLANATION", "EXPLAINED");
     private final AuthService auth;
     private final ServiceComplaintRepository complaints;
@@ -80,6 +81,7 @@ public class ServiceComplaintService {
         c.setService(listing); c.setReporter(actor); c.setContent(ServiceFeedbackImages.text(content, 10));
         c.setImages(ServiceFeedbackImages.read(images)); c.setStatus("PENDING"); c.setCreatedAt(Instant.now());
         complaints.saveAndFlush(c);
+        realtime.complaint(c);
         return detail(c.getComplaintId());
     }
     private void fresh(ServiceComplaint c, int revision) {
@@ -92,6 +94,7 @@ public class ServiceComplaintService {
         logs.save(ModerationLog.builder().staff(auth.getCurrentUser()).targetType("SERVICE_COMPLAINT").targetId(c.getComplaintId())
                 .action(action).note(content).build());
         c.setRevision(c.getRevision() + 1); complaints.saveAndFlush(c);
+        realtime.complaint(c);
     }
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Detail explain(Integer id, int revision, String content, List<MultipartFile> images) throws IOException {
@@ -116,6 +119,7 @@ public class ServiceComplaintService {
         var listing = c.getService();
         users.findForRegistrationUpdate(listing.getProvider().getUserId()).orElseThrow(this::missing);
         entityManager.refresh(listing);
+        boolean previouslyPublic=realtime.isPublic(listing);
         switch (action) {
             case "REQUEST_EXPLANATION" -> { c.setStatus("PENDING"); c.setResponseRequested(true); }
             case "DISMISS" -> { c.setStatus("RESOLVED"); c.setOutcome("DISMISS"); c.setResponseRequested(false); }
@@ -125,6 +129,7 @@ public class ServiceComplaintService {
             }
         }
         event(c, action, note, new ArrayList<>());
+        if("REMOVE".equals(action))realtime.listing(listing,previouslyPublic);
         return detail(id);
     }
     public StaffService.FileContent image(Integer id, Integer eventId, int index) {

@@ -29,11 +29,12 @@ test('messaging API uses authenticated routes and stable send payload',async()=>
  }finally{globalThis.fetch=original;}
 });
 
-test('chat GET recovers from a temporary fetch failure while sends are never retried automatically',async()=>{
+test('chat reads and writes never start timed automatic API retries',async()=>{
  const original=globalThis.fetch;let attempts=0;
  try{
   globalThis.fetch=async()=>{if(++attempts===1)throw new TypeError('Failed to fetch');return {ok:true,json:async()=>({success:true,data:{items:[]}})};};
-  assert.deepEqual(await messagingApi.inbox(),{items:[]});assert.equal(attempts,2);
+  await assert.rejects(messagingApi.inbox(),error=>error.status===0);assert.equal(attempts,1);
+  assert.deepEqual(await messagingApi.inbox(),{items:[]});assert.equal(attempts,2,'A separate explicit read may recover');
   attempts=0;globalThis.fetch=async()=>{attempts++;throw new TypeError('Failed to fetch');};
   await assert.rejects(messagingApi.send(1,messagePayload('draft',null,'same-key')),error=>error.status===0);
   assert.equal(attempts,1);

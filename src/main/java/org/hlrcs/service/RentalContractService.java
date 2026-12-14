@@ -39,6 +39,11 @@ import static org.hlrcs.service.ContractSigningOtp.Party.TENANT;
 @RequiredArgsConstructor
 @Slf4j
 public class RentalContractService {
+    @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtimeRooms;
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    private void contractChanged(RentalContract contract) {
+        realtime.record("contract.updated",contract.getId(),java.util.List.of("user:"+contract.getOwnerId()));
+    }
     private static final List<String> OPEN_STATUSES = List.of("ACTIVE", "SCHEDULED");
 
     private final RentalContractRepository contracts;
@@ -398,6 +403,7 @@ public class RentalContractService {
         contract.setTenantSignatureJson(null);
 
         var saved = contracts.saveAndFlush(contract);
+        contractChanged(saved);
 
         List<RentalContractDocument> savedDocs = new ArrayList<>(validatedFiles.size() + 1);
         // Compile all uploaded pages (images and/or PDFs) into a single clean archive PDF (pageOrder = 0)
@@ -477,6 +483,7 @@ public class RentalContractService {
         occupyRoom(room, contract);
         tenancies.syncDates(room);
         contract.setStatus("ACTIVE");
+        contractChanged(contract);
     }
 
     private void occupyRoom(Room room, RentalContract contract) {
@@ -488,6 +495,7 @@ public class RentalContractService {
         room.setLeaseStartDate(contract.getStartDate());
         room.setLeaseEndDate(contract.getEndDate());
         room.setConfirmedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        realtimeRooms.room(room);
     }
 
     @Transactional(readOnly = true)
@@ -514,6 +522,7 @@ public class RentalContractService {
             c.setClosedAt(LocalDateTime.now());
         });
         contracts.saveAll(active);
+        active.forEach(this::contractChanged);
     }
 
     public RentalContract record(Room room, RentalContractRequest request) {
@@ -558,6 +567,7 @@ public class RentalContractService {
         c.setInitialWaterReading(request.initialWaterReading());
         c.setDetailsJson(json.writeValueAsString(details));
         var saved = contracts.saveAndFlush(c);
+        contractChanged(saved);
         tenancies.attach(room, saved, request);
         return saved;
     }
@@ -719,6 +729,7 @@ public class RentalContractService {
         contract.setSheetMetadataJson(json.writeValueAsString(new RoomSheetManagementData.Metadata(
                 primary.email(), primary.emergencyPhone(), draft.electricity(), draft.water(), draft.meterDate())));
         tenancies.attachSheetManagement(room, contracts.saveAndFlush(contract), draft);
+        contractChanged(contract);
     }
 
     static RoomSheetManagementData.Metadata sheetMetadata(RentalContract contract, ObjectMapper json) {
@@ -780,6 +791,7 @@ public class RentalContractService {
             var details = json.readValue(contract.getDetailsJson(), RentalContractRequest.class);
             var verification = signingOtp.verify(contract, OWNER, ownerPhone(), hash, request.code());
             contract.setOwnerSignatureJson(sign(contract.getOwnerId(), details.landlordName(), hash, verification));
+            realtime.record("contract.signed",contract.getId(),java.util.List.of("user:"+contract.getOwnerId()));
         }
         return view(contract, documents.findByContractIdOrderByPageOrderAscIdAsc(contract.getId()));
     }
@@ -817,6 +829,7 @@ public class RentalContractService {
             String hash = requireDocumentVersion(contract, request.documentHash());
             var verification = signingOtp.verify(contract, TENANT, tenantPhone(details), hash, request.code());
             contract.setTenantSignatureJson(sign(signerId, details.tenantName(), hash, verification));
+            realtime.record("contract.signed",contract.getId(),signerId==null?java.util.List.of("user:"+contract.getOwnerId()):java.util.List.of("user:"+contract.getOwnerId(),"user:"+signerId));
         }
         return view(contract, details, List.of(), false);
     }

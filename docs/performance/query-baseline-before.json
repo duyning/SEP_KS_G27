@@ -1,0 +1,57 @@
+{
+  "measuredAt" : "2026-12-10T09:40:14.977961500Z",
+  "environment" : "isolated H2 MySQL mode; localhost HTTP; 20 room types, 80 rooms; no real bank/email/push; scheduled tasks stopped",
+  "stagingCommitToReceiveP95" : "NOT_MEASURED",
+  "mysqlExplain" : "NOT_MEASURED",
+  "endpoints" : [ {
+    "endpoint" : "/api/public/houses/1/viewing-rooms",
+    "samples" : 40,
+    "warmup" : 5,
+    "sqlMin" : 246,
+    "sqlMax" : 246,
+    "p50Ms" : 69.0299,
+    "p95Ms" : 104.1203,
+    "payloadBytes" : 12774,
+    "status" : 200
+  }, {
+    "endpoint" : "/api/host/rooms?propertyId=1",
+    "samples" : 40,
+    "warmup" : 5,
+    "sqlMin" : 130,
+    "sqlMax" : 130,
+    "p50Ms" : 124.8097,
+    "p95Ms" : 177.2958,
+    "payloadBytes" : 128276,
+    "status" : 200
+  }, {
+    "endpoint" : "/api/host/room-types?propertyId=1",
+    "samples" : 40,
+    "warmup" : 5,
+    "sqlMin" : 127,
+    "sqlMax" : 127,
+    "p50Ms" : 92.8576,
+    "p95Ms" : 192.6729,
+    "payloadBytes" : 89071,
+    "status" : 200
+  }, {
+    "endpoint" : "/api/host/dashboard",
+    "samples" : 40,
+    "warmup" : 5,
+    "sqlMin" : 10,
+    "sqlMax" : 10,
+    "p50Ms" : 12.5922,
+    "p95Ms" : 20.0109,
+    "payloadBytes" : 395,
+    "status" : 200
+  }, {
+    "endpoint" : "/api/notifications",
+    "samples" : 40,
+    "warmup" : 5,
+    "sqlMin" : 5,
+    "sqlMax" : 5,
+    "p50Ms" : 7.2573,
+    "p95Ms" : 8.6757,
+    "payloadBytes" : 156,
+    "status" : 200
+  } ]
+}

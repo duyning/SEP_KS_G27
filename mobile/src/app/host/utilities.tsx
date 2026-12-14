@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -112,6 +113,10 @@ export default function HostUtilitiesScreen() {
   const [unsavedAction, setUnsavedAction] = useState<(() => void) | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  useRealtimeResource(['utility.*'],()=>{
+    if(Object.keys(edits).length){setNotice('Có dữ liệu mới. Hãy lưu hoặc bỏ bản chỉnh sửa rồi làm mới để đối chiếu.');return;}
+    setReloadTick(value=>value+1);
+  },host.allowed&&Boolean(propertyId));
 
   const fetchGenRef = useRef(0);
   const saveLockRef = useRef(false);

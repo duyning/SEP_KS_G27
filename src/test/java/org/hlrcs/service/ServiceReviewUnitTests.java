@@ -57,7 +57,7 @@ class ServiceReviewUnitTests {
     private final CapabilityRepository capabilityTypes = mock(CapabilityRepository.class);
     private final ModerationLogRepository logs = mock(ModerationLogRepository.class);
     private final ServiceRegistrationService submissions = mock(ServiceRegistrationService.class);
-    private final ServiceReviewService service = spy(new ServiceReviewService(notices, auth, users, registrations,
+    private final ServiceReviewService service = spy(new ServiceReviewService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), notices, auth, users, registrations,
             documents, listings, capabilities, capabilityTypes, logs, submissions));
     private final ServiceReviewService.Detail detail = mock(ServiceReviewService.Detail.class);
     private final User owner = User.builder().userId(OWNER_ID).status(ACTIVE).role(USER).build();

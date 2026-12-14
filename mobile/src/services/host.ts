@@ -18,7 +18,7 @@ export interface HostRoomType { roomTypeId:number;propertyId:number;roomType:str
 export interface HostManagedProperty {propertyId:number;name:string;address?:string;status:string}
 export interface HostData { roomTypes:{roomTypes:HostRoomType[];properties?:HostManagedProperty[]}; dashboard: HostDashboard; properties: { records: HostProperty[] }; rooms: { rooms: HostRoom[] }; viewings: { properties?: { propertyId: number; name: string }[]; pendingRegistrationCount?: number; viewings: HostViewing[] }; inbox: HostInbox }
 export type HostResource = keyof HostData;
-export const hostPaths: Record<HostResource,string> = { roomTypes:'/host/room-types', dashboard: '/host/dashboard', properties: '/host/property', rooms: '/host/rooms', viewings: '/host/viewings', inbox: '/viewings/notifications?page=0' };
+export const hostPaths: Record<HostResource,string> = { roomTypes:'/host/room-types', dashboard: '/host/dashboard', properties: '/host/property', rooms: '/host/rooms?compact=true', viewings: '/host/viewings', inbox: '/viewings/notifications?page=0' };
 export class HostError extends Error { constructor(message: string, readonly status = 0) { super(message); } }
 export async function hostRequest<T>(path: string, token: string, signal: AbortSignal, body?: unknown, method = 'GET', options?: JsonRequestOptions): Promise<T> {
   if (!token) throw new HostError('Phiên đăng nhập đã hết hạn.',401);

@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 @Service @RequiredArgsConstructor
 public class HostApplicationService {
+ private final RealtimeOutbox realtime;
  private final NoticeService notices;
  private final AuthService auth;
  private final UserRepository users;
@@ -46,6 +47,7 @@ public class HostApplicationService {
   if(backImage==null&&(savedIdentity==null||savedIdentity.getBackContent()==null))throw new BadRequestException("Vui lòng cung cấp ảnh mặt sau CCCD.");
   a.setUser(user);a.setIntroduction(input.introduction()==null?"":input.introduction().strip());a.setAgreementAccepted(true);a.setStatus("PENDING_REVIEW");a.setSubmittedAt(LocalDateTime.now());a.setUpdatedAt(LocalDateTime.now());a.setReviewedBy(null);a.setReviewedAt(null);a.setReviewerNote(null);a.setRequestedFields(null);a.setAllowResubmit(true);
   applications.saveAndFlush(a);
+  realtime.record("host.application.updated",a.getId(),List.of("operations","user:"+a.getUser().getUserId()));
   if(combined){a.setStatus("MERGED");applications.saveAndFlush(a);}
   if(image!=null||backImage!=null){var document=savedIdentity==null?new HostApplicationIdentity():savedIdentity;document.setApplication(a);if(image!=null){document.setContentType(image.contentType());document.setContent(image.bytes());}if(backImage!=null){document.setBackContentType(backImage.contentType());document.setBackContent(backImage.bytes());}document.setUploadedAt(LocalDateTime.now());identities.saveAndFlush(document);}
   return view(a);
@@ -111,6 +113,6 @@ public class HostApplicationService {
   if(input.decision().equals("APPROVED")){owner.setRole(UserRole.ROOM_HOST);users.save(owner);}
   logs.save(ModerationLog.builder().staff(reviewer).targetType("HOST_APPLICATION").targetId(id).action(input.decision()).note(a.getReviewerNote()).build());
   notices.send(a.getUser(),"APPLICATION",a.getStatus().equals("NEEDS_CHANGES")?"NEEDS_SUPPLEMENT":a.getStatus(),"Đăng ký chủ trọ",a.getReviewerNote(),null,"/become-host",id,null,null);
-  return view(applications.saveAndFlush(a));
+  applications.saveAndFlush(a);realtime.record("host.application.updated",a.getId(),List.of("operations","user:"+a.getUser().getUserId()));return view(a);
  }
 }

@@ -1,5 +1,9 @@
 # HL-RCS — context và kiến trúc hiện tại
 
+Bổ sung 2026-12-10: [SePay dùng chung cho hóa đơn và cọc](SEPAY_BILLING.md), tái sử
+dụng liên kết cá nhân, snapshot nhận tiền, gửi QR/email và journal chống trùng;
+polling/webhook cập nhật công nợ, khoản thu từng phần/tiền thừa và SSE.
+
 Bổ sung 2026-12-03: [gói Freemium chủ trọ](HOST_FREEMIUM.md), Free mặc định, gói do Admin cấu hình/cấp/thu hồi, snapshot quyền theo lần cấp và kiểm tra hạn ở backend/worker.
 
 Bổ sung 2026-12-02: [QR xem phòng và đặt cọc trực tiếp](ROOM_DEPOSITS.md), cọc tiền
@@ -435,3 +439,20 @@ checks, document requirements, audit and notifications still apply. Staff
 assignment scope is unchanged. This supersedes the earlier Admin read-only
 verification policy. Assistance screens retain their existing labeled demo
 data; navigation inheritance does not turn prototype workflows into live APIs.
+
+### Cash deposit cancellation email (2026-12-10)
+
+New public deposit requests require a validated email. Host cash rejection now
+records actor/time/reason, cancels the order and releases its hold, and queues
+an email atomically. A durable worker sends through existing SMTP settings after
+commit, with bounded retries and delivery state exposed to the host and token
+receipt. Repeated rejection is idempotent; old deposits without email remain
+cancellable and show UNAVAILABLE. Expiry and cash acceptance do not send a
+rejection email. See [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md) for operation/migration.
+
+New holds now expire exactly 10 minutes after creation; previously issued orders
+retain their original deadline. Token holders can PATCH name/phone/email through
+`/api/public/deposits/{code}/contact` while the order is pending and unexpired.
+The room lock serializes edits with cash confirmation and bank reconciliation;
+editing never changes payment terms or extends the hold. Private token receipts
+include contact fields for review/editing; public room lists and SSE do not.

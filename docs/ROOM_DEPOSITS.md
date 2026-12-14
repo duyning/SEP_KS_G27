@@ -10,14 +10,35 @@ trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân củ
 - Khách: `/viewing/:houseId` nhóm theo tầng thật trong dữ liệu. Card ngắn chỉ có
   tên phòng, loại phòng, giá và trạng thái; bấm card để xem ảnh, diện tích/sức chứa,
   mô tả, phí điện/nước/internet/dịch vụ và tiện nghi. CTA đặt cọc ở cuối modal chi
-  tiết, sau đó mới nhập tên/SĐT và chọn phương thức. Phòng đã có đơn giữ vẫn cho
+  tiết, sau đó mới nhập tên/SĐT/email và chọn phương thức. Email bắt buộc, tối đa
+  254 ký tự, được trim và kiểm tra định dạng tại frontend lẫn backend. Phòng đã có đơn giữ vẫn cho
   xem thông tin nhưng không được tạo thêm cọc.
 - Màn QR thanh toán giới hạn chiều rộng 420px, body cuộn trong chiều cao viewport;
   QR không cắt ảnh, có bộ đếm hạn thực tế và sao chép STK/nội dung. Khi bộ đếm về 0
   ẩn QR và chờ trạng thái backend, không tự tuyên bố giao dịch thất bại/thành công.
   Có nút mở lại đơn đang lưu trong tab, đồng bộ SSE/polling vẫn hoạt động.
+- Từ 10/12/2026, đơn mới giữ phòng 10 phút cho cả tiền mặt và chuyển khoản;
+  đơn cũ giữ nguyên hạn đã cấp. Popup biên nhận có thông tin tên/SĐT/email và nút
+  **Sửa** trước khi thanh toán. Khi sửa, QR/nội dung chuyển khoản tạm ẩn; lưu
+  thành công mới hiển thị lại. API kiểm tra token biên nhận, khóa theo phòng và
+  chỉ nhận thay đổi khi đơn còn chờ, chưa hết hạn, chưa xác nhận tiền. Chỉnh sửa
+  không thay đổi số tiền, phương thức, mã cọc hoặc thời gian giữ. Biên nhận có
+  thông tin liên hệ riêng tư; API công khai danh sách phòng và SSE không chứa PII.
 - Tiền mặt: chủ trọ mở chuông thông báo hoặc nút Đơn cọc chờ xác nhận, kiểm tra
-  đã thực nhận đủ tiền trước khi xác nhận. Từ chối giải phóng lượt giữ phòng.
+  đã thực nhận đủ tiền trước khi xác nhận. Nút **Chưa nhận tiền / hủy đơn** có bước
+  xác nhận, hủy đơn và giải phóng lượt giữ phòng; lưu người hủy, thời gian và lý do
+  `CASH_NOT_RECEIVED`. Thao tác gọi lại trên cùng đơn không tạo thêm thông báo.
+  Email giải thích thao tác của chủ trọ và hướng dẫn khách đã giao tiền liên hệ
+  kiểm tra trước khi thanh toán lại, không tuyên bố tiền mặt đã được hoàn trả.
+  Hàng đợi email lưu ngay trong giao dịch hủy, chỉ gửi sau commit, dùng SMTP đã có
+  (cùng địa chỉ gửi và allowlist với email hợp đồng/hóa đơn). Worker mỗi 15 giây,
+  tối đa 5 lần thử với khoảng chờ tăng dần; lỗi email không rollback đơn/phòng.
+  UI chủ trọ và biên nhận khách phân biệt `PENDING`, `SENT` (SMTP chấp nhận),
+  `FAILED`; đơn cũ thiếu email là `UNAVAILABLE`, không chặn hủy đơn. Mở lại trang
+  Đơn cọc để kiểm tra trạng thái. Không gửi email từ chối khi đơn tự hết hạn hoặc
+  khi xác nhận đã nhận tiền. SMTP không có bảo đảm exactly-once nếu tiến trình
+  chết sau khi SMTP nhận thư nhưng trước khi DB ghi nhận; retry có thể gửi trùng.
+  Có thể tắt worker bằng `app.deposits.email.enabled=false` trong môi trường thử.
 - Xác nhận thành công đổi trạng thái nội bộ sang `OCCUPIED` (tương đương RENTED).
   Không tự xóa người thuê hoặc hợp đồng đang có. Với phòng sắp trống, cần hoàn tất
   bàn giao riêng. Nút hoàn tất bàn giao chỉ mở khóa lượt giữ khi có tenancy mới.
@@ -99,7 +120,7 @@ token cho cùng tài khoản để khôi phục kết nối mà vẫn giữ curs
   (ID webhook có thể là số, ID API v2 là UUID). Nếu thiếu tham chiếu ngân hàng thì
   dùng ID sự kiện; giao dịch thứ hai cho đơn đã trả cần đối soát thủ công.
   Giao dịch không chứa mã cọc không được lưu vào lịch sử cọc.
-- Giữ tối đa 30 phút, worker quét 30 giây/lần. Xử lý ngay hết hạn khi tạo/xác nhận
+- Đơn mới giữ tối đa 10 phút, worker quét 30 giây/lần. Xử lý ngay hết hạn khi tạo/xác nhận
   hoặc nhận webhook. Mỗi số điện thoại tối đa 5 đơn/giờ; đây không phải xác thực
   sở hữu SĐT hay chống bot hoàn chỉnh cho endpoint công khai.
 - Giao dịch lặp không ghi nhận tiền hai lần. Thiếu tiền, sai tài khoản, nhiều mã,
@@ -113,6 +134,8 @@ token cho cùng tài khoản để khôi phục kết nối mà vẫn giữ curs
 
 ## API chính
 
+- PATCH `/api/public/deposits/{code}/contact`: tên/SĐT/email; bắt buộc header
+  `X-Receipt-Token` như GET biên nhận. Không dùng tài khoản chủ trọ để sửa thay khách.
 - GET `/api/public/houses/{id}/viewing-rooms`
 - GET `/api/public/houses/{id}/viewing-rooms/{roomId}` (chỉ thông tin công khai
   của loại phòng thuộc đúng nhà và đang đủ điều kiện; không trả dữ liệu người thuê)

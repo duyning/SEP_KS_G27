@@ -62,6 +62,7 @@ public class PaymentAccountResolver {
         }
     }
 
+    private final SepayConnectionRepository sepayConnections;
     private final PropertyPaymentSettingRepository propertySettings;
     private final BankAccountRepository bankAccounts;
     private final BankRepository banks;
@@ -117,6 +118,16 @@ public class PaymentAccountResolver {
             );
         }
 
+        var sepay = sepayConnections.findById(landlordId).filter(SepayLinkService::linked).orElse(null);
+        if (sepay != null) {
+            var bank = banks.findByBankCodeIgnoreCase(sepay.getBankCode()).orElse(null);
+            String bin = sepay.getBankBin() != null ? sepay.getBankBin() : bank == null ? null : bank.getBin();
+            if (bin != null && bin.matches("[0-9]{6}") && sepay.getAccountNumber().length()<=32) return new ResolvedAccount(
+                ResolutionStatus.VALID_DEFAULT, null, SetupMethod.MANUAL_ACCOUNT, bin, sepay.getBankCode(),
+                sepay.getBankName(), sepay.getBankName(), bank == null ? null : bank.getLogoUrl(),
+                sepay.getAccountNumber(), sepay.getAccountHolder(), "SePay cá nhân", BankAccount.maskAccountNumber(sepay.getAccountNumber()),
+                null, null, true, "Dùng tài khoản SePay đã liên kết để nhận cọc và thanh toán hóa đơn.");
+        }
         return missing("Chưa thiết lập thông tin nhận tiền cho nhà trọ này.");
     }
 

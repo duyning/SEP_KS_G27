@@ -183,6 +183,9 @@ export const serviceApi = {
   },
 
   // Service requests (/api/service-requests)
+  async requestDetail(id:number,signal?:AbortSignal):Promise<ServiceRequestItem>{
+    return authJson<ServiceRequestItem>(`/api/service-requests/${id}`,{method:'GET',signal},'Không thể tải yêu cầu dịch vụ.');
+  },
   async myRequests(signal?: AbortSignal): Promise<ServiceRequestItem[]> {
     const rows = await authJson<ServiceRequestItem[]>(
       '/api/service-requests/mine',

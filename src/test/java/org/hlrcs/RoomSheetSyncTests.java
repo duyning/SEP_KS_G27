@@ -193,6 +193,18 @@ class RoomSheetSyncTests {
         assertFalse(connections.existsById(property.getPropertyId()));
     }
 
+    @Test @org.springframework.transaction.annotation.Transactional
+    void numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets() throws Exception {
+        room("numbered-1","VACANT");values(0,"Mã phòng","numbered-1");values(2,"Trạng thái","Còn trống");
+        prepare();enable(new Mapping(7,1,0,2,null,null,null,null,false,"Còn trống","Đang thuê"));runNext();
+        var source=connection();var now=Instant.now();
+        assertEquals(1,connections.wakeNumbered(source.getChannelId(),source.getChannelToken(),"resource",java.math.BigInteger.TWO,now));
+        assertEquals(0,connections.wakeNumbered(source.getChannelId(),source.getChannelToken(),"resource",java.math.BigInteger.TWO,now));
+        assertEquals(0,connections.wakeNumbered(source.getChannelId(),source.getChannelToken(),"resource",java.math.BigInteger.ONE,now));
+        assertEquals(0,connections.wakeNumbered(source.getChannelId(),"0".repeat(64),"resource",java.math.BigInteger.TEN,now));
+        assertEquals(1,connections.wakeNumbered(source.getChannelId(),source.getChannelToken(),"resource",java.math.BigInteger.TEN,now));
+    }
+
     @Test
     void uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster() throws Exception {
         var room = room("301", "OCCUPIED");

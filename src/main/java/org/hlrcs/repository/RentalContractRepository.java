@@ -11,6 +11,13 @@ import java.util.Optional;
 import java.util.Collection;
 
 public interface RentalContractRepository extends JpaRepository<RentalContract,Long> {
+    interface RoomSummary {
+        Long getId(); Integer getRoomId(); String getStatus(); LocalDate getStartDate();
+        org.hlrcs.entity.enums.ContractSource getSourceType();
+    }
+    @Query("select c.id as id, c.roomId as roomId, c.status as status, c.startDate as startDate, c.sourceType as sourceType from RentalContract c where c.ownerId=:owner and c.roomId in :rooms and c.status in ('ACTIVE','SCHEDULED')")
+    List<RoomSummary> summariesForRooms(@org.springframework.data.repository.query.Param("owner") Integer owner,
+            @org.springframework.data.repository.query.Param("rooms") Collection<Integer> rooms);
     interface ScheduledActivation {
         Long getContractId();
         Integer getRoomId();

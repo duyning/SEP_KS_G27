@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Download, Eye, FileText, Link2, LoaderCircle, PenLine, Send, ShieldCheck, X } from 'lucide-react';
 import { MotionButton, MotionDialog } from './motion/MotionUI.jsx';
@@ -242,8 +243,8 @@ function OwnerSigningControls({ contract, onSigned }) {
   useEffect(() => () => linkRequest.current?.abort(), []);
   useEffect(() => {
     if (!invitation) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = subscribeUiClock(() => setNow(Date.now()), 1000);
+    return () => stopUiClock(timer);
   }, [invitation]);
 
   async function sendLink(local = false) {

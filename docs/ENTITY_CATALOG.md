@@ -1,5 +1,12 @@
 # HL-RCS — Entity catalog
 
+10/12/2026: `DepositLog` thêm tenantEmail VARCHAR(254), nullable cho đơn cũ;
+cancellationReason/cancelledBy/cancelledAt ghi nhận chủ trọ hủy cọc tiền mặt.
+Hàng đợi email lưu cùng row: cashRejectionEmailStatus
+PENDING/SENT/FAILED/UNAVAILABLE/SKIPPED, cashRejectionEmailAttempts,
+nextEmailAttemptAt/emailSentAt Instant. Index ix_deposit_email_queue phục vụ worker.
+Không thêm entity/quan hệ JPA. Xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md).
+
 03/12/2026: `HostPlan.code` unique đánh dấu FREE_DEFAULT; thêm maxProperties,
 maxRooms, maxImages (nullable = không giới hạn). `HostSubscription` lưu snapshot
 3 hạn mức và supersededAt để lịch cấp tương lai không kích hoạt gói cũ trở lại.

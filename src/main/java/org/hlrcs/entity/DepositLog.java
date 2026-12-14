@@ -3,7 +3,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
 import java.time.Instant;
-@Entity @Table(name="deposit_logs",indexes=@Index(name="ix_deposit_owner",columnList="ownerId,createdAt")) @Getter @Setter @NoArgsConstructor
+@Entity @Table(name="deposit_logs",indexes={@Index(name="ix_deposit_owner",columnList="ownerId,createdAt"),@Index(name="ix_deposit_email_queue",columnList="cashRejectionEmailStatus,nextEmailAttemptAt"),@Index(name="ix_deposit_expiry_due",columnList="status,expiresAt,id")}) @Getter @Setter @NoArgsConstructor
 public class DepositLog {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(unique=true,nullable=false,length=40) private String orderCode;
@@ -13,6 +13,15 @@ public class DepositLog {
  @Column(nullable=false) private Integer ownerId;
  @Column(nullable=false,length=120) private String tenantName;
  @Column(nullable=false,length=20) private String tenantPhone;
+ // Nullable for deposits created before email collection was introduced.
+ @Column(length=254) private String tenantEmail;
+ @Column(length=30) private String cancellationReason;
+ private Integer cancelledBy;
+ private Instant cancelledAt;
+ @Column(length=20) private String cashRejectionEmailStatus;
+ private Integer cashRejectionEmailAttempts;
+ private Instant nextEmailAttemptAt;
+ private Instant emailSentAt;
  @Column(nullable=false,precision=14,scale=0) private BigDecimal amount;
  @Column(nullable=false,length=30) private String paymentMethod;
  @Column(nullable=false,length=30) private String status;

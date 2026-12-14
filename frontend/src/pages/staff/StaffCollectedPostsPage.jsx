@@ -1,5 +1,6 @@
 import Link from '../../components/OperationsLink.jsx';
 import { useEffect, useRef, useState } from 'react';
+import useRealtime from '../../hooks/useRealtime.js';
 
 import { Check, Download, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/PortalUI.jsx';
@@ -20,21 +21,7 @@ export default function StaffCollectedPostsPage() {
   const feed = useCollectedFeed({ staff: true, published, revision });
   const waiting = ['opening', 'waiting'].includes(session?.status);
   useEffect(() => () => action.current?.abort(), []);
-  useEffect(() => {
-    if (!waiting) return;
-    const controller = new AbortController();
-    let timer;
-    const poll = async () => {
-      try {
-        const status = await collectedPostsApi.auth('status', controller.signal);
-        if (controller.signal.aborted) return;
-        setSession(status);
-        if (['opening', 'waiting'].includes(status.status)) timer = setTimeout(poll, 2000);
-      } catch (err) { if (!controller.signal.aborted) { setError(err.message); setSession(null); } }
-    };
-    timer = setTimeout(poll, 1000);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [waiting]);
+  useRealtime(()=>{if(waiting)collectedPostsApi.auth('status').then(setSession).catch(err=>setError(err.message));},{types:['worker.session.updated'],enabled:waiting});
 
   function refresh() { setSelected([]); setRevision(v => v + 1); }
   async function run(name, operation) {
@@ -82,6 +69,7 @@ export default function StaffCollectedPostsPage() {
           <input id="collected-group" type="url" required maxLength={512} pattern="https://(www\.|m\.)?facebook\.com/groups/[A-Za-z0-9._\-]+/?(\?[^#]*)?" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.facebook.com/groups/ten-nhom" aria-describedby="collected-session-help" disabled={!!busy} />
           <button className="collected-button primary" disabled={!!busy || waiting} type="submit"><Download size={17} />{busy === 'scrape' ? 'Đang thu thập…' : 'Thu thập bài viết'}</button>
           <button type="button" className="collected-button" disabled={!!busy} onClick={() => auth(waiting ? 'cancel' : 'login')}>{waiting ? 'Hủy đăng nhập' : 'Đăng nhập Facebook'}</button>
+          {waiting && <button type="button" className="collected-button" disabled={!!busy} onClick={() => auth('status')}><RefreshCw size={17} />Kiểm tra đăng nhập</button>}
         </div>
       </form>
       <p id="collected-session-help" className="collected-session-help">Phiên Facebook được lưu và cửa sổ đăng nhập được mở trên máy chạy Python.</p>

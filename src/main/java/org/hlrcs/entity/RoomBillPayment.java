@@ -14,7 +14,7 @@ import java.time.Instant;
 @Setter
 public class RoomBillPayment {
     public enum Method { CASH, TRANSFER, OTHER }
-    public enum Source { MANUAL_HOST, TENANT_SUBMISSION }
+    public enum Source { MANUAL_HOST, TENANT_SUBMISSION, SEPAY_TRANSFER }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

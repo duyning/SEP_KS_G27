@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import Modal from './common/Modal.jsx';
@@ -16,7 +17,7 @@ export default function PasswordRecoveryDialog({ user, initialIdentifier = '', o
   const [error, setError] = useState(''), [fields, setFields] = useState({});
   const [sent, setSent] = useState(null), [proof, setProof] = useState(null), [now, setNow] = useState(Date.now());
   const lock = useRef(false), controller = useRef(null), focus = useRef(null), id = useId();
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(timer); controller.current?.abort(); }; }, []);
+  useEffect(() => { const timer = subscribeUiClock(() => setNow(Date.now()), 1000); return () => { stopUiClock(timer); controller.current?.abort(); }; }, []);
   useEffect(() => { focus.current?.focus(); }, [step]);
   const remaining = Math.max(0, Math.ceil((Date.parse(sent?.resendAt) - now) / 1000)) || 0;
   const expires = Date.parse((step === 'password' ? proof : sent)?.expiresAt);

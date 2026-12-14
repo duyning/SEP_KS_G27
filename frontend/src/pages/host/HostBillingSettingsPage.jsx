@@ -17,6 +17,7 @@ import { Modal, useToast } from '../../components/PortalUI.jsx';
 import HostDrawer from '../../components/HostDrawer.jsx';
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 import BankLogo from '../../components/payment/BankLogo.jsx';
+import RoomDepositTools from '../../components/RoomDepositTools.jsx';
 import BankAccountDialog from '../../components/payment/BankAccountDialog.jsx';
 import { formatPaymentAccountTitle } from '../../components/payment/bank-account-helpers.js';
 import {
@@ -163,6 +164,12 @@ export default function HostBillingSettingsPage() {
     void Promise.all([loadBanks(), loadAccounts(), loadPropertySettings()]);
   }, [loadBanks, loadAccounts, loadPropertySettings]);
 
+  useEffect(() => {
+    const refresh = () => { void loadPropertySettings(); };
+    window.addEventListener('hlrcs:sepay-updated', refresh);
+    return () => window.removeEventListener('hlrcs:sepay-updated', refresh);
+  }, [loadPropertySettings]);
+
   const refreshAccountsAndProperties = async () => {
     await Promise.all([loadAccounts(), loadPropertySettings()]);
   };
@@ -296,7 +303,7 @@ export default function HostBillingSettingsPage() {
             <div>
               <h1>Thiết lập thanh toán</h1>
               <p>
-                Quản lý tài khoản ngân hàng hoặc ảnh mã QR nhận tiền trực tiếp từ người thuê và xác nhận thanh toán thủ công
+                Dùng chung SePay để tự động đối soát hóa đơn, hoặc thiết lập tài khoản nhận tiền và xác nhận thủ công.
               </p>
             </div>
           </div>
@@ -309,6 +316,10 @@ export default function HostBillingSettingsPage() {
           </div>
         </header>
 
+        <section className="ps-sepay-shared" aria-label="SePay dùng chung">
+          <div><strong>SePay cho đặt cọc &amp; hóa đơn</strong><p>Tài khoản đã liên kết được thêm vào danh sách nhận tiền bên dưới. Dùng làm mặc định hoặc gán riêng cho nhà trọ để hóa đơn có QR và tự động cập nhật công nợ khi khớp giao dịch.</p></div>
+          <RoomDepositTools bankOnly/>
+        </section>
         <div className="ps-summary-grid">
           <div className="ps-metric">
             <span className="ps-metric-label">Tổng tài khoản nhận tiền</span>

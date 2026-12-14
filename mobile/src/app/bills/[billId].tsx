@@ -2,6 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   ActivityIndicator,
   Alert,
@@ -68,6 +69,9 @@ export default function TenantBillDetailScreen() {
   const [proofIdempotencyKey, setProofIdempotencyKey] = useState(() => makeIdempotencyKey());
   const [submitting, setSubmitting] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  useRealtimeResource(['invoice.*'],event=>{
+    if(event.type==='foreground'||Number(event.resourceId)===numericId)setReloadTick(value=>value+1);
+  },Number.isSafeInteger(numericId)&&numericId>0);
 
   useEffect(() => {
     let active = true;

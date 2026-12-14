@@ -13,8 +13,14 @@ export const depositApi={
  pending:()=>request('/deposits',{basePath:'/api/host'}),
  cash:(id,confirm)=>request(`/deposits/${id}/cash`,{basePath:'/api/host',method:'POST',body:{confirm}}),
  handover:id=>request(`/deposits/${id}/handover`,{basePath:'/api/host',method:'POST'}),
- receipt:async(code,token)=>{const res=await fetch(`/api/public/deposits/${encodeURIComponent(code)}`,{headers:{'X-Receipt-Token':token}});const body=await res.json();if(!res.ok||!body.success)throw new Error(body.message||'Không đọc được đơn cọc.');return body.data;},
+ receipt:(code,token)=>receiptRequest(code,token),
+ updateContact:(code,token,contact)=>receiptRequest(code,token,{method:'PATCH',body:contact}),
 };
+async function receiptRequest(code,token,{method='GET',body}={}){
+ let res;try{res=await fetch(`/api/public/deposits/${encodeURIComponent(code)}${method==='PATCH'?'/contact':''}`,{method,credentials:'omit',headers:{'X-Receipt-Token':token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+ catch{throw new Error('Không thể kết nối máy chủ. Vui lòng thử lại.');}
+ const result=await res.json().catch(()=>null);if(!res.ok||!result?.success)throw new Error(result?.message||'Không xử lý được đơn cọc. Vui lòng thử lại.');return result.data;
+}
 export function publicViewingUrl(id){
  const current=new URL(window.location.href);
  const isPublic=location=>location.protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);

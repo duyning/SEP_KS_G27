@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {useRealtimeResource} from './use-realtime-resource';
 import {
   AccommodationSummary,
   fetchAccommodations,
@@ -32,6 +33,7 @@ export function useListings(
   const [error, setError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  useRealtimeResource([],()=>setRevision(value=>value+1));
 
   const paging = useRef({ page: -1, pages: 0 });
   const request = useRef<AbortController | null>(null);

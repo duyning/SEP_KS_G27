@@ -35,7 +35,7 @@ test('batch status updates require complete matching server results',async()=>{
  await assert.rejects(hostApi.updateRoomStatuses(payload),error=>error.status===502);
 });
 test('room list, save and delete use real owner endpoints',async()=>{
-  globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/host/rooms?propertyId=1&roomTypeId=12');assert.equal(options.headers.Authorization,'Bearer room-token');return new Response(JSON.stringify({success:true,data:{properties:[],roomTypes:[],pendingRegistrationCount:0,rooms:[room]}}));};
+  globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/host/rooms?propertyId=1&roomTypeId=12&compact=true');assert.equal(options.headers.Authorization,'Bearer room-token');return new Response(JSON.stringify({success:true,data:{properties:[],roomTypes:[],pendingRegistrationCount:0,rooms:[room]}}));};
   assert.equal((await hostApi.rooms(undefined,1,12)).rooms[0].roomId,34);
   globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/host/rooms');assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body),roomPayload(valid()));return new Response(JSON.stringify({success:true,data:room}));};
   assert.equal((await hostApi.saveRoom(null,roomPayload(valid()))).roomId,34);

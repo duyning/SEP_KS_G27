@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   RefreshControl,
   ScrollView,
@@ -77,6 +78,7 @@ export default function BillDetailScreen() {
   const [issueBusy, setIssueBusy] = useState(false);
   const [emailBusy, setEmailBusy] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  useRealtimeResource(['invoice.*'],event=>{if(event.type==='foreground'||Number(event.resourceId)===billId)setReloadTick(value=>value+1);},host.allowed&&Boolean(billId));
 
   const actionLockRef = useRef(false);
 

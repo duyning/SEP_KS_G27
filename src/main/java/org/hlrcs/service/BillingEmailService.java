@@ -562,7 +562,7 @@ public class BillingEmailService {
                 body.toString(),
                 logoContentId,
                 true,
-                testMode
+                testMode, false
         );
     }
 
@@ -772,7 +772,7 @@ public class BillingEmailService {
                 body.toString(),
                 logoContentId,
                 hasPortalAccess,
-                shouldShowTestWarning(p.paymentQr())
+                shouldShowTestWarning(p.paymentQr()), automaticReconciliation(p.paymentQr())
         );
     }
 
@@ -848,7 +848,9 @@ public class BillingEmailService {
             if (qr.transferContent() != null && !qr.transferContent().isBlank()) {
                 sb.append("- Nội dung chuyển khoản: ").append(qr.transferContent()).append("\n");
             }
-            sb.append("\nSau khi chuyển khoản, chủ trọ sẽ kiểm tra và xác nhận thanh toán thủ công cho bạn.\n\n");
+            sb.append(automaticReconciliation(qr)
+                    ? "\nGiữ đúng mã chuyển khoản. NestHub tự cập nhật công nợ khi nhận được giao dịch khớp; nếu chưa cập nhật, vui lòng liên hệ chủ trọ.\n\n"
+                    : "\nSau khi chuyển khoản, chủ trọ sẽ kiểm tra và xác nhận thanh toán thủ công cho bạn.\n\n");
         } else if (outstanding.signum() <= 0) {
             sb.append("Trạng thái: Đã thanh toán đủ.\n\n");
         }
@@ -877,13 +879,17 @@ public class BillingEmailService {
         return sb.toString();
     }
 
+    private static boolean automaticReconciliation(PropertyBillingConfigService.PaymentQrView qr) {
+        return qr!=null && qr.reconciliationMode()==org.hlrcs.entity.PropertyBillingConfig.ReconciliationMode.WEBHOOK;
+    }
+
     private String renderEmailShell(
             String invoiceTypeTitle,
             String periodSubtitle,
             String bodyContent,
             String logoContentId,
             boolean hasPortalAccess,
-            boolean showTestBanner) {
+            boolean showTestBanner, boolean automatic) {
         String testBanner = showTestBanner
                 ? "<tr><td style=\"background:#fef3c7;border-bottom:2px solid #f59e0b;padding:12px 20px;color:#92400e;font-size:13px;font-weight:700;text-align:center;\">"
                         + TEST_WARNING_TEXT + "</td></tr>"
@@ -892,7 +898,9 @@ public class BillingEmailService {
                 ? "<td width=\"44\" valign=\"middle\" style=\"padding-right:12px;\"><img src=\"cid:" + logoContentId
                         + "\" alt=\"NestHub\" width=\"36\" height=\"36\" style=\"display:block;width:36px;height:36px;border:0;\" /></td>"
                 : "";
-        String confirmNote = hasPortalAccess
+        String confirmNote = automatic
+                ? "Giữ đúng mã chuyển khoản để NestHub tự động cập nhật công nợ khi giao dịch khớp. Nếu chưa cập nhật, vui lòng liên hệ chủ trọ."
+                : hasPortalAccess
                 ? "Sau khi chuyển khoản, chủ trọ sẽ kiểm tra giao dịch thực tế và xác nhận thanh toán thủ công cho bạn trên NestHub."
                 : "Sau khi chuyển khoản, vui lòng báo chủ trọ để kiểm tra và xác nhận thanh toán thủ công.";
 

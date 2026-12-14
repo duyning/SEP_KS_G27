@@ -31,19 +31,16 @@ public class RoomMapping {
         if (room.getRoomId() == null || contracts == null) {
             return buildSummary(room, List.of());
         }
-        var open = contracts.findByRoomIdAndOwnerIdAndStatusIn(
-                room.getRoomId(),
-                room.getProperty().getOwner().getUserId(),
-                OPEN_CONTRACT_STATUSES);
+        var open = contracts.summariesForRooms(room.getProperty().getOwner().getUserId(), List.of(room.getRoomId()));
         return buildSummary(room, open);
     }
 
     public List<RoomSummary> summaries(Integer ownerId, List<Room> roomList) {
         if (roomList == null || roomList.isEmpty()) return List.of();
         var ids = roomList.stream().map(Room::getRoomId).filter(Objects::nonNull).toList();
-        Map<Integer, List<RentalContract>> byRoom = new HashMap<>();
+        Map<Integer, List<RentalContractRepository.RoomSummary>> byRoom = new HashMap<>();
         if (!ids.isEmpty() && contracts != null) {
-            for (var c : contracts.findByOwnerIdAndRoomIdInAndStatusIn(ownerId, ids, OPEN_CONTRACT_STATUSES)) {
+            for (var c : contracts.summariesForRooms(ownerId, ids)) {
                 byRoom.computeIfAbsent(c.getRoomId(), ignored -> new ArrayList<>()).add(c);
             }
         }
@@ -52,7 +49,7 @@ public class RoomMapping {
                 .toList();
     }
 
-    private RoomSummary buildSummary(Room room, List<RentalContract> openContracts) {
+    private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts) {
         var type = room.getRoomType();
         List<String> amenities = List.of();
         var confirmed = room.getConfirmedAt() == null ? null : room.getConfirmedAt().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
@@ -66,11 +63,11 @@ public class RoomMapping {
         }
         var activeContract = openContracts.stream()
                 .filter(c -> "ACTIVE".equals(c.getStatus()))
-                .max(Comparator.comparing(RentalContract::getId))
+                .max(Comparator.comparing(RentalContractRepository.RoomSummary::getId))
                 .orElse(null);
         var scheduledContract = openContracts.stream()
                 .filter(c -> "SCHEDULED".equals(c.getStatus()))
-                .min(Comparator.comparing(RentalContract::getStartDate))
+                .min(Comparator.comparing(RentalContractRepository.RoomSummary::getStartDate))
                 .orElse(null);
         var effectiveContract = activeContract != null ? activeContract : scheduledContract;
         boolean hasActiveContract = activeContract != null;
@@ -99,7 +96,7 @@ public class RoomMapping {
                 room.isPublicVisible(),
                 hasActiveContract,
                 effectiveContract == null ? null : effectiveContract.getId(),
-                effectiveContract == null ? null : effectiveContract.effectiveSourceType().name(),
+                effectiveContract == null ? null : (effectiveContract.getSourceType() == null ? org.hlrcs.entity.enums.ContractSource.SYSTEM_CREATED : effectiveContract.getSourceType()).name(),
                 missingContract,
                 scheduledStartDate
         );

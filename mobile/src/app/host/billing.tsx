@@ -1,5 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -135,7 +136,7 @@ export default function HostBillingScreen() {
       const gen = ++fetchGenRef.current;
       const controller = new AbortController();
       if (isRefresh) setRefreshing(true);
-      else if (!ledger) setLoading(true);
+      else setLoading(true);
       setLoadError(null);
 
       try {
@@ -160,8 +161,9 @@ export default function HostBillingScreen() {
         }
       }
     },
-    [host.allowed, propertyId, month, ledger]
+    [host.allowed, propertyId, month]
   );
+  useRealtimeResource(['invoice.*','payment.*'],()=>{void loadLedger(true);},host.allowed&&Boolean(propertyId));
 
   useFocusEffect(
     useCallback(() => {

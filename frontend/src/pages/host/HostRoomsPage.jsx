@@ -996,8 +996,7 @@ export default function HostRoomsPage() {
   const initialDetailRoomId = Number(params.get('detailRoomId')) || null;
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
-  const rooms = state.data?.rooms;
-  useViewingUpdates(user?.userId,()=>setRevision(value=>value+1));
+  useViewingUpdates(user?.userId,()=>setRevision(value=>value+1),['room.*','contract.*','deposit.*','sheet.*','host.plan.*']);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1018,52 +1017,6 @@ export default function HostRoomsPage() {
       });
     return () => controller.abort();
   }, [user?.userId, propertyId, roomTypeId, revision]);
-
-  useEffect(() => {
-    if (!rooms?.some(room => room.scheduledStartDate)) return;
-    const controller = new AbortController();
-    let refreshing = false;
-
-    async function refreshDueRooms() {
-      if (document.hidden || refreshing) return;
-      const today = contractToday();
-      const due = new Map(rooms
-        .filter(room => room.scheduledStartDate && room.scheduledStartDate <= today)
-        .map(room => [room.roomId, room]));
-      if (!due.size) return;
-
-      refreshing = true;
-      try {
-        const latest = await hostApi.rooms(controller.signal, propertyId, roomTypeId);
-        if (controller.signal.aborted) return;
-        const activated = new Map(latest.rooms.filter(room => {
-          const scheduled = due.get(room.roomId);
-          return scheduled && room.status === 'OCCUPIED' && room.hasActiveContract
-            && room.activeContractId === scheduled.activeContractId;
-        }).map(room => [room.roomId, room]));
-        if (!activated.size) return;
-        setState(previous => {
-          const current = previous.data?.rooms;
-          if (!current?.some(room => due.get(room.roomId) === room && activated.has(room.roomId))) return previous;
-          const next = current.map(room => due.get(room.roomId) === room ? activated.get(room.roomId) ?? room : room);
-          return { ...previous, data: { ...previous.data, rooms: next } };
-        });
-      } catch {
-        // Leave the open form intact on a refresh failure and retry on the next check.
-      } finally {
-        refreshing = false;
-      }
-    }
-
-    void refreshDueRooms();
-    const timer = window.setInterval(refreshDueRooms, 30000);
-    document.addEventListener('visibilitychange', refreshDueRooms);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refreshDueRooms);
-    };
-  }, [rooms, user?.userId, propertyId, roomTypeId]);
 
   return (
     <div className="host-rooms-page">

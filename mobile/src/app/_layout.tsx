@@ -22,6 +22,7 @@ import {
   syncDevicePushToken,
 } from '@/services/push-notifications';
 import { PasswordForm } from '@/components/profile/password-form';
+import {startRealtimeSignals} from '@/services/realtime-signals';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -52,6 +53,8 @@ function AppBootstrapShell() {
   }, []);
 
   const lastTokenRef = useRef<string | null>(null);
+  const realtimeUserId=user?.userId;
+  useEffect(()=>realtimeUserId?startRealtimeSignals():undefined,[realtimeUserId]);
 
   // Sync Expo push token when signed in, and deactivate cleanly on sign-out
   useEffect(() => {

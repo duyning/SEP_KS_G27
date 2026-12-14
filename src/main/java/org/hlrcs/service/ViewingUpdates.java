@@ -12,7 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ViewingUpdates {
     private final ConcurrentHashMap<Integer, Set<SseEmitter>> subscribers = new ConcurrentHashMap<>();
 
-    public record Changed(Integer userId) {}
+    public record Changed(Integer userId,String type,Object resourceId) {
+        public Changed(Integer userId){this(userId,null,null);}
+    }
 
     public SseEmitter subscribe(Integer userId) {
         // Reconnect periodically so each connection rechecks the account and JWT.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {useRealtimeResource} from './use-realtime-resource';
 import { serviceApi } from '@/services/services-api';
 import {
   discoverServices,
@@ -33,6 +34,7 @@ export function useServicesMarketplace() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  useRealtimeResource(['service.catalog.*'],()=>setRevision(value=>value+1));
 
   // Debounce search input cleanly
   useEffect(() => {

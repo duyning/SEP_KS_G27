@@ -273,7 +273,7 @@ export default function TenantBillsPage() {
   useViewingUpdates(user?.userId, () => {
     setRevision(r => r + 1);
     if (selectedId) loadDetail(selectedId);
-  });
+  },['invoice.*']);
 
   const openBill = id => {
     setSelectedId(id);

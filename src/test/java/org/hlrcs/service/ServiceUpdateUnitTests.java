@@ -65,7 +65,7 @@ class ServiceUpdateUnitTests {
     private final ServiceRepository listings = mock(ServiceRepository.class);
     private final ServicePublicationService publication = mock(ServicePublicationService.class);
     private final ModerationLogRepository logs = mock(ModerationLogRepository.class);
-    private final ServiceRegistrationService service = spy(new ServiceRegistrationService(
+    private final ServiceRegistrationService service = spy(new ServiceRegistrationService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class),
             auth, users, categories, registrations, documents, listings, publication, logs, null));
     private final ServiceRegistrationService.RegistrationInfo response = mock(ServiceRegistrationService.RegistrationInfo.class);
     private final User owner = User.builder().userId(OWNER).build();

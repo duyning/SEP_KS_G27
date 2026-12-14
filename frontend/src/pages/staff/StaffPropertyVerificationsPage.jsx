@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../../services/ui-clock.js';
 import Link from '../../components/OperationsLink.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -163,8 +164,8 @@ export default function StaffPropertyVerificationsPage() {
 
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
+    const timer = subscribeUiClock(() => setNow(Date.now()), 60_000);
+    return () => stopUiClock(timer);
   }, []);
 
   const reduce = useShouldReduceMotion();

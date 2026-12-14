@@ -1,5 +1,6 @@
 import { MotionButton, AnimatePresence } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
+import useRealtime from '../hooks/useRealtime.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Heart, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -95,25 +96,7 @@ export default function BecomeHostPage() {
     return () => controller.abort();
   }, [revision, user?.userId]);
 
-  useEffect(() => {
-    if (application?.status !== 'PENDING_REVIEW') return;
-    let stopped = false;
-    const controller = new AbortController();
-    const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      hostApplicationApi
-        .current(controller.signal)
-        .then((value) => {
-          if (!stopped) setApplication(value);
-        })
-        .catch(() => {});
-    }, 30000);
-    return () => {
-      stopped = true;
-      controller.abort();
-      clearInterval(timer);
-    };
-  }, [application?.status]);
+  useRealtime(()=>setRevision(value=>value+1),{types:['host.application.updated'],enabled:application?.status==='PENDING_REVIEW'});
 
   useEffect(() => {
     if (application?.status === 'APPROVED' && user?.role === 'USER' && !refreshed.current) {

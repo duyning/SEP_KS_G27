@@ -1,7 +1,9 @@
 import { notifyServiceUpdate } from './service-live.js';
 const TOKEN_KEY = 'hlrcs_access_token';
+const readCache=new Map();let readIdentity=null;
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 export function clearToken() {
+  readCache.clear();readIdentity=null;
   sessionStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TOKEN_KEY);
 }
@@ -15,17 +17,24 @@ export class ApiError extends Error {
 }
 export async function request(path, { method = 'GET', body, signal, basePath = '/api/auth', responseType = 'json', authenticated = true } = {}) {
   const token = authenticated ? getToken() : null;
+  if(authenticated&&readIdentity!==token){readCache.clear();readIdentity=token;}
+  const cacheKey=`${authenticated?'member':'public'}:${basePath}${path}`;
+  const cached=method==='GET'&&responseType==='json'?readCache.get(cacheKey):null;
   const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
   let response;
   try {
     response = await fetch(`${basePath}${path}`, {
       method, signal, credentials: 'omit',
-      headers: { ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}),...(cached?{'If-None-Match':cached.etag}:{}) },
       ...(body ? { body: multipart ? body : JSON.stringify(body) } : {}),
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
     throw new ApiError('Không thể kết nối máy chủ. Vui lòng thử lại sau.', 0);
+  }
+  if(response.status===304&&cached){
+    if(authenticated&&getToken()!==token)throw new ApiError('Phiên đăng nhập đã thay đổi.',401);
+    return structuredClone(cached.data);
   }
   if (response.ok && responseType === 'blob') return response.blob();
   if (response.ok && responseType === 'event-stream') {
@@ -42,6 +51,11 @@ export async function request(path, { method = 'GET', body, signal, basePath = '
       result?.data && typeof result.data === 'object' ? result.data : {});
   }
   if (method !== 'GET' && /\/api\/(?:services|service-|staff\/service)/.test(basePath + path)) notifyServiceUpdate();
+  const etag=response.headers?.get?.('etag');
+  if(method==='GET'&&responseType==='json'&&etag&&(!authenticated||getToken()===token)){
+    readCache.set(cacheKey,{etag,data:structuredClone(result.data)});
+    if(readCache.size>100)readCache.delete(readCache.keys().next().value);
+  }
   return result.data;
 }
 export const authApi = {

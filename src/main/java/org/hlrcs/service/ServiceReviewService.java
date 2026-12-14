@@ -14,6 +14,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ServiceReviewService {
+    private final ServiceRealtime realtime;
     private final NoticeService notices;
     private final AuthService auth;
     private final UserRepository users;
@@ -88,6 +89,7 @@ public class ServiceReviewService {
         var owner = users.findForRegistrationUpdate(row.getUser().getUserId()).orElseThrow();
         if (owner.getStatus() != UserStatus.ACTIVE) throw new AppException("Tài khoản người đăng ký không còn hoạt động.", HttpStatus.CONFLICT);
         var target = row.getTargetService();
+        boolean previouslyPublic=realtime.isPublic(target);
         if (target != null && !Objects.equals(target.getProvider().getUserId(), owner.getUserId()))
             throw new AppException("Dịch vụ không thuộc người gửi yêu cầu.", HttpStatus.CONFLICT);
         if (target != null && "APPROVE".equals(listingDecision) && (!submissions.canManage(owner.getUserId()) || "DELETED".equals(target.getStatus()) || !Objects.equals(row.getServiceRevision(), target.getRevision())))
@@ -132,6 +134,7 @@ public class ServiceReviewService {
         row.setRevision(row.getRevision() + 1);
         files.forEach(f -> f.setVerificationStatus(approveCapability ? "APPROVED" : "REJECTED"));
         registrations.saveAndFlush(row);
+        realtime.application(row);if(row.getTargetService()!=null)realtime.listing(row.getTargetService(),previouslyPublic);
         String auditAction = approveCapability ? "APPROVED" : "REJECTED";
         String auditNote = "Capability: " + capabilityDecision + "; Listing: " + listingDecision + ". " + note;
         logs.saveAndFlush(ModerationLog.builder().staff(actor).targetType("SERVICE_REGISTRATION").targetId(id)
@@ -158,6 +161,7 @@ public class ServiceReviewService {
         row.setSupplementRequestedAt(LocalDateTime.now()); row.setReviewer(auth.getCurrentUser());
         row.setReviewedAt(LocalDateTime.now()); row.setReasonNote(note); row.setRevision(row.getRevision() + 1);
         registrations.saveAndFlush(row);
+        realtime.application(row);
         audit(row, "REQUESTED_SUPPLEMENT", "Revision " + row.getRevision() + ": " + note);
         notifyApplicant(row, "NEEDS_SUPPLEMENT", "Yêu cầu bổ sung hồ sơ dịch vụ",
                 "Hồ sơ cần bổ sung thông tin trước khi tiếp tục xét duyệt.\nNội dung cần bổ sung: " + note);

@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, CircleDashed, LoaderCircle, PenLine } from 'lucide-react';
 
@@ -55,8 +56,8 @@ export default function ContractSigningForm({ name, phoneLabel, documentHash, on
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (!challenge) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = subscribeUiClock(() => setNow(Date.now()), 1000);
+    return () => stopUiClock(timer);
   }, [challenge]);
 
   async function run(kind, operation, fallback) {

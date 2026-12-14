@@ -9,6 +9,9 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Integer> {
+    interface LivePrincipal { Integer getUserId(); org.hlrcs.entity.enums.UserRole getRole(); org.hlrcs.entity.enums.UserStatus getStatus(); Long getSessionVersion(); }
+    @org.springframework.data.jpa.repository.Query("select u.userId as userId, u.role as role, u.status as status, u.sessionVersion as sessionVersion from User u where u.userId in :ids")
+    java.util.List<LivePrincipal> livePrincipals(@org.springframework.data.repository.query.Param("ids") Collection<Integer> ids);
     long countByRole(org.hlrcs.entity.enums.UserRole role);
     long countByStatus(org.hlrcs.entity.enums.UserStatus status);
     @org.springframework.data.jpa.repository.Query("select u from User u where (:role is null or u.role=:role) and (lower(coalesce(u.fullName,'')) like :query or lower(u.email) like :query or coalesce(u.phoneNumber,'') like :query) order by u.createdAt desc, u.userId desc")

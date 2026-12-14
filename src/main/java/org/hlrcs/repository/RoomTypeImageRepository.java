@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface RoomTypeImageRepository extends JpaRepository<RoomTypeImage,Integer> {
+    interface GroupedMetadata { Integer getImageId(); Integer getRoomTypeId(); String getFileName(); }
+    @org.springframework.data.jpa.repository.Query("select i.imageId as imageId, i.roomType.roomTypeId as roomTypeId, i.fileName as fileName from RoomTypeImage i where i.roomType.roomTypeId in :ids order by i.imageId")
+    List<GroupedMetadata> metadataForTypes(@org.springframework.data.repository.query.Param("ids") List<Integer> ids);
     interface PublicImage { Integer getImageId(); Integer getRoomTypeId(); String getContentType(); String getImageUrl(); }
     @org.springframework.data.jpa.repository.Query("select i.imageId as imageId, i.roomType.roomTypeId as roomTypeId, i.contentType as contentType, i.imageUrl as imageUrl " +
             "from RoomTypeImage i where i.roomType.roomTypeId in :ids order by i.imageId")

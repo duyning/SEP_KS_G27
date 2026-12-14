@@ -3,18 +3,20 @@ import assert from 'node:assert/strict';
 import { readFeedFilters, appendFeedPosts, retryFeedRead } from '../src/services/community-feed.js';
 import { communityApi } from '../src/services/community.js';
 
-test('feed background read retries temporary failures without accepting empty success or retrying access errors',async()=>{
-  const waits=[];let calls=0;const data={items:[{id:8}]};
-  assert.equal(await retryFeedRead(async()=>{if(++calls<3)throw Object.assign(new Error('Temporary'),{status:503});return data;},new AbortController().signal,async ms=>waits.push(ms)),data);
-  assert.equal(calls,3);assert.deepEqual(waits,[500,1500]);
-  for(const status of [400,401,403,404]){calls=0;await assert.rejects(retryFeedRead(async()=>{calls++;throw Object.assign(new Error('Denied'),{status});},null,async()=>assert.fail('Access failures must not retry')));assert.equal(calls,1);}
-  calls=0;await assert.rejects(retryFeedRead(async()=>{calls++;throw Object.assign(new Error('Unavailable'),{status:0});},null,async()=>{}));assert.equal(calls,3);
+test('a failed feed read never starts a timed API retry',async()=>{
+  for(const status of [0,400,401,403,404,500,503]){
+    let calls=0;
+    await assert.rejects(retryFeedRead(async()=>{calls++;throw Object.assign(new Error('Unavailable'),{status});},null));
+    assert.equal(calls,1);
+  }
+  const data={items:[{id:8}]};assert.equal(await retryFeedRead(async()=>data),data);
 });
 
-test('changing feed scope aborts the retry before another request is sent',async()=>{
+test('an aborted feed scope does not send a request',async()=>{
   const controller=new AbortController();let calls=0;
-  await assert.rejects(retryFeedRead(async()=>{calls++;throw Object.assign(new Error('Network'),{status:0});},controller.signal,async()=>controller.abort()),error=>error.name==='AbortError');
-  assert.equal(calls,1);
+  controller.abort();
+  await assert.rejects(retryFeedRead(async()=>{calls++;},controller.signal),error=>error.name==='AbortError');
+  assert.equal(calls,0);
 });
 
 test('feed filters preserve supported URL values and reject unknown filter choices', () => {

@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.*;
 
 /** Private snapshot shared with the owner and the verified renter. */
-@Entity @Table(name="rental_contracts",indexes=@Index(name="ix_rental_contract_room_owner",columnList="room_id,owner_id"))
+@Entity @Table(name="rental_contracts",indexes={@Index(name="ix_rental_contract_room_owner",columnList="room_id,owner_id"),@Index(name="ix_contract_activation_due",columnList="status,startDate,id")})
 @Getter @Setter @NoArgsConstructor
 public class RentalContract {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

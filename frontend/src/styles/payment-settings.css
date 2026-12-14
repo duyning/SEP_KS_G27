@@ -1347,3 +1347,8 @@
     grid-template-columns: 1fr;
   }
 }
+.ps-sepay-shared{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:20px;margin-bottom:20px;background:var(--ui-tint,#f0fdfa);border:1px solid var(--ui-border,#cbd5e1);border-radius:14px;color:var(--ui-text,#0f172a)}
+.ps-sepay-shared>div:first-child{flex:1 1 280px;min-width:0}
+.ps-sepay-shared p{margin:6px 0 0;font-size:.875rem;line-height:1.65;color:var(--ui-muted,#475569)}
+.ps-sepay-shared .deposit-tools{flex:0 1 auto;min-width:0}
+.ps-sepay-shared .deposit-tools>.hm-btn{max-width:100%;white-space:normal;text-align:left}

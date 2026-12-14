@@ -4,6 +4,36 @@ import org.springframework.data.jpa.repository.*;
 import java.util.List;
 
 public interface RoomRepository extends JpaRepository<Room,Integer> {
+    interface InventoryCounts {long getTotal();long getVacant();}
+    @Query("select count(r) as total,coalesce(sum(case when r.status='VACANT' then 1 else 0 end),0) as vacant from Room r where r.property.owner.userId=:owner")
+    InventoryCounts inventoryCounts(Integer owner);
+    interface ViewingRow {
+        Integer getRoomId(); String getNumber(); String getType(); String getFloor(); String getStatus();
+        java.math.BigDecimal getPrice(); java.math.BigDecimal getDeposit(); Boolean getHeld(); java.time.LocalDate getContractEnd();
+    }
+    @Query("""
+        select r.roomId as roomId, r.roomNumber as number, t.roomType as type, r.floor as floor,
+               r.status as status, coalesce(r.customPrice,t.price) as price, t.deposit as deposit,
+               (d.id is not null) as held, c.endDate as contractEnd
+        from Room r join r.roomType t join r.property p join p.owner u join p.registration registration
+        left join DepositLog d on d.activeRoomId=r.roomId
+        left join RoomTenancy tenancy on tenancy.activeRoomId=r.roomId and tenancy.ownerId=u.userId
+        left join RentalContract c on c.id=tenancy.contractId and c.roomId=r.roomId and c.ownerId=u.userId and c.status='ACTIVE'
+        where p.propertyId=:house and t.property=p and r.publicVisible=true
+          and p.status='ACTIVE' and p.reverificationRequired=false
+          and registration.status=org.hlrcs.entity.enums.RegistrationStatus.APPROVED
+          and u.status=org.hlrcs.entity.enums.UserStatus.ACTIVE
+          and (r.status='VACANT' or (r.status='OCCUPIED' and c.endDate between :today and :until))
+          and not exists(select scheduled.id from RentalContract scheduled where scheduled.roomId=r.roomId and scheduled.ownerId=u.userId and scheduled.status='SCHEDULED')
+        order by r.roomNumber, r.roomId
+        """)
+    List<ViewingRow> publicViewingRows(@org.springframework.data.repository.query.Param("house") Integer house,
+            @org.springframework.data.repository.query.Param("today") java.time.LocalDate today,
+            @org.springframework.data.repository.query.Param("until") java.time.LocalDate until);
+    @EntityGraph(attributePaths={"property","roomType"})
+    @Query("select r from Room r where r.property.owner.userId=:owner and (:property is null or r.property.propertyId=:property) order by r.roomNumber, r.roomId")
+    List<Room> findManagedRooms(@org.springframework.data.repository.query.Param("owner") Integer owner,
+            @org.springframework.data.repository.query.Param("property") Integer property);
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Room r where r.roomId=:id")
     java.util.Optional<Room> lockDepositRoom(Integer id);

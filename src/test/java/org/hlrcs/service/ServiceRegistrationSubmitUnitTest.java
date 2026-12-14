@@ -49,7 +49,7 @@ class ServiceRegistrationSubmitUnitTest {
         var listings = mock(ServiceRepository.class);
         var publication = mock(ServicePublicationService.class);
         var logs = mock(ModerationLogRepository.class);
-        var service = new ServiceRegistrationService(auth, users, categories, registrations, documents,
+        var service = new ServiceRegistrationService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), auth, users, categories, registrations, documents,
                 listings, publication, logs, mock(tools.jackson.databind.ObjectMapper.class));
         var user = User.builder().userId(42).fullName("Test Applicant").role(UserRole.USER).status(UserStatus.ACTIVE).build();
         var category = ServiceCategory.builder().categoryId(7).name("Cleaning").build();

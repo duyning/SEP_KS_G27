@@ -52,7 +52,10 @@ public class CommunityRealtimeService {
 
     @jakarta.annotation.PostConstruct
     public void start() { heartbeatClock.scheduleWithFixedDelay(this::heartbeat, 15, 15, TimeUnit.SECONDS); }
-    public void heartbeat() { for (var client : clients) send(client, Map.of("type", "heartbeat")); }
+    public void heartbeat() { for (var client : clients) {
+        if(now.getAsLong()>=client.expiresAt()){close(client);continue;}
+        try{client.emitter().send(SseEmitter.event().comment("heartbeat"));}catch(Exception error){close(client);}
+    } }
 
     private boolean valid(Client client) {
         if (now.getAsLong() >= client.expiresAt()) return false;

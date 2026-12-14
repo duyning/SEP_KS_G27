@@ -23,6 +23,8 @@ public class RoomSheetPoller {
     public RoomSheetPoller(RoomSheetSyncService service) {
         this.service = service;
     }
+    @org.springframework.transaction.event.TransactionalEventListener
+    public void webhookCommitted(RoomSheetSyncService.Wake ignored){poll();}
 
     @Scheduled(fixedDelayString = "${app.room-sheet.worker-delay:PT10S}", initialDelayString = "${app.room-sheet.worker-delay:PT10S}")
     public void poll() {

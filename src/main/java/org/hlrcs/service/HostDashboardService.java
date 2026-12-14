@@ -34,21 +34,15 @@ public class HostDashboardService {
     public HostDashboardResponse getDashboard() {
         // Ownership comes only from the authenticated principal, never a query parameter.
         Integer ownerId = authService.getCurrentUser().getUserId();
-        var ownedProperties = properties.findByOwner_UserIdOrderByPropertyIdAsc(ownerId);
-        var ownedTypes = roomTypes.findByProperty_Owner_UserId(ownerId);
-        var typesByProperty = ownedTypes.stream().collect(Collectors.groupingBy(type -> type.getProperty().getPropertyId()));
-        var summaries = ownedProperties.stream().map(property -> {
-            var types = typesByProperty.getOrDefault(property.getPropertyId(), java.util.List.of());
-            var minimumPrice = types.stream().map(RoomType::getPrice).filter(Objects::nonNull).min(java.math.BigDecimal::compareTo).orElse(null);
-            return new PropertySummary(property.getPropertyId(), property.getName(), property.getAddress(),
-                    property.getStatus(), types.size(), minimumPrice);
-        }).toList();
+        var propertyRows=properties.dashboardRows(ownerId);
+        var summaries=propertyRows.stream().map(p->new PropertySummary(p.getPropertyId(),p.getName(),p.getAddress(),p.getStatus(),p.getTypeCount(),p.getMinimumPrice())).toList();
         var recent = bookings.findTop5ByRoomType_Property_Owner_UserIdOrderByCreatedAtDesc(ownerId).stream()
                 .map(booking -> new ViewingSummary(booking.getBookingId(), booking.getRenter().getFullName(),
                         booking.getRenter().getPhoneNumber(), booking.getRoomType().getProperty().getName(),
                         booking.getRoomType().getRoomType(), booking.getScheduledDate(), booking.getStatus().name())).toList();
-        long total=rooms.countByProperty_Owner_UserId(ownerId), vacant=rooms.countByProperty_Owner_UserIdAndStatus(ownerId,"VACANT");
-        return new HostDashboardResponse(summaries, ownedTypes.size(),
+        var inventory=rooms.inventoryCounts(ownerId);
+        long total=inventory.getTotal(),vacant=inventory.getVacant();
+        return new HostDashboardResponse(summaries, Math.toIntExact(propertyRows.stream().mapToLong(PropertyRepository.DashboardRow::getTypeCount).sum()),
                 bookings.countByRoomType_Property_Owner_UserIdAndStatus(ownerId, BookingStatus.PENDING),
                 registrations.countByUser_UserIdAndStatus(ownerId, RegistrationStatus.PENDING), recent,total,vacant,(total==0?0:Math.round(100d*(total-vacant)/total))+"%");
     }

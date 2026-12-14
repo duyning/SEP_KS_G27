@@ -8,14 +8,17 @@ import jakarta.validation.constraints.*;
 @RestController @lombok.RequiredArgsConstructor
 public class RoomDepositController {
  private final RoomDepositService service;private final SepayLinkService sepay;private final AuthService auth;private final DepositStreams streams;private final SepayDepositSyncService sync;
- public record Create(@Positive int roomId,@NotBlank @Size(max=120) String name,@NotBlank @Size(max=30) String phone,@NotBlank String method){}
+ private final ConditionalRead conditional;
+ public record Create(@Positive int roomId,@NotBlank @Size(max=120) String name,@NotBlank @Size(max=30) String phone,@NotBlank @Email @Size(max=254) String email,@NotBlank String method){}
  public record Token(@NotBlank @Size(max=2000) String apiToken){ @Override public String toString(){return "SePay API Token [redacted]";} }
  public record Select(@NotBlank @Size(max=36) String id,@Size(max=2000) String apiToken){ @Override public String toString(){return "SePay account selection [redacted]";} }
  public record Cash(@NotNull Boolean confirm){}
- @GetMapping("/api/public/houses/{id}/viewing-rooms") public Object list(@PathVariable int id){return ApiResponse.success(service.list(id));}
+ public record Contact(@NotBlank @Size(min=2,max=120) String name,@NotBlank @Size(max=30) String phone,@NotBlank @Email @Size(max=254) String email){}
+ @GetMapping("/api/public/houses/{id}/viewing-rooms") public Object list(@PathVariable int id,org.springframework.web.context.request.WebRequest request){return conditional.respond(service.list(id),request);}
  @GetMapping("/api/public/houses/{id}/viewing-rooms/{roomId}") public Object detail(@PathVariable int id,@PathVariable int roomId){return ApiResponse.success(service.detail(id,roomId));}
- @PostMapping("/api/public/houses/{id}/deposits") public Object create(@PathVariable int id,@Valid @RequestBody Create r){return ApiResponse.success(service.create(id,r.roomId(),r.name(),r.phone(),r.method()));}
+ @PostMapping("/api/public/houses/{id}/deposits") public Object create(@PathVariable int id,@Valid @RequestBody Create r){return ApiResponse.success(service.create(id,r.roomId(),r.name(),r.phone(),r.email(),r.method()));}
  @GetMapping("/api/public/deposits/{code}") public Object receipt(@PathVariable String code,@RequestHeader("X-Receipt-Token") String token){return ApiResponse.success(service.receipt(code,token));}
+ @PatchMapping("/api/public/deposits/{code}/contact") public Object contact(@PathVariable String code,@RequestHeader("X-Receipt-Token") String token,@Valid @RequestBody Contact r){return ApiResponse.success(service.updateContact(code,token,r.name(),r.phone(),r.email()));}
  @PostMapping("/api/webhook/sepay/{id}") public org.springframework.http.ResponseEntity<?> hook(@PathVariable int id,@RequestHeader(value="Authorization",required=false) String header,@RequestBody tools.jackson.databind.JsonNode body){service.webhook(id,header,body);return org.springframework.http.ResponseEntity.status(201).body(java.util.Map.of("success",true));}
  @GetMapping(value="/api/rooms/stream",produces="text/event-stream") public Object stream(@RequestParam int houseId){service.list(houseId);return streams.subscribe(houseId);}
  @GetMapping("/api/host/deposits") @PreAuthorize("hasRole('ROOM_HOST')") public Object pending(){return ApiResponse.success(service.pending());}

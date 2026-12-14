@@ -21,6 +21,7 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor
 public class PropertyEditService {
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     private final AuthService auth;
     private final UserRepository users;
     private final PropertyRegistrationRepository registrations;
@@ -129,6 +130,7 @@ public class PropertyEditService {
                 property.setReverificationRequired(true);
                 property.setReverificationReasonsJson(json.writeValueAsString(reasons));
                 properties.save(property);
+                if(realtime!=null)realtime.record("room.catalog.changed","catalog",List.of("public"));
             }
         }
         var previousIds=current.stream().map(PropertyDocument::getDocumentId).toList();

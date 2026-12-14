@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.*;
 import java.util.List;
 import java.util.Optional;
 public interface PostRepository extends JpaRepository<Post, Integer> {
+    boolean existsByPostIdAndStatus(Integer id,PostStatus status);
     @Query("select coalesce(max(p.postId), 0) from Post p")
     Integer latestPostId();
 

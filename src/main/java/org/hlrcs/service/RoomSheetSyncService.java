@@ -39,6 +39,10 @@ import static org.hlrcs.service.RoomTenancyService.SheetHistory.*;
 @Service
 public class RoomSheetSyncService {
     @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher liveEvents;
+    public record Wake() {}
+    private void changed(Property property) { realtime.record("sheet.updated",property.getPropertyId(),List.of("user:"+property.getOwner().getUserId())); }
     public static final String WEBHOOK_PATH = "/api/integrations/google-drive/room-sheets";
     private static final Pattern SHEET_LINK = Pattern.compile("https://docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]{10,128})(?:/[^#?]*)?(?:[?#].*)?");
     private static final String MANAGED_HEADING = "TRANG THAI NESTHUB";
@@ -109,6 +113,7 @@ public class RoomSheetSyncService {
             connection.setProofTab("NestHub-" + UUID.randomUUID().toString().replace("-", ""));
             connections.save(connection);
         }
+        changed(owned(propertyId,auth.getCurrentUser().getUserId()));
         return state(connection);
     }
 
@@ -149,6 +154,7 @@ public class RoomSheetSyncService {
         } catch (org.springframework.dao.DataIntegrityViolationException duplicate) {
             throw conflict("Trang tính này đang được kết nối với một nhà trọ khác.");
         }
+        changed(owned(propertyId,auth.getCurrentUser().getUserId()));
         return state(connection);
     }
 
@@ -158,6 +164,7 @@ public class RoomSheetSyncService {
         owned(propertyId, user.getUserId());
         users.findForRegistrationUpdate(user.getUserId()).orElseThrow(RoomSheetSyncService::notConnected);
         connections.lock(propertyId).ifPresent(connections::delete);
+        changed(owned(propertyId,user.getUserId()));
     }
 
     @Transactional(readOnly = true)
@@ -174,9 +181,17 @@ public class RoomSheetSyncService {
 
     @Transactional
     public void wake(String channelId, String channelToken, String resourceId, String resourceState) {
+        wake(channelId,channelToken,resourceId,resourceState,"");
+    }
+    @Transactional
+    public void wake(String channelId, String channelToken, String resourceId, String resourceState,String message) {
         if (channelId.length() != 36 || !channelToken.matches("[a-f0-9]{64}") || resourceId.isBlank()
                 || resourceId.length() > 255 || !Set.of("update", "change", "trash", "untrash", "remove").contains(resourceState)) return;
-        connections.wake(channelId, channelToken, resourceId, Instant.now().truncatedTo(ChronoUnit.MICROS));
+        var now=Instant.now().truncatedTo(ChronoUnit.MICROS);
+        if(message.isBlank()){connections.wake(channelId,channelToken,resourceId,now);return;}
+        if(!message.matches("[0-9]{1,30}"))return;
+        var number=new java.math.BigInteger(message);if(number.signum()<=0)return;
+        if(connections.wakeNumbered(channelId,channelToken,resourceId,number,now)>0)liveEvents.publishEvent(new Wake());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -218,6 +233,7 @@ public class RoomSheetSyncService {
 
     private void synchronize(Property property, RoomSheetConnection connection, Map<Integer, String> confirmedLeases) {
         hostPlans.require(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC);
+        String previousSummary=connection.getSummaryJson(),previousBaseline=connection.getBaselineJson(),previousError=connection.getError();
         var saved = json.readValue(connection.getMappingJson(), SavedMapping.class);
         var mapping = saved.mapping();
         Plan plan;
@@ -264,6 +280,7 @@ public class RoomSheetSyncService {
         } catch (AppException failure) {
             connection.setError(failure.getMessage());
             connection.setNextSyncAt(Instant.now().plus(interval));
+            if(!Objects.equals(previousError,connection.getError()))changed(property);
             return;
         }
         for (var change : plan.imports()) {
@@ -284,8 +301,10 @@ public class RoomSheetSyncService {
         connection.setSummaryJson(encode(plan.summary()));
         connection.setError(null);
         connection.setLastSyncAt(Instant.now());
-        connection.setNextSyncAt(Instant.now().plus(interval));
         renewWatch(connection);
+        boolean watched=connection.getChannelExpiresAt()!=null && connection.getChannelExpiresAt().isAfter(Instant.now());
+        connection.setNextSyncAt(Instant.now().plus(watched?Duration.ofHours(1):interval));
+        if(!Objects.equals(previousSummary,connection.getSummaryJson())||!Objects.equals(previousBaseline,connection.getBaselineJson())||previousError!=null)changed(property);
     }
 
     private Plan plan(Property property, SavedMapping saved, String salt, Read input, Map<Integer, Baseline> previous,
@@ -512,6 +531,7 @@ public class RoomSheetSyncService {
         try {
             var channel = google.watch(connection.getSpreadsheetId(), webhookUrl, channelId, secret, now.plus(Duration.ofHours(23)));
             connection.setChannelId(channelId);
+            connection.setLastMessageNumber(java.math.BigInteger.ZERO);
             connection.setChannelToken(secret);
             connection.setResourceId(channel.resourceId());
             connection.setChannelExpiresAt(channel.expiresAt());

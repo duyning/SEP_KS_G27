@@ -15,6 +15,7 @@ import java.util.Objects;
 @Service @RequiredArgsConstructor
 @Profile("(assignment-dev | test) & !prod & !production")
 public class DevelopmentVerificationAssignments {
+    @org.springframework.beans.factory.annotation.Autowired private VerificationRealtime realtime;
     private final PropertyRegistrationRepository registrations;
     private final PropertyAssignmentEventRepository events;
     private final UserRepository users;
@@ -54,6 +55,7 @@ public class DevelopmentVerificationAssignments {
         row.setAssignedStaff(next);
         row.setAssignmentVersion(row.getAssignmentVersion() + 1);
         registrations.saveAndFlush(row);
+        if(realtime!=null)realtime.changed(row,old);
         events.saveAndFlush(PropertyAssignmentEvent.builder().registration(row).assignmentVersion(row.getAssignmentVersion())
             .previousStaffId(old).newStaffId(command.newStaffId()).actor(actor)
             .action(next == null ? "REVOKED" : old == null ? "ASSIGNED" : "TRANSFERRED").build());

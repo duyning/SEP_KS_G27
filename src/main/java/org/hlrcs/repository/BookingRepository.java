@@ -15,6 +15,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Integer> {
+    @Query("select b.bookingId from Booking b where b.status=:status and b.offerFrom is null and b.scheduledDate<=:cutoff order by b.scheduledDate,b.bookingId")
+    List<Integer> findReviewDueIds(@org.springframework.data.repository.query.Param("status") BookingStatus status,@org.springframework.data.repository.query.Param("cutoff") LocalDateTime cutoff,Pageable page);
+    @Query("select b.bookingId from Booking b where b.status=:status and b.offerExpiresAt<=:now order by b.offerExpiresAt,b.bookingId")
+    List<Integer> findOfferDueIds(@org.springframework.data.repository.query.Param("status") BookingStatus status,@org.springframework.data.repository.query.Param("now") LocalDateTime now,Pageable page);
     @EntityGraph(attributePaths = {"renter", "roomType", "roomType.property"})
     @Query("select b from Booking b where b.renter.userId = :userId and (:status is null or b.status = :status) " +
             "and (locate(:q, lower(b.roomType.property.name)) > 0 or locate(:q, lower(b.roomType.roomType)) > 0)")

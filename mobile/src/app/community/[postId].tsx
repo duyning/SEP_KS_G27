@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   ActivityIndicator,
   Alert,
@@ -66,6 +67,7 @@ export default function CommunityPostDetailScreen() {
     postId ? null : 'Đường dẫn bài viết không hợp lệ.'
   );
   const [reloadTick, setReloadTick] = useState(0);
+  useRealtimeResource(['community.*'],event=>{if(event.type==='foreground'||Number(event.resourceId)===postId)setReloadTick(value=>value+1);},Boolean(postId));
 
   // Comments
   const [comments, setComments] = useState<CommunityComment[]>([]);

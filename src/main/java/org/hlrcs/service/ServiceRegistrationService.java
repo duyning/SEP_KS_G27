@@ -22,6 +22,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ServiceRegistrationService {
+    private final ServiceRealtime realtime;
     private final AuthService auth;
     private final UserRepository users;
     private final ServiceCategoryRepository categories;
@@ -76,10 +77,11 @@ public class ServiceRegistrationService {
         if (registrations.existsByTargetService_ServiceIdAndStatusIn(serviceId, List.of(RegistrationStatus.PENDING, RegistrationStatus.NEEDS_SUPPLEMENT)))
             throw new AppException("Dịch vụ đang có yêu cầu chờ xử lý. Hãy xử lý hồ sơ hiện tại trước khi gỡ.", HttpStatus.CONFLICT);
         if (listing.getRegistration() == null) throw new AppException("Dịch vụ thiếu hồ sơ gốc.", HttpStatus.CONFLICT);
-        String previousStatus = listing.getStatus();
+        String previousStatus = listing.getStatus();boolean previouslyPublic=realtime.isPublic(listing);
         listing.setStatus("DELETED");
         listing.setRevision(listing.getRevision() + 1);
         listings.saveAndFlush(listing);
+        realtime.listing(listing,previouslyPublic);
         logs.save(org.hlrcs.entity.ModerationLog.builder().staff(owner).targetType("SERVICE").targetId(serviceId)
                 .action("OWNER_REMOVED").note(previousStatus + " -> DELETED").build());
         return info(listing.getRegistration());
@@ -96,6 +98,7 @@ public class ServiceRegistrationService {
         row.setStatus(RegistrationStatus.CANCELLED);
         row.setRevision(row.getRevision() + 1);
         registrations.saveAndFlush(row);
+        realtime.application(row);
         logs.save(org.hlrcs.entity.ModerationLog.builder().staff(actor).targetType("SERVICE_REGISTRATION").targetId(id)
                 .action("CANCELLED").note("Người đăng ký đã hủy hồ sơ chờ xét duyệt.").build());
         return info(row);
@@ -134,6 +137,7 @@ public class ServiceRegistrationService {
         row.getAdditionalImages().addAll(previous.getAdditionalImages().stream().map(i -> new org.hlrcs.entity.ServiceImage(i.getContent(), i.getContentType())).toList());
         if ("UPDATE".equals(request.operation())) saveImages(row, images);
         registrations.save(row);
+        realtime.application(row);
         for (var file : documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(previous.getRegistrationId()))
             documents.save(ServiceDocument.builder().registration(row).documentName(file.getDocumentName()).documentType(file.getDocumentType()).contentType(file.getContentType())
                     .fileContent(file.getFileContent()).verificationStatus("PENDING").build());
@@ -226,6 +230,7 @@ public class ServiceRegistrationService {
         for (var file : files) saveFile(row, file);
         saveImages(row, images);
         saveIdentity(row, idCardFront, idCardBack);
+        realtime.application(row);
         return info(row);
     }
 
@@ -267,6 +272,7 @@ public class ServiceRegistrationService {
         row.setCapabilityDecision(null); row.setListingDecision(null); row.setReasonNote(null);
         row.setReviewer(null); row.setReviewedAt(null);
         registrations.saveAndFlush(row);
+        realtime.application(row);
         logs.saveAndFlush(org.hlrcs.entity.ModerationLog.builder().staff(auth.getCurrentUser()).targetType("SERVICE_REGISTRATION")
                 .targetId(id).action("RESUBMITTED").note("Revision " + row.getRevision() + ": " + json.writeValueAsString(request)).build());
         return info(row);

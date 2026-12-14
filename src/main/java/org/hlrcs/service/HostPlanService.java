@@ -13,6 +13,10 @@ import java.math.BigDecimal;
 import java.util.*;
 @Service @RequiredArgsConstructor
 public class HostPlanService {
+ @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+ @org.springframework.beans.factory.annotation.Autowired private RealtimeDeadlines deadlines;
+ @org.springframework.beans.factory.annotation.Autowired private RoomRealtime roomRealtime;
+ private void planChanged(int owner){if(realtime!=null)realtime.record("host.plan.changed",owner,List.of("user:"+owner,"admin"));if(roomRealtime!=null)roomRealtime.entitlement(owner);}
  public enum Feature { SHEET_SYNC,UTILITY_BILLING,E_INVOICE,ROOM_DEPOSIT }
  private final HostPlanRepository plans;
  private final HostSubscriptionRepository subscriptions;
@@ -84,7 +88,7 @@ public class HostPlanService {
   if(id!=null&&!Objects.equals(p.getRevision(),input.revision()))throw new AppException("Gói đã được sửa. Vui lòng tải lại.",HttpStatus.CONFLICT);
   p.setMaxProperties(input.maxProperties());p.setMaxRooms(input.maxRooms());p.setMaxImages(input.maxImages());p.setName(input.name().strip());p.setType(input.type());p.setPrice(input.price());p.setDurationDays(input.durationDays());p.setDescription(input.description());p.setActive(input.active());p.setSheetSync(flags.contains(Feature.SHEET_SYNC));p.setUtilityBilling(flags.contains(Feature.UTILITY_BILLING));p.setEInvoice(flags.contains(Feature.E_INVOICE));p.setRoomDeposit(flags.contains(Feature.ROOM_DEPOSIT));
   if ("FREE_DEFAULT".equals(p.getCode())) applyFreeQuotaDefaults(p);
-  return plans.saveAndFlush(p);
+  var saved=plans.saveAndFlush(p);if(realtime!=null)realtime.record("host.plan.catalog.changed",saved.getId(),List.of("public","admin"));return saved;
  }
  @Transactional public Object grant(int host,long planId,Integer days,String note,LocalDate startDate){
   var owner=users.findForRegistrationUpdate(host).orElseThrow(()->bad("Không tìm thấy chủ trọ."));
@@ -94,8 +98,8 @@ public class HostPlanService {
   if(startDate.isBefore(today)||startDate.isAfter(today.plusYears(1))||note==null||note.strip().isEmpty()||note.length()>500)throw bad("Ngày bắt đầu không được trong quá khứ/quá 1 năm; lý do cấp gói là bắt buộc (tối đa 500 ký tự).");
   int duration=days==null?p.getDurationDays():days;if(!"FREE".equals(p.getType())&&(duration<1||duration>3650))throw bad("Thời hạn 1–3650 ngày.");
   Instant start=startDate.equals(today)?Instant.now():startDate.atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
-  for(var old:subscriptions.findByHostIdAndRevokedAtIsNull(host)){if(old.getSupersededAt()==null||old.getSupersededAt().isAfter(start))old.setSupersededAt(start);old.setActiveHostId(null);}subscriptions.flush();
-  var s=new HostSubscription();s.setHostId(host);s.setPlanId(p.getId());s.setPlanName(p.getName());s.setPlanType(p.getType());s.setPrice(p.getPrice());s.setSheetSync(p.isSheetSync());s.setUtilityBilling(p.isUtilityBilling());s.setEInvoice(p.isEInvoice());s.setRoomDeposit(p.isRoomDeposit());s.setMaxProperties(p.getMaxProperties());s.setMaxRooms(p.getMaxRooms());s.setMaxImages(p.getMaxImages());s.setStartsAt(start);s.setExpiresAt("FREE".equals(p.getType())?null:start.plus(Duration.ofDays(duration)));s.setGrantedBy(auth.getCurrentUser().getUserId());s.setNote(note.strip());subscriptions.saveAndFlush(s);events.publishEvent(new ViewingUpdates.Changed(host));return access(host);
+  for(var old:subscriptions.findByHostIdAndRevokedAtIsNull(host)){if(old.getSupersededAt()==null||old.getSupersededAt().isAfter(start))old.setSupersededAt(start);old.setActiveHostId(null);if(deadlines!=null)deadlines.schedule(old);}subscriptions.flush();
+  var s=new HostSubscription();s.setHostId(host);s.setPlanId(p.getId());s.setPlanName(p.getName());s.setPlanType(p.getType());s.setPrice(p.getPrice());s.setSheetSync(p.isSheetSync());s.setUtilityBilling(p.isUtilityBilling());s.setEInvoice(p.isEInvoice());s.setRoomDeposit(p.isRoomDeposit());s.setMaxProperties(p.getMaxProperties());s.setMaxRooms(p.getMaxRooms());s.setMaxImages(p.getMaxImages());s.setStartsAt(start);s.setExpiresAt("FREE".equals(p.getType())?null:start.plus(Duration.ofDays(duration)));s.setGrantedBy(auth.getCurrentUser().getUserId());s.setNote(note.strip());subscriptions.saveAndFlush(s);if(deadlines!=null)deadlines.schedule(s);planChanged(host);events.publishEvent(new ViewingUpdates.Changed(host));return access(host);
  }
  HostSubscription activatePurchase(HostPlanPurchase purchase, Instant now) {
   int host = purchase.getHostId();
@@ -121,8 +125,9 @@ public class HostPlanService {
   subscription.setStartsAt(start);
   subscription.setExpiresAt(start.plus(Duration.ofDays(purchase.getDurationDays())));
   subscription.setNote("Thanh toán payOS · Đơn " + purchase.getOrderCode());
-  var saved = subscriptions.save(subscription);
-  events.publishEvent(new ViewingUpdates.Changed(host));
+  var saved = subscriptions.saveAndFlush(subscription);
+  if(deadlines!=null)deadlines.schedule(saved);planChanged(host);
+  planChanged(host);events.publishEvent(new ViewingUpdates.Changed(host));
   return saved;
  }
  @Transactional
@@ -135,6 +140,7 @@ public class HostPlanService {
    subscription.setActiveHostId(null);
    subscription.setRevokedAt(now);
    subscription.setRevokedBy(adminId);
+   if(deadlines!=null)deadlines.schedule(subscription);
   }
   if ("LEGACY".equals(current.type())) {
    // Record an explicit revocation even though transition access has no subscription row.
@@ -149,7 +155,7 @@ public class HostPlanService {
    subscriptions.save(revoked);
   }
   subscriptions.flush();
-  events.publishEvent(new ViewingUpdates.Changed(host));
+  planChanged(host);events.publishEvent(new ViewingUpdates.Changed(host));
   return access(host);
  }
  @Transactional(readOnly=true) public Object history(int host){return subscriptions.findTop50ByHostIdOrderByIdDesc(host);}
@@ -204,6 +210,7 @@ public class HostPlanService {
   return properties.countByOwner_UserId(owner) + registrations.countNewPropertyReservations(owner);
  }
  void quotaChanged(int owner) {
+  if(realtime!=null)realtime.record("host.plan.usage.changed",owner,List.of("user:"+owner));
   events.publishEvent(new ViewingUpdates.Changed(owner));
  }
  public void checkImages(int owner,int count,int previous){Integer limit=access(owner).maxImages();if(limit!=null&&count>previous&&count>limit)throw bad("Gói hiện tại cho phép tối đa "+limit+" ảnh mỗi loại phòng.");}

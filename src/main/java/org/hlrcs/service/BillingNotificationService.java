@@ -46,6 +46,7 @@ public class BillingNotificationService {
     private final RoomBillNotificationLogRepository logs;
     private final RoomUtilityReadingRepository readings;
     private final PropertyBillingConfigRepository billingConfigs;
+    private final SepayConnectionRepository sepayConnections;
     private final InvoicePaymentSnapshotRepository paymentSnapshots;
     private final PaymentAccountResolver accountResolver;
     private final PaymentCodeGenerator paymentCodeGenerator;
@@ -478,6 +479,9 @@ public class BillingNotificationService {
                 : String.format("Chủ trọ %s đã xác nhận nhận %s cho Phòng %s (%s). Đã thu: %s · Còn phải thu: %s.",
                         propertyName, formatVnd(payment.getAmount()), bill.getRoomNumber(), billCode(bill.getId()),
                         formatVnd(bill.getPaidAmount()), formatVnd(outstanding));
+        if(payment.effectivePaymentSource()==RoomBillPayment.Source.SEPAY_TRANSFER)
+            content=String.format("SePay đã đối soát %s cho Phòng %s (%s). Đã thu: %s · Còn phải thu: %s.",
+                formatVnd(payment.getAmount()),bill.getRoomNumber(),billCode(bill.getId()),formatVnd(bill.getPaidAmount()),formatVnd(outstanding));
         notices.send(recipient, "BILLING", "PAYMENT_CONFIRMED", title, content, null,
                 "/my-bills?billId=" + bill.getId(), bill.getId().intValue(), null, null);
         if (pushService.isEnabled() && !pushService.activeTokens(recipient.getUserId()).isEmpty()) {
@@ -866,6 +870,12 @@ public class BillingNotificationService {
             var snapOpt = paymentSnapshots.findByInvoiceId(bill.getId());
             if (snapOpt.isPresent()) {
                 var snap = snapOpt.get();
+                var shared=sepayConnections.findById(bill.getOwnerId()).orElse(null);
+                if(SepayLinkService.matches(shared,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
+                    mode=ReconciliationMode.WEBHOOK;
+                    status=shared.getSyncError()!=null?ReconciliationStatus.ERROR:
+                        shared.getLastSyncedAt()!=null||shared.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;
+                }
                 String bankDisplay = snap.getBankShortName() != null ? snap.getBankShortName()
                         : (snap.getBankName() != null ? snap.getBankName()
                         : (snap.effectiveSetupMethod() == BankAccount.SetupMethod.UPLOADED_QR ? "Ảnh mã QR chủ trọ" : snap.getBankCode()));

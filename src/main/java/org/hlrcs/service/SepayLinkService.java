@@ -23,14 +23,18 @@ public class SepayLinkService {
     private final SepayConnectionRepository repository;
     private final DepositLogRepository deposits;
     private final UserRepository users;
+    private final InvoicePaymentSnapshotRepository invoiceSnapshots;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final SepayBillingAccountBridge billingAccounts;
     private final String publicBase;
     private final byte[] key;
     private final RestClient client;
 
     public SepayLinkService(SepayConnectionRepository repository, DepositLogRepository deposits,
-            UserRepository users, @Value("${app.public-base-url:}") String publicBase,
+            UserRepository users, InvoicePaymentSnapshotRepository invoiceSnapshots, org.springframework.context.ApplicationEventPublisher events, SepayBillingAccountBridge billingAccounts, @Value("${app.public-base-url:}") String publicBase,
             @Value("${app.jwt.secret}") String secret) {
-        this.repository=repository; this.deposits=deposits; this.users=users;
+        this.repository=repository; this.deposits=deposits; this.users=users; this.invoiceSnapshots=invoiceSnapshots; this.events=events;
+        this.billingAccounts=billingAccounts;
         this.publicBase=publicBase.replaceAll("/+$", "");
         try { key=MessageDigest.getInstance("SHA-256").digest(("sepay:"+secret).getBytes(StandardCharsets.UTF_8)); }
         catch(Exception e) { throw new IllegalStateException(e); }
@@ -90,6 +94,11 @@ public class SepayLinkService {
     public static boolean linked(SepayConnection c) {
         return c!=null && c.getPersonalTokenCipher()!=null && c.getPersonalAccountId()!=null && c.getAccountNumber()!=null;
     }
+    public static boolean matches(SepayConnection c, String bankBin, String bankCode, String account) {
+        if (!linked(c) || account == null || !account.equals(c.getAccountNumber())) return false;
+        if(bankBin!=null && c.getBankBin()!=null)return bankBin.equals(c.getBankBin());
+        return bankCode != null && bankCode.equalsIgnoreCase(c.getBankCode());
+    }
     public static boolean availableForDeposits(SepayConnection c) {
         return linked(c) && c.getSyncError()==null;
     }
@@ -131,6 +140,8 @@ public class SepayLinkService {
         try { UUID.fromString(accountId); } catch(Exception e) { throw fail("Chọn tài khoản ngân hàng hợp lệ."); }
         if(!Objects.equals(c.getPersonalAccountId(),accountId)&&deposits.existsByOwnerIdAndStatusIn(owner,List.of("WAITING_TRANSFER")))
             throw fail("Còn đơn cọc chuyển khoản chờ xử lý. Hãy xử lý trước khi đổi tài khoản.");
+        if(linked(c) && !Objects.equals(c.getPersonalAccountId(),accountId) && invoiceSnapshots.hasOutstandingSepayInvoices(owner,c.getAccountNumber(),c.getBankBin(),c.getBankCode()))
+            throw fail("Còn hóa đơn chưa thanh toán nhận tiền qua tài khoản SePay này. Hãy đối soát trước khi đổi tài khoản.");
         var a=get(credential,"/bank-accounts/"+accountId).path("data");
         String number=a.path("account_number").asString(""); String bank=a.path("bank_code").asString("");
         if(!accountId.equals(a.path("id").asString()) || a.path("active").asInt()!=1 || a.path("va_only").asBoolean()
@@ -139,11 +150,16 @@ public class SepayLinkService {
         get(credential,"/transactions?bank_account_id="+accountId+"&transfer_type=in&per_page=1");
         boolean changed=!Objects.equals(c.getPersonalAccountId(),accountId);
         c.setPersonalTokenCipher(crypt(credential,true)); c.setPersonalAccountId(accountId);
+        c.setBankBin(a.path("bank_bin").asString("").matches("[0-9]{6}") ? a.path("bank_bin").asString() : null);
+        String holder=a.path("account_holder_name").asString("").strip();
+        c.setAccountHolder(holder.isBlank()?null:holder.substring(0,Math.min(150,holder.length())));
         c.setAccountNumber(number); c.setBankCode(bank); c.setBankName(a.path("bank_short_name").asString(bank));
         if(c.getWebhookKeyCipher()==null) c.setWebhookKeyCipher(crypt(UUID.randomUUID()+""+UUID.randomUUID(),true));
         if(changed||c.getPollFrom()==null){c.setPollFrom(Instant.now().minusSeconds(300));c.setTransactionCursor(null);c.setLastSyncedAt(null);c.setLastWebhookAt(null);}
-        c.setSyncError(null); c.setNextPollAt(null);
+        c.setSyncError(null); c.setNextPollAt(Instant.now());
         repository.saveAndFlush(c);
+        billingAccounts.synchronize(owner);
+        events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));
         return summary(owner);
     }
     @Transactional(readOnly=true)
@@ -167,6 +183,20 @@ public class SepayLinkService {
         if(c.getNextPollAt()!=null && c.getNextPollAt().isAfter(Instant.now())) return null;
         return new SyncCredentials(owner,c.getPersonalAccountId(),crypt(c.getPersonalTokenCipher(),false),c.getTransactionCursor(),c.getPollFrom(),hash(c.getPersonalTokenCipher()));
     }
+    @Transactional
+    public void refreshBankDetails(SyncCredentials snapshot) {
+        var existing=repository.findById(snapshot.owner()).orElse(null);
+        if(existing==null || existing.getBankBin()!=null && existing.getAccountHolder()!=null)return;
+        var data=get(snapshot.token(),"/bank-accounts/"+snapshot.accountId()).path("data");
+        var c=repository.locked(snapshot.owner()).orElseThrow();
+        if(!Objects.equals(c.getPersonalAccountId(),snapshot.accountId()) || !hash(c.getPersonalTokenCipher()).equals(snapshot.fingerprint()))return;
+        if(!c.getAccountNumber().equals(data.path("account_number").asString()) || data.path("active").asInt()!=1)
+            throw fail("Tài khoản SePay đã thay đổi hoặc không còn hoạt động. Vui lòng liên kết lại.");
+        String bin=data.path("bank_bin").asString("");
+        if(bin.matches("[0-9]{6}"))c.setBankBin(bin);
+        String holder=data.path("account_holder_name").asString("").strip();
+        if(!holder.isBlank())c.setAccountHolder(holder.substring(0,Math.min(150,holder.length())));
+    }
     public JsonNode transactions(SyncCredentials c,int page) {
         return get(c.token(),"/transactions?bank_account_id="+c.accountId()+"&transfer_type=in&transaction_date_sort=asc&per_page=100&page="+page
                 +"&transaction_date_from="+java.net.URLEncoder.encode(java.time.LocalDateTime.ofInstant(c.from(),java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),StandardCharsets.UTF_8)
@@ -177,16 +207,20 @@ public class SepayLinkService {
         var c=repository.locked(snapshot.owner()).orElseThrow();
         if(!linked(c) || !Objects.equals(c.getPersonalAccountId(),snapshot.accountId()) || !hash(c.getPersonalTokenCipher()).equals(snapshot.fingerprint())
                 || !Objects.equals(c.getTransactionCursor(),snapshot.cursor())) return;
-        if(error==null) { c.setTransactionCursor(cursor);c.setLastSyncedAt(Instant.now());c.setSyncError(null);c.setNextPollAt(Instant.now().plusSeconds(15)); }
+        if(error==null) { boolean changed=c.getLastSyncedAt()==null||c.getSyncError()!=null; c.setTransactionCursor(cursor);c.setLastSyncedAt(Instant.now());c.setSyncError(null);c.setNextPollAt(Instant.now().plusSeconds(15)); if(changed)events.publishEvent(new ViewingUpdates.Changed(snapshot.owner(),"payment.connection.updated",snapshot.owner())); }
         else { c.setSyncError(error);c.setNextPollAt(Instant.now().plusSeconds(60)); }
     }
     @Transactional
     public Object disconnect(int owner) {
+        users.findForRegistrationUpdate(owner).orElseThrow();
         var c=repository.locked(owner).orElseThrow(()->fail("Chưa liên kết SePay."));
+        if(linked(c) && invoiceSnapshots.hasOutstandingSepayInvoices(owner,c.getAccountNumber(),c.getBankBin(),c.getBankCode()))
+            throw fail("Còn hóa đơn chưa thanh toán nhận tiền qua SePay. Hãy đối soát trước khi ngắt liên kết.");
         if(deposits.existsByOwnerIdAndStatusIn(owner,List.of("WAITING_TRANSFER","PENDING_CASH_CONFIRM")))
             throw fail("Còn đơn cọc chờ xử lý. Hãy xử lý trước khi ngắt liên kết.");
         c.setPersonalTokenCipher(null);c.setPersonalAccountId(null);c.setWebhookKeyCipher(null);
         c.setTransactionCursor(null);c.setLastSyncedAt(null);c.setSyncError(null);
+        events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));
         return summary(owner);
     }
     private static AppException fail(String s) { return new AppException(s,HttpStatus.BAD_REQUEST); }

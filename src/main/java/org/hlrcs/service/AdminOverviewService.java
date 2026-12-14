@@ -15,6 +15,7 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor @Transactional(readOnly=true)
 public class AdminOverviewService {
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     private final AuthService auth;
     private final UserRepository users;
     private final PropertyRegistrationRepository registrations;
@@ -72,6 +73,7 @@ public class AdminOverviewService {
         if (target.getStatus() != status) {
             target.setStatus(status);
             target.setSessionVersion(target.getSessionVersion() + 1);
+            if(realtime!=null){realtime.record("room.catalog.changed","catalog",java.util.List.of("public"));realtime.record("service.catalog.changed","catalog",java.util.List.of("public"));}
             logs.save(ModerationLog.builder()
                     .staff(actor)
                     .targetType("USER_ACCOUNT")

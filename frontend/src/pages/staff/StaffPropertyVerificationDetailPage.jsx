@@ -4,6 +4,7 @@ import UIButton from '../../components/common/Button.jsx';
 import VerificationHostApplication from '../../components/VerificationHostApplication.jsx';
 import ReverificationNotice from '../../components/ReverificationNotice.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {subscribeRealtime} from '../../services/realtime.js';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
@@ -151,11 +152,11 @@ export default function StaffPropertyVerificationDetailPage() {
         checking = false;
       }
     };
-    const timer = setInterval(check, 30000);
+    const unsubscribe=subscribeRealtime({types:['property.verification.updated']},event=>{if(!event.resource_id||String(event.resource_id)===String(id))void check();});
     window.addEventListener('focus', check);
     return () => {
       controller.abort();
-      clearInterval(timer);
+      unsubscribe();
       window.removeEventListener('focus', check);
     };
   }, [id, state.data, state.loading, busy]);

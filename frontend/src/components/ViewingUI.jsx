@@ -3,17 +3,17 @@ import { accommodationApi } from '../services/accommodations.js';
 import '../styles/notification-center.css';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useViewingUpdates } from '../hooks/useViewingUpdates.js';
+import useRealtime from '../hooks/useRealtime.js';
 import { StateView, StatusBadge } from './PortalUI.jsx';
 import { accommodationViewingLink, formatViewingDate, viewingStatuses } from '../services/viewings.js';
 import '../styles/viewing-flow.css';
 
-export function useViewingData(load, key) {
+export function useViewingData(load, key, {liveTypes}={}) {
   const { user } = useAuth();
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState(null);
   const reload = () => setRevision(value => value + 1);
-  useViewingUpdates(user?.userId, reload);
+  useRealtime(reload,{types:liveTypes||['booking.*'],scopes:[`user:${user?.userId}`],enabled:!!user});
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal).then(data => {

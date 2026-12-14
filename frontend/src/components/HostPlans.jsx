@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Layers, RefreshCw, Sparkles, X }
 import { request } from '../services/auth.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useViewingUpdates } from '../hooks/useViewingUpdates.js';
+import useRealtime from '../hooks/useRealtime.js';
 import SubscriptionPlanCard from './subscription/SubscriptionPlanCard.jsx';
 import UpgradeConsultationCard from './subscription/UpgradeConsultationCard.jsx';
 import SubscriptionInfoNotice from './subscription/SubscriptionInfoNotice.jsx';
@@ -78,22 +79,14 @@ export function HostPlanProvider({ children }) {
   );
   useEffect(() => {
     load();
-    const timer = setInterval(load, 30000);
     window.addEventListener('focus', load);
     return () => {
       ++requestVersion.current;
-      clearInterval(timer);
       window.removeEventListener('focus', load);
     };
   }, [load]);
-  useEffect(() => {
-    const delay = Date.parse(state.access?.expiresAt) - Date.now();
-    if (delay > 0 && delay < 30000) {
-      const timer = setTimeout(load, delay);
-      return () => clearTimeout(timer);
-    }
-  }, [state.access, load]);
-  useViewingUpdates(user?.userId, load);
+  useViewingUpdates(user?.userId, load,['host.plan.*']);
+  useRealtime(load,{types:['host.plan.catalog.changed'],scopes:['public'],enabled:user?.role==='ROOM_HOST',foreground:false});
   return (
     <Context.Provider
       value={{
@@ -194,18 +187,15 @@ export function HostPlanPage() {
 
   useEffect(() => {
     loadCatalog();
-    const timer = setInterval(() => {
-      if (!inFlightRef.current) loadCatalog();
-    }, 15000);
     const onFocus = () => {
       if (!inFlightRef.current) loadCatalog();
     };
     window.addEventListener('focus', onFocus);
     return () => {
-      clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
   }, [loadCatalog]);
+  useRealtime(()=>{if(!inFlightRef.current)loadCatalog();},{types:['host.plan.catalog.changed']});
 
   const handleRefresh = useCallback(async () => {
     if (inFlightRef.current) return;

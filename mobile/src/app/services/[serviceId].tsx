@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   ActivityIndicator,
   Alert,
@@ -92,6 +93,7 @@ export default function ServiceDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  useRealtimeResource(['service.listing.*','service.rating.*'],event=>{if(event.type==='foreground'||Number(event.resourceId)===serviceId||event.resourceId==='catalog')setRevision(value=>value+1);},Number.isSafeInteger(serviceId)&&serviceId>0);
 
   const [ratingSummary, setRatingSummary] = useState<{
     average: number | null;
