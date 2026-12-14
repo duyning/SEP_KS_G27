@@ -1,0 +1,275 @@
+import { useId, useState } from 'react';
+import {
+  AlertCircle,
+  Banknote,
+  Clock,
+  DoorOpen,
+  Loader2,
+  Maximize,
+  QrCode,
+  Users,
+} from 'lucide-react';
+import Modal from '../common/Modal.jsx';
+import {
+  depositMoney,
+  depositRoomName,
+  normalizePhoneInput,
+  validateBookingForm,
+} from './public-deposit-helpers.js';
+import { BookingStepper } from './PublicDepositPrimitives.jsx';
+
+export default function DepositBookingDialog({
+  room,
+  roomDetail,
+  canReserve,
+  transferEnabled,
+  method,
+  onChangeMethod,
+  busy,
+  formError,
+  onClearError,
+  onSubmit,
+  onClose,
+}) {
+  const formId = useId();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const selectedTransferUnavailable = method === 'SEPAY_TRANSFER' && !transferEnabled;
+  const thumbUrl = roomDetail?.photos?.[0] || null;
+  const ctaLabel = busy
+    ? 'Đang tạo đơn…'
+    : method === 'SEPAY_TRANSFER'
+    ? 'Xác nhận và thanh toán'
+    : 'Xác nhận đặt cọc';
+
+  function handleFormSubmit(event) {
+    event.preventDefault();
+    const errors = validateBookingForm({ name, phone });
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    onSubmit({
+      name: name.trim(),
+      phone: normalizePhoneInput(phone),
+      method,
+    });
+  }
+
+  return (
+    <Modal
+      title="Đặt cọc giữ phòng"
+      subtitle={depositRoomName(room.number)}
+      className="pbd-modal pbd-booking-modal"
+      maxWidth="580px"
+      closeDisabled={busy}
+      closeOnBackdrop={!busy}
+      closeOnEscape={!busy}
+      onClose={() => { if (!busy) onClose(); }}
+      footer={
+        <div className="pbd-sticky-bar">
+          <div className="pbd-sticky-deposit">
+            <span>Tổng tiền đặt cọc</span>
+            <strong>{depositMoney(room.deposit)}</strong>
+          </div>
+          <button
+            type="submit"
+            form={formId}
+            className="pbd-btn pbd-btn-primary"
+            disabled={busy || !canReserve || selectedTransferUnavailable}
+          >
+            {busy && <Loader2 size={16} className="pbd-spin" aria-hidden="true" />}
+            <span>{ctaLabel}</span>
+          </button>
+        </div>
+      }
+    >
+      <form id={formId} className="pbd-dialog-scroll" onSubmit={handleFormSubmit} noValidate>
+        <BookingStepper currentStep={1} />
+
+        {/* Room Summary Card */}
+        <section className="pbd-room-summary" aria-label="Tóm tắt phòng đặt cọc">
+          <div className="pbd-room-summary-thumb" aria-hidden="true">
+            {thumbUrl ? <img src={thumbUrl} alt="" /> : <DoorOpen size={26} />}
+          </div>
+          <div className="pbd-room-summary-info">
+            <strong>{depositRoomName(room.number)}</strong>
+            <span>{room.type || 'Chưa cập nhật loại phòng'}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', alignItems: 'center', marginTop: 2 }}>
+              <span className="pbd-room-summary-price">
+                {depositMoney(room.price)}/tháng
+              </span>
+              {roomDetail?.area != null && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Maximize size={12} aria-hidden="true" />
+                  {roomDetail.area} m²
+                </span>
+              )}
+              {roomDetail?.capacity != null && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Users size={12} aria-hidden="true" />
+                  {roomDetail.capacity} người
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Tenant Info Card */}
+        <section className="pbd-form-card" aria-label="Thông tin khách thuê">
+          <h4>Thông tin người đặt cọc</h4>
+
+          <div className="pbd-field">
+            <label htmlFor={`${formId}-name`}>Họ và tên</label>
+            <input
+              id={`${formId}-name`}
+              name="name"
+              type="text"
+              className={`pbd-input ${fieldErrors.name ? 'has-error' : ''}`}
+              value={name}
+              disabled={busy}
+              autoComplete="name"
+              placeholder="Nhập họ và tên của bạn"
+              aria-invalid={Boolean(fieldErrors.name) || undefined}
+              onChange={event => {
+                setName(event.target.value);
+                if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                if (formError) onClearError();
+              }}
+            />
+            {fieldErrors.name && (
+              <p className="pbd-field-error" role="alert">
+                {fieldErrors.name}
+              </p>
+            )}
+          </div>
+
+          <div className="pbd-field">
+            <label htmlFor={`${formId}-phone`}>Số điện thoại</label>
+            <input
+              id={`${formId}-phone`}
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              className={`pbd-input ${fieldErrors.phone ? 'has-error' : ''}`}
+              value={phone}
+              disabled={busy}
+              autoComplete="tel"
+              placeholder="VD: 0912345678"
+              aria-invalid={Boolean(fieldErrors.phone) || undefined}
+              onChange={event => {
+                setPhone(event.target.value);
+                if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
+                if (formError) onClearError();
+              }}
+            />
+            {fieldErrors.phone && (
+              <p className="pbd-field-error" role="alert">
+                {fieldErrors.phone}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Payment Method Radio Cards */}
+        <section className="pbd-form-card" aria-label="Phương thức thanh toán">
+          <h4>Phương thức thanh toán</h4>
+
+          <div className="pbd-method-list" role="radiogroup" aria-label="Chọn phương thức thanh toán">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={method === 'SEPAY_TRANSFER'}
+              disabled={busy || !transferEnabled}
+              className={`pbd-method-card ${method === 'SEPAY_TRANSFER' ? 'is-selected' : ''}`}
+              onClick={() => {
+                onChangeMethod('SEPAY_TRANSFER');
+                onClearError();
+              }}
+            >
+              <span className="pbd-radio-dot" aria-hidden="true" />
+              <span className="pbd-method-icon" aria-hidden="true">
+                <QrCode size={19} />
+              </span>
+              <span className="pbd-method-copy">
+                <strong>
+                  Chuyển khoản ngân hàng qua VietQR
+                  {!transferEnabled ? ' (Tạm dừng)' : ''}
+                </strong>
+                <span id={!transferEnabled ? 'deposit-transfer-status' : undefined} role={!transferEnabled ? 'status' : undefined}>
+                  {transferEnabled
+                    ? 'Quét mã VietQR để chuyển khoản, hệ thống tự động đối soát giao dịch.'
+                    : 'Chủ trọ hiện chưa bật chuyển khoản tự động. Vui lòng chọn tiền mặt.'}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={method === 'CASH'}
+              disabled={busy}
+              className={`pbd-method-card ${method === 'CASH' ? 'is-selected' : ''}`}
+              onClick={() => {
+                onChangeMethod('CASH');
+                onClearError();
+              }}
+            >
+              <span className="pbd-radio-dot" aria-hidden="true" />
+              <span className="pbd-method-icon" aria-hidden="true">
+                <Banknote size={19} />
+              </span>
+              <span className="pbd-method-copy">
+                <strong>Tiền mặt – chờ chủ trọ xác nhận</strong>
+                <span>Giao tiền trực tiếp cho chủ trọ và chờ chủ trọ xác nhận trên hệ thống.</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {room.status !== 'AVAILABLE' && (
+          <div className="pbd-alert is-warning" role="note">
+            <div className="pbd-alert-main">
+              <AlertCircle size={16} aria-hidden="true" />
+              <p>Phòng đang có người thuê. Vui lòng thống nhất ngày bàn giao với chủ trọ.</p>
+            </div>
+          </div>
+        )}
+
+        <div className="pbd-alert is-info" role="note">
+          <div className="pbd-alert-main">
+            <Clock size={16} aria-hidden="true" />
+            <p>
+              Phòng được giữ tối đa 30 phút theo quy định chờ thanh toán hoặc xác nhận. Thời hạn thực tế sẽ hiển thị ngay sau khi tạo đơn.
+            </p>
+          </div>
+        </div>
+
+        {/* Deposit Summary Card */}
+        <div className="pbd-deposit-summary">
+          <span>Tổng tiền đặt cọc</span>
+          <strong>{depositMoney(room.deposit)}</strong>
+        </div>
+
+        {!canReserve && (
+          <div className="pbd-alert is-danger" role="alert">
+            <div className="pbd-alert-main">
+              <AlertCircle size={17} aria-hidden="true" />
+              <p>Phòng không còn sẵn sàng để đặt cọc. Vui lòng quay lại chọn phòng khác.</p>
+            </div>
+          </div>
+        )}
+
+        {formError && (
+          <div className="pbd-alert is-danger" role="alert">
+            <div className="pbd-alert-main">
+              <AlertCircle size={17} aria-hidden="true" />
+              <p>{formError}</p>
+            </div>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}

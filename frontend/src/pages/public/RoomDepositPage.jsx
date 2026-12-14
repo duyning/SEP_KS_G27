@@ -1,86 +1,566 @@
-import {useEffect,useState,useRef,useMemo,useCallback} from 'react';
-import {useParams} from 'react-router-dom';
-import {ChevronDown,ChevronRight} from 'lucide-react';
-import Modal from '../../components/common/Modal.jsx';
-import {DepositRoomDetails,DepositReceiptDialog,depositMoney,depositRoomName,depositRoomStatus} from '../../components/RoomDepositDialogs.jsx';
-import {depositApi} from '../../services/room-deposits.js';
-import '../../styles/room-deposits.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronRight,
+  DoorOpen,
+  MapPin,
+  ReceiptText,
+  RefreshCw,
+  WifiOff,
+} from 'lucide-react';
+import BrandLogo from '../../components/brand/BrandLogo.jsx';
+import {
+  DepositBookingDialog,
+  DepositReceiptDialog,
+  DepositRoomDetails,
+  depositMoney,
+  depositRoomName,
+  depositRoomStatus,
+} from '../../components/RoomDepositDialogs.jsx';
+import { RoomStatusBadge } from '../../components/public-deposit/PublicDepositPrimitives.jsx';
+import {
+  computePropertyOverview,
+  getRoomStatusMeta,
+  groupRoomsByFloor,
+  resolveDefaultOpenFloorKey,
+  TERMINAL_DEPOSIT_STATUSES,
+} from '../../components/public-deposit/public-deposit-helpers.js';
+import { depositApi } from '../../services/room-deposits.js';
+import '../../styles/public-deposit.css';
 
-function getFloorInfo(room) {
- const floor=String(room.floor??'').trim();
- if(!floor)return {key:'other',label:'Khu vực khác',order:1000};
- const numeric=Number(floor.replace(/[^\d-]/g,''));
- return {key:floor,label:/^tầng/i.test(floor)?floor:`Tầng ${floor}`,order:/\d/.test(floor)?numeric:999};
+export default function RoomDepositPage() {
+  const { houseId } = useParams();
+  return <RoomDepositContent key={houseId} houseId={houseId} />;
 }
-export default function RoomDepositPage(){const {houseId}=useParams();return <RoomDepositContent key={houseId} houseId={houseId}/>;}
-function RoomDepositContent({houseId}) {
- const [data,setData]=useState(null),[error,setError]=useState(''),[formError,setFormError]=useState(''),[receiptError,setReceiptError]=useState('');
- const [detailRoom,setDetailRoom]=useState(null),[selected,setSelected]=useState(null),[receipt,setReceipt]=useState(null),[receiptOpen,setReceiptOpen]=useState(false);
- const [busy,setBusy]=useState(false),[collapsed,setCollapsed]=useState({});
- const flight=useRef(false),receiptRef=useRef(null);receiptRef.current=receipt;
- const load=useCallback(signal=>depositApi.list(houseId,signal).then(value=>{if(!signal?.aborted){setData(value);setError('');}}).catch(e=>{if(!signal?.aborted)setError(e.message);}),[houseId]);
- useEffect(()=>{
-  const controller=new AbortController();load(controller.signal);
-  const stream=new EventSource(`/api/rooms/stream?houseId=${encodeURIComponent(houseId)}`);
-  stream.onmessage=()=>{
-   load(controller.signal);const active=receiptRef.current;
-   if(active)depositApi.receipt(active.order.orderCode,active.receiptToken).then(order=>{if(!controller.signal.aborted){setReceipt(old=>old?.order.orderCode===order.orderCode?{...old,order}:old);setReceiptError('');}}).catch(e=>{if(!controller.signal.aborted)setReceiptError(e.message);});
-  };
-  const timer=setInterval(()=>load(controller.signal),15000);
-  return()=>{controller.abort();stream.close();clearInterval(timer);};
- },[houseId,load]);
- useEffect(()=>{
-  if(!receipt)return;
-  let stopped=false;const poll=()=>depositApi.receipt(receipt.order.orderCode,receipt.receiptToken).then(order=>{if(!stopped){setReceipt(old=>old?.order.orderCode===order.orderCode?{...old,order}:old);setReceiptError('');}}).catch(e=>{if(!stopped)setReceiptError(e.message);});
-  poll();const timer=setInterval(poll,3000);return()=>{stopped=true;clearInterval(timer);};
- },[receipt?.order.orderCode]);
- useEffect(()=>{try{const saved=JSON.parse(sessionStorage.getItem(`deposit-${houseId}`));if(saved?.receiptToken&&saved?.order?.orderCode){setReceipt(saved);setReceiptOpen(true);}}catch{}},[houseId]);
- useEffect(()=>{if(receipt)try{sessionStorage.setItem(`deposit-${houseId}`,JSON.stringify(receipt));}catch{/* The receipt remains usable in this tab if storage is unavailable. */}},[receipt,houseId]);
- const floorGroups=useMemo(()=>{
-  const map=new Map();for(const room of data?.rooms||[]){const floor=getFloorInfo(room);if(!map.has(floor.key))map.set(floor.key,{...floor,rooms:[]});map.get(floor.key).rooms.push(room);}
-  return [...map.values()].sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label,'vi',{numeric:true})).map(group=>({...group,rooms:group.rooms.sort((a,b)=>String(a.number).localeCompare(String(b.number),'vi',{numeric:true}))}));
- },[data?.rooms]);
- const currentSelected=data?.rooms.find(room=>room.roomId===selected?.roomId);
- const canReserve=data?.depositEnabled!==false&&!!currentSelected&&!currentSelected.held&&Number(currentSelected.deposit)>0;
- async function submit(event) {
-  event.preventDefault();if(flight.current)return;
-  if(!canReserve){setFormError('Phòng không còn sẵn sàng để đặt cọc. Vui lòng chọn phòng khác.');return;}
-  flight.current=true;setBusy(true);setFormError('');const form=new FormData(event.currentTarget);
-  try{const result=await depositApi.create(houseId,{roomId:selected.roomId,name:form.get('name'),phone:form.get('phone'),method:form.get('method')});setReceipt(result);setReceiptOpen(true);setSelected(null);load();}
-  catch(e){setFormError(e.message);}finally{flight.current=false;setBusy(false);}
- }
- return <main className="deposit-page">
-  <header><span className="deposit-eyebrow">NestHub · Xem phòng &amp; đặt cọc</span><h1>{data?.name||'Danh sách phòng'}</h1><p>Chọn phòng để xem hình ảnh, tiện nghi và chi phí trước khi đặt cọc.</p>{receipt&&<button type="button" className="deposit-resume" onClick={()=>setReceiptOpen(true)}>Xem đơn cọc của bạn</button>}</header>
-  {error&&<div className="deposit-load-error" role="alert"><p>{error}</p><button type="button" onClick={()=>load()}>Tải lại</button></div>}
-  {!data?(!error&&<p role="status">Đang tải phòng…</p>):!floorGroups.length?<p>Hiện chưa có phòng đủ điều kiện đặt cọc.</p>:<div className="deposit-floors">
-   {floorGroups.map(group=>{
-    const expanded=!collapsed[group.key],available=group.rooms.filter(room=>room.status==='AVAILABLE'&&!room.held).length;
-    return <section className="deposit-floor" key={group.key}>
-     <button type="button" className="deposit-floor-toggle" aria-expanded={expanded} onClick={()=>setCollapsed(old=>({...old,[group.key]:!old[group.key]}))}>
-      <span className="deposit-floor-left"><ChevronDown size={18} className={`deposit-floor-chevron${expanded?' is-open':''}`} aria-hidden="true"/><span className="deposit-floor-title">{group.label}</span><span className="deposit-floor-count">{group.rooms.length} phòng</span></span>{available>0&&<span className="deposit-floor-avail">{available} trống</span>}
-     </button>
-     {expanded&&<div className="deposit-floor-grid">{group.rooms.map(room=><button type="button" key={room.roomId} className={`deposit-room-card ${room.status==='AVAILABLE'?'is-available':'is-upcoming'}${room.held?' is-held':''}`} onClick={()=>setDetailRoom(room)} aria-label={`${depositRoomName(room.number)}, ${depositRoomStatus(room)}. Xem chi tiết`}>
-      <span className="deposit-room-top"><strong>{depositRoomName(room.number)}</strong><ChevronRight size={16} aria-hidden="true"/></span>
-      <span className="deposit-room-type">{room.type||'Chưa cập nhật loại phòng'}</span>
-      <span className="deposit-room-price">{depositMoney(room.price)}<small>/tháng</small></span>
-      <span className="deposit-room-status"><i aria-hidden="true"/>{depositRoomStatus(room)}</span>
-     </button>)}</div>}
-    </section>;
-   })}
-  </div>}
-  {detailRoom&&<DepositRoomDetails depositEnabled={data?.depositEnabled!==false} key={detailRoom.roomId} houseId={houseId} room={detailRoom} currentRoom={data?.rooms.find(room=>room.roomId===detailRoom.roomId)} onClose={()=>setDetailRoom(null)} onDeposit={room=>{setSelected(room);setFormError('');setDetailRoom(null);}}/>}
-  {selected&&<Modal title={`Đặt cọc · ${depositRoomName(selected.number)}`} className="deposit-booking-dialog" onClose={()=>{if(!busy)setSelected(null);}} closeDisabled={busy} maxWidth="500px">
-   <form className="deposit-form" onSubmit={submit}>
-    <label>Họ tên<input name="name" required minLength={2} maxLength={120} autoComplete="name"/></label>
-    <label>Số điện thoại<input name="phone" type="tel" required pattern="(0|\+84)[35789][0-9]{8}" autoComplete="tel"/></label>
-    <label>Phương thức<select name="method"><option value="CASH">Tiền mặt — chờ chủ trọ xác nhận</option>{data.transferEnabled&&<option value="SEPAY_TRANSFER">Chuyển khoản SePay</option>}</select></label>
-    {selected.status!=='AVAILABLE'&&<p>Phòng đang có người thuê. Cần thống nhất ngày bàn giao với chủ trọ.</p>}
-    <p className="deposit-muted">Giữ phòng tối đa 30 phút chờ thanh toán hoặc xác nhận tiền mặt.</p>
-    <div className="deposit-form-total"><span>Tiền cọc</span><strong>{depositMoney(selected.deposit)}</strong></div>
-    {!canReserve&&<p role="alert">Phòng không còn sẵn sàng để đặt cọc.</p>}{formError&&<p role="alert">{formError}</p>}
-    <button type="submit" disabled={busy||!canReserve}>{busy?'Đang tạo đơn…':'Xác nhận đặt cọc'}</button>
-   </form>
-  </Modal>}
-  {receipt&&receiptOpen&&<DepositReceiptDialog key={receipt.order.orderCode} receipt={receipt} error={receiptError} onClose={()=>setReceiptOpen(false)}/>}
- </main>;
+
+function RoomDepositContent({ houseId }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [receiptError, setReceiptError] = useState('');
+  const [checkingReceipt, setCheckingReceipt] = useState(false);
+
+  const [detailRoom, setDetailRoom] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [selectedDetail, setSelectedDetail] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [noOrderNotice, setNoOrderNotice] = useState(false);
+
+  const [busy, setBusy] = useState(false);
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [expandedFloors, setExpandedFloors] = useState(null); // null = auto-expand first floor with available rooms
+  const [method, setMethod] = useState('SEPAY_TRANSFER');
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+
+  const flight = useRef(false);
+  const receiptRef = useRef(null);
+  receiptRef.current = receipt;
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const load = useCallback(
+    signal =>
+      depositApi
+        .list(houseId, signal)
+        .then(value => {
+          if (!signal?.aborted) {
+            setData(value);
+            setError('');
+          }
+        })
+        .catch(e => {
+          if (!signal?.aborted) setError(e.message);
+        }),
+    [houseId]
+  );
+
+  const checkReceiptNow = useCallback(async () => {
+    const active = receiptRef.current;
+    if (!active?.order?.orderCode || !active?.receiptToken) return;
+    setCheckingReceipt(true);
+    try {
+      const updated = await depositApi.receipt(active.order.orderCode, active.receiptToken);
+      setReceipt(old =>
+        old?.order?.orderCode === updated.orderCode ? { ...old, order: updated } : old
+      );
+      setReceiptError('');
+    } catch (e) {
+      setReceiptError(e.message);
+    } finally {
+      setCheckingReceipt(false);
+    }
+  }, []);
+
+  // SSE live updates + 15s fallback sync for public room list
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    const stream = new EventSource(`/api/rooms/stream?houseId=${encodeURIComponent(houseId)}`);
+    stream.onmessage = () => {
+      load(controller.signal);
+      const active = receiptRef.current;
+      if (active && !TERMINAL_DEPOSIT_STATUSES.has(active.order?.status)) {
+        depositApi
+          .receipt(active.order.orderCode, active.receiptToken)
+          .then(order => {
+            if (!controller.signal.aborted) {
+              setReceipt(old =>
+                old?.order?.orderCode === order.orderCode ? { ...old, order } : old
+              );
+              setReceiptError('');
+            }
+          })
+          .catch(e => {
+            if (!controller.signal.aborted) setReceiptError(e.message);
+          });
+      }
+    };
+    const timer = setInterval(() => load(controller.signal), 15000);
+    return () => {
+      controller.abort();
+      stream.close();
+      clearInterval(timer);
+    };
+  }, [houseId, load]);
+
+  // 3s receipt polling — stops automatically when order reaches terminal status or unmounts
+  const activeOrderCode = receipt?.order?.orderCode;
+  const activeOrderStatus = receipt?.order?.status;
+  useEffect(() => {
+    if (!activeOrderCode || !receiptRef.current?.receiptToken) return;
+    if (TERMINAL_DEPOSIT_STATUSES.has(activeOrderStatus)) return;
+    let stopped = false;
+    const poll = () => {
+      const current = receiptRef.current;
+      if (!current || TERMINAL_DEPOSIT_STATUSES.has(current.order?.status)) return;
+      depositApi
+        .receipt(current.order.orderCode, current.receiptToken)
+        .then(order => {
+          if (!stopped) {
+            setReceipt(old =>
+              old?.order?.orderCode === order.orderCode ? { ...old, order } : old
+            );
+            setReceiptError('');
+          }
+        })
+        .catch(e => {
+          if (!stopped) setReceiptError(e.message);
+        });
+    };
+    poll();
+    const timer = setInterval(poll, 3000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [activeOrderCode, activeOrderStatus]);
+
+  // Restore saved order from sessionStorage on reload
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(`deposit-${houseId}`));
+      if (saved?.receiptToken && saved?.order?.orderCode) {
+        setReceipt(saved);
+        setReceiptOpen(true);
+      }
+    } catch {
+      // Storage may be unavailable
+    }
+  }, [houseId]);
+
+  useEffect(() => {
+    if (!receipt) return;
+    try {
+      sessionStorage.setItem(`deposit-${houseId}`, JSON.stringify(receipt));
+    } catch {
+      // Receipt remains usable in memory
+    }
+  }, [receipt, houseId]);
+
+  const overview = useMemo(() => computePropertyOverview(data?.rooms), [data?.rooms]);
+  const floorGroups = useMemo(
+    () => groupRoomsByFloor(data?.rooms, { onlyAvailable }),
+    [data?.rooms, onlyAvailable]
+  );
+
+  // Default open the FIRST floor that has available rooms
+  const defaultOpenFloorKey = useMemo(
+    () => resolveDefaultOpenFloorKey(floorGroups),
+    [floorGroups]
+  );
+
+  function isFloorExpanded(key) {
+    if (expandedFloors && Object.hasOwn(expandedFloors, key)) {
+      return Boolean(expandedFloors[key]);
+    }
+    return key === defaultOpenFloorKey;
+  }
+
+  function toggleFloor(key) {
+    setExpandedFloors(prev => {
+      const base = prev || (defaultOpenFloorKey ? { [defaultOpenFloorKey]: true } : {});
+      return { ...base, [key]: !isFloorExpanded(key) };
+    });
+  }
+
+  const currentSelected = data?.rooms?.find(room => room.roomId === selected?.roomId);
+  const canReserve =
+    data?.depositEnabled !== false &&
+    Boolean(currentSelected) &&
+    !currentSelected.held &&
+    Number(currentSelected.deposit) > 0;
+  const transferEnabled = data?.transferEnabled === true;
+
+  async function handleCreateDeposit({ name, phone, method: chosenMethod }) {
+    if (flight.current || !selected) return;
+    if (!canReserve) {
+      setFormError('Phòng vừa thay đổi trạng thái và không còn sẵn sàng để đặt cọc. Vui lòng chọn phòng khác.');
+      void load();
+      return;
+    }
+    if (chosenMethod === 'SEPAY_TRANSFER' && !transferEnabled) {
+      setFormError('Chuyển khoản đang tạm dừng. Vui lòng chọn thanh toán tiền mặt.');
+      return;
+    }
+
+    flight.current = true;
+    setBusy(true);
+    setFormError('');
+    try {
+      const result = await depositApi.create(houseId, {
+        roomId: selected.roomId,
+        name,
+        phone,
+        method: chosenMethod,
+      });
+      setReceipt({
+        ...result,
+        roomNumber: selected.number,
+        houseName: data?.name || '',
+      });
+      setReceiptError('');
+      setReceiptOpen(true);
+      setSelected(null);
+      setSelectedDetail(null);
+      void load();
+    } catch (e) {
+      setFormError(e.message);
+      void load();
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
+  }
+
+  function handleOpenMyOrder() {
+    if (receipt) {
+      setNoOrderNotice(false);
+      setReceiptOpen(true);
+      return;
+    }
+    setNoOrderNotice(true);
+    window.setTimeout(() => setNoOrderNotice(false), 3500);
+  }
+
+  const receiptRoomNumber =
+    receipt?.roomNumber ||
+    data?.rooms?.find(r => r.roomId === receipt?.order?.roomId)?.number ||
+    '';
+
+  return (
+    <div className="pbd-shell">
+      {/* Compact Sticky Public Header */}
+      <header className="pbd-topbar">
+        <div className="pbd-topbar-inner">
+          <BrandLogo size="sm" subtitle="Xem phòng & đặt cọc" />
+          <button
+            type="button"
+            className={`pbd-order-trigger ${receipt ? 'has-active' : ''}`}
+            onClick={handleOpenMyOrder}
+          >
+            {receipt && (
+              <span
+                className={`pbd-order-dot ${
+                  receipt.order?.status === 'WAITING_TRANSFER' ||
+                  receipt.order?.status === 'PENDING_CASH_CONFIRM'
+                    ? 'is-warning'
+                    : ''
+                }`}
+                aria-hidden="true"
+              />
+            )}
+            <ReceiptText size={16} aria-hidden="true" />
+            <span>Đơn cọc của bạn</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="pbd-main">
+        {isOffline && (
+          <div className="pbd-alert is-danger" role="alert">
+            <div className="pbd-alert-main">
+              <WifiOff size={17} aria-hidden="true" />
+              <p>Không có kết nối mạng. Dữ liệu danh sách phòng sẽ tự cập nhật khi kết nối trở lại.</p>
+            </div>
+          </div>
+        )}
+
+        {noOrderNotice && (
+          <div className="pbd-alert is-info" role="status">
+            <div className="pbd-alert-main">
+              <ReceiptText size={16} aria-hidden="true" />
+              <p>Bạn chưa tạo đơn đặt cọc nào tại nhà trọ này trên trình duyệt hiện tại.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Property Overview Card */}
+        <section className="pbd-overview-card" aria-label="Thông tin nhà trọ">
+          <div className="pbd-overview-top">
+            <span className="pbd-eyebrow">
+              <DoorOpen size={13} aria-hidden="true" />
+              <span>Danh sách phòng công khai</span>
+            </span>
+            <h1>{data?.name || 'Danh sách phòng'}</h1>
+            {data?.address && (
+              <p className="pbd-overview-address">
+                <MapPin size={15} aria-hidden="true" />
+                <span>{data.address}</span>
+              </p>
+            )}
+            <p className="pbd-overview-desc">
+              {data?.description ||
+                'Chọn phòng bên dưới để xem hình ảnh thực tế, tiện nghi, chi phí dịch vụ và đặt cọc giữ phòng.'}
+            </p>
+          </div>
+
+          <div className="pbd-overview-metrics" aria-label="Thống kê phòng trọ">
+            <div className="pbd-metric-tile">
+              <span>Tổng số tầng</span>
+              <strong>{data ? overview.totalFloors : '—'}</strong>
+            </div>
+            <div className="pbd-metric-tile">
+              <span>Tổng số phòng</span>
+              <strong>{data ? overview.totalRooms : '—'}</strong>
+            </div>
+            <div className="pbd-metric-tile is-available">
+              <span>Còn trống</span>
+              <strong>{data ? overview.availableRooms : '—'}</strong>
+            </div>
+          </div>
+        </section>
+
+        {/* Load Error State */}
+        {error && (
+          <div className="pbd-alert is-danger" role="alert">
+            <div className="pbd-alert-main">
+              <AlertCircle size={18} aria-hidden="true" />
+              <p>{error}</p>
+            </div>
+            <button type="button" className="pbd-btn pbd-btn-sm" onClick={() => load()}>
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        )}
+
+        {/* Room List Section */}
+        {!data ? (
+          !error && (
+            <div className="pbd-floors" role="status" aria-label="Đang tải danh sách phòng">
+              <div className="pbd-sk" style={{ height: 64 }} />
+              <div className="pbd-sk" style={{ height: 180 }} />
+              <div className="pbd-sk" style={{ height: 64 }} />
+            </div>
+          )
+        ) : (
+          <>
+            <div className="pbd-filter-bar">
+              <div className="pbd-filter-title">
+                <h2>Danh sách phòng theo tầng</h2>
+                <span>({overview.totalRooms} phòng)</span>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={onlyAvailable}
+                className={`pbd-toggle-chip ${onlyAvailable ? 'is-active' : ''}`}
+                onClick={() => setOnlyAvailable(prev => !prev)}
+              >
+                <span className="pbd-switch-track" aria-hidden="true">
+                  <span className="pbd-switch-thumb" />
+                </span>
+                <span>Chỉ hiển thị phòng còn trống</span>
+              </button>
+            </div>
+
+            {floorGroups.length === 0 ? (
+              <div className="pbd-empty-card">
+                <DoorOpen size={30} aria-hidden="true" />
+                <strong>
+                  {onlyAvailable
+                    ? 'Không có phòng trống khả dụng ngay lúc này'
+                    : 'Hiện chưa có phòng đủ điều kiện đặt cọc'}
+                </strong>
+                <p>
+                  {onlyAvailable
+                    ? 'Bạn có thể tắt bộ lọc để xem các phòng sắp trống hoặc đang có đơn giữ phòng.'
+                    : 'Chủ trọ hiện chưa công khai phòng trống nào tại nhà trọ này.'}
+                </p>
+                {onlyAvailable && (
+                  <button
+                    type="button"
+                    className="pbd-btn pbd-btn-tonal pbd-btn-sm"
+                    onClick={() => setOnlyAvailable(false)}
+                  >
+                    Xem tất cả phòng
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="pbd-floors">
+                {floorGroups.map(group => {
+                  const expanded = isFloorExpanded(group.key);
+                  return (
+                    <section className="pbd-floor" key={group.key}>
+                      <button
+                        type="button"
+                        className="pbd-floor-toggle"
+                        aria-expanded={expanded}
+                        onClick={() => toggleFloor(group.key)}
+                      >
+                        <span className="pbd-floor-left">
+                          <ChevronDown
+                            size={19}
+                            className={`pbd-floor-chevron ${expanded ? 'is-open' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span className="pbd-floor-title">{group.label}</span>
+                        </span>
+                        <span className="pbd-floor-meta">
+                          <span className="pbd-floor-pill">{group.rooms.length} phòng</span>
+                          <span
+                            className={`pbd-floor-pill ${group.availableCount > 0 ? 'is-available' : ''}`}
+                          >
+                            {group.availableCount} còn trống
+                          </span>
+                        </span>
+                      </button>
+
+                      {expanded && (
+                        <div className="pbd-floor-body">
+                          <div className="pbd-room-grid">
+                            {group.rooms.map(room => {
+                              const statusMeta = getRoomStatusMeta(room);
+                              return (
+                                <button
+                                  type="button"
+                                  key={room.roomId}
+                                  className={`pbd-room-card is-${statusMeta.key}`}
+                                  onClick={() => setDetailRoom(room)}
+                                  aria-label={`${depositRoomName(room.number)}, ${depositRoomStatus(room)}. Xem chi tiết`}
+                                >
+                                  <div className="pbd-room-card-top">
+                                    <div className="pbd-room-card-title">
+                                      <strong>{depositRoomName(room.number)}</strong>
+                                      <span>{room.type || 'Chưa cập nhật loại phòng'}</span>
+                                    </div>
+                                    <span className="pbd-room-card-arrow" aria-hidden="true">
+                                      <ChevronRight size={16} />
+                                    </span>
+                                  </div>
+
+                                  <div className="pbd-room-card-foot">
+                                    <span className="pbd-room-price">
+                                      {depositMoney(room.price)}
+                                      {room.price != null && <small>/tháng</small>}
+                                    </span>
+                                    <RoomStatusBadge room={room} statusMeta={statusMeta} />
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Screen 2: Room Detail Dialog */}
+        {detailRoom && (
+          <DepositRoomDetails
+            key={detailRoom.roomId}
+            houseId={houseId}
+            room={detailRoom}
+            currentRoom={data?.rooms?.find(room => room.roomId === detailRoom.roomId)}
+            depositEnabled={data?.depositEnabled !== false}
+            onClose={() => setDetailRoom(null)}
+            onDeposit={(room, detail) => {
+              setSelected(room);
+              setSelectedDetail(detail || null);
+              setMethod(data?.transferEnabled ? 'SEPAY_TRANSFER' : 'CASH');
+              setFormError('');
+              setDetailRoom(null);
+            }}
+          />
+        )}
+
+        {/* Screen 3: Deposit Booking Dialog */}
+        {selected && (
+          <DepositBookingDialog
+            key={selected.roomId}
+            room={currentSelected || selected}
+            roomDetail={selectedDetail}
+            canReserve={canReserve}
+            transferEnabled={transferEnabled}
+            method={method}
+            onChangeMethod={setMethod}
+            busy={busy}
+            formError={formError}
+            onClearError={() => setFormError('')}
+            onSubmit={handleCreateDeposit}
+            onClose={() => {
+              setSelected(null);
+              setSelectedDetail(null);
+              setFormError('');
+            }}
+          />
+        )}
+
+        {/* Screen 4: Payment Checkout / Receipt Dialog */}
+        {receipt && receiptOpen && (
+          <DepositReceiptDialog
+            key={receipt.order.orderCode}
+            receipt={receipt}
+            houseName={receipt.houseName || data?.name || ''}
+            roomNumber={receiptRoomNumber}
+            error={receiptError}
+            checking={checkingReceipt}
+            onCheckStatus={checkReceiptNow}
+            onClose={() => setReceiptOpen(false)}
+          />
+        )}
+      </main>
+    </div>
+  );
 }
