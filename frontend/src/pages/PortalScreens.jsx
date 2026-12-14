@@ -37,6 +37,7 @@ const WaterSettingsPage = lazy(() => import('./host/WaterSettingsPage.jsx'));
 const UtilityConfigurationPage = lazy(() => import('./host/UtilityConfigurationPage.jsx'));
 const HostBillingPage = lazy(() => import('./host/HostBillingPage.jsx'));
 const HostBillingSettingsPage = lazy(() => import('./host/HostBillingSettingsPage.jsx'));
+const HostInvoiceAccountsPage = lazy(() => import('./host/HostInvoiceAccountsPage.jsx'));
 
 // Staff Pages (lazy-loaded per route)
 const StaffDashboardPage = lazy(() => import('./staff/StaffDashboardPage.jsx'));
@@ -128,6 +129,8 @@ export default function PortalScreens({ screen }) {
       return <HostBillingPage />;
     case '/host/billing/settings':
       return <HostBillingSettingsPage />;
+    case '/host/billing/accounts':
+      return <HostInvoiceAccountsPage />;
 
     // nhân viên Routes
     case '/staff':

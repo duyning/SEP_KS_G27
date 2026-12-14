@@ -183,7 +183,7 @@ test('Manual payment refactor removes SePay Bank Hub UI and enforces Portal dial
   const comboboxSrc = fs.readFileSync(path.join(frontendRoot, 'src/components/payment/BankCombobox.jsx'), 'utf8');
   const previewSrc = fs.readFileSync(path.join(frontendRoot, 'src/components/payment/BankAccountPreview.jsx'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(frontendRoot, 'src/styles/bank-account-dialog.css'), 'utf8');
-  const pageSrc = fs.readFileSync(path.join(frontendRoot, 'src/pages/host/HostBillingSettingsPage.jsx'), 'utf8');
+  const pageSrc = fs.readFileSync(path.join(frontendRoot, 'src/pages/host/HostInvoiceAccountsPage.jsx'), 'utf8');
   const billingPageSrc = fs.readFileSync(path.join(frontendRoot, 'src/components/RoomBillingPage.jsx'), 'utf8');
   const detailSrc = fs.readFileSync(path.join(frontendRoot, 'src/components/billing/BillingDetailDrawer.jsx'), 'utf8');
   const tenantBillsSrc = fs.readFileSync(path.join(frontendRoot, 'src/pages/public/TenantBillsPage.jsx'), 'utf8');
@@ -205,7 +205,7 @@ test('Manual payment refactor removes SePay Bank Hub UI and enforces Portal dial
     'BankHubHostedLinkModal.jsx must be deleted');
   assert.doesNotMatch(serviceSrc, /bankHubApi|isTrustedBankHubOrigin|SEPAY_BANKHUB/, 'payment-settings.js must not contain Bank Hub APIs');
   assert.doesNotMatch(pageSrc, /SePay Bank Hub|Liên kết ngân hàng|Hủy liên kết|Khôi phục liên kết|BankHubHostedLinkModal/,
-    'HostBillingSettingsPage must not expose Bank Hub UI');
+    'HostInvoiceAccountsPage must not expose Bank Hub UI');
   assert.doesNotMatch(previewSrc, /Đã xác minh ngân hàng|Đã xác thực ngân hàng|Đã liên kết ngân hàng/,
     'Preview must never falsely claim verified or linked bank status');
 

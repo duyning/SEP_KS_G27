@@ -64,6 +64,7 @@ const HOST_FEATURE_ROUTES = {
 };
 
 export function hostFeatureForPath(path) {
+  if (path === '/host/billing/settings' || path === '/host/billing/settings/') return undefined;
   return Object.entries(HOST_FEATURE_ROUTES).find(([base]) => path === base || path.startsWith(`${base}/`))?.[1];
 }
 

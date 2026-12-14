@@ -17,7 +17,7 @@ export default function PaymentConnectionStatus({ billingConfig, propertyId, com
 
   return (
     <Link
-      to={billingSettingsPath(propertyId)}
+      to={sepay ? '/host/billing/settings' : billingSettingsPath(propertyId)}
       className={`hb-conn-pill is-${tone}`}
       title={title}
     >

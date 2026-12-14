@@ -437,12 +437,12 @@ export default function HostPlanCheckout({
             <strong>
               {isPaid
                 ? `Đã thanh toán thành công gói ${order.planName}`
-                : `Đơn #${order.orderCode} · ${meta.label}`}
+                : `Đơn thanh toán gói ${order.planName}`}
             </strong>
             <span className={`hs-badge hs-badge--${meta.tone}`}>{meta.label}</span>
           </div>
           <p>
-            Đơn <strong>#{order.orderCode}</strong> · <strong>{formatVndPrice(order.amount)} VNĐ</strong> · {order.durationDays} ngày
+            <strong>{formatVndPrice(order.amount)} VNĐ</strong> · {order.durationDays} ngày
           </p>
         </div>
       </div>

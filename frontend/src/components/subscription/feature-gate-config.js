@@ -120,10 +120,10 @@ export const FEATURE_GATE_CONFIGS = {
   billingSettings: {
     screenKey: 'billingSettings',
     featureKey: 'E_INVOICE',
-    returnPath: '/host/billing/settings',
-    menuLabel: 'Thiết lập thanh toán',
+    returnPath: '/host/billing/accounts',
+    menuLabel: 'Tài khoản nhận tiền hóa đơn',
     iconName: 'Landmark',
-    title: 'Mở khóa thiết lập thanh toán',
+    title: 'Mở khóa tài khoản nhận tiền hóa đơn',
     description:
       'Thiết lập phương thức nhận thanh toán tiền phòng và hóa đơn để người thuê chuyển khoản thuận tiện hơn.',
     benefits: [
@@ -191,7 +191,7 @@ export function resolveFeatureGateConfig({ path = '', feature = null } = {}) {
   if (normalized === '/host/utilities' || normalized.startsWith('/host/utilities/')) {
     return FEATURE_GATE_CONFIGS.utilities;
   }
-  if (normalized === '/host/billing/settings' || normalized.startsWith('/host/billing/settings/')) {
+  if (normalized === '/host/billing/accounts' || normalized.startsWith('/host/billing/accounts/')) {
     return FEATURE_GATE_CONFIGS.billingSettings;
   }
   if (normalized === '/host/billing' || normalized.startsWith('/host/billing/')) {

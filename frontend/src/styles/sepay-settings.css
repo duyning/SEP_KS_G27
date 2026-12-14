@@ -1,0 +1,1062 @@
+/* ==========================================================================
+   NESTHUB — PAYMENT SETTINGS (PERSONAL SEPAY INTEGRATION)
+   Modern SaaS Fintech Dashboard · Clean UI · Responsive 1920px → 390px
+   ========================================================================== */
+
+.sp-page,
+.sp-dialog {
+  --sp-primary: #0d9488;
+  --sp-primary-hover: #0f766e;
+  --sp-primary-dark: #115e59;
+  --sp-primary-light: #e6f5f1;
+  --sp-primary-border: #99ddd1;
+  --sp-bg: #f5f7fa;
+  --sp-surface: #ffffff;
+  --sp-surface-subtle: #f8fafc;
+  --sp-text: #0f172a;
+  --sp-text-secondary: #64748b;
+  --sp-text-body: #334155;
+  --sp-border: #e2e8f0;
+  --sp-border-strong: #cbd5e1;
+  --sp-success: #16a34a;
+  --sp-success-bg: #f0fdf4;
+  --sp-success-border: #bbf7d0;
+  --sp-success-text: #15803d;
+  --sp-warn: #d97706;
+  --sp-warn-bg: #fffbeb;
+  --sp-warn-border: #fde68a;
+  --sp-warn-text: #92400e;
+  --sp-danger: #dc2626;
+  --sp-danger-bg: #fef2f2;
+  --sp-danger-border: #fecaca;
+  --sp-danger-text: #b91c1c;
+  --sp-info-bg: #eff6ff;
+  --sp-info-border: #bfdbfe;
+  --sp-info-text: #1d4ed8;
+  color: var(--sp-text);
+  overflow-wrap: anywhere;
+}
+
+.sp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 4px 0 32px;
+}
+
+.sp-page *,
+.sp-dialog * {
+  box-sizing: border-box;
+}
+
+.sp-page :is(button, a, input, select):focus-visible,
+.sp-dialog :is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--sp-primary);
+  outline-offset: 2px;
+}
+
+/* ── Page Header ────────────────────────────────────────────────────────── */
+.sp-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.sp-page-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sp-page-header h1 {
+  margin: 0;
+  font-size: clamp(24px, 2.2vw, 28px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--sp-text);
+}
+
+.sp-page-header p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sp-text-secondary);
+}
+
+.sp-page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Shared Buttons ─────────────────────────────────────────────────────── */
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--sp-border-strong);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.sp-btn:hover:not(:disabled) {
+  background: var(--sp-surface-subtle);
+  border-color: var(--sp-primary);
+  color: var(--sp-primary-hover);
+}
+
+.sp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sp-btn-primary {
+  background: var(--sp-primary);
+  border-color: var(--sp-primary);
+  color: #ffffff;
+}
+
+.sp-btn-primary:hover:not(:disabled) {
+  background: var(--sp-primary-hover);
+  border-color: var(--sp-primary-hover);
+  color: #ffffff;
+}
+
+.sp-btn-tonal {
+  background: var(--sp-primary-light);
+  border-color: var(--sp-primary-border);
+  color: var(--sp-primary-dark);
+}
+
+.sp-btn-tonal:hover:not(:disabled) {
+  background: #d5f0e8;
+  border-color: var(--sp-primary);
+  color: var(--sp-primary-dark);
+}
+
+.sp-btn-danger-outline {
+  background: var(--sp-surface);
+  border-color: var(--sp-danger-border);
+  color: var(--sp-danger);
+}
+
+.sp-btn-danger-outline:hover:not(:disabled) {
+  background: var(--sp-danger-bg);
+  border-color: var(--sp-danger);
+  color: var(--sp-danger-text);
+}
+
+.sp-btn-danger {
+  background: var(--sp-danger);
+  border-color: var(--sp-danger);
+  color: #ffffff;
+}
+
+.sp-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.sp-btn-sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+/* ── Status Badges ──────────────────────────────────────────────────────── */
+.sp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-surface-subtle);
+  color: var(--sp-text-secondary);
+  white-space: nowrap;
+}
+
+.sp-badge.is-success {
+  background: var(--sp-success-bg);
+  border-color: var(--sp-success-border);
+  color: var(--sp-success-text);
+}
+
+.sp-badge.is-danger {
+  background: var(--sp-danger-bg);
+  border-color: var(--sp-danger-border);
+  color: var(--sp-danger-text);
+}
+
+.sp-badge.is-warning {
+  background: var(--sp-warn-bg);
+  border-color: var(--sp-warn-border);
+  color: var(--sp-warn-text);
+}
+
+.sp-badge.is-info {
+  background: var(--sp-info-bg);
+  border-color: var(--sp-info-border);
+  color: var(--sp-info-text);
+}
+
+.sp-badge.is-teal {
+  background: var(--sp-primary-light);
+  border-color: var(--sp-primary-border);
+  color: var(--sp-primary-dark);
+}
+
+/* ── Toast / Alert Banners ──────────────────────────────────────────────── */
+.sp-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--sp-border);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.sp-banner-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sp-banner-main svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sp-banner-main p {
+  margin: 0;
+}
+
+.sp-banner.is-success {
+  background: var(--sp-success-bg);
+  border-color: var(--sp-success-border);
+  color: var(--sp-success-text);
+}
+
+.sp-banner.is-danger {
+  background: var(--sp-danger-bg);
+  border-color: var(--sp-danger-border);
+  color: var(--sp-danger-text);
+}
+
+.sp-banner.is-warning {
+  background: var(--sp-warn-bg);
+  border-color: var(--sp-warn-border);
+  color: var(--sp-warn-text);
+}
+
+.sp-banner.is-neutral {
+  background: var(--sp-surface-subtle);
+  border-color: var(--sp-border);
+  color: var(--sp-text-body);
+}
+
+.sp-banner-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sp-banner-close:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+/* ── Surface Cards ──────────────────────────────────────────────────────── */
+.sp-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.sp-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.sp-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sp-icon-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--sp-primary-light);
+  border: 1px solid var(--sp-primary-border);
+  color: var(--sp-primary);
+}
+
+.sp-icon-badge.is-danger {
+  background: var(--sp-danger-bg);
+  border-color: var(--sp-danger-border);
+  color: var(--sp-danger);
+}
+
+.sp-card-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--sp-text);
+}
+
+.sp-card-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--sp-text);
+}
+
+.sp-card-heading p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--sp-text-secondary);
+}
+
+/* ── Overview 2-Column Row (Bank Account Card + Connection Status) ──────── */
+.sp-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+/* Dark Teal Bank Account Card */
+.sp-bank-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 24px -14px rgba(15, 118, 110, 0.55);
+  min-height: 196px;
+}
+
+.sp-bank-card::after {
+  content: '';
+  position: absolute;
+  right: -36px;
+  top: -36px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+
+.sp-bank-card::before {
+  content: '';
+  position: absolute;
+  right: 48px;
+  bottom: -64px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+}
+
+.sp-bank-card-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sp-bank-card-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.sp-bank-card-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sp-bank-card-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-bank-card-bank {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.sp-bank-card-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.sp-bank-card-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* Connection Status Panel */
+.sp-status-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-surface-subtle);
+  min-width: 0;
+}
+
+.sp-status-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.sp-status-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sp-status-item dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sp-text-secondary);
+}
+
+.sp-status-item dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-status-item dd.is-muted {
+  font-weight: 600;
+  color: var(--sp-text-secondary);
+}
+
+.sp-status-item dd.is-ok {
+  color: var(--sp-success-text);
+}
+
+.sp-status-item dd.is-danger {
+  color: var(--sp-danger-text);
+}
+
+.sp-status-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sp-border);
+}
+
+/* ── Management Row (API Token + Webhook 2-Column Grid) ─────────────────── */
+.sp-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.sp-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.sp-guide-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--sp-surface-subtle);
+  border: 1px solid var(--sp-border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sp-text-body);
+}
+
+.sp-guide-box svg {
+  color: var(--sp-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sp-guide-box a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sp-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sp-guide-box a:hover {
+  color: var(--sp-primary-hover);
+  text-decoration: underline;
+}
+
+/* Password Token Field with Eye Toggle */
+.sp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sp-field-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sp-text);
+}
+
+.sp-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sp-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 44px 10px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--sp-border-strong);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sp-input:focus {
+  outline: none;
+  border-color: var(--sp-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.sp-input:disabled {
+  background: var(--sp-surface-subtle);
+  color: var(--sp-text-secondary);
+}
+
+.sp-input-readonly {
+  padding-right: 13px;
+  background: var(--sp-surface-subtle);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+}
+
+.sp-eye-btn {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sp-text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sp-eye-btn:hover:not(:disabled) {
+  background: var(--sp-surface-subtle);
+  color: var(--sp-text);
+}
+
+.sp-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sp-text-secondary);
+}
+
+.sp-security-note svg {
+  color: var(--sp-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sp-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* Webhook Setup Panel */
+.sp-webhook-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sp-border);
+  background: var(--sp-surface-subtle);
+}
+
+.sp-webhook-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+
+.sp-webhook-meta-row span {
+  color: var(--sp-text-secondary);
+}
+
+.sp-webhook-meta-row strong {
+  color: var(--sp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-webhook-config-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sp-primary-border);
+  background: var(--sp-primary-light);
+}
+
+.sp-webhook-config-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-webhook-config-head strong {
+  font-size: 13.5px;
+  color: var(--sp-primary-dark);
+}
+
+.sp-webhook-steps {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sp-text-body);
+}
+
+.sp-copy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ── Unconnected Empty State ────────────────────────────────────────────── */
+.sp-empty-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px dashed var(--sp-border-strong);
+  background: var(--sp-surface-subtle);
+}
+
+.sp-empty-hero-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.sp-empty-hero h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--sp-text);
+}
+
+.sp-empty-hero p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--sp-text-secondary);
+}
+
+.sp-empty-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.sp-empty-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sp-text-body);
+}
+
+.sp-empty-benefits svg {
+  color: var(--sp-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ── Danger Zone Card ───────────────────────────────────────────────────── */
+.sp-danger-card {
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-danger-border);
+  border-radius: 16px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* ── Loading Skeleton ───────────────────────────────────────────────────── */
+.sp-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sp-sk-box {
+  border-radius: 14px;
+  background: linear-gradient(90deg, #eef2f6 25%, #f8fafc 50%, #eef2f6 75%);
+  background-size: 200% 100%;
+  animation: sp-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes sp-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sp-spin {
+  animation: sp-rotate 0.9s linear infinite;
+}
+
+@keyframes sp-rotate {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Change Bank Account & Disconnect Dialogs ───────────────────────────── */
+.sp-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sp-dialog-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sp-text-body);
+}
+
+.sp-account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.sp-account-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1.5px solid var(--sp-border);
+  background: var(--sp-surface);
+  color: var(--sp-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.sp-account-option:hover:not(:disabled) {
+  border-color: var(--sp-primary-border);
+  background: var(--sp-surface-subtle);
+}
+
+.sp-account-option.is-selected {
+  border-color: var(--sp-primary);
+  background: var(--sp-primary-light);
+}
+
+.sp-account-option-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sp-radio-indicator {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--sp-border-strong);
+  background: #ffffff;
+  flex-shrink: 0;
+  transition: border-color 150ms ease, border-width 150ms ease;
+}
+
+.sp-account-option.is-selected .sp-radio-indicator {
+  border-color: var(--sp-primary);
+  border-width: 5px;
+}
+
+.sp-account-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sp-account-option-info strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sp-text);
+}
+
+.sp-account-option-info span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  color: var(--sp-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-account-option-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sp-impact-list {
+  margin: 0;
+  padding: 13px 16px 13px 32px;
+  border-radius: 12px;
+  background: var(--sp-danger-bg);
+  border: 1px solid var(--sp-danger-border);
+  color: var(--sp-danger-text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--sp-border);
+  background: var(--sp-surface);
+}
+
+/* ── Responsive Breakpoints (1024px / 768px / 640px) ────────────────────── */
+@media (max-width: 1024px) {
+  .sp-overview-grid,
+  .sp-manage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sp-empty-benefits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .sp-page {
+    gap: 16px;
+  }
+
+  .sp-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .sp-bank-card {
+    padding: 18px;
+    min-height: 176px;
+  }
+
+  .sp-bank-card-number {
+    font-size: 20px;
+  }
+
+  .sp-status-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sp-status-actions,
+  .sp-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sp-status-actions .sp-btn,
+  .sp-card-actions .sp-btn {
+    width: 100%;
+  }
+
+  .sp-danger-card {
+    padding: 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sp-danger-card .sp-btn {
+    width: 100%;
+  }
+
+  .sp-copy-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sp-dialog-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    padding: 12px 16px;
+  }
+
+  .sp-dialog-footer .sp-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-sk-box,
+  .sp-spin {
+    animation: none;
+  }
+}

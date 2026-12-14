@@ -50,11 +50,11 @@ test('resolveFeatureGateConfig returns distinct icon, title, description, benefi
   assert.equal(billing.benefits.length, 3);
   assert.deepEqual(billing.benefits.map(b => b.iconName), ['FileText', 'Wallet', 'Send']);
 
-  const settings = resolveFeatureGateConfig({ path: '/host/billing/settings', feature: 'E_INVOICE' });
+  const settings = resolveFeatureGateConfig({ path: '/host/billing/accounts', feature: 'E_INVOICE' });
   assert.equal(settings.screenKey, 'billingSettings');
   assert.equal(settings.featureKey, 'E_INVOICE');
   assert.equal(settings.iconName, 'Landmark');
-  assert.equal(settings.title, 'Mở khóa thiết lập thanh toán');
+  assert.equal(settings.title, 'Mở khóa tài khoản nhận tiền hóa đơn');
   assert.equal(settings.benefits.length, 3);
   assert.deepEqual(settings.benefits.map(b => b.iconName), ['Landmark', 'QrCode', 'Settings']);
   // Payment settings copy must NEVER conflate landlord payout setup with payOS plan purchase
@@ -64,7 +64,8 @@ test('resolveFeatureGateConfig returns distinct icon, title, description, benefi
   assert.equal(hostFeatureForPath('/host/utilities/electricity'), 'UTILITY_BILLING');
   assert.equal(hostFeatureForPath('/host/utilities/water'), 'UTILITY_BILLING');
   assert.equal(hostFeatureForPath('/host/billing'), 'E_INVOICE');
-  assert.equal(hostFeatureForPath('/host/billing/settings'), 'E_INVOICE');
+  assert.equal(hostFeatureForPath('/host/billing/accounts'), 'E_INVOICE');
+  assert.equal(hostFeatureForPath('/host/billing/settings'), undefined);
   assert.equal(hostFeatureForPath('/host/room-sheet'), 'SHEET_SYNC');
   assert.equal(hostFeatureForPath('/host/rooms'), undefined);
 });

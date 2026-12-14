@@ -126,7 +126,8 @@ test('distinguishes LEGACY transition access, FREE default plan, PAID active pla
 test('advanced host routes match only their feature and its subroutes', () => {
   assert.equal(hostFeatureForPath('/host/room-sheet'), 'SHEET_SYNC');
   assert.equal(hostFeatureForPath('/host/utilities/water/settings'), 'UTILITY_BILLING');
-  assert.equal(hostFeatureForPath('/host/billing/settings'), 'E_INVOICE');
+  assert.equal(hostFeatureForPath('/host/billing/accounts'), 'E_INVOICE');
+  assert.equal(hostFeatureForPath('/host/billing/settings'), undefined);
   assert.equal(hostFeatureForPath('/host/billing-other'), undefined);
   assert.equal(hostFeatureForPath('/host/rooms'), undefined);
 });

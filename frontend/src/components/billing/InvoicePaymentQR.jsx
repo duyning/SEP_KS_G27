@@ -113,7 +113,7 @@ export default function InvoicePaymentQR({
           {showSettingsLink && (
             <Link to={billingSettingsPath(propertyId)}>
               <Settings size={13} aria-hidden="true" />
-              Thiết lập thanh toán
+              Thiết lập tài khoản hóa đơn
             </Link>
           )}
         </div>

@@ -1174,10 +1174,10 @@
   min-height: 42px;
 }
 
-/* Two-Column Desktop Grid (39% Left Order Summary Cards / 61% Right Checkout) */
+/* Two-column desktop grid */
 .hs-pay-unified-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 39%) minmax(0, 61%);
+  grid-template-columns: minmax(320px, 39%) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
   width: 100%;
@@ -1629,10 +1629,6 @@
   gap: 14px;
 }
 
-.hs-pay-main-card-footer {
-  padding: 6px 20px 18px;
-}
-
 .hs-pay-tabs--underline {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1830,46 +1826,15 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: 320px;
+  height: 336px;
   border: 0;
   background: var(--hs-surface);
 }
 
-/* Integrated Verification Notice (Inside Main Payment Card) */
-.hs-pay-verify-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--hs-primary-tint);
-  border: 1px solid var(--hs-primary-border);
-  color: var(--hs-primary);
-}
-
-.hs-pay-verify-notice svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.hs-pay-verify-notice strong {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--hs-ink);
-}
-
-.hs-pay-verify-notice p {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #334155;
-}
-
-/* Bottom 4-Column Divided Transaction Metadata Card */
+/* Transaction summary */
 .hs-pay-meta-strip {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr 1.15fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 13px 16px;
   border-radius: 12px;
   border: 1px solid var(--hs-border);
@@ -1921,31 +1886,6 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-}
-
-.hs-pay-meta-code {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.hs-pay-copy-mini {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--hs-border);
-  background: var(--hs-surface-alt);
-  color: var(--hs-muted);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.hs-pay-copy-mini:hover {
-  border-color: var(--hs-primary);
-  color: var(--hs-primary-hover);
 }
 
 /* Pending Conflict Panel */
@@ -2266,6 +2206,12 @@
   .hs-pay-progress-item {
     font-size: 11.5px;
     gap: 5px;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .hs-pay-progress-line {
+    min-width: 0;
   }
 
   .hs-transfer-panel-body {

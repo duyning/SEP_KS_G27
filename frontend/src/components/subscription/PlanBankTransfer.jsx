@@ -3,7 +3,7 @@ import { ArrowLeftRight, Check, Copy, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { formatVndPrice } from './subscription-helpers.js';
 
-export default function PlanBankTransfer({ transfer, amount, verificationNotice = null }) {
+export default function PlanBankTransfer({ transfer, amount }) {
   const { bankBin, bankName, accountNumber, accountName, description, qrPayload } = transfer;
   const [activeTab, setActiveTab] = useState('qr'); // 'qr' | 'transfer'
   const [qr, setQr] = useState(null);
@@ -125,7 +125,6 @@ export default function PlanBankTransfer({ transfer, amount, verificationNotice 
           </div>
         )}
 
-        {verificationNotice}
       </div>
     </section>
   );

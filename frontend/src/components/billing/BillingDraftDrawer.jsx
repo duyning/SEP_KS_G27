@@ -687,7 +687,7 @@ export default function BillingDraftDrawer({
                       <strong>Chưa thiết lập tài khoản nhận tiền</strong>
                       <span>Thiết lập tài khoản ngân hàng để tự động tạo VietQR động cho từng hóa đơn.</span>
                       <Link to={billingSettingsPath(propertyId)} onClick={onClose}>
-                        <Settings size={13} aria-hidden="true" /> Thiết lập thanh toán
+                        <Settings size={13} aria-hidden="true" /> Thiết lập tài khoản hóa đơn
                       </Link>
                     </div>
                   </div>

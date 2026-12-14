@@ -12,11 +12,9 @@ import {
   ChevronUp,
   CircleDollarSign,
   Clock,
-  Copy,
   CreditCard,
   Crown,
   Headphones,
-  Info,
   Loader2,
   Lock,
   RefreshCw,
@@ -59,7 +57,6 @@ export default function PlanPaymentModal({
   onClose,
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [copiedCode, setCopiedCode] = useState(false);
   const [benefitsExpandedMobile, setBenefitsExpandedMobile] = useState(false);
 
   const step = resolvePaymentStep({
@@ -116,30 +113,6 @@ export default function PlanPaymentModal({
   const statusMeta = order?.status ? PAYMENT_STATUS_META[order.status] : null;
   const scheduledStart = order?.startsAt && Date.parse(order.startsAt) > nowMs;
   const isSuccess = step === 'success';
-
-  async function copyOrderCode(code) {
-    if (!code || !navigator.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(String(code));
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 1800);
-    } catch {
-      // Clipboard may be restricted
-    }
-  }
-
-  const verificationNotice = (
-    <div className="hs-pay-verify-notice" role="status" aria-live="polite">
-      <Info size={17} aria-hidden="true" />
-      <div>
-        <strong>Đang chờ xác nhận thanh toán</strong>
-        <p>
-          {checkFeedback ||
-            'Hệ thống sẽ tự động kiểm tra và kích hoạt gói khi nhận được xác nhận thanh toán thành công từ payOS.'}
-        </p>
-      </div>
-    </div>
-  );
 
   // Sticky Footer — Left: security note; Right: contextual primary/secondary buttons
   const footer = (
@@ -445,7 +418,7 @@ export default function PlanPaymentModal({
               <dl className="hs-pay-dl hs-pay-conflict-dl">
                 <div>
                   <dt>Đơn đang chờ</dt>
-                  <dd><strong>Gói {pendingOtherOrder.planName}</strong> (#{pendingOtherOrder.orderCode})</dd>
+                  <dd><strong>Gói {pendingOtherOrder.planName}</strong></dd>
                 </div>
                 <div>
                   <dt>Giá trị đơn chờ</dt>
@@ -546,7 +519,9 @@ export default function PlanPaymentModal({
                   </span>
                   <div className="hs-pay-status-banner-copy">
                     <strong>{statusMeta?.label || 'Chờ thanh toán'}</strong>
-                    <span>Vui lòng quét mã QR hoặc chuyển khoản để hoàn tất thanh toán.</span>
+                    <span aria-live="polite">
+                      {checkFeedback || 'Vui lòng quét mã QR hoặc chuyển khoản để hoàn tất thanh toán.'}
+                    </span>
                   </div>
                 </div>
                 {countdown && (
@@ -563,7 +538,7 @@ export default function PlanPaymentModal({
                 )}
               </div>
 
-              {/* Main White Payment Card (Underline Tabs + VietQR/Transfer + Integrated Verification Notice) */}
+              {/* Payment QR or current order status */}
               {step === 'verifying_expiry' ? (
                 <div className="hs-pay-main-card hs-pay-main-card--padded">
                   <div className="hs-pay-alert hs-pay-alert--warning" role="status">
@@ -575,7 +550,6 @@ export default function PlanPaymentModal({
                       </p>
                     </div>
                   </div>
-                  {verificationNotice}
                 </div>
               ) : order.transferReceived ? (
                 <div className="hs-pay-main-card hs-pay-main-card--padded">
@@ -586,14 +560,12 @@ export default function PlanPaymentModal({
                       <p>Đơn đang được đối soát. Liên hệ hỗ trợ nếu trạng thái chưa cập nhật.</p>
                     </div>
                   </div>
-                  {verificationNotice}
                 </div>
               ) : order.bankTransfer ? (
                 <PlanBankTransfer
                   key={order.orderCode}
                   transfer={order.bankTransfer}
                   amount={order.amount}
-                  verificationNotice={verificationNotice}
                 />
               ) : embeddedUrl ? (
                 <div className="hs-pay-main-card">
@@ -607,9 +579,6 @@ export default function PlanPaymentModal({
                       referrerPolicy="no-referrer"
                     />
                   </div>
-                  <div className="hs-pay-main-card-footer">
-                    {verificationNotice}
-                  </div>
                 </div>
               ) : (
                 <div className="hs-pay-main-card hs-pay-main-card--padded">
@@ -620,27 +589,10 @@ export default function PlanPaymentModal({
                       <p>Nếu đã chuyển khoản, hệ thống vẫn tự đối soát. Nếu chưa, hãy chờ đơn hết hạn để tạo đơn mới.</p>
                     </div>
                   </div>
-                  {verificationNotice}
                 </div>
               )}
 
-              {/* Bottom 4-Column Divided Transaction Metadata Card */}
               <div className="hs-pay-meta-strip" aria-label="Thông tin giao dịch">
-                <div className="hs-pay-meta-cell">
-                  <span>Mã đơn hàng</span>
-                  <div className="hs-pay-meta-code">
-                    <strong>#{order.orderCode}</strong>
-                    <button
-                      type="button"
-                      className="hs-pay-copy-mini"
-                      aria-label="Sao chép mã đơn hàng"
-                      title="Sao chép mã đơn hàng"
-                      onClick={() => copyOrderCode(order.orderCode)}
-                    >
-                      {copiedCode ? <Check size={12} /> : <Copy size={12} />}
-                    </button>
-                  </div>
-                </div>
                 <div className="hs-pay-meta-cell">
                   <span>Gói dịch vụ</span>
                   <strong>{order.planName}</strong>
@@ -678,10 +630,6 @@ export default function PlanPaymentModal({
               )}
 
               <dl className="hs-pay-dl hs-pay-result-dl">
-                <div>
-                  <dt>Mã đơn hàng</dt>
-                  <dd><strong>#{order.orderCode}</strong></dd>
-                </div>
                 <div>
                   <dt>Tên gói</dt>
                   <dd><strong>{order.planName}</strong></dd>
@@ -727,15 +675,11 @@ export default function PlanPaymentModal({
                 {step === 'expired'
                   ? 'Đơn thanh toán đã hết hạn. Vui lòng tạo giao dịch mới.'
                   : step === 'review'
-                  ? 'Hệ thống ghi nhận giao dịch cần đối soát bổ sung. Vui lòng liên hệ bộ phận hỗ trợ kèm mã đơn hàng bên dưới.'
+                  ? 'Hệ thống ghi nhận giao dịch cần đối soát bổ sung. Vui lòng liên hệ bộ phận hỗ trợ.'
                   : 'Giao dịch thanh toán qua payOS đã bị hủy hoặc chưa hoàn tất. Gói dịch vụ hiện tại của bạn chưa thay đổi.'}
               </p>
 
               <dl className="hs-pay-dl hs-pay-result-dl">
-                <div>
-                  <dt>Mã đơn hàng</dt>
-                  <dd><strong>#{order.orderCode}</strong></dd>
-                </div>
                 <div>
                   <dt>Tên gói</dt>
                   <dd><strong>{order.planName}</strong></dd>

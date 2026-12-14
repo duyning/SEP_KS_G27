@@ -160,11 +160,13 @@ test('Unified PlanPaymentModal renders two-column card layout, underline VietQR 
   assert.match(modal, /Kỳ mới bắt đầu sau các kỳ trả phí đã có/);
   assert.doesNotMatch(modal, /\b(VAT|Thuế|Giảm giá|Mã giảm giá|Khuyến mãi)\b/i);
 
-  // Right column amber status banner, VietQR / Bank transfer underline tabs, integrated verification notice, 4-col metadata
+  // Pending payment has a status banner and only shows check feedback after a manual check.
   assert.match(modal, /hs-pay-status-banner/);
   assert.match(modal, /hs-pay-countdown-pill/);
-  assert.match(modal, /<PlanBankTransfer[\s\S]*transfer=\{order\.bankTransfer\}[\s\S]*verificationNotice=\{verificationNotice\}/);
-  assert.match(modal, /Đang chờ xác nhận thanh toán/);
+  assert.match(modal, /<PlanBankTransfer[\s\S]*transfer=\{order\.bankTransfer\}/);
+  assert.match(modal, /<span aria-live="polite">\s*\{checkFeedback \|\|/);
+  assert.doesNotMatch(modal, /Đang chờ xác nhận thanh toán|Mã đơn hàng|Sao chép mã đơn hàng|#\{(?:order|pendingOtherOrder)\.orderCode\}/);
+  assert.doesNotMatch(transfer, /verificationNotice/);
   assert.match(modal, /Bạn đang có đơn chờ thanh toán cho gói/);
   assert.match(modal, /Tiếp tục thanh toán đơn gói/);
   assert.match(modal, /Không chia sẻ thông tin đăng nhập ngân hàng/);
@@ -184,7 +186,7 @@ test('Unified PlanPaymentModal renders two-column card layout, underline VietQR 
   assert.doesNotMatch(transfer, /api\.qrserver|chart\.googleapis|https?:\/\/|zalopay/i);
 });
 
-test('HostPlanCheckout, HostPlans, and CSS preserve single-poll, Pending sync, and responsive 39/61 + mobile layouts', () => {
+test('HostPlanCheckout, HostPlans, and CSS preserve polling, pending sync, and responsive layouts', () => {
   const checkout = read('src/components/subscription/HostPlanCheckout.jsx');
   const hostPlans = read('src/components/HostPlans.jsx');
   const css = read('src/styles/host-subscription.css');
@@ -197,15 +199,16 @@ test('HostPlanCheckout, HostPlans, and CSS preserve single-poll, Pending sync, a
   assert.match(checkout, /setModalMode\('conflict'\)/);
   assert.match(checkout, /if \(!isOrderPendingAndValid\(currentOrder\)\)/);
   assert.match(checkout, /result\.status === 'PAID'/);
+  assert.doesNotMatch(checkout, /#\$?\{order\.orderCode\}/);
 
   // HostPlans synchronizes Left Column plan with active modalOrder
   assert.match(hostPlans, /checkout\.modalOrder[\s\S]*catalog\.find/);
   assert.match(hostPlans, /onCheckStatus=\{checkout\.checkStatusNow\}/);
 
-  // CSS defines 39/61 desktop grid, 94vw / 90dvh caps, 232px QR, underline tabs, 4-col divided meta, tablet 1-col, mobile collapsible benefits
+  // The desktop grid leaves space for the gap, and the dialog fits smaller screens.
   assert.match(css, /width:\s*min\(1120px,\s*94vw\)/);
   assert.match(css, /max-height:\s*90dvh/);
-  assert.match(css, /grid-template-columns:\s*minmax\(320px,\s*39%\)\s*minmax\(0,\s*61%\)/);
+  assert.match(css, /grid-template-columns:\s*minmax\(320px,\s*39%\)\s*minmax\(0,\s*1fr\)/);
   assert.match(css, /\.hs-pay-tabs--underline/);
   assert.match(css, /\.hs-qr-image[\s\S]*width:\s*232px/);
   assert.match(css, /@media \(max-width:\s*1024px\)/);

@@ -1,4 +1,4 @@
-/* NestHub Host Portal — Thiết lập thanh toán (Modern Fintech SaaS Dashboard) */
+/* Tài khoản nhận tiền hóa đơn */
 .ps-page,
 .ps-drawer-form,
 .ps-modal {
@@ -79,7 +79,7 @@
   flex-shrink: 0;
 }
 
-.ps-header h1 {
+.ps-header h2 {
   font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.25;
