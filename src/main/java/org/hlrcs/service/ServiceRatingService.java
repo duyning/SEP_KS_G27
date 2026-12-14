@@ -17,6 +17,7 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor @Transactional(readOnly = true)
 public class ServiceRatingService {
+    private final ServiceRealtime realtime;
     private final AuthService auth;
     private final ServiceRatingRepository ratings;
     private final ServiceRepository services;
@@ -70,7 +71,7 @@ public class ServiceRatingService {
         rating.setService(row); rating.setAuthor(actor); rating.setStars(stars);
         rating.setContent(ServiceFeedbackImages.text(content, 1)); rating.setCreatedAt(Instant.now());
         rating.setImages(ServiceFeedbackImages.read(images));
-        return dto(ratings.saveAndFlush(rating));
+        ratings.saveAndFlush(rating);realtime.rating(rating);return dto(rating);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Rating reply(Integer id, String content) {
@@ -79,7 +80,7 @@ public class ServiceRatingService {
         if (!r.getService().getProvider().getUserId().equals(actor.getUserId())) throw new AppException("Chỉ chủ dịch vụ được phản hồi đánh giá.", HttpStatus.FORBIDDEN);
         if (r.getReply() != null) throw new AppException("Đánh giá này đã được phản hồi.", HttpStatus.CONFLICT);
         r.setReply(ServiceFeedbackImages.text(content, 1)); r.setRepliedAt(Instant.now());
-        return dto(ratings.saveAndFlush(r));
+        ratings.saveAndFlush(r);realtime.rating(r);return dto(r);
     }
     public StaffService.FileContent image(Integer serviceId, Integer ratingId, int index) {
         publicService(serviceId);

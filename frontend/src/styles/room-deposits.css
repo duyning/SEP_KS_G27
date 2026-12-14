@@ -180,6 +180,21 @@
 .deposit-qr-error{display:grid;justify-items:center;gap:8px;min-height:160px;align-content:center}
 .deposit-payment-success{padding:20px;text-align:center;background:#ecfdf5;border-radius:14px;color:#166534}
 .deposit-payment-success svg{margin:auto}
+.deposit-contact-card{padding:14px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;min-width:0}
+.deposit-contact-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.deposit-contact-heading h3{margin:0;font-size:14px;line-height:1.5;color:#0f172a}
+.deposit-contact-heading>button{min-height:44px;min-width:44px;padding:8px 12px;border:1px solid #d9e6e2;border-radius:999px;background:#e9f7f3;color:#0D7A6E;font:inherit;font-size:14px}
+.deposit-contact-summary{display:grid;gap:10px;margin:12px 0 0}
+.deposit-contact-summary>div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;font-size:13px;line-height:1.5}
+.deposit-contact-summary dt{color:#64748b}.deposit-contact-summary dd{margin:0;color:#0f172a;overflow-wrap:anywhere}
+.deposit-contact-card>.deposit-muted{margin:12px 0 0;font-size:12px}
+.deposit-contact-form{margin-top:12px;font-size:14px}
+.deposit-contact-form input{width:100%;box-sizing:border-box;font-size:16px}
+.deposit-contact-form p{margin:0;font-size:13px}
+.deposit-contact-actions{display:flex;flex-wrap:wrap;gap:8px}
+.deposit-contact-actions>button{flex:1 1 120px;padding:10px 14px;font-size:14px}
+.deposit-contact-feedback{margin:12px 0 0;font-size:13px;line-height:1.5;color:#0D7A6E}
+.deposit-contact-card :focus-visible{outline:2px solid #0D7A6E;outline-offset:3px}
 @media(max-width:640px){
  .deposit-page header{padding:16px}.deposit-page h1{font-size:24px}
  .deposit-page .deposit-room-card{padding:12px;gap:7px;min-height:140px}

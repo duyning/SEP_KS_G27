@@ -328,7 +328,16 @@ export default function HostViewingRequestsPage() {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(value => value + 1);
-  useViewingUpdates(user?.userId, refresh);
+  const account=useRef(user?.userId);account.current=user?.userId;
+  useViewingUpdates(user?.userId,event=>{
+    const id=Number(event.resource_id);
+    if(!Number.isSafeInteger(id)||id<1){refresh();return;}
+    const owner=user?.userId;
+    void hostApi.viewing(id).then(item=>{
+      if(account.current!==owner)return;
+      setState(current=>current.data?{...current,data:{...current.data,viewings:current.data.viewings.some(row=>row.bookingId===item.bookingId)?current.data.viewings.map(row=>row.bookingId===item.bookingId?item:row):[item,...current.data.viewings]}}:current);
+    }).catch(error=>{if(account.current===owner&&[401,403].includes(error.status))setState({loading:false,data:null,error:error.message});});
+  });
   useEffect(() => {
     const controller = new AbortController();
     hostApi.viewings(controller.signal).then(data => {

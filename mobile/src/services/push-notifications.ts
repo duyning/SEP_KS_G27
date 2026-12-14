@@ -31,6 +31,8 @@ export async function syncDevicePushToken(
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('billing', {
       name: 'Phiếu thu & thanh toán',
+      // SDK 58 exports this enum through NotificationChannelManager.types; the import rule misses the barrel.
+      // eslint-disable-next-line import/namespace
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#0D9488',

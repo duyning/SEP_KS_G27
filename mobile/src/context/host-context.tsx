@@ -3,45 +3,80 @@ import { useAuth } from './auth-context';
 import { tokenStore } from '@/services/auth';
 import { HostError, hostPaths, hostRequest, validateHostResource, type HostData, type HostResource, type HostRoom, type HostViewing } from '@/services/host';
 import { useSyncExternalStore } from 'react';
+import {usePathname} from 'expo-router';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 
 type Snapshot = { data: Partial<HostData>; errors: Partial<Record<HostResource,string>>; loading: boolean; busy: boolean; mutationError: string | null; imageToken: string | null };
 export class HostStore {
+  private refreshPromise:Promise<void>|null=null;
+  private resources:HostResource[]=['dashboard','properties','rooms','viewings','inbox','roomTypes'];
+  private viewingRevision=0;
+  private viewingChanges=new Map<number,{revision:number;row:HostViewing}>();
+  private viewingRequests=new Map<number,number>();
+  private lastSignal:object|null=null;
+  private signalRefreshRequested=false;
+  refreshFromSignal=(signal:object)=>{
+    if(this.lastSignal===signal)return;this.lastSignal=signal;
+    if(this.refreshPromise){this.signalRefreshRequested=true;return;}
+    void this.refresh();
+  };
+  private mergeViewingRead(value:HostData['viewings'],revision:number){
+    const rows=new Map(value.viewings.map(row=>[row.bookingId,row]));
+    for(const change of this.viewingChanges.values())if(change.revision>revision)rows.set(change.row.bookingId,change.row);
+    return {...value,viewings:[...rows.values()]};
+  }
+  select=async(resources:HostResource[])=>{
+    this.resources=resources;
+    if(this.refreshPromise)await this.refreshPromise;
+    if(resources.some(key=>!this.snapshot.data[key]&&!this.snapshot.errors[key]))await this.refresh();
+  };
   private snapshot: Snapshot = {data:{},errors:{},loading:false,busy:false,mutationError:null,imageToken:null};
   private listeners = new Set<()=>void>(); private initialized=false; private notificationPage = 0; private active = true; private generation = 0; private controllers = new Set<AbortController>();
   constructor(private enabled:boolean, private unauthorized:()=>void, readonly accountKey?:number) {}
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};}; getSnapshot=()=>this.snapshot;
   private set(value:Partial<Snapshot>){this.snapshot={...this.snapshot,...value};this.listeners.forEach(fn=>fn());}
-  start=()=>{this.active=true;}; stop=()=>{this.active=false;this.initialized=false;this.generation++;this.controllers.forEach(c=>c.abort());this.controllers.clear();this.snapshot={data:{},errors:{},loading:false,busy:false,mutationError:null,imageToken:null};};
+  start=()=>{this.active=true;}; stop=()=>{this.active=false;this.initialized=false;this.generation++;this.controllers.forEach(c=>c.abort());this.controllers.clear();this.viewingChanges.clear();this.viewingRequests.clear();this.snapshot={data:{},errors:{},loading:false,busy:false,mutationError:null,imageToken:null};};
   ensure=()=>{if(!this.initialized)void this.refresh();};
   private handleUnauthorized(error:unknown){if(error instanceof HostError&&[401,403].includes(error.status)){this.generation++;this.controllers.forEach(c=>c.abort());this.set({data:{},imageToken:null,loading:false,busy:false});this.unauthorized();}}
-  refresh=async()=>{
+  refresh=()=>{if(this.refreshPromise)return this.refreshPromise;const pending=this.refreshInternal();this.refreshPromise=pending;void pending.finally(()=>{if(this.refreshPromise===pending)this.refreshPromise=null;if(this.signalRefreshRequested){this.signalRefreshRequested=false;if(this.active)queueMicrotask(()=>{void this.refresh();});}});return pending;};
+  private refreshInternal=async()=>{
     if(!this.enabled||!this.active||this.snapshot.loading||this.snapshot.busy)return;
     const version=this.generation, controller=new AbortController();this.controllers.add(controller);this.set({loading:true});
     try { const token=await tokenStore.get(); if(!this.active||version!==this.generation)return;if(!token)throw new HostError('Phiên đăng nhập đã hết hạn.',401);
       this.set({imageToken:token});
-      await Promise.all((Object.keys(hostPaths) as HostResource[]).map(async key=>{try{const value=validateHostResource(key,await hostRequest<HostData[typeof key]>(hostPaths[key],token,controller.signal));if(this.active&&version===this.generation){if(key==='inbox')this.notificationPage=0;this.set({data:{...this.snapshot.data,[key]:value},errors:{...this.snapshot.errors,[key]:undefined}}); }}catch(error){if(this.active&&version===this.generation&&!controller.signal.aborted){this.handleUnauthorized(error);this.set({errors:{...this.snapshot.errors,[key]:error instanceof Error?error.message:'Không thể tải dữ liệu.'}});}}}));
+      await Promise.all(this.resources.map(async key=>{const revision=this.viewingRevision;try{let value=validateHostResource(key,await hostRequest<HostData[typeof key]>(hostPaths[key],token,controller.signal));if(this.active&&version===this.generation){if(key==='inbox')this.notificationPage=0;if(key==='viewings')value=this.mergeViewingRead(value as HostData['viewings'],revision);this.set({data:{...this.snapshot.data,[key]:value},errors:{...this.snapshot.errors,[key]:undefined}}); }}catch(error){if(this.active&&version===this.generation&&!controller.signal.aborted){this.handleUnauthorized(error);this.set({errors:{...this.snapshot.errors,[key]:error instanceof Error?error.message:'Không thể tải dữ liệu.'}});}}}));
     }catch(error){if(this.active&&version===this.generation){this.handleUnauthorized(error);this.set({errors:{dashboard:error instanceof Error?error.message:'Không thể tải dữ liệu.'}});}}
     finally{this.controllers.delete(controller);if(this.active&&version===this.generation){this.initialized=true;this.set({loading:false});}}
   };
   private viewingsController: AbortController | null = null;
   patchViewings=(updated:readonly HostViewing[])=>{
-    if(!this.active||!updated.length||!this.snapshot.data.viewings)return;
+    if(!this.active||!updated.length)return;
+    for(const row of updated)this.viewingChanges.set(row.bookingId,{revision:++this.viewingRevision,row});
+    if(!this.snapshot.data.viewings)return;
     const byId=new Map(updated.map(item=>[item.bookingId,item]));
-    const nextList=this.snapshot.data.viewings.viewings.map(item=>byId.get(item.bookingId)||item);
+    const nextList=[...this.snapshot.data.viewings.viewings.map(item=>byId.get(item.bookingId)||item),...updated.filter(item=>!this.snapshot.data.viewings!.viewings.some(current=>current.bookingId===item.bookingId))];
     const nextDashboard=this.snapshot.data.dashboard?{...this.snapshot.data.dashboard,pendingViewingCount:nextList.filter(item=>item.status==='PENDING').length}:undefined;
     this.set({data:{...this.snapshot.data,viewings:{...this.snapshot.data.viewings,viewings:nextList},...(nextDashboard?{dashboard:nextDashboard}:{})}});
+  };
+  refreshViewing=async(id:number)=>{
+    if(!this.enabled||!this.active||!Number.isSafeInteger(id)||id<1)return;
+    const revision=(this.viewingRequests.get(id)||0)+1;this.viewingRequests.set(id,revision);
+    const version=this.generation,controller=new AbortController();this.controllers.add(controller);
+    try{const token=await tokenStore.get();if(!token||!this.active||version!==this.generation)return;const row=await hostRequest<HostViewing>(`/host/viewings/${id}`,token,controller.signal);if(!controller.signal.aborted&&this.active&&version===this.generation&&revision===this.viewingRequests.get(id))this.patchViewings([row]);}
+    catch(error){if(!controller.signal.aborted)this.handleUnauthorized(error);}
+    finally{this.controllers.delete(controller);}
   };
   refreshViewingsOnly=async(silent=false)=>{
     if(!this.enabled||!this.active)return;
     if(this.viewingsController){this.viewingsController.abort();this.controllers.delete(this.viewingsController);}
-    const version=this.generation, controller=new AbortController();
+    const revision=this.viewingRevision,version=this.generation, controller=new AbortController();
     this.viewingsController=controller; this.controllers.add(controller);
     if(!silent&&!this.snapshot.loading)this.set({loading:true});
     try{
       const token=await tokenStore.get();
       if(!this.active||version!==this.generation||controller.signal.aborted)return;
       if(!token)throw new HostError('Phiên đăng nhập đã hết hạn.',401);
-      const value=validateHostResource('viewings',await hostRequest<HostData['viewings']>(hostPaths.viewings,token,controller.signal));
+      const value=this.mergeViewingRead(validateHostResource('viewings',await hostRequest<HostData['viewings']>(hostPaths.viewings,token,controller.signal)),revision);
       if(!this.active||version!==this.generation||controller.signal.aborted)return;
       const nextDashboard=this.snapshot.data.dashboard?{...this.snapshot.data.dashboard,pendingViewingCount:value.viewings.filter(item=>item.status==='PENDING').length}:undefined;
       this.set({data:{...this.snapshot.data,viewings:value,...(nextDashboard?{dashboard:nextDashboard}:{})},errors:{...this.snapshot.errors,viewings:undefined}});
@@ -77,12 +112,31 @@ export class HostStore {
       if(send)await send(token||'',c.signal);else await hostRequest(path,token||'',c.signal,body,method);}
     catch(error){conflict=error instanceof HostError&&error.status===409;if(this.active&&version===this.generation){this.handleUnauthorized(error);this.set({mutationError:c.signal.aborted?'Thao tác chưa hoàn tất. Hãy tải lại để kiểm tra kết quả trước khi thử lại.':error instanceof Error?error.message:'Chưa thể lưu thay đổi.'});}throw error;}
     finally{clearTimeout(timeout);this.controllers.delete(c);if(this.active&&version===this.generation){this.set({busy:false});if(conflict)await this.refresh();}}
-    if(this.active&&version===this.generation){while(this.snapshot.loading)await new Promise(resolve=>setTimeout(resolve,50));await this.refresh();}
+    if(this.active&&version===this.generation){await this.refreshPromise;await this.refresh();}
   };
 }
 const Context=createContext<HostStore|null>(null);
 export function HostProvider({children}:PropsWithChildren){const {user,retry}=useAuth(); const key=user?.userId; const allowed=user?.role==='ROOM_HOST';const store=useMemo(()=>new HostStore(allowed,()=>{void retry();},key),[key,allowed,retry]);useEffect(()=>{store.start();return store.stop;},[store]);return <Context.Provider value={store}>{children}</Context.Provider>;}
-export function useHost(){const store=useContext(Context);if(!store)throw new Error('HostProvider missing');const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot);const {user}=useAuth();useEffect(()=>{if(user?.role==='ROOM_HOST')store.ensure();},[user?.role,store]);return {...snapshot,store,allowed:user?.role==='ROOM_HOST'};}
+function screenResources(path:string):HostResource[]{
+  if(path.endsWith('/host/viewing'))return ['viewings','properties'];
+  if(path.endsWith('/host/viewings'))return ['viewings'];
+  if(path.endsWith('/host/notifications'))return ['inbox'];
+  if(/\/host\/(room|rooms|room-type|room-type-detail|room-setup)$/.test(path))return ['rooms','roomTypes'];
+  if(/\/host\/(properties|property|property-management|property-change|property-registration)$/.test(path))return ['properties','dashboard'];
+  if(/\/host\/(utilities|billing|bill-detail|contract.*)$/.test(path))return ['properties','rooms','roomTypes'];
+  return ['dashboard','properties','rooms','viewings','inbox'];
+}
+export function useHost(){
+  const store=useContext(Context);if(!store)throw new Error('HostProvider missing');
+  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot);
+  const {user}=useAuth();const path=usePathname(),key=JSON.stringify(screenResources(path)),allowed=user?.role==='ROOM_HOST';
+  useEffect(()=>{if(allowed)void store.select(JSON.parse(key));},[allowed,store,key]);
+  useRealtimeResource(['room.*','contract.*','property.*','sheet.*','host.*','notification.*','invoice.*','utility.*'],event=>{
+    if(/\/host\/viewings?$/.test(path))return; // The screen applies booking pushes to a single item.
+    if(event.type==='foreground'||event.type.startsWith('notification.')&&key.includes('inbox')||event.type.startsWith('room.')&&key.includes('rooms')||event.type.startsWith('property.')&&key.includes('properties')||event.type.startsWith('host.')&&key.includes('dashboard'))store.refreshFromSignal(event);
+  },allowed);
+  return {...snapshot,store,allowed};
+}
 
 
 

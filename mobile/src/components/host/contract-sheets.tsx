@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -94,8 +95,8 @@ function ContractInviteSheetContent({
 
   useEffect(() => {
     if (!invitation) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = subscribeUiClock(() => setNow(Date.now()), 1000);
+    return () => stopUiClock(timer);
   }, [invitation]);
 
   const handleShareLink = async () => {

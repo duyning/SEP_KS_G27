@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -157,10 +158,10 @@ function PhoneVerificationSheetContent({
   // 1-second ticker strictly when a countdown or expiry is active
   useEffect(() => {
     if (!challenge && !rateLimitUntilMs) return;
-    const interval = setInterval(() => {
+    const interval = subscribeUiClock(() => {
       setNowMs(Date.now());
     }, 1000);
-    return () => clearInterval(interval);
+    return () => stopUiClock(interval);
   }, [challenge, rateLimitUntilMs]);
 
   // Focus OTP input gently when entering OTP_VERIFICATION

@@ -13,6 +13,12 @@ import java.util.Collection;
 public interface RoomBillRepository extends JpaRepository<RoomBill, Long> {
     Optional<RoomBill> findByIdAndOwnerId(Long id, Integer ownerId);
     Optional<RoomBill> findByPropertyIdAndPaymentCodeIgnoreCase(Integer propertyId, String paymentCode);
+    Optional<RoomBill> findByOwnerIdAndPaymentCodeIgnoreCase(Integer ownerId, String paymentCode);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from RoomBill b where b.id = :id and b.ownerId = :owner")
+    Optional<RoomBill> lockForReconciliation(Long id, Integer owner);
+    @Query("select count(b)>0 from RoomBill b where b.ownerId=:owner and b.issuedAt is not null and b.cancelledAt is null and b.paidAmount<b.totalAmount")
+    boolean hasOutstandingInvoices(Integer owner);
     boolean existsByPaymentCodeIgnoreCase(String paymentCode);
     boolean existsByTenancyId(Long tenancyId);
     List<RoomBill> findByOwnerIdAndIdIn(Integer ownerId, Collection<Long> ids);

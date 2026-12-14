@@ -119,7 +119,7 @@ class ServiceRatingFlowUnitTest {
             case "replyLookup"->when(ratings.findForReply(100)).thenThrow(injected);
             case "imageLookup"->when(ratings.findById(100)).thenThrow(injected);
         }
-        var sut=new ServiceRatingService(auth,ratings,services,users,publication,em);
+        var sut=new ServiceRatingService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), auth,ratings,services,users,publication,em);
         var images=files(in.get("images"));String content=str(in,"content");
         // Static mock deliberately never executes the helper implementation.
         var helperImages = new ArrayList<ServiceImage>();

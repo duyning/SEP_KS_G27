@@ -12,6 +12,7 @@ public class NoticeController {
  public ApiResponse<Void> admin(@jakarta.validation.Valid @RequestBody AdminInput input){var recipient=users.findById(input.recipientId()).orElseThrow(()->new org.hlrcs.exception.ResourceNotFoundException("Không tìm thấy tài khoản."));service.send(recipient,"ADMIN","ANNOUNCEMENT",input.title(),input.content(),input.effectivePeriod(),null,null,null,null);return ApiResponse.success(null);}
  @GetMapping("/{id}/viewing") public ApiResponse<org.hlrcs.dto.response.ViewingResponses.Viewing> viewing(@PathVariable String id){return ApiResponse.success(service.viewing(id));}
  @GetMapping public ApiResponse<NoticeService.Feed> feed(@RequestParam(defaultValue="ALL")String category,@RequestParam(defaultValue="")String kind,@RequestParam(defaultValue="")String q,@RequestParam(defaultValue="")String before){return ApiResponse.success(service.feed(category,kind,q,before));}
+ @GetMapping("/counts") public ApiResponse<java.util.Map<String,Long>> counts(){return ApiResponse.success(service.counts());}
  @PutMapping("/{id}/read") public ApiResponse<NoticeService.Item> read(@PathVariable String id){return ApiResponse.success(service.read(id));}
  @PutMapping("/read-all") public ApiResponse<Void> all(){service.readAll();return ApiResponse.success(null);}
 }

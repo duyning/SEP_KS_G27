@@ -19,7 +19,11 @@ class CommunityNotificationMatrixTest extends CommunityUnitSupport {
     List<DynamicTest> notificationCases(){
         for(UserRole role:UserRole.values())for(boolean duplicate:List.of(false,true))add("CommunityNotificationService.record","Normal","recipientRole="+role+", duplicate="+duplicate,"Only USER/ROOM_HOST receives one notification per event key",()->{
             F f=new F();f.u.setRole(role);when(f.notices.existsByRecipient_UserIdAndEventKey(1,"key")).thenReturn(duplicate);f.s.record(new CommunityNotificationEvent(f.u,f.p,null,"Actor","COMMENT",null,"key"));
-            int count=!duplicate&&(role==UserRole.USER||role==UserRole.ROOM_HOST)?1:0;verify(f.notices,times(count)).save(argThat(n->n.getRecipient()==f.u&&n.getPostId()==10&&n.getEventKey().equals("key")));verify(f.events,times(count)).publishEvent(isA(CommunityRealtimeEvent.class));
+            int count = !duplicate && (role == UserRole.USER || role == UserRole.ROOM_HOST) ? 1 : 0;
+            verify(f.notices, times(count)).save(argThat(n -> n.getRecipient() == f.u && n.getPostId() == 10 && n.getEventKey().equals("key")));
+            verify(f.events, times(count)).publishEvent(CommunityRealtimeEvent.notifications(1));
+            verify(f.events, times(count)).publishEvent(new CommunityRealtimeEvent("posts", 10, 1, false, false, false));
+            verifyNoMoreInteractions(f.events);
         });
         for(int page:List.of(-1,0,1000000,1000001))for(boolean unread:List.of(false,true))add("CommunityNotificationService.inbox","Boundary","page="+page+", unreadOnly="+unread,"Accept pages 0..1000000; correct recipient/query; return unread count and pagination",()->{
             F f=new F();when(f.notices.findByRecipient_UserId(eq(1),any())).thenReturn(new SliceImpl<>(List.of(f.n),PageRequest.of(0,20),true));when(f.notices.findByRecipient_UserIdAndReadFalse(eq(1),any())).thenReturn(new SliceImpl<>(List.of(f.n)));when(f.notices.countByRecipient_UserIdAndReadFalse(1)).thenReturn(3L);

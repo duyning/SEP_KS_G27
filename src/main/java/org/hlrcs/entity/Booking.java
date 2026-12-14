@@ -7,7 +7,7 @@ import org.hlrcs.entity.enums.BookingStatus;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "bookings")
+@Table(name = "bookings",indexes={@Index(name="ix_booking_review_due",columnList="status,scheduled_date,booking_id"),@Index(name="ix_booking_offer_due",columnList="status,offer_expires_at,booking_id")})
 @Getter
 @Setter
 @NoArgsConstructor

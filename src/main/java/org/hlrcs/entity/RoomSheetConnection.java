@@ -37,4 +37,5 @@ public class RoomSheetConnection {
     private String resourceId;
     private Instant channelExpiresAt;
     private Instant nextWatchAt;
+    @Column(precision=30,scale=0) private java.math.BigInteger lastMessageNumber;
 }

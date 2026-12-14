@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import {useEffect,useRef,useState} from 'react';
 import {ShieldCheck} from 'lucide-react';
 import {authApi,getToken} from '../services/auth.js';
@@ -27,7 +28,7 @@ export default function ProfilePhoneOtp({challenge,onClose,onVerified,preview=fa
    event.preventDefault();controls[next].focus();
   };
   dialog?.addEventListener('keydown',containTab);
-  const timer=setInterval(()=>setNow(Date.now()),1000);return()=>{clearInterval(timer);dialog?.removeEventListener('keydown',containTab);};
+  const timer=subscribeUiClock(()=>setNow(Date.now()),1000);return()=>{stopUiClock(timer);dialog?.removeEventListener('keydown',containTab);};
  },[]);
  const remaining=Math.max(0,Math.ceil((Date.parse(timing.expiresAt)-now)/1000));
  const retry=Math.max(0,Math.ceil((Date.parse(timing.resendAt)-now)/1000));

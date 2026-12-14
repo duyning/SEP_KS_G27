@@ -48,8 +48,8 @@ class ServiceFeedbackUnitTests {
     private final ServicePublicationService publication = mock(ServicePublicationService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final ServiceRatingService ratingService =
-            new ServiceRatingService(auth, ratings, services, users, publication, entityManager);
-    private final ServiceComplaintService complaintService = spy(new ServiceComplaintService(auth, complaints,
+            new ServiceRatingService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), auth, ratings, services, users, publication, entityManager);
+    private final ServiceComplaintService complaintService = spy(new ServiceComplaintService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), auth, complaints,
             mock(ServiceComplaintEventRepository.class), services, users, mock(ModerationLogRepository.class),
             publication, entityManager));
     private final User owner = User.builder().userId(OWNER_ID).build();

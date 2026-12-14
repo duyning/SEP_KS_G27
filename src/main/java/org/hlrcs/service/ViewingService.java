@@ -40,6 +40,7 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class ViewingService {
+    private final RealtimeOutbox realtime;
     private static final ZoneId VIEWING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int BOOKING_LEAD_MINUTES = 30;
     private static final int REVIEW_LEAD_MINUTES = 15;
@@ -369,19 +370,22 @@ public class ViewingService {
         var notification = notifications.findByNotificationIdAndRecipient_UserId(id, currentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo."));
         notification.setRead(true);
+        realtime.record("notification.changed","v"+notification.getNotificationId(),List.of("user:"+notification.getRecipient().getUserId()));
         events.publishEvent(new ViewingUpdates.Changed(notification.getRecipient().getUserId()));
         return Notification.from(notification);
     }
 
     private void notify(Booking booking, User recipient, Event event, String content) {
-        notifications.save(ViewingNotification.builder().booking(booking).recipient(recipient)
+        var notification=notifications.save(ViewingNotification.builder().booking(booking).recipient(recipient)
                 .event(event).occurrence(event == Event.TIME_OFFERED || event == Event.OFFER_DECLINED || event == Event.OFFER_ACCEPTED ? booking.getOfferRevision() : 0)
                 .content(content + " Nhà trọ: " + booking.getRoomType().getProperty().getName())
                 .createdAt(LocalDateTime.now(VIEWING_ZONE)).build());
+        realtime.record("notification.changed","v"+notification.getNotificationId(),List.of("user:"+recipient.getUserId()));
         publishChange(booking);
     }
 
     private void publishChange(Booking booking) {
+        realtime.record("booking.updated",booking.getBookingId(),java.util.List.of("user:"+booking.getRenter().getUserId(),"user:"+booking.getRoomType().getProperty().getOwner().getUserId()));
         events.publishEvent(new ViewingUpdates.Changed(booking.getRenter().getUserId()));
         events.publishEvent(new ViewingUpdates.Changed(booking.getRoomType().getProperty().getOwner().getUserId()));
     }
@@ -404,7 +408,8 @@ public class ViewingService {
     public void expirePending() {
         var now = LocalDateTime.now(VIEWING_ZONE);
         var cutoff = now.plusMinutes(REVIEW_LEAD_MINUTES);
-        var dueIds = bookings.findDueIds(BookingStatus.PENDING, cutoff, now, PageRequest.of(0, 100));
+        var dueIds = new java.util.HashSet<>(bookings.findReviewDueIds(BookingStatus.PENDING, cutoff, PageRequest.of(0, 50)));
+        dueIds.addAll(bookings.findOfferDueIds(BookingStatus.PENDING,now,PageRequest.of(0,50)));
         for (Integer id : dueIds.stream().sorted().toList()) {
             var booking = bookings.findForDecision(id).orElse(null);
             if (booking == null || booking.getStatus() != BookingStatus.PENDING

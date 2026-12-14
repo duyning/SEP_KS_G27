@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type Href, router, useFocusEffect } from 'expo-router';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import { Feather } from '@expo/vector-icons';
 import { authColors as c, authRadius } from '@/components/auth/tokens';
 import { AnimatedPressable } from '@/components/home/animated-pressable';
@@ -45,6 +46,11 @@ export default function MyServiceReportsScreen() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<ServiceComplaintDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  useRealtimeResource(['service.complaint.*'],event=>{
+    if(event.type==='foreground'){setRevision(value=>value+1);return;}
+    const id=Number(event.resourceId);if(!Number.isSafeInteger(id)||id<1)return;
+    void serviceApi.complaintDetail(id).then(result=>{setItems(previous=>previous.some(item=>item.complaintId===id)?previous.map(item=>item.complaintId===id?result.complaint:item):[result.complaint,...previous]);setDetail(previous=>previous?.complaint.complaintId===id?result:previous);}).catch(()=>{});
+  },Boolean(user));
 
   useEffect(() => {
     if (!user) return;

@@ -8,7 +8,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => { if (!loading) return startCommunityRealtime(); }, [loading, user?.userId, user?.role]);
+  useEffect(() => { if (!loading) return startCommunityRealtime(user?.userId); }, [loading, user?.userId, user?.role]);
   const [sessionError, setSessionError] = useState('');
   const [explicitLogout, setExplicitLogout] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);

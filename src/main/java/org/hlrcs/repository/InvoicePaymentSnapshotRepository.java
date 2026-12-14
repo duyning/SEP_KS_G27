@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface InvoicePaymentSnapshotRepository extends JpaRepository<InvoicePaymentSnapshot, Long> {
+    @Query("select count(b)>0 from InvoicePaymentSnapshot s, RoomBill b where s.invoiceId=b.id and s.landlordId=:owner " +
+        "and s.accountNumber=:account and (s.bankBin=:bin or lower(s.bankCode)=lower(:bank) or :bin is null) and b.issuedAt is not null and b.cancelledAt is null and b.paidAmount<b.totalAmount")
+    boolean hasOutstandingSepayInvoices(Integer owner, String account, String bin, String bank);
     Optional<InvoicePaymentSnapshot> findByInvoiceId(Long invoiceId);
     Optional<InvoicePaymentSnapshot> findByPaymentCodeIgnoreCase(String paymentCode);
     boolean existsByPaymentCodeIgnoreCase(String paymentCode);

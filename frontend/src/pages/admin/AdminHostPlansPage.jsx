@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useRealtime from '../../hooks/useRealtime.js';
 import {
   AlertCircle,
   CheckCircle2,
@@ -63,11 +64,8 @@ export default function AdminHostPlansPage() {
 
   useEffect(() => {
     loadData();
-    const timer = setInterval(() => {
-      if (!inFlightRef.current) loadData();
-    }, 15000);
-    return () => clearInterval(timer);
   }, [loadData]);
+  useRealtime(()=>{if(!inFlightRef.current)loadData();},{types:['host.plan.*'],scopes:['admin','public']});
 
   function openCreateModal() {
     setModalError('');

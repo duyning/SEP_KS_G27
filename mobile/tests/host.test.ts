@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 const ts=createRequire(import.meta.url)('typescript');
-function compile(file:string,bindings:Record<string,unknown>){const module={exports:{}};runInNewContext(ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,AbortController,URLSearchParams,setTimeout,clearTimeout,...bindings});return module.exports;}
+function compile(file:string,bindings:Record<string,unknown>){const module={exports:{}};runInNewContext(ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,AbortController,URLSearchParams,setTimeout,clearTimeout,queueMicrotask,...bindings});return module.exports;}
 const models=compile('../src/services/host.ts',{require:()=>({})}) as typeof import('../src/services/host');
 const edits=compile('../src/services/host-edit.ts',{require:()=>({})}) as typeof import('../src/services/host-edit');
 const property=compile('../src/services/host-property.ts',{require:()=>({})}) as typeof import('../src/services/host-property');
@@ -22,7 +22,18 @@ test('mutation errors are visible and pending lock is released',async()=>{const 
 test('unknown room statuses are not counted as occupied',()=>{const rooms=[{status:'VACANT'},{status:'OCCUPIED'},{status:'MAINTENANCE'}] as import('../src/services/host').HostRoom[];const counts=models.roomCounts(rooms);assert.equal(counts.total,3);assert.equal(counts.occupied,1);assert.equal(counts.vacant,1);assert.equal(counts.other,1);});
 test('invalid resource envelopes fail instead of reporting zero counts',()=>{assert.throws(()=>models.validateHostResource('dashboard',{} as never));assert.throws(()=>models.validateHostResource('rooms',{rooms:null} as never));});
 
-test('authorization loss clears all private resource caches and revalidates auth',async()=>{const f=fixture();await f.store.refresh();f.fail('/host/rooms',401);await f.store.refresh();assert.equal(f.unauthorized(),1);assert.deepEqual(Object.keys(f.store.getSnapshot().data),[]);assert.equal(f.store.getSnapshot().imageToken,null);assert.equal(f.store.getSnapshot().loading,false);});
+test('authorization loss clears all private resource caches and revalidates auth',async()=>{const f=fixture();await f.store.refresh();f.fail(models.hostPaths.rooms,401);await f.store.refresh();assert.equal(f.unauthorized(),1);assert.deepEqual(Object.keys(f.store.getSnapshot().data),[]);assert.equal(f.store.getSnapshot().imageToken,null);assert.equal(f.store.getSnapshot().loading,false);});
+
+test('opening host viewings selects one resource and idle time never creates another read',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ const f=fixture();await f.store.select(['viewings']);assert.deepEqual(f.calls,[models.hostPaths.viewings]);
+ t.mock.timers.tick(300000);assert.equal(f.calls.length,1);
+});
+test('a source event during an inflight read queues one follow-up across multiple subscribers',async()=>{
+ let resolve!:(token:string)=>void;const token=new Promise<string>(yes=>{resolve=yes;});const f=fixture(true,()=>token),signal={};
+ const loading=f.store.refresh();f.store.refreshFromSignal(signal);f.store.refreshFromSignal(signal);resolve('token');
+ await loading;await new Promise(yes=>setImmediate(yes));assert.equal(f.calls.length,12);
+});
 
 test('missing price is not displayed as zero and custom price precision is preserved',()=>{assert.equal(models.hostPrice(null),'Chưa có giá');assert.ok(models.hostPrice(2356789).includes('2.356.789'));});
 

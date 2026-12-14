@@ -31,6 +31,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class HostRoomTypeService {
     @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
+    @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtime;
     private final AuthService authService;
     private final PropertyRepository properties;
     private final PropertyRegistrationRepository registrations;
@@ -47,12 +48,16 @@ public class HostRoomTypeService {
     private static final Set<String> AMENITIES = Set.of("airConditioner", "waterHeater", "balcony", "kitchen", "loft", "refrigerator", "washingMachine", "bed", "wardrobe", "desk", "wifi", "privateBathroom", "ceilingFan", "window", "curtains", "smartLock", "television", "sofa", "diningTable", "inductionCooker", "microwave", "kitchenHood", "privateDrying");
 
     private RoomTypeSummary summary(RoomType type) {
+        var physical=rooms.findByRoomType_RoomTypeIdOrderByRoomNumberAsc(type.getRoomTypeId());
+        return summary(type,physical,roomMapper.summaries(type.getProperty().getOwner().getUserId(),physical),images.findByRoomType_RoomTypeIdOrderByImageIdAsc(type.getRoomTypeId()).stream().map(row -> new HostRoomTypesResponse.Image(row.getImageId(), row.getFileName())).toList());
+    }
+
+    private RoomTypeSummary summary(RoomType type,List<org.hlrcs.entity.Room> physical,List<org.hlrcs.dto.response.HostRoomsResponse.RoomSummary> roomSummaries,List<HostRoomTypesResponse.Image> imageSummaries) {
         List<String> amenities = List.of();
         if (type.getAmenitiesJson() != null) try { amenities = java.util.Arrays.asList(json.readValue(type.getAmenitiesJson(), String[].class)); }
         catch (tools.jackson.core.JacksonException ignored) { /* Older rows may not have structured amenities. */ }
-        var physical=rooms.findByRoomType_RoomTypeIdOrderByRoomNumberAsc(type.getRoomTypeId());
         var freshness = AvailabilityFreshness.status(type.getAvailabilityConfirmedAt());
-        return new RoomTypeSummary(type.getRoomTypeId(), type.getProperty().getPropertyId(), type.getRoomType(), type.getPrice(), type.getAreaSqm(), type.getServicePrice(), type.getDescription(), type.getCapacity(), type.getDeposit(), type.getImageUrl(), amenities, type.getElectricityPrice(), type.getWaterPrice(), type.getInternetPrice(), physical.size(), (int)physical.stream().filter(room->"VACANT".equals(room.getStatus())).count(), type.getCreatedAt(), images.findByRoomType_RoomTypeIdOrderByImageIdAsc(type.getRoomTypeId()).stream().map(row -> new HostRoomTypesResponse.Image(row.getImageId(), row.getFileName())).toList(),physical.stream().map(roomMapper::summary).toList(),type.getAvailabilityConfirmedAt(),freshness,"STALE".equals(freshness), type.getWaterCalculationMethod());
+        return new RoomTypeSummary(type.getRoomTypeId(), type.getProperty().getPropertyId(), type.getRoomType(), type.getPrice(), type.getAreaSqm(), type.getServicePrice(), type.getDescription(), type.getCapacity(), type.getDeposit(), type.getImageUrl(), amenities, type.getElectricityPrice(), type.getWaterPrice(), type.getInternetPrice(), physical.size(), (int)physical.stream().filter(room->"VACANT".equals(room.getStatus())).count(), type.getCreatedAt(), imageSummaries,roomSummaries,type.getAvailabilityConfirmedAt(),freshness,"STALE".equals(freshness), type.getWaterCalculationMethod());
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -117,6 +122,7 @@ public class HostRoomTypeService {
         for (var row : existing) if (!keep.contains(row.getImageId())) images.deleteById(row.getImageId());
         for (var upload : uploads) saveImage(type, upload);
         images.flush();
+        realtime.type(type);
         return summary(type);
     }
 
@@ -145,6 +151,7 @@ public class HostRoomTypeService {
         type.setAvailabilityConfirmedAt(confirmedAt);
         type.setAvailabilityConfirmedBy(owner);
         roomTypes.saveAndFlush(type);
+        realtime.type(type);
         return summary(type);
     }
 
@@ -179,6 +186,7 @@ public class HostRoomTypeService {
         if (rooms.existsByRoomType_RoomTypeId(id)) throw new AppException("Loại phòng đang có phòng thực tế liên kết, không thể xóa.",HttpStatus.CONFLICT);
         if (bookings.existsByRoomType_RoomTypeId(id)) throw new AppException("Loại phòng đã có lịch hẹn liên quan, không thể xóa để bảo toàn lịch sử.",HttpStatus.CONFLICT);
         images.deleteByRoomType_RoomTypeId(id);videos.deleteByRoomType_RoomTypeId(id);amenityLinks.deleteByRoomType_RoomTypeId(id);wishlists.deleteByRoomType_RoomTypeId(id);
+        realtime.type(type);
         try { roomTypes.delete(type);roomTypes.flush(); }
         catch (org.springframework.dao.DataIntegrityViolationException error) { throw new AppException("Loại phòng đang có dữ liệu liên quan, không thể xóa. Vui lòng tải lại danh sách.",HttpStatus.CONFLICT); }
     }
@@ -191,9 +199,13 @@ public class HostRoomTypeService {
             throw new ResourceNotFoundException("Không tìm thấy nhà trọ trong danh sách bạn được phép quản lý");
         }
         var summaries = owned.stream().map(property -> new PropertySummary(property.getPropertyId(), property.getName(), property.getAddress(), property.getStatus())).toList();
-        var types = roomTypes.findByProperty_Owner_UserId(ownerId).stream()
-                .filter(type -> propertyId == null || propertyId.equals(type.getProperty().getPropertyId()))
-                .map(this::summary).toList();
+        var source = roomTypes.findManagedTypes(ownerId,propertyId);
+        var physical = rooms.findManagedRooms(ownerId,propertyId);
+        var physicalByType = physical.stream().collect(java.util.stream.Collectors.groupingBy(r->r.getRoomType().getRoomTypeId()));
+        var mappedByType = roomMapper.summaries(ownerId,physical).stream().collect(java.util.stream.Collectors.groupingBy(org.hlrcs.dto.response.HostRoomsResponse.RoomSummary::roomTypeId));
+        var ids=source.stream().map(RoomType::getRoomTypeId).toList();
+        var imagesByType=(ids.isEmpty()?List.<RoomTypeImageRepository.GroupedMetadata>of():images.metadataForTypes(ids)).stream().collect(java.util.stream.Collectors.groupingBy(RoomTypeImageRepository.GroupedMetadata::getRoomTypeId));
+        var types=source.stream().map(type->summary(type,physicalByType.getOrDefault(type.getRoomTypeId(),List.of()),mappedByType.getOrDefault(type.getRoomTypeId(),List.of()),imagesByType.getOrDefault(type.getRoomTypeId(),List.of()).stream().map(i->new HostRoomTypesResponse.Image(i.getImageId(),i.getFileName())).toList())).toList();
         return new HostRoomTypesResponse(summaries,
                 registrations.countByUser_UserIdAndStatus(ownerId, RegistrationStatus.PENDING) + registrations.countByUser_UserIdAndStatus(ownerId, RegistrationStatus.NEEDS_SUPPLEMENT), types);
     }

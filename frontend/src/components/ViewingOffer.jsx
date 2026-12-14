@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {canRespondViewingOffer, formatViewingDate, hasViewingOffer, viewingApi} from '../services/viewings.js';
@@ -6,7 +7,7 @@ export default function ViewingOffer({item, host=false, onResult, onBusy}) {
   const navigate=useNavigate();
   const [busy,setBusy]=useState(false), [error,setError]=useState('');
   const [,tick]=useState(0), inFlight=useRef(false);
-  useEffect(()=>{const timer=setInterval(()=>tick(value=>value+1),1000);return()=>clearInterval(timer);},[]);
+  useEffect(()=>{const timer=subscribeUiClock(()=>tick(value=>value+1),1000);return()=>stopUiClock(timer);},[]);
   if(!hasViewingOffer(item))return null;
   const available=canRespondViewingOffer(item);
   async function respond(accept) {

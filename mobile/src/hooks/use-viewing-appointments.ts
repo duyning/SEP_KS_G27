@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
+import {useRealtimeResource} from './use-realtime-resource';
 import {
   canRequestViewing,
   viewingApi,
@@ -136,6 +137,18 @@ export function useViewingAppointments(options: {
     setRefreshing(true);
     setRevision(r => r + 1);
   }, [allowed]);
+
+  useRealtimeResource(['booking.*'],event=>{
+    if(event.type==='foreground'){refresh();return;}
+    const id=Number(event.resourceId);if(!Number.isSafeInteger(id)||id<1)return;
+    void viewingApi.detail(id).then(row=>setState(previous=>{
+      if(previous.ownerKey!==ownerKey)return previous;
+      const old=previous.items.find(item=>item.bookingId===id);if(!old)return previous;
+      const counts={...previous.summary.counts};
+      if(old.status!==row.status){counts[old.status]=Math.max(0,(counts[old.status]||0)-1);counts[row.status]=(counts[row.status]||0)+1;}
+      return {...previous,items:previous.items.flatMap(item=>item.bookingId!==id?[item]:options.status==='ALL'||options.status===row.status?[row]:[]),summary:{...previous.summary,counts}};
+    })).catch(()=>{});
+  },allowed);
 
   const retry = useCallback(() => {
     if (!allowed) return;

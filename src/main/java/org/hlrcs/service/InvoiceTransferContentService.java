@@ -44,6 +44,7 @@ public class InvoiceTransferContentService {
     private final RoomRepository rooms;
     private final RoomBillRepository bills;
     private final PropertyBillingConfigRepository billingConfigs;
+    private final org.hlrcs.repository.SepayConnectionRepository sepayConnections;
 
     public record Input(
             Long invoiceId,
@@ -74,10 +75,11 @@ public class InvoiceTransferContentService {
     public String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot) {
         boolean webhook = bill.getPropertyId() != null && billingConfigs.findByPropertyId(bill.getPropertyId())
                 .map(config -> config.getReconciliationMode() == ReconciliationMode.WEBHOOK).orElse(false);
-        return paymentMemo(bill, snapshot, webhook);
+        return paymentMemo(bill, snapshot, webhook || usesSepay(bill, snapshot));
     }
 
     String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot, boolean webhook) {
+        webhook = webhook || usesSepay(bill, snapshot);
         String code = bill.getPaymentCode();
         if ((code == null || code.isBlank()) && snapshot != null) code = snapshot.getPaymentCode();
         String memo = snapshot == null ? "" : Objects.toString(snapshot.getTransferContent(), "").trim();
@@ -99,6 +101,10 @@ public class InvoiceTransferContentService {
         return result.toString();
     }
 
+    private boolean usesSepay(RoomBill bill, InvoicePaymentSnapshot snapshot) {
+        var c=sepayConnections.findById(bill.getOwnerId()).orElse(null);
+        return snapshot != null && SepayLinkService.matches(c, snapshot.getBankBin(), snapshot.getBankCode(), snapshot.getAccountNumber());
+    }
     public TransferContentResult generateForBill(RoomBill bill) {
         if (bill == null) {
             return new TransferContentResult("", "", "");

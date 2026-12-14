@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type Href, router, useFocusEffect } from 'expo-router';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import { Feather } from '@expo/vector-icons';
 import { authColors as c, authRadius } from '@/components/auth/tokens';
 import { AnimatedPressable } from '@/components/home/animated-pressable';
@@ -49,6 +50,11 @@ export default function MyServiceRequestsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<ServiceRequestItem | null>(null);
+  useRealtimeResource(['service.request.*'],event=>{
+    if(event.type==='foreground'){setRevision(value=>value+1);return;}
+    const id=Number(event.resourceId);if(!Number.isSafeInteger(id)||id<1)return;
+    void serviceApi.requestDetail(id).then(row=>{setItems(previous=>previous.some(item=>item.requestId===id)?previous.map(item=>item.requestId===id?row:item):[row,...previous]);setSelected(previous=>previous?.requestId===id?row:previous);}).catch(()=>{});
+  },Boolean(user));
 
   useEffect(() => {
     if (!user) return;

@@ -16,7 +16,7 @@ class ServiceOwnerRemovalTest {
     final ServiceRegistrationRepository registrations = mock(ServiceRegistrationRepository.class);
     final ModerationLogRepository logs = mock(ModerationLogRepository.class);
     final ServicePublicationService publication = mock(ServicePublicationService.class);
-    final ServiceRegistrationService service = spy(new ServiceRegistrationService(auth, users,
+    final ServiceRegistrationService service = spy(new ServiceRegistrationService(org.mockito.Mockito.mock(org.hlrcs.service.ServiceRealtime.class), auth, users,
             mock(ServiceCategoryRepository.class), registrations, mock(ServiceDocumentRepository.class),
             listings, publication, logs, mock(tools.jackson.databind.ObjectMapper.class)));
     final User owner = User.builder().userId(42).build();

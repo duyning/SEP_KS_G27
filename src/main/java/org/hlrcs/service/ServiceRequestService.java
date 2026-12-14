@@ -14,6 +14,7 @@ import java.util.*;
 @Service @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ServiceRequestService {
+    private final ServiceRealtime realtime;
     private final AuthService auth;
     private final ServiceRequestRepository requests;
     private final ServiceRepository services;
@@ -62,7 +63,7 @@ public class ServiceRequestService {
         r.setContactPhone(input.contactPhone()); r.setDescription(input.description().trim());
         r.setAddress(input.address() == null ? null : input.address().trim());
         r.setScheduledAt(input.scheduledAt().toInstant()); r.setStatus("PENDING"); r.setCreatedAt(Instant.now());
-        return dto(requests.saveAndFlush(r));
+        requests.saveAndFlush(r);realtime.request(r);return dto(r);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -79,6 +80,6 @@ public class ServiceRequestService {
         if ("ACCEPTED".equals(decision) && (!publication.isPublic(r.getService()) || !r.getScheduledAt().isAfter(Instant.now())))
             throw new AppException("Không thể nhận: dịch vụ đã ngừng công khai hoặc lịch đã qua.", HttpStatus.CONFLICT);
         r.setStatus(decision); r.setResponseReason(note); r.setHandledBy(actor); r.setHandledAt(Instant.now());
-        return dto(requests.saveAndFlush(r));
+        requests.saveAndFlush(r);realtime.request(r);return dto(r);
     }
 }

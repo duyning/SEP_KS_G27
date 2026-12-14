@@ -1,0 +1,28 @@
+.sepay-guide{--sepay-action:var(--ui-primary,#0f766e);--sepay-tint:var(--ui-tint,#f0fdfa);--sepay-border:var(--ui-border,#e2e8f0);--sepay-text:var(--ui-text,#0f172a);--sepay-muted:var(--ui-muted,#475569);border:1px solid var(--sepay-border);border-radius:14px;min-width:0;background:var(--sepay-tint)}
+.deposit-form .sepay-guide-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;border:0;border-radius:14px;background:transparent;color:var(--sepay-text);white-space:normal}
+.sepay-guide-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:var(--ui-surface,#fff);color:var(--sepay-action)}
+.sepay-guide-heading{display:grid;gap:4px;min-width:0;flex:1}
+.sepay-guide-heading strong{font-size:.9375rem;line-height:1.5}
+.sepay-guide-heading>span{font-size:.8125rem;line-height:1.5;color:var(--sepay-muted)}
+.sepay-guide-toggle>svg{flex-shrink:0;color:var(--sepay-action)}
+.sepay-guide-toggle>svg.is-expanded{transform:rotate(180deg)}
+.sepay-guide-content{padding:0 16px 16px}
+.sepay-guide-steps{list-style:none;display:grid;gap:16px;margin:0;padding:16px 0;border-top:1px solid var(--sepay-border)}
+.sepay-guide-steps>li{display:flex;gap:12px;align-items:flex-start}
+.sepay-guide-number{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border-radius:50%;background:var(--sepay-action);color:var(--ui-surface,#fff);font-size:.8125rem;font-weight:700}
+.sepay-guide-steps>li>div{min-width:0}
+.sepay-guide h3{margin:0 0 4px;font-size:.875rem;line-height:1.6;color:var(--sepay-text)}
+.deposit-form .sepay-guide p{margin:0;font-size:.875rem;line-height:1.65;color:var(--sepay-muted);overflow-wrap:anywhere}
+.deposit-form .sepay-guide .sepay-guide-note{margin-top:6px;font-size:.8125rem;color:var(--sepay-action)}
+.sepay-guide a{color:var(--sepay-action);text-decoration:underline;text-underline-offset:3px}
+.sepay-guide a svg{vertical-align:middle}
+.sepay-guide-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--sepay-border);padding-top:12px;font-size:.8125rem}
+.deposit-form .sepay-guide-image-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--sepay-border);background:var(--ui-surface,#fff);border-radius:999px;color:var(--sepay-action);font-size:.8125rem;font-weight:600}
+.sepay-guide-links>a{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.sepay-guide-image{margin-top:12px}
+.sepay-guide-image>a{display:grid;gap:8px;min-width:0;font-size:.8125rem}
+.deposit-form .sepay-guide-image img{display:block;width:100%;max-width:100%;height:auto;border:1px solid var(--sepay-border);border-radius:10px;background:var(--ui-surface,#fff)}
+.sepay-guide-image>a>span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.sepay-guide [hidden]{display:none}
+.sepay-token-help{font-size:.8125rem;line-height:1.6;color:var(--ui-muted,#475569)}
+@media(max-width:480px){.deposit-form .sepay-guide-toggle{padding:12px;gap:10px}.sepay-guide-content{padding:0 12px 12px}.sepay-guide-steps>li{gap:10px}.sepay-guide-heading strong{font-size:.875rem}}

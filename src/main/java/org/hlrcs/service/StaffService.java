@@ -17,6 +17,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class StaffService {
+    private final RealtimeOutbox realtime;
     private final NoticeService notices;
     private final AuthService auth;
     private final UserRepository users;
@@ -208,6 +209,10 @@ public class StaffService {
     private void saveReviewAndNotify(PropertyRegistration registration) {
         Integer id = registration.getRegistrationId();
         registrations.saveAndFlush(registration);
+        var audience=new java.util.HashSet<String>();audience.add("user:"+registration.getUser().getUserId());audience.add("admin");
+        if(registration.getAssignedStaff()!=null)audience.add("user:"+registration.getAssignedStaff().getUserId());
+        realtime.record("property.verification.updated",id,audience);
+        realtime.record("room.catalog.changed","catalog",java.util.List.of("public"));
         String noticeTarget = registration.isHostOnboarding() ? "/become-host" : "/host/property/edit?registrationId="+id;
         notices.send(registration.getUser(),"APPLICATION",registration.getStatus().name(),registration.getName(),registration.getReasonNote(),null,noticeTarget,id,null,null);
     }

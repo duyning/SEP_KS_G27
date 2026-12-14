@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import useRealtime from '../../hooks/useRealtime.js';
 import { ArrowLeft, Clipboard, Download, ExternalLink, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Modal, StateView } from '../../components/PortalUI.jsx';
@@ -281,18 +282,7 @@ function RoomSheet({ id }) {
     return () => controller.abort();
   }, [id, revision]);
 
-  useEffect(() => {
-    if (!state?.active) return;
-    const controller = new AbortController();
-    const timer = window.setInterval(async () => {
-      if (operation.current || document.hidden) return;
-      try {
-        const result = await roomSheetApi.state(id, controller.signal);
-        if (!controller.signal.aborted && !operation.current) setState(result);
-      } catch { /* A refresh or manual sync surfaces request errors. */ }
-    }, 15000);
-    return () => { window.clearInterval(timer); controller.abort(); };
-  }, [id, state?.active]);
+  useRealtime(()=>{if(!operation.current)setRevision(value=>value+1);},{types:['sheet.*'],enabled:!!state?.active});
 
   useEffect(() => () => operation.current?.abort(), []);
 

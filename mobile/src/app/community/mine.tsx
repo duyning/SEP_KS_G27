@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import { Image } from 'expo-image';
 import { Feather } from '@expo/vector-icons';
 import { authColors as c, authRadius } from '@/components/auth/tokens';
@@ -150,6 +151,7 @@ export default function MyCommunityPostsScreen() {
     }, [loadMyData])
   );
 
+  useRealtimeResource(['community.*'],()=>{void loadMyData();},Boolean(user));
   const loadMorePosts = async () => {
     if (!postsHasMore || !postsCursor || !authToken) return;
     try {

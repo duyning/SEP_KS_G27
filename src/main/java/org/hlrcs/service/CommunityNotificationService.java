@@ -37,6 +37,7 @@ public class CommunityNotificationService {
                 .postTitle(event.post().getTitle()).actor(event.actor()).reason(event.reason())
                 .createdAt(LocalDateTime.now()).build());
         events.publishEvent(CommunityRealtimeEvent.notifications(recipient.getUserId()));
+        events.publishEvent(new CommunityRealtimeEvent(event.commentId()==null?"posts":"comments",event.post().getPostId(),recipient.getUserId(),false,false,false));
     }
 
     @Transactional(readOnly = true)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   ActivityIndicator,
   Alert,
@@ -57,6 +58,11 @@ export default function ViewingAppointmentDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  useRealtimeResource(['booking.*'],event=>{
+    if(event.type==='foreground'){setRevision(value=>value+1);return;}
+    if(Number(event.resourceId)!==bookingId)return;
+    void viewingApi.detail(bookingId).then(setItem).catch(()=>{});
+  },Number.isSafeInteger(bookingId)&&bookingId>0);
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);

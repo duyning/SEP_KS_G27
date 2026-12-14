@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
+import { validateDepositContact } from '../DepositContactFields.jsx';
 import {
   depositMoney,
   depositRoomName,
@@ -34,6 +35,7 @@ export default function DepositBookingDialog({
   const formId = useId();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
   const selectedTransferUnavailable = method === 'SEPAY_TRANSFER' && !transferEnabled;
@@ -47,12 +49,20 @@ export default function DepositBookingDialog({
   function handleFormSubmit(event) {
     event.preventDefault();
     const errors = validateBookingForm({ name, phone });
+    const contact = { name: name.trim(), phone: normalizePhoneInput(phone), email: email.trim() };
+    if (Object.keys(errors).length === 0) {
+      const invalid = validateDepositContact(contact);
+      if (invalid) errors[invalid.field] = invalid.message;
+    }
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    const invalidField = Object.keys(errors)[0];
+    if (invalidField) {
+      event.currentTarget.elements[invalidField]?.focus();
+      return;
+    }
 
     onSubmit({
-      name: name.trim(),
-      phone: normalizePhoneInput(phone),
+      ...contact,
       method,
     });
   }
@@ -170,6 +180,29 @@ export default function DepositBookingDialog({
               </p>
             )}
           </div>
+          <div className="pbd-field">
+            <label htmlFor={formId + '-email'}>Email nhận thông báo</label>
+            <input
+              id={formId + '-email'}
+              name="email"
+              type="email"
+              className={fieldErrors.email ? 'pbd-input has-error' : 'pbd-input'}
+              value={email}
+              disabled={busy}
+              autoComplete="email"
+              maxLength={254}
+              required
+              aria-invalid={Boolean(fieldErrors.email) || undefined}
+              aria-describedby={formId + '-email-help'}
+              onChange={event => {
+                setEmail(event.target.value);
+                if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
+                if (formError) onClearError();
+              }}
+            />
+            <small id={formId + '-email-help'}>Dùng để nhận thông báo nếu chủ trọ hủy đơn cọc tiền mặt.</small>
+            {fieldErrors.email && <p className="pbd-field-error" role="alert">{fieldErrors.email}</p>}
+          </div>
         </section>
 
         {/* Payment Method Radio Cards */}
@@ -241,7 +274,7 @@ export default function DepositBookingDialog({
           <div className="pbd-alert-main">
             <Clock size={16} aria-hidden="true" />
             <p>
-              Phòng được giữ tối đa 30 phút theo quy định chờ thanh toán hoặc xác nhận. Thời hạn thực tế sẽ hiển thị ngay sau khi tạo đơn.
+              Thời hạn giữ phòng sẽ hiển thị ngay sau khi tạo đơn.
             </p>
           </div>
         </div>

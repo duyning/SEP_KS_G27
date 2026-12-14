@@ -17,8 +17,9 @@ import java.util.List;
 @PreAuthorize("hasAnyRole('ROOM_HOST','ADMIN')")
 public class HostRoomsController {
     private final HostRoomsService service;
+    private final org.hlrcs.service.ConditionalRead conditional;
     private Integer id(String value) {if(value==null)return null;try{int id=Integer.parseInt(value);if(id<1)throw new NumberFormatException();return id;}catch(NumberFormatException error){throw new BadRequestException("Mã nhà trọ hoặc loại phòng không hợp lệ.");}}
-    @GetMapping public ApiResponse<HostRoomsResponse> list(@RequestParam(required=false) String propertyId,@RequestParam(required=false) String roomTypeId){return ApiResponse.success(service.list(id(propertyId),id(roomTypeId)));}
+    @GetMapping public org.springframework.http.ResponseEntity<?> list(@RequestParam(required=false) String propertyId,@RequestParam(required=false) String roomTypeId,@RequestParam(defaultValue="false") boolean compact,org.springframework.web.context.request.WebRequest request){return conditional.respond(service.list(id(propertyId),id(roomTypeId),compact),request);}
     @PostMapping public ApiResponse<HostRoomsResponse.RoomSummary> create(@Valid @RequestBody RoomRequest request){return ApiResponse.success(service.save(null,request));}
     @PutMapping("/{id}") public ApiResponse<HostRoomsResponse.RoomSummary> update(@PathVariable Integer id,@Valid @RequestBody RoomRequest request){return ApiResponse.success(service.save(id,request));}
     @GetMapping("/{id}/tenancies")

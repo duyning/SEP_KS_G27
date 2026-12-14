@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import useRealtime from '../hooks/useRealtime.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
@@ -417,6 +418,10 @@ export default function RoomUtilitiesPage({ property, properties }) {
   const [pending, setPending] = useState(false);
   const [retried, setRetried] = useState(0);
   const [edits, setEdits] = useState({});
+  useRealtime(()=>{
+    if(Object.keys(edits).length){setNotice('Có dữ liệu điện nước mới. Hãy lưu hoặc bỏ bản chỉnh sửa rồi làm mới để đối chiếu.');return;}
+    setRetried(value=>value+1);
+  },{types:['utility.*']});
   const [attempted, setAttempted] = useState(false);
   const [justSavedKeys, setJustSavedKeys] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState(params.get('q') || '');

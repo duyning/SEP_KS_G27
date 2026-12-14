@@ -24,6 +24,8 @@ import java.util.List;
 public class HostViewingController {
     private final HostViewingService service;
     private final ViewingService viewingService;
+    @GetMapping("/{id}") @PreAuthorize("hasAnyRole('ROOM_HOST','ADMIN')")
+    public ApiResponse<Viewing> detail(@PathVariable Integer id){return ApiResponse.success(service.detail(id));}
 
     @PostMapping("/availability")
     @PreAuthorize("hasRole('ROOM_HOST')")

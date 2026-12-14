@@ -1,3 +1,4 @@
+// Public deposit dialogs share the same layout and lifecycle across payment methods.
 export {
   depositMoney,
   depositRoomName,

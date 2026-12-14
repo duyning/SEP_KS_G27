@@ -14,10 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { authColors as c } from '@/components/auth/tokens';
 import { useAuth } from '@/context/auth-context';
 import { tokenStore } from '@/services/auth';
+import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
   TENANT_BILL_STATUS_LABELS,
   TENANT_INVOICE_TYPE_LABELS,
   fetchTenantBills,
+  fetchTenantBillDetail,
   formatTenantDate,
   formatTenantMonth,
   formatTenantVnd,
@@ -68,6 +70,14 @@ export default function TenantBillsScreen() {
       void load(false);
     }, [load])
   );
+  useRealtimeResource(['invoice.*'],event=>{
+    if(event.type==='foreground'){void load(true);return;}
+    const id=Number(event.resourceId);if(!Number.isSafeInteger(id)||id<1)return;
+    const controller=new AbortController();
+    void tokenStore.get().then(token=>token?fetchTenantBillDetail(id,token,controller.signal):null).then(detail=>{
+      if(detail)setBills(previous=>previous.some(row=>row.id===id)?previous.map(row=>row.id===id?detail.summary:row):[detail.summary,...previous]);
+    }).catch(()=>{});
+  },Boolean(user));
 
   const typeScoped = useMemo(() => {
     if (typeFilter === 'ALL') return bills;

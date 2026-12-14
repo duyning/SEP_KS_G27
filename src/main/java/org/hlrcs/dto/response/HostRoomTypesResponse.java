@@ -14,6 +14,8 @@ public record HostRoomTypesResponse(List<PropertySummary> properties, long pendi
                                    BigDecimal internetPrice, Integer totalRooms, Integer vacantRooms,
                                    java.time.LocalDateTime createdAt, List<Image> images, List<HostRoomsResponse.RoomSummary> rooms,
                                    java.time.Instant availabilityConfirmedAt, String availabilityConfirmationStatus,
-                                   boolean availabilityStale, WaterCalculationMethod waterCalculationMethod) {}
+                                   boolean availabilityStale, WaterCalculationMethod waterCalculationMethod) {
+        public RoomTypeSummary withoutNestedRooms(){return new RoomTypeSummary(roomTypeId,propertyId,roomType,price,areaSqm,servicePrice,description,capacity,deposit,imageUrl,amenities,electricityPrice,waterPrice,internetPrice,totalRooms,vacantRooms,createdAt,images,List.of(),availabilityConfirmedAt,availabilityConfirmationStatus,availabilityStale,waterCalculationMethod);}
+    }
     public record Image(Integer imageId, String fileName) {}
 }

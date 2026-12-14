@@ -31,6 +31,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class UtilityModuleService {
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    private void readingChanged(RoomUtilityReading row){if(realtime!=null)realtime.record("utility.reading.recorded",row.getId(),java.util.List.of("user:"+row.getOwnerId()));}
+
     private final AuthService auth;
     private final UserRepository users;
     private final PropertyRepository properties;
@@ -317,6 +320,7 @@ public class UtilityModuleService {
         }
 
         readings.saveAllAndFlush(toSave);
+        toSave.forEach(this::readingChanged);
         return buildElectricityLedger(loadScope(request.propertyId(), month, ownerId, UtilityType.ELECTRICITY));
     }
 
@@ -436,6 +440,7 @@ public class UtilityModuleService {
         }
 
         readings.saveAllAndFlush(toSave);
+        toSave.forEach(this::readingChanged);
         return buildWaterLedger(loadScope(request.propertyId(), month, ownerId, UtilityType.WATER));
     }
 
@@ -579,6 +584,7 @@ public class UtilityModuleService {
         row.setElectricityStatus(ReadingStatus.FINALIZED);
         row.setElectricityFinalizedAt(Instant.now());
         readings.saveAndFlush(row);
+        readingChanged(row);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -632,6 +638,7 @@ public class UtilityModuleService {
         row.setWaterStatus(ReadingStatus.FINALIZED);
         row.setWaterFinalizedAt(Instant.now());
         readings.saveAndFlush(row);
+        readingChanged(row);
     }
 
     // ===================== HISTORY =====================

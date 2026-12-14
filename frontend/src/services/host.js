@@ -6,6 +6,7 @@ function pendingRegistration(data) {
 }
 
 export const hostApi = {
+  viewing:(id,signal)=>request(`/viewings/${id}`,{basePath:'/api/host',signal}),
   async postTemplateProperties(signal) {
     const data = await request('/post-templates', { basePath: '/api/host', signal });
     if (!Array.isArray(data) || !data.every(property =>
@@ -42,6 +43,7 @@ export const hostApi = {
     const query=new URLSearchParams();
     if(propertyId!=null)query.set('propertyId',roomTypeId(propertyId));
     if(typeId!=null)query.set('roomTypeId',roomTypeId(typeId));
+    query.set('compact','true');
     const data=await request(`/rooms${query.size?`?${query}`:''}`,{basePath:'/api/host',signal});
     if(!data||!['properties','roomTypes','rooms'].every(key=>Array.isArray(data[key]))||!Number.isInteger(data.pendingRegistrationCount)||!data.rooms.every(validRoom))throw new ApiError('Danh sách phòng không hợp lệ.',502);
     return data;

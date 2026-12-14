@@ -62,6 +62,7 @@ public class InvoicePaymentSnapshotService {
         snapshot.setRoomIdentifier(bill.getRoomNumber());
         snapshot.setBillingPeriod(transferMeta.billingPeriodLabel());
         snapshot.setTransferContent(transferMeta.vietQrTransferContent());
+        snapshot.setTransferContent(transferContentService.paymentMemo(bill, snapshot));
         snapshot.setCurrency("VND");
         snapshot.setOriginalInvoiceAmount(bill.getTotalAmount());
         snapshot.setCreatedAt(Instant.now());

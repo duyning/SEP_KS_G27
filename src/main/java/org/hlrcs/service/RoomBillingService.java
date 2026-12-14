@@ -39,6 +39,9 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class RoomBillingService {
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    private void billChanged(RoomBill bill,String type){if(realtime==null)return;var audience=new java.util.HashSet<String>();audience.add("user:"+bill.getOwnerId());if(bill.getIssuedAt()!=null&&bill.getTenantUserId()!=null)audience.add("user:"+bill.getTenantUserId());realtime.record(type,bill.getId(),audience);}
+
     private static final Pattern CYCLE = Pattern.compile(
             "(?:mỗi\\s+)?([1-9]|1[0-9]|2[0-4])(?:\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?)?");
     private final AuthService auth;
@@ -378,6 +381,7 @@ public class RoomBillingService {
         }
 
         RoomBill saved = bills.saveAndFlush(bill);
+        billChanged(saved,"invoice.updated");
         syncBillItems(saved, tenancy, plan, rent, charges, obligationByName, reading, takeElec, takeWater, month);
         return view(saved, RoomTenancyService.today());
     }
@@ -544,6 +548,7 @@ public class RoomBillingService {
         }
 
         bill.setIssuedAt(Instant.now());
+        billChanged(bill,"invoice.issued");
         if (bill.getDispatchStatus() == null) bill.setDispatchStatus(DispatchStatus.NOT_SENT);
         if (bill.getEmailStatus() == null) bill.setEmailStatus(RoomBill.EmailStatus.NOT_SENT);
         String paymentCode = billingConfigService.ensurePaymentCode(bill, cfg);
@@ -569,6 +574,7 @@ public class RoomBillingService {
         }
         bill.setCancelledAt(Instant.now());
         bills.saveAndFlush(bill);
+        billChanged(bill,"invoice.updated");
         String cleanReason = reason != null && !reason.isBlank() ? reason.trim() : "Chủ trọ hủy hóa đơn";
         paymentAudit.record(owner, owner, "INVOICE_CANCELLED", "INVOICE", String.valueOf(bill.getId()),
                 String.format("Hủy hóa đơn #%d (Phòng %s): %s", bill.getId(), bill.getRoomNumber(), cleanReason));
@@ -923,6 +929,7 @@ public class RoomBillingService {
         proof.setReviewedAt(now);
         proof.setPaymentTransactionId(savedPayment.getId());
         proofs.saveAndFlush(proof);
+        billChanged(bill,"invoice.updated");
 
         paymentAudit.record(owner, owner, "PAYMENT_SUBMISSION_CONFIRMED", "PAYMENT_SUBMISSION",
                 String.valueOf(proof.getId()),
@@ -949,6 +956,7 @@ public class RoomBillingService {
         proof.setReviewNote(reason.isBlank() ? "Chủ trọ chưa nhận được giao dịch tương ứng." : reason);
         proof.setReviewedAt(Instant.now());
         proofs.saveAndFlush(proof);
+        billChanged(bill,"invoice.updated");
 
         paymentAudit.record(owner, owner, "PAYMENT_SUBMISSION_REJECTED", "PAYMENT_SUBMISSION",
                 String.valueOf(proof.getId()),
@@ -1013,6 +1021,7 @@ public class RoomBillingService {
         payment = payments.saveAndFlush(payment);
 
         bill.setPaidAmount(bill.getPaidAmount().add(request.amount()));
+        billChanged(bill,outstanding(bill).signum()==0?"invoice.paid":"invoice.payment.recorded");
         bills.flush();
 
         paymentAudit.record(bill.getOwnerId(), owner, "PAYMENT_RECORDED", "INVOICE",

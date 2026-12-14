@@ -195,7 +195,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   useViewingUpdates(user?.userId, () => {
     setRevision(value => value + 1);
-  });
+  },['invoice.*','utility.*','payment.*']);
 
   useEffect(
     () => () => {

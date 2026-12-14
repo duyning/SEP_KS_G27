@@ -28,6 +28,8 @@ import {
   TERMINAL_DEPOSIT_STATUSES,
 } from '../../components/public-deposit/public-deposit-helpers.js';
 import { depositApi } from '../../services/room-deposits.js';
+import { realtime, subscribeRealtime } from '../../services/realtime.js';
+import '../../styles/room-deposits.css';
 import '../../styles/public-deposit.css';
 
 export default function RoomDepositPage() {
@@ -59,6 +61,8 @@ function RoomDepositContent({ houseId }) {
 
   const flight = useRef(false);
   const receiptRef = useRef(null);
+  const receiptRequest = useRef(0);
+  const manualCheck = useRef(false);
   receiptRef.current = receipt;
 
   useEffect(() => {
@@ -83,91 +87,111 @@ function RoomDepositContent({ houseId }) {
           }
         })
         .catch(e => {
-          if (!signal?.aborted) setError(e.message);
+          if (!signal?.aborted) {
+            if (e.status === 404) setData(null);
+            setError(e.message);
+          }
         }),
     [houseId]
   );
 
-  const checkReceiptNow = useCallback(async () => {
+  const refreshReceipt = useCallback(async () => {
     const active = receiptRef.current;
-    if (!active?.order?.orderCode || !active?.receiptToken) return;
-    setCheckingReceipt(true);
+    if (!active?.order?.orderCode || !active.receiptToken) return;
+    const request = ++receiptRequest.current;
     try {
       const updated = await depositApi.receipt(active.order.orderCode, active.receiptToken);
-      setReceipt(old =>
-        old?.order?.orderCode === updated.orderCode ? { ...old, order: updated } : old
+      if (request !== receiptRequest.current) return;
+      setReceipt(current =>
+        current?.order.orderCode === updated.orderCode ? { ...current, order: updated } : current
       );
       setReceiptError('');
-    } catch (e) {
-      setReceiptError(e.message);
-    } finally {
-      setCheckingReceipt(false);
+    } catch (error) {
+      if (request === receiptRequest.current) setReceiptError(error.message);
     }
   }, []);
 
-  // SSE live updates + 15s fallback sync for public room list
+  const checkReceiptNow = async () => {
+    if (manualCheck.current) return;
+    manualCheck.current = true;
+    setCheckingReceipt(true);
+    try {
+      await refreshReceipt();
+    } finally {
+      manualCheck.current = false;
+      setCheckingReceipt(false);
+    }
+  };
+
   useEffect(() => {
     const controller = new AbortController();
-    load(controller.signal);
-    const stream = new EventSource(`/api/rooms/stream?houseId=${encodeURIComponent(houseId)}`);
-    stream.onmessage = () => {
-      load(controller.signal);
-      const active = receiptRef.current;
-      if (active && !TERMINAL_DEPOSIT_STATUSES.has(active.order?.status)) {
-        depositApi
-          .receipt(active.order.orderCode, active.receiptToken)
-          .then(order => {
-            if (!controller.signal.aborted) {
-              setReceipt(old =>
-                old?.order?.orderCode === order.orderCode ? { ...old, order } : old
-              );
-              setReceiptError('');
-            }
-          })
-          .catch(e => {
-            if (!controller.signal.aborted) setReceiptError(e.message);
-          });
+    void load(controller.signal);
+    const stop = subscribeRealtime({
+      types: ['house.inventory.changed', 'room.inventory.changed', 'room.availability.changed'],
+      scopes: ['house:' + houseId],
+    }, async event => {
+      if (event.type !== 'room.availability.changed') return load(controller.signal);
+      try {
+        const { room } = await depositApi.detail(houseId, event.resource_id, controller.signal);
+        if (controller.signal.aborted) return;
+        setData(current => current ? {
+          ...current,
+          rooms: [...current.rooms.filter(item => item.roomId !== room.roomId), room],
+        } : current);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error.status === 404) {
+          setData(current => current ? {
+            ...current,
+            rooms: current.rooms.filter(room => String(room.roomId) !== String(event.resource_id)),
+          } : current);
+        } else {
+          setError(error.message);
+        }
       }
-    };
-    const timer = setInterval(() => load(controller.signal), 15000);
+    });
+    const stopCatalog = subscribeRealtime({
+      types: ['room.catalog.changed'], scopes: ['public'], foreground: false,
+    }, () => load(controller.signal));
     return () => {
       controller.abort();
-      stream.close();
-      clearInterval(timer);
+      stop();
+      stopCatalog();
     };
   }, [houseId, load]);
 
-  // 3s receipt polling — stops automatically when order reaches terminal status or unmounts
+  const hasInventory = Boolean(data);
+  useEffect(() => hasInventory ? realtime.watchHouse(houseId) : undefined, [houseId, hasInventory]);
+
   const activeOrderCode = receipt?.order?.orderCode;
-  const activeOrderStatus = receipt?.order?.status;
+  const activeOrderId = receipt?.order?.id;
+  const activeReceiptToken = receipt?.receiptToken;
   useEffect(() => {
-    if (!activeOrderCode || !receiptRef.current?.receiptToken) return;
-    if (TERMINAL_DEPOSIT_STATUSES.has(activeOrderStatus)) return;
-    let stopped = false;
-    const poll = () => {
-      const current = receiptRef.current;
-      if (!current || TERMINAL_DEPOSIT_STATUSES.has(current.order?.status)) return;
-      depositApi
-        .receipt(current.order.orderCode, current.receiptToken)
-        .then(order => {
-          if (!stopped) {
-            setReceipt(old =>
-              old?.order?.orderCode === order.orderCode ? { ...old, order } : old
-            );
-            setReceiptError('');
-          }
-        })
-        .catch(e => {
-          if (!stopped) setReceiptError(e.message);
-        });
-    };
-    poll();
-    const timer = setInterval(poll, 3000);
+    if (!activeOrderCode || !activeReceiptToken) return;
+    void refreshReceipt();
+    const stop = subscribeRealtime({
+      types: ['deposit.*'],
+      scopes: activeOrderId == null ? [] : ['deposit:' + activeOrderId],
+    }, refreshReceipt);
+    const unwatch = realtime.watchDeposit(activeOrderCode, activeReceiptToken);
     return () => {
-      stopped = true;
-      clearInterval(timer);
+      receiptRequest.current++;
+      stop();
+      unwatch();
     };
-  }, [activeOrderCode, activeOrderStatus]);
+  }, [activeOrderCode, activeOrderId, activeReceiptToken, refreshReceipt]);
+
+  function handleOrderUpdate(order) {
+    receiptRequest.current++;
+    setReceipt(current => {
+      if (current?.order.orderCode !== order.orderCode) return current;
+      if (TERMINAL_DEPOSIT_STATUSES.has(current.order.status) &&
+          !TERMINAL_DEPOSIT_STATUSES.has(order.status)) return current;
+      return { ...current, order };
+    });
+    setReceiptError('');
+    void refreshReceipt();
+  }
 
   // Restore saved order from sessionStorage on reload
   useEffect(() => {
@@ -225,7 +249,7 @@ function RoomDepositContent({ houseId }) {
     Number(currentSelected.deposit) > 0;
   const transferEnabled = data?.transferEnabled === true;
 
-  async function handleCreateDeposit({ name, phone, method: chosenMethod }) {
+  async function handleCreateDeposit({ name, phone, email, method: chosenMethod }) {
     if (flight.current || !selected) return;
     if (!canReserve) {
       setFormError('Phòng vừa thay đổi trạng thái và không còn sẵn sàng để đặt cọc. Vui lòng chọn phòng khác.');
@@ -245,6 +269,7 @@ function RoomDepositContent({ houseId }) {
         roomId: selected.roomId,
         name,
         phone,
+        email,
         method: chosenMethod,
       });
       setReceipt({
@@ -557,6 +582,7 @@ function RoomDepositContent({ houseId }) {
             error={receiptError}
             checking={checkingReceipt}
             onCheckStatus={checkReceiptNow}
+            onOrderUpdate={handleOrderUpdate}
             onClose={() => setReceiptOpen(false)}
           />
         )}

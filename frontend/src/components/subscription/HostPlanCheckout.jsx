@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, X } from 'lucide-react';
 import { request } from '../../services/auth.js';
+import {subscribeRealtime} from '../../services/realtime.js';
 import { formatVndPrice } from './subscription-helpers.js';
 import {
   isOrderPendingAndValid,
@@ -106,14 +107,15 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     setModalOpen(true);
   }, [eligible, urlCode, returnedFromPayOs]);
 
-  // Single clean polling loop per activeCode (4s while modal open, 8s while closed, stops on terminal)
+  // Read once, then reconcile only on a committed payment event or foreground.
   useEffect(() => {
     if (!eligible || !activeCode) return;
     const controller = new AbortController();
     const polledCode = activeCode;
-    let timer;
+    let reading=false;
 
     async function readOrder() {
+      if(reading||controller.signal.aborted)return;reading=true;
       try {
         const result = await request(`/${polledCode}`, { basePath, signal: controller.signal });
         if (controller.signal.aborted || activeCodeRef.current !== polledCode) return;
@@ -121,8 +123,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
         setError('');
         if (result.status === 'OPEN') {
           writeStoredPending(userId, result.orderCode, storedPending?.planId ?? null);
-          const nextDelay = modalOpen ? 4000 : 8000;
-          timer = setTimeout(readOrder, nextDelay);
         } else {
           clearStoredPending(userId);
           setStoredPending(null);
@@ -142,16 +142,16 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
           return;
         }
         setError(cause.message);
-        timer = setTimeout(readOrder, 6000);
-      }
+      } finally {reading=false;}
     }
 
     readOrder();
+    const unsubscribe=subscribeRealtime({types:['host.plan.purchase.updated'],scopes:[`user:${userId}`]},event=>{if(!event.resource_id||String(event.resource_id)===String(activeCode))void readOrder();});
     return () => {
       controller.abort();
-      clearTimeout(timer);
+      unsubscribe();
     };
-  }, [eligible, activeCode, modalOpen, reload, onOrderConfirmed, userId]);
+  }, [eligible, activeCode, reload, onOrderConfirmed, userId]);
 
   const clearUrlCheckoutParams = useCallback(() => {
     setParams(previous => {

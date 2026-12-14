@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class HostViewingService {
+    @Transactional(readOnly=true)
+    public Viewing detail(Integer id){return bookings.findByBookingIdAndRoomType_Property_Owner_UserId(id,authService.getCurrentUser().getUserId()).map(Viewing::from).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy yêu cầu xem phòng."));}
     private final AuthService authService;
     private final PropertyRepository properties;
     private final PropertyRegistrationRepository registrations;

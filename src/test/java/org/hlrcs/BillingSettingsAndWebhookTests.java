@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
 class BillingSettingsAndWebhookTests {
+    @Autowired RealtimeEventLogRepository realtimeEvents;
     @Autowired UserRepository users;
     @Autowired PropertyRepository properties;
     @Autowired RoomTypeRepository types;
@@ -241,6 +242,7 @@ class BillingSettingsAndWebhookTests {
         assertEquals("CONNECTED", afterPartial.path("paymentQr").path("reconciliationStatus").asText());
 
         // 7. Duplicate webhook with same externalTxId MUST be idempotent (no double credit!)
+        long eventCountBeforeDuplicate=realtimeEvents.count();
         var dupWh = call(null, "POST", "/api/webhooks/bank-reconciliation/" + prop.getPropertyId(), Map.of(
                 "externalTxId", "TX-VCB-001",
                 "amount", "1000000",
@@ -249,6 +251,7 @@ class BillingSettingsAndWebhookTests {
         ), Map.of("X-Webhook-Secret", secret));
         assertEquals(200, dupWh.statusCode());
         assertTrue(json.readTree(dupWh.body()).path("data").path("duplicate").asBoolean());
+        assertEquals(eventCountBeforeDuplicate,realtimeEvents.count(),"A duplicate webhook must not enqueue another event");
         var afterDup = json.readTree(call(hostToken, "GET", "/api/host/room-billing/" + bill1Id, null).body()).path("data");
         assertEquals(0, new BigDecimal("1300000").compareTo(new BigDecimal(afterDup.path("bill").path("paidAmount").asText())));
 

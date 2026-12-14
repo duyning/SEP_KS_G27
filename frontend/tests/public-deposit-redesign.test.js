@@ -85,6 +85,10 @@ test('computeCountdownState derives remaining time strictly from expiresAt witho
   assert.equal(half.percent, 50);
   assert.equal(half.timedOut, false);
 
+  const tenMinuteHold = computeCountdownState('2026-12-10T10:05:00Z', now, 600);
+  assert.equal(tenMinuteHold.formatted, '05:00');
+  assert.equal(tenMinuteHold.percent, 50);
+
   const expired = computeCountdownState('2026-12-10T09:59:50Z', now, 1800);
   assert.equal(expired.formatted, '00:00');
   assert.equal(expired.percent, 0);
@@ -101,14 +105,14 @@ test('Public booking & deposit screens satisfy Mobile-First UI, stepper, radio c
   const checkout = read('src/components/public-deposit/PaymentCheckoutDialog.jsx');
   const css = read('src/styles/public-deposit.css');
 
-  // Screen 1: Header, Property Overview, Filter Switch, Accordion, SSE + polling cleanup
+  // Screen 1: Header, Property Overview, Filter Switch, Accordion, realtime subscription cleanup
   assert.match(page, /<BrandLogo/);
   assert.match(page, /Đơn cọc của bạn/);
   assert.match(page, /Chỉ hiển thị phòng còn trống/);
   assert.match(page, /Tổng số tầng/);
   assert.match(page, /Tổng số phòng/);
   assert.match(page, /resolveDefaultOpenFloorKey/);
-  assert.match(page, /TERMINAL_DEPOSIT_STATUSES\.has\(activeOrderStatus\)/);
+  assert.match(page, /realtime\.watchDeposit\(activeOrderCode, activeReceiptToken\)/);
   assert.match(page, /sessionStorage\.getItem\(`deposit-\$\{houseId\}`\)/);
 
   // Screen 2: Gallery swipe + thumbnails + collapsible description + sticky action bar
@@ -144,7 +148,7 @@ test('Public booking & deposit screens satisfy Mobile-First UI, stepper, radio c
   assert.match(checkout, /Cần chủ trọ đối soát giao dịch/);
   assert.match(checkout, /Mất kết nối mạng/);
   // QR only shown for WAITING_TRANSFER, never for PENDING_CASH_CONFIRM
-  assert.match(checkout, /\{isWaitingTransfer && \([\s\S]*order\.qrUrl/);
+  assert.match(checkout, /\{isWaitingTransfer && !showContactForm && \([\s\S]*order\.qrUrl/);
 
   // Responsive Mobile-First CSS: 100dvh full-screen modal on mobile, safe-area-inset-bottom, 2-col detail on desktop, 48px inputs/buttons
   assert.match(css, /100dvh/);

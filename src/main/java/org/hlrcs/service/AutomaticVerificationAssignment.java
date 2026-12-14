@@ -14,6 +14,7 @@ import java.util.*;
 
 @Service @Slf4j
 public class AutomaticVerificationAssignment {
+    @org.springframework.beans.factory.annotation.Autowired private VerificationRealtime realtime;
     public record Submitted(Integer registrationId) {}
     private final VerificationAssignmentQueueRepository queue;
     private final PropertyRegistrationRepository registrations;
@@ -78,6 +79,7 @@ public class AutomaticVerificationAssignment {
                 row.setAssignedStaff(staff);
                 row.setAssignmentVersion(row.getAssignmentVersion()+1);
                 registrations.saveAndFlush(row);
+                if(realtime!=null)realtime.changed(row,null);
                 events.saveAndFlush(PropertyAssignmentEvent.builder().registration(row)
                     .assignmentVersion(row.getAssignmentVersion()).newStaffId(staff.getUserId())
                     .actor("SYSTEM:auto-assignment").action("ASSIGNED").build());

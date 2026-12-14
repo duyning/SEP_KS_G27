@@ -16,8 +16,9 @@ public class RoomSheetWebhookController {
     public ResponseEntity<Void> notify(@RequestHeader(value = "X-Goog-Channel-ID", defaultValue = "") String channelId,
                                        @RequestHeader(value = "X-Goog-Channel-Token", defaultValue = "") String token,
                                        @RequestHeader(value = "X-Goog-Resource-ID", defaultValue = "") String resourceId,
-                                       @RequestHeader(value = "X-Goog-Resource-State", defaultValue = "") String state) {
-        service.wake(channelId, token, resourceId, state);
+                                       @RequestHeader(value = "X-Goog-Resource-State", defaultValue = "") String state,
+                                       @RequestHeader(value = "X-Goog-Message-Number", defaultValue = "") String message) {
+        service.wake(channelId, token, resourceId, state,message);
         return ResponseEntity.noContent().build();
     }
 }

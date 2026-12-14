@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -17,6 +17,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
+import DepositContactFields, { readDepositContact, validateDepositContact } from '../DepositContactFields.jsx';
+import { depositApi } from '../../services/room-deposits.js';
+import { subscribeUiClock } from '../../services/ui-clock.js';
 import {
   computeCountdownState,
   copyTextSafe,
@@ -34,6 +37,7 @@ export default function PaymentCheckoutDialog({
   error = '',
   checking = false,
   onCheckStatus,
+  onOrderUpdate,
   onClose,
 }) {
   const { order } = receipt;
@@ -43,6 +47,11 @@ export default function PaymentCheckoutDialog({
   const [imageError, setImageError] = useState(false);
   const [imageAttempt, setImageAttempt] = useState(0);
   const [savingQr, setSavingQr] = useState(false);
+  const [editingContact, setEditingContact] = useState(false);
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactError, setContactError] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const contactFlight = useRef(false);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
@@ -60,8 +69,7 @@ export default function PaymentCheckoutDialog({
   useEffect(() => {
     if (!isPending || !order.expiresAt) return;
     setNowMs(Date.now());
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
+    return subscribeUiClock(() => setNowMs(Date.now()), 1000);
   }, [isPending, order.expiresAt]);
 
   useEffect(() => {
@@ -75,9 +83,15 @@ export default function PaymentCheckoutDialog({
     };
   }, []);
 
-  const countdown = computeCountdownState(order.expiresAt, nowMs);
+  const holdSeconds = (Date.parse(order.expiresAt) - Date.parse(order.createdAt)) / 1000;
+  const countdown = computeCountdownState(order.expiresAt, nowMs, holdSeconds);
+  const canEditContact = isPending && !countdown.timedOut && Boolean(receipt.receiptToken && onOrderUpdate);
+  const showContactForm = editingContact && canEditContact;
   const isWaitingTransfer = order.status === 'WAITING_TRANSFER' && !countdown.timedOut;
   const isWaitingCash = order.status === 'PENDING_CASH_CONFIRM' && !countdown.timedOut;
+  useEffect(() => {
+    if (!canEditContact) setEditingContact(false);
+  }, [canEditContact]);
   const isAwaitingExpirySync = isPending && countdown.timedOut;
   const isPaid = order.status === 'PAID';
   const isExpired = order.status === 'EXPIRED';
@@ -96,6 +110,35 @@ export default function PaymentCheckoutDialog({
     if (result.ok) {
       setCopiedKey(key);
       window.setTimeout(() => setCopiedKey(prev => (prev === key ? '' : prev)), 2000);
+    }
+  }
+
+  async function handleSaveContact(event) {
+    event.preventDefault();
+    if (!canEditContact || contactFlight.current) return;
+    const contact = readDepositContact(event.currentTarget);
+    const invalid = validateDepositContact(contact);
+    if (invalid) {
+      setContactError(invalid.message);
+      event.currentTarget.elements[invalid.field].focus();
+      return;
+    }
+    contactFlight.current = true;
+    setSavingContact(true);
+    setContactError('');
+    setContactMessage('');
+    try {
+      const updated = await depositApi.updateContact(order.orderCode, receipt.receiptToken, contact);
+      onOrderUpdate(updated);
+      setEditingContact(false);
+      setContactMessage(updated.status === 'EXPIRED'
+        ? 'Đơn đã hết hạn. Thông tin liên hệ không được thay đổi.'
+        : 'Đã lưu thông tin liên hệ. Thời gian giữ phòng không thay đổi.');
+    } catch (error) {
+      setContactError(error.message);
+    } finally {
+      contactFlight.current = false;
+      setSavingContact(false);
     }
   }
 
@@ -136,14 +179,14 @@ export default function PaymentCheckoutDialog({
     <div className="pbd-sticky-bar pbd-payment-actions">
       {isPending ? (
         <>
-          <button type="button" className="pbd-btn pbd-btn-sm" onClick={onClose}>
+          <button type="button" className="pbd-btn pbd-btn-sm" disabled={savingContact} onClick={onClose}>
             Đóng
           </button>
           {onCheckStatus && (
             <button
               type="button"
               className="pbd-btn pbd-btn-primary"
-              disabled={checking || isOffline}
+              disabled={checking || isOffline || savingContact}
               onClick={onCheckStatus}
             >
               <RefreshCw size={15} className={checking ? 'pbd-spin' : undefined} aria-hidden="true" />
@@ -155,6 +198,7 @@ export default function PaymentCheckoutDialog({
         <button
           type="button"
           className="pbd-btn pbd-btn-primary pbd-btn-full"
+          disabled={savingContact}
           onClick={onClose}
         >
           Quay lại danh sách phòng
@@ -170,6 +214,7 @@ export default function PaymentCheckoutDialog({
       className="pbd-modal pbd-payment-modal"
       maxWidth={isWaitingTransfer ? '620px' : '540px'}
       onClose={onClose}
+      closeDisabled={savingContact}
       footer={footer}
     >
       <div className="pbd-dialog-scroll">
@@ -267,7 +312,7 @@ export default function PaymentCheckoutDialog({
         )}
 
         {/* STATE 1: WAITING_TRANSFER (Active VietQR + Bank Transfer Info) */}
-        {isWaitingTransfer && (
+        {isWaitingTransfer && !showContactForm && (
           <>
             {order.qrUrl && (
               <section className="pbd-qr-card" aria-label="Mã VietQR thanh toán đặt cọc">
@@ -408,7 +453,7 @@ export default function PaymentCheckoutDialog({
         )}
 
         {/* STATE 2: PENDING_CASH_CONFIRM (NO Bank QR shown!) */}
-        {isWaitingCash && (
+        {isWaitingCash && !showContactForm && (
           <section className="pbd-state-card" aria-label="Hướng dẫn đặt cọc tiền mặt">
             <span className="pbd-state-icon is-teal" aria-hidden="true">
               <Banknote size={30} />
@@ -436,6 +481,50 @@ export default function PaymentCheckoutDialog({
             </div>
           </section>
         )}
+
+        <section className="pbd-form-card" aria-labelledby="pbd-receipt-contact-heading">
+          <h4 id="pbd-receipt-contact-heading">Thông tin người đặt cọc</h4>
+          {showContactForm ? (
+            <form className="deposit-form deposit-contact-form" onSubmit={handleSaveContact}>
+              <DepositContactFields
+                contact={{ name: order.tenantName, phone: order.tenantPhone, email: order.tenantEmail }}
+                disabled={savingContact}
+                autoFocus
+                helpId="pbd-receipt-email-help"
+              />
+              <div className="deposit-contact-actions">
+                <button
+                  type="button"
+                  className="pbd-btn pbd-btn-sm"
+                  disabled={savingContact}
+                  onClick={() => { setEditingContact(false); setContactError(''); }}
+                >
+                  Hủy sửa
+                </button>
+                <button type="submit" className="pbd-btn pbd-btn-primary pbd-btn-sm" disabled={savingContact}>
+                  {savingContact ? 'Đang lưu…' : 'Lưu thông tin'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <dl className="pbd-summary-dl">
+                <div><dt>Họ tên</dt><dd>{order.tenantName || 'Chưa cập nhật'}</dd></div>
+                <div><dt>Số điện thoại</dt><dd>{order.tenantPhone || 'Chưa cập nhật'}</dd></div>
+                <div><dt>Email</dt><dd>{order.tenantEmail || 'Chưa cập nhật'}</dd></div>
+              </dl>
+              {canEditContact && (
+                <button type="button" className="pbd-btn pbd-btn-sm" onClick={() => {
+                  setEditingContact(true); setContactError(''); setContactMessage('');
+                }}>
+                  Sửa thông tin liên hệ
+                </button>
+              )}
+            </>
+          )}
+          {contactError && <p className="pbd-field-error" role="alert">{contactError}</p>}
+          {contactMessage && <p role="status">{contactMessage}</p>}
+        </section>
 
         {/* STATE 3: AWAITING BACKEND EXPIRY CONFIRMATION (Old QR disabled!) */}
         {isAwaitingExpirySync && (
@@ -509,9 +598,20 @@ export default function PaymentCheckoutDialog({
               <XCircle size={32} />
             </span>
             <h4>Đơn đặt cọc đã bị hủy</h4>
-            <p>
-              Đơn <strong>{order.orderCode}</strong> đã bị hủy. Bạn có thể quay lại danh sách phòng để chọn phòng khác.
-            </p>
+            {order.cancellationReason === 'CASH_NOT_RECEIVED' ? (
+              <>
+                <p>Chủ trọ ghi nhận chưa nhận tiền mặt. Đơn đã bị hủy và phòng đã được mở lại.</p>
+                <p>Nếu bạn đã giao tiền, hãy liên hệ chủ trọ trước khi đặt cọc hoặc thanh toán lại.</p>
+                <p role="status">{{
+                  PENDING: 'Thông báo email đang chờ gửi.',
+                  SENT: 'Đã gửi thông báo. Hãy kiểm tra cả thư rác.',
+                  FAILED: 'Chưa gửi được thông báo. Vui lòng lưu mã đơn và liên hệ chủ trọ.',
+                  UNAVAILABLE: 'Đơn này chưa có email hợp lệ để gửi thông báo.',
+                }[order.cashRejectionEmailStatus]}</p>
+              </>
+            ) : (
+              <p>Đơn <strong>{order.orderCode}</strong> đã bị hủy. Bạn có thể quay lại danh sách phòng để chọn phòng khác.</p>
+            )}
           </section>
         )}
 

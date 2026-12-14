@@ -23,6 +23,7 @@ import java.util.Map;
 @Service @RequiredArgsConstructor
 public class HostRoomsService {
     @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
+    @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtime;
     private final AuthService auth;
     private final UserRepository users;
     private final RoomRepository rooms;
@@ -50,6 +51,7 @@ public class HostRoomsService {
         if (!"OCCUPIED".equals(room.getStatus())) invalidate(room.getRoomType());
         room.setStatus("OCCUPIED");
         room.setConfirmedAt(LocalDateTime.now());
+        realtime.room(room);
         return new TenancyResult(mapper.summary(room), tenancies.profile(room));
     }
 
@@ -57,6 +59,7 @@ public class HostRoomsService {
     public RoomTenancyService.Profile addOccupant(Integer id, String key, RoomTenancyRequest.Occupant request) {
         var room = ownedForTenancyUpdate(id);
         tenancies.addOccupant(room, key, request);
+        realtime.room(room);
         return tenancies.profile(room);
     }
 
@@ -64,6 +67,7 @@ public class HostRoomsService {
     public RoomTenancyService.Profile markOccupantLeft(Integer id, String key, Long occupantId, RoomTenancyRequest.Dated request) {
         var room = ownedForTenancyUpdate(id);
         tenancies.markLeft(room, key, occupantId, request.date());
+        realtime.room(room);
         return tenancies.profile(room);
     }
 
@@ -76,6 +80,7 @@ public class HostRoomsService {
         applyLease(room, "VACANT", null, null, false);
         room.setStatus("VACANT");
         room.setConfirmedAt(LocalDateTime.now());
+        realtime.room(room);
         return new TenancyResult(mapper.summary(room), tenancies.profile(room));
     }
 
@@ -141,14 +146,14 @@ public class HostRoomsService {
 
     @Transactional(readOnly=true)
     public HostRoomsResponse list(Integer propertyId,Integer typeId) {
+        return list(propertyId,typeId,false);
+    }
+    @Transactional(readOnly=true)
+    public HostRoomsResponse list(Integer propertyId,Integer typeId,boolean compact) {
         var data=typeService.getRoomTypes(propertyId);
         if(typeId!=null&&data.roomTypes().stream().noneMatch(type->type.roomTypeId().equals(typeId)))throw new ResourceNotFoundException("Không tìm thấy loại phòng trong nhà trọ của bạn.");
-        Integer ownerId = auth.getCurrentUser().getUserId();
-        var filteredRooms = rooms.findByProperty_Owner_UserIdOrderByRoomNumberAsc(ownerId).stream()
-                .filter(room->propertyId==null||room.getProperty().getPropertyId().equals(propertyId))
-                .toList();
-        var rows = mapper.summaries(ownerId, filteredRooms);
-        return new HostRoomsResponse(data.properties(),data.pendingRegistrationCount(),data.roomTypes(),rows);
+        var rows=data.roomTypes().stream().flatMap(type->type.rooms().stream()).sorted(java.util.Comparator.comparing(org.hlrcs.dto.response.HostRoomsResponse.RoomSummary::roomNumber)).toList();
+        return new HostRoomsResponse(data.properties(),data.pendingRegistrationCount(),compact?data.roomTypes().stream().map(org.hlrcs.dto.response.HostRoomTypesResponse.RoomTypeSummary::withoutNestedRooms).toList():data.roomTypes(),rows);
     }
     private Room owned(Integer id) {
         return rooms.findById(id).filter(room->room.getProperty().getOwner().getUserId().equals(auth.getCurrentUser().getUserId()))
@@ -195,6 +200,7 @@ public class HostRoomsService {
         room.setRoomType(type);room.setRoomNumber(number);room.setFloor(floor);room.setStatus(value.status());room.setCustomPrice(value.customPrice());
         try{rooms.saveAndFlush(room);}catch(org.springframework.dao.DataIntegrityViolationException error){throw new AppException("Số phòng đã tồn tại. Vui lòng tải lại và chọn ký hiệu khác.",HttpStatus.CONFLICT);}
         if (id == null) hostPlans.quotaChanged(owner.getUserId());
+        realtime.room(room);
         return mapper.summary(room);
     }
     private void invalidate(org.hlrcs.entity.RoomType type) {
@@ -233,6 +239,7 @@ public class HostRoomsService {
         invalidate(room.getRoomType());
         room.setStatus(status);
         room.setConfirmedAt(null);
+        realtime.room(room);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED, rollbackFor=Exception.class)
     public java.util.List<HostRoomsResponse.RoomSummary> updateStatuses(org.hlrcs.dto.request.RoomStatusRequest value){
@@ -300,6 +307,7 @@ public class HostRoomsService {
             }
         }
         rooms.saveAllAndFlush(selected);
+        selected.forEach(realtime::room);
         return mapper.summaries(owner.getUserId(), selected);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
@@ -323,7 +331,8 @@ public class HostRoomsService {
         created.stream().map(Room::getRoomType).distinct().forEach(this::invalidate);
         try{rooms.saveAllAndFlush(created);}catch(org.springframework.dao.DataIntegrityViolationException e){throw new AppException("Có số phòng đã tồn tại. Tải lại dữ liệu và kiểm tra danh sách.",HttpStatus.CONFLICT);}
         hostPlans.quotaChanged(owner.getUserId());
-        return created.stream().map(mapper::summary).toList();
+        created.forEach(realtime::room);
+        return mapper.summaries(owner.getUserId(), created);
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public java.util.List<HostRoomsResponse.RoomSummary> publish(org.hlrcs.dto.request.RoomPublicationRequest request) {
@@ -339,7 +348,8 @@ public class HostRoomsService {
             throw new ResourceNotFoundException("Có phòng không thuộc nhà trọ của bạn. Chưa cập nhật phòng nào.");
         for (var room : inventory) setRoomVisibility(room, ids.contains(room.getRoomId()));
         rooms.saveAllAndFlush(inventory);
-        return inventory.stream().map(mapper::summary).toList();
+        inventory.forEach(realtime::room);
+        return mapper.summaries(owner.getUserId(), inventory);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -362,7 +372,9 @@ public class HostRoomsService {
     private void setRoomVisibility(Room room, boolean visible) {
         if (room.isPublicVisible() != visible) {
             invalidate(room.getRoomType());
+            realtime.room(room); // Notify previous public viewers before hiding.
             room.setPublicVisible(visible);
+            realtime.room(room);
         }
     }
 
@@ -371,6 +383,7 @@ public class HostRoomsService {
         var owner = users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();var room=owned(id);
         if("OCCUPIED".equals(room.getStatus()))throw new AppException("Phòng đang có người thuê. Cần cập nhật trạng thái thực tế trước khi xóa.",HttpStatus.CONFLICT);
         invalidate(room.getRoomType());
+        realtime.room(room);
         rooms.delete(room);rooms.flush();
         hostPlans.quotaChanged(owner.getUserId());
     }

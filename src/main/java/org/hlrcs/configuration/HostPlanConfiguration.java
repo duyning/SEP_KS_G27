@@ -24,6 +24,7 @@ public class HostPlanConfiguration implements WebMvcConfigurer {
     if(controller.equals("HostInvoicePaymentSettingsController")||controller.equals("HostBankAccountController")||controller.equals("HostPropertyPaymentSettingsController")||controller.equals("HostBillingSettingsController")&&!action.equals("assignTransaction"))feature=Feature.E_INVOICE;
     if(controller.equals("InvoicePaymentController")&&action.equals("draftPaymentPreview"))feature=Feature.E_INVOICE;
    }
+   if(feature==Feature.ROOM_DEPOSIT && (plans.has(auth.getCurrentUser().getUserId(),Feature.E_INVOICE)))return true;
    if(feature!=null)plans.require(auth.getCurrentUser().getUserId(),feature);
    return true;
   }

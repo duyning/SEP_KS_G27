@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '../../services/ui-clock.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -82,8 +83,8 @@ export default function PlanPaymentModal({
   useEffect(() => {
     if (!isOpen || !countdownExpiresAt) return;
     setNowMs(Date.now());
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = subscribeUiClock(() => setNowMs(Date.now()), 1000);
+    return () => stopUiClock(timer);
   }, [isOpen, countdownExpiresAt]);
 
   if (!isOpen) return null;

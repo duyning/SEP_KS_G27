@@ -1,3 +1,4 @@
+import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,8 +59,8 @@ export default function HostViewingDetailScreen() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => clearInterval(timer);
+    const timer = subscribeUiClock(() => setNowMs(Date.now()), 30_000);
+    return () => stopUiClock(timer);
   }, []);
 
   const request = useMemo(

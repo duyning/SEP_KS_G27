@@ -52,7 +52,9 @@ public class CommunityRealtimeService {
 
     @jakarta.annotation.PostConstruct
     public void start() { heartbeatClock.scheduleWithFixedDelay(this::heartbeat, 15, 15, TimeUnit.SECONDS); }
-    public void heartbeat() { for (var client : clients) send(client, Map.of("type", "heartbeat")); }
+    public void heartbeat() {
+        for (var client : clients) send(client, SseEmitter.event().comment("heartbeat"));
+    }
 
     private boolean valid(Client client) {
         if (now.getAsLong() >= client.expiresAt()) return false;
@@ -61,12 +63,15 @@ public class CommunityRealtimeService {
                 && u.getRole() == client.role() && tokens.isCurrentSession(client.token(), u)).isPresent();
     }
     private void send(Client client, Map<String, Object> data) {
+        send(client, SseEmitter.event().name("community").data(data));
+    }
+    private void send(Client client, SseEmitter.SseEventBuilder event) {
         try {
             sender.execute(() -> {
                 if (!clients.contains(client)) return;
                 try {
                     if (!valid(client)) { close(client); return; }
-                    client.emitter().send(SseEmitter.event().name("community").data(data));
+                    client.emitter().send(event);
                 } catch (Exception error) { close(client); }
             });
         } catch (RejectedExecutionException full) { close(client); }

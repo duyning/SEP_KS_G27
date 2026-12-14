@@ -28,6 +28,7 @@ import java.util.Objects;
 @Service
 @lombok.extern.slf4j.Slf4j
 public class HostPlanPurchaseService {
+    @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     private static final Duration CHECKOUT_TTL = Duration.ofMinutes(30);
     private static final Duration CHECK_INTERVAL = Duration.ofSeconds(30);
     private static final SecureRandom ORDER_CODES = new SecureRandom();
@@ -185,13 +186,14 @@ public class HostPlanPurchaseService {
         tx.executeWithoutResult(status -> purchases.lockByOrderCode(orderCode)
                 .filter(order -> order.getStatus() == Status.OPEN && order.getPaymentLinkId() == null
                         && !order.getExpiresAt().isAfter(Instant.now()))
-                .ifPresent(order -> order.setStatus(Status.EXPIRED)));
+                .ifPresent(order -> {order.setStatus(Status.EXPIRED);if(realtime!=null)realtime.record("host.plan.purchase.updated",order.getOrderCode(),java.util.List.of("user:"+order.getHostId()));}));
     }
 
     private void apply(long orderCode, PayOsClient.Link verified) {
         tx.executeWithoutResult(status -> {
             var purchase = purchases.lockByOrderCode(orderCode).orElseThrow();
             if (purchase.getStatus() == Status.PAID) return;
+            var previousStatus=purchase.getStatus();var previousReceived=purchase.getReceivedAmount();
             if (!matches(purchase, verified)) throw payOsMismatch();
             purchase.setPaymentLinkId(verified.id());
             if (verified.amountPaid() > 0 &&
@@ -205,6 +207,7 @@ public class HostPlanPurchaseService {
                 case "EXPIRED" -> closeUnpaid(purchase, verified, Status.EXPIRED);
                 default -> { /* Pending or processing: leave the order open. */ }
             }
+            if(realtime!=null&&(previousStatus!=purchase.getStatus()||!Objects.equals(previousReceived,purchase.getReceivedAmount())))realtime.record("host.plan.purchase.updated",purchase.getOrderCode(),java.util.List.of("user:"+purchase.getHostId()));
         });
     }
 
