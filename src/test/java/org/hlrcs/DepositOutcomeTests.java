@@ -1,0 +1,216 @@
+package org.hlrcs;
+
+import org.hlrcs.entity.*;
+import org.hlrcs.entity.enums.*;
+import org.hlrcs.repository.*;
+import org.hlrcs.service.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.awaitility.Awaitility.await;
+
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:deposit-outcomes;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.jpa.show-sql=false","app.deposits.email.enabled=false","app.push.expo.enabled=false",
+        "app.sepay.poll-enabled=false","app.room-sheet.worker-delay=PT1H"})
+@ActiveProfiles("test")
+class DepositOutcomeTests {
+    @Autowired RoomDepositService service;
+    @Autowired UserRepository users;
+    @Autowired PropertyRepository properties;
+    @Autowired PropertyRegistrationRepository registrations;
+    @Autowired RoomTypeRepository types;
+    @Autowired RoomRepository rooms;
+    @Autowired DepositLogRepository deposits;
+    @Autowired DepositEmailDeliveryRepository deliveries;
+    @Autowired SepayConnectionRepository links;
+    @Autowired RoomTenancyRepository tenancies;
+    @Autowired RentalContractRepository contracts;
+    @Autowired RoomMapping mapping;
+    @Autowired HostDashboardService dashboard;
+    @Autowired RoomDepositReservations reservations;
+    @Autowired RealtimeOutbox realtime;
+    @Autowired PlatformTransactionManager manager;
+    @Autowired jakarta.validation.Validator validator;
+    @Autowired ObjectProvider<JavaMailSender> mailProvider;
+    @Autowired ObjectMapper json;
+    @MockitoBean AuthService auth;
+    @MockitoBean HostPlanService plans;
+    @MockitoBean SepayLinkService sepay;
+    @MockitoBean PropertyBillingConfigService reconciliation;
+    @MockitoBean JavaMailSender sender;
+    @MockitoBean BillingEmailService emailSettings;
+    private static final AtomicInteger phones=new AtomicInteger();
+    record Fixture(User owner,Property house,Room room) {}
+    private TransactionTemplate tx(){return new TransactionTemplate(manager);}
+
+    @BeforeEach void prepare(){
+        deliveries.deleteAll();
+        when(emailSettings.isConfigured()).thenReturn(true);when(emailSettings.isRecipientAllowed(anyString())).thenReturn(true);
+        when(emailSettings.effectiveFrom()).thenReturn("nesthub@test.invalid");
+        when(plans.has(anyInt(),any())).thenReturn(true);
+    }
+    private Fixture fixture(){
+        var owner=users.saveAndFlush(User.builder().email(UUID.randomUUID()+"@test.invalid").fullName("Owner fixture").passwordHash("test").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
+        when(auth.getCurrentUser()).thenReturn(owner);
+        var registration=registrations.saveAndFlush(PropertyRegistration.builder().user(owner).name("Deposit fixture").status(RegistrationStatus.APPROVED).build());
+        var house=properties.saveAndFlush(Property.builder().owner(owner).registration(registration).name("Deposit fixture").status("ACTIVE").build());
+        var type=types.saveAndFlush(RoomType.builder().property(house).roomType("Studio").price(new BigDecimal("2500000")).deposit(new BigDecimal("500000")).build());
+        var room=rooms.saveAndFlush(Room.builder().property(house).roomType(type).roomNumber("101").floor("1").status("VACANT").publicVisible(true).build());
+        var bank=new SepayConnection();bank.setOwnerId(owner.getUserId());bank.setPersonalTokenCipher("test-only");bank.setPersonalAccountId(UUID.randomUUID().toString());bank.setAccountNumber("123456789");bank.setBankCode("MB");links.saveAndFlush(bank);
+        return new Fixture(owner,house,room);
+    }
+    @SuppressWarnings("unchecked") private Map<String,Object> create(Fixture f,String method){
+        return (Map<String,Object>)service.create(f.house.getPropertyId(),f.room.getRoomId(),"Người đặt cọc","09"+String.format("%08d",phones.incrementAndGet()),"tenant@test.invalid",method);
+    }
+    @SuppressWarnings("unchecked") private DepositLog order(Map<String,Object> result){return deposits.findById(((Number)((Map<String,Object>)result.get("order")).get("id")).longValue()).orElseThrow();}
+    private List<DepositEmailDelivery> mail(DepositLog order){return deliveries.findAll().stream().filter(e->e.getDepositId().equals(order.getId())).toList();}
+    private DepositEmailNotifications worker(){return new DepositEmailNotifications(deposits,deliveries,rooms,mailProvider,emailSettings,event->{},manager,validator,realtime,true);}
+    private void transfer(Fixture f,DepositLog order,String event,String account,int amount){
+        service.webhook(f.owner.getUserId(),"Apikey test",json.valueToTree(Map.of("id",event,"transferType","in","transferAmount",amount,"accountNumber",account,"content",order.getOrderCode(),"referenceCode",event)));
+    }
+
+    @Test void cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail(){
+        var f=fixture();var result=create(f,"CASH");var order=order(result);
+        service.cash(order.getId(),true);service.cash(order.getId(),true);
+        var saved=deposits.findById(order.getId()).orElseThrow();
+        assertEquals("PAID",saved.getStatus());assertEquals("DEPOSITED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        assertTrue(tenancies.findByActiveRoomIdAndOwnerId(f.room.getRoomId(),f.owner.getUserId()).isEmpty());
+        assertEquals(Set.of("CREATED","PAID"),mail(order).stream().map(DepositEmailDelivery::getKind).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(2,mail(order).size());assertEquals("PENDING",saved.getNotificationEmailStatus());
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.handover(order.getId()));
+        var summary=tx().execute(s->mapping.summary(rooms.findById(f.room.getRoomId()).orElseThrow()));
+        assertTrue(summary.depositPaid());assertFalse(summary.hasActiveContract());
+        var stats=dashboard.getDashboard();assertEquals(0,stats.occupiedRoomCount());assertEquals(1,stats.depositedRoomCount());assertEquals("0%",stats.occupancyRate());
+        assertThrows(org.hlrcs.exception.AppException.class,()->tx().executeWithoutResult(s->reservations.checkEdit(rooms.findById(f.room.getRoomId()).orElseThrow(),"VACANT")));
+    }
+
+    @Test void cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce(){
+        var f=fixture();var cash=order(create(f,"CASH"));service.cash(cash.getId(),false);service.cash(cash.getId(),false);
+        assertEquals(1,mail(cash).stream().filter(e->e.getKind().equals("CASH_REJECTED")).count());
+        assertEquals("VACANT",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        for(String method:List.of("CASH","SEPAY_TRANSFER")){
+            var expired=order(create(f,method));
+            tx().executeWithoutResult(s->deposits.findById(expired.getId()).orElseThrow().setExpiresAt(Instant.now().minusSeconds(1)));
+            service.expireOrder(expired.getId());service.expireOrder(expired.getId());
+            assertEquals("EXPIRED",deposits.findById(expired.getId()).orElseThrow().getStatus());
+            assertEquals(1,mail(expired).stream().filter(e->e.getKind().equals("EXPIRED")).count());
+        }
+    }
+
+    @Test void transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook(){
+        var f=fixture();var order=order(create(f,"SEPAY_TRANSFER"));
+        transfer(f,order,"under-1","123456789",100);transfer(f,order,"under-1","123456789",100);
+        assertEquals("WAITING_TRANSFER",deposits.findById(order.getId()).orElseThrow().getStatus());
+        transfer(f,order,"paid-1","123456789",500000);transfer(f,order,"paid-1","123456789",500000);
+        assertEquals("DEPOSITED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        assertEquals(3,mail(order).size());assertEquals(Set.of("CREATED","UNDERPAID","PAID"),mail(order).stream().map(DepositEmailDelivery::getKind).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(mail(order).stream().filter(e->e.getKind().equals("UNDERPAID")).findFirst().orElseThrow().getBody().contains("chưa đủ"));
+    }
+
+    @Test void lateAndMismatchedTransfersNotifyWithoutFalselyReservingRoom(){
+        var f=fixture();var order=order(create(f,"SEPAY_TRANSFER"));
+        transfer(f,order,"wrong-bank","987654321",500000);
+        tx().executeWithoutResult(s->deposits.findById(order.getId()).orElseThrow().setExpiresAt(Instant.now().minusSeconds(1)));
+        transfer(f,order,"late-bank","123456789",500000);
+        assertEquals("VACANT",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        assertEquals("EXPIRED",deposits.findById(order.getId()).orElseThrow().getStatus());
+        assertTrue(mail(order).stream().anyMatch(e->e.getKind().equals("ACCOUNT_MISMATCH")));
+        assertTrue(mail(order).stream().anyMatch(e->e.getKind().equals("TRANSFER_REVIEW")));
+    }
+
+    @Test void oldTenantKeepsOccupancyAndBillingWhileNextTenantHasPaidDeposit(){
+        var f=fixture();var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var contract=new RentalContract();contract.setRoomId(f.room.getRoomId());contract.setOwnerId(f.owner.getUserId());contract.setStatus("ACTIVE");contract.setPropertyName("Fixture");contract.setRoomNumber("101");contract.setStartDate(today.minusMonths(1));contract.setEndDate(today.plusDays(3));contract.setDetailsJson("{}");contracts.saveAndFlush(contract);
+        var lease=new RoomTenancy();lease.setRoomId(f.room.getRoomId());lease.setOwnerId(f.owner.getUserId());lease.setActiveRoomId(f.room.getRoomId());lease.setStartDate(contract.getStartDate());lease.setEndDate(contract.getEndDate());lease.setContractId(contract.getId());tenancies.saveAndFlush(lease);
+        tx().executeWithoutResult(s->rooms.findById(f.room.getRoomId()).orElseThrow().setStatus("OCCUPIED"));
+        var order=order(create(f,"CASH"));service.cash(order.getId(),true);
+        assertEquals("PAID",deposits.findById(order.getId()).orElseThrow().getStatus());assertEquals("OCCUPIED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        assertEquals(lease.getId(),tenancies.findByActiveRoomIdAndOwnerId(f.room.getRoomId(),f.owner.getUserId()).orElseThrow().getId());
+        assertTrue(tx().execute(s->mapping.summary(rooms.findById(f.room.getRoomId()).orElseThrow())).depositPaid());
+        tx().executeWithoutResult(s->{var old=tenancies.findById(lease.getId()).orElseThrow();old.setActiveRoomId(null);old.setClosedDate(today);tenancies.flush();var room=rooms.findById(f.room.getRoomId()).orElseThrow();room.setStatus(reservations.afterCheckout(room));});
+        assertEquals("DEPOSITED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+    }
+
+    @Test void successfulAndFailedOutcomesAreDeliveredToEmailAndRetryDoesNotUndoPayment(){
+        var f=fixture();var order=order(create(f,"CASH"));service.cash(order.getId(),false);
+        var worker=worker();
+        try{worker.dispatch();await().atMost(Duration.ofSeconds(8)).until(()->mail(order).stream().allMatch(e->"SENT".equals(e.getStatus())));
+            var messages=org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);verify(sender,atLeast(2)).send(messages.capture());
+            assertTrue(messages.getAllValues().stream().allMatch(m->Arrays.asList(m.getTo()).contains("tenant@test.invalid")));
+            assertTrue(messages.getAllValues().stream().anyMatch(m->m.getText().contains("hủy đơn")));
+        }finally{worker.stop();}
+        var paid=order(create(f,"CASH"));service.cash(paid.getId(),true);
+        doThrow(new MailSendException("fixture SMTP unavailable")).when(sender).send(any(SimpleMailMessage.class));
+        var failedWorker=worker();var target=mail(paid).stream().filter(e->e.getKind().equals("PAID")).findFirst().orElseThrow();
+        try{
+            for(int attempt=1;attempt<=5;attempt++){
+                final int expected=attempt;
+                tx().executeWithoutResult(s->deliveries.findById(target.getId()).orElseThrow().setNextAttemptAt(Instant.now().minusSeconds(1)));
+                failedWorker.dispatch();await().atMost(Duration.ofSeconds(8)).until(()->{var e=deliveries.findById(target.getId()).orElseThrow();return e.getAttempts()>=expected&&e.getClaimToken()==null;});
+            }
+            assertEquals("FAILED",deliveries.findById(target.getId()).orElseThrow().getStatus());
+            assertEquals("FAILED",deposits.findById(paid.getId()).orElseThrow().getNotificationEmailStatus());
+            assertEquals("PAID",deposits.findById(paid.getId()).orElseThrow().getStatus());assertEquals("DEPOSITED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        }finally{failedWorker.stop();}
+    }
+
+    @Test void rollbackAndUnauthorizedConfirmationDoNotQueueOutcomeMail(){
+        var f=fixture();long before=deliveries.count();
+        tx().executeWithoutResult(s->{create(f,"CASH");s.setRollbackOnly();});assertEquals(before,deliveries.count());verifyNoInteractions(sender);
+        var order=order(create(f,"CASH"));var foreign=users.saveAndFlush(User.builder().email(UUID.randomUUID()+"@test.invalid").fullName("Foreign").passwordHash("test").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
+        when(auth.getCurrentUser()).thenReturn(foreign);assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(order.getId(),true));
+        assertEquals(1,mail(order).size());assertEquals("VACANT",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+    }
+
+    @Test void bothSuccessfulPaymentMethodsSendSuccessEmailOnceWithCompetingWorkers(){
+        for(String method:List.of("CASH","SEPAY_TRANSFER")){
+            var f=fixture();var order=order(create(f,method));
+            if(method.equals("CASH"))service.cash(order.getId(),true);else transfer(f,order,"success-mail-"+order.getId(),"123456789",500000);
+            var first=worker();var second=worker();
+            try{
+                first.dispatch();second.dispatch();
+                await().atMost(Duration.ofSeconds(8)).until(()->mail(order).stream().allMatch(e->e.getStatus().equals("SENT")));
+                var messages=org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);verify(sender,atLeast(2)).send(messages.capture());
+                var matching=messages.getAllValues().stream().filter(m->m.getSubject().contains("Đặt cọc thành công")&&m.getSubject().contains(order.getOrderCode())).toList();
+                assertEquals(1,matching.size());assertTrue(matching.get(0).getText().contains(method.equals("CASH")?"Tiền mặt":"Chuyển khoản ngân hàng"));
+            }finally{first.stop();second.stop();}
+        }
+    }
+
+    @Test void actualNewTenancyCompletesReservationButPaymentAloneDoesNot(){
+        var f=fixture();var result=create(f,"CASH");var order=order(result);service.cash(order.getId(),true);
+        assertNotNull(deposits.findById(order.getId()).orElseThrow().getActiveRoomId());
+        tx().executeWithoutResult(s->{
+            var room=rooms.findById(f.room.getRoomId()).orElseThrow();
+            var lease=new RoomTenancy();lease.setRoomId(room.getRoomId());lease.setOwnerId(f.owner.getUserId());lease.setActiveRoomId(room.getRoomId());
+            var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));lease.setStartDate(today);lease.setEndDate(today.plusMonths(6));tenancies.saveAndFlush(lease);
+            room.setStatus("OCCUPIED");reservations.completeWhenOccupied(room);
+        });
+        assertNull(deposits.findById(order.getId()).orElseThrow().getActiveRoomId());
+        assertEquals("PAID",deposits.findById(order.getId()).orElseThrow().getStatus());
+        assertEquals("OCCUPIED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
+        assertEquals(2,mail(order).size());
+    }
+
+    @Test void contactCorrectionBeforeConfirmationUsesTheNewEmailAndInvalidEmailIsRejected(){
+        var f=fixture();var result=create(f,"CASH");var order=order(result);
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.updateContact(order.getOrderCode(),(String)result.get("receiptToken"),"Tenant","0912345678","wrong-email"));
+        service.updateContact(order.getOrderCode(),(String)result.get("receiptToken"),"Tenant","0912345678"," corrected@test.invalid ");service.cash(order.getId(),true);
+        assertEquals("corrected@test.invalid",mail(order).stream().filter(e->e.getKind().equals("PAID")).findFirst().orElseThrow().getRecipient());
+    }
+}

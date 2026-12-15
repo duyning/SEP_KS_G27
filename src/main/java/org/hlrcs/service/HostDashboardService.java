@@ -44,6 +44,6 @@ public class HostDashboardService {
         long total=inventory.getTotal(),vacant=inventory.getVacant();
         return new HostDashboardResponse(summaries, Math.toIntExact(propertyRows.stream().mapToLong(PropertyRepository.DashboardRow::getTypeCount).sum()),
                 bookings.countByRoomType_Property_Owner_UserIdAndStatus(ownerId, BookingStatus.PENDING),
-                registrations.countByUser_UserIdAndStatus(ownerId, RegistrationStatus.PENDING), recent,total,vacant,(total==0?0:Math.round(100d*(total-vacant)/total))+"%");
+                registrations.countByUser_UserIdAndStatus(ownerId, RegistrationStatus.PENDING), recent,total,vacant,(total==0?0:Math.round(100d*inventory.getOccupied()/total))+"%",inventory.getOccupied(),inventory.getDeposited());
     }
 }

@@ -40,6 +40,7 @@ import static org.hlrcs.service.ContractSigningOtp.Party.TENANT;
 @Slf4j
 public class RentalContractService {
     @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtimeRooms;
+    @org.springframework.beans.factory.annotation.Autowired private RoomDepositReservations reservations;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     private void contractChanged(RentalContract contract) {
         realtime.record("contract.updated",contract.getId(),java.util.List.of("user:"+contract.getOwnerId()));
@@ -469,7 +470,7 @@ public class RentalContractService {
         if (users.findForRegistrationUpdate(candidate.getOwnerId()).isEmpty()) return;
         var room = rooms.findForStatusUpdate(Set.of(candidate.getRoomId()), candidate.getOwnerId(), candidate.getPropertyId())
                 .stream().findFirst().orElse(null);
-        if (room == null || !"VACANT".equals(room.getStatus())) return;
+        if (room == null || !Set.of("VACANT","DEPOSITED").contains(room.getStatus())) return;
         requireActiveProperty(room.getProperty());
 
         var contract = contracts.findByIdAndOwnerId(candidate.getContractId(), candidate.getOwnerId()).orElse(null);
@@ -495,6 +496,7 @@ public class RentalContractService {
         room.setLeaseStartDate(contract.getStartDate());
         room.setLeaseEndDate(contract.getEndDate());
         room.setConfirmedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        if(reservations!=null)reservations.completeWhenOccupied(room);
         realtimeRooms.room(room);
     }
 
@@ -569,6 +571,7 @@ public class RentalContractService {
         var saved = contracts.saveAndFlush(c);
         contractChanged(saved);
         tenancies.attach(room, saved, request);
+        if(reservations!=null)reservations.completeWhenOccupied(room);
         return saved;
     }
 

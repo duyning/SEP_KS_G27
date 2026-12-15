@@ -4,9 +4,11 @@ import org.springframework.data.jpa.repository.*;
 import java.util.List;
 
 public interface RoomRepository extends JpaRepository<Room,Integer> {
-    interface InventoryCounts {long getTotal();long getVacant();}
-    @Query("select count(r) as total,coalesce(sum(case when r.status='VACANT' then 1 else 0 end),0) as vacant from Room r where r.property.owner.userId=:owner")
+    interface InventoryCounts {long getTotal();long getVacant();long getOccupied();long getDeposited();}
+    @Query("select count(r) as total,coalesce(sum(case when r.status='VACANT' then 1 else 0 end),0) as vacant,coalesce(sum(case when r.status='OCCUPIED' then 1 else 0 end),0) as occupied,coalesce(sum(case when r.status='DEPOSITED' then 1 else 0 end),0) as deposited from Room r where r.property.owner.userId=:owner")
     InventoryCounts inventoryCounts(Integer owner);
+    @Query("select count(r) as total,coalesce(sum(case when r.status='VACANT' then 1 else 0 end),0) as vacant,coalesce(sum(case when r.status='OCCUPIED' then 1 else 0 end),0) as occupied,coalesce(sum(case when r.status='DEPOSITED' then 1 else 0 end),0) as deposited from Room r where r.property.propertyId=:property")
+    InventoryCounts inventoryByProperty(Integer property);
     interface ViewingRow {
         Integer getRoomId(); String getNumber(); String getType(); String getFloor(); String getStatus();
         java.math.BigDecimal getPrice(); java.math.BigDecimal getDeposit(); Boolean getHeld(); java.time.LocalDate getContractEnd();

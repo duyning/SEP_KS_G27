@@ -64,6 +64,18 @@ function NoticeCenter({host,tabs}){
  const [contactPhone,setContactPhone]=useState(null); const [busy,setBusy]=useState(false),[actionError,setActionError]=useState(''),[reply,setReply]=useState(''),[success,setSuccess]=useState('');
  const next=useRef(()=>{}),sentinel=useRef(null),mutating=useRef(false),loadedPages=useRef(1),previousFilter=useRef('');
  const reload=()=>setRevision(v=>v+1);
+ function closeNotice(){
+  setSelected(null);
+  setParams(previous=>{const next=new URLSearchParams(previous);next.delete('notice');return next;},{replace:true});
+ }
+ const notice=params.get('notice');
+ useEffect(()=>{
+  if(!notice||!/^[nv][0-9]+$/.test(notice))return;
+  let active=true;setActionError('');setContactPhone(null);setReply('');setSuccess('');
+  noticesApi.read(notice).then(item=>{if(active){setSelected(item);setRevision(v=>v+1);}})
+   .catch(error=>{if(active)setActionError(error.message);});
+  return()=>{active=false;};
+ },[notice,user?.userId]);
  useViewingUpdates(user?.userId,reload,['notification.*']);
  useCommunityLive('reports',reload);
  useCommunityLive('comment-reports',reload);
@@ -93,11 +105,11 @@ function NoticeCenter({host,tabs}){
   {state.error&&<p className="notice-error" role="alert">{state.error}<button className="notice-button" onClick={()=>next.current()}>Thử lại</button></p>}
   {state.loading&&<p role="status">Đang tải thông báo…</p>}{!state.loading&&!state.error&&!state.items.length&&<p className="notice-empty">Không có thông báo phù hợp.</p>}
   <div ref={sentinel}>{state.nextCursor&&!state.loading&&!state.error&&<button className="notice-button" onClick={()=>next.current()}>Tải thêm thông báo</button>}</div>
-  {selected&&<Modal className="notice-dialog" title={`${categories[selected.category]}${selected.referenceId?' #'+selected.referenceId:''}`} onClose={()=>{if(!busy)setSelected(null);}}><div className="notice-dialog-body"><h3>{selected.title}</h3><span className="notice-kind">{kinds[selected.kind]||selected.kind} · {selected.read?'Đã đọc':'Đang đánh dấu đã đọc'}</span>
+  {selected&&<Modal className="notice-dialog" title={`${categories[selected.category]}${selected.referenceId?' #'+selected.referenceId:''}`} onClose={()=>{if(!busy)closeNotice();}}><div className="notice-dialog-body"><h3>{selected.title}</h3><span className="notice-kind">{kinds[selected.kind]||selected.kind} · {selected.read?'Đã đọc':'Đang đánh dấu đã đọc'}</span>
    {selected.category==='VIEWING'?<NoticeViewing item={selected} onContactChange={setContactPhone} onBusy={setBusy}/>:selected.category==='ADMIN'?<><ul>{selected.content.split(/\n+/).filter(Boolean).map((text,i)=><li key={i}>{text}</li>)}</ul>{selected.quote&&<p>Thời gian áp dụng: {selected.quote}</p>}</>:<>{selected.quote&&<blockquote>{selected.quote}</blockquote>}<p className="notice-full-text">{selected.content}</p></>}
    {selected.category==='COMMUNITY'&&['COMMENT','REPLY'].includes(selected.kind)&&<label className="notice-reply">Phản hồi nhanh<textarea value={reply} maxLength={2000} rows={3} onChange={e=>setReply(e.target.value)} disabled={busy}/></label>}
    {success&&<p role="status">{success}</p>}{actionError&&<p role="alert" className="notice-error">{actionError}</p>}</div>
-   <footer><button className="notice-button" onClick={()=>setSelected(null)}>Đóng</button>{selected.category==='VIEWING'&&contactPhone?<CopyPhoneButton phone={contactPhone}/>:selected.category==='COMMUNITY'&&['COMMENT','REPLY'].includes(selected.kind)?<button className="notice-button primary" disabled={busy||!reply.trim()} onClick={()=>mutate(async()=>{if(selected.commentId)await communityApi.reply(selected.postId,selected.commentId,reply.trim());else await communityApi.addComment(selected.postId,reply.trim());setReply('');setSuccess('Đã gửi phản hồi.');})}>{busy?'Đang gửi…':'Gửi phản hồi'}</button>:selected.category==='APPLICATION'&&selected.kind==='NEEDS_SUPPLEMENT'&&(selected.target?.startsWith('/services')||selected.target?.startsWith('/host/property/edit'))?<button className="notice-button primary" onClick={()=>{setSupplement(selected);setSelected(null);}}>Bổ sung hồ sơ</button>:selected.target&&<Link className="notice-button primary" to={selected.target}>Xem {selected.category==='VIEWING'?'lịch hẹn':'chi tiết'}</Link>}{selected.category==='ADMIN'&&<button className="notice-button primary" onClick={()=>setSelected(null)}>Đã hiểu</button>}</footer></Modal>}
+   <footer><button className="notice-button" onClick={closeNotice}>Đóng</button>{selected.category==='VIEWING'&&contactPhone?<CopyPhoneButton phone={contactPhone}/>:selected.category==='COMMUNITY'&&['COMMENT','REPLY'].includes(selected.kind)?<button className="notice-button primary" disabled={busy||!reply.trim()} onClick={()=>mutate(async()=>{if(selected.commentId)await communityApi.reply(selected.postId,selected.commentId,reply.trim());else await communityApi.addComment(selected.postId,reply.trim());setReply('');setSuccess('Đã gửi phản hồi.');})}>{busy?'Đang gửi…':'Gửi phản hồi'}</button>:selected.category==='APPLICATION'&&selected.kind==='NEEDS_SUPPLEMENT'&&(selected.target?.startsWith('/services')||selected.target?.startsWith('/host/property/edit'))?<button className="notice-button primary" onClick={()=>{setSupplement(selected);closeNotice();}}>Bổ sung hồ sơ</button>:selected.target&&<Link className="notice-button primary" to={selected.target}>Xem {selected.category==='VIEWING'?'lịch hẹn':'chi tiết'}</Link>}{selected.category==='ADMIN'&&<button className="notice-button primary" onClick={closeNotice}>Đã hiểu</button>}</footer></Modal>}
   {supplement&&(supplement.target.startsWith('/services')?<ServiceRegistrationModal applicationId={supplement.referenceId} onClose={()=>{setSupplement(null);reload();}}/>:<PropertySupplement id={supplement.referenceId} onClose={()=>{setSupplement(null);reload();}}/>)}
  </main>;
 }

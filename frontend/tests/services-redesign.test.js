@@ -89,5 +89,5 @@ test('Service Detail enforces Breadcrumb, 65/35 two-column sticky layout, condit
 
   // Shell reset must not wipe Services / Ratings inner spacing
   const homeProto = read('src/styles/home-prototype.css');
-  assert.match(homeProto, /:not\(:where\(\.prototype-community,\s*\.prototype-services\)\)/);
+  assert.match(homeProto, /:not\(:where\(\.prototype-community,\s*\.prototype-services(?:,\s*\.[a-z-]+)*\)\)/);
 });

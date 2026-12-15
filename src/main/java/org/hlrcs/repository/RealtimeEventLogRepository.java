@@ -12,6 +12,7 @@ public interface RealtimeEventLogRepository extends JpaRepository<RealtimeEventL
     @Query("select min(e.scopeSequence) from RealtimeEventLog e where e.scopeKey=:scope and e.occurredAt>=:since")
     Long firstReplaySequence(@Param("scope") String scope,@Param("since") Instant since);
     List<RealtimeEventLog> findTop100ByDispatchAtLessThanEqualOrderByIdAsc(Instant now);
+    Optional<RealtimeEventLog> findFirstByDispatchAtIsNotNullOrderByDispatchAtAscIdAsc();
     List<RealtimeEventLog> findTop20ByNextPushAtLessThanEqualOrderByIdAsc(Instant now);
     Optional<RealtimeEventLog> findFirstByNextPushAtIsNotNullOrderByNextPushAtAscIdAsc();
     @Modifying @Query("update RealtimeEventLog e set e.nextPushAt=:lease, e.pushAttempts=coalesce(e.pushAttempts,0)+1 where e.id=:id and e.nextPushAt=:expected and e.nextPushAt<=:now and coalesce(e.pushAttempts,0)=:attempts")

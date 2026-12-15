@@ -43,7 +43,7 @@ export default function RoomEditorModal({types,defaultTypeId,room,onClose,onSave
       ) : (
         <div className="rsc-info-banner">
           <Info size={16} aria-hidden="true" />
-          <span>Phòng đang ở trạng thái <strong>Còn trống</strong>. Để chuyển phòng sang <strong>Đang thuê</strong>, vui lòng dùng chức năng <strong>Cập nhật trạng thái phòng</strong> kèm hợp đồng thuê phòng hợp lệ.</span>
+          <span>Phòng đang ở trạng thái <strong>{room?.status === 'DEPOSITED' ? 'Đã đặt cọc' : 'Còn trống'}</strong>. Để chuyển phòng sang <strong>Đang thuê</strong>, vui lòng dùng chức năng <strong>Cập nhật trạng thái phòng</strong> kèm hợp đồng thuê phòng hợp lệ.</span>
         </div>
       )}
       </section><section className="rm-section"><header><h3><Wallet size={16}/>Giá thuê áp dụng</h3></header>

@@ -122,3 +122,8 @@
  .host-workspace .host-rooms-page .hr-actions .p-icon{width:100%;height:36px}
  .host-workspace .host-rooms-page .hr-availability-note{padding:14px 16px;font-size:11px}
 }
+/* A paid reservation is distinct from physical occupancy. */
+.hm-room-tile.is-deposited{background:var(--hm-amber-bg,#fffbeb);border-color:var(--hm-amber-border,#fde68a)}
+.is-deposited .hm-status-dot{background:#b45309}
+.hm-room-tile.is-deposited .hm-tile-status,.hm-floor-stat.is-deposited,.hm-status-badge.is-deposited{color:#92400e}
+.hm-room-tile.is-deposited:hover{border-color:#f59e0b}

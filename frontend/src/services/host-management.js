@@ -32,7 +32,9 @@ export function computePropertyCardStats(record) {
   const vacantRooms = hasRooms && Number.isInteger(record?.vacantRooms)
     ? Math.min(totalRooms, Math.max(0, record.vacantRooms))
     : hasRooms ? 0 : null;
-  const occupiedRooms = hasRooms ? Math.max(0, totalRooms - vacantRooms) : null;
+  const occupiedRooms = hasRooms ? Number.isInteger(record?.occupiedRooms)
+    ? Math.min(totalRooms,Math.max(0,record.occupiedRooms))
+    : Math.max(0,totalRooms-vacantRooms-(record?.depositedRooms||0)) : null;
   const occupancyRate = hasRooms && totalRooms > 0
     ? Math.round((occupiedRooms / totalRooms) * 100)
     : null;
@@ -66,6 +68,7 @@ export function computePortfolioSummary(records = []) {
   let totalRoomTypes = 0;
   let totalRooms = 0;
   let vacantRooms = 0;
+  let actualOccupiedRooms = 0;
   let hasAnyRoomData = false;
 
   for (const record of list) {
@@ -84,10 +87,11 @@ export function computePortfolioSummary(records = []) {
         ? Math.min(record.totalRooms, Math.max(0, record.vacantRooms))
         : 0;
       vacantRooms += vacant;
+      actualOccupiedRooms+=computePropertyCardStats(record).occupiedRooms;
     }
   }
 
-  const occupiedRooms = Math.max(0, totalRooms - vacantRooms);
+  const occupiedRooms = actualOccupiedRooms;
   const occupancyRate = hasAnyRoomData && totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : null;
 
   return {
@@ -107,6 +111,7 @@ export function computePortfolioSummary(records = []) {
 export function getRoomVisualState(room) {
   const status = String(room?.status || '').toUpperCase();
   const unconfirmed = !room?.confirmedAt;
+  if(status==='DEPOSITED')return {tone:'deposited',shortLabel:'Đã đặt cọc',fullLabel:'Đã đặt cọc · Chưa nhận phòng',unconfirmed};
   if (status === 'VACANT') {
     return {
       tone: 'vacant',
@@ -118,8 +123,8 @@ export function getRoomVisualState(room) {
   if (status === 'OCCUPIED') {
     return {
       tone: 'occupied',
-      shortLabel: 'Đang thuê',
-      fullLabel: 'Đang thuê',
+      shortLabel: room.depositPaid?'Đang thuê · Có cọc mới':'Đang thuê',
+      fullLabel: room.depositPaid?'Đang thuê · Đã đặt cọc cho lượt tiếp theo':'Đang thuê',
       unconfirmed,
     };
   }
@@ -195,6 +200,7 @@ export function groupRoomsByFloor(rooms = []) {
         total: 0,
         vacant: 0,
         occupied: 0,
+        deposited: 0,
         maintenance: 0,
         unconfirmed: 0,
       };
@@ -202,6 +208,7 @@ export function groupRoomsByFloor(rooms = []) {
     }
     bucket.rooms.push(room);
     bucket.total += 1;
+    if(room?.status==='DEPOSITED'||room?.depositPaid)bucket.deposited+=1;
     if (room?.status === 'VACANT') bucket.vacant += 1;
     else if (room?.status === 'OCCUPIED') bucket.occupied += 1;
     else if (room?.status === 'MAINTENANCE') bucket.maintenance += 1;
@@ -219,6 +226,8 @@ export function filterAndSortRooms(rooms = [], { search = '', typeFilter = 'ALL'
     if (floor !== 'ALL' && formatRoomListFloor(room.floor) !== formatRoomListFloor(floor)) return false;
     if (status === 'UNCONFIRMED') {
       if (room.confirmedAt) return false;
+    } else if(status==='DEPOSITED'){
+      if(room.status!=='DEPOSITED'&&!room.depositPaid)return false;
     } else if (status !== 'ALL' && room.status !== status) {
       return false;
     }

@@ -6,7 +6,7 @@ import useCommunityLive from './useCommunityLive.js';
 import { communityNotifications, notificationChanged, notificationDate, notificationLabels, notificationText } from '../services/community-notifications.js';
 import '../styles/community-notifications.css';
 
-export default function CommunityNotificationInbox({ compact = false, onOpen }) {
+export default function CommunityNotificationInbox({ compact = false, onOpen, refreshToken = 0 }) {
   const navigate = useNavigate();
   const [unread, setUnread] = useState(false);
   const [page, setPage] = useState(0);
@@ -19,7 +19,7 @@ export default function CommunityNotificationInbox({ compact = false, onOpen }) 
   const menu = useRef(null);
   const menuTrigger = useRef(null);
   const inFlight = useRef(false);
-  const key = `${page}:${unread}:${revision}`;
+  const key = `${page}:${unread}:${revision}:${refreshToken}`;
   const scope = `${page}:${unread}`;
   useCommunityLive('notifications', () => setRevision(value => value + 1));
   useEffect(() => {

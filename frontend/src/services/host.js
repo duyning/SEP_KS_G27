@@ -1,4 +1,5 @@
 import { ApiError, request } from './auth.js';
+import { isRoomStatus } from './rooms.js';
 
 function pendingRegistration(data) {
   if (!data || !Number.isInteger(data.registrationId) || data.registrationId < 1 || !['PENDING', 'NEEDS_SUPPLEMENT'].includes(data.status) || typeof data.name !== 'string') throw new ApiError('Phản hồi hồ sơ không hợp lệ. Vui lòng tải lại để kiểm tra trạng thái.', 502);
@@ -93,8 +94,11 @@ export const hostApi = {
     const byContractRoom=new Map((data.contracts||[]).map(c=>[c.roomId,c]));
     if(!Array.isArray(result)||result.length!==expected.size||new Set(result.map(room=>room.roomId)).size!==expected.size||!result.every(room=>{
       if(!validRoom(room)||!expected.has(room.roomId)||room.propertyId!==data.propertyId)return false;
+      // Checking out an old tenant keeps a paid reservation for the next tenant.
+      if(data.status==='VACANT'&&room.status==='DEPOSITED'&&room.depositPaid===true)return true;
       if(data.status!=='OCCUPIED')return room.status===data.status;
-      if(room.status==='VACANT'&&room.scheduledStartDate)return true;
+      // A future contract has not started: a deposited room remains reserved.
+      if((room.status==='VACANT'||room.status==='DEPOSITED'&&room.depositPaid===true)&&room.scheduledStartDate)return true;
       const c=byContractRoom.get(room.roomId);
       const expectedStart=c?.startDate||data.leaseStartDate;
       const expectedEnd=c?.endDate||data.leaseEndDate;
@@ -198,4 +202,4 @@ function roomTypeId(id) {
   if (!/^\d+$/.test(String(id)) || Number(id)<1 || Number(id)>2147483647) throw new ApiError('Mã loại phòng hoặc ảnh không hợp lệ.',400);
   return id;
 }
-function validRoom(room) {return room&&Number.isInteger(room.roomId)&&Number.isInteger(room.roomTypeId)&&Number.isInteger(room.propertyId)&&typeof room.roomNumber==='string'&&typeof room.floor==='string'&&['VACANT','OCCUPIED'].includes(room.status)&&Array.isArray(room.amenities);}
+function validRoom(room) {return room&&Number.isInteger(room.roomId)&&Number.isInteger(room.roomTypeId)&&Number.isInteger(room.propertyId)&&typeof room.roomNumber==='string'&&typeof room.floor==='string'&&isRoomStatus(room.status)&&Array.isArray(room.amenities);}

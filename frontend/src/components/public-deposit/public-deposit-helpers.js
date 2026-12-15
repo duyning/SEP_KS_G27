@@ -1,4 +1,4 @@
-export const DEFAULT_HOLD_SECONDS = 1800;
+export const DEFAULT_HOLD_SECONDS = 600;
 
 export const TERMINAL_DEPOSIT_STATUSES = new Set([
   'PAID',
@@ -24,7 +24,7 @@ export const DEPOSIT_STATUS_META = {
   },
   PAID: {
     key: 'PAID',
-    label: 'Đã xác nhận tiền cọc',
+    label: 'Đã đặt cọc',
     tone: 'success',
     isPending: false,
     isTerminal: true,

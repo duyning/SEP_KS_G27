@@ -16,7 +16,7 @@ trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân củ
 - Màn QR thanh toán giới hạn chiều rộng 420px, body cuộn trong chiều cao viewport;
   QR không cắt ảnh, có bộ đếm hạn thực tế và sao chép STK/nội dung. Khi bộ đếm về 0
   ẩn QR và chờ trạng thái backend, không tự tuyên bố giao dịch thất bại/thành công.
-  Có nút mở lại đơn đang lưu trong tab, đồng bộ SSE/polling vẫn hoạt động.
+  Có nút mở lại đơn đang lưu trong tab, đồng bộ qua SSE hiện có.
 - Từ 10/12/2026, đơn mới giữ phòng 10 phút cho cả tiền mặt và chuyển khoản;
   đơn cũ giữ nguyên hạn đã cấp. Popup biên nhận có thông tin tên/SĐT/email và nút
   **Sửa** trước khi thanh toán. Khi sửa, QR/nội dung chuyển khoản tạm ẩn; lưu
@@ -30,22 +30,74 @@ trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân củ
   `CASH_NOT_RECEIVED`. Thao tác gọi lại trên cùng đơn không tạo thêm thông báo.
   Email giải thích thao tác của chủ trọ và hướng dẫn khách đã giao tiền liên hệ
   kiểm tra trước khi thanh toán lại, không tuyên bố tiền mặt đã được hoàn trả.
-  Hàng đợi email lưu ngay trong giao dịch hủy, chỉ gửi sau commit, dùng SMTP đã có
-  (cùng địa chỉ gửi và allowlist với email hợp đồng/hóa đơn). Worker mỗi 15 giây,
-  tối đa 5 lần thử với khoảng chờ tăng dần; lỗi email không rollback đơn/phòng.
+  Hàng đợi email lưu cùng transaction kết quả cọc, chỉ gửi sau commit, dùng SMTP
+  hiện có (cùng địa chỉ gửi và allowlist với email hợp đồng/hóa đơn). Worker được
+  đánh thức sau commit, đặt một alarm theo hạn retry; đối chiếu dự phòng mỗi 60
+  giây. Tối đa 5 lần thử; lỗi email không rollback đơn/phòng.
   UI chủ trọ và biên nhận khách phân biệt `PENDING`, `SENT` (SMTP chấp nhận),
   `FAILED`; đơn cũ thiếu email là `UNAVAILABLE`, không chặn hủy đơn. Mở lại trang
-  Đơn cọc để kiểm tra trạng thái. Không gửi email từ chối khi đơn tự hết hạn hoặc
-  khi xác nhận đã nhận tiền. SMTP không có bảo đảm exactly-once nếu tiến trình
+  Đơn cọc để kiểm tra trạng thái. Từ 14/12/2026, cả xác nhận thành công, hết hạn và
+  các trường hợp đối soát chuyển khoản cũng có email riêng. SMTP không bảo đảm exactly-once nếu tiến trình
   chết sau khi SMTP nhận thư nhưng trước khi DB ghi nhận; retry có thể gửi trùng.
   Có thể tắt worker bằng `app.deposits.email.enabled=false` trong môi trường thử.
-- Xác nhận thành công đổi trạng thái nội bộ sang `OCCUPIED` (tương đương RENTED).
-  Không tự xóa người thuê hoặc hợp đồng đang có. Với phòng sắp trống, cần hoàn tất
-  bàn giao riêng. Nút hoàn tất bàn giao chỉ mở khóa lượt giữ khi có tenancy mới.
+- Từ 14/12/2026, xác nhận cọc cho phòng trống chuyển sang `DEPOSITED` (**Đã đặt
+  cọc**), không tạo tenancy, không phát sinh hóa đơn thuê và không chuyển ngay sang
+  `OCCUPIED`. Chỉ chuyển sang đang thuê khi chủ trọ thực hiện quy trình nhận phòng/
+  hợp đồng hiện có. Không cho tự tạo trạng thái cọc bằng sửa phòng, xóa phòng đang
+  giữ cọc hoặc ghi đè thành phòng trống qua Sheets.
+- Phòng đang có người thuê cũ và sắp trống giữ `OCCUPIED` để bảo toàn hồ sơ/hóa đơn
+  hiện tại, có thêm `depositPaid=true` trong DTO quản lý và nhãn cọc lượt tiếp theo.
+  Khi kết thúc đợt thuê cũ, phòng chuyển sang `DEPOSITED`. Nhận phòng cho tenancy
+  mới sẽ hoàn tất lượt giữ cọc; không xóa lịch sử giao dịch.
+
+## Email kết quả cọc (14/12/2026)
+
+Mỗi đơn hợp lệ tạo email ghi nhận yêu cầu; cả tiền mặt và chuyển khoản có email
+thành công/hết hạn. Tiền mặt bị chủ trọ hủy có email giải thích. Chuyển khoản thiếu
+tiền, không khớp tài khoản/phương thức, đến muộn hoặc phòng thay đổi có email cần
+đối soát, không tuyên bố ngân hàng thất bại hoặc đã hoàn tiền.
+
+`deposit_email_deliveries` lưu snapshot riêng theo kết quả và giao dịch nguồn.
+Khóa duy nhất `event_key` ngăn enqueue trùng; retry/webhook trùng không gửi thêm
+email cho cùng kết quả. Thiếu tiền rồi thanh toán đủ có hai kết quả riêng, không
+ghi đè thư đang chờ. Sender claim bằng khóa DB + lease/token 120 giây; gọi SMTP
+ngoài transaction và cập nhật kết quả theo token. Email lỗi không đổi trạng thái
+cọc thành công. `emailStatus` trên biên nhận thể hiện thư gần nhất, không để thư cũ
+hoàn tất ghi đè trạng thái thư mới. Queue từ chối tiền mặt cũ được nhập lại khi phục hồi.
+
+Không gửi thư cho request không tạo được đơn hoặc giao dịch không xác định được
+đơn/khách hợp lệ. Đơn cũ thiếu email được ghi `UNAVAILABLE`. `SENT` chỉ có nghĩa
+SMTP chấp nhận; không bảo đảm hộp thư đến. Hệ thống không tự hoàn tiền.
+
+Migration: `sql/migrations/20261214_deposit_outcome_emails.sql`, dùng khi không bật
+Hibernate `ddl-auto=update`. Không tự đổi các phòng `OCCUPIED` lịch sử; chủ trọ cần
+đối chiếu tình trạng nhận phòng thực tế trước khi sửa dữ liệu cũ.
+
+15/12/2026: sửa validator phản hồi `hostApi` còn chỉ nhận VACANT/OCCUPIED khiến
+HTTP 200 có một phòng DEPOSITED cũng bị báo "Danh sách phòng không hợp lệ".
+Danh sách và thao tác phòng dùng chung bộ trạng thái với form; giữ nguyên
+DEPOSITED, tiếp tục từ chối trạng thái lạ và cấu trúc dữ liệu sai. Phản hồi trả
+phòng có cọc cho lượt tiếp theo và hợp đồng tương lai giữ cọc cũng được nhận đúng,
+với cờ depositPaid từ backend. Có test qua API client cho các trường hợp này.
+
+Kiểm chứng ngày 14/12/2026: Maven package thành công, 78 test backend qua trên H2,
+gồm 10 test kết quả cọc/email, cùng hồi quy hợp đồng, bàn giao, hóa đơn, Sheets và
+realtime. Frontend qua 545 test và Vite build. Đã kiểm tra SMTP lỗi/retry, hai worker
+tranh claim, webhook lặp, rollback và giữ hồ sơ người thuê cũ; SMTP/SePay trong test
+được mock, không gửi thư hay chuyển tiền thật. Chưa chạy migration trên MySQL hoặc
+xác minh thư tới hộp thư thật. Khởi động lại backend để nạp mã và schema mới; thư
+thực tế dùng cấu hình SMTP hiện có, bao gồm test mode/allowlist nếu đang bật.
 
 ## Cấu hình chạy
 
 Frontend `.env.local`: `VITE_PUBLIC_BASE_URL=https://<public-origin>`.
+Từ 15/12/2026, link chi tiết phòng trong **Mẫu bài đăng** dùng chung origin với
+QR đặt cọc. Mở trang qua localhost lấy `VITE_PUBLIC_BASE_URL`; mở qua frontend
+HTTPS công khai dùng origin hiện tại để tránh tunnel cũ. Thiếu/sai cấu hình thì
+báo lỗi và không cho sao chép bài chứa link localhost. Bản nháp giữ nội dung,
+link NestHub localhost/tunnel cũ được thay origin khi xuất bài, không đổi các
+liên kết ngoài như Zalo. Khi đổi tunnel, mở lại trang và sao chép lại bài; nội dung
+đã đăng lên Facebook không tự cập nhật.
 Đặt `NESTHUB_PUBLIC_BASE_URL` của backend thành origin HTTPS của frontend công
 khai rồi khởi động lại backend. Spring dùng origin này cho CORS và URL webhook
 SePay. Tunnel trỏ đến Vite cổng 5173, nơi proxy `/api` tới Web API cổng 8080.
@@ -128,9 +180,10 @@ token cho cùng tài khoản để khôi phục kết nối mà vẫn giữ curs
   Cần đối soát/hoàn tiền trực tiếp với chủ trọ; không có tự động hoàn tiền.
 - Biên nhận riêng dùng token ngẫu nhiên lưu sessionStorage, DB chỉ lưu hash.
   Mất phiên trình duyệt thì liên hệ chủ trọ, không truy cập đơn bằng mã đơn đơn lẻ.
-- SSE `/api/rooms/stream?houseId=...` chỉ phát tín hiệu làm mới, không phát PII;
-  có polling dự phòng. Chuông thông báo dùng NoticeService/ViewingUpdates hiện có.
-  SSE hiện là trong một JVM; triển khai nhiều instance cần event bus dùng chung.
+- Màn đặt cọc dùng kết nối SSE chung và scope nhà trọ/biên nhận, không lấy dữ liệu
+  mới theo chu kỳ. Payload sự kiện không phát PII; khi nhận sự kiện liên quan,
+  client tải lại tài nguyên cần thiết. Chuông dùng thông báo hiện có. Triển khai
+  nhiều instance cần fan-out dùng chung.
 
 ## API chính
 

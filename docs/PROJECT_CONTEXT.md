@@ -1,5 +1,9 @@
 # HL-RCS — context và kiến trúc hiện tại
 
+14/12/2026: [email mọi kết quả cọc và trạng thái Đã đặt cọc](ROOM_DEPOSITS.md),
+queue riêng chống trùng/thử lại; phòng trống nhận cọc thành `DEPOSITED`, tách khỏi
+tenancy/hóa đơn. Giữ nguyên người thuê cũ khi đặt cọc phòng sắp trống.
+
 Bổ sung 2026-12-10: [SePay dùng chung cho hóa đơn và cọc](SEPAY_BILLING.md), tái sử
 dụng liên kết cá nhân, snapshot nhận tiền, gửi QR/email và journal chống trùng;
 polling/webhook cập nhật công nợ, khoản thu từng phần/tiền thừa và SSE.

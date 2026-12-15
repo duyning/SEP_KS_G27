@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { StateView } from '../../components/PortalUI.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { hostApi } from '../../services/host.js';
-import { accommodationDetailUrl } from '../../services/map-location.js';
+import { buildPostTemplate } from '../../services/post-templates.js';
 import { ROOM_AMENITIES } from '../../services/room-types.js';
 import '../../styles/host-post-templates.css';
 
@@ -50,14 +50,16 @@ function TemplateEditor({ property, storageKey, busy }) {
   const includesRoom = room => !hiddenIds.includes(room.roomTypeId);
   const roomText = room => draft.roomText?.[room.roomTypeId] ?? defaultRoomText(room);
   const selectedRooms = property.roomTypes.filter(includesRoom);
-  const post = selectedRooms.length ? [
-    intro.trim(),
-    ...selectedRooms.map(room => {
-      const url = new URL(accommodationDetailUrl({ propertyId: property.propertyId, roomTypeId: room.roomTypeId }), window.location.origin);
-      return `${roomText(room).trim() || room.name}\n${url.href}`;
-    }),
-    'Mở liên kết để kiểm tra tình trạng phòng hiện tại trên NestHub.',
-  ].filter(Boolean).join('\n\n') : '';
+  let post = '', linkError = '';
+  try {
+    post = buildPostTemplate({
+      propertyId: property.propertyId,
+      intro,
+      rooms: selectedRooms.map(room => ({ ...room, text: roomText(room) })),
+    });
+  } catch (cause) {
+    linkError = cause.message;
+  }
 
   function updateDraft(changes) {
     const next = { ...draft, ...changes };
@@ -72,6 +74,7 @@ function TemplateEditor({ property, storageKey, busy }) {
   }
 
   async function copyPost() {
+    if (!post || busy) return;
     try {
       await navigator.clipboard.writeText(post);
       setCopyStatus('Đã sao chép. Bạn có thể dán nội dung vào bài đăng Facebook.');
@@ -119,6 +122,7 @@ function TemplateEditor({ property, storageKey, busy }) {
         <span className="post-templates-preview-label">Nội dung để dán lên Facebook</span>
         <textarea ref={previewRef} readOnly rows={12} value={post} />
       </label>
+      {linkError && <p role="alert">{linkError}</p>}
       {!selectedRooms.length && <p className="post-templates-muted">Chọn ít nhất một loại phòng để tạo bài đăng.</p>}
       <button type="button" className="p-button primary" disabled={busy || !post} onClick={copyPost}>
         <Clipboard size={17} aria-hidden="true" /> Sao chép bài đăng

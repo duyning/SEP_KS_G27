@@ -1,5 +1,12 @@
 # HL-RCS — Entity catalog
 
+14/12/2026: thêm `DepositEmailDelivery` (`deposit_email_deliveries`), snapshot email
+riêng theo kết quả cọc, eventKey unique, recipient/subject/body riêng tư, trạng thái,
+attempts/nextAttemptAt/claimToken và thời gian gửi. `DepositLog` thêm
+notificationEmailKey/notificationEmailStatus. `Room.status` hỗ trợ `DEPOSITED`:
+đã nhận cọc, chưa nhận phòng; không đồng nghĩa `OCCUPIED`. Không thêm FK/JPA
+association cho queue. Xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md).
+
 10/12/2026: `DepositLog` thêm tenantEmail VARCHAR(254), nullable cho đơn cũ;
 cancellationReason/cancelledBy/cancelledAt ghi nhận chủ trọ hủy cọc tiền mặt.
 Hàng đợi email lưu cùng row: cashRejectionEmailStatus

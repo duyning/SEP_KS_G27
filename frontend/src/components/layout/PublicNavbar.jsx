@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Heart, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
 import { BrandIcon, BRAND } from '../brand/index.js';
-import CommunityNotificationBell from '../CommunityNotificationBell.jsx';
 import { CommunitySupportLinks } from '../CommunityFooter.jsx';
 import HostRegistrationBanner from '../HostRegistrationBanner.jsx';
 import NotificationBell from '../NotificationBell.jsx';
@@ -70,7 +69,6 @@ export default function PublicNavbar() {
   const isHost = user?.role === 'ROOM_HOST';
   const portalPath = isHost ? '/host/property' : landingFor(user);
   const portalLabel = isHost ? 'Nhà trọ của tôi' : 'Bảng điều khiển';
-  const communityBell = ['USER', 'ROOM_HOST'].includes(user?.role);
   const closeMenu = () => setMenuOpen(false);
   return (
     <header className="navbar-wrapper site-header">
@@ -127,7 +125,7 @@ export default function PublicNavbar() {
           </nav>
 
           <div className="nav-actions site-nav-actions">
-            {communityBell ? <CommunityNotificationBell /> : user && <NotificationBell />}
+            {user && <NotificationBell />}
             <NavLink className="btn-wishlist-top site-favorite" to="/favorites"
               aria-label={`Phòng yêu thích, ${savedCount} phòng đã lưu`} title="Phòng yêu thích" onClick={closeMenu}>
               <Heart size={20} aria-hidden="true" />

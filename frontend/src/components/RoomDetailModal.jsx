@@ -119,7 +119,7 @@ export default function RoomDetailModal({
               <MotionButton
                 type="button"
                 className="hm-btn hm-btn-danger-outline"
-                disabled={!canManage || room.status === 'OCCUPIED' || Boolean(quickBusy)}
+                disabled={!canManage || ['OCCUPIED','DEPOSITED'].includes(room.status) || room.depositPaid || Boolean(quickBusy)}
                 title={
                   room.status === 'OCCUPIED'
                     ? 'Phòng đang thuê. Hãy chuyển sang Còn trống trước khi xóa.'
@@ -221,7 +221,7 @@ export default function RoomDetailModal({
                     key={value}
                     type="button"
                     aria-pressed={isCurrent}
-                    disabled={Boolean(quickBusy) || (isCurrent && confirmedCurrent)}
+                    disabled={Boolean(quickBusy) || (isCurrent && confirmedCurrent) || (room.status==='DEPOSITED'&&value==='VACANT')}
                     className={`hm-quick-choice is-${value.toLowerCase()} ${isCurrent ? 'is-selected' : ''}`}
                     onClick={() => quickUpdateStatus(value, actionKey)}
                   >

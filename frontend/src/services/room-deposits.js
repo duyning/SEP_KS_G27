@@ -21,11 +21,11 @@ async function receiptRequest(code,token,{method='GET',body}={}){
  catch{throw new Error('Không thể kết nối máy chủ. Vui lòng thử lại.');}
  const result=await res.json().catch(()=>null);if(!res.ok||!result?.success)throw new Error(result?.message||'Không xử lý được đơn cọc. Vui lòng thử lại.');return result.data;
 }
-export function publicViewingUrl(id){
- const current=new URL(window.location.href);
+export function publicViewingUrl(id,{currentUrl=globalThis.location?.href,publicBaseUrl=import.meta.env?.VITE_PUBLIC_BASE_URL}={}){
+ const current=currentUrl?new URL(currentUrl):null;
  const isPublic=location=>location.protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  // When opened through the public frontend, reuse that working origin instead of a stale tunnel in .env.
- const value=isPublic(current)?current.origin:import.meta.env.VITE_PUBLIC_BASE_URL?.trim();
+ const value=current&&isPublic(current)?current.origin:publicBaseUrl?.trim();
  if(!value)throw new Error('Chưa cấu hình VITE_PUBLIC_BASE_URL. Chạy scripts/start-public-tunnel.ps1 để tạo tunnel tới frontend.');
  const url=new URL(value);
  if(!isPublic(url)||url.username||url.password)throw new Error('URL QR cần HTTPS công khai trỏ tới frontend, không dùng localhost hoặc cổng backend.');

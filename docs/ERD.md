@@ -1,5 +1,9 @@
 # HL-RCS — ERD theo JPA hiện tại
 
+14/12/2026: `deposit_email_deliveries.deposit_id` là tham chiếu scalar tới
+`deposit_logs.id`, không thêm FK/JPA association. Snapshot thư và queue retry độc
+lập cho từng kết quả/giao dịch; `event_key` unique. Xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md).
+
 2026-12-03: thêm host_plans và host_subscriptions, tham chiếu scalar plan_id/host_id, unique nullable active_host_id. Không thêm FK/JPA association. Xem [HOST_FREEMIUM.md](HOST_FREEMIUM.md).
 
 Bổ sung 2026-12-02: `deposit_logs`, `deposit_transaction_logs`, `sepay_connections`.

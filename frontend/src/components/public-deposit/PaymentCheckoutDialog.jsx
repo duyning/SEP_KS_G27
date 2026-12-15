@@ -540,6 +540,12 @@ export default function PaymentCheckoutDialog({
         )}
 
         {/* STATE 4: PAID (Backend confirmed success) */}
+        {order.emailStatus&&<p className="pbd-alert is-info" role="status">{{
+          PENDING:'Thông báo kết quả đang chờ gửi đến email của bạn.',
+          SENT:'Đã gửi thông báo kết quả qua email. Bạn hãy kiểm tra cả thư rác.',
+          FAILED:'Chưa gửi được email. Hãy lưu mã đơn và liên hệ chủ trọ để kiểm tra.',
+          UNAVAILABLE:'Đơn cũ chưa có email hợp lệ để gửi thông báo.',
+        }[order.emailStatus]}</p>}
         {isPaid && (
           <section className="pbd-state-card" aria-label="Xác nhận đặt cọc thành công">
             <span className="pbd-state-icon is-success" aria-hidden="true">
@@ -547,7 +553,7 @@ export default function PaymentCheckoutDialog({
             </span>
             <h4>{order.paymentMethod === 'CASH' ? 'Đặt cọc thành công' : 'Thanh toán thành công'}</h4>
             <p>
-              Hệ thống đã xác nhận tiền cọc của bạn. Vui lòng liên hệ chủ trọ để hoàn tất thủ tục bàn giao và ký hợp đồng thuê phòng.
+              Hệ thống đã xác nhận tiền cọc của bạn. Phòng đã được đặt cọc cho bạn; đây chưa phải xác nhận đã nhận phòng. Vui lòng liên hệ chủ trọ để hoàn tất thủ tục bàn giao và ký hợp đồng thuê phòng.
             </p>
             <dl className="pbd-summary-dl">
               <div>

@@ -16,6 +16,7 @@ public class RoomMapping {
     private static final List<String> OPEN_CONTRACT_STATUSES = List.of("ACTIVE", "SCHEDULED");
     private final ObjectMapper json;
     private final RentalContractRepository contracts;
+    @org.springframework.beans.factory.annotation.Autowired private org.hlrcs.repository.DepositLogRepository deposits;
 
     @org.springframework.beans.factory.annotation.Autowired
     public RoomMapping(ObjectMapper json, RentalContractRepository contracts) {
@@ -32,7 +33,8 @@ public class RoomMapping {
             return buildSummary(room, List.of());
         }
         var open = contracts.summariesForRooms(room.getProperty().getOwner().getUserId(), List.of(room.getRoomId()));
-        return buildSummary(room, open);
+        boolean paid=deposits!=null&&!deposits.paidReservationRooms(room.getProperty().getOwner().getUserId(),List.of(room.getRoomId())).isEmpty();
+        return buildSummary(room, open,paid);
     }
 
     public List<RoomSummary> summaries(Integer ownerId, List<Room> roomList) {
@@ -44,12 +46,16 @@ public class RoomMapping {
                 byRoom.computeIfAbsent(c.getRoomId(), ignored -> new ArrayList<>()).add(c);
             }
         }
+        var reserved=deposits==null||ids.isEmpty()?Set.<Integer>of():new HashSet<>(deposits.paidReservationRooms(ownerId,ids));
         return roomList.stream()
-                .map(room -> buildSummary(room, byRoom.getOrDefault(room.getRoomId(), List.of())))
+                .map(room -> buildSummary(room, byRoom.getOrDefault(room.getRoomId(), List.of()),reserved.contains(room.getRoomId())))
                 .toList();
     }
 
     private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts) {
+        return buildSummary(room,openContracts,false);
+    }
+    private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts,boolean depositPaid) {
         var type = room.getRoomType();
         List<String> amenities = List.of();
         var confirmed = room.getConfirmedAt() == null ? null : room.getConfirmedAt().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
@@ -98,7 +104,7 @@ public class RoomMapping {
                 effectiveContract == null ? null : effectiveContract.getId(),
                 effectiveContract == null ? null : (effectiveContract.getSourceType() == null ? org.hlrcs.entity.enums.ContractSource.SYSTEM_CREATED : effectiveContract.getSourceType()).name(),
                 missingContract,
-                scheduledStartDate
+                scheduledStartDate,depositPaid||"DEPOSITED".equals(room.getStatus())
         );
     }
 }

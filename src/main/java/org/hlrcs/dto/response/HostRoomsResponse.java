@@ -10,5 +10,5 @@ public record HostRoomsResponse(List<HostRoomTypesResponse.PropertySummary> prop
             List<String> amenities,LocalDateTime confirmedAt,String confirmationStatus,boolean confirmationStale,
             java.time.LocalDate leaseStartDate,java.time.LocalDate leaseEndDate,boolean publicVisible,
             boolean hasActiveContract,Long activeContractId,String activeContractSource,boolean missingContract,
-            java.time.LocalDate scheduledStartDate) {}
+            java.time.LocalDate scheduledStartDate,boolean depositPaid) {}
 }

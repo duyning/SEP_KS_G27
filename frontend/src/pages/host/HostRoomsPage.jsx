@@ -105,6 +105,7 @@ function FloorAccordionSection({ group, expanded, onToggle, onSelectRoom, select
           <span className="hm-floor-stat is-vacant">{group.vacant} trống</span>
           <span className="hm-dot-sep" aria-hidden="true">·</span>
           <span className="hm-floor-stat is-occupied">{group.occupied} đang thuê</span>
+          {group.deposited>0&&<span className="hm-floor-stat is-deposited">· {group.deposited} đã đặt cọc</span>}
           {group.maintenance > 0 && (
             <>
               <span className="hm-dot-sep" aria-hidden="true">·</span>
@@ -479,7 +480,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   ];
 
   const renderRowActions = room => {
-    const nextStatus = room.status === 'VACANT' ? 'OCCUPIED' : 'VACANT';
+    const nextStatus = ['VACANT','DEPOSITED'].includes(room.status) ? 'OCCUPIED' : 'VACANT';
     const menuItems = [
       {
         key: 'edit',
@@ -508,7 +509,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         label: 'Xóa phòng',
         icon: Trash2,
         tone: 'danger',
-        disabled: !canManage || busy || room.status === 'OCCUPIED',
+        disabled: !canManage || busy || ['OCCUPIED','DEPOSITED'].includes(room.status) || room.depositPaid,
         hint:
           room.status === 'OCCUPIED'
             ? 'Cần chuyển phòng về Còn trống trước khi xóa'
@@ -618,6 +619,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
               <option value="ALL">Tất cả trạng thái</option>
               <option value="VACANT">Còn trống ({vacant})</option>
               <option value="OCCUPIED">Đang thuê ({occupied})</option>
+              <option value="DEPOSITED">Đã đặt cọc ({rows.filter(room=>room.status==='DEPOSITED'||room.depositPaid).length})</option>
               {unconfirmed > 0 && <option value="UNCONFIRMED">Chưa xác nhận ({unconfirmed})</option>}
             </select></UIField>
             <UIField className="hm-filter-field"><span>Sắp xếp</span><select
@@ -640,7 +642,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         {activeFilterCount > 0 && <div className="hm-active-filters" aria-label="Bộ lọc đang áp dụng">
           {floor !== 'ALL' && <MotionButton type="button" className="hm-filter-chip" onClick={() => setFloor('ALL')} aria-label="Bỏ lọc tầng">{floor}<X size={12}/></MotionButton>}
           {typeFilter !== 'ALL' && <MotionButton type="button" className="hm-filter-chip" onClick={() => setTypeFilter('ALL')} aria-label="Bỏ lọc loại phòng">{types.find(type => String(type.roomTypeId) === String(typeFilter))?.roomType || 'Loại phòng'}<X size={12}/></MotionButton>}
-          {status !== 'ALL' && <MotionButton type="button" className="hm-filter-chip" onClick={() => setStatus('ALL')} aria-label="Bỏ lọc trạng thái">{({VACANT:'Còn trống',OCCUPIED:'Đang thuê',UNCONFIRMED:'Chưa xác nhận'})[status] || status}<X size={12}/></MotionButton>}
+          {status !== 'ALL' && <MotionButton type="button" className="hm-filter-chip" onClick={() => setStatus('ALL')} aria-label="Bỏ lọc trạng thái">{({VACANT:'Còn trống',OCCUPIED:'Đang thuê',DEPOSITED:'Đã đặt cọc',UNCONFIRMED:'Chưa xác nhận'})[status] || status}<X size={12}/></MotionButton>}
           {sort !== 'ASC' && <MotionButton type="button" className="hm-filter-chip" onClick={() => setSort('ASC')} aria-label="Bỏ sắp xếp">{({DESC:'Số phòng giảm dần',FLOOR:'Theo tầng',PRICE_ASC:'Giá thấp → cao',PRICE_DESC:'Giá cao → thấp',STATUS:'Theo trạng thái'})[sort]}<X size={12}/></MotionButton>}
           <MotionButton type="button" className="hm-text-btn" onClick={resetFilters}>Xóa bộ lọc</MotionButton>
         </div>}

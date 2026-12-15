@@ -219,13 +219,14 @@ export default function RoomDepositTools({ houseId }) {
                   {row.tenantName} · {row.tenantPhone}
                 </p>
                 {row.tenantEmail && <p className="deposit-muted">{row.tenantEmail}</p>}
+                {row.emailStatus&&<p className="deposit-muted" role="status">{emailStatuses[row.emailStatus]}</p>}
                 <p>
                   {Number(row.amount).toLocaleString('vi-VN')}đ · {statuses[row.status] || row.status}
                 </p>
                 {row.cancellationReason === 'CASH_NOT_RECEIVED' && (
-                  <p className="deposit-muted">Chủ trọ ghi nhận chưa nhận tiền mặt. {emailStatuses[row.cashRejectionEmailStatus]}</p>
+                  <p className="deposit-muted">Chủ trọ ghi nhận chưa nhận tiền mặt. {!row.emailStatus&&emailStatuses[row.cashRejectionEmailStatus]}</p>
                 )}
-                {row.status === 'PAID' && (
+                {row.status === 'PAID' && !row.handoverCompleted && (
                   <button
                     disabled={busy}
                     onClick={() =>

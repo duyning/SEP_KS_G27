@@ -47,3 +47,56 @@ test('invalid filters and server failures never become empty room data',async()=
   globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:{}}));await assert.rejects(hostApi.rooms(),error=>error.status===502);
   globalThis.fetch=async()=>new Response(JSON.stringify({success:false,message:'Duplicate room'}),{status:409});await assert.rejects(hostApi.saveRoom(null,roomPayload(valid())),error=>error.status===409);
 });
+
+test('room list accepts a mixed inventory with a paid deposit without rewriting its status',async()=>{
+ const rooms=[room,{...room,roomId:35,status:'DEPOSITED',depositPaid:true},{...room,roomId:36,status:'OCCUPIED'}];
+ const data={properties:[],roomTypes:[],pendingRegistrationCount:0,rooms};
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(url,'/api/host/rooms?propertyId=1&compact=true');
+  assert.equal(options.headers.Authorization,'Bearer room-token');
+  return new Response(JSON.stringify({success:true,data}),{status:200});
+ };
+ assert.deepEqual(await hostApi.rooms(undefined,1),data);
+});
+
+test('room list still rejects unknown states and malformed deposited rooms',async()=>{
+ for(const invalid of [{...room,status:'UNKNOWN'},{...room,status:'DEPOSITED',roomId:'34'},{...room,status:'DEPOSITED',amenities:null}]){
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:{properties:[],roomTypes:[],pendingRegistrationCount:0,rooms:[room,invalid]}}));
+  await assert.rejects(hostApi.rooms(),error=>error.status===502);
+ }
+});
+
+test('editing and changing visibility preserve a deposited room in confirmed API responses',async()=>{
+ const deposited={...room,status:'DEPOSITED',depositPaid:true,publicVisible:false};
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(url,'/api/host/rooms/34');assert.equal(options.method,'PUT');
+  assert.equal(JSON.parse(options.body).status,'DEPOSITED');
+  return new Response(JSON.stringify({success:true,data:deposited}));
+ };
+ assert.equal((await hostApi.saveRoom(34,roomPayload(editRoom(deposited)))).status,'DEPOSITED');
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(url,'/api/host/rooms/publication');assert.equal(options.method,'PATCH');
+  return new Response(JSON.stringify({success:true,data:[deposited]}));
+ };
+ assert.equal((await hostApi.updateRoomVisibility({propertyId:1,roomIds:[34],publicVisible:false}))[0].status,'DEPOSITED');
+});
+
+test('checkout can return a paid next-tenant reservation instead of reopening the room',async()=>{
+ const payload={propertyId:1,roomIds:[34],status:'VACANT'};
+ const deposited={...room,status:'DEPOSITED',depositPaid:true};
+ globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:[deposited]}));
+ assert.deepEqual(await hostApi.updateRoomStatuses(payload),[deposited]);
+ globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:[{...deposited,depositPaid:false}]}));
+ await assert.rejects(hostApi.updateRoomStatuses(payload),error=>error.status===502);
+});
+
+test('a future contract keeps its paid reservation until the scheduled move-in',async()=>{
+ const payload={propertyId:1,roomIds:[34],status:'OCCUPIED',contracts:[{roomId:34,startDate:'2027-01-01',endDate:'2028-01-01'}]};
+ const scheduled={...room,status:'DEPOSITED',depositPaid:true,scheduledStartDate:'2027-01-01'};
+ globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:[scheduled]}));
+ assert.deepEqual(await hostApi.updateRoomStatuses(payload),[scheduled]);
+ for(const invalid of [{...scheduled,scheduledStartDate:null},{...scheduled,depositPaid:false}]){
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:[invalid]}));
+  await assert.rejects(hostApi.updateRoomStatuses(payload),error=>error.status===502);
+ }
+});

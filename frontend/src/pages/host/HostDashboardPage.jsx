@@ -275,7 +275,7 @@ export function HostDashboardContent({ data, onRefresh, loading }) {
                   </div>
                   <div className="dash-summary-stat-item">
                     <span className="dash-summary-stat-label">Đã có người thuê</span>
-                    <strong className="dash-summary-stat-val" id="chipOccupiedCount">{Math.max(0, totalRoomCount - availableRoomCount)}</strong>
+                    <strong className="dash-summary-stat-val" id="chipOccupiedCount">{data?.occupiedRoomCount??Math.max(0, totalRoomCount - availableRoomCount)}</strong>
                   </div>
                   <div className="dash-summary-stat-item stale">
                     <span className="dash-summary-stat-label">Chờ xác nhận</span>

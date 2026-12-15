@@ -15,3 +15,15 @@ test('unauthorized viewing detail is surfaced instead of a fake dialog',async()=
  globalThis.fetch=async()=>new Response(JSON.stringify({success:false,message:'Không tìm thấy thông báo'}),{status:404});
  await assert.rejects(noticesApi.viewing('v999'),error=>error.status===404);
 });
+test('successful read actions notify the badge and failed writes do not',async()=>{
+ const previous=globalThis.window,calls=[];
+ globalThis.window={dispatchEvent:event=>calls.push(event.type)};
+ try{
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:null}));
+  await noticesApi.read('v12');await noticesApi.readAll();
+  assert.deepEqual(calls,['hlrcs:notifications','hlrcs:notifications']);
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:false,message:'Không có quyền'}),{status:403});
+  await assert.rejects(noticesApi.read('v13'),error=>error.status===403);
+  assert.equal(calls.length,2);
+ }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+});

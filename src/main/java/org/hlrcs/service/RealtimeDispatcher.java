@@ -29,7 +29,10 @@ public class RealtimeDispatcher {
     public void dispatch(){drainOutbox();}
     private Instant drainOutbox(){
         for(int batch=0;batch<10;batch++){
-            var due=events.findTop100ByDispatchAtLessThanEqualOrderByIdAsc(Instant.now());if(due.isEmpty())return null;
+            var due=events.findTop100ByDispatchAtLessThanEqualOrderByIdAsc(Instant.now());
+            // A commit can land while a query bound to an earlier 'now' is running.
+            // Recheck the pending head and arm it, rather than sleeping until recovery.
+            if(due.isEmpty())return events.findFirstByDispatchAtIsNotNullOrderByDispatchAtAscIdAsc().map(org.hlrcs.entity.RealtimeEventLog::getDispatchAt).orElse(null);
             gateway.deliver(due);
             tx.executeWithoutResult(status->events.dispatched(due.stream().map(org.hlrcs.entity.RealtimeEventLog::getId).toList(),Instant.now()));
         }
