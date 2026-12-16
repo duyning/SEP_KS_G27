@@ -459,6 +459,8 @@
 .msg-kpi-icon.is-teal { background:#e6f5f1; color:#0f766e; }
 .msg-kpi-icon.is-ok { background:#dcfce7; color:#15803d; }
 .msg-kpi-card span { display:block; font-size:12px; color:#64748b; }
+.msg-kpi-card > .msg-kpi-icon { display:grid; place-items:center; }
+.msg-kpi-card > .msg-kpi-icon > svg { display:block; flex:none; }
 .msg-kpi-card strong { font-size:21px; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums; }
 .msg-kpi-card strong.is-warn { color:#b45309; }
 .msg-kpi-card strong.is-teal { color:#0f766e; }

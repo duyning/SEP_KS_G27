@@ -21,7 +21,7 @@ export default function ProfileUpcomingViewings({ items, error, reload }) {
         {item.status==='PENDING'&&item.offerFrom&&<p>Chủ trọ đề xuất giờ mới. <Link to={viewingOfferLink(item.bookingId)}>Mở thông báo để trả lời</Link>.</p>}
         <ViewingStatus status={item.status} />
       </div>
-      <Link className="btn-secondary" to={viewingLink(item.bookingId)} aria-label={`Xem lịch #${item.bookingId} tại ${item.propertyName}`}>Xem chi tiết<ChevronRight size={16} aria-hidden="true" /></Link>
+      <Link className="btn-secondary" to={viewingLink(item.bookingId)} aria-label={`Xem lịch tại ${item.propertyName}`}>Xem chi tiết<ChevronRight size={16} aria-hidden="true" /></Link>
     </article>
   )}</div>;
 }

@@ -108,12 +108,9 @@ export default function PublicNavbar() {
               {portalPath !== '/' && (
                 <li className="site-menu-extra"><Link className="nav-item" to={portalPath} onClick={closeMenu}>{portalLabel}</Link></li>
               )}
-              {user ? (
-                <li className="site-menu-extra"><Link className="nav-item" to="/notifications" onClick={closeMenu}>Thông báo</Link></li>
-              ) : (
+              {!user && (
                 <li className="site-menu-extra"><Link className="nav-item" to="/register" onClick={closeMenu}>Đăng ký tài khoản</Link></li>
               )}
-              {user && <li className="site-menu-extra"><Link className="nav-item" to="/favorites" onClick={closeMenu}>Phòng yêu thích</Link></li>}
               {user && <li className="site-menu-extra"><Link className="nav-item" to={isHost ? '/host/messages' : '/messages'} onClick={closeMenu}>Tin nhắn</Link></li>}
               {pathname === '/community' && <li className="site-menu-extra site-community-support"><CommunitySupportLinks /></li>}
               {user && <li className="site-menu-extra site-mobile-logout">

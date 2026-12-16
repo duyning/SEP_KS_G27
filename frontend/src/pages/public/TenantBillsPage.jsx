@@ -4,7 +4,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Receipt,
-  RefreshCw,
   RotateCcw,
 } from 'lucide-react';
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';
@@ -395,17 +394,7 @@ export default function TenantBillsPage() {
               Theo dõi hóa đơn tiền phòng &amp; dịch vụ, hóa đơn tiền điện &amp; nước, quét VietQR thanh toán và kiểm tra lịch sử xác nhận minh bạch.
             </p>
           </div>
-          <div className="tb-header-actions">
-            <button
-              type="button"
-              className="tb-btn tb-btn-sm"
-              disabled={loading}
-              onClick={() => setRevision(r => r + 1)}
-            >
-              <RefreshCw size={14} className={loading ? 'spin' : ''} aria-hidden="true" />
-              <span>Làm mới</span>
-            </button>
-          </div>
+
         </header>
 
         {/* Authoritative Total Balance Summary */}

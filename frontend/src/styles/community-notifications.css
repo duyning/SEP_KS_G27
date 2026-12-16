@@ -3,7 +3,7 @@
 .cn-bell .cn-bell-trigger { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #dce5ed; border-radius: 50%; background: white; color: #334155; cursor: pointer; }
 .cn-bell .cn-bell-trigger[aria-expanded=true] { background: #e8f7f3; color: #0f766e; }
 .cn-bell .cn-count { position: absolute; right: -3px; top: -3px; padding: 1px 5px; min-width: 19px; border-radius: 999px; background: #b91c1c; color: #fff; font: 700 11px/1.5 sans-serif; text-align: center; }
-.cn-bell .cn-popover { position: absolute; right: 0; top: calc(100% + 10px); width: min(400px, calc(100vw - 32px)); max-height: min(650px, calc(100dvh - 130px)); overflow-y: auto; border: 1px solid #dce5ed; border-radius: 14px; background: white; box-shadow: 0 12px 35px #0f172a26; z-index: 90; color: #172b40; }
+.cn-bell .cn-popover { position: absolute; right: 0; top: calc(100% + 10px); width: min(620px, calc(100vw - 32px)); max-height: min(650px, calc(100dvh - 130px)); overflow-y: auto; border: 1px solid #dce5ed; border-radius: 14px; background: white; box-shadow: 0 12px 35px #0f172a26; z-index: 90; color: #172b40; }
 .community-inbox { color: #172b40; font-size: 14px; line-height: 1.5; }
 .community-inbox .community-inbox-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 16px; }
 .community-inbox h2 { margin: 0; font-size: 18px; }

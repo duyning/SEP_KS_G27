@@ -1,7 +1,6 @@
 import Link from '../../components/OperationsLink.jsx';
-import { useState } from 'react';
 
-import { Globe, Newspaper, RefreshCw } from 'lucide-react';
+import { Globe, Newspaper } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';
 import { CollectedFeed, useCollectedFeed } from '../../components/CollectedPostsFeed.jsx';
@@ -12,8 +11,7 @@ import '../../styles/search-prototype-integration.css';
 
 export default function CollectedPostsPage() {
   const { user } = useAuth();
-  const [revision, refresh] = useState(0);
-  const feed = useCollectedFeed({ revision });
+  const feed = useCollectedFeed();
   return <DetailPrototypeShell className="collected-public"><main className="collected-page collected-discovery">
     <section className="collected-discovery-hero" aria-labelledby="collected-title">
       <div className="collected-discovery-container collected-discovery-intro">
@@ -22,7 +20,7 @@ export default function CollectedPostsPage() {
       </div>
     </section>
     <section className="collected-discovery-container collected-discovery-content" aria-labelledby="collected-feed-title">
-      <div className="collected-discovery-toolbar"><div><span className="collected-discovery-feed-icon" aria-hidden="true"><Newspaper size={20} /></span><div><h2 id="collected-feed-title">Khám phá bài viết</h2><p>Các bài đã được công khai · Tự động tải thêm khi cuộn</p></div></div><button type="button" className="collected-button" disabled={feed.loading} onClick={() => refresh(v => v + 1)}><RefreshCw size={16} aria-hidden="true" />Làm mới</button></div>
+      <div className="collected-discovery-toolbar"><div><span className="collected-discovery-feed-icon" aria-hidden="true"><Newspaper size={20} /></span><div><h2 id="collected-feed-title">Khám phá bài viết</h2><p>Các bài đã được công khai · Tự động tải thêm khi cuộn</p></div></div></div>
       <div className="collected-public-feed"><CollectedFeed feed={feed} /></div>
     </section>
   </main></DetailPrototypeShell>;

@@ -1113,6 +1113,64 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
         </div>
       )}
 
+      {/* ── Collapsible Setup Guide ── */}
+      <SepayLinkGuide linked={link.linked} />
+
+      {/* ── Configuration Section: API Token + Webhook ── */}
+      {link.linked ? (
+        <div className="sp-manage-grid">
+          <ApiTokenManagementCard
+            inputRef={tokenInputRef}
+            link={link}
+            apiToken={apiToken}
+            showToken={showToken}
+            connecting={activeTask === 'connect'}
+            tokenConnectedOk={tokenConnectedOk}
+            inspectError={inspectError}
+            busy={busy}
+            isOffline={isOffline}
+            onChangeToken={value => {
+              setApiToken(value);
+              setTokenConnectedOk(false);
+              if (inspectError) setInspectError('');
+            }}
+            onToggleShowToken={() => setShowToken(prev => !prev)}
+            onSubmitConnect={handleConnectToken}
+          />
+
+          <WebhookConfigurationCard
+            link={link}
+            webhook={webhook}
+            loadingWebhook={activeTask === 'webhook'}
+            busy={busy}
+            isOffline={isOffline}
+            copiedKey={copiedKey}
+            onLoadWebhook={handleLoadWebhook}
+            onHideWebhook={() => setWebhook(null)}
+            onCopyWebhookValue={handleCopyWebhookValue}
+          />
+        </div>
+      ) : (
+        <ApiTokenManagementCard
+          inputRef={tokenInputRef}
+          link={link}
+          apiToken={apiToken}
+          showToken={showToken}
+          connecting={activeTask === 'connect'}
+          tokenConnectedOk={tokenConnectedOk}
+          inspectError={inspectError}
+          busy={busy}
+          isOffline={isOffline}
+          onChangeToken={value => {
+            setApiToken(value);
+            setTokenConnectedOk(false);
+            if (inspectError) setInspectError('');
+          }}
+          onToggleShowToken={() => setShowToken(prev => !prev)}
+          onSubmitConnect={handleConnectToken}
+        />
+      )}
+
       {/* ── SePay Connection Overview Card ── */}
       <section id="sepay-connection" className="sp-card" aria-labelledby="sepay-overview-title">
         <div className="sp-card-header">
@@ -1190,64 +1248,6 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
           </div>
         )}
       </section>
-
-      {/* ── Configuration Section: API Token + Webhook ── */}
-      {link.linked ? (
-        <div className="sp-manage-grid">
-          <ApiTokenManagementCard
-            inputRef={tokenInputRef}
-            link={link}
-            apiToken={apiToken}
-            showToken={showToken}
-            connecting={activeTask === 'connect'}
-            tokenConnectedOk={tokenConnectedOk}
-            inspectError={inspectError}
-            busy={busy}
-            isOffline={isOffline}
-            onChangeToken={value => {
-              setApiToken(value);
-              setTokenConnectedOk(false);
-              if (inspectError) setInspectError('');
-            }}
-            onToggleShowToken={() => setShowToken(prev => !prev)}
-            onSubmitConnect={handleConnectToken}
-          />
-
-          <WebhookConfigurationCard
-            link={link}
-            webhook={webhook}
-            loadingWebhook={activeTask === 'webhook'}
-            busy={busy}
-            isOffline={isOffline}
-            copiedKey={copiedKey}
-            onLoadWebhook={handleLoadWebhook}
-            onHideWebhook={() => setWebhook(null)}
-            onCopyWebhookValue={handleCopyWebhookValue}
-          />
-        </div>
-      ) : (
-        <ApiTokenManagementCard
-          inputRef={tokenInputRef}
-          link={link}
-          apiToken={apiToken}
-          showToken={showToken}
-          connecting={activeTask === 'connect'}
-          tokenConnectedOk={tokenConnectedOk}
-          inspectError={inspectError}
-          busy={busy}
-          isOffline={isOffline}
-          onChangeToken={value => {
-            setApiToken(value);
-            setTokenConnectedOk(false);
-            if (inspectError) setInspectError('');
-          }}
-          onToggleShowToken={() => setShowToken(prev => !prev)}
-          onSubmitConnect={handleConnectToken}
-        />
-      )}
-
-      {/* ── Collapsible Setup Guide ── */}
-      <SepayLinkGuide linked={link.linked} />
 
       {/* ── Danger Zone: Disconnect SePay ── */}
       {link.linked && (

@@ -1,7 +1,13 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
-import {noticesApi} from '../src/services/notices.js';
+import {noticesApi,noticeDisplayText} from '../src/services/notices.js';
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage};
+test('notice copy hides internal room and booking numbers while preserving real room names and invoice references',()=>{
+ assert.equal(noticeDisplayText('Đặt cọc phòng #3'),'Đặt cọc phòng');
+ assert.equal(noticeDisplayText('Lịch xem phòng #12 đã xác nhận'),'Lịch xem phòng đã xác nhận');
+ assert.equal(noticeDisplayText('Lịch hẹn #4 tại Trọ An Khang'),'Lịch hẹn tại Trọ An Khang');
+ assert.equal(noticeDisplayText('Hóa đơn #3 · Phòng 301 · 1.850.000 đ'),'Hóa đơn #3 · Phòng 301 · 1.850.000 đ');
+});
 globalThis.sessionStorage={getItem:()=> 'notice-token'};globalThis.localStorage={getItem:()=>null};after(()=>Object.assign(globalThis,original));
 test('notification cursor, category and subtype use authenticated API',async()=>{
  globalThis.fetch=async(url,options)=>{const parsed=new URL(url,'http://localhost');assert.equal(parsed.pathname,'/api/notifications');assert.equal(parsed.searchParams.get('kind'),'REPLY');assert.equal(parsed.searchParams.get('before'),'2026-11-20T10:00|n2');assert.equal(options.headers.Authorization,'Bearer notice-token');return new Response(JSON.stringify({success:true,data:{items:[],unreadCount:3}}));};

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { motion, useIsPresent } from 'motion/react';
+import { forwardDialogCancel } from './dialog-events.js';
 import { AnimateUIProvider } from '@animate-ui/react/provider';
 import { ReducedMotionConfig, useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
 export { Button as MotionButton } from '@animate-ui/react/primitives/buttons/button';
@@ -47,7 +48,7 @@ export function useSurfaceMotion(kind = 'dialog') {
 
 // Preserve native top-layer modality, Escape, labels and browser focus trapping.
 // Presence retains only the departing surface; the API/state updates immediately.
-export function MotionDialog({ children, ...props }) {
+export function MotionDialog({ children, onCancel, ...props }) {
   const ref = useRef(null);
   const trigger = useRef(null);
   const leaving = useRef(false);
@@ -79,7 +80,7 @@ export function MotionDialog({ children, ...props }) {
       if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
     }
   }, [present]);
-  return <motion.dialog {...props} {...surface} ref={ref} data-ui-motion="dialog" aria-hidden={present ? undefined : true}>{children}</motion.dialog>;
+  return <motion.dialog {...props} {...surface} ref={ref} data-ui-motion="dialog" aria-hidden={present ? undefined : true} onCancel={event => forwardDialogCancel(event, onCancel)}>{children}</motion.dialog>;
 }
 
 export function MotionMenu({ children, ...props }) {
@@ -157,8 +158,10 @@ export function MotionSheet({ children, onClose, panelClassName = '', side = 'ri
       data-ui-motion="sheet"
       aria-hidden={present ? undefined : true}
       onCancel={event => {
-        event.preventDefault();
-        onClose?.();
+        forwardDialogCancel(event, ownEvent => {
+          ownEvent.preventDefault();
+          onClose?.();
+        });
       }}
     >
       <motion.div

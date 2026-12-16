@@ -277,7 +277,7 @@ function ViewingSchedule({ data, property, selected, canDecide, onRefresh, onDec
         </tr>)}</tbody></table>
       </div> : <p className="host-viewings-empty" role="status">Không có yêu cầu phù hợp trong ngày này.</p>}
     </section>
-    {selected && <Modal className="viewing-dialog" title={`Yêu cầu xem phòng #${selected.bookingId}`}
+    {selected && <Modal className="viewing-dialog" title="Yêu cầu xem phòng"
       onClose={() => { if (!busy) changeParams({ id: null, date: day }); }}>
       <HostViewingDetail key={selected.bookingId} item={selected} canDecide={canDecide} onRefresh={onRefresh} onContactChange={setContactPhone}
         onBusy={setBusy} onDecision={item => { onDecision(item); setStatus(item.status); changeParams({ id: null, date: day }); }} />

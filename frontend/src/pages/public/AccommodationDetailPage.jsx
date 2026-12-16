@@ -2,7 +2,7 @@ import {useFavoriteActions} from '../../context/FavoritesContext.jsx';
 import FavoriteNotice from '../../components/FavoriteNotice.jsx';
 import {useEffect,useState} from 'react';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
-import {ChevronLeft,ChevronRight,Clipboard,ImageOff,LoaderCircle,Phone} from 'lucide-react';
+import {ChevronLeft,ChevronRight,Clipboard,ImageOff,LoaderCircle} from 'lucide-react';
 import {accommodationApi} from '../../services/accommodations.js';
 import {readSearchOrigin,withSearchOrigin} from '../../services/search-origin.js';
 import {toDetailPrototype} from '../../services/detail-prototype.js';
@@ -15,6 +15,7 @@ import {AnimatePresence,MotionButton} from '../../components/motion/MotionUI.jsx
 import DetailPrototypeShell from '../../components/detail/DetailPrototypeShell.jsx';
 import {DetailImage} from '../../components/detail/DetailPrototypeParts.jsx';
 import DetailPrototype from './DetailPrototype.jsx';
+import PropertyInformationReport from '../../components/detail/PropertyInformationReport.jsx';
 import '../../styles/home-prototype.css';
 import '../../styles/detail-prototype.css';
 import '../../styles/detail-prototype-integration.css';
@@ -74,7 +75,7 @@ function DetailContent({item,origin}){
  <AnimatePresence>{photo!=null&&<Modal title={`${gallerySource==='room'?'Hình ảnh loại phòng':'Hình ảnh nhà trọ'} · ${photo+1}/${gallery.length}`} className="detail-prototype-modal detail-lightbox" onClose={()=>setPhoto(null)}><div className="detail-lightbox-stage"><MotionButton type="button" className="detail-photo-nav" aria-label="Ảnh trước" disabled={gallery.length<2} onClick={()=>setPhoto(v=>(v-1+gallery.length)%gallery.length)}><ChevronLeft/></MotionButton><DetailImage src={gallery[photo]?.url} alt={`${room.title} - ảnh ${photo+1}`}/><MotionButton type="button" className="detail-photo-nav" aria-label="Ảnh kế tiếp" disabled={gallery.length<2} onClick={()=>setPhoto(v=>(v+1)%gallery.length)}><ChevronRight/></MotionButton></div><p>{gallery[photo]?.caption||room.title}</p><div className="detail-photo-thumbs">{gallery.map((image,index)=><MotionButton key={image.url} type="button" aria-label={`Ảnh ${index+1}`} aria-pressed={photo===index} onClick={()=>setPhoto(index)}><DetailImage src={image.url} alt={`Ảnh thu nhỏ ${index+1}`}/></MotionButton>)}</div></Modal>}</AnimatePresence>
  <AnimatePresence>{modal && Object.hasOwn(modal,'schedule')&&canRequestViewing(user)&&<ViewingRequestForm item={item} user={user} pending={modal.schedule} onClose={()=>{setModal(null);setPendingRevision(value=>value+1)}}/>}</AnimatePresence>
  <AnimatePresence>{modal==='share'&&<Modal title="Chia sẻ phòng trọ" className="detail-prototype-modal" onClose={()=>setModal(null)}><p className="detail-modal-subtitle">Gửi liên kết để bạn bè cùng tham khảo nhà trọ.</p><label className="detail-share-label">Liên kết phòng trọ<input readOnly value={window.location.href} aria-label="Liên kết phòng trọ" onFocus={e=>e.target.select()}/></label><div className="detail-modal-actions"><MotionButton className="p-button" onClick={()=>setModal(null)}>Đóng</MotionButton><MotionButton className="p-button primary" onClick={()=>copy(window.location.href,'Đã sao chép liên kết phòng trọ.')}><Clipboard size={16}/>Sao chép liên kết</MotionButton></div></Modal>}</AnimatePresence>
- <AnimatePresence>{modal==='report'&&<Modal title="Báo cáo thông tin nhà trọ" className="detail-prototype-modal" onClose={()=>setModal(null)}><p className="detail-modal-subtitle">{room.title}</p><fieldset className="detail-report-reasons"><legend>Thông tin cần phản ánh</legend>{['Thông tin giá thuê','Địa chỉ / vị trí không chính xác','Hình ảnh không đúng thực tế','Thông tin liên hệ','Vấn đề khác'].map(reason=><label key={reason}><input type="radio" name="detail-report-reason" checked={reportReason===reason} onChange={()=>setReportReason(reason)}/>{reason}</label>)}</fieldset><label className="detail-share-label" htmlFor="detail-report-note">Nội dung phản ánh<textarea id="detail-report-note" rows={4} maxLength={2000} value={reportNote} onChange={e=>setReportNote(e.target.value)} placeholder="Mô tả rõ thông tin bạn muốn phản ánh..."/></label><div className="detail-info-note">Chức năng gửi báo cáo trực tuyến chưa được mở. Bạn có thể sao chép nội dung và liên hệ hotline hỗ trợ.</div><div className="detail-modal-actions"><a className="p-button" href="tel:0912345678"><Phone size={16}/>Hotline hỗ trợ</a><MotionButton className="p-button primary" onClick={()=>copy(`${room.title}\n${window.location.href}\n${reportReason}\n${reportNote}`,'Đã sao chép nội dung phản ánh.')}><Clipboard size={16}/>Sao chép nội dung</MotionButton></div></Modal>}</AnimatePresence>
+ <AnimatePresence>{modal==='report'&&<PropertyInformationReport title={room.title} reason={reportReason} note={reportNote} onReasonChange={setReportReason} onNoteChange={setReportNote} onClose={()=>setModal(null)} onCopy={()=>copy(`${room.title}\n${window.location.href}\n${reportReason}\n${reportNote}`,'Đã sao chép nội dung phản ánh.')}/>}</AnimatePresence>
  </DetailPrototypeShell>;
 }
 export default function AccommodationDetailPage(){

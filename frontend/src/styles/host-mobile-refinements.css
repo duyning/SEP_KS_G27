@@ -1,0 +1,64 @@
+/* Host web refinements. Keep native controls and all operational data visible. */
+.host-property-page .hm-property-toolbar select.hm-select {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.host-property-page .hm-property-toolbar select.hm-select option { font-family: inherit; font-weight: 400; }
+
+@media (max-width: 767px) {
+  .hs-page .hs-plan-card { padding: 16px; gap: 12px; border-radius: 16px; }
+  .hs-page .hs-plan-card-header { gap: 8px; }
+  .hs-page .hs-plan-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .hs-page .hs-plan-icon svg { width: 18px; height: 18px; }
+  .hs-page .hs-plan-badges { gap: 4px; }
+  .hs-page .hs-plan-badges .hs-badge { font-size: 11px; padding: 3px 7px; }
+  .hs-page .hs-plan-title-group { gap: 4px; }
+  .hs-page .hs-plan-name { font-size: 18px; }
+  .hs-page .hs-plan-desc { font-size: 13px; line-height: 1.5; }
+  .hs-page .hs-plan-price-block { padding-bottom: 10px; gap: 2px; }
+  .hs-page .hs-plan-price strong { font-size: 27px; }
+  .hs-page .hs-plan-cycle { font-size: 12px; }
+  .hs-page .hs-plan-quotas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .hs-page .hs-quota-item { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 8px; }
+  .hs-page .hs-quota-label { font-size: 11px; gap: 4px; }
+  .hs-page .hs-quota-label span { white-space: normal; overflow: visible; }
+  .hs-page .hs-quota-label svg { width: 12px; height: 12px; }
+  .hs-page .hs-quota-item strong, .hs-page .hs-quota-item strong.is-unlimited { font-size: 12px; }
+  .hs-page .hs-plan-features-wrap { gap: 8px; }
+  .hs-page .hs-section-mini-label { font-size: 11px; }
+  .hs-page .hs-feature-list { gap: 6px; }
+  .hs-page .hs-feature-item { gap: 7px; font-size: 13px; flex-wrap: nowrap; }
+  .hs-page .hs-feature-icon { width: 20px; height: 20px; }
+  .hs-page .hs-feature-status-label { padding: 2px 5px; font-size: 10px; }
+  .hs-page .hs-plan-footer { padding-top: 0; }
+  .hs-page .hs-plan-footer .hs-btn { min-height: 44px; font-size: 13px; }
+  .host-property-page .hm-property-toolbar select.hm-select { font-size: 16px; }
+}
+
+@media (max-width: 720px) {
+  .ut-page.is-electricity .ut-mobile-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; background: var(--ut-bg, #f8fafc); }
+  .ut-page.is-electricity .ut-mobile-card { min-width: 0; gap: 12px; padding: 14px; border: 1px solid var(--ut-border, #e2e8f0); border-radius: 14px; background: var(--ut-surface, white); }
+  .ut-page.is-electricity .ut-mobile-card.is-dirty { background: #f0fdfa; }
+  .ut-page.is-electricity .ut-mobile-card.is-error { background: #fef2f2; }
+  .ut-page.is-electricity .ut-mobile-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+  .ut-page.is-electricity .ut-mobile-title-check, .ut-page.is-electricity .ut-mobile-title-check > div { min-width: 0; }
+  .ut-page.is-electricity .ut-mobile-title-check small { display: block; margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
+  .ut-page.is-electricity .ut-mobile-meter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  .ut-page.is-electricity .ut-mobile-meter-row > * { min-width: 0; padding: 10px; border: 1px solid var(--ut-border-soft, #edf1f5); border-radius: 10px; background: var(--ut-surface, white); }
+  .ut-page.is-electricity .ut-mobile-meter-row span { margin-bottom: 8px; font-size: 12px; line-height: 1.5; }
+  .ut-page.is-electricity .ut-mobile-meter-row strong { font-size: 15px; overflow-wrap: anywhere; }
+  .ut-page.is-electricity .ut-mobile-input-wrap input { width: 100%; min-width: 0; height: 44px; box-sizing: border-box; padding: 8px; font: inherit; font-size: 16px; }
+  .ut-page.is-electricity .ut-mobile-card-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; padding-top: 10px; }
+  .ut-page.is-electricity .ut-mobile-card-foot > * { min-width: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .ut-page.is-electricity .ut-mobile-card-foot strong { display: block; font-size: 14px; }
+  .ut-page.is-electricity .ut-mobile-amount { text-align: right; }
+  .ut-page .ut-table-footer-right { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ut-page .ut-table-footer-right > button { min-width: 0; min-height: 44px; white-space: normal; }
+  .ut-page .ut-table-footer-right > button:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 600px) and (max-width: 720px) {
+  .ut-page.is-electricity .ut-mobile-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .ut-page.is-electricity .ut-mobile-card-head { grid-template-columns: minmax(0, 1fr); }
+}

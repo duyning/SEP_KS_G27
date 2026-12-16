@@ -54,8 +54,8 @@ export default function ViewingRequestForm({ item, user, pending, onClose, onSav
       {result ? <>
         <p role="status"><strong>{pending ? 'Đã cập nhật lịch' : viewingStatuses[result.status]}</strong> · {formatViewingDate(result.scheduledDate)}</p>
         {onViewSaved
-          ? <button type="button" className="p-button primary" onClick={onViewSaved}>Xem yêu cầu #{result.bookingId}</button>
-          : <Link className="p-button primary" to={viewingLink(result.bookingId)}>Xem yêu cầu #{result.bookingId}</Link>}
+          ? <button type="button" className="p-button primary" onClick={onViewSaved}>Xem yêu cầu đã gửi</button>
+          : <Link className="p-button primary" to={viewingLink(result.bookingId)}>Xem yêu cầu đã gửi</Link>}
       </> : <form onSubmit={submit}>
         <p id={formId}>Chọn giờ Việt Nam (UTC+7), cách hiện tại ít nhất 30 phút và tối đa {VIEWING_MAX_DAYS} ngày tới. Lịch cần chủ trọ xác nhận và không giữ chỗ.</p>
         <fieldset disabled={busy} aria-describedby={formId}>

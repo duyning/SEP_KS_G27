@@ -362,7 +362,7 @@ export default function ElectricityReadingTable({
                     <span>
                       Tiêu thụ: <strong>{ev.consumptionMilli != null ? `${formatMeterUsage(ev.consumptionMilli)} kWh` : '—'}</strong>
                     </span>
-                    <strong className="ut-money-cell">{ev.amount != null ? money(ev.amount) : '—'}</strong>
+                    <div className="ut-mobile-amount"><span>Thành tiền</span><strong className="ut-money-cell">{ev.amount != null ? money(ev.amount) : '—'}</strong></div>
                   </div>
                 </>
               )}

@@ -277,12 +277,13 @@ test('SepaySettings & ReceivingAccountsSection enforce Unified Property Payment 
   assert.match(src, /function handleLoadWebhook\(\)[\s\S]*?depositApi\.setup\(\)/);
   assert.match(src, /id="sepay-webhook-key"[\s\S]*?type="password"/);
 
-  // Configuration Section is placed ABOVE SepayLinkGuide and ABOVE Danger Zone
+  // Setup order follows the visible and keyboard flow on both desktop and mobile.
   const overviewIdx = src.indexOf('id="sepay-overview-title"');
   const manageIdx = src.indexOf('<ApiTokenManagementCard');
   const guideIdx = src.indexOf('<SepayLinkGuide linked={link.linked}');
+  const webhookIdx = src.indexOf('<WebhookConfigurationCard');
   const dangerIdx = src.indexOf('id="sepay-danger-title"');
-  assert.ok(overviewIdx > 0 && manageIdx > overviewIdx && guideIdx > manageIdx && dangerIdx > guideIdx);
+  assert.ok(guideIdx > 0 && manageIdx > guideIdx && webhookIdx > manageIdx && overviewIdx > webhookIdx && dangerIdx > overviewIdx);
 
   // Offline handling & SePay update broadcast preserved
   assert.match(src, /Mất kết nối mạng/);

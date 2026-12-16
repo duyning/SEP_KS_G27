@@ -5,7 +5,6 @@ import {
   Clock,
   Eye,
   Loader2,
-  RefreshCw,
   Search,
   Wrench,
 } from 'lucide-react';
@@ -70,15 +69,7 @@ export default function HostIncidentsPanel({ revision = 0, onOpenIncident }) {
           <h2>Quản lý báo cáo sự cố</h2>
           <p>Theo dõi, tiếp nhận và cập nhật tiến độ xử lý sự cố từ người thuê tại các nhà trọ.</p>
         </div>
-        <button
-          type="button"
-          className="msg-btn msg-btn-sm"
-          disabled={loading}
-          onClick={() => load()}
-        >
-          <RefreshCw size={14} className={loading ? 'msg-spin' : undefined} aria-hidden="true" />
-          <span>Làm mới</span>
-        </button>
+
       </header>
 
       {/* 4 Real KPI Cards */}

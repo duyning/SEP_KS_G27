@@ -32,7 +32,7 @@ test('Host Portal sidebar and PortalScreens wire /host/messages inside Host layo
 
   assert.match(hostNav, /label:\s*'Tin nhắn'[\s\S]*?to:\s*'\/host\/messages'[\s\S]*?icon:\s*MessagesSquare/);
   assert.match(layout, /<HostSidebar/);
-  assert.match(layout, /'\/host\/messages':\s*'Tin nhắn & hỗ trợ'/);
+  assert.match(read('src/routing/screens.js'), /screen\(null, '\/host\/messages', 'host', 'Tin nhắn & hỗ trợ'/);
   assert.match(layout, /host-messages-route/);
   assert.match(layout, /screen\.path !== '\/host\/messages'/);
 

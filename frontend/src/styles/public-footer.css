@@ -1,0 +1,18 @@
+footer.nesthub-footer .footer-mobile { display: none; }
+@media (max-width: 767px) {
+  footer.footer-wrapper.nesthub-footer { padding-top: 20px; }
+  footer.nesthub-footer .footer-desktop { display: none; }
+  footer.nesthub-footer .footer-mobile { display: block; padding-inline: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  footer.nesthub-footer .footer-mobile-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  footer.nesthub-footer .footer-mobile-brand .brand-name { color: white; }
+  footer.nesthub-footer .footer-mobile-call { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 1px solid #ffffff30; border-radius: 10px; color: var(--slate-100, #f1f5f9); font-size: 13px; font-weight: 600; text-decoration: none; flex: none; }
+  footer.nesthub-footer .footer-mobile-groups details { border-top: 1px solid #ffffff20; }
+  footer.nesthub-footer .footer-mobile-groups summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; list-style: none; color: var(--slate-100, #f1f5f9); font-size: 14px; font-weight: 600; cursor: pointer; }
+  footer.nesthub-footer summary::-webkit-details-marker { display: none; }
+  footer.nesthub-footer details[open] > summary svg { transform: rotate(180deg); }
+  footer.nesthub-footer .footer-mobile-groups ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+  footer.nesthub-footer .footer-mobile-groups a { display: flex; align-items: center; min-height: 44px; padding-block: 8px; color: var(--slate-300, #cbd5e1); font-size: 13px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
+  footer.nesthub-footer .footer-mobile-groups p { margin: 0; padding: 8px 0; color: var(--slate-300, #cbd5e1); font-size: 13px; line-height: 1.6; }
+  footer.nesthub-footer .footer-mobile-copyright { display: block; margin-top: 8px; padding-top: 12px; border-top: 1px solid #ffffff20; color: var(--slate-300, #cbd5e1); font-size: 12px; }
+  footer.nesthub-footer :is(a, summary):focus-visible { outline: 2px solid var(--teal-200, #99f6e4); outline-offset: 3px; border-radius: 6px; }
+}

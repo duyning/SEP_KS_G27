@@ -1,4 +1,6 @@
 import { request } from './auth.js';
+// Internal references stay in API data and links; guest-facing copy omits room/booking numbers.
+export const noticeDisplayText = value => String(value ?? '').replace(/((?:lịch xem phòng|lịch hẹn|phòng))\s*#\d+\b/giu, '$1').trim();
 const basePath='/api/notifications';
 const changed=value=>{if(typeof window!=='undefined')window.dispatchEvent(new Event('hlrcs:notifications'));return value;};
 export const noticesApi={
