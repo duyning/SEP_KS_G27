@@ -16,9 +16,9 @@ export function roomBillingPath(propertyId, roomId, month, tab) {
 
 export function billingSettingsPath(propertyId) {
   if (propertyId != null && propertyId !== '') {
-    return `/host/billing/accounts?propertyId=${encodeURIComponent(String(propertyId))}`;
+    return `/host/billing/settings?propertyId=${encodeURIComponent(String(propertyId))}#receiving-accounts`;
   }
-  return '/host/billing/accounts';
+  return '/host/billing/settings#receiving-accounts';
 }
 
 export const roomBillingApi = {

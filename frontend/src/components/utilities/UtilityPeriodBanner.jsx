@@ -79,12 +79,14 @@ export default function UtilityPeriodBanner({
       </div>
 
       {/* Zone 4: Trạng thái kỳ / Phương thức đang áp dụng */}
-      <div className="ut-banner-zone is-badge">
-        <span className={`ut-banner-status-pill is-${badgeTone}`}>
-          <span className="ut-pill-dot" aria-hidden="true" />
-          <span>{badgeText}</span>
-        </span>
-      </div>
+      {badgeText && (
+        <div className="ut-banner-zone is-badge">
+          <span className={`ut-banner-status-pill is-${badgeTone}`}>
+            <span className="ut-pill-dot" aria-hidden="true" />
+            <span>{badgeText}</span>
+          </span>
+        </div>
+      )}
     </section>
   );
 }

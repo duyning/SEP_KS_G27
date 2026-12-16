@@ -60,6 +60,7 @@ public interface RoomRepository extends JpaRepository<Room,Integer> {
     List<Room> findByProperty_Owner_UserIdOrderByRoomNumberAsc(Integer ownerId);
     @EntityGraph(attributePaths = {"property", "roomType"})
     List<Room> findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc(Integer propertyId, Integer ownerId);
+    List<Room> findByProperty_PropertyId(Integer propertyId);
     @EntityGraph(attributePaths={"roomType"})
     List<Room> findByRoomType_RoomTypeIdOrderByRoomNumberAsc(Integer typeId);
     boolean existsByRoomType_RoomTypeId(Integer typeId);

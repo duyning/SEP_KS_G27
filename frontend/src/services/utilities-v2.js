@@ -141,7 +141,7 @@ export function formatMeterValue(value) {
  * Evaluates a single meter-based row (Electricity or Water METER_BASED) given the host's typed new reading.
  * Never defaults missing values to 0.
  */
-export function evaluateMeterRow(row, typedInput, minCubicMeters = 0) {
+export function evaluateMeterRow(row, typedInput, minCubicMeters = row.minimumCubicMeters ?? 0) {
   const baseValue = row.currentReading != null ? String(row.currentReading) : '';
   const hasEdit = typedInput !== undefined && typedInput !== baseValue;
   const raw = typedInput !== undefined ? String(typedInput).trim().replace(',', '.') : baseValue;
@@ -265,7 +265,7 @@ export function parsePastedReadings(clipboardText) {
 /**
  * Computes live stats across all rows including unsaved client-side edits.
  */
-export function computeMeterStats(rows, edits, isMeterBased = true) {
+export function computeMeterStats(rows, edits, isMeterBased) {
   let totalRooms = 0;
   let unrecorded = 0;
   let dirty = 0;
@@ -291,7 +291,7 @@ export function computeMeterStats(rows, edits, isMeterBased = true) {
       continue;
     }
 
-    if (isMeterBased) {
+    if (isMeterBased ?? (row.calculationMethod == null || row.calculationMethod === 'METER_BASED')) {
       const key = meterRowKey(row);
       const ev = evaluateMeterRow(row, edits?.[key]);
       if (ev.consumptionMilli != null) totalConsumptionMilli += ev.consumptionMilli;

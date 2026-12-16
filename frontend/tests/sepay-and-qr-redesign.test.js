@@ -5,7 +5,12 @@ import path from 'node:path';
 import {
   formatSepayDateTime,
   maskAccountNumber,
+  matchesSepayAccount,
+  resolveAccountPurposes,
   resolveSepayStatus,
+  resolveTokenStatus,
+  resolveUnifiedPaymentScope,
+  resolveWebhookStatus,
   SEPAY_PORTAL_URL,
 } from '../src/components/payment/sepay-helpers.js';
 import {
@@ -28,7 +33,7 @@ test('room booking explains unavailable SePay transfers and blocks an unavailabl
   assert.match(page, /if \(chosenMethod === 'SEPAY_TRANSFER' && !transferEnabled\)/);
 });
 
-test('sepay-helpers masks account numbers, formats dates safely, and resolves real statuses without guessing', () => {
+test('sepay-helpers masks account numbers, formats dates safely, and resolves unified multi-account SePay statuses', () => {
   assert.equal(maskAccountNumber('0123456248'), '****6248');
   assert.equal(maskAccountNumber('6248'), '****6248');
   assert.equal(maskAccountNumber('****6248'), '****6248');
@@ -51,6 +56,94 @@ test('sepay-helpers masks account numbers, formats dates safely, and resolves re
     'sync_error'
   );
   assert.equal(SEPAY_PORTAL_URL, 'https://my.sepay.vn');
+
+  // Webhook status strictly reflects backend state
+  assert.equal(resolveWebhookStatus({ link: { linked: false } }).key, 'unlinked');
+  assert.equal(resolveWebhookStatus({ link: { linked: true, lastWebhookAt: '2026-12-10T08:00:00Z' } }).key, 'verified');
+  assert.equal(resolveWebhookStatus({ link: { linked: true, lastWebhookAt: null }, webhookLoaded: true }).key, 'pending_verification');
+  assert.equal(resolveWebhookStatus({ link: { linked: true, lastWebhookAt: null }, webhookLoaded: false }).key, 'not_received');
+  assert.equal(resolveWebhookStatus({ link: { linked: true, syncError: 'Lỗi kết nối' } }).key, 'error');
+
+  // Token status reflects backend + live inspection
+  assert.equal(resolveTokenStatus({ link: { linked: false } }).key, 'not_configured');
+  assert.equal(resolveTokenStatus({ link: { linked: true } }).key, 'configured');
+  assert.equal(resolveTokenStatus({ link: { linked: true }, inspectedValid: true }).key, 'valid');
+  assert.equal(resolveTokenStatus({ link: { linked: true }, inspectError: 'Token không hợp lệ' }).key, 'invalid');
+
+  // Multi-account SePay matching prefers authoritative backend flag and respects UPLOADED_QR limitation
+  const mbAccount = {
+    id: 10,
+    status: 'ACTIVE',
+    setupMethod: 'MANUAL_ACCOUNT',
+    sepaySupported: true,
+    bankShortName: 'MBBank',
+    maskedAccountNumber: '****6248',
+    assignedProperties: [{ propertyId: 1, name: 'Nhà trọ A' }],
+  };
+  const vcbAccount = {
+    id: 11,
+    status: 'ACTIVE',
+    setupMethod: 'MANUAL_ACCOUNT',
+    sepaySupported: true,
+    bankShortName: 'Vietcombank',
+    maskedAccountNumber: '****9999',
+    assignedProperties: [{ propertyId: 2, name: 'Nhà trọ B' }],
+  };
+  const manualOnlyAccount = {
+    id: 12,
+    status: 'ACTIVE',
+    setupMethod: 'MANUAL_ACCOUNT',
+    sepaySupported: false,
+    bankShortName: 'ACB',
+    maskedAccountNumber: '****1111',
+    assignedProperties: [],
+  };
+  const uploadedQrAccount = {
+    id: 13,
+    status: 'ACTIVE',
+    setupMethod: 'UPLOADED_QR',
+    sepaySupported: true,
+    bankShortName: 'MBBank',
+    maskedAccountNumber: '****6248',
+    assignedProperties: [{ propertyId: 3, name: 'Nhà trọ C' }],
+  };
+  const inactiveMb = {
+    id: 14,
+    status: 'INACTIVE',
+    setupMethod: 'MANUAL_ACCOUNT',
+    sepaySupported: true,
+    bankShortName: 'MBBank',
+    maskedAccountNumber: '****6248',
+    assignedProperties: [],
+  };
+  const linkedMulti = {
+    linked: true,
+    bankName: 'MBBank',
+    accountTail: '6248',
+    supportedAccountCount: 2,
+    supportedAccounts: [
+      { bankAccountId: 10, bankName: 'MBBank', maskedAccountNumber: '****6248' },
+      { bankAccountId: 11, bankName: 'Vietcombank', maskedAccountNumber: '****9999' },
+    ],
+  };
+
+  assert.equal(matchesSepayAccount(mbAccount, linkedMulti), true);
+  assert.equal(matchesSepayAccount(vcbAccount, linkedMulti), true);
+  assert.equal(matchesSepayAccount(manualOnlyAccount, linkedMulti), false);
+  assert.equal(matchesSepayAccount(uploadedQrAccount, linkedMulti), false);
+  assert.equal(matchesSepayAccount(inactiveMb, linkedMulti), false);
+  assert.equal(matchesSepayAccount(mbAccount, { linked: false }), false);
+
+  // Unified scope: assigned account ALWAYS covers both deposits and all invoices (no split deposit vs invoice badges)
+  assert.equal(resolveUnifiedPaymentScope(mbAccount).assigned, true);
+  assert.equal(resolveUnifiedPaymentScope(mbAccount).label, 'Đặt cọc & Hóa đơn');
+  assert.equal(resolveUnifiedPaymentScope(manualOnlyAccount).assigned, false);
+  assert.equal(resolveUnifiedPaymentScope(manualOnlyAccount).label, 'Chưa gán nhà trọ');
+  assert.deepEqual(
+    resolveAccountPurposes(mbAccount, linkedMulti).map(p => p.label),
+    ['Đặt cọc & Hóa đơn', 'Đối soát SePay']
+  );
+  assert.deepEqual(resolveAccountPurposes(manualOnlyAccount, linkedMulti), []);
 });
 
 test('room-listing-qr-helpers computes non-mutually-exclusive stats, filters accurately, and groups only by official floor', () => {
@@ -90,26 +183,78 @@ test('room-listing-qr-helpers computes non-mutually-exclusive stats, filters acc
   assert.equal(formatListingRoomTitle(''), 'Phòng —');
 });
 
-test('SepaySettings enforces Fintech card hierarchy, strict Token security, manual account selection, and Danger Zone confirmation', () => {
+test('SepaySettings & ReceivingAccountsSection enforce Unified Property Payment Account UX and strict SePay security', () => {
   const src = read('src/components/SepaySettings.jsx');
+  const receiving = read('src/components/payment/ReceivingAccountsSection.jsx');
+  const assignDialog = read('src/components/payment/AssignPropertyAccountDialog.jsx');
+  const legacyRedirect = read('src/pages/host/HostInvoiceAccountsPage.jsx');
   const css = read('src/styles/sepay-settings.css');
 
-  // Required sections & headings
+  // §4 Page Header
   assert.match(src, /Thiết lập thanh toán/);
-  assert.match(src, /Quản lý SePay dùng chung cho đặt cọc và hóa đơn/);
+  assert.match(src, /Quản lý tài khoản thanh toán, kết nối SePay và tự động xác nhận giao dịch\./);
+  assert.match(src, /Mở SePay cá nhân/);
+  assert.match(src, /Thêm tài khoản/);
+  assert.doesNotMatch(src, /to="\/host\/billing\/accounts"/);
   assert.match(src, /canUseInvoices \|\| \(plan\?\.has\('ROOM_DEPOSIT'\)/);
-  assert.match(src, /<SepayLinkGuide/);
+
+  // §5 Summary Statistics & §6 Payment Rule Banner (matching reference mockup)
+  assert.match(receiving, /Tổng tài khoản thanh toán/);
+  assert.match(receiving, /Nhà trọ đã cấu hình/);
+  assert.match(receiving, /Giao dịch tự động/);
+  assert.match(receiving, /Nguyên tắc thanh toán/);
+  assert.match(
+    receiving,
+    /Mỗi nhà trọ sử dụng 1 tài khoản duy nhất\. Tài khoản nhận cọc của nhà trọ đó cũng sẽ tự động nhận tất cả các hóa đơn/
+  );
+
+  // §7 Tài khoản thanh toán theo nhà trọ horizontal row cards + overflow menu + unified scope pills
+  assert.match(receiving, /Tài khoản thanh toán theo nhà trọ/);
+  assert.match(receiving, /Gán nhà trọ cho tài khoản/);
+  assert.match(receiving, /up-prop-account-row/);
+  assert.match(receiving, /Áp dụng cho nhà trọ này/);
+  assert.match(receiving, /Nhận cọc/);
+  assert.match(receiving, /Nhận hóa đơn/);
+  assert.match(receiving, /Chưa gán nhà trọ/);
+  assert.match(receiving, /Chưa được gán cho nhà trọ nào\./);
+  assert.match(receiving, /AccountRowOverflowMenu/);
+  assert.match(receiving, /bankAccountsApi\.setDefault/);
+  assert.match(receiving, /<BankAccountDialog/);
+  assert.match(receiving, /<AssignPropertyAccountDialog/);
+  assert.match(receiving, /Tải mã QR/);
+
+  // §8 Assign / Change Property Payment Account Modal
+  assert.match(assignDialog, /Thiết lập tài khoản thanh toán/);
+  assert.match(
+    assignDialog,
+    /Tài khoản này sẽ được sử dụng cho toàn bộ tiền đặt cọc và hóa đơn của nhà trọ\./
+  );
+  assert.match(assignDialog, /Lưu thiết lập/);
+  assert.match(assignDialog, /up-assign-compare/);
+  assert.match(receiving, /propertyPaymentApi\.updateBulk/);
+  assert.match(receiving, /propertyPaymentApi\.updateSingle/);
+
+  // §9 SePay Connection Section (matching reference mockup)
+  assert.doesNotMatch(src, /Đổi tài khoản nhận cọc/);
   assert.match(src, /Kết nối SePay cá nhân/);
-  assert.match(src, /Tài khoản nhận cọc/);
+  assert.match(src, /Tài khoản đang kết nối/);
   assert.match(src, /Đồng bộ giao dịch gần nhất/);
   assert.match(src, /Webhook gần nhất/);
+  assert.match(src, /Kiểm tra giao dịch/);
+  assert.match(src, /Đổi tài khoản kết nối/);
   assert.match(src, /Quản lý API Token/);
+  assert.match(src, /API Token SePay cá nhân/);
   assert.match(src, /Cấu hình Công ty → API Access/);
+  assert.match(src, /depositApi\.connect\(token\)/);
   assert.match(src, /Cấu hình Webhook/);
-  assert.match(src, /Cấu hình webhook tức thời/);
+  assert.match(src, /Cấu hình Webhook tức thời/);
   assert.match(src, /Chưa liên kết tài khoản SePay/);
   assert.match(src, /Ngắt liên kết SePay/);
   assert.match(src, /Xác nhận ngắt liên kết/);
+
+  // Legacy route redirect preserved
+  assert.match(legacyRedirect, /\/host\/billing\/settings/);
+  assert.match(legacyRedirect, /#receiving-accounts/);
 
   // Token protection: masked by default with Eye/EyeOff toggle, cleared on unmount, never logged or stored in browser storage
   assert.match(src, /useState\(false\)/);
@@ -118,12 +263,6 @@ test('SepaySettings enforces Fintech card hierarchy, strict Token security, manu
   assert.match(src, /setApiToken\(''\)/);
   assert.doesNotMatch(src, /console\.(log|info|debug|warn|error)/);
   assert.doesNotMatch(src, /localStorage|sessionStorage/);
-
-  // Account selection dialog masks numbers and NEVER auto-selects first account
-  assert.match(src, /maskAccountNumber\(account\.account\)/);
-  assert.match(src, /setSelectedAccountId\(''\)/);
-  assert.match(src, /Đang sử dụng/);
-  assert.match(src, /disabled=\{saving \|\| !selectedAccountId\}/);
 
   // Uses dedicated confirmation Modal instead of window.confirm
   assert.doesNotMatch(src, /window\.confirm/);
@@ -138,11 +277,39 @@ test('SepaySettings enforces Fintech card hierarchy, strict Token security, manu
   assert.match(src, /function handleLoadWebhook\(\)[\s\S]*?depositApi\.setup\(\)/);
   assert.match(src, /id="sepay-webhook-key"[\s\S]*?type="password"/);
 
-  // Responsive grids in CSS
+  // Configuration Section is placed ABOVE SepayLinkGuide and ABOVE Danger Zone
+  const overviewIdx = src.indexOf('id="sepay-overview-title"');
+  const manageIdx = src.indexOf('<ApiTokenManagementCard');
+  const guideIdx = src.indexOf('<SepayLinkGuide linked={link.linked}');
+  const dangerIdx = src.indexOf('id="sepay-danger-title"');
+  assert.ok(overviewIdx > 0 && manageIdx > overviewIdx && guideIdx > manageIdx && dangerIdx > guideIdx);
+
+  // Offline handling & SePay update broadcast preserved
+  assert.match(src, /Mất kết nối mạng/);
+  assert.match(src, /hlrcs:sepay-updated/);
+
+  // Responsive grids & new unified styles in CSS
   assert.match(css, /\.sp-overview-grid/);
   assert.match(css, /\.sp-manage-grid/);
+  assert.match(css, /\.up-rule-banner/);
+  assert.match(css, /\.up-assign-prop-list/);
   assert.match(css, /@media \(max-width:\s*1024px\)/);
   assert.match(css, /@media \(max-width:\s*640px\)/);
+
+  // SepayLinkGuide collapses when linked, expands when unlinked, has 4-step stepper & zoomable preview modal
+  const guide = read('src/components/SepayLinkGuide.jsx');
+  const guideCss = read('src/styles/sepay-link-guide.css');
+  assert.match(guide, /useState\(!linked\)/);
+  assert.match(guide, /Đăng ký hoặc đăng nhập tài khoản SePay/);
+  assert.match(guide, /Liên kết tài khoản ngân hàng/);
+  assert.match(guide, /Lấy API Access Token/);
+  assert.match(guide, /Nhập Token vào NestHub và hoàn tất cấu hình/);
+  assert.match(guide, /Xem hướng dẫn/);
+  assert.match(guide, /Phóng to ảnh/);
+  assert.match(guide, /Tải ảnh hướng dẫn/);
+  assert.match(guide, /GuideImagePreviewModal/);
+  assert.match(guide, /SetupGuideDetailModal/);
+  assert.doesNotMatch(guideCss, /\.deposit-form/);
 });
 
 test('RoomListingQRModal and RoomDepositTools enforce 40/60 two-column layout, safe QR invalidation, search/filter, and dual badges', () => {

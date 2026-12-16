@@ -80,27 +80,26 @@ export function resolveUtilityMissingDetail(row, propertyId, month) {
   const missingBoth = elecMissing && waterMissing;
 
   const backendReasons = Array.isArray(row.missingReasons) ? row.missingReasons : [];
-  const hasWaterConfigReason = backendReasons.some(r => /cấu hình.*nước/i.test(r));
+  const missingElectricityRate = backendReasons.some(reason => /hợp đồng.*đơn giá điện/i.test(reason));
+  const hasWaterConfigReason = backendReasons.some(r => /cấu hình.*nước|hợp đồng.*nước/i.test(r));
 
   const elecReason = !elecMissing
     ? ''
     : elecStatus === 'SAVED'
       ? 'Chưa chốt chỉ số điện'
-      : 'Thiếu chỉ số điện';
+      : missingElectricityRate ? 'Thiếu đơn giá điện trong hợp đồng' : 'Thiếu chỉ số điện';
 
   const waterReason = !waterMissing
     ? ''
     : waterStatus === 'SAVED'
       ? 'Chưa chốt dữ liệu nước'
       : hasWaterConfigReason
-        ? 'Chưa cấu hình cách tính nước'
+        ? 'Thiếu thông tin nước trong hợp đồng'
         : 'Thiếu chỉ số nước';
 
   const qBase = `propertyId=${encodeURIComponent(propertyId ?? '')}&month=${encodeURIComponent(month ?? '')}&roomId=${encodeURIComponent(row.roomId ?? '')}`;
   const electricityUrl = `/host/utilities/electricity?${qBase}`;
-  const waterUrl = hasWaterConfigReason
-    ? `/host/utilities/water/settings?propertyId=${encodeURIComponent(propertyId ?? '')}`
-    : `/host/utilities/water?${qBase}`;
+  const waterUrl = `/host/utilities/water?${qBase}`;
 
   const items = [];
   if (elecMissing) {
@@ -108,7 +107,7 @@ export function resolveUtilityMissingDetail(row, propertyId, month) {
       key: 'electricity',
       label: 'Tiền điện',
       reason: elecReason,
-      actionLabel: elecStatus === 'SAVED' ? 'Chốt chỉ số điện' : 'Ghi chỉ số điện',
+      actionLabel: missingElectricityRate ? 'Kiểm tra đợt thuê' : elecStatus === 'SAVED' ? 'Chốt chỉ số điện' : 'Ghi chỉ số điện',
       to: electricityUrl,
     });
   }
@@ -118,7 +117,7 @@ export function resolveUtilityMissingDetail(row, propertyId, month) {
       label: 'Tiền nước',
       reason: waterReason,
       actionLabel: hasWaterConfigReason
-        ? 'Cấu hình thu nước'
+        ? 'Kiểm tra đợt thuê'
         : waterStatus === 'SAVED'
           ? 'Chốt dữ liệu nước'
           : 'Ghi dữ liệu nước',

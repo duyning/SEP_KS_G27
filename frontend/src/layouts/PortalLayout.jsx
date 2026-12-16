@@ -1,20 +1,24 @@
 import { operationsDestination } from '../routing/operations-navigation.js';
 import { HostPlanProvider, HostPlanRouteGate, useHostPlan } from '../components/HostPlans.jsx';
-import { hostFeatureForPath } from '../components/subscription/subscription-helpers.js';
 import { AnimatePresence, MotionMenu, MotionButton } from '../components/motion/MotionUI.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, Droplet, ExternalLink, Flag, Globe, History, House, Landmark, Layers, LayoutDashboard, Lock, LogOut, Menu, MessagesSquare, PlusCircle, Receipt, Shield, Star, UserRound, Users, Wrench, X, Zap } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, Flag, Globe, History, House, Layers, LayoutDashboard, LogOut, Menu, MessagesSquare, Star, UserRound, Users, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleLabels } from '../routing/screens.js';
 import { adminDashboardViews, adminReportsLink, adminCommentReportsLink, getAdminDashboardView } from '../routing/admin-navigation.js';
+import { persistHostSidebarCollapsed, readInitialHostSidebarCollapsed } from '../routing/host-navigation.js';
+import { persistStaffSidebarCollapsed, readInitialStaffSidebarCollapsed } from '../routing/staff-navigation.js';
 import { useToast } from '../components/PortalUI.jsx';
 import { staffApi } from '../services/staff.js';
-import { hostApi } from '../services/host.js';
+import { serviceFeedbackApi } from '../services/service-feedback.js';
 import { HostHeaderTarget } from '../components/HostHeaderSlot.jsx';
 import useCommunityLive from '../components/useCommunityLive.js';
 import { staffHostApi } from '../services/staff-host-applications.js';
 import PublicNavbar from '../components/layout/PublicNavbar.jsx';
+import HostSidebar from '../components/layout/HostSidebar.jsx';
+import StaffSidebar from '../components/layout/StaffSidebar.jsx';
+import { useHostSidebarBadges } from '../hooks/useHostSidebarBadges.js';
 import { BrandIcon, BRAND, formatDocumentTitle } from '../components/brand/index.js';
 import NotificationBell from '../components/NotificationBell.jsx';
 import { getHostWorkspaceMemory } from '../services/host-management.js';
@@ -32,38 +36,14 @@ const hostFooterTitles = {
   '/host/utilities/settings': 'Cấu hình điện nước',
   '/host/billing': 'Hóa đơn & công nợ',
   '/host/billing/settings': 'Thiết lập thanh toán',
-  '/host/viewings': 'Yêu cầu xem phòng',
+  '/host/billing/accounts': 'Thiết lập thanh toán',
+  '/host/viewings': 'Lịch xem phòng',
+  '/host/messages': 'Tin nhắn & hỗ trợ',
   '/host/property/new': 'Đăng ký nhà trọ',
   '/host/property/edit': 'Cập nhật hồ sơ nhà trọ',
 };
 
 const menus = {
-  host: [
-    ['TỔNG QUAN', [['Bảng điều khiển', '/host', LayoutDashboard], ['Gói sử dụng', '/host/plan', Layers]]],
-    ['QUẢN LÝ NHÀ TRỌ', [
-      ['Nhà trọ của tôi', '/host/property', House],
-      ['Đăng ký nhà trọ', '/host/property/new', PlusCircle],
-      ['Loại phòng & Giá', '/host/room-types', Layers],
-      ['Danh sách phòng', '/host/rooms', ClipboardCheck]
-    ]],
-    ['DỊCH VỤ TIỆN ÍCH', [
-      ['Điện', '/host/utilities/electricity', Zap],
-      ['Nước', '/host/utilities/water', Droplet]
-    ]],
-    ['QUẢN LÝ TÀI CHÍNH', [
-      ['Hóa đơn & công nợ', '/host/billing', Receipt],
-      ['Thiết lập thanh toán', '/host/billing/settings', Landmark]
-    ]],
-    ['LỊCH XEM PHÒNG', [
-      ['Yêu cầu xem phòng', '/host/viewings', CalendarDays]
-    ]],
-    ['HỖ TRỢ / LIÊN KẾT', [
-      ['Yêu cầu Staff hỗ trợ', '/host/support', MessagesSquare],
-      ['Tin nhắn', '/messages', MessagesSquare],
-      ['Thông báo', '/host/notifications', Bell],
-      ['Xem trang khách thuê', '/', Globe]
-    ]]
-  ],
   staff: [['TỔNG QUAN', [['Bảng điều khiển', '/staff', LayoutDashboard]]], ['XÁC MINH & KIỂM DUYỆT', [['Xác minh nhà trọ', '/staff/verifications', House], ['Bài đăng tổng hợp', '/staff/collected-posts', Globe], ['Hồ sơ dịch vụ', '/staff/service-applications', Wrench], ['Báo cáo dịch vụ', '/staff/service-complaints', Flag], ['Kiểm duyệt tin đăng', '/staff?view=content-moderation', Flag], ['Kiểm duyệt cộng đồng', '/staff/community', Users], ['Xác minh đánh giá', '/staff?view=feedback-verification', Star], ['Yêu cầu hỗ trợ', '/staff/assistance', MessagesSquare]]], ['HỆ THỐNG & NHẬT KÝ', [['Lịch sử kiểm duyệt', '/staff?view=history', History]]]],
   admin: [
     ['TỔNG QUAN', [adminDashboardViews.overview, adminDashboardViews.accounts, adminDashboardViews['create-staff']]],
@@ -162,14 +142,34 @@ function OperationsLayout({ screen, children }) {
     : location.pathname;
   const topbarTitle = ['/host/property', '/host/room-types', '/host/rooms'].includes(screen.path) ? 'Quản lý nhà trọ' : screen.path === '/staff/host-registrations/detail' ? 'Chi tiết hồ sơ chủ trọ' : screen.path === '/staff' ? 'Bảng điều khiển Nhân viên' : screen.path === '/staff/verifications' ? 'Xác minh nhà trọ' : screen.path === '/staff/verifications/detail' ? 'Thẩm định hồ sơ xác minh' : screen.title;
   const [staffCounts, setStaffCounts] = useState(null);
-  const [canRegister, setCanRegister] = useState(false);
-  useEffect(() => {
-    if (portal !== 'host') return;
-    const controller = new AbortController();
-    setCanRegister(false);
-    hostApi.registrationEligibility(controller.signal).then(data => { if (!controller.signal.aborted) setCanRegister(data.canRegister); }).catch(() => { if (!controller.signal.aborted) setCanRegister(false); });
-    return () => controller.abort();
-  }, [portal, user?.userId, location.key]);
+  const [pendingServiceComplaints, setPendingServiceComplaints] = useState(0);
+  const [hostSidebarCollapsed, setHostSidebarCollapsed] = useState(() =>
+    portal === 'host' ? readInitialHostSidebarCollapsed() : false
+  );
+  const toggleHostSidebarCollapsed = () => {
+    setHostSidebarCollapsed(prev => {
+      const next = !prev;
+      persistHostSidebarCollapsed(next);
+      return next;
+    });
+  };
+  const [staffSidebarCollapsed, setStaffSidebarCollapsed] = useState(() =>
+    portal === 'staff' ? readInitialStaffSidebarCollapsed() : false
+  );
+  const toggleStaffSidebarCollapsed = () => {
+    setStaffSidebarCollapsed(prev => {
+      const next = !prev;
+      persistStaffSidebarCollapsed(next);
+      return next;
+    });
+  };
+  const hostBadges = useHostSidebarBadges({
+    enabled: portal === 'host',
+    user,
+    pathname: location.pathname,
+  });
+  const rememberedHostPropertyId =
+    portal === 'host' ? getHostWorkspaceMemory(user?.userId).selectedPropertyId : null;
   const [staffRevision, setStaffRevision] = useState(0);
   useCommunityLive('posts', () => { if (operationsPortal) setStaffRevision(value => value + 1); });
   useEffect(() => {
@@ -186,10 +186,26 @@ function OperationsLayout({ screen, children }) {
     }).catch(() => {
       if (!controller.signal.aborted) setStaffCounts(null);
     });
+    if (portal === 'staff') {
+      serviceFeedbackApi.complaints('staff', controller.signal).then(rows => {
+        if (!controller.signal.aborted) {
+          setPendingServiceComplaints(rows.filter(row => row.status === 'PENDING').length);
+        }
+      }).catch(() => {
+        if (!controller.signal.aborted) setPendingServiceComplaints(0);
+      });
+    }
     return () => controller.abort();
   }, [portal, user?.userId, location.pathname, staffRevision]);
   const staffBadgeValues = { '/staff/verifications': staffCounts?.pendingVerifications, '/staff?view=content-moderation': staffCounts?.pendingReports, '/staff/community': staffCounts?.pendingCommunity, '/staff?view=feedback-verification': staffCounts?.pendingFeedback, '/staff/assistance': staffCounts?.pendingSupport };
   const staffBadges = Object.fromEntries(Object.entries(staffBadgeValues).map(([path, count]) => [operationsDestination(user?.role, path), count]));
+  const staffSidebarBadges = {
+    verifications: staffCounts?.pendingVerifications || 0,
+    reports: staffCounts?.pendingReports || 0,
+    feedback: staffCounts?.pendingFeedback || 0,
+    serviceComplaints: pendingServiceComplaints,
+    support: staffCounts?.pendingSupport || 0,
+  };
   const closeMenu = () => { setOpen(false); toggle.current?.focus(); };
 
   useEffect(() => {
@@ -336,7 +352,7 @@ function OperationsLayout({ screen, children }) {
   );
 
   return (
-    <div className={`portal-app ${portal}-portal ${portal === 'host' && (['/host', '/host/property', '/host/property/new', '/host/room-types', '/host/rooms'].includes(screen.path) || screen.path.startsWith('/host/billing') || screen.path.startsWith('/host/utilities')) ? 'host-workspace' : ''} ${screen.path === '/host' ? 'host-dashboard-route' : ''} ${screen.path === '/host/property' ? 'host-property-route' : ''} ${screen.path === '/host/room-types' ? 'host-room-types-route' : ''} ${screen.path === '/host/rooms' ? 'host-rooms-route' : ''} ${screen.path.startsWith('/host/billing') ? 'host-billing-route' : ''} ${screen.path.startsWith('/host/utilities') ? 'host-utilities-route' : ''} ${screen.path === '/host/viewings' ? 'host-viewings-route' : ''} ${screen.path === '/host/property/new' ? 'host-property-create-route' : ''}`}>
+    <div className={`portal-app ${portal}-portal ${portal === 'host' && hostSidebarCollapsed ? 'host-sidebar-collapsed' : ''} ${portal === 'staff' && staffSidebarCollapsed ? 'staff-sidebar-collapsed' : ''} ${portal === 'host' && (['/host', '/host/property', '/host/property/new', '/host/room-types', '/host/rooms', '/host/messages'].includes(screen.path) || screen.path.startsWith('/host/billing') || screen.path.startsWith('/host/utilities')) ? 'host-workspace' : ''} ${screen.path === '/host' ? 'host-dashboard-route' : ''} ${screen.path === '/host/property' ? 'host-property-route' : ''} ${screen.path === '/host/room-types' ? 'host-room-types-route' : ''} ${screen.path === '/host/rooms' ? 'host-rooms-route' : ''} ${screen.path.startsWith('/host/billing') ? 'host-billing-route' : ''} ${screen.path.startsWith('/host/utilities') ? 'host-utilities-route' : ''} ${screen.path === '/host/viewings' ? 'host-viewings-route' : ''} ${screen.path === '/host/property/new' ? 'host-property-create-route' : ''} ${screen.path === '/host/messages' ? 'host-messages-route' : ''}`}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
 
       <header className={`portal-topbar${workspace ? ' workspace-header' : ''}${communityReports ? ' report-portal-topbar' : ''}`}>
@@ -364,47 +380,63 @@ function OperationsLayout({ screen, children }) {
 
       {open && <MotionButton type="button" className="portal-backdrop" aria-label="Đóng menu" onClick={closeMenu} tabIndex={-1} />}
 
-      <aside ref={sidebar} id="portal-navigation" className={`portal-sidebar ${open ? 'is-open' : ''}`} aria-label="Điều hướng portal" aria-modal={open ? true : undefined} role={open ? 'dialog' : undefined}>
-        <div className="portal-sidebar-brand">
-          <Brand portal={portal} />
-          <MotionButton type="button" className="p-icon portal-close-menu" title="Đóng menu" aria-label="Đóng menu" onClick={closeMenu}>
-            <X size={20} />
-          </MotionButton>
-        </div>
-        <nav>
-          {menus[portal].map(([group, links]) => (
-            <section className="portal-nav-group" key={group}>
-              <p>{group}</p>
-              {links.map(([label, to, Icon]) => {
-                if (portal === 'host' && to === '/host/property/new' && (!canRegister || hostPlan?.remaining('properties') === 0)) return null;
-                const selectedPropertyId = new URLSearchParams(location.search).get('propertyId') || new URLSearchParams(location.search).get('id') || (portal === 'host' ? getHostWorkspaceMemory(user?.userId).selectedPropertyId : null);
-                const scopedLink = portal === 'host' && selectedPropertyId && ['/host/room-types', '/host/rooms', '/host/utilities/electricity', '/host/utilities/water', '/host/utilities/settings', '/host/billing'].includes(to) ? `${to}?propertyId=${encodeURIComponent(selectedPropertyId)}` : to;
-                const target = new URL(to, window.location.origin);
-                const viewMatches = (target.searchParams.get('view') || '') === (new URLSearchParams(location.search).get('view') || '');
-                // Pick the most specific parent, so community reports do not select moderation too.
-                const exactParent = menus[portal].flatMap(([, items]) => items).map(([, path]) => path)
-                  .filter(path => !path.includes('?') && path !== '/' + portal && (location.pathname === path || location.pathname.startsWith(path + '/')))
-                  .sort((a, b) => b.length - a.length)[0];
-                const active = to.includes('?') ? location.pathname === target.pathname && viewMatches
-                  : exactParent ? to === exactParent && (to !== '/admin/operations' || viewMatches)
-                  : location.pathname === to && viewMatches;
-                const feature = hostFeatureForPath(target.pathname);
-                const locked = feature && hostPlan?.access && !hostPlan.has(feature);
+      {portal === 'host' ? (
+        <HostSidebar
+          sidebarRef={sidebar}
+          mobileOpen={open}
+          onCloseMobile={closeMenu}
+          collapsed={hostSidebarCollapsed}
+          onToggleCollapse={toggleHostSidebarCollapsed}
+          pathname={location.pathname}
+          search={location.search}
+          rememberedPropertyId={rememberedHostPropertyId}
+          hostPlan={hostPlan}
+          badges={hostBadges}
+        />
+      ) : portal === 'staff' ? (
+        <StaffSidebar
+          sidebarRef={sidebar}
+          mobileOpen={open}
+          onCloseMobile={closeMenu}
+          collapsed={staffSidebarCollapsed}
+          onToggleCollapse={toggleStaffSidebarCollapsed}
+          pathname={location.pathname}
+          search={location.search}
+          badges={staffSidebarBadges}
+        />
+      ) : (
+        <aside ref={sidebar} id="portal-navigation" className={`portal-sidebar ${open ? 'is-open' : ''}`} aria-label="Điều hướng portal" aria-modal={open ? true : undefined} role={open ? 'dialog' : undefined}>
+          <div className="portal-sidebar-brand">
+            <Brand portal={portal} />
+            <MotionButton type="button" className="p-icon portal-close-menu" title="Đóng menu" aria-label="Đóng menu" onClick={closeMenu}>
+              <X size={20} />
+            </MotionButton>
+          </div>
+          <nav>
+            {menus[portal].map(([group, links]) => (
+              <section className="portal-nav-group" key={group}>
+                <p>{group}</p>
+                {links.map(([label, to, Icon]) => {
+                  const target = new URL(to, window.location.origin);
+                  const viewMatches = (target.searchParams.get('view') || '') === (new URLSearchParams(location.search).get('view') || '');
+                  // Pick the most specific parent, so community reports do not select moderation too.
+                  const exactParent = menus[portal].flatMap(([, items]) => items).map(([, path]) => path)
+                    .filter(path => !path.includes('?') && path !== '/' + portal && (location.pathname === path || location.pathname.startsWith(path + '/')))
+                    .sort((a, b) => b.length - a.length)[0];
+                  const active = to.includes('?') ? location.pathname === target.pathname && viewMatches
+                    : exactParent ? to === exactParent && (to !== '/admin/operations' || viewMatches)
+                    : location.pathname === to && viewMatches;
 
-                return (
-                  <Link key={to} to={scopedLink} className={`portal-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
-                    <Icon size={19} />
-                    <span>
-                      {label}
-                      {locked && <small className="portal-nav-plan-lock"><Lock size={12} aria-hidden="true" /> Đã khóa</small>}
-                    </span>
-                    {operationsPortal && staffBadges[to] != null && <span className="sw-nav-count">{staffBadges[to]}</span>}
-                  </Link>
-                );
-              })}
-            </section>
-          ))}
-          {portal !== 'host' && (
+                  return (
+                    <Link key={to} to={to} className={`portal-nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setOpen(false)}>
+                      <Icon size={19} />
+                      <span>{label}</span>
+                      {operationsPortal && staffBadges[to] != null && <span className="sw-nav-count">{staffBadges[to]}</span>}
+                    </Link>
+                  );
+                })}
+              </section>
+            ))}
             <section className="portal-nav-group">
               <p>TÀI KHOẢN</p>
               {user && (
@@ -416,22 +448,22 @@ function OperationsLayout({ screen, children }) {
               )}
               {user ? sidebarLogoutButton : <Link className="portal-nav-link" to="/login" onClick={() => setOpen(false)}>Đăng nhập</Link>}
             </section>
-          )}
-        </nav>
-        {portal !== 'host' && portal !== 'staff' && user && (
-          <footer className="portal-sidebar-footer" style={{ padding: '14px 16px', borderTop: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div className="host-user-avatar" style={{ width: '34px', height: '34px', fontSize: '12px' }}>{portal === 'host' ? avatarChar : initials}</div>
-              <div style={{ overflow: 'hidden' }}>
-                <div style={{ fontWeight: 700, fontSize: '13px', color: '#0f172a', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                  {user.fullName || user.email}
+          </nav>
+          {portal !== 'staff' && user && (
+            <footer className="portal-sidebar-footer" style={{ padding: '14px 16px', borderTop: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="host-user-avatar" style={{ width: '34px', height: '34px', fontSize: '12px' }}>{initials}</div>
+                <div style={{ overflow: 'hidden' }}>
+                  <div style={{ fontWeight: 700, fontSize: '13px', color: '#0f172a', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                    {user.fullName || user.email}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#64748b' }}>{userRoleText}</div>
                 </div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>{userRoleText}</div>
               </div>
-            </div>
-          </footer>
-        )}
-      </aside>
+            </footer>
+          )}
+        </aside>
+      )}
 
       <main id="main-content" tabIndex={-1} className={`portal-content${workspace ? ' workspace-content' : ''}${communityReports ? ' report-portal-content' : ''}`}>
         {!communityReports && portal === 'admin' && (
@@ -448,7 +480,7 @@ function OperationsLayout({ screen, children }) {
         </HostHeaderTarget.Provider>
       </main>
 
-      {portal === 'host' && (
+      {portal === 'host' && screen.path !== '/host/messages' && (
         <footer className="host-footer">
           <div className="footer-inner">
             <span>{hostFooterTitles[screen.path] ? `© 2026 ${BRAND.name} · ${hostFooterTitles[screen.path]} (Room Host Portal).` : `© 2026 ${BRAND.name} • Bảng điều khiển dành riêng cho Chủ trọ Hòa Lạc (Room Host Portal).`}</span>

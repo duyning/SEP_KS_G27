@@ -1,30 +1,581 @@
-.sepay-guide{--sepay-action:var(--ui-primary,#0f766e);--sepay-tint:var(--ui-tint,#f0fdfa);--sepay-border:var(--ui-border,#e2e8f0);--sepay-text:var(--ui-text,#0f172a);--sepay-muted:var(--ui-muted,#475569);border:1px solid var(--sepay-border);border-radius:14px;min-width:0;background:var(--sepay-tint)}
-.sepay-guide .sepay-guide-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;border:0;border-radius:14px;background:transparent;color:var(--sepay-text);white-space:normal;font:inherit;cursor:pointer;box-sizing:border-box}
-.sepay-guide-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:var(--ui-surface,#fff);color:var(--sepay-action)}
-.sepay-guide-heading{display:grid;gap:4px;min-width:0;flex:1}
-.sepay-guide-heading strong{font-size:.9375rem;line-height:1.5}
-.sepay-guide-heading>span{font-size:.8125rem;line-height:1.5;color:var(--sepay-muted)}
-.sepay-guide-toggle>svg{flex-shrink:0;color:var(--sepay-action)}
-.sepay-guide-toggle>svg.is-expanded{transform:rotate(180deg)}
-.sepay-guide-content{padding:0 16px 16px}
-.sepay-guide-steps{list-style:none;display:grid;gap:16px;margin:0;padding:16px 0;border-top:1px solid var(--sepay-border)}
-.sepay-guide-steps>li{display:flex;gap:12px;align-items:flex-start}
-.sepay-guide-number{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border-radius:50%;background:var(--sepay-action);color:var(--ui-surface,#fff);font-size:.8125rem;font-weight:700}
-.sepay-guide-steps>li>div{min-width:0}
-.sepay-guide h3{margin:0 0 4px;font-size:.875rem;line-height:1.6;color:var(--sepay-text)}
-.sepay-guide p{margin:0;font-size:.875rem;line-height:1.65;color:var(--sepay-muted);overflow-wrap:anywhere}
-.sepay-guide .sepay-guide-note{margin-top:6px;font-size:.8125rem;color:var(--sepay-action)}
-.sepay-guide a{color:var(--sepay-action);text-decoration:underline;text-underline-offset:3px}
-.sepay-guide a svg{vertical-align:middle}
-.sepay-guide-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--sepay-border);padding-top:12px;font-size:.8125rem}
-.sepay-guide .sepay-guide-image-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--sepay-border);background:var(--ui-surface,#fff);border-radius:999px;color:var(--sepay-action);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
-.sepay-guide-links>a{display:inline-flex;align-items:center;gap:6px;min-height:44px}
-.sepay-guide-image{margin-top:12px}
-.sepay-guide-image>a{display:grid;gap:8px;min-width:0;font-size:.8125rem}
-.sepay-guide .sepay-guide-image img{display:block;width:100%;max-width:100%;height:auto;box-sizing:border-box;border:1px solid var(--sepay-border);border-radius:10px;background:var(--ui-surface,#fff)}
-.sepay-guide-image>a>span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
-.sepay-guide [hidden]{display:none}
-.sepay-guide :is(button,a):focus-visible{outline:3px solid var(--sepay-action);outline-offset:3px}
-.sepay-guide .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.sepay-token-help{font-size:.8125rem;line-height:1.6;color:var(--ui-muted,#475569)}
-@media(max-width:480px){.sepay-guide .sepay-guide-toggle{padding:12px;gap:10px}.sepay-guide-content{padding:0 12px 12px}.sepay-guide-steps>li{gap:10px}.sepay-guide-heading strong{font-size:.875rem}}
+/* ==========================================================================
+   NESTHUB — SEPAY LINK GUIDE (COLLAPSIBLE STEPPER + PREVIEW MODALS)
+   Matches Modern SaaS Fintech Payment Settings design tokens
+   ========================================================================== */
+
+.sg-card,
+.sg-modal {
+  --sg-primary: #0f766e;
+  --sg-primary-hover: #115e59;
+  --sg-primary-soft: #e6f5f1;
+  --sg-primary-border: #99ddd1;
+  --sg-surface: #ffffff;
+  --sg-surface-subtle: #f8fafc;
+  --sg-border: #e2e8f0;
+  --sg-border-strong: #cbd5e1;
+  --sg-text: #0f172a;
+  --sg-text-body: #334155;
+  --sg-text-muted: #64748b;
+  color: var(--sg-text);
+  overflow-wrap: anywhere;
+}
+
+.sg-card *,
+.sg-modal * {
+  box-sizing: border-box;
+}
+
+.sg-card :is(button, a):focus-visible,
+.sg-modal :is(button, a):focus-visible {
+  outline: 2px solid var(--sg-primary);
+  outline-offset: 2px;
+}
+
+/* ── Collapsible Card Shell ─────────────────────────────────────────────── */
+.sg-card {
+  background: var(--sg-surface);
+  border: 1px solid var(--sg-border);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.sg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 18px 22px;
+  background: var(--sg-surface);
+  transition: background-color 150ms ease;
+}
+
+.sg-header:hover {
+  background: #fbfdfd;
+}
+
+.sg-header-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sg-icon-badge,
+.sg-modal-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--sg-primary-soft);
+  border: 1px solid var(--sg-primary-border);
+  color: var(--sg-primary);
+}
+
+.sg-modal-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.sg-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sg-header-copy strong {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--sg-text);
+}
+
+.sg-header-copy span {
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--sg-text-muted);
+}
+
+.sg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sg-chevron-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--sg-border);
+  background: var(--sg-surface-subtle);
+  color: var(--sg-text-body);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.sg-chevron-btn:hover {
+  background: var(--sg-primary-soft);
+  border-color: var(--sg-primary-border);
+  color: var(--sg-primary);
+}
+
+.sg-chevron {
+  transition: transform 180ms ease;
+}
+
+.sg-chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+/* ── Shared Guide Buttons & Links ───────────────────────────────────────── */
+.sg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-surface);
+  color: var(--sg-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.sg-btn:hover:not(:disabled) {
+  background: var(--sg-surface-subtle);
+  border-color: var(--sg-primary);
+  color: var(--sg-primary-hover);
+}
+
+.sg-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.sg-btn-sm {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.sg-btn-primary {
+  background: var(--sg-primary);
+  border-color: var(--sg-primary);
+  color: #ffffff;
+}
+
+.sg-btn-primary:hover:not(:disabled) {
+  background: var(--sg-primary-hover);
+  border-color: var(--sg-primary-hover);
+  color: #ffffff;
+}
+
+.sg-btn-tonal {
+  background: var(--sg-primary-soft);
+  border-color: var(--sg-primary-border);
+  color: var(--sg-primary-hover);
+}
+
+.sg-btn-tonal:hover:not(:disabled) {
+  background: #d5f0e8;
+  border-color: var(--sg-primary);
+  color: var(--sg-primary-hover);
+}
+
+.sg-doc-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sg-primary);
+  text-decoration: none;
+  padding: 4px 2px;
+}
+
+.sg-doc-link:hover {
+  color: var(--sg-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Expanded Body & 2-Column Layout ────────────────────────────────────── */
+.sg-body[hidden] {
+  display: none;
+}
+
+.sg-body {
+  padding: 20px 22px 22px;
+  border-top: 1px solid var(--sg-border);
+  background: var(--sg-surface-subtle);
+}
+
+.sg-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* ── 4-Step Vertical Stepper ────────────────────────────────────────────── */
+.sg-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sg-step {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.sg-step-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.sg-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--sg-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.22);
+}
+
+.sg-step-line {
+  width: 2px;
+  flex: 1 1 auto;
+  min-height: 22px;
+  margin: 6px 0;
+  border-radius: 999px;
+  background: var(--sg-primary-border);
+}
+
+.sg-step-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sg-step:last-child .sg-step-content {
+  padding-bottom: 2px;
+}
+
+.sg-stepper.is-compact .sg-step-content {
+  padding-bottom: 14px;
+}
+
+.sg-stepper.is-compact .sg-step:last-child .sg-step-content {
+  padding-bottom: 2px;
+}
+
+.sg-step-content h4 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--sg-text);
+}
+
+.sg-step-content p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--sg-text-body);
+}
+
+.sg-step-note {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+}
+
+.sg-step-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sg-primary);
+  text-decoration: none;
+}
+
+.sg-step-link:hover {
+  color: var(--sg-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Side Preview Card (Inline Illustration Thumbnail) ──────────────────── */
+.sg-side-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--sg-border);
+  background: var(--sg-surface);
+  min-width: 0;
+}
+
+.sg-preview-thumb-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--sg-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f1f5f9;
+  cursor: zoom-in;
+}
+
+.sg-preview-thumb-btn img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 240px;
+  object-fit: cover;
+  object-position: top center;
+  transition: transform 220ms ease;
+}
+
+.sg-preview-thumb-btn:hover img {
+  transform: scale(1.02);
+}
+
+.sg-preview-overlay {
+  position: absolute;
+  inset: auto 10px 10px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+  transition: background-color 150ms ease;
+}
+
+.sg-preview-thumb-btn:hover .sg-preview-overlay {
+  background: rgba(15, 118, 110, 0.92);
+}
+
+.sg-side-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sg-side-links .sg-btn {
+  width: 100%;
+}
+
+/* ── Detail & Zoomable Image Modals ─────────────────────────────────────── */
+.sg-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sg-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--sg-border);
+  background: var(--sg-surface-subtle);
+}
+
+.sg-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.sg-preview-head strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sg-text);
+}
+
+.sg-preview-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--sg-text-muted);
+}
+
+.sg-preview-card .sg-preview-thumb-btn img {
+  max-height: 360px;
+  object-fit: contain;
+  background: #ffffff;
+}
+
+.sg-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--sg-border);
+  background: var(--sg-surface);
+}
+
+.sg-modal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sg-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sg-zoom-label {
+  min-width: 48px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-text);
+}
+
+.sg-image-stage {
+  width: 100%;
+  max-height: min(68vh, 640px);
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--sg-border);
+  background: #f1f5f9;
+  padding: 12px;
+}
+
+.sg-image-canvas {
+  margin: 0 auto;
+  min-width: 100%;
+  transition: width 160ms ease;
+}
+
+.sg-image-canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .sg-body-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .sg-header {
+    padding: 15px 16px;
+    align-items: flex-start;
+  }
+
+  .sg-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .sg-body {
+    padding: 16px;
+  }
+
+  .sg-side-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sg-modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 16px;
+  }
+
+  .sg-modal-actions {
+    width: 100%;
+  }
+
+  .sg-modal-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .sg-zoom-controls {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-chevron,
+  .sg-preview-thumb-btn img,
+  .sg-image-canvas {
+    transition: none;
+  }
+}

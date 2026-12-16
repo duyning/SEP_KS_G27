@@ -126,7 +126,11 @@ class RentalContractTests {
         assertEquals(400, call(f.token(), "POST", path, null).statusCode());
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ROOM_HOST)),
                 "POST", path + "?consent=true", null).statusCode());
-        assertEquals(503, call(f.token(), "POST", path + "?consent=true", null).statusCode());
+        var rescanned = call(f.token(), "POST", path + "?consent=true", null);
+        assertEquals(200, rescanned.statusCode(), rescanned.body());
+        var card = json.readTree(rescanned.body()).path("data");
+        assertEquals("QR_ONLY", card.path("scanMode").asText());
+        assertEquals("000000000002", card.path("landlordIdentity").asText());
     }
 
     private byte[] qrImage(String value) throws Exception {

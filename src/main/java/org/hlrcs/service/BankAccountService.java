@@ -37,6 +37,8 @@ public class BankAccountService {
     private final PropertyRepository properties;
     private final PropertyPaymentSettingRepository propertySettings;
     private final InvoicePaymentSnapshotRepository snapshots;
+    private final DepositLogRepository depositLogs;
+    private final SepayConnectionRepository sepayConnections;
     private final PaymentAccountResolver accountResolver;
     private final PaymentQrAssetService qrAssetService;
     private final VietQrGenerator vietQrGenerator;
@@ -60,8 +62,10 @@ public class BankAccountService {
             String qrImageUrl,
             Status status,
             boolean defaultAccount,
+            boolean sepaySupported,
             List<AssignedPropertyBrief> assignedProperties,
             long unpaidInvoiceCount,
+            long activeDepositCount,
             Instant createdAt,
             Instant updatedAt
     ) {}
@@ -84,8 +88,10 @@ public class BankAccountService {
             PaymentQrAssetService.QrRecipient qrRecipient,
             Status status,
             boolean defaultAccount,
+            boolean sepaySupported,
             List<AssignedPropertyBrief> assignedProperties,
             long unpaidInvoiceCount,
+            long activeDepositCount,
             boolean referencedByInvoices,
             Instant createdAt,
             Instant updatedAt
@@ -338,6 +344,7 @@ public class BankAccountService {
         acc.setStatus(Status.ACTIVE);
         acc.setDefaultAccount(makeDefault);
         acc.syncDefaultGuard();
+        attachSepayMatchIfPresent(acc, landlordId, now);
         acc.setCreatedAt(now);
         acc.setUpdatedAt(now);
         acc = accounts.saveAndFlush(acc);
@@ -466,6 +473,11 @@ public class BankAccountService {
         acc.setQrImageUrl(nextQrImageUrl);
         acc.setDefaultAccount(makeDefault);
         acc.syncDefaultGuard();
+        if (recipientChanged) {
+            acc.setSepayAccountId(null);
+            acc.setSepayCursor(null);
+            attachSepayMatchIfPresent(acc, landlordId, now);
+        }
         acc.setUpdatedAt(now);
         acc = accounts.saveAndFlush(acc);
 
@@ -534,6 +546,7 @@ public class BankAccountService {
         List<PropertyPaymentSetting> directSettings = propertySettings.findByLandlordIdAndBankAccountId(landlordId, acc.getId())
                 .stream().filter(s -> !s.isUseDefaultAccount()).toList();
         long unpaidCount = snapshots.countUnpaidInvoicesByBankAccountId(acc.getId());
+        long activeDeposits = countActiveTransferDeposits(landlordId, acc);
 
         Instant now = Instant.now();
         int reassignedCount = 0;
@@ -563,10 +576,13 @@ public class BankAccountService {
                     reassignedCount++;
                 }
             } else if (req == null || !Boolean.TRUE.equals(req.forceDeactivate())) {
+                StringBuilder extra = new StringBuilder();
+                if (unpaidCount > 0) extra.append(" và còn ").append(unpaidCount).append(" hóa đơn chưa thanh toán đủ");
+                if (activeDeposits > 0) extra.append(" và ").append(activeDeposits).append(" đơn đặt cọc đang chờ chuyển khoản");
                 throw new AppException(
-                        String.format("Tài khoản này đang được gán riêng cho %d nhà trọ%s. Vui lòng chọn tài khoản thay thế hoặc xác nhận ngừng sử dụng (nhà trọ sẽ cần cấu hình lại trước khi phát hành hóa đơn chuyển khoản).",
+                        String.format("Tài khoản này đang được gán riêng cho %d nhà trọ%s. Vui lòng chọn tài khoản thay thế hoặc xác nhận ngừng sử dụng (nhà trọ sẽ cần cấu hình lại trước khi nhận đặt cọc hoặc phát hành hóa đơn chuyển khoản mới).",
                                 directSettings.size(),
-                                unpaidCount > 0 ? " và còn " + unpaidCount + " hóa đơn chưa thanh toán đủ" : ""),
+                                extra.toString()),
                         HttpStatus.CONFLICT);
             }
         }
@@ -579,12 +595,17 @@ public class BankAccountService {
 
         Bank bank = acc.getBankBin() != null ? banks.findByBin(acc.getBankBin()).orElse(null) : null;
         audit.record(landlordId, landlordId, "PAYMENT_ACCOUNT_DEACTIVATED", "PAYMENT_ACCOUNT", String.valueOf(acc.getId()),
-                String.format("Ngừng sử dụng tài khoản %s; chuyển %d nhà trọ; còn %d hóa đơn chưa thu đủ",
-                        describeForAudit(acc, bank), reassignedCount, unpaidCount));
+                String.format("Ngừng sử dụng tài khoản %s; chuyển %d nhà trọ; còn %d hóa đơn chưa thu đủ; %d đơn cọc chờ chuyển khoản",
+                        describeForAudit(acc, bank), reassignedCount, unpaidCount, activeDeposits));
 
-        String warning = unpaidCount > 0
-                ? String.format("Lưu ý: Có %d hóa đơn đã phát hành trước đó còn công nợ vẫn giữ nguyên thông tin nhận tiền đã chốt (snapshot không thay đổi).", unpaidCount)
-                : null;
+        String warning = null;
+        if (unpaidCount > 0 && activeDeposits > 0) {
+            warning = String.format("Lưu ý: Có %d hóa đơn đã phát hành còn công nợ và %d đơn đặt cọc đang chờ chuyển khoản vẫn giữ nguyên thông tin nhận tiền đã chốt (snapshot không thay đổi).", unpaidCount, activeDeposits);
+        } else if (unpaidCount > 0) {
+            warning = String.format("Lưu ý: Có %d hóa đơn đã phát hành trước đó còn công nợ vẫn giữ nguyên thông tin nhận tiền đã chốt (snapshot không thay đổi).", unpaidCount);
+        } else if (activeDeposits > 0) {
+            warning = String.format("Lưu ý: Có %d đơn đặt cọc đang chờ chuyển khoản vẫn giữ nguyên thông tin nhận tiền đã tạo.", activeDeposits);
+        }
         return new DeactivateResponse(
                 toSummary(acc, bank, resolveAssignedPropertiesForAccount(landlordId, acc.getId()), unpaidCount),
                 reassignedCount,
@@ -849,6 +870,8 @@ public class BankAccountService {
             accountNumber = recipient.accountNumber();
             if (accountHolder == null) accountHolder = recipient.accountHolder();
         }
+        boolean sepaySupported = isSepaySupportedForAccount(acc, bankCode);
+        long activeDeposits = countActiveTransferDeposits(acc.getLandlordId(), acc);
         return new BankAccountSummary(
                 acc.getId(),
                 acc.effectiveSetupMethod(),
@@ -864,8 +887,10 @@ public class BankAccountService {
                 acc.getQrImageUrl(),
                 acc.getStatus(),
                 acc.isDefaultAccount(),
+                sepaySupported,
                 assigned,
                 unpaidCount,
+                activeDeposits,
                 acc.getCreatedAt(),
                 acc.getUpdatedAt()
         );
@@ -878,6 +903,8 @@ public class BankAccountService {
         String shortName = bank != null ? bank.getShortName()
                 : (acc.getBankName() != null ? acc.getBankName()
                 : (acc.isUploadedQr() ? "Ảnh mã QR nhận tiền" : acc.getBankBin()));
+        boolean sepaySupported = isSepaySupportedForAccount(acc, bankCode);
+        long activeDeposits = countActiveTransferDeposits(acc.getLandlordId(), acc);
         return new BankAccountDetail(
                 acc.getId(),
                 acc.effectiveSetupMethod(),
@@ -896,12 +923,39 @@ public class BankAccountService {
                 readQrRecipient(acc),
                 acc.getStatus(),
                 acc.isDefaultAccount(),
+                sepaySupported,
                 assigned,
                 unpaidCount,
+                activeDeposits,
                 referenced,
                 acc.getCreatedAt(),
                 acc.getUpdatedAt()
         );
+    }
+
+    private boolean isSepaySupportedForAccount(BankAccount acc, String resolvedBankCode) {
+        if (acc == null || acc.isUploadedQr()) return false;
+        var conn = sepayConnections.findById(acc.getLandlordId()).filter(SepayLinkService::linked).orElse(null);
+        if (conn == null) return false;
+        if (acc.isSepaySupported()) return true;
+        return SepayLinkService.matches(conn, acc.getBankBin(), resolvedBankCode, acc.getAccountNumber());
+    }
+
+    private void attachSepayMatchIfPresent(BankAccount acc, Integer landlordId, Instant now) {
+        if (acc == null || acc.isUploadedQr() || acc.getAccountNumber() == null) return;
+        var conn = sepayConnections.findById(landlordId).filter(SepayLinkService::linked).orElse(null);
+        if (conn != null && SepayLinkService.matches(conn, acc.getBankBin(), acc.getBankCode(), acc.getAccountNumber())) {
+            acc.setSepayAccountId(conn.getPersonalAccountId());
+            if (acc.getSepayPollFrom() == null) {
+                acc.setSepayPollFrom(now.minusSeconds(300));
+            }
+        }
+    }
+
+    private long countActiveTransferDeposits(Integer landlordId, BankAccount acc) {
+        if (acc == null || acc.getAccountNumber() == null || acc.getAccountNumber().isBlank()) return 0L;
+        return depositLogs.countByOwnerIdAndAccountNumberAndStatusIn(
+                landlordId, acc.getAccountNumber(), List.of("WAITING_TRANSFER"));
     }
 
     private PaymentQrAssetService.QrRecipient readQrRecipient(BankAccount account) {

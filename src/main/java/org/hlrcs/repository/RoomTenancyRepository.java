@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public interface RoomTenancyRepository extends JpaRepository<RoomTenancy, Long> {
     Optional<RoomTenancy> findByActiveRoomIdAndOwnerId(Integer roomId, Integer ownerId);
+    Optional<RoomTenancy> findByContractId(Long contractId);
     List<RoomTenancy> findByRoomIdAndOwnerIdOrderByIdDesc(Integer roomId, Integer ownerId);
     @EntityGraph(attributePaths = "occupants")
     List<RoomTenancy> findByOwnerIdAndRoomIdIn(Integer ownerId, Collection<Integer> roomIds);

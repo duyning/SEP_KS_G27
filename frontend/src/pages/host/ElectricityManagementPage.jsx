@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle,
   BellRing,
   History,
   Plus,
-  Settings,
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -27,7 +25,6 @@ import {
   formatUtilityMonth,
   meterRowKey,
   utilitiesApi,
-  utilitiesPath,
   utilityCurrentMonth,
 } from '../../services/utilities-v2.js';
 import '../../styles/host-utilities-v2.css';
@@ -406,11 +403,10 @@ export default function ElectricityManagementPage() {
   const unrecordedCount = stats.unrecorded + stats.needsAttention;
   const allFinalized = rows.length > 0 && stats.finalized === rows.filter(r => r.status !== 'FUTURE_LEASE').length && stats.finalized > 0;
 
-  const bannerStatus = !ledger?.configured
-    ? { text: 'Chưa cấu hình giá điện', tone: 'amber' }
-    : allFinalized
-      ? { text: 'Đã chốt kỳ', tone: 'success' }
-      : { text: 'Đang ghi chỉ số', tone: 'teal' };
+  const hasLegacyPrices = rows.some(row => row.pricingSource === 'LEGACY_PROPERTY');
+  const bannerStatus = allFinalized
+    ? { text: 'Đã chốt kỳ', tone: 'success' }
+    : ledger?.configured ? { text: 'Đang ghi chỉ số', tone: 'teal' } : null;
 
   const finalizePreview = collectEntries(true, true).entries.length;
   const savePreview = collectEntries(false, true).entries.length;
@@ -425,7 +421,7 @@ export default function ElectricityManagementPage() {
           </span>
           <div>
             <h1>Quản lý điện</h1>
-            <p>Ghi chỉ số điện, hệ thống tự tính sản lượng và lập tiền điện cho từng phòng.</p>
+            <p>Đơn giá điện và chỉ số bàn giao được lấy từ hợp đồng của từng đợt thuê.</p>
           </div>
         </div>
 
@@ -449,21 +445,6 @@ export default function ElectricityManagementPage() {
           >
             <History size={16} aria-hidden="true" />
           </button>
-          <Link
-            className="ut-btn-secondary"
-            to={utilitiesPath('electricity-settings', { propertyId: activePropertyId, month })}
-            onClick={e => {
-              if (stats.dirty > 0) {
-                e.preventDefault();
-                guardUnsaved('chuyển sang Cấu hình giá điện', () =>
-                  navigate(utilitiesPath('electricity-settings', { propertyId: activePropertyId, month }))
-                );
-              }
-            }}
-          >
-            <Settings size={15} aria-hidden="true" />
-            <span>Cấu hình giá điện</span>
-          </Link>
           <MotionButton
             type="button"
             className="ut-btn-primary"
@@ -481,8 +462,8 @@ export default function ElectricityManagementPage() {
         month={month}
         properties={propsState.properties}
         propertyId={activePropertyId}
-        badgeText={bannerStatus.text}
-        badgeTone={bannerStatus.tone}
+        badgeText={bannerStatus?.text}
+        badgeTone={bannerStatus?.tone}
         onMonthChange={handleMonthChange}
         onPropertyChange={handlePropertyChange}
       />
@@ -511,19 +492,10 @@ export default function ElectricityManagementPage() {
         </StateView>
       ) : (
         <>
-          {!ledger.configured && (
-            <div className="ut-ref-notice is-warning" role="alert" style={{ marginBottom: 14 }}>
-              <AlertTriangle size={17} aria-hidden="true" />
-              <span style={{ flex: 1 }}>
-                <strong>Nhà trọ chưa cấu hình đơn giá điện cho {formatUtilityMonth(month)}.</strong> Thiết lập một lần để áp dụng tự động cho toàn bộ phòng.
-              </span>
-              <Link
-                className="ut-btn-primary is-sm"
-                to={utilitiesPath('electricity-settings', { propertyId: activePropertyId, month })}
-              >
-                Thiết lập giá điện
-              </Link>
-            </div>
+          {hasLegacyPrices && (
+            <p className="ut-confirm-note" role="status">
+              Các đợt thuê cũ chưa ghi đơn giá điện trên hợp đồng đang dùng đơn giá đã lưu của nhà trọ.
+            </p>
           )}
 
           {rows.length === 0 ? (
@@ -560,7 +532,6 @@ export default function ElectricityManagementPage() {
               edits={edits}
               selectedKeys={selectedKeys}
               editable={ledger.editable}
-              configured={ledger.configured}
               onToggleRow={handleToggleRow}
               onToggleAll={handleToggleAll}
               onChangeReading={handleChangeReading}
@@ -576,7 +547,7 @@ export default function ElectricityManagementPage() {
                   primaryLabel="Lưu chỉ số & tính tiền"
                   finalizeLabel="Chốt kỳ điện"
                   busy={saving}
-                  editable={ledger.editable && ledger.configured}
+                  editable={ledger.editable}
                   onClearSelection={() => setSelectedKeys(new Set())}
                   onSave={() => executeSave(false)}
                   onFinalize={handleFinalizeClick}
@@ -632,7 +603,7 @@ export default function ElectricityManagementPage() {
         <Modal title="Ghi chỉ số điện tháng mới" onClose={() => setNewMonthModal(null)}>
           <div className="ut-modal-body">
             <p className="ut-confirm-note" style={{ marginTop: 0 }}>
-              Chọn tháng muốn mở bảng ghi chỉ số điện cho <strong>{activeProperty.name}</strong>. Hệ thống sẽ tự động lấy chỉ số cũ từ kỳ gần nhất đã chốt hoặc mốc bàn giao.
+              Chọn tháng muốn ghi chỉ số điện cho <strong>{activeProperty.name}</strong>. Kỳ đầu dùng chỉ số bàn giao từ hợp đồng, các kỳ sau dùng chỉ số cuối kỳ đã chốt gần nhất.
             </p>
             <label className="ut-form-field">
               <span>Chọn kỳ ghi điện</span>

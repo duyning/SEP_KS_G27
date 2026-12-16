@@ -365,7 +365,7 @@ public class RoomTenancyService {
         return room.getProperty().getOwner().getUserId();
     }
 
-    private RentalContractRequest details(RentalContract contract) {
+    RentalContractRequest details(RentalContract contract) {
         return json.readValue(contract.getDetailsJson(), RentalContractRequest.class);
     }
 

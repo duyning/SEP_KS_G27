@@ -15,6 +15,7 @@ import {
 import { formatFileSize } from '../services/rental-contract-scan.js';
 import { downloadContractPdf } from '../services/rental-contract-pdf.js';
 import { documentIntelligenceApi } from '../services/document-intelligence.js';
+import ContractGroupStatusCard from './messaging/ContractGroupStatusCard.jsx';
 import '../styles/rental-contracts.css';
 import '../styles/room-status-contract-modal.css';
 
@@ -551,6 +552,9 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
       )}
 
       <div className="rc-reader-scroll" ref={scrollArea} role="region" aria-label="Nội dung hợp đồng" tabIndex={0}>
+        {selected && !selected.managementOnly && (
+          <ContractGroupStatusCard key={`group-${selected.id}`} contractId={selected.id} />
+        )}
         {selected ? (
           selected.managementOnly ? (
             <>

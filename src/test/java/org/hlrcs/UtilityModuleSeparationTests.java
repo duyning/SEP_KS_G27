@@ -21,6 +21,8 @@ import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +38,7 @@ class UtilityModuleSeparationTests {
     @Autowired RoomTypeRepository types;
     @Autowired RoomRepository rooms;
     @Autowired RoomTenancyRepository tenancies;
+    @Autowired RentalContractRepository contracts;
     @Autowired JwtTokenProvider tokens;
     @Autowired ObjectMapper json;
     @Autowired Environment env;
@@ -58,6 +61,172 @@ class UtilityModuleSeparationTests {
         return http.send(
                 req.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void electricityUsesContractRateAndHandoverForEachRoomWithoutPropertySettings() throws Exception {
+        var owner = host();
+        String token = tokens.generateTokenFromUser(owner);
+        YearMonth month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        LocalDate start = month.atDay(1);
+        LocalDate end = start.plusMonths(6);
+        var property = properties.save(Property.builder().owner(owner).name("Nhà trọ tính điện theo hợp đồng").status("ACTIVE").build());
+        var type = types.save(RoomType.builder().property(property).roomType("Studio").price(new BigDecimal("2400000")).build());
+        var entries = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < 3; i++) {
+            var room = rooms.save(Room.builder().property(property).roomType(type).roomNumber(String.valueOf(201 + i))
+                    .floor("2").status("OCCUPIED").leaseStartDate(start).leaseEndDate(end).build());
+            int handover = 100 + i * 100;
+            var details = new HashMap<String, Object>();
+            details.put("reviewed", true);
+            details.put("initialElectricityReading", handover);
+            if (i < 2) details.put("electricityPrice", 3500 + i * 700);
+            var contract = new RentalContract();
+            contract.setRoomId(room.getRoomId());
+            contract.setOwnerId(owner.getUserId());
+            contract.setStatus("ACTIVE");
+            contract.setPropertyName(property.getName());
+            contract.setRoomNumber(room.getRoomNumber());
+            contract.setStartDate(start);
+            contract.setEndDate(end);
+            contract.setDetailsJson(json.writeValueAsString(details));
+            if (i != 1) contract.setInitialElectricityReading(BigDecimal.valueOf(handover));
+            contract = contracts.save(contract);
+
+            var lease = new RoomTenancy();
+            lease.setRoomId(room.getRoomId());
+            lease.setOwnerId(owner.getUserId());
+            lease.setActiveRoomId(room.getRoomId());
+            lease.setContractId(contract.getId());
+            lease.setStartDate(start);
+            lease.setEndDate(end);
+            lease.addOccupant("Người thuê", "0901111111", start, true);
+            lease = tenancies.save(lease);
+            entries.add(Map.of("roomId", room.getRoomId(), "tenancyKey", "t-" + lease.getId(), "currentReading", handover + 10));
+        }
+
+        String ledgerUrl = "/api/host/utilities/electricity?propertyId=" + property.getPropertyId() + "&month=" + month;
+        var ledger = call(token, "GET", ledgerUrl, null);
+        assertEquals(200, ledger.statusCode(), ledger.body());
+        var data = json.readTree(ledger.body()).path("data");
+        assertTrue(data.path("configured").asBoolean());
+        assertTrue(data.path("electricityUnitPrice").isNull());
+        var rows = data.path("rows");
+        assertEquals("CONTRACT_HANDOVER", rows.get(0).path("previousSource").asText());
+        assertEquals(100, rows.get(0).path("previousReading").asInt());
+        assertEquals(3500, rows.get(0).path("unitPrice").asInt());
+        assertEquals("CONTRACT_HANDOVER", rows.get(1).path("previousSource").asText());
+        assertEquals(200, rows.get(1).path("previousReading").asInt());
+        assertEquals(4200, rows.get(1).path("unitPrice").asInt());
+        assertEquals("ISSUE", rows.get(2).path("status").asText());
+
+        String saveUrl = "/api/host/utilities/electricity/save";
+        var rejected = call(token, "POST", saveUrl, Map.of("propertyId", property.getPropertyId(),
+                "month", month.toString(), "finalizePeriod", true, "entries", List.of(entries.get(2))));
+        assertEquals(400, rejected.statusCode(), rejected.body());
+        var saved = call(token, "POST", saveUrl, Map.of("propertyId", property.getPropertyId(),
+                "month", month.toString(), "finalizePeriod", true, "entries", List.of(entries.get(0))));
+        assertEquals(200, saved.statusCode(), saved.body());
+        assertEquals("35000", json.readTree(saved.body()).path("data").path("rows").get(0).path("amount").asText());
+
+        var settings = call(token, "PUT", "/api/host/utilities/config", Map.of("propertyId", property.getPropertyId(),
+                "effectiveFromMonth", month.toString(), "electricityUnitPrice", 5000));
+        assertEquals(200, settings.statusCode(), settings.body());
+        var checkout = call(token, "POST", "/api/host/rooms/" + entries.get(1).get("roomId") + "/tenancies/"
+                + entries.get(1).get("tenancyKey") + "/close",
+                Map.of("date", LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString(), "finalElectricityReading", 210));
+        assertEquals(200, checkout.statusCode(), checkout.body());
+
+        var after = call(token, "GET", ledgerUrl, null);
+        assertEquals(200, after.statusCode(), after.body());
+        var finalRows = json.readTree(after.body()).path("data").path("rows");
+        assertEquals("FINALIZED", finalRows.get(0).path("pricingSource").asText());
+        assertEquals("35000", finalRows.get(0).path("amount").asText());
+        assertEquals("FINALIZED", finalRows.get(1).path("status").asText());
+        assertEquals("42000", finalRows.get(1).path("amount").asText());
+        assertEquals("LEGACY_PROPERTY", finalRows.get(2).path("pricingSource").asText());
+        assertEquals(5000, finalRows.get(2).path("unitPrice").asInt());
+    }
+
+    @Test
+    void waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts() throws Exception {
+        var owner = host();
+        String token = tokens.generateTokenFromUser(owner);
+        var month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var start = month.atDay(1);
+        var end = start.plusMonths(6);
+        var property = properties.save(Property.builder().owner(owner).name("Nhà trọ theo hợp đồng").status("ACTIVE").build());
+        var type = types.save(RoomType.builder().property(property).roomType("Studio").price(BigDecimal.valueOf(2400000)).build());
+        var units = List.of("m³", "người", "phòng");
+        var rates = List.of(12000, 80000, 90000);
+        var entries = new ArrayList<Map<String, Object>>();
+        RentalContract meterContract = null;
+        for (int i = 0; i < units.size(); i++) {
+            var room = rooms.save(Room.builder().property(property).roomType(type).roomNumber(String.valueOf(101 + i))
+                    .floor("1").status("OCCUPIED").leaseStartDate(start).leaseEndDate(end).build());
+            var contract = new RentalContract();
+            contract.setRoomId(room.getRoomId());
+            contract.setOwnerId(owner.getUserId());
+            contract.setStatus("ACTIVE");
+            contract.setPropertyName(property.getName());
+            contract.setRoomNumber(room.getRoomNumber());
+            contract.setStartDate(start);
+            contract.setEndDate(end);
+            contract.setDetailsJson(json.writeValueAsString(Map.of(
+                    "reviewed", true, "waterUnit", units.get(i), "waterPrice", rates.get(i))));
+            if (i == 0) contract.setInitialWaterReading(BigDecimal.TEN);
+            contract = contracts.save(contract);
+            if (i == 0) meterContract = contract;
+            var lease = new RoomTenancy();
+            lease.setRoomId(room.getRoomId());
+            lease.setOwnerId(owner.getUserId());
+            lease.setActiveRoomId(room.getRoomId());
+            lease.setContractId(contract.getId());
+            lease.setStartDate(start);
+            lease.setEndDate(end);
+            lease.addOccupant("Người thuê", "0901111111", start, true);
+            lease.addOccupant("Người ở cùng", "0902222222", start, false);
+            lease = tenancies.save(lease);
+            var entry = new HashMap<String, Object>();
+            entry.put("roomId", room.getRoomId());
+            entry.put("tenancyKey", "t-" + lease.getId());
+            if (i == 0) entry.put("currentReading", 12);
+            entries.add(entry);
+        }
+
+        String ledgerUrl = "/api/host/utilities/water?propertyId=" + property.getPropertyId() + "&month=" + month;
+        var ledger = call(token, "GET", ledgerUrl, null);
+        assertEquals(200, ledger.statusCode(), ledger.body());
+        var data = json.readTree(ledger.body()).path("data");
+        assertTrue(data.path("configured").asBoolean());
+        assertTrue(data.path("calculationMethod").isNull());
+        var rows = data.path("rows");
+        assertEquals(3, rows.size());
+        assertEquals("CONTRACT_HANDOVER", rows.get(0).path("previousSource").asText());
+        assertEquals("CONTRACT", rows.get(0).path("pricingSource").asText());
+        assertEquals("PER_PERSON", rows.get(1).path("calculationMethod").asText());
+        assertEquals("160000", rows.get(1).path("amount").asText());
+        assertEquals("90000", rows.get(2).path("amount").asText());
+
+        var conflictRate = call(token, "PUT", "/api/host/utilities/config", Map.of("propertyId", property.getPropertyId(),
+                "effectiveFromMonth", month.toString(), "waterCalculationMethod", "METER_BASED",
+                "waterUnitPrice", 50000, "waterMinimumCubicMeters", 5));
+        assertEquals(200, conflictRate.statusCode(), conflictRate.body());
+        var saved = call(token, "POST", "/api/host/utilities/water/save", Map.of("propertyId", property.getPropertyId(),
+                "month", month.toString(), "finalizePeriod", true, "entries", entries));
+        assertEquals(200, saved.statusCode(), saved.body());
+        var finalized = json.readTree(saved.body()).path("data").path("rows");
+        assertEquals("FINALIZED", finalized.get(0).path("status").asText());
+        assertEquals("24000", finalized.get(0).path("amount").asText());
+        assertEquals("160000", finalized.get(1).path("amount").asText());
+        assertEquals("90000", finalized.get(2).path("amount").asText());
+
+        meterContract.setDetailsJson(json.writeValueAsString(Map.of(
+                "reviewed", true, "waterUnit", "phòng", "waterPrice", 120000)));
+        contracts.save(meterContract);
+        var after = json.readTree(call(token, "GET", ledgerUrl, null).body()).path("data").path("rows").get(0);
+        assertEquals("METER_BASED", after.path("calculationMethod").asText());
+        assertEquals("24000", after.path("amount").asText());
     }
 
     @Test

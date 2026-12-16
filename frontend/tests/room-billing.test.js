@@ -163,7 +163,7 @@ test('formatRoomCode never duplicates P. prefix and formatting helpers behave ac
   assert.equal(describeDueDayRule(15), '');
   assert.ok(describeDueDayRule(31).includes('ngày cuối cùng'));
   assert.equal(monthDateRangeLabel('2026-11'), '01/11/2026 – 30/11/2026');
-  assert.equal(billingSettingsPath(1), '/host/billing/accounts?propertyId=1');
+  assert.equal(billingSettingsPath(1), '/host/billing/settings?propertyId=1#receiving-accounts');
   assert.equal(reconciliationStatusMeta.NOT_CONFIGURED.label, 'Chưa kết nối ngân hàng');
   assert.equal(reconciliationStatusMeta.CONNECTED.label, 'Đối soát tự động đang hoạt động');
 });
@@ -210,7 +210,7 @@ test('redesigned billing screens, settings route, VietQR, 2-col send modal and c
   assert.equal(candidateUtilityStatuses.FINALIZED, 'Đã chốt');
   assert.equal(candidateUtilityStatuses.SAVED, 'Chưa chốt');
 
-  const layout = readSrc('src/layouts/PortalLayout.jsx');
+  const hostNav = readSrc('src/routing/host-navigation.js');
   const screens = readSrc('src/routing/screens.js');
   const roomsPage = readSrc('src/pages/host/HostRoomsPage.jsx');
   const hostBillingPage = readSrc('src/pages/host/HostBillingPage.jsx');
@@ -232,10 +232,11 @@ test('redesigned billing screens, settings route, VietQR, 2-col send modal and c
   const elecPage = readSrc('src/pages/host/ElectricityManagementPage.jsx');
   const waterPage = readSrc('src/pages/host/WaterManagementPage.jsx');
 
-  // Standalone sidebar menu QUẢN LÝ TÀI CHÍNH -> Hóa đơn & công nợ (/host/billing) + /host/billing/settings
-  assert.match(layout, /QUẢN LÝ TÀI CHÍNH/);
-  assert.match(layout, /Hóa đơn & công nợ/);
-  assert.match(layout, /\/host\/billing/);
+  // Sidebar group TÀI CHÍNH & TIỆN ÍCH -> Hóa đơn & công nợ (/host/billing) + Thiết lập thanh toán (/host/billing/settings)
+  assert.match(hostNav, /TÀI CHÍNH & TIỆN ÍCH/);
+  assert.match(hostNav, /Hóa đơn & công nợ/);
+  assert.match(hostNav, /\/host\/billing/);
+  assert.match(hostNav, /\/host\/billing\/settings/);
   assert.match(screens, /Hóa đơn & công nợ/);
   assert.match(screens, /\/host\/billing/);
   assert.match(screens, /\/host\/billing\/settings/);
@@ -294,14 +295,14 @@ test('redesigned billing screens, settings route, VietQR, 2-col send modal and c
   assert.match(qrComponent, /Quét mã VietQR để thanh toán/);
   assert.match(qrComponent, /Hóa đơn đã thanh toán đủ/);
 
-  // Payment settings manages SePay, room management provides its QR and order tools.
+  // Payment settings unifies Receiving Accounts + SePay; legacy /host/billing/accounts redirects cleanly
   assert.match(settingsPage, /<SepaySettings\s*\/>/);
   assert.doesNotMatch(settingsPage, /RoomDepositTools|bankAccountsApi|BankAccountDialog/);
   assert.match(roomsPage, /<RoomDepositTools houseId=\{property\.propertyId\}/);
   assert.match(readSrc('src/components/RoomDepositTools.jsx'), /Mã QR danh sách phòng/);
-  assert.match(invoiceAccountsPage, /Tài khoản nhận tiền hóa đơn/);
-  assert.match(readSrc('src/components/billing/PaymentConnectionStatus.jsx'), /sepay \? '\/host\/billing\/settings' : billingSettingsPath\(propertyId\)/);
-  assert.match(invoiceAccountsPage, /Tải mã QR/);
+  assert.match(invoiceAccountsPage, /Navigate to=\{target\} replace/);
+  assert.match(readSrc('src/components/billing/PaymentConnectionStatus.jsx'), /sepay \? '\/host\/billing\/settings#sepay-connection' : billingSettingsPath\(propertyId\)/);
+  assert.match(readSrc('src/components/payment/ReceivingAccountsSection.jsx'), /Tải mã QR/);
 
   // Root-cause button contrast fix present in CSS
   assert.match(billingCss, /#0d9488 !important/);

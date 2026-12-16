@@ -116,7 +116,7 @@ return <div className="prototype-home prototype-profile profile-mobile" onClick=
               </MotionButton>
             </li>
             <li>
-              <Link className="profile-nav-btn" to="/messages">
+              <Link className="profile-nav-btn" to={user?.role === 'ROOM_HOST' ? '/host/messages' : '/messages'}>
                 <span className="profile-nav-item-left">
                   <MessagesSquare size={18} aria-hidden="true" />
                   <span>Tin nhắn</span>

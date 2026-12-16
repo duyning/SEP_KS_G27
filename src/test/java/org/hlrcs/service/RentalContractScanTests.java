@@ -39,6 +39,24 @@ class RentalContractScanTests {
     final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void landlordUsesVisionWhenSubmittedImagesHaveNoReadableQr() throws Exception {
+        var contracts = mock(RentalContractService.class);
+        var auth = mock(AuthService.class);
+        var user = new User();
+        user.setUserId(42);
+        when(auth.getCurrentUser()).thenReturn(user);
+        var vision = mock(TenantIdentityVlm.class);
+        var images = List.of(new TenantIdentityVlm.StoredImage("image/png", createPng(80, 80, Color.WHITE)));
+        when(contracts.landlordIdentityImages(1)).thenReturn(images);
+        when(vision.readStored(images)).thenReturn(Map.of("identity", "001204012345", "name", "Nguyễn Văn An"));
+        var service = new RentalContractScanService(contracts, auth, json, vision, "", "test", mock(HttpClient.class));
+        var result = service.scanLandlordIdentity(1, true);
+        assertEquals("VLM_ONLY", result.scanMode());
+        assertEquals("001204012345", result.landlordIdentity());
+        verify(vision).readStored(images);
+    }
+
+    @Test
     void extractsRoomCodeWhenOpusInsertsWhitespaceAfterThePrefix() {
         String transcript = """
                 HỢP ĐỒNG THUÊ PHÒNG - DỮ LIỆU GIẢ LẬP

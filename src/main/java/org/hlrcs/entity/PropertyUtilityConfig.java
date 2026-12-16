@@ -28,6 +28,16 @@ public class PropertyUtilityConfig {
         PER_PERSON,
         FIXED_PER_ROOM;
 
+        public static WaterCalculationMethod fromContractUnit(String unit) {
+            if (unit == null) return null;
+            return switch (unit.strip().toLowerCase(java.util.Locale.ROOT)) {
+                case "m³", "m3", "m^3", "khối" -> METER_BASED;
+                case "người", "người/tháng" -> PER_PERSON;
+                case "tháng", "phòng", "phòng/tháng", "cố định" -> FIXED_PER_ROOM;
+                default -> null;
+            };
+        }
+
         public RoomUtilityReading.WaterMode toLegacyMode() {
             return switch (this) {
                 case METER_BASED -> RoomUtilityReading.WaterMode.METER;

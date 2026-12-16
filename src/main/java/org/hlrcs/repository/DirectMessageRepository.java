@@ -11,6 +11,8 @@ public interface DirectMessageRepository extends JpaRepository<DirectMessage,Lon
     Optional<DirectMessage> findFirstByConversation_IdOrderBySequenceNumberDesc(Long id);
     @Query("select m from DirectMessage m where m.conversation.id=:id and m.sequenceNumber<:before order by m.sequenceNumber desc")
     List<DirectMessage> history(Long id,long before,Pageable page);
+    @Query("select m from DirectMessage m where m.conversation.id=:id and lower(m.content) like :term escape '!' order by m.sequenceNumber desc")
+    List<DirectMessage> search(Long id,String term,Pageable page);
     @Query("select count(m) from DirectMessage m where m.conversation.id=:id and m.sender.userId<>:viewer and m.sequenceNumber>:after")
     long unreadIn(Long id,Integer viewer,long after);
     @Query("""

@@ -26,11 +26,13 @@ public class PropertyPaymentSettingsService {
     private final BankAccountRepository bankAccounts;
     private final BankRepository banks;
     private final PropertyPaymentSettingRepository propertySettings;
+    private final SepayConnectionRepository sepayConnections;
     private final PaymentAccountResolver resolver;
     private final PaymentAuditService audit;
 
     public record EffectiveAccountBrief(
             Long bankAccountId,
+            BankAccount.SetupMethod setupMethod,
             String bankBin,
             String bankCode,
             String bankName,
@@ -39,7 +41,8 @@ public class PropertyPaymentSettingsService {
             String nickname,
             String accountHolder,
             String maskedAccountNumber,
-            boolean defaultAccount
+            boolean defaultAccount,
+            boolean sepaySupported
     ) {}
 
     public record PropertyPaymentItem(
@@ -57,6 +60,7 @@ public class PropertyPaymentSettingsService {
 
     public record ActiveAccountOption(
             Long id,
+            BankAccount.SetupMethod setupMethod,
             String bankBin,
             String bankCode,
             String bankShortName,
@@ -64,7 +68,8 @@ public class PropertyPaymentSettingsService {
             String nickname,
             String accountHolder,
             String maskedAccountNumber,
-            boolean defaultAccount
+            boolean defaultAccount,
+            boolean sepaySupported
     ) {}
 
     public record OverviewResponse(
@@ -100,8 +105,9 @@ public class PropertyPaymentSettingsService {
         Map<String, Bank> bankMap = activeBins.isEmpty() ? Map.of()
                 : banks.findAllById(activeBins).stream().collect(Collectors.toMap(Bank::getBin, b -> b));
 
+        var sepayConn = sepayConnections.findById(landlordId).filter(SepayLinkService::linked).orElse(null);
         List<ActiveAccountOption> options = active.stream()
-                .map(acc -> toOption(acc, acc.getBankBin() != null ? bankMap.get(acc.getBankBin()) : null))
+                .map(acc -> toOption(acc, acc.getBankBin() != null ? bankMap.get(acc.getBankBin()) : null, sepayConn))
                 .toList();
         ActiveAccountOption defaultOpt = options.stream().filter(ActiveAccountOption::defaultAccount).findFirst().orElse(null);
 
@@ -116,6 +122,7 @@ public class PropertyPaymentSettingsService {
             EffectiveAccountBrief effective = resolved.isValid()
                     ? new EffectiveAccountBrief(
                             resolved.bankAccountId(),
+                            resolved.effectiveSetupMethod(),
                             resolved.bankBin(),
                             resolved.bankCode(),
                             resolved.bankName(),
@@ -124,7 +131,8 @@ public class PropertyPaymentSettingsService {
                             resolved.nickname(),
                             resolved.accountHolder(),
                             resolved.maskedAccountNumber(),
-                            resolved.defaultAccount())
+                            resolved.defaultAccount(),
+                            resolved.sepaySupported())
                     : null;
             items.add(new PropertyPaymentItem(
                     prop.getPropertyId(),
@@ -258,20 +266,25 @@ public class PropertyPaymentSettingsService {
         }
     }
 
-    private ActiveAccountOption toOption(BankAccount acc, Bank bank) {
+    private ActiveAccountOption toOption(BankAccount acc, Bank bank, SepayConnection sepayConn) {
+        String bankCode = bank != null ? bank.getBankCode() : acc.getBankCode();
         String shortName = bank != null ? bank.getShortName()
                 : (acc.getBankName() != null ? acc.getBankName()
                 : (acc.isUploadedQr() ? "Ảnh mã QR nhận tiền" : acc.getBankBin()));
+        boolean sepaySupported = sepayConn != null && !acc.isUploadedQr()
+                && (acc.isSepaySupported() || SepayLinkService.matches(sepayConn, acc.getBankBin(), bankCode, acc.getAccountNumber()));
         return new ActiveAccountOption(
                 acc.getId(),
+                acc.effectiveSetupMethod(),
                 acc.getBankBin(),
-                bank != null ? bank.getBankCode() : acc.getBankCode(),
+                bankCode,
                 shortName,
                 bank != null ? bank.getLogoUrl() : null,
                 acc.getNickname(),
                 acc.getAccountHolder(),
                 BankAccount.maskAccountNumber(acc.getAccountNumber()),
-                acc.isDefaultAccount()
+                acc.isDefaultAccount(),
+                sepaySupported
         );
     }
 }

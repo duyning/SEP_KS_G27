@@ -47,6 +47,7 @@ public class BillingNotificationService {
     private final RoomUtilityReadingRepository readings;
     private final PropertyBillingConfigRepository billingConfigs;
     private final SepayConnectionRepository sepayConnections;
+    private final BankAccountRepository bankAccounts;
     private final InvoicePaymentSnapshotRepository paymentSnapshots;
     private final PaymentAccountResolver accountResolver;
     private final PaymentCodeGenerator paymentCodeGenerator;
@@ -871,7 +872,8 @@ public class BillingNotificationService {
             if (snapOpt.isPresent()) {
                 var snap = snapOpt.get();
                 var shared=sepayConnections.findById(bill.getOwnerId()).orElse(null);
-                if(SepayLinkService.matches(shared,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
+                var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(bill.getOwnerId());
+                if(SepayLinkService.matchesAny(shared,linkedBanks,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
                     mode=ReconciliationMode.WEBHOOK;
                     status=shared.getSyncError()!=null?ReconciliationStatus.ERROR:
                         shared.getLastSyncedAt()!=null||shared.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;

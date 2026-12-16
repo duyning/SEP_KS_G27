@@ -699,7 +699,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
   ) : (
     <Link className="hm-btn hm-btn-primary" to="/host/property/new">
       <Plus size={16} aria-hidden="true" />
-      <span>Thêm nhà trọ</span>
+      <span>Đăng ký nhà trọ</span>
     </Link>
   );
 

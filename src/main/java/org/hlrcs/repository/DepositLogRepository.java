@@ -19,4 +19,6 @@ public interface DepositLogRepository extends JpaRepository<DepositLog,Long> {
  Optional<DepositLog> findByBankRefCode(String reference);
  List<DepositLog> findByOwnerIdOrderByIdDesc(Integer ownerId);
  boolean existsByOwnerIdAndStatusIn(Integer ownerId,Collection<String> states);
+ long countByOwnerIdAndAccountNumberAndStatusIn(Integer ownerId,String accountNumber,Collection<String> states);
+ boolean existsByOwnerIdAndAccountNumberAndStatusIn(Integer ownerId,String accountNumber,Collection<String> states);
 }

@@ -79,6 +79,22 @@ public class BankAccount {
     @Column(name = "status", nullable = false, length = 16)
     private Status status = Status.ACTIVE;
 
+    /**
+     * SePay Personal v2 bank account UUID when this account is matched with the landlord's
+     * linked SePay Personal connection for automated multi-account reconciliation.
+     */
+    @Column(name = "sepay_account_id", length = 36)
+    private String sepayAccountId;
+
+    @Column(name = "sepay_cursor", length = 36)
+    private String sepayCursor;
+
+    @Column(name = "sepay_poll_from")
+    private Instant sepayPollFrom;
+
+    @Column(name = "sepay_last_synced_at")
+    private Instant sepayLastSyncedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -91,6 +107,10 @@ public class BankAccount {
 
     public boolean isUploadedQr() {
         return effectiveSetupMethod() == SetupMethod.UPLOADED_QR;
+    }
+
+    public boolean isSepaySupported() {
+        return !isUploadedQr() && this.sepayAccountId != null && !this.sepayAccountId.isBlank();
     }
 
     public void syncDefaultGuard() {

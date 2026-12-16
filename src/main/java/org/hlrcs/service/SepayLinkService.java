@@ -1,5 +1,6 @@
 package org.hlrcs.service;
 
+import org.hlrcs.entity.BankAccount;
 import org.hlrcs.entity.SepayConnection;
 import org.hlrcs.repository.*;
 import org.hlrcs.exception.AppException;
@@ -17,13 +18,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
-/** Personal SePay integration. All requests to SePay are GET requests. */
+/** Personal SePay integration supporting multi-account reconciliation. All requests to SePay are GET requests. */
 @Service
 public class SepayLinkService {
     private final SepayConnectionRepository repository;
     private final DepositLogRepository deposits;
     private final UserRepository users;
     private final InvoicePaymentSnapshotRepository invoiceSnapshots;
+    private final BankAccountRepository bankAccounts;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final SepayBillingAccountBridge billingAccounts;
     private final String publicBase;
@@ -31,9 +33,15 @@ public class SepayLinkService {
     private final RestClient client;
 
     public SepayLinkService(SepayConnectionRepository repository, DepositLogRepository deposits,
-            UserRepository users, InvoicePaymentSnapshotRepository invoiceSnapshots, org.springframework.context.ApplicationEventPublisher events, SepayBillingAccountBridge billingAccounts, @Value("${app.public-base-url:}") String publicBase,
+            UserRepository users, InvoicePaymentSnapshotRepository invoiceSnapshots,
+            BankAccountRepository bankAccounts,
+            org.springframework.context.ApplicationEventPublisher events,
+            SepayBillingAccountBridge billingAccounts,
+            @Value("${app.public-base-url:}") String publicBase,
             @Value("${app.jwt.secret}") String secret) {
-        this.repository=repository; this.deposits=deposits; this.users=users; this.invoiceSnapshots=invoiceSnapshots; this.events=events;
+        this.repository=repository; this.deposits=deposits; this.users=users; this.invoiceSnapshots=invoiceSnapshots;
+        this.bankAccounts=bankAccounts;
+        this.events=events;
         this.billingAccounts=billingAccounts;
         this.publicBase=publicBase.replaceAll("/+$", "");
         try { key=MessageDigest.getInstance("SHA-256").digest(("sepay:"+secret).getBytes(StandardCharsets.UTF_8)); }
@@ -99,6 +107,24 @@ public class SepayLinkService {
         if(bankBin!=null && c.getBankBin()!=null)return bankBin.equals(c.getBankBin());
         return bankCode != null && bankCode.equalsIgnoreCase(c.getBankCode());
     }
+    public static boolean matchesAny(SepayConnection c, Collection<BankAccount> sepayAccounts,
+                                     String bankBin, String bankCode, String account) {
+        if (!linked(c) || account == null || account.isBlank()) return false;
+        if (matches(c, bankBin, bankCode, account)) return true;
+        if (sepayAccounts == null || sepayAccounts.isEmpty()) return false;
+        for (BankAccount acc : sepayAccounts) {
+            if (acc == null || !acc.isSepaySupported()) continue;
+            if (!account.equals(acc.getAccountNumber())) continue;
+            if (bankBin != null && acc.getBankBin() != null) {
+                if (bankBin.equals(acc.getBankBin())) return true;
+            } else if (bankCode != null && acc.getBankCode() != null && bankCode.equalsIgnoreCase(acc.getBankCode())) {
+                return true;
+            } else if (bankBin == null && bankCode == null) {
+                return true;
+            }
+        }
+        return false;
+    }
     public static boolean availableForDeposits(SepayConnection c) {
         return linked(c) && c.getSyncError()==null;
     }
@@ -114,6 +140,36 @@ public class SepayLinkService {
             result.put("accountTail",c.getAccountNumber().substring(Math.max(0,c.getAccountNumber().length()-4)));
             result.put("lastSyncedAt",c.getLastSyncedAt()); result.put("syncError",c.getSyncError());
             result.put("lastWebhookAt",c.getLastWebhookAt());
+            List<BankAccount> linkedBanks = bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner);
+            List<Map<String,Object>> supported = new ArrayList<>();
+            for (BankAccount acc : linkedBanks) {
+                if (!acc.isActive()) continue;
+                var item = new LinkedHashMap<String,Object>();
+                item.put("bankAccountId", acc.getId());
+                item.put("sepayAccountId", acc.getSepayAccountId());
+                item.put("bankCode", acc.getBankCode());
+                item.put("bankName", acc.getBankName());
+                item.put("accountHolder", acc.getAccountHolder());
+                item.put("maskedAccountNumber", BankAccount.maskAccountNumber(acc.getAccountNumber()));
+                item.put("lastSyncedAt", acc.getSepayLastSyncedAt());
+                supported.add(item);
+            }
+            if (supported.isEmpty()) {
+                var fallback = new LinkedHashMap<String,Object>();
+                fallback.put("bankAccountId", null);
+                fallback.put("sepayAccountId", c.getPersonalAccountId());
+                fallback.put("bankCode", c.getBankCode());
+                fallback.put("bankName", c.getBankName());
+                fallback.put("accountHolder", c.getAccountHolder());
+                fallback.put("maskedAccountNumber", BankAccount.maskAccountNumber(c.getAccountNumber()));
+                fallback.put("lastSyncedAt", c.getLastSyncedAt());
+                supported.add(fallback);
+            }
+            result.put("supportedAccountCount", supported.size());
+            result.put("supportedAccounts", supported);
+        } else {
+            result.put("supportedAccountCount", 0);
+            result.put("supportedAccounts", List.of());
         }
         return result;
     }
@@ -122,15 +178,104 @@ public class SepayLinkService {
     public Object accounts(int owner) { return accounts(crypt(connection(owner).getPersonalTokenCipher(),false)); }
     private Object accounts(String token) {
         var result=new ArrayList<Map<String,Object>>();
+        for(var meta : fetchDetailedAccounts(token)) {
+            result.add(Map.of("id", meta.sepayAccountId(), "bank", meta.bankName(), "account", meta.accountNumber()));
+        }
+        return result;
+    }
+    private List<SepayBillingAccountBridge.SepayBankAccountMetadata> fetchDetailedAccounts(String token) {
+        var result=new ArrayList<SepayBillingAccountBridge.SepayBankAccountMetadata>();
         for(int page=1;page<=100;page++) {
             var response=get(token,"/bank-accounts?active=1&per_page=100&page="+page);
             if(!response.path("data").isArray()) throw fail("Danh sách tài khoản SePay không hợp lệ.");
-            for(var a:response.path("data")) if(a.path("active").asInt()==1 && !a.path("va_only").asBoolean())
-                result.add(Map.of("id",a.path("id").asString(),"bank",a.path("bank_short_name").asString(),"account",a.path("account_number").asString()));
+            for(var a:response.path("data")) {
+                if(a.path("active").asInt()==1 && !a.path("va_only").asBoolean()) {
+                    String id = a.path("id").asString("");
+                    String number = a.path("account_number").asString("");
+                    String bankCode = a.path("bank_code").asString("");
+                    String bankName = a.path("bank_short_name").asString(bankCode);
+                    String binRaw = a.path("bank_bin").asString("");
+                    String bin = binRaw.matches("[0-9]{6}") ? binRaw : null;
+                    String holder = a.path("account_holder_name").asString("").strip();
+                    if (!id.isBlank() && number.matches("[0-9]{4,40}")) {
+                        result.add(new SepayBillingAccountBridge.SepayBankAccountMetadata(
+                                id, bin, bankCode, bankName, number,
+                                holder.isBlank() ? null : holder.substring(0, Math.min(150, holder.length()))));
+                    }
+                }
+            }
             if(!response.path("meta").path("pagination").path("has_more").asBoolean()) return result;
         }
         throw fail("Danh sách tài khoản quá lớn. Vui lòng kiểm tra tại SePay.");
     }
+
+    /**
+     * Connects or updates the landlord's SePay Personal API Token and synchronizes ALL active
+     * non-VA bank accounts on SePay so each property can independently choose its unified payment account.
+     */
+    @Transactional
+    public Object connectToken(int owner, String token) {
+        users.findForRegistrationUpdate(owner).orElseThrow(()->fail("Không tìm thấy tài khoản chủ trọ."));
+        var c=repository.locked(owner).orElseGet(()->{var n=new SepayConnection();n.setOwnerId(owner);return n;});
+        String credential = checkedToken(token);
+        List<SepayBillingAccountBridge.SepayBankAccountMetadata> detailed = fetchDetailedAccounts(credential);
+        if (detailed.isEmpty()) {
+            throw fail("Không tìm thấy tài khoản ngân hàng hoạt động nào trên SePay cá nhân.");
+        }
+        // Keep currently linked accountId if still active under this token; otherwise anchor to first active account.
+        SepayBillingAccountBridge.SepayBankAccountMetadata anchor = detailed.stream()
+                .filter(m -> Objects.equals(m.sepayAccountId(), c.getPersonalAccountId()))
+                .findFirst()
+                .orElse(detailed.get(0));
+        // Verify read permission on transactions for the anchor account
+        get(credential, "/transactions?bank_account_id=" + anchor.sepayAccountId() + "&transfer_type=in&per_page=1");
+        // Verify we have bankBin & holder for anchor if list endpoint omitted them
+        var fullAnchor = enrichSingleAccountIfNeeded(credential, anchor);
+        boolean changed = !Objects.equals(c.getPersonalAccountId(), fullAnchor.sepayAccountId());
+        c.setPersonalTokenCipher(crypt(credential, true));
+        c.setPersonalAccountId(fullAnchor.sepayAccountId());
+        c.setBankBin(fullAnchor.bankBin());
+        c.setAccountHolder(fullAnchor.accountHolder());
+        c.setAccountNumber(fullAnchor.accountNumber());
+        c.setBankCode(fullAnchor.bankCode());
+        c.setBankName(fullAnchor.bankName());
+        if (c.getWebhookKeyCipher() == null) {
+            c.setWebhookKeyCipher(crypt(UUID.randomUUID() + "" + UUID.randomUUID(), true));
+        }
+        if (changed || c.getPollFrom() == null) {
+            c.setPollFrom(Instant.now().minusSeconds(300));
+            c.setTransactionCursor(null);
+        }
+        c.setSyncError(null);
+        c.setNextPollAt(Instant.now());
+        repository.saveAndFlush(c);
+
+        List<SepayBillingAccountBridge.SepayBankAccountMetadata> enrichedAll = new ArrayList<>();
+        for (var m : detailed) {
+            enrichedAll.add(m.sepayAccountId().equals(fullAnchor.sepayAccountId()) ? fullAnchor : m);
+        }
+        billingAccounts.synchronizeAll(owner, enrichedAll);
+        events.publishEvent(new ViewingUpdates.Changed(owner, "payment.connection.updated", owner));
+        return summary(owner);
+    }
+
+    private SepayBillingAccountBridge.SepayBankAccountMetadata enrichSingleAccountIfNeeded(
+            String token, SepayBillingAccountBridge.SepayBankAccountMetadata meta) {
+        if (meta.bankBin() != null && meta.accountHolder() != null && !meta.accountHolder().isBlank()) {
+            return meta;
+        }
+        try {
+            var a = get(token, "/bank-accounts/" + meta.sepayAccountId()).path("data");
+            String bin = a.path("bank_bin").asString("").matches("[0-9]{6}") ? a.path("bank_bin").asString() : meta.bankBin();
+            String holder = a.path("account_holder_name").asString("").strip();
+            String resolvedHolder = !holder.isBlank() ? holder.substring(0, Math.min(150, holder.length())) : meta.accountHolder();
+            return new SepayBillingAccountBridge.SepayBankAccountMetadata(
+                    meta.sepayAccountId(), bin, meta.bankCode(), meta.bankName(), meta.accountNumber(), resolvedHolder);
+        } catch (Exception ignored) {
+            return meta;
+        }
+    }
+
     @Transactional
     public Object select(int owner, String token, String accountId) {
         // Lock the user too, so first-time linking cannot race with another link request.
@@ -150,15 +295,38 @@ public class SepayLinkService {
         get(credential,"/transactions?bank_account_id="+accountId+"&transfer_type=in&per_page=1");
         boolean changed=!Objects.equals(c.getPersonalAccountId(),accountId);
         c.setPersonalTokenCipher(crypt(credential,true)); c.setPersonalAccountId(accountId);
-        c.setBankBin(a.path("bank_bin").asString("").matches("[0-9]{6}") ? a.path("bank_bin").asString() : null);
+        String resolvedBin = a.path("bank_bin").asString("").matches("[0-9]{6}") ? a.path("bank_bin").asString() : null;
+        c.setBankBin(resolvedBin);
         String holder=a.path("account_holder_name").asString("").strip();
-        c.setAccountHolder(holder.isBlank()?null:holder.substring(0,Math.min(150,holder.length())));
+        String resolvedHolder = holder.isBlank()?null:holder.substring(0,Math.min(150,holder.length()));
+        c.setAccountHolder(resolvedHolder);
         c.setAccountNumber(number); c.setBankCode(bank); c.setBankName(a.path("bank_short_name").asString(bank));
         if(c.getWebhookKeyCipher()==null) c.setWebhookKeyCipher(crypt(UUID.randomUUID()+""+UUID.randomUUID(),true));
         if(changed||c.getPollFrom()==null){c.setPollFrom(Instant.now().minusSeconds(300));c.setTransactionCursor(null);c.setLastSyncedAt(null);c.setLastWebhookAt(null);}
         c.setSyncError(null); c.setNextPollAt(Instant.now());
         repository.saveAndFlush(c);
-        billingAccounts.synchronize(owner);
+        try {
+            var allMeta = new ArrayList<SepayBillingAccountBridge.SepayBankAccountMetadata>();
+            var fetched = fetchDetailedAccounts(credential);
+            boolean containsSelected = false;
+            for (var m : fetched) {
+                if (accountId.equals(m.sepayAccountId())) {
+                    allMeta.add(new SepayBillingAccountBridge.SepayBankAccountMetadata(
+                            accountId, resolvedBin != null ? resolvedBin : m.bankBin(), bank, c.getBankName(), number,
+                            resolvedHolder != null ? resolvedHolder : m.accountHolder()));
+                    containsSelected = true;
+                } else {
+                    allMeta.add(m);
+                }
+            }
+            if (!containsSelected) {
+                allMeta.add(new SepayBillingAccountBridge.SepayBankAccountMetadata(
+                        accountId, resolvedBin, bank, c.getBankName(), number, resolvedHolder));
+            }
+            billingAccounts.synchronizeAll(owner, allMeta);
+        } catch (Exception ignored) {
+            billingAccounts.synchronize(owner);
+        }
         events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));
         return summary(owner);
     }
@@ -175,13 +343,54 @@ public class SepayLinkService {
             throw new AppException("Không xác thực được webhook.",HttpStatus.UNAUTHORIZED);
     }
     // Internal snapshot, never serialized in an HTTP response or logged.
-    public record SyncCredentials(int owner,String accountId,String token,String cursor,Instant from,String fingerprint) { @Override public String toString(){return "SePay credentials for owner "+owner;} }
+    public record SyncCredentials(int owner,String accountId,String token,String cursor,Instant from,String fingerprint,Long bankAccountId) {
+        public SyncCredentials(int owner,String accountId,String token,String cursor,Instant from,String fingerprint) {
+            this(owner, accountId, token, cursor, from, fingerprint, null);
+        }
+        @Override public String toString(){return "SePay credentials for owner "+owner;}
+    }
     @Transactional(readOnly=true)
     public SyncCredentials credentials(int owner) {
         var c=connection(owner);
         var user=users.findById(owner).orElseThrow();if(user.getStatus()!=org.hlrcs.entity.enums.UserStatus.ACTIVE||user.getRole()!=org.hlrcs.entity.enums.UserRole.ROOM_HOST)return null;
         if(c.getNextPollAt()!=null && c.getNextPollAt().isAfter(Instant.now())) return null;
-        return new SyncCredentials(owner,c.getPersonalAccountId(),crypt(c.getPersonalTokenCipher(),false),c.getTransactionCursor(),c.getPollFrom(),hash(c.getPersonalTokenCipher()));
+        return new SyncCredentials(owner,c.getPersonalAccountId(),crypt(c.getPersonalTokenCipher(),false),c.getTransactionCursor(),c.getPollFrom(),hash(c.getPersonalTokenCipher()),null);
+    }
+    @Transactional(readOnly=true)
+    public List<SyncCredentials> allAccountCredentials(int owner) {
+        var c=repository.findById(owner).filter(SepayLinkService::linked).orElse(null);
+        if(c==null) return List.of();
+        var user=users.findById(owner).orElseThrow();
+        if(user.getStatus()!=org.hlrcs.entity.enums.UserStatus.ACTIVE||user.getRole()!=org.hlrcs.entity.enums.UserRole.ROOM_HOST) return List.of();
+        if(c.getNextPollAt()!=null && c.getNextPollAt().isAfter(Instant.now())) return List.of();
+        String token = crypt(c.getPersonalTokenCipher(), false);
+        String fp = hash(c.getPersonalTokenCipher());
+        Instant defaultFrom = c.getPollFrom() != null ? c.getPollFrom() : Instant.now().minusSeconds(300);
+
+        List<SyncCredentials> result = new ArrayList<>();
+        Set<String> seenAccountIds = new HashSet<>();
+        for (BankAccount acc : bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner)) {
+            if (!acc.isSepaySupported()) continue;
+            // Poll active accounts AND any inactive account that still has outstanding unpaid invoices or pending transfer deposits
+            if (!acc.isActive()) {
+                boolean hasUnpaid = invoiceSnapshots.hasOutstandingSepayInvoices(owner, acc.getAccountNumber(), acc.getBankBin(), acc.getBankCode());
+                boolean hasPendingDeposit = acc.getAccountNumber() != null
+                        && deposits.existsByOwnerIdAndAccountNumberAndStatusIn(owner, acc.getAccountNumber(), List.of("WAITING_TRANSFER"));
+                if (!hasUnpaid && !hasPendingDeposit) continue;
+            }
+            if (seenAccountIds.add(acc.getSepayAccountId())) {
+                String cursor = acc.getSepayCursor();
+                if (cursor == null && Objects.equals(acc.getSepayAccountId(), c.getPersonalAccountId())) {
+                    cursor = c.getTransactionCursor();
+                }
+                Instant from = acc.getSepayPollFrom() != null ? acc.getSepayPollFrom() : defaultFrom;
+                result.add(new SyncCredentials(owner, acc.getSepayAccountId(), token, cursor, from, fp, acc.getId()));
+            }
+        }
+        if (c.getPersonalAccountId() != null && seenAccountIds.add(c.getPersonalAccountId())) {
+            result.add(new SyncCredentials(owner, c.getPersonalAccountId(), token, c.getTransactionCursor(), defaultFrom, fp, null));
+        }
+        return result;
     }
     @Transactional
     public void refreshBankDetails(SyncCredentials snapshot) {
@@ -198,9 +407,44 @@ public class SepayLinkService {
         if(!holder.isBlank())c.setAccountHolder(holder.substring(0,Math.min(150,holder.length())));
     }
     public JsonNode transactions(SyncCredentials c,int page) {
+        Instant from = c.from() != null ? c.from() : Instant.now().minusSeconds(300);
         return get(c.token(),"/transactions?bank_account_id="+c.accountId()+"&transfer_type=in&transaction_date_sort=asc&per_page=100&page="+page
-                +"&transaction_date_from="+java.net.URLEncoder.encode(java.time.LocalDateTime.ofInstant(c.from(),java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),StandardCharsets.UTF_8)
+                +"&transaction_date_from="+java.net.URLEncoder.encode(java.time.LocalDateTime.ofInstant(from,java.time.ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),StandardCharsets.UTF_8)
                 +(c.cursor()==null?"":"&since_id="+c.cursor()));
+    }
+    @Transactional
+    public void syncAccountResult(SyncCredentials snapshot, String cursor) {
+        var c = repository.locked(snapshot.owner()).orElseThrow();
+        if (!linked(c) || !hash(c.getPersonalTokenCipher()).equals(snapshot.fingerprint())) return;
+        Instant now = Instant.now();
+        if (snapshot.bankAccountId() != null) {
+            bankAccounts.findByIdAndLandlordId(snapshot.bankAccountId(), snapshot.owner()).ifPresent(acc -> {
+                if (Objects.equals(acc.getSepayAccountId(), snapshot.accountId())) {
+                    acc.setSepayCursor(cursor);
+                    acc.setSepayLastSyncedAt(now);
+                    acc.setUpdatedAt(now);
+                    bankAccounts.save(acc);
+                }
+            });
+        }
+        if (Objects.equals(c.getPersonalAccountId(), snapshot.accountId())) {
+            c.setTransactionCursor(cursor);
+        }
+    }
+    @Transactional
+    public void finishOwnerSync(int owner, String fingerprint, String error) {
+        var c = repository.locked(owner).orElseThrow();
+        if (!linked(c) || !hash(c.getPersonalTokenCipher()).equals(fingerprint)) return;
+        if (error == null) {
+            boolean changed = c.getLastSyncedAt() == null || c.getSyncError() != null;
+            c.setLastSyncedAt(Instant.now());
+            c.setSyncError(null);
+            c.setNextPollAt(Instant.now().plusSeconds(15));
+            if (changed) events.publishEvent(new ViewingUpdates.Changed(owner, "payment.connection.updated", owner));
+        } else {
+            c.setSyncError(error);
+            c.setNextPollAt(Instant.now().plusSeconds(60));
+        }
     }
     @Transactional
     public void syncResult(SyncCredentials snapshot,String cursor,String error) {
@@ -216,8 +460,21 @@ public class SepayLinkService {
         var c=repository.locked(owner).orElseThrow(()->fail("Chưa liên kết SePay."));
         if(linked(c) && invoiceSnapshots.hasOutstandingSepayInvoices(owner,c.getAccountNumber(),c.getBankBin(),c.getBankCode()))
             throw fail("Còn hóa đơn chưa thanh toán nhận tiền qua SePay. Hãy đối soát trước khi ngắt liên kết.");
+        List<BankAccount> linkedBanks = bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner);
+        for (BankAccount acc : linkedBanks) {
+            if (invoiceSnapshots.hasOutstandingSepayInvoices(owner, acc.getAccountNumber(), acc.getBankBin(), acc.getBankCode())) {
+                throw fail("Còn hóa đơn chưa thanh toán nhận tiền qua tài khoản SePay " + BankAccount.maskAccountNumber(acc.getAccountNumber()) + ". Hãy đối soát trước khi ngắt liên kết.");
+            }
+        }
         if(deposits.existsByOwnerIdAndStatusIn(owner,List.of("WAITING_TRANSFER","PENDING_CASH_CONFIRM")))
             throw fail("Còn đơn cọc chờ xử lý. Hãy xử lý trước khi ngắt liên kết.");
+        Instant now = Instant.now();
+        for (BankAccount acc : linkedBanks) {
+            acc.setSepayAccountId(null);
+            acc.setSepayCursor(null);
+            acc.setUpdatedAt(now);
+            bankAccounts.save(acc);
+        }
         c.setPersonalTokenCipher(null);c.setPersonalAccountId(null);c.setWebhookKeyCipher(null);
         c.setTransactionCursor(null);c.setLastSyncedAt(null);c.setSyncError(null);
         events.publishEvent(new ViewingUpdates.Changed(owner,"payment.connection.updated",owner));

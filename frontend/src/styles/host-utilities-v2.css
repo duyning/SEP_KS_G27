@@ -1224,6 +1224,35 @@
   font-weight: 700;
 }
 
+.ut-water-method-group h2,
+.ut-water-issues h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--ut-text);
+}
+
+.ut-water-issues {
+  padding: 16px;
+}
+
+.ut-water-issues ul {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ut-water-issues a {
+  color: var(--ut-primary-dark);
+  text-decoration: underline;
+}
+
+.ut-water-issues p {
+  margin: 4px 0 0;
+  color: var(--ut-text-sub);
+}
+
 /* ---------- Empty State Card ---------- */
 .ut-empty-card {
   display: flex;

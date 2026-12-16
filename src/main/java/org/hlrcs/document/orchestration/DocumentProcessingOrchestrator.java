@@ -146,7 +146,7 @@ public class DocumentProcessingOrchestrator {
             byte[] bytes = storage.get(doc.getStorageKey());
 
             if (DocumentCategory.IDENTITY_CARD.name().equals(doc.getDocumentType())) {
-                IdentityScanResponse result = runIdentityPipeline(doc, job, List.of(new RawFile(doc.getOriginalFilename(), doc.getMimeType(), bytes)), consent, started);
+                IdentityScanResponse result = runIdentityPipeline(doc, job, List.of(new RawFile(doc.getOriginalFilename(), doc.getMimeType(), bytes)), consent, started, false);
                 job.setExtractionJson(json.writeValueAsString(result));
                 job.setValidationJson(json.writeValueAsString(result.validation()));
                 job.setQualityJson(json.writeValueAsString(result.quality()));
@@ -259,7 +259,7 @@ public class DocumentProcessingOrchestrator {
 
     /**
      * Synchronous structured Identity Card scan endpoint (/api/identity-cards/scan).
-     * Combines Quality Gate + Multi-pass ZXing QR + Hybrid PaddleOCR (if enabled) + VLM + Cross-source Reconciliation + Validation.
+     * Room contract scans use ZXing first, with consented vision fallback.
      */
     public IdentityScanResponse scanIdentityCards(Integer roomId, boolean consent, List<MultipartFile> files) {
         Integer userId = auth.getCurrentUser().getUserId();
@@ -293,7 +293,16 @@ public class DocumentProcessingOrchestrator {
         doc = documentRepo.save(doc);
 
         DocumentProcessingJob job = createJob(doc, userId, null);
-        IdentityScanResponse response = runIdentityPipeline(doc, job, rawFiles, consent, started);
+        IdentityScanResponse response;
+        try {
+            response = runIdentityPipeline(doc, job, rawFiles, consent, started, roomId != null);
+        } catch (RuntimeException failure) {
+            job.setErrorMessage("Không thể hoàn tất quét CCCD.");
+            job.setProcessingMs(System.currentTimeMillis() - started);
+            job.setCompletedAt(LocalDateTime.now());
+            updateJobStatus(job, DocumentJobStatus.FAILED);
+            throw failure;
+        }
         job.setQualityJson(json.writeValueAsString(response.quality()));
         job.setExtractionJson(json.writeValueAsString(response));
         job.setValidationJson(json.writeValueAsString(response.validation()));
@@ -587,7 +596,8 @@ public class DocumentProcessingOrchestrator {
     private record RawFile(String filename, String mimeType, byte[] bytes) {}
 
     private IdentityScanResponse runIdentityPipeline(
-            DocumentRecord doc, DocumentProcessingJob job, List<RawFile> files, boolean consent, long startedMs) {
+            DocumentRecord doc, DocumentProcessingJob job, List<RawFile> files, boolean consent, long startedMs,
+            boolean contractScan) {
         updateJobStatus(job, DocumentJobStatus.PREPROCESSING);
         ImageQualityReport quality = qualityChecker.evaluate(files.get(0).bytes());
         List<String> warnings = new ArrayList<>(quality.warnings());
@@ -595,28 +605,23 @@ public class DocumentProcessingOrchestrator {
         // 1. Multi-pass ZXing QR decoding across all uploaded sides
         updateJobStatus(job, DocumentJobStatus.QR_DECODING);
         Map<String, String> qrFields = new LinkedHashMap<>();
-        boolean qrDecoded = false;
-        for (RawFile file : files) {
-            Optional<CitizenIdentityQr.ExtendedDetails> decoded = CitizenIdentityQr.decodeExtended(file.bytes());
-            if (decoded.isPresent()) {
-                qrDecoded = true;
-                var d = decoded.get();
-                putIfText(qrFields, "idNumber", d.identity());
-                putIfText(qrFields, "oldIdentityNumber", d.oldIdentity());
-                putIfText(qrFields, "fullName", d.name());
-                putIfText(qrFields, "dateOfBirth", d.birthDate() == null ? null : d.birthDate().toString());
-                putIfText(qrFields, "gender", d.gender());
-                putIfText(qrFields, "permanentAddress", d.address());
-                putIfText(qrFields, "issueDate", d.identityDate() == null ? null : d.identityDate().toString());
-                break;
-            }
-        }
+        var qr = CitizenIdentityQr.decodeSides(files.stream().map(RawFile::bytes).toList());
+        boolean qrDecoded = qr.isPresent();
+        qr.ifPresent(d -> {
+            putIfText(qrFields, "idNumber", d.identity());
+            putIfText(qrFields, "oldIdentityNumber", d.oldIdentity());
+            putIfText(qrFields, "fullName", d.name());
+            putIfText(qrFields, "dateOfBirth", d.birthDate().toString());
+            putIfText(qrFields, "gender", d.gender());
+            putIfText(qrFields, "permanentAddress", d.address());
+            putIfText(qrFields, "issueDate", d.identityDate().toString());
+        });
 
         // 2. Optional Hybrid Python FastAPI OCR (OpenCV + PaddleOCR) when feature flag enabled
-        updateJobStatus(job, DocumentJobStatus.OCR_RUNNING);
         Map<String, String> paddleFields = new LinkedHashMap<>();
         boolean hybridOcrUsed = false;
-        if (aiServiceClient.isHybridEnabled()) {
+        if (!contractScan && aiServiceClient.isHybridEnabled()) {
+            updateJobStatus(job, DocumentJobStatus.OCR_RUNNING);
             for (int i = 0; i < files.size(); i++) {
                 RawFile f = files.get(i);
                 Optional<JsonNode> ocrNode = aiServiceClient.scanIdentityCard(f.bytes(), f.filename(), f.mimeType(), i == 0 ? "FRONT" : "BACK");
@@ -650,9 +655,10 @@ public class DocumentProcessingOrchestrator {
         }
 
         // 3. Existing VLM Extraction when consent is granted and configured
-        updateJobStatus(job, DocumentJobStatus.AI_EXTRACTING);
         Map<String, String> vlmFields = new LinkedHashMap<>();
-        if (consent && tenantIdentityVlm.available()) {
+        boolean needsVision = !contractScan || qr.isEmpty() || qr.get().needsVision();
+        if (needsVision && consent && tenantIdentityVlm.available()) {
+            updateJobStatus(job, DocumentJobStatus.AI_EXTRACTING);
             try {
                 List<MultipartFile> inMem = files.stream()
                         .map(f -> (MultipartFile) new ByteArrayMultipartFile(f.filename(), f.mimeType(), f.bytes()))
@@ -666,11 +672,15 @@ public class DocumentProcessingOrchestrator {
                     putIfText(vlmFields, "issueDate", vlmRaw.getOrDefault("identityDate", vlmRaw.get("tenantIdentityDate")));
                     putIfText(vlmFields, "issuePlace", vlmRaw.getOrDefault("identityPlace", vlmRaw.get("tenantIdentityPlace")));
                 }
+            } catch (BadRequestException ex) {
+                if (contractScan) throw ex;
+                warnings.add(ex.getMessage());
             } catch (Exception ex) {
-                warnings.add("VLM đọc ảnh CCCD gặp lỗi tạm thời; giữ nguyên dữ liệu từ QR/OCR nếu có.");
+                warnings.add(qrDecoded ? "AI chưa đọc được phần còn thiếu. Bạn có thể bổ sung từ thẻ."
+                        : "AI chưa đọc được ảnh CCCD. Hãy thử lại với ảnh rõ nét hoặc nhập tay.");
             }
         } else if (!qrDecoded && !hybridOcrUsed) {
-            warnings.add("Không đọc được mã QR CCCD và chưa bật VLM/Hybrid OCR. Vui lòng chụp rõ nét hơn hoặc nhập thủ công.");
+            warnings.add("Chưa đọc được mã QR CCCD. Hãy chụp rõ vùng mã QR hoặc nhập tay.");
         }
 
         // 4. Multi-source reconciliation
@@ -696,7 +706,10 @@ public class DocumentProcessingOrchestrator {
         putFieldValue(legacyFlat, "tenantIdentityDate", reconciled.get("issueDate"));
         putFieldValue(legacyFlat, "tenantIdentityPlace", reconciled.get("issuePlace"));
 
-        String mode = hybridOcrUsed ? "HYBRID_QR_PADDLE_VLM" : (qrDecoded ? "QR_PLUS_VLM" : "VLM_ONLY");
+        String mode;
+        if (hybridOcrUsed) mode = "HYBRID_QR_PADDLE_VLM";
+        else if (qrDecoded) mode = vlmFields.isEmpty() ? "QR_ONLY" : "QR_PLUS_VLM";
+        else mode = vlmFields.isEmpty() ? "NO_RESULT" : "VLM_ONLY";
         return new IdentityScanResponse(
                 doc.getDocumentUuid(),
                 job.getJobUuid(),

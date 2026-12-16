@@ -163,6 +163,7 @@ export default function RoomStatusModal({
   const [catalogError, setCatalogError] = useState('');
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [landlordIdentityStatus, setLandlordIdentityStatus] = useState('loading');
+  const [landlordScanMode, setLandlordScanMode] = useState('');
   const [manualLandlordEntry, setManualLandlordEntry] = useState(false);
   const [autoLandlordScan, setAutoLandlordScan] = useState(false);
   const [landlordScanRetry, setLandlordScanRetry] = useState(0);
@@ -262,6 +263,7 @@ export default function RoomStatusModal({
       } finally {
         if (!controller.signal.aborted) {
           setLandlordScanError(cache.error);
+          setLandlordScanMode(cache.identity?.scanMode || '');
           setLandlordIdentityStatus(cache.identity ? 'available' : 'unavailable');
         }
         if (landlordScanRequest.current === controller) landlordScanRequest.current = null;
@@ -282,9 +284,38 @@ export default function RoomStatusModal({
     setLandlordScanRetry(value => value + 1);
   }
 
+  function applyLandlordCard(fields, scanMode) {
+    const cache = landlordIdentityCache.current;
+    if (!cache || landlordScanRequest.current) return;
+    const knownIds = [cache.identity?.landlordIdentity, activeDraft.landlordIdentity].filter(Boolean);
+    if (fields.identity && knownIds.some(id => id !== fields.identity)) {
+      throw new Error('Số CCCD khác với thông tin Bên A. Hãy kiểm tra lại ảnh đã chọn.');
+    }
+    const identity = {
+      landlordName: fields.name,
+      landlordIdentity: fields.identity,
+      landlordAddress: fields.address,
+      landlordBirthDate: fields.birthDate,
+      landlordIdentityDate: fields.identityDate,
+      landlordIdentityPlace: fields.identityPlace,
+    };
+    const scanned = { ...cache.identity, ...Object.fromEntries(Object.entries(identity).filter(([, value]) => value)), scanMode };
+    cache.identity = scanned;
+    cache.localChecked = true;
+    cache.scanAttempted = true;
+    cache.error = '';
+    setDrafts(previous => Object.fromEntries(
+      Object.entries(previous).map(([id, draft]) => [id, prefillLandlordIdentity(draft, scanned)])
+    ));
+    setLandlordScanError('');
+    setLandlordScanMode(scanMode);
+    setLandlordIdentityStatus('available');
+  }
+
   function skipLandlordPreparation() {
     landlordScanRequest.current?.abort();
     landlordScanRequest.current = null;
+    setLandlordScanMode(landlordIdentityCache.current?.identity?.scanMode || '');
     setLandlordIdentityStatus(landlordIdentityCache.current?.identity ? 'available' : 'unavailable');
   }
 
@@ -760,6 +791,8 @@ export default function RoomStatusModal({
                   landlordIdentityStatus={landlordIdentityStatus}
                   landlordScanError={landlordScanError}
                   onScanLandlordIdentity={scanSavedLandlordIdentity}
+                  onLandlordCardRead={applyLandlordCard}
+                  landlordScanMode={landlordScanMode}
                   onSkipLandlordPreparation={skipLandlordPreparation}
                   electricityHandoverHint={electricityHandoverHints[activeRoom.roomId] || null}
                   catalogError={catalogError}
@@ -887,7 +920,7 @@ export default function RoomStatusModal({
         <p id={scanNoticeId}>
           {manualLandlordEntry
             ? 'NestHub sẽ điền thông tin đọc được trực tiếp từ hồ sơ. Bạn có thể bổ sung các ô còn thiếu.'
-            : `Khi tạo hợp đồng, bạn đồng ý gửi ảnh CCCD đã nộp tới ${landlordScanProvider} nếu NestHub cần đọc thêm thông tin.`}
+            : `NestHub đọc mã QR bằng ZXing trước. Khi tạo hợp đồng, bạn đồng ý gửi ảnh CCCD đã nộp tới ${landlordScanProvider} nếu cần AI đọc bổ sung.`}
         </p>
         <label className="rsc-landlord-manual">
           <input type="checkbox" checked={manualLandlordEntry} onChange={event => setManualLandlordEntry(event.target.checked)} />

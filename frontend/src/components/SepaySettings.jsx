@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
+  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeftRight,
@@ -14,15 +15,19 @@ import {
   Info,
   KeyRound,
   Landmark,
+  Link2,
   Loader2,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Unlink,
   Webhook,
+  WifiOff,
   X,
 } from 'lucide-react';
 import Modal from './common/Modal.jsx';
 import SepayLinkGuide from './SepayLinkGuide.jsx';
+import ReceivingAccountsSection from './payment/ReceivingAccountsSection.jsx';
 import FeatureUpgradeGate, {
   FeatureGateError,
   FeatureGateSkeleton,
@@ -34,6 +39,8 @@ import {
   formatSepayDateTime,
   maskAccountNumber,
   resolveSepayStatus,
+  resolveTokenStatus,
+  resolveWebhookStatus,
   SEPAY_FEATURE_GATE_CONFIG,
   SEPAY_PORTAL_URL,
 } from './payment/sepay-helpers.js';
@@ -41,34 +48,83 @@ import '../styles/sepay-settings.css';
 
 export default function SepaySettings() {
   const plan = useHostPlan();
+  const location = useLocation();
   const canUseInvoices = plan?.has('E_INVOICE') ?? false;
   const canManageSepay = canUseInvoices || (plan?.has('ROOM_DEPOSIT') ?? false);
+
+  const [sepayLink, setSepayLink] = useState(null);
+  const [sepayLoading, setSepayLoading] = useState(true);
+  const [createAccountSignal, setCreateAccountSignal] = useState(0);
+  const [sepaySyncTick, setSepaySyncTick] = useState(0);
+
+  // Smooth-scroll to anchored section when navigated from deep links or redirected legacy routes
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const targetId =
+      location.hash === '#sepay-connection'
+        ? 'sepay-connection'
+        : location.hash === '#receiving-accounts' || params.get('section') === 'accounts'
+        ? 'receiving-accounts'
+        : '';
+    if (!targetId) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, location.search]);
+
+  const handleAccountsMutated = useCallback(() => {
+    setSepaySyncTick(value => value + 1);
+  }, []);
 
   return (
     <div className="sp-page" aria-labelledby="payment-settings-title">
       <header className="sp-page-header">
         <div className="sp-page-header-copy">
           <h1 id="payment-settings-title">Thiết lập thanh toán</h1>
-          <p>Quản lý SePay dùng chung cho đặt cọc và hóa đơn.</p>
+          <p>
+            Quản lý tài khoản thanh toán, kết nối SePay và tự động xác nhận giao dịch.
+          </p>
         </div>
         <div className="sp-page-header-actions">
-          {canUseInvoices && (
-            <Link className="sp-btn" to="/host/billing/accounts">Tài khoản nhận tiền hóa đơn</Link>
-          )}
           <a
             className="sp-btn"
             href={SEPAY_PORTAL_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span>Mở SePay cá nhân</span>
             <ExternalLink size={15} aria-hidden="true" />
+            <span>Mở SePay cá nhân</span>
           </a>
+          {canUseInvoices && (
+            <button
+              type="button"
+              className="sp-btn sp-btn-primary"
+              onClick={() => setCreateAccountSignal(value => value + 1)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Thêm tài khoản</span>
+            </button>
+          )}
         </div>
       </header>
 
       {canManageSepay ? (
-        <SepayConnection />
+        <>
+          {canUseInvoices && (
+            <ReceivingAccountsSection
+              sepayLink={sepayLink}
+              sepayLoading={sepayLoading}
+              createSignal={createAccountSignal}
+              onAccountsMutated={handleAccountsMutated}
+            />
+          )}
+          <SepayConnection
+            syncTick={sepaySyncTick}
+            onLinkChange={setSepayLink}
+            onLoadingChange={setSepayLoading}
+          />
+        </>
       ) : plan?.error ? (
         <FeatureGateError message={plan.error} onRetry={() => plan.reload?.()} />
       ) : plan?.access ? (
@@ -83,13 +139,17 @@ export default function SepaySettings() {
   );
 }
 
-function BankAccountCard({ link }) {
-  const maskedNumber = link.accountTail ? `**** ${link.accountTail}` : '****';
+function ConnectedSepayBankCard({ link }) {
+  const maskedNumber = link.accountTail ? `•••• ${link.accountTail}` : '••••';
+  const extraCount =
+    typeof link.supportedAccountCount === 'number' && link.supportedAccountCount > 1
+      ? link.supportedAccountCount - 1
+      : 0;
 
   return (
-    <article className="sp-bank-card" aria-label="Tài khoản nhận cọc đang liên kết">
+    <article className="sp-bank-card" aria-label="Tài khoản đang kết nối SePay">
       <div className="sp-bank-card-top">
-        <span className="sp-bank-card-label">Tài khoản nhận cọc</span>
+        <span className="sp-bank-card-label">Tài khoản đang kết nối</span>
         <span className="sp-bank-card-pill">
           <CheckCircle2 size={13} aria-hidden="true" />
           <span>Đã liên kết</span>
@@ -104,14 +164,17 @@ function BankAccountCard({ link }) {
         <div className="sp-bank-card-number" aria-label={`Số tài khoản đã che ${maskedNumber}`}>
           {maskedNumber}
         </div>
-        {link.accountHolder && (
-          <span className="sp-bank-card-label">{link.accountHolder}</span>
-        )}
       </div>
 
       <div className="sp-bank-card-foot">
-        <span>Kết nối SePay cá nhân</span>
-        <span>Chỉ hiển thị 4 số cuối</span>
+        <span className="sp-bank-card-foot-note">
+          <Info size={13} aria-hidden="true" />
+          <span>
+            {extraCount > 0
+              ? `Tài khoản chính trên SePay (+${extraCount} tài khoản đối soát khác)`
+              : 'Tài khoản mặc định để nhận giao dịch'}
+          </span>
+        </span>
       </div>
     </article>
   );
@@ -122,6 +185,7 @@ function ConnectionStatusCard({
   syncing,
   loadingAccounts,
   busy,
+  isOffline,
   onSync,
   onOpenChangeAccount,
 }) {
@@ -131,42 +195,66 @@ function ConnectionStatusCard({
   const tokenRejected = resolveSepayStatus({ link }).key === 'token_invalid';
 
   return (
-    <div className="sp-status-panel" aria-label="Trạng thái kết nối và đồng bộ">
-      <dl className="sp-status-list">
-        <div className="sp-status-item">
-          <dt>
-            <Clock size={14} aria-hidden="true" />
-            <span>Đồng bộ giao dịch gần nhất</span>
-          </dt>
-          <dd className={syncedText ? undefined : 'is-muted'}>
-            {syncedText || 'Chờ đồng bộ'}
-          </dd>
+    <div className="sp-status-panel" aria-label="Trạng thái kết nối và đối soát">
+      <div className="sp-status-grid-2x2">
+        <div className="sp-status-col">
+          <div className="sp-status-metric">
+            <span className="sp-status-metric-label">
+              <ShieldCheck size={14} aria-hidden="true" />
+              <span>Trạng thái kết nối</span>
+            </span>
+            <strong className={`sp-status-metric-value ${hasSyncError ? 'is-danger' : 'is-ok'}`}>
+              <span className={`sp-dot ${hasSyncError ? 'is-danger' : 'is-ok'}`} aria-hidden="true" />
+              <span>
+                {syncing
+                  ? 'Đang kiểm tra…'
+                  : hasSyncError
+                  ? 'Cần kiểm tra'
+                  : 'Đang hoạt động'}
+              </span>
+            </strong>
+          </div>
+
+          <div className="sp-status-metric">
+            <span className="sp-status-metric-label">
+              <Clock size={14} aria-hidden="true" />
+              <span>Đồng bộ giao dịch gần nhất</span>
+            </span>
+            <strong className={`sp-status-metric-value sp-tabular ${syncedText ? '' : 'is-muted'}`}>
+              {syncedText || 'Chờ đồng bộ'}
+            </strong>
+          </div>
         </div>
 
-        <div className="sp-status-item">
-          <dt>
-            <Webhook size={14} aria-hidden="true" />
-            <span>Webhook gần nhất</span>
-          </dt>
-          <dd className={webhookText ? undefined : 'is-muted'}>
-            {webhookText || 'Chưa nhận'}
-          </dd>
-        </div>
+        <div className="sp-status-col sp-status-col-divided">
+          <div className="sp-status-metric">
+            <span className="sp-status-metric-label">
+              <Activity size={14} aria-hidden="true" />
+              <span>Trạng thái đối soát</span>
+            </span>
+            <strong className={`sp-status-metric-value ${hasSyncError ? 'is-danger' : 'is-ok'}`}>
+              <span className={`sp-dot ${hasSyncError ? 'is-danger' : 'is-ok'}`} aria-hidden="true" />
+              <span>
+                {hasSyncError
+                  ? 'Tạm dừng đối soát'
+                  : webhookText
+                  ? 'Tự động tức thời'
+                  : 'Đồng bộ định kỳ'}
+              </span>
+            </strong>
+          </div>
 
-        <div className="sp-status-item">
-          <dt>
-            <ShieldCheck size={14} aria-hidden="true" />
-            <span>Trạng thái kết nối</span>
-          </dt>
-          <dd className={hasSyncError ? 'is-danger' : 'is-ok'}>
-            {syncing
-              ? 'Đang kiểm tra giao dịch…'
-              : hasSyncError
-              ? 'Cần kiểm tra kết nối'
-              : 'Đang hoạt động'}
-          </dd>
+          <div className="sp-status-metric">
+            <span className="sp-status-metric-label">
+              <Link2 size={14} aria-hidden="true" />
+              <span>Webhook gần nhất</span>
+            </span>
+            <strong className={`sp-status-metric-value sp-tabular ${webhookText ? '' : 'is-warn'}`}>
+              {webhookText || 'Chưa nhận'}
+            </strong>
+          </div>
         </div>
-      </dl>
+      </div>
 
       {hasSyncError && (
         <div className="sp-banner is-danger" role="alert">
@@ -174,18 +262,22 @@ function ConnectionStatusCard({
             <AlertCircle size={16} aria-hidden="true" />
             <div>
               <p>{link.syncError}</p>
-              <p>Khách thuê sẽ thấy chuyển khoản tạm dừng trong lúc NestHub kiểm tra kết nối.</p>
-              {tokenRejected && <p>Nếu lỗi tiếp diễn, cập nhật API Token đang hoạt động từ môi trường Production trong mục Quản lý API Token bên dưới.</p>}
+              <p>Khách thuê sẽ thấy đặt cọc chuyển khoản tạm dừng trong lúc NestHub kiểm tra kết nối.</p>
+              {tokenRejected && (
+                <p>
+                  Nếu lỗi tiếp diễn, cập nhật API Token đang hoạt động từ môi trường Production trong mục Quản lý API Token bên dưới.
+                </p>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      <div className="sp-status-actions">
+      <div className="sp-status-actions sp-status-actions-split">
         <button
           type="button"
           className="sp-btn sp-btn-tonal"
-          disabled={busy}
+          disabled={busy || isOffline}
           onClick={onSync}
         >
           <RefreshCw size={15} className={syncing ? 'sp-spin' : undefined} aria-hidden="true" />
@@ -195,7 +287,7 @@ function ConnectionStatusCard({
         <button
           type="button"
           className="sp-btn"
-          disabled={busy}
+          disabled={busy || isOffline}
           onClick={onOpenChangeAccount}
         >
           {loadingAccounts ? (
@@ -203,7 +295,7 @@ function ConnectionStatusCard({
           ) : (
             <ArrowLeftRight size={15} aria-hidden="true" />
           )}
-          <span>{loadingAccounts ? 'Đang tải tài khoản…' : 'Đổi tài khoản nhận cọc'}</span>
+          <span>{loadingAccounts ? 'Đang tải tài khoản…' : 'Đổi tài khoản kết nối'}</span>
         </button>
       </div>
     </div>
@@ -211,15 +303,26 @@ function ConnectionStatusCard({
 }
 
 function ApiTokenManagementCard({
-  linked,
+  inputRef,
+  link,
   apiToken,
   showToken,
-  inspecting,
+  connecting,
+  tokenConnectedOk,
+  inspectError,
   busy,
+  isOffline,
   onChangeToken,
   onToggleShowToken,
-  onSubmitInspect,
+  onSubmitConnect,
 }) {
+  const linked = Boolean(link?.linked);
+  const tokenMeta = resolveTokenStatus({
+    link,
+    inspectedValid: tokenConnectedOk,
+    inspectError,
+  });
+
   return (
     <section className="sp-card" aria-labelledby="sepay-token-card-title">
       <div className="sp-card-header">
@@ -231,33 +334,29 @@ function ApiTokenManagementCard({
             <h3 id="sepay-token-card-title">Quản lý API Token</h3>
             <p>
               {linked
-                ? 'Cập nhật API Token mới từ SePay cá nhân khi cần làm mới kết nối.'
-                : 'Nhập API Token từ SePay cá nhân để tải danh sách tài khoản nhận cọc.'}
+                ? 'Xác thực SePay cá nhân và cập nhật API Token khi cần.'
+                : 'Nhập API Access Token từ SePay cá nhân để kết nối và đồng bộ tài khoản.'}
             </p>
           </div>
         </div>
+
+        <span className={`sp-badge is-${tokenMeta.tone}`}>
+          {tokenMeta.tone === 'success' && <CheckCircle2 size={13} aria-hidden="true" />}
+          {tokenMeta.tone === 'danger' && <AlertCircle size={13} aria-hidden="true" />}
+          <span>{tokenMeta.label}</span>
+        </span>
       </div>
 
-      <form className="sp-card-body" onSubmit={onSubmitInspect}>
-        <div className="sp-guide-box">
-          <Info size={16} aria-hidden="true" />
-          <span>
-            Tạo API Token tại{' '}
-            <a href={SEPAY_PORTAL_URL} target="_blank" rel="noopener noreferrer">
-              SePay cá nhân <ExternalLink size={12} aria-hidden="true" />
-            </a>{' '}
-            → Cấu hình Công ty → API Access.
-          </span>
-        </div>
-
+      <form className="sp-card-body" onSubmit={onSubmitConnect}>
         <div className="sp-field">
           <label className="sp-field-label" htmlFor="sepay-api-token-input">
-            {linked ? 'API Token SePay mới' : 'API Token SePay'}
+            API Token SePay cá nhân
           </label>
           <div className="sp-input-wrap">
             <input
+              ref={inputRef}
               id="sepay-api-token-input"
-              className="sp-input"
+              className={`sp-input ${inspectError ? 'is-error' : ''}`}
               type={showToken ? 'text' : 'password'}
               name="sepayApiToken"
               autoComplete="off"
@@ -266,9 +365,14 @@ function ApiTokenManagementCard({
               minLength={10}
               maxLength={2000}
               value={apiToken}
-              disabled={busy}
+              disabled={busy || isOffline}
+              aria-invalid={Boolean(inspectError) || undefined}
               onChange={event => onChangeToken(event.target.value)}
-              placeholder="Nhập API Token từ SePay cá nhân"
+              placeholder={
+                linked
+                  ? 'Nhập API Token SePay mới để cập nhật kết nối'
+                  : 'Nhập API Access Token từ SePay cá nhân'
+              }
             />
             <button
               type="button"
@@ -281,28 +385,41 @@ function ApiTokenManagementCard({
               {showToken ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
             </button>
           </div>
+          {inspectError && (
+            <p className="sp-inline-error" role="alert">
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>{inspectError}</span>
+            </p>
+          )}
         </div>
 
         <p className="sp-security-note">
           <ShieldCheck size={15} aria-hidden="true" />
           <span>
-            API Token được mã hóa khi lưu trên máy chủ NestHub và sẽ không được hiển thị lại sau khi lưu.
+            API Token được mã hóa và bảo mật, không hiển thị lại sau khi lưu. Lấy tại{' '}
+            <a href={SEPAY_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+              SePay cá nhân
+            </a>{' '}
+            → Cấu hình Công ty → API Access.
           </span>
         </p>
 
-        <div className="sp-card-actions">
+        <div className="sp-card-actions sp-card-actions-full">
           <button
             type="submit"
-            className="sp-btn sp-btn-primary"
-            disabled={busy || !apiToken.trim()}
+            className="sp-btn sp-btn-primary sp-btn-block"
+            disabled={busy || isOffline || !apiToken.trim()}
           >
-            {inspecting ? (
+            {connecting ? (
               <>
                 <Loader2 size={15} className="sp-spin" aria-hidden="true" />
                 <span>Đang kiểm tra…</span>
               </>
             ) : (
-              <span>Kiểm tra API Token</span>
+              <>
+                <ShieldCheck size={15} aria-hidden="true" />
+                <span>Kiểm tra API Token</span>
+              </>
             )}
           </button>
         </div>
@@ -316,13 +433,14 @@ function WebhookConfigurationCard({
   webhook,
   loadingWebhook,
   busy,
+  isOffline,
   copiedKey,
   onLoadWebhook,
   onHideWebhook,
   onCopyWebhookValue,
 }) {
   const webhookTime = formatSepayDateTime(link.lastWebhookAt);
-  const hasReceivedEvent = Boolean(webhookTime);
+  const webhookMeta = resolveWebhookStatus({ link, webhookLoaded: Boolean(webhook) });
 
   return (
     <section className="sp-card" aria-labelledby="sepay-webhook-card-title">
@@ -333,35 +451,35 @@ function WebhookConfigurationCard({
           </span>
           <div>
             <h3 id="sepay-webhook-card-title">Cấu hình Webhook</h3>
-            <p>Nhận thông báo chuyển khoản tức thời từ SePay để đối soát đơn đặt cọc nhanh hơn.</p>
+            <p>Nhận thông báo giao dịch tự động từ SePay.</p>
           </div>
         </div>
+
+        <span className={`sp-badge is-${webhookMeta.tone}`}>
+          {webhookMeta.tone === 'success' && <CheckCircle2 size={13} aria-hidden="true" />}
+          {webhookMeta.tone === 'danger' && <AlertCircle size={13} aria-hidden="true" />}
+          {webhookMeta.tone === 'warning' && <Info size={13} aria-hidden="true" />}
+          <span>{webhookMeta.label}</span>
+        </span>
       </div>
 
       <div className="sp-card-body">
         <div className="sp-webhook-meta">
           <div className="sp-webhook-meta-row">
-            <span>Webhook gần nhất</span>
+            <span className="sp-webhook-meta-label">
+              <Info size={14} aria-hidden="true" />
+              <span>Webhook gần nhất</span>
+            </span>
             <strong>{webhookTime || 'Chưa nhận'}</strong>
           </div>
           <div className="sp-webhook-meta-row">
-            <span>Trạng thái nhận sự kiện</span>
-            <span className={`sp-badge ${hasReceivedEvent ? 'is-success' : 'is-warning'}`}>
-              {hasReceivedEvent ? 'Đã ghi nhận sự kiện' : 'Chưa nhận sự kiện'}
+            <span className="sp-webhook-meta-label">
+              <ShieldCheck size={14} aria-hidden="true" />
+              <span>Trạng thái xác thực</span>
             </span>
+            <strong>{webhookMeta.label}</strong>
           </div>
         </div>
-
-        {!hasReceivedEvent && !webhook && (
-          <div className="sp-banner is-neutral" role="note">
-            <div className="sp-banner-main">
-              <Info size={16} aria-hidden="true" />
-              <p>
-                Hệ thống chưa ghi nhận sự kiện webhook nào. Bạn có thể cấu hình webhook trong SePay để đối soát tức thời.
-              </p>
-            </div>
-          </div>
-        )}
 
         {webhook && (
           <div className="sp-webhook-config-box" aria-label="Thông tin cấu hình webhook SePay">
@@ -377,7 +495,7 @@ function WebhookConfigurationCard({
             </div>
 
             <p className="sp-webhook-steps">
-              Trong SePay, mở <strong>WebHooks → Thêm webhook</strong>. Chọn đúng tài khoản nhận cọc, sự kiện tiền vào, định dạng JSON và xác thực API Key.
+              Trong SePay, mở <strong>WebHooks → Thêm webhook</strong>. Chọn tài khoản ngân hàng cần theo dõi, sự kiện tiền vào, định dạng JSON và xác thực API Key.
             </p>
 
             <div className="sp-field">
@@ -430,11 +548,11 @@ function WebhookConfigurationCard({
           </div>
         )}
 
-        <div className="sp-card-actions">
+        <div className="sp-card-actions sp-card-actions-full">
           <button
             type="button"
-            className="sp-btn"
-            disabled={busy}
+            className="sp-btn sp-btn-block"
+            disabled={busy || isOffline}
             onClick={onLoadWebhook}
           >
             {loadingWebhook ? (
@@ -445,7 +563,7 @@ function WebhookConfigurationCard({
             ) : (
               <>
                 <Webhook size={15} aria-hidden="true" />
-                <span>Cấu hình webhook tức thời</span>
+                <span>Cấu hình Webhook tức thời</span>
               </>
             )}
           </button>
@@ -455,12 +573,11 @@ function WebhookConfigurationCard({
   );
 }
 
-function ChangeBankAccountDialog({
+function ChangeConnectedAccountDialog({
   isOpen,
   accounts,
   currentAccountId,
   selectedAccountId,
-  hasNewToken,
   saving,
   error,
   onSelectAccount,
@@ -471,8 +588,8 @@ function ChangeBankAccountDialog({
 
   return (
     <Modal
-      title={hasNewToken ? 'Chọn tài khoản nhận cọc' : 'Đổi tài khoản nhận cọc'}
-      subtitle="Chọn tài khoản ngân hàng hợp lệ trên SePay để nhận tiền cọc giữ phòng."
+      title="Đổi tài khoản kết nối SePay"
+      subtitle="Chọn tài khoản ngân hàng mặc định trên SePay cá nhân. Các tài khoản SePay khác vẫn được đồng bộ để gán cho từng nhà trọ."
       icon={
         <span className="sp-icon-badge" style={{ width: 38, height: 38 }} aria-hidden="true">
           <Landmark size={18} />
@@ -506,7 +623,7 @@ function ChangeBankAccountDialog({
                 <span>Đang lưu…</span>
               </>
             ) : (
-              <span>Xác nhận</span>
+              <span>Lưu tài khoản kết nối</span>
             )}
           </button>
         </div>
@@ -523,7 +640,7 @@ function ChangeBankAccountDialog({
         )}
 
         <p className="sp-dialog-desc">
-          Vui lòng chọn trực tiếp tài khoản ngân hàng bạn muốn sử dụng. Các đơn cọc chuyển khoản đang chờ xử lý không bị thay đổi tài khoản.
+          Chọn tài khoản ngân hàng bạn muốn dùng làm kết nối chính trên SePay. Các đơn cọc và hóa đơn đã phát hành không bị thay đổi.
         </p>
 
         {accounts.length === 0 ? (
@@ -595,7 +712,7 @@ function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, e
             disabled={disconnecting}
             onClick={onClose}
           >
-            Quay lại
+            Hủy
           </button>
           <button
             type="button"
@@ -637,33 +754,36 @@ function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, e
         </p>
 
         <ul className="sp-impact-list">
-          <li>Khách thuê sẽ không thể tạo đơn đặt cọc chuyển khoản tự động qua SePay cho đến khi bạn liên kết lại.</li>
-          <li>Lịch sử giao dịch và các đơn đặt cọc đã phát sinh vẫn được giữ nguyên trên hệ thống.</li>
-          <li>Nếu vẫn còn đơn cọc đang chờ xử lý, hệ thống sẽ từ chối ngắt liên kết để tránh gián đoạn đối soát.</li>
+          <li>Hệ thống sẽ ngừng tự động xác nhận giao dịch chuyển khoản qua SePay cho đặt cọc và hóa đơn cho đến khi bạn liên kết lại.</li>
+          <li>Các tài khoản ngân hàng của nhà trọ, lịch sử hóa đơn và đơn đặt cọc cũ vẫn được giữ nguyên.</li>
+          <li>Nếu vẫn còn đơn cọc hoặc hóa đơn chưa thanh toán chờ đối soát SePay, hệ thống sẽ từ chối ngắt liên kết để tránh gián đoạn.</li>
         </ul>
       </div>
     </Modal>
   );
 }
 
-function SepayConnection() {
+function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
   const [link, setLink] = useState(null);
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
-  const [activeTask, setActiveTask] = useState(''); // '' | 'sync' | 'inspect' | 'accounts' | 'save' | 'webhook' | 'disconnect'
+  const [activeTask, setActiveTask] = useState(''); // '' | 'sync' | 'connect' | 'accounts' | 'save' | 'webhook' | 'disconnect'
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
 
   // Token state kept strictly in component memory — never logged or persisted to storage
   const [apiToken, setApiToken] = useState('');
-  const [inspectedToken, setInspectedToken] = useState('');
+  const [tokenConnectedOk, setTokenConnectedOk] = useState(false);
+  const [inspectError, setInspectError] = useState('');
   const [showToken, setShowToken] = useState(false);
 
-  // Account selection dialog state
+  // Change connected account dialog state
   const [accounts, setAccounts] = useState([]);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [dialogError, setDialogError] = useState('');
 
   // Webhook setup state (only loaded on explicit user click)
   const [webhook, setWebhook] = useState(null);
@@ -671,15 +791,49 @@ function SepayConnection() {
 
   // Disconnect confirmation dialog state
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
+  const tokenInputRef = useRef(null);
   const taskRef = useRef(false);
   const busy = activeTask !== '';
+
+  useEffect(() => {
+    onLinkChange?.(link);
+  }, [link, onLinkChange]);
+
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
+
+  useEffect(() => {
+    if (syncTick === 0 || !link?.linked || busy) return;
+    const controller = new AbortController();
+    depositApi
+      .link(controller.signal)
+      .then(current => {
+        if (!controller.signal.aborted) setLink(current);
+      })
+      .catch(() => {
+        // Keep last confirmed link snapshot
+      });
+    return () => controller.abort();
+  }, [syncTick]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Clear sensitive token & webhook key from memory when leaving screen
   useEffect(() => {
     return () => {
       setApiToken('');
-      setInspectedToken('');
       setWebhook(null);
     };
   }, []);
@@ -712,7 +866,7 @@ function SepayConnection() {
       refreshing = true;
       try {
         const current = await depositApi.link(controller.signal);
-        if (!controller.signal.aborted) setLink(previous => previous === link ? current : previous);
+        if (!controller.signal.aborted) setLink(previous => (previous === link ? current : previous));
       } catch {
         // Keep the last confirmed status until the next successful refresh.
       } finally {
@@ -729,12 +883,16 @@ function SepayConnection() {
     };
   }, [link, loading, busy]);
 
-  async function runTask(taskName, work, { dialogScoped = false } = {}) {
+  async function runTask(taskName, work, { dialogScoped = false, tokenScoped = false } = {}) {
     if (taskRef.current) return;
     taskRef.current = true;
     setActiveTask(taskName);
     if (dialogScoped) {
       setDialogError('');
+    } else if (tokenScoped) {
+      setInspectError('');
+      setError('');
+      setMessage('');
     } else {
       setError('');
       setMessage('');
@@ -744,6 +902,8 @@ function SepayConnection() {
     } catch (cause) {
       if (dialogScoped) {
         setDialogError(cause.message);
+      } else if (tokenScoped) {
+        setInspectError(cause.message);
       } else {
         setError(cause.message);
       }
@@ -753,41 +913,38 @@ function SepayConnection() {
     }
   }
 
-  function clearTokenAndSelection() {
-    setApiToken('');
-    setInspectedToken('');
-    setShowToken(false);
-    setAccounts([]);
-    setSelectedAccountId('');
-    setDialogError('');
-    setAccountDialogOpen(false);
+  function focusTokenInput() {
+    tokenInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    tokenInputRef.current?.focus();
   }
 
-  function handleInspect(event) {
+  function handleConnectToken(event) {
     event.preventDefault();
     const token = apiToken.trim();
     if (!token) return;
-    runTask('inspect', async () => {
-      const available = await depositApi.inspect(token);
-      setInspectedToken(token);
-      setAccounts(available);
-      setSelectedAccountId(''); // Never auto-select the first account
-      setDialogError('');
-      if (available.length > 0) {
-        setAccountDialogOpen(true);
-        setMessage('Kiểm tra API Token thành công. Vui lòng chọn tài khoản nhận cọc để hoàn tất.');
-      } else {
-        setError('SePay chưa có tài khoản đủ điều kiện nhận chuyển khoản trực tiếp.');
-      }
-    });
+    runTask(
+      'connect',
+      async () => {
+        const updated = await depositApi.connect(token);
+        setLink(updated);
+        setApiToken('');
+        setShowToken(false);
+        setInspectError('');
+        setTokenConnectedOk(true);
+        setWebhook(null);
+        const count = updated?.supportedAccountCount || 1;
+        setMessage(
+          `Đã kết nối SePay cá nhân và đồng bộ ${count} tài khoản ngân hàng hỗ trợ đối soát tự động.`
+        );
+        window.dispatchEvent(new Event('hlrcs:sepay-updated'));
+      },
+      { tokenScoped: true }
+    );
   }
 
   function handleOpenChangeAccount() {
     runTask('accounts', async () => {
       const available = await depositApi.accounts();
-      setApiToken('');
-      setInspectedToken('');
-      setShowToken(false);
       setAccounts(available);
       setSelectedAccountId(''); // Never auto-select the first account
       setDialogError('');
@@ -801,18 +958,16 @@ function SepayConnection() {
 
   function handleConfirmSelectAccount() {
     if (!selectedAccountId) return;
-    const token = apiToken.trim();
     runTask(
       'save',
       async () => {
-        if (token && inspectedToken !== token) {
-          throw new Error('Vui lòng kiểm tra lại API Token trước khi xác nhận.');
-        }
-        const updated = await depositApi.select(selectedAccountId, token || null);
+        const updated = await depositApi.select(selectedAccountId, null);
         setLink(updated);
-        clearTokenAndSelection();
+        setAccountDialogOpen(false);
+        setSelectedAccountId('');
+        setDialogError('');
         setWebhook(null);
-        setMessage('Đã cập nhật tài khoản SePay dùng chung.');
+        setMessage('Đã cập nhật tài khoản kết nối SePay cá nhân.');
         window.dispatchEvent(new Event('hlrcs:sepay-updated'));
       },
       { dialogScoped: true }
@@ -859,10 +1014,12 @@ function SepayConnection() {
       async () => {
         const updated = await depositApi.disconnect();
         setLink(updated);
-        clearTokenAndSelection();
+        setApiToken('');
+        setShowToken(false);
+        setTokenConnectedOk(false);
         setWebhook(null);
         setDisconnectOpen(false);
-        setMessage('Đã ngắt liên kết tài khoản SePay khỏi NestHub.');
+        setMessage('Đã ngắt liên kết SePay cá nhân khỏi NestHub.');
         window.dispatchEvent(new Event('hlrcs:sepay-updated'));
       },
       { dialogScoped: true }
@@ -874,9 +1031,10 @@ function SepayConnection() {
       <div className="sp-skeleton-stack" role="status" aria-label="Đang tải trạng thái kết nối SePay">
         <div className="sp-sk-box" style={{ height: 220 }} />
         <div className="sp-manage-grid">
-          <div className="sp-sk-box" style={{ height: 210 }} />
-          <div className="sp-sk-box" style={{ height: 210 }} />
+          <div className="sp-sk-box" style={{ height: 230 }} />
+          <div className="sp-sk-box" style={{ height: 230 }} />
         </div>
+        <div className="sp-sk-box" style={{ height: 76 }} />
       </div>
     );
   }
@@ -912,6 +1070,15 @@ function SepayConnection() {
 
   return (
     <>
+      {isOffline && (
+        <div className="sp-banner is-danger" role="alert">
+          <div className="sp-banner-main">
+            <WifiOff size={17} aria-hidden="true" />
+            <p>Mất kết nối mạng. Vui lòng kiểm tra Internet trước khi thực hiện thao tác với SePay.</p>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="sp-banner is-danger" role="alert">
           <div className="sp-banner-main">
@@ -947,7 +1114,7 @@ function SepayConnection() {
       )}
 
       {/* ── SePay Connection Overview Card ── */}
-      <section className="sp-card" aria-labelledby="sepay-overview-title">
+      <section id="sepay-connection" className="sp-card" aria-labelledby="sepay-overview-title">
         <div className="sp-card-header">
           <div className="sp-card-heading">
             <span className="sp-icon-badge" aria-hidden="true">
@@ -955,7 +1122,7 @@ function SepayConnection() {
             </span>
             <div>
               <h2 id="sepay-overview-title">Kết nối SePay cá nhân</h2>
-              <p>Nhận tiền cọc và tự động đối soát hóa đơn trên cùng tài khoản ngân hàng.</p>
+              <p>Nhận cọc và tự động xác nhận các hóa đơn qua SePay.</p>
             </div>
           </div>
 
@@ -971,65 +1138,79 @@ function SepayConnection() {
 
         {link.linked ? (
           <div className="sp-overview-grid">
-            <BankAccountCard link={link} />
+            <ConnectedSepayBankCard link={link} />
             <ConnectionStatusCard
               link={link}
               syncing={activeTask === 'sync'}
               loadingAccounts={activeTask === 'accounts'}
               busy={busy}
+              isOffline={isOffline}
               onSync={handleSync}
               onOpenChangeAccount={handleOpenChangeAccount}
             />
           </div>
         ) : (
           <div className="sp-empty-hero">
-            <div className="sp-empty-hero-head">
-              <span className="sp-icon-badge" aria-hidden="true">
-                <Landmark size={22} />
-              </span>
-              <div>
-                <h3>Chưa liên kết tài khoản SePay</h3>
-                <p>
-                  Liên kết tài khoản SePay cá nhân để khách thuê chuyển khoản tiền cọc trực tiếp vào ngân hàng của bạn và hệ thống tự động đối soát giao dịch.
-                </p>
+            <div className="sp-empty-hero-top">
+              <div className="sp-empty-hero-head">
+                <span className="sp-icon-badge" aria-hidden="true">
+                  <Landmark size={22} />
+                </span>
+                <div>
+                  <h3>Chưa liên kết tài khoản SePay</h3>
+                  <p>
+                    Liên kết SePay cá nhân để tự động đối soát giao dịch tiền cọc và hóa đơn cho các tài khoản thanh toán đã gán theo từng nhà trọ.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                className="sp-btn sp-btn-primary"
+                onClick={focusTokenInput}
+              >
+                <KeyRound size={15} aria-hidden="true" />
+                <span>Thiết lập API Token</span>
+              </button>
             </div>
 
             <ul className="sp-empty-benefits">
               <li>
                 <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Tiền cọc chuyển thẳng vào tài khoản ngân hàng của bạn qua VietQR.</span>
+                <span>Hỗ trợ đối soát đồng thời nhiều tài khoản ngân hàng cho các nhà trọ khác nhau.</span>
               </li>
               <li>
                 <CheckCircle2 size={15} aria-hidden="true" />
-                <span>Tự động đối soát giao dịch bằng mã đơn cọc theo lịch đồng bộ hoặc webhook.</span>
+                <span>Tự động xác nhận cả đặt cọc phòng và hóa đơn tiền phòng, điện nước.</span>
               </li>
               <li>
                 <CheckCircle2 size={15} aria-hidden="true" />
-                <span>API Token được mã hóa bảo mật và chỉ đọc dữ liệu tài khoản, giao dịch tiền vào.</span>
+                <span>API Token được mã hóa bảo mật, chỉ đọc tài khoản và giao dịch tiền vào.</span>
               </li>
             </ul>
           </div>
         )}
       </section>
 
-      <SepayLinkGuide />
-
-      {/* ── Management Row: API Token + Webhook (or API Token alone when unlinked) ── */}
+      {/* ── Configuration Section: API Token + Webhook ── */}
       {link.linked ? (
         <div className="sp-manage-grid">
           <ApiTokenManagementCard
-            linked={true}
+            inputRef={tokenInputRef}
+            link={link}
             apiToken={apiToken}
             showToken={showToken}
-            inspecting={activeTask === 'inspect'}
+            connecting={activeTask === 'connect'}
+            tokenConnectedOk={tokenConnectedOk}
+            inspectError={inspectError}
             busy={busy}
+            isOffline={isOffline}
             onChangeToken={value => {
               setApiToken(value);
-              setInspectedToken('');
+              setTokenConnectedOk(false);
+              if (inspectError) setInspectError('');
             }}
             onToggleShowToken={() => setShowToken(prev => !prev)}
-            onSubmitInspect={handleInspect}
+            onSubmitConnect={handleConnectToken}
           />
 
           <WebhookConfigurationCard
@@ -1037,6 +1218,7 @@ function SepayConnection() {
             webhook={webhook}
             loadingWebhook={activeTask === 'webhook'}
             busy={busy}
+            isOffline={isOffline}
             copiedKey={copiedKey}
             onLoadWebhook={handleLoadWebhook}
             onHideWebhook={() => setWebhook(null)}
@@ -1045,21 +1227,29 @@ function SepayConnection() {
         </div>
       ) : (
         <ApiTokenManagementCard
-          linked={false}
+          inputRef={tokenInputRef}
+          link={link}
           apiToken={apiToken}
           showToken={showToken}
-          inspecting={activeTask === 'inspect'}
+          connecting={activeTask === 'connect'}
+          tokenConnectedOk={tokenConnectedOk}
+          inspectError={inspectError}
           busy={busy}
+          isOffline={isOffline}
           onChangeToken={value => {
             setApiToken(value);
-            setInspectedToken('');
+            setTokenConnectedOk(false);
+            if (inspectError) setInspectError('');
           }}
           onToggleShowToken={() => setShowToken(prev => !prev)}
-          onSubmitInspect={handleInspect}
+          onSubmitConnect={handleConnectToken}
         />
       )}
 
-      {/* ── Danger Zone: Disconnect SePay (only when linked) ── */}
+      {/* ── Collapsible Setup Guide ── */}
+      <SepayLinkGuide linked={link.linked} />
+
+      {/* ── Danger Zone: Disconnect SePay ── */}
       {link.linked && (
         <section className="sp-danger-card" aria-labelledby="sepay-danger-title">
           <div className="sp-card-heading">
@@ -1069,7 +1259,7 @@ function SepayConnection() {
             <div>
               <h3 id="sepay-danger-title">Ngắt liên kết SePay</h3>
               <p>
-                Ngừng nhận và đối soát tiền cọc chuyển khoản qua SePay cá nhân. Lịch sử giao dịch và đơn đặt cọc cũ vẫn được giữ nguyên.
+                Ngừng tự động xác nhận giao dịch. Lịch sử giao dịch, hóa đơn và đơn cọc cũ vẫn được giữ nguyên.
               </p>
             </div>
           </div>
@@ -1077,25 +1267,23 @@ function SepayConnection() {
           <button
             type="button"
             className="sp-btn sp-btn-danger-outline"
-            disabled={busy}
+            disabled={busy || isOffline}
             onClick={() => {
               setDialogError('');
               setDisconnectOpen(true);
             }}
           >
-            <Unlink size={15} aria-hidden="true" />
             <span>Ngắt liên kết</span>
           </button>
         </section>
       )}
 
-      {/* ── Change / Select Bank Account Dialog ── */}
-      <ChangeBankAccountDialog
+      {/* ── Change Connected Bank Account Dialog ── */}
+      <ChangeConnectedAccountDialog
         isOpen={accountDialogOpen}
         accounts={accounts}
         currentAccountId={link.linked ? link.accountId : null}
         selectedAccountId={selectedAccountId}
-        hasNewToken={Boolean(inspectedToken)}
         saving={activeTask === 'save'}
         error={dialogError}
         onSelectAccount={setSelectedAccountId}

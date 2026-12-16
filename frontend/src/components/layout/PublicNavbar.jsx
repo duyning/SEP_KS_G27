@@ -114,7 +114,7 @@ export default function PublicNavbar() {
                 <li className="site-menu-extra"><Link className="nav-item" to="/register" onClick={closeMenu}>Đăng ký tài khoản</Link></li>
               )}
               {user && <li className="site-menu-extra"><Link className="nav-item" to="/favorites" onClick={closeMenu}>Phòng yêu thích</Link></li>}
-              {user && <li className="site-menu-extra"><Link className="nav-item" to="/messages" onClick={closeMenu}>Tin nhắn</Link></li>}
+              {user && <li className="site-menu-extra"><Link className="nav-item" to={isHost ? '/host/messages' : '/messages'} onClick={closeMenu}>Tin nhắn</Link></li>}
               {pathname === '/community' && <li className="site-menu-extra site-community-support"><CommunitySupportLinks /></li>}
               {user && <li className="site-menu-extra site-mobile-logout">
                 <button type="button" className="nav-item site-menu-logout" onClick={signOut} disabled={leaving}>

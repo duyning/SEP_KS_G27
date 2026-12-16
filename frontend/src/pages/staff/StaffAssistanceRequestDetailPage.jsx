@@ -1,7 +1,7 @@
 import Link from '../../components/OperationsLink.jsx';
 import UIField from '../../components/common/Field.jsx';
 import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,7 +18,12 @@ import {
 import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
-import { MOCK_STAFF_ASSISTANCE } from '../../fixtures/mockStaffData.js';
+import {
+  appendSupportReply,
+  loadSupportTickets,
+  subscribeSupportTickets,
+  transitionSupportTicketStatus,
+} from '../../services/support-tickets-store.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../components/PortalUI.jsx';
 
@@ -29,7 +34,8 @@ export default function StaffAssistanceRequestDetailPage() {
   const notify = useToast();
   const requestId = params.get('id') || 'REQ-2026-001';
 
-  const [requests, setRequests] = useState(MOCK_STAFF_ASSISTANCE);
+  const [requests, setRequests] = useState(() => loadSupportTickets());
+  useEffect(() => subscribeSupportTickets(setRequests), []);
   const currentReq = requests.find(r => r.id === requestId) || requests[0];
 
   const [replyText, setReplyText] = useState('');
@@ -49,53 +55,27 @@ export default function StaffAssistanceRequestDetailPage() {
 
   const handleSendReply = () => {
     if (!replyText.trim()) return;
-    const newMsg = {
-      id: `M-${Date.now()}`,
-      senderRole: 'STAFF',
-      senderName: `${user?.fullName || 'Nguyễn Văn An'} (Staff)`,
-      text: replyText,
-      timestamp: new Date().toISOString()
-    };
-    const updated = {
-      ...currentReq,
-      status: currentReq.status === 'PENDING' ? 'IN_PROGRESS' : currentReq.status,
-      statusLabel: currentReq.status === 'PENDING' ? 'Đang xử lý' : currentReq.statusLabel,
-      messages: [...(currentReq.messages || []), newMsg],
-      updatedAt: new Date().toISOString()
-    };
-    setRequests(prev => prev.map(r => r.id === updated.id ? updated : r));
+    const { tickets } = appendSupportReply(currentReq.id, {
+      role: 'STAFF',
+      author: `${user?.fullName || 'Nguyễn Văn An'} (Staff)`,
+      text: replyText.trim(),
+    });
+    setRequests(tickets);
     setReplyText('');
     notify('Đã gửi phản hồi nghiệp vụ tới Chủ trọ!', 'success');
   };
 
   const handleExecuteAction = () => {
-    const statusMap = {
-      IN_PROGRESS: { status: 'IN_PROGRESS', label: 'Đang xử lý', action: 'TIẾP NHẬN' },
-      WAITING_FOR_HOST: { status: 'WAITING_FOR_HOST', label: 'Chờ Host bổ sung', action: 'YÊU CẦU BỔ SUNG' },
-      RESOLVED: { status: 'RESOLVED', label: 'Đã giải quyết', action: 'HOÀN TẤT' }
-    };
-    const target = statusMap[actionModal];
-    if (!target) return;
-
-    const newHistory = {
-      timestamp: new Date().toISOString(),
-      actor: `${user?.fullName || 'Nguyễn Văn An'} (Staff)`,
-      action: target.action,
-      note: actionNote || `Chuyển trạng thái sang ${target.label}`
-    };
-
-    const updated = {
-      ...currentReq,
-      status: target.status,
-      statusLabel: target.label,
-      updatedAt: new Date().toISOString(),
-      history: [...(currentReq.history || []), newHistory]
-    };
-
-    setRequests(prev => prev.map(r => r.id === updated.id ? updated : r));
+    if (!actionModal) return;
+    const { ticket, tickets } = transitionSupportTicketStatus(currentReq.id, {
+      nextStatus: actionModal,
+      staffUser: user,
+      note: actionNote,
+    });
+    setRequests(tickets);
     setActionModal(null);
     setActionNote('');
-    notify(`Đã cập nhật trạng thái yêu cầu sang: ${target.label}`, 'success');
+    notify(`Đã cập nhật trạng thái yêu cầu sang: ${ticket.statusLabel}`, 'success');
   };
 
   return (

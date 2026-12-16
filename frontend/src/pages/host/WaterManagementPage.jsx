@@ -5,7 +5,6 @@ import {
   Droplet,
   History,
   Plus,
-  Settings,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { hostApi } from '../../services/host.js';
@@ -30,7 +29,6 @@ import {
   formatUtilityMonth,
   meterRowKey,
   utilitiesApi,
-  utilitiesPath,
   utilityCurrentMonth,
 } from '../../services/utilities-v2.js';
 import '../../styles/host-utilities-v2.css';
@@ -120,14 +118,10 @@ export default function WaterManagementPage() {
       .then(data => {
         if (!controller.signal.aborted) {
           setLedgerState({ loading: false, data, error: '' });
-          if (data.calculationMethod && data.calculationMethod !== 'METER_BASED') {
-            const autoSelected = new Set(
-              (data.rows || [])
-                .filter(r => r.status === 'UNRECORDED' || r.status === 'SAVED')
-                .map(meterRowKey)
-            );
-            setSelectedKeys(autoSelected);
-          }
+          setSelectedKeys(new Set((data.rows || [])
+            .filter(row => row.calculationMethod && row.calculationMethod !== 'METER_BASED'
+              && (row.status === 'UNRECORDED' || row.status === 'SAVED'))
+            .map(meterRowKey)));
           if (initialRoomId) {
             const match = (data.rows || []).find(r => String(r.roomId) === String(initialRoomId));
             if (match) setSearch(match.roomNumber);
@@ -143,11 +137,9 @@ export default function WaterManagementPage() {
   }, [activePropertyId, month, reloadTick, initialRoomId]);
 
   const ledger = ledgerState.data;
-  const method = ledger?.calculationMethod || null;
-  const isMeterBased = method === 'METER_BASED';
-  const minCubicMeters = ledger?.waterMinimumCubicMeters ?? 0;
   const rows = ledger?.rows || [];
-  const stats = useMemo(() => computeMeterStats(rows, edits, isMeterBased), [rows, edits, isMeterBased]);
+  const hasMeterRows = rows.some(row => row.calculationMethod === 'METER_BASED');
+  const stats = useMemo(() => computeMeterStats(rows, edits), [rows, edits]);
 
   useEffect(() => {
     if (stats.dirty === 0) return undefined;
@@ -168,8 +160,8 @@ export default function WaterManagementPage() {
     const q = search.trim().toLowerCase();
     return rows.filter(row => {
       const key = meterRowKey(row);
-      const effStatus = isMeterBased
-        ? evaluateMeterRow(row, edits[key], minCubicMeters).effectiveStatus
+      const effStatus = row.calculationMethod === 'METER_BASED'
+        ? evaluateMeterRow(row, edits[key]).effectiveStatus
         : row.status;
       if (floor && (row.floor || '') !== floor) return false;
       if (statusFilter !== 'ALL') {
@@ -187,7 +179,7 @@ export default function WaterManagementPage() {
       }
       return true;
     });
-  }, [rows, edits, isMeterBased, minCubicMeters, floor, statusFilter, search]);
+  }, [rows, edits, floor, statusFilter, search]);
 
   const guardUnsaved = useCallback(
     (actionLabel, proceed) => {
@@ -284,15 +276,15 @@ export default function WaterManagementPage() {
     for (const row of rows) {
       const key = meterRowKey(row);
       if (!selectedKeys.has(key)) continue;
-      if (isMeterBased) {
-        const ev = evaluateMeterRow(row, edits[key], minCubicMeters);
+      if (row.calculationMethod === 'METER_BASED') {
+        const ev = evaluateMeterRow(row, edits[key]);
         if (ev.amount != null) total += ev.amount;
       } else if (row.amount != null) {
         total += BigInt(row.amount);
       }
     }
     return total;
-  }, [rows, edits, selectedKeys, isMeterBased, minCubicMeters]);
+  }, [rows, edits, selectedKeys]);
 
   const collectEntries = useCallback(
     (includeSavedUnchanged, preferSelected = true) => {
@@ -300,19 +292,18 @@ export default function WaterManagementPage() {
       for (const row of rows) {
         if (['FINALIZED', 'ISSUE', 'FUTURE_LEASE', 'MISSING_INITIAL'].includes(row.status)) continue;
         const key = meterRowKey(row);
-        if (isMeterBased) {
-          const ev = evaluateMeterRow(row, edits[key], minCubicMeters);
+        if (row.calculationMethod === 'METER_BASED') {
+          const ev = evaluateMeterRow(row, edits[key]);
           if (!ev.valid || ev.raw === '') continue;
           if (!includeSavedUnchanged && !ev.dirty) continue;
           eligible.push({ row, key, currentReading: Number(ev.raw) });
-        } else {
+        } else if (includeSavedUnchanged && row.calculationMethod) {
           eligible.push({ row, key, currentReading: null });
         }
       }
-      const selectedMatches = preferSelected && selectedKeys.size > 0
+      const chosen = preferSelected && selectedKeys.size > 0
         ? eligible.filter(item => selectedKeys.has(item.key))
-        : [];
-      const chosen = selectedMatches.length > 0 ? selectedMatches : eligible;
+        : eligible;
       return {
         entries: chosen.map(({ row, currentReading }) => ({
           roomId: row.roomId,
@@ -324,7 +315,7 @@ export default function WaterManagementPage() {
         keys: chosen.map(({ key }) => key),
       };
     },
-    [rows, edits, isMeterBased, minCubicMeters, selectedKeys]
+    [rows, edits, selectedKeys]
   );
 
   const executeSave = async finalize => {
@@ -373,7 +364,7 @@ export default function WaterManagementPage() {
     if (entries.length === 0) return;
     setConfirmAction({
       title: `Chốt kỳ nước ${formatUtilityMonth(month)}?`,
-      message: `Xác nhận chốt tiền nước cho ${entries.length} phòng theo phương thức "${WATER_METHOD_META[method]?.shortLabel}". Sau khi chốt, bản ghi nước sẽ lưu snapshot đơn giá và chuyển sang chỉ đọc.`,
+      message: `Xác nhận chốt tiền nước cho ${entries.length} phòng theo điều khoản áp dụng cho từng đợt thuê. Sau khi chốt, hệ thống lưu đơn giá đã áp dụng và khóa bản ghi.`,
       confirmLabel: `Chốt kỳ nước (${entries.length} phòng)`,
       onConfirm: () => {
         setConfirmAction(null);
@@ -423,16 +414,22 @@ export default function WaterManagementPage() {
     return <HostSetupRequired kind="rooms" onRefresh={() => navigate(0)} />;
   }
 
-  const methodMeta = method ? WATER_METHOD_META[method] : null;
-  const recordedCount = stats.saved + stats.finalized + (isMeterBased ? stats.validDirtyCount : 0);
+  const recordedCount = stats.saved + stats.finalized + stats.validDirtyCount;
   const unrecordedCount = stats.unrecorded + stats.needsAttention;
-
-  const bannerMethodBadge = ledger?.configured && methodMeta
+  const methodMeta = WATER_METHOD_META[ledger?.calculationMethod];
+  const hasLegacyPrices = rows.some(row => row.pricingSource === 'LEGACY_PROPERTY');
+  const hasContractPrices = rows.some(row => row.pricingSource === 'CONTRACT');
+  const bannerMethodBadge = methodMeta && ledger?.waterUnitPrice != null
     ? {
-        text: `${methodMeta.shortLabel} (${money(ledger.waterUnitPrice).replace(/\s*₫/, '')} ${methodMeta.unit})`,
+        text: methodMeta.shortLabel + ' (' + money(ledger.waterUnitPrice).replace(/\s*₫/, '') + ' ' + methodMeta.unit + ')',
         tone: 'teal',
       }
-    : { text: 'Chưa cấu hình thu nước', tone: 'amber' };
+    : ledger?.configured
+      ? { text: 'Theo từng đợt thuê', tone: 'teal' }
+      : { text: ledgerState.loading ? 'Đang tải' : 'Thiếu thông tin tính tiền nước', tone: 'amber' };
+  const waterGroups = Object.keys(WATER_METHOD_META).map(method => ({
+    method, rows: filteredRows.filter(row => row.calculationMethod === method),
+  })).filter(group => group.rows.length > 0);
 
   const finalizePreview = collectEntries(true, true).entries.length;
   const savePreview = collectEntries(false, true).entries.length;
@@ -441,11 +438,11 @@ export default function WaterManagementPage() {
     <UtilityTableFooter
       selectedCount={selectedKeys.size}
       selectedSubtotal={selectedSubtotal}
-      canSave={isMeterBased ? savePreview > 0 : false}
+      canSave={savePreview > 0}
       canFinalize={finalizePreview > 0}
       finalizeCount={finalizePreview}
-      primaryIsFinalize={!isMeterBased}
-      primaryLabel={isMeterBased ? 'Lưu chỉ số & tính tiền' : 'Xác nhận & chốt tiền nước'}
+      primaryIsFinalize={!hasMeterRows}
+      primaryLabel={hasMeterRows ? 'Lưu chỉ số & tính tiền' : 'Xác nhận & chốt tiền nước'}
       finalizeLabel="Chốt kỳ nước"
       busy={saving}
       editable={ledger?.editable && ledger?.configured}
@@ -465,13 +462,7 @@ export default function WaterManagementPage() {
           </span>
           <div>
             <h1>Quản lý nước</h1>
-            <p>
-              {method === 'FIXED_PER_ROOM'
-                ? 'Áp dụng mức thu cố định hàng tháng cho từng phòng theo cấu hình nhà trọ.'
-                : method === 'PER_PERSON'
-                  ? 'Tự động tính tiền nước theo số người đang thuê trong từng phòng.'
-                  : 'Ghi chỉ số nước, hệ thống tự tính sản lượng và lập tiền nước theo cấu hình đã chọn.'}
-            </p>
+            <p>Phương thức thu và đơn giá nước được lấy từ hợp đồng của từng đợt thuê.</p>
           </div>
         </div>
 
@@ -495,21 +486,6 @@ export default function WaterManagementPage() {
           >
             <History size={16} aria-hidden="true" />
           </button>
-          <Link
-            className="ut-btn-secondary"
-            to={utilitiesPath('water-settings', { propertyId: activePropertyId, month })}
-            onClick={e => {
-              if (stats.dirty > 0) {
-                e.preventDefault();
-                guardUnsaved('chuyển sang Cấu hình thu nước', () =>
-                  navigate(utilitiesPath('water-settings', { propertyId: activePropertyId, month }))
-                );
-              }
-            }}
-          >
-            <Settings size={15} aria-hidden="true" />
-            <span>Cấu hình thu nước</span>
-          </Link>
           <MotionButton
             type="button"
             className="ut-btn-primary"
@@ -541,26 +517,13 @@ export default function WaterManagementPage() {
             Thử lại
           </MotionButton>
         </StateView>
-      ) : !ledger.configured ? (
-        <section className="ut-empty-card is-config-empty" role="status">
-          <span className="ut-header-emblem is-water" aria-hidden="true" style={{ width: 52, height: 52 }}>
-            <Droplet size={26} />
-          </span>
-          <h3>Nhà trọ chưa được cấu hình cách tính tiền nước.</h3>
-          <p>
-            Hãy thiết lập phương thức thu nước (theo khối m³, thu cố định hoặc theo số người) cho{' '}
-            <strong>{activeProperty.name}</strong>. Hệ thống sẽ tự động áp dụng cho toàn bộ phòng.
-          </p>
-          <Link
-            className="ut-btn-primary"
-            to={utilitiesPath('water-settings', { propertyId: activePropertyId, month })}
-          >
-            <Settings size={15} aria-hidden="true" />
-            <span>Thiết lập cách tính nước</span>
-          </Link>
-        </section>
       ) : (
         <>
+          {hasLegacyPrices && (
+            <p className="ut-confirm-note" role="status">
+              {hasContractPrices ? 'Một số đợt thuê cũ' : 'Các đợt thuê cũ'} đang dùng đơn giá đã lưu của nhà trọ vì hợp đồng chưa ghi điều khoản nước.
+            </p>
+          )}
           {/* Compact Filter Bar + 3 Inline Stat Chips */}
           <UtilityFilters
             search={search}
@@ -601,41 +564,31 @@ export default function WaterManagementPage() {
                 Xóa bộ lọc
               </button>
             </div>
-          ) : method === 'METER_BASED' ? (
-            <WaterMeterReadingTable
-              propertyId={activePropertyId}
-              rows={filteredRows}
-              edits={edits}
-              selectedKeys={selectedKeys}
-              minCubicMeters={minCubicMeters}
-              editable={ledger.editable}
-              onToggleRow={handleToggleRow}
-              onToggleAll={handleToggleAll}
-              onChangeReading={handleChangeReading}
-              onBulkPaste={handleBulkPaste}
-              onOpenBaseline={(row, kind) => setBaselineTarget({ row, kind })}
-              footer={tableFooter}
-            />
-          ) : method === 'PER_PERSON' ? (
-            <WaterPerPersonTable
-              propertyId={activePropertyId}
-              rows={filteredRows}
-              selectedKeys={selectedKeys}
-              editable={ledger.editable}
-              onToggleRow={handleToggleRow}
-              onToggleAll={handleToggleAll}
-              footer={tableFooter}
-            />
           ) : (
-            <WaterFixedFeeTable
-              propertyId={activePropertyId}
-              rows={filteredRows}
-              selectedKeys={selectedKeys}
-              editable={ledger.editable}
-              onToggleRow={handleToggleRow}
-              onToggleAll={handleToggleAll}
-              footer={tableFooter}
-            />
+            <>
+              {waterGroups.map(({ method, rows: groupRows }, index) => {
+                const Table = method === "METER_BASED" ? WaterMeterReadingTable
+                  : method === "PER_PERSON" ? WaterPerPersonTable : WaterFixedFeeTable;
+                return (
+                  <section key={method} className="ut-water-method-group" aria-label={WATER_METHOD_META[method].shortLabel}>
+                    {waterGroups.length > 1 && <h2>{WATER_METHOD_META[method].shortLabel}</h2>}
+                    <Table
+                      propertyId={activePropertyId}
+                      rows={groupRows}
+                      edits={edits}
+                      selectedKeys={selectedKeys}
+                      editable={ledger.editable}
+                      onToggleRow={handleToggleRow}
+                      onToggleAll={handleToggleAll}
+                      onChangeReading={handleChangeReading}
+                      onBulkPaste={handleBulkPaste}
+                      onOpenBaseline={(row, kind) => setBaselineTarget({ row, kind })}
+                      footer={index === waterGroups.length - 1 ? tableFooter : null}
+                    />
+                  </section>
+                );
+              })}
+            </>
           )}
         </>
       )}
@@ -681,7 +634,7 @@ export default function WaterManagementPage() {
         <Modal title="Ghi chỉ số nước tháng mới" onClose={() => setNewMonthModal(null)}>
           <div className="ut-modal-body">
             <p className="ut-confirm-note" style={{ marginTop: 0 }}>
-              Chọn tháng muốn mở bảng quản lý nước cho <strong>{activeProperty.name}</strong>. Phương thức thu nước và chỉ số cũ sẽ được hệ thống áp dụng tự động.
+              Chọn tháng muốn mở bảng quản lý nước cho <strong>{activeProperty.name}</strong>. Hệ thống tự lấy cách tính từ hợp đồng và chỉ số từ kỳ trước.
             </p>
             <label className="ut-form-field">
               <span>Chọn kỳ thu nước</span>

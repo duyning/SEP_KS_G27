@@ -1,0 +1,529 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  BellDot,
+  Building2,
+  MessageSquare,
+  ShieldAlert,
+  Users,
+  X,
+} from 'lucide-react';
+import { useMessaging } from '../../../context/messagingState.js';
+import { messagingApi, messagingHubApi } from '../../../services/messaging.js';
+import MessageThread from '../../../components/messaging/MessageThread.jsx';
+import GroupChatThread from '../../../components/messaging/GroupChatThread.jsx';
+import IncidentDetailDrawer from '../../../components/messaging/IncidentDetailDrawer.jsx';
+import HostIncidentsPanel from '../../../components/messaging/HostIncidentsPanel.jsx';
+import HostConversationSidebar from './components/HostConversationSidebar.jsx';
+import HostConversationInfo from './components/HostConversationInfo.jsx';
+import '../../../styles/messaging.css';
+import '../../../styles/host-messages.css';
+
+export default function HostMessagesPage() {
+  const chat = useMessaging();
+  const [params, setParams] = useSearchParams();
+
+  const selectedConvId = Number(params.get('conversation')) || null;
+  const selectedGroupId = Number(params.get('group')) || null;
+  const activeTab = params.get('tab') === 'incidents' ? 'incidents' : 'chat';
+  const paramIncidentId = Number(params.get('incident')) || null;
+  const paramPropertyId = Number(params.get('propertyId')) || null;
+
+  const [filter, setFilter] = useState('ALL');
+  const [searchQ, setSearchQ] = useState('');
+  const [selectedPropertyId, setSelectedPropertyId] = useState(paramPropertyId);
+  const [infoOpen, setInfoOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
+
+  // Unified Messaging Hub + 1-to-1 Inbox state
+  const [hub, setHub] = useState({
+    isHost: true,
+    groups: [],
+    totalGroupUnread: 0,
+    hostTenantContacts: [],
+    hostProperties: [],
+    pendingIncidentCount: 0,
+  });
+  const [hubLoading, setHubLoading] = useState(true);
+  const [directInbox, setDirectInbox] = useState({ items: [], loading: true, error: '' });
+  const [hubTick, setHubTick] = useState(0);
+
+  // Right Info Panel data
+  const [groupDetail, setGroupDetail] = useState(null);
+  const [directConv, setDirectConv] = useState(null);
+  const [directAttachments, setDirectAttachments] = useState([]);
+  const [panelIncidents, setPanelIncidents] = useState([]);
+
+  // Drawer & banners
+  const [openIncidentId, setOpenIncidentId] = useState(paramIncidentId);
+  const [banner, setBanner] = useState({ tone: '', text: '' });
+  const [openingTenantId, setOpeningTenantId] = useState(null);
+  const openedRecipientRef = useRef('');
+
+  useEffect(() => {
+    document.title = 'Tin nhắn & hỗ trợ | NestHub Room Host Portal';
+  }, []);
+
+  useEffect(() => {
+    if (paramIncidentId) setOpenIncidentId(paramIncidentId);
+  }, [paramIncidentId]);
+
+  useEffect(() => {
+    if (paramPropertyId) setSelectedPropertyId(paramPropertyId);
+  }, [paramPropertyId]);
+
+  // Handle /host/messages?recipient=<id> deep links
+  useEffect(() => {
+    const recipient = Number(params.get('recipient'));
+    const post = Number(params.get('post'));
+    if (!recipient || openedRecipientRef.current === params.toString()) return;
+    openedRecipientRef.current = params.toString();
+    messagingApi
+      .open(recipient, post ? { kind: 'COMMUNITY_POST', referenceId: post } : null)
+      .then(opened => {
+        setParams({ conversation: String(opened.conversation.id) }, { replace: true });
+        setHubTick(v => v + 1);
+      })
+      .catch(err => setBanner({ tone: 'danger', text: err.message || 'Không thể mở hội thoại.' }));
+  }, [params, setParams]);
+
+  // Load Hub data (host groups, automatic tenant contacts, properties, pending incident KPI)
+  useEffect(() => {
+    const c = new AbortController();
+    messagingHubApi
+      .hub(c.signal)
+      .then(data => {
+        if (!c.signal.aborted && data) {
+          setHub(prev => ({ ...prev, ...data }));
+          setHubLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setHubLoading(false);
+      });
+    return () => c.abort();
+  }, [chat.revision, hubTick]);
+
+  // Load 1-to-1 direct conversations (shared backend)
+  useEffect(() => {
+    const c = new AbortController();
+    const timer = setTimeout(() => {
+      messagingApi
+        .inbox(0, searchQ.trim(), c.signal)
+        .then(data => {
+          if (!c.signal.aborted) {
+            setDirectInbox({ items: data.items || [], loading: false, error: '' });
+          }
+        })
+        .catch(err => {
+          if (!c.signal.aborted) {
+            setDirectInbox(old => ({ ...old, loading: false, error: err.message }));
+          }
+        });
+    }, searchQ.trim() ? 220 : 0);
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [searchQ, chat.revision, hubTick]);
+
+  // Load Group Detail & Incidents when a group is selected
+  useEffect(() => {
+    if (!selectedGroupId || activeTab !== 'chat') {
+      setGroupDetail(null);
+      return undefined;
+    }
+    const c = new AbortController();
+    Promise.all([
+      messagingHubApi.groupDetail(selectedGroupId, c.signal),
+      messagingHubApi.groupIncidents(selectedGroupId, c.signal).catch(() => []),
+    ])
+      .then(([detail, incs]) => {
+        if (c.signal.aborted) return;
+        setGroupDetail(detail);
+        setPanelIncidents(incs || []);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) setGroupDetail(null);
+      });
+    return () => c.abort();
+  }, [selectedGroupId, activeTab, chat.revision, hubTick]);
+
+  // Load Direct Shared Attachments & Incidents when a 1-to-1 conversation is selected
+  useEffect(() => {
+    if (!selectedConvId || activeTab !== 'chat') {
+      setDirectConv(null);
+      setDirectAttachments([]);
+      return undefined;
+    }
+    const c = new AbortController();
+    Promise.all([
+      messagingHubApi.directAttachments(selectedConvId, c.signal).catch(() => []),
+      messagingHubApi.directIncidents(selectedConvId, c.signal).catch(() => []),
+    ]).then(([atts, incs]) => {
+      if (c.signal.aborted) return;
+      setDirectAttachments(atts || []);
+      setPanelIncidents(incs || []);
+    });
+    return () => c.abort();
+  }, [selectedConvId, activeTab, chat.revision, hubTick]);
+
+  // Map direct conversations by peerId and conversationId for O(1) enrichment
+  const directByPeerId = useMemo(() => {
+    const map = new Map();
+    for (const conv of directInbox.items) {
+      if (conv.peer?.id) map.set(conv.peer.id, conv);
+    }
+    return map;
+  }, [directInbox.items]);
+
+  const directById = useMemo(() => {
+    const map = new Map();
+    for (const conv of directInbox.items) map.set(conv.id, conv);
+    return map;
+  }, [directInbox.items]);
+
+  // Real KPI stats from backend (never hardcoded)
+  const kpiStats = useMemo(() => {
+    const directUnread = directInbox.items.reduce((sum, item) => sum + (item.unreadCount || 0), 0);
+    const groupUnread = Number(hub.totalGroupUnread || 0);
+    const totalConversations = directInbox.items.length + (hub.groups?.length || 0);
+    return {
+      conversations: totalConversations,
+      unread: directUnread + groupUnread,
+      groups: hub.groups?.length || 0,
+      pendingIncidents: Number(hub.pendingIncidentCount || 0),
+    };
+  }, [directInbox.items, hub]);
+
+  const qLower = searchQ.trim().toLowerCase();
+
+  // Filtered Property Groups
+  const filteredGroups = useMemo(() => {
+    return (hub.groups || []).filter(g => {
+      if (selectedPropertyId && g.propertyId !== selectedPropertyId) return false;
+      if (filter === 'UNREAD' && !(g.unreadCount > 0)) return false;
+      if (qLower) {
+        const hay = `${g.title || ''} ${g.propertyName || ''} ${g.lastMessage || ''}`.toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+  }, [hub.groups, selectedPropertyId, filter, qLower]);
+
+  // Active-contract tenants enriched with their existing 1-to-1 conversation
+  const filteredTenantContacts = useMemo(() => {
+    return (hub.hostTenantContacts || [])
+      .map(contact => {
+        const conversation =
+          (contact.existingConversationId && directById.get(contact.existingConversationId)) ||
+          directByPeerId.get(contact.tenantId) ||
+          null;
+        return { contact, conversation };
+      })
+      .filter(({ contact, conversation }) => {
+        if (selectedPropertyId && contact.propertyId !== selectedPropertyId) return false;
+        if (filter === 'UNREAD' && !((conversation?.unreadCount || 0) > 0)) return false;
+        if (qLower) {
+          const hay = `${contact.tenantName || ''} ${contact.roomNumber || ''} ${contact.propertyName || ''} ${conversation?.lastMessage || ''}`.toLowerCase();
+          if (!hay.includes(qLower)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aUnread = a.conversation?.unreadCount || 0;
+        const bUnread = b.conversation?.unreadCount || 0;
+        if ((aUnread > 0) !== (bUnread > 0)) return bUnread - aUnread;
+        const aTime = a.conversation?.updatedAt ? new Date(a.conversation.updatedAt).getTime() : 0;
+        const bTime = b.conversation?.updatedAt ? new Date(b.conversation.updatedAt).getTime() : 0;
+        if (aTime !== bTime) return bTime - aTime;
+        return (a.contact.roomNumber || '').localeCompare(b.contact.roomNumber || '');
+      });
+  }, [hub.hostTenantContacts, directById, directByPeerId, selectedPropertyId, filter, qLower]);
+
+  // Other 1-to-1 conversations
+  const otherConversations = useMemo(() => {
+    if (selectedPropertyId) return [];
+    const activeTenantIds = new Set((hub.hostTenantContacts || []).map(c => c.tenantId));
+    return directInbox.items.filter(conv => {
+      if (conv.peer?.id && activeTenantIds.has(conv.peer.id)) return false;
+      if (filter === 'UNREAD' && !(conv.unreadCount > 0)) return false;
+      return true;
+    });
+  }, [directInbox.items, hub.hostTenantContacts, selectedPropertyId, filter]);
+
+  // Active tenant contact metadata for currently selected 1-to-1 conversation
+  const activeTenantContact = useMemo(() => {
+    if (!selectedConvId) return null;
+    const peerId = directConv?.peer?.id || directById.get(selectedConvId)?.peer?.id;
+    return (
+      (hub.hostTenantContacts || []).find(
+        c => c.existingConversationId === selectedConvId || (peerId && c.tenantId === peerId)
+      ) || null
+    );
+  }, [selectedConvId, directConv, directById, hub.hostTenantContacts]);
+
+  const selectGroup = useCallback(
+    groupId => setParams({ group: String(groupId) }),
+    [setParams]
+  );
+
+  const selectConversation = useCallback(
+    convId => setParams({ conversation: String(convId) }),
+    [setParams]
+  );
+
+  const clearSelection = useCallback(() => setParams({}), [setParams]);
+
+  const toggleIncidentsTab = useCallback(() => {
+    if (activeTab === 'incidents') {
+      setParams({});
+    } else {
+      setParams({ tab: 'incidents' });
+    }
+  }, [activeTab, setParams]);
+
+  async function handleOpenTenantContact(contact, existingConv) {
+    const convId = existingConv?.id || contact.existingConversationId;
+    if (convId) {
+      selectConversation(convId);
+      return;
+    }
+    if (openingTenantId === contact.tenantId) return;
+    setOpeningTenantId(contact.tenantId);
+    setBanner({ tone: '', text: '' });
+    try {
+      const opened = await messagingApi.open(contact.tenantId, null);
+      selectConversation(opened.conversation.id);
+      setHubTick(v => v + 1);
+    } catch (err) {
+      setBanner({ tone: 'danger', text: err.message || 'Không thể mở hội thoại với người thuê.' });
+    } finally {
+      setOpeningTenantId(null);
+    }
+  }
+
+  async function handleMessageMember(member) {
+    if (!member?.userId) return;
+    const existing = directByPeerId.get(member.userId);
+    if (existing) {
+      selectConversation(existing.id);
+      return;
+    }
+    try {
+      const opened = await messagingApi.open(member.userId, null);
+      selectConversation(opened.conversation.id);
+      setHubTick(v => v + 1);
+    } catch (err) {
+      setBanner({ tone: 'danger', text: err.message || 'Không thể mở hội thoại riêng với thành viên này.' });
+    }
+  }
+
+  const refreshAll = useCallback(() => {
+    setHubTick(v => v + 1);
+    chat.refresh();
+  }, [chat]);
+
+  const hasSelection = Boolean(selectedGroupId || selectedConvId);
+  const activeMode = selectedGroupId ? 'GROUP' : selectedConvId ? 'DIRECT' : null;
+  const peerSubtitle = activeTenantContact
+    ? `${activeTenantContact.roomNumber ? `Phòng ${activeTenantContact.roomNumber}` : 'Phòng'} · ${activeTenantContact.propertyName}`
+    : 'Hội thoại cá nhân';
+
+  return (
+    <div className={`hmsg-page ${hasSelection ? 'has-selection' : ''}`}>
+      {/* Compact Header & Inline Statistics Bar (no duplicated H1 — Host Topbar already shows "Tin nhắn & hỗ trợ") */}
+      <div className="hmsg-subbar">
+        <div className="hmsg-subbar-left">
+          <p className="hmsg-subbar-desc">Kết nối và hỗ trợ người thuê của bạn.</p>
+          <div className="hmsg-stats-bar" aria-label="Thống kê nhanh">
+            <span className="hmsg-stat-chip">
+              <MessageSquare size={13} aria-hidden="true" />
+              <span>Hội thoại</span>
+              <strong>{kpiStats.conversations}</strong>
+            </span>
+            <button
+              type="button"
+              className={`hmsg-stat-chip is-clickable ${kpiStats.unread > 0 ? 'is-warn' : ''}`}
+              onClick={() => {
+                if (activeTab === 'incidents') setParams({});
+                setFilter('UNREAD');
+              }}
+            >
+              <BellDot size={13} aria-hidden="true" />
+              <span>Chưa đọc</span>
+              <strong>{kpiStats.unread}</strong>
+            </button>
+            <button
+              type="button"
+              className="hmsg-stat-chip is-clickable"
+              onClick={() => {
+                if (activeTab === 'incidents') setParams({});
+                setFilter('GROUP');
+              }}
+            >
+              <Users size={13} aria-hidden="true" />
+              <span>Nhóm nhà trọ</span>
+              <strong>{kpiStats.groups}</strong>
+            </button>
+            <button
+              type="button"
+              className={`hmsg-stat-chip is-clickable ${kpiStats.pendingIncidents > 0 ? 'is-danger' : ''}`}
+              onClick={() => setParams({ tab: 'incidents' })}
+            >
+              <ShieldAlert size={13} aria-hidden="true" />
+              <span>Sự cố chờ xử lý</span>
+              <strong>{kpiStats.pendingIncidents}</strong>
+            </button>
+          </div>
+        </div>
+
+        <div className="hmsg-subbar-actions">
+          <button
+            type="button"
+            className={activeTab === 'incidents' ? 'hmsg-btn-secondary' : 'hmsg-btn-primary'}
+            onClick={toggleIncidentsTab}
+          >
+            {activeTab === 'incidents' ? (
+              <>
+                <MessageSquare size={15} aria-hidden="true" />
+                <span>Quay lại Tin nhắn</span>
+              </>
+            ) : (
+              <>
+                <ShieldAlert size={15} aria-hidden="true" />
+                <span>Quản lý sự cố</span>
+                {kpiStats.pendingIncidents > 0 && (
+                  <span className="hmsg-cta-badge">{kpiStats.pendingIncidents}</span>
+                )}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {banner.text && (
+        <div className={`msg-banner is-${banner.tone || 'info'}`} role="status">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{banner.text}</span>
+          <button type="button" aria-label="Đóng thông báo" onClick={() => setBanner({ tone: '', text: '' })}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'incidents' ? (
+        <div className="hmsg-incidents-wrap">
+          <HostIncidentsPanel
+            refreshTick={hubTick + chat.revision}
+            onOpenIncident={id => setOpenIncidentId(id)}
+          />
+        </div>
+      ) : (
+        <div className={`hmsg-workspace ${infoOpen && hasSelection ? 'has-right-panel' : ''}`}>
+          {/* Column 1: Conversation Sidebar (280–300px) */}
+          <HostConversationSidebar
+            searchQ={searchQ}
+            onSearchChange={setSearchQ}
+            selectedPropertyId={selectedPropertyId}
+            onPropertyChange={setSelectedPropertyId}
+            hostProperties={hub.hostProperties || []}
+            filter={filter}
+            onFilterChange={setFilter}
+            groups={filteredGroups}
+            tenantContacts={filteredTenantContacts}
+            allTenantContacts={hub.hostTenantContacts || []}
+            otherConversations={otherConversations}
+            selectedGroupId={selectedGroupId}
+            selectedConvId={selectedConvId}
+            loading={hubLoading || directInbox.loading}
+            openingTenantId={openingTenantId}
+            onSelectGroup={selectGroup}
+            onSelectConversation={selectConversation}
+            onOpenTenantContact={handleOpenTenantContact}
+          />
+
+          {/* Column 2: Chat Workspace (flex 1, independent message list scroll) */}
+          <section className="hmsg-center-pane" aria-label="Khung trò chuyện">
+            {activeMode === 'GROUP' ? (
+              <GroupChatThread
+                key={`host-group-${selectedGroupId}`}
+                groupId={selectedGroupId}
+                pinnedMessages={groupDetail?.pinnedMessages || []}
+                canReportIncident={false}
+                infoOpen={infoOpen}
+                onToggleInfo={() => setInfoOpen(v => !v)}
+                onOpenIncident={id => setOpenIncidentId(id)}
+                onBack={clearSelection}
+                onRefreshHub={refreshAll}
+              />
+            ) : activeMode === 'DIRECT' ? (
+              <MessageThread
+                key={`host-dm-${selectedConvId}`}
+                id={selectedConvId}
+                peerSubtitle={peerSubtitle}
+                onBack={clearSelection}
+                onConversationLoaded={conv => setDirectConv(conv)}
+                onOpenIncident={id => setOpenIncidentId(id)}
+                canReportIncident={false}
+                canManageIncidents={true}
+                infoOpen={infoOpen}
+                onToggleInfo={() => setInfoOpen(v => !v)}
+              />
+            ) : (
+              <div className="hmsg-empty-workspace">
+                <span className="hmsg-empty-icon" aria-hidden="true">
+                  <Building2 size={28} />
+                </span>
+                <h2>Chọn một hội thoại để bắt đầu</h2>
+                <p>
+                  Trao đổi trực tiếp với người thuê, đăng thông báo chính thức trong nhóm nhà trọ hoặc
+                  theo dõi báo cáo sự cố ngay trong Room Host Portal.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Column 3: Collapsible Accordion Details Panel (Drawer on Tablet/Small Desktop, Sheet on Mobile) */}
+          {infoOpen && hasSelection && (
+            <>
+              <div
+                className="hmsg-info-backdrop"
+                aria-hidden="true"
+                onClick={() => setInfoOpen(false)}
+              />
+              <HostConversationInfo
+                mode={activeMode}
+                groupDetail={groupDetail}
+                directConversation={directConv || directById.get(selectedConvId)}
+                tenantContact={activeTenantContact}
+                directAttachments={directAttachments}
+                incidents={panelIncidents}
+                onOpenIncident={id => setOpenIncidentId(id)}
+                onMessageMember={handleMessageMember}
+                onGroupMutated={refreshAll}
+                onClose={() => setInfoOpen(false)}
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Incident Detail & Resolution Drawer */}
+      <IncidentDetailDrawer
+        incidentId={openIncidentId}
+        onClose={() => {
+          setOpenIncidentId(null);
+          if (params.get('incident')) {
+            const next = new URLSearchParams(params);
+            next.delete('incident');
+            setParams(next, { replace: true });
+          }
+        }}
+        onUpdated={refreshAll}
+      />
+    </div>
+  );
+}

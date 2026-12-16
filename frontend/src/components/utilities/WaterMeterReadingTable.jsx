@@ -24,7 +24,6 @@ export default function WaterMeterReadingTable({
   rows = [],
   edits = {},
   selectedKeys,
-  minCubicMeters = 0,
   editable = true,
   onToggleRow,
   onToggleAll,
@@ -106,7 +105,7 @@ export default function WaterMeterReadingTable({
           <tbody>
             {rows.map((row, rowIndex) => {
               const key = meterRowKey(row);
-              const ev = evaluateMeterRow(row, edits[key], minCubicMeters);
+              const ev = evaluateMeterRow(row, edits[key]);
               const isFinal = row.status === 'FINALIZED';
               const isMissingInitial = row.status === 'MISSING_INITIAL';
               const isIssue = row.status === 'ISSUE';
@@ -286,7 +285,7 @@ export default function WaterMeterReadingTable({
       <div className="ut-mobile-list" aria-label="Danh sách ghi nước trên di động">
         {rows.map(row => {
           const key = meterRowKey(row);
-          const ev = evaluateMeterRow(row, edits[key], minCubicMeters);
+          const ev = evaluateMeterRow(row, edits[key]);
           const isFinal = row.status === 'FINALIZED';
           const isMissingInitial = row.status === 'MISSING_INITIAL';
           const isIssue = row.status === 'ISSUE';

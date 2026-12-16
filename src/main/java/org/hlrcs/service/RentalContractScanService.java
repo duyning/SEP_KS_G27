@@ -208,16 +208,41 @@ public class RentalContractScanService {
 
     public Map<String, String> scanTenantIdentity(Integer roomId, boolean consent, List<MultipartFile> files) {
         contracts.owned(roomId);
-        return scanIdentity(consent, () -> tenantVlm.read(files));
+        return scanIdentity(consent, () -> {
+            var images = TenantIdentityVlm.uploadedImages(files);
+            var details = scanContractCard(images);
+            if (details == null) return Map.of();
+            var fields = new LinkedHashMap<String, String>();
+            fields.put("identity", details.landlordIdentity());
+            fields.put("name", details.landlordName());
+            fields.put("address", details.landlordAddress());
+            fields.put("birthDate", Objects.toString(details.landlordBirthDate(), null));
+            fields.put("identityDate", Objects.toString(details.landlordIdentityDate(), null));
+            fields.put("identityPlace", details.landlordIdentityPlace());
+            fields.values().removeIf(Objects::isNull);
+            return fields;
+        });
     }
 
     public LandlordIdentityReader.Details scanLandlordIdentity(Integer roomId, boolean consent) {
         return scanIdentity(consent, () -> {
             var images = contracts.landlordIdentityImages(roomId);
             if (images.isEmpty()) throw new BadRequestException("Không tìm thấy ảnh CCCD trong hồ sơ chủ trọ đã duyệt.");
-            var scanned = LandlordIdentityReader.Details.fromScan(tenantVlm.readStored(images));
-            return LandlordIdentityReader.readQr(images).map(qr -> qr.fillFromScan(scanned)).orElse(scanned);
+            return scanContractCard(images);
         });
+    }
+
+    private LandlordIdentityReader.Details scanContractCard(List<TenantIdentityVlm.StoredImage> images) {
+        var qr = LandlordIdentityReader.readQr(images);
+        if (qr.isPresent() && !qr.get().landlordAddress().isBlank()) return qr.get();
+        LandlordIdentityReader.Details scanned;
+        try {
+            scanned = LandlordIdentityReader.Details.fromScan(tenantVlm.readStored(images));
+        } catch (AppException failure) {
+            if (qr.isPresent() && failure.getStatus().is5xxServerError()) return qr.get();
+            throw failure;
+        }
+        return qr.map(card -> card.fillFromScan(scanned)).orElse(scanned);
     }
 
     private <T> T scanIdentity(boolean consent, java.util.function.Supplier<T> read) {

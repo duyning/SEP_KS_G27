@@ -139,7 +139,8 @@ test('FeatureUpgradeGate, HostPlans, and CSS satisfy layout, entitlement separat
   const hostPlans = read('src/components/HostPlans.jsx');
   const card = read('src/components/subscription/SubscriptionPlanCard.jsx');
   const css = read('src/styles/feature-upgrade-gate.css');
-  const layout = read('src/layouts/PortalLayout.jsx');
+  const hostNav = read('src/routing/host-navigation.js');
+  const hostSidebar = read('src/components/layout/HostSidebar.jsx');
 
   // Shared FeatureUpgradeGate sections & accessible semantics
   assert.match(gate, /Tính năng nâng cao/);
@@ -171,11 +172,11 @@ test('FeatureUpgradeGate, HostPlans, and CSS satisfy layout, entitlement separat
   assert.match(card, /Hỗ trợ \{highlightedFeatureLabel\}/);
 
   // Sidebar keeps all 4 menus accessible with optional lock indicator
-  assert.match(layout, /\/host\/utilities\/electricity/);
-  assert.match(layout, /\/host\/utilities\/water/);
-  assert.match(layout, /\/host\/billing/);
-  assert.match(layout, /\/host\/billing\/settings/);
-  assert.match(layout, /portal-nav-plan-lock/);
+  assert.match(hostNav, /\/host\/utilities\/electricity/);
+  assert.match(hostNav, /\/host\/utilities\/water/);
+  assert.match(hostNav, /\/host\/billing/);
+  assert.match(hostNav, /\/host\/billing\/settings/);
+  assert.match(hostSidebar, /hsb-lock-chip/);
 
   // Responsive max-width, 3 -> 2 -> 1 grid, reduced motion, no fixed viewport height trap
   assert.match(css, /max-width:\s*1000px/);

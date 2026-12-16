@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.request.RentalContractRequest;
 import org.hlrcs.dto.request.RoomBillingRequest;
 import org.hlrcs.entity.Property;
+import org.hlrcs.entity.PropertyUtilityConfig;
 import org.hlrcs.entity.RoomBill;
 import org.hlrcs.entity.RoomBill.DispatchStatus;
 import org.hlrcs.entity.RoomBill.InvoiceType;
@@ -1362,17 +1363,16 @@ public class RoomBillingService {
                     || (elecBilled && waterNotApplicable) || (waterBilled && elecNotApplicable);
             if (!utilAlreadyCovered && !futureLease) {
                 if ("UNRECORDED".equals(elecStatus)) {
-                    utilityMissing.add("Thiếu chỉ số điện");
+                    utilityMissing.add(UtilityModuleService.resolveElectricityTerms(terms, propUtilCfg) == null
+                            ? "Hợp đồng chưa có đơn giá điện" : "Thiếu chỉ số điện");
                 } else if ("SAVED".equals(elecStatus)) {
                     utilityMissing.add("Chưa chốt chỉ số điện");
                 }
                 if ("UNRECORDED".equals(waterStatus)) {
-                    boolean noWaterConfig = propUtilCfg == null || propUtilCfg.getWaterCalculationMethod() == null;
-                    if (noWaterConfig && (terms == null || terms.waterUnit() == null)) {
-                        utilityMissing.add("Chưa cấu hình cách tính nước");
-                    } else {
-                        utilityMissing.add("Thiếu chỉ số nước");
-                    }
+                    var waterTerms = UtilityModuleService.resolveWaterTerms(terms, propUtilCfg);
+                    utilityMissing.add(waterTerms == null ? "Hợp đồng chưa có điều khoản nước" :
+                            waterTerms.method() == PropertyUtilityConfig.WaterCalculationMethod.METER_BASED
+                                    ? "Thiếu chỉ số nước" : "Chưa chốt dữ liệu nước");
                 } else if ("SAVED".equals(waterStatus)) {
                     utilityMissing.add("Chưa chốt dữ liệu nước");
                 }
@@ -1923,8 +1923,8 @@ public class RoomBillingService {
 
     private BigDecimal effectiveElectricityRate(RoomUtilityService.BillingPeriod period, RentalContractRequest terms,
                                                 org.hlrcs.entity.PropertyUtilityConfig propCfg) {
-        if (terms != null && terms.electricityPrice() != null) return terms.electricityPrice();
-        if (propCfg != null && propCfg.getElectricityUnitPrice() != null) return propCfg.getElectricityUnitPrice();
+        var electricityTerms = UtilityModuleService.resolveElectricityTerms(terms, propCfg);
+        if (electricityTerms != null) return electricityTerms.unitPrice();
         return period.room().getRoomType() != null ? period.room().getRoomType().getElectricityPrice() : null;
     }
 
@@ -1942,17 +1942,11 @@ public class RoomBillingService {
     private String resolveWaterModeLabel(RoomUtilityReading reading, RentalContractRequest terms,
                                          org.hlrcs.entity.PropertyUtilityConfig propCfg, boolean notApplicable) {
         if (notApplicable) return "Không áp dụng";
-        RoomUtilityReading.WaterMode mode = reading != null && reading.getWaterMode() != null
+        var waterTerms = UtilityModuleService.resolveWaterTerms(terms, propCfg);
+        RoomUtilityReading.WaterMode mode = reading != null && reading.effectiveWaterStatus() == ReadingStatus.FINALIZED
                 ? reading.getWaterMode()
-                : (propCfg != null && propCfg.getWaterCalculationMethod() != null
-                ? propCfg.getWaterCalculationMethod().toLegacyMode() : null);
-        if (mode == null && terms != null && terms.waterUnit() != null) {
-            String u = terms.waterUnit().strip().toLowerCase(Locale.ROOT);
-            if (u.contains("người")) mode = RoomUtilityReading.WaterMode.PER_PERSON;
-            else if (u.contains("tháng") || u.contains("phòng") || u.contains("cố định")) mode = RoomUtilityReading.WaterMode.FIXED;
-            else mode = RoomUtilityReading.WaterMode.METER;
-        }
-        if (mode == null) return "Theo đồng hồ (m³)";
+                : waterTerms == null ? null : waterTerms.method().toLegacyMode();
+        if (mode == null) return "Thiếu điều khoản nước";
         return switch (mode) {
             case METER -> "Theo đồng hồ (m³)";
             case PER_PERSON -> "Theo đầu người";

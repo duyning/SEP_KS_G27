@@ -19,4 +19,6 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
     boolean existsByQrImageId(String qrImageId);
     boolean existsByQrImageIdAndIdNot(String qrImageId, Long id);
     List<BankAccount> findByIdInAndLandlordId(Collection<Long> ids, Integer landlordId);
+    List<BankAccount> findByLandlordIdAndSepayAccountIdIsNotNull(Integer landlordId);
+    Optional<BankAccount> findByLandlordIdAndSepayAccountId(Integer landlordId, String sepayAccountId);
 }

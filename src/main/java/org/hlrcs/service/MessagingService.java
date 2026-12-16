@@ -143,6 +143,20 @@ public class MessagingService {
     public CommunityImageService.ImageContent attachment(Long id,Long attachmentId){
         User user=viewer();owned(id,user.getUserId(),false);return media.content(id,attachmentId);
     }
+    @Transactional(readOnly=true)
+    public List<Message> searchMessages(Long id,String query){
+        User user=viewer();var c=owned(id,user.getUserId(),false);
+        String clean=query==null?"":query.trim();
+        if(clean.isEmpty()||clean.length()>100)return List.of();
+        String term="%"+clean.toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        Integer peerId=peer(c,user.getUserId()).getUserId();
+        return messages.search(id,term,PageRequest.of(0,40)).stream().map(m->message(m,user.getUserId(),peerId)).toList();
+    }
+    @Transactional(readOnly=true)
+    public List<MessagingMediaService.Attachment> sharedAttachments(Long id){
+        User user=viewer();owned(id,user.getUserId(),false);
+        return media.sharedInConversation(id);
+    }
     @Transactional
     public Conversation markRead(Long id,long through) {
         User user=viewer();var c=owned(id,user.getUserId(),true);

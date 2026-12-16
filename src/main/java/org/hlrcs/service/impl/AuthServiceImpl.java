@@ -47,6 +47,10 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
     private final UserCapabilityRepository userCapabilityRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private org.hlrcs.service.PropertyGroupLifecycleService propertyGroupLifecycle;
+
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
@@ -106,6 +110,9 @@ public class AuthServiceImpl implements AuthService {
             savedUser = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             throw new AppException("Email hoặc số điện thoại đã được sử dụng.", HttpStatus.CONFLICT);
+        }
+        if (propertyGroupLifecycle != null) {
+            try { propertyGroupLifecycle.syncForVerifiedUser(savedUser); } catch (Exception ignored) {}
         }
 
         String token = tokenProvider.generateTokenFromUser(savedUser);
@@ -205,6 +212,9 @@ public class AuthServiceImpl implements AuthService {
             }
         } else if (user.getStatus() != UserStatus.ACTIVE) {
             throw new AppException("Tài khoản của bạn đã bị vô hiệu hóa.", HttpStatus.FORBIDDEN);
+        }
+        if (propertyGroupLifecycle != null) {
+            try { propertyGroupLifecycle.syncForVerifiedUser(user); } catch (Exception ignored) {}
         }
 
         List<String> capabilities = userCapabilityRepository.findByUser_UserIdAndStatus(user.getUserId(), "ACTIVE")

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -51,7 +51,11 @@ export default function PaymentCheckoutDialog({
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState('');
   const [contactMessage, setContactMessage] = useState('');
+  const contactFormId = useId();
   const contactFlight = useRef(false);
+  const returnToPayment = useRef(false);
+  const dialogContent = useRef(null);
+  const footerAction = useRef(null);
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
@@ -92,6 +96,13 @@ export default function PaymentCheckoutDialog({
   useEffect(() => {
     if (!canEditContact) setEditingContact(false);
   }, [canEditContact]);
+  useEffect(() => {
+    if (showContactForm || savingContact || !returnToPayment.current) return;
+    returnToPayment.current = false;
+    const body = dialogContent.current?.closest('.modal-body');
+    if (body) body.scrollTop = 0;
+    footerAction.current?.focus({ preventScroll: true });
+  }, [showContactForm, savingContact]);
   const isAwaitingExpirySync = isPending && countdown.timedOut;
   const isPaid = order.status === 'PAID';
   const isExpired = order.status === 'EXPIRED';
@@ -102,7 +113,20 @@ export default function PaymentCheckoutDialog({
     ? depositRoomName(roomNumber)
     : `Phòng #${order.roomId}`;
   const confirmedAtText = formatConfirmedAtVi(order.confirmedAt);
-  const stepperStep = isPaid ? 3 : 2;
+  const stepperStep = showContactForm ? 1 : isPaid ? 3 : 2;
+
+  function handleEditContact() {
+    returnToPayment.current = true;
+    setContactError('');
+    setContactMessage('');
+    setToast(null);
+    setEditingContact(true);
+  }
+
+  function handleCancelContact() {
+    setEditingContact(false);
+    setContactError('');
+  }
 
   async function handleCopy(key, label, value) {
     const result = await copyTextSafe(value, label);
@@ -115,7 +139,7 @@ export default function PaymentCheckoutDialog({
 
   async function handleSaveContact(event) {
     event.preventDefault();
-    if (!canEditContact || contactFlight.current) return;
+    if (!canEditContact || isOffline || contactFlight.current) return;
     const contact = readDepositContact(event.currentTarget);
     const invalid = validateDepositContact(contact);
     if (invalid) {
@@ -167,7 +191,9 @@ export default function PaymentCheckoutDialog({
     }
   }
 
-  const headerTitle = isWaitingTransfer
+  const headerTitle = showContactForm
+    ? 'Sửa thông tin đặt cọc'
+    : isWaitingTransfer
     ? 'Thanh toán đặt cọc'
     : isPaid
     ? order.paymentMethod === 'CASH'
@@ -177,10 +203,31 @@ export default function PaymentCheckoutDialog({
 
   const footer = (
     <div className="pbd-sticky-bar pbd-payment-actions">
-      {isPending ? (
+      {showContactForm ? (
         <>
-          <button type="button" className="pbd-btn pbd-btn-sm" disabled={savingContact} onClick={onClose}>
-            Đóng
+          <button type="button" className="pbd-btn pbd-btn-sm" disabled={savingContact} onClick={handleCancelContact}>
+            Hủy sửa
+          </button>
+          <button
+            type="submit"
+            form={contactFormId}
+            className="pbd-btn pbd-btn-primary"
+            disabled={savingContact || isOffline}
+          >
+            {savingContact ? 'Đang lưu…' : 'Lưu và tiếp tục'}
+          </button>
+        </>
+      ) : isPending ? (
+        <>
+          <button
+            ref={footerAction}
+            type="button"
+            className="pbd-btn pbd-btn-sm"
+            disabled={savingContact}
+            onClick={canEditContact ? handleEditContact : onClose}
+            aria-label={canEditContact ? 'Quay lại bước Thông tin' : undefined}
+          >
+            {canEditContact ? 'Quay lại' : 'Đóng'}
           </button>
           {onCheckStatus && (
             <button
@@ -196,6 +243,7 @@ export default function PaymentCheckoutDialog({
         </>
       ) : (
         <button
+          ref={footerAction}
           type="button"
           className="pbd-btn pbd-btn-primary pbd-btn-full"
           disabled={savingContact}
@@ -213,19 +261,25 @@ export default function PaymentCheckoutDialog({
       subtitle={`Mã đơn: ${order.orderCode}`}
       className="pbd-modal pbd-payment-modal"
       maxWidth={isWaitingTransfer ? '620px' : '540px'}
-      onClose={onClose}
+      onClose={showContactForm ? handleCancelContact : onClose}
+      closeOnBackdrop={!showContactForm}
       closeDisabled={savingContact}
       footer={footer}
     >
-      <div className="pbd-dialog-scroll">
-        <BookingStepper currentStep={stepperStep} />
+      <div ref={dialogContent} className="pbd-dialog-scroll">
+        <BookingStepper
+          currentStep={stepperStep}
+          onEditInformation={canEditContact && !savingContact ? handleEditContact : undefined}
+        />
 
         {/* Network Offline Alert */}
         {isOffline && (
           <div className="pbd-alert is-danger" role="alert">
             <div className="pbd-alert-main">
               <WifiOff size={17} aria-hidden="true" />
-              <p>Mất kết nối mạng. Hệ thống sẽ tiếp tục cập nhật trạng thái thanh toán ngay khi có mạng trở lại.</p>
+              <p>{showContactForm
+                ? 'Mất kết nối mạng. Bạn có thể sửa thông tin và lưu khi có mạng trở lại.'
+                : 'Mất kết nối mạng. Hệ thống sẽ tiếp tục cập nhật trạng thái thanh toán ngay khi có mạng trở lại.'}</p>
             </div>
           </div>
         )}
@@ -485,26 +539,13 @@ export default function PaymentCheckoutDialog({
         <section className="pbd-form-card" aria-labelledby="pbd-receipt-contact-heading">
           <h4 id="pbd-receipt-contact-heading">Thông tin người đặt cọc</h4>
           {showContactForm ? (
-            <form className="deposit-form deposit-contact-form" onSubmit={handleSaveContact}>
+            <form id={contactFormId} className="deposit-form deposit-contact-form" onSubmit={handleSaveContact} noValidate>
               <DepositContactFields
                 contact={{ name: order.tenantName, phone: order.tenantPhone, email: order.tenantEmail }}
                 disabled={savingContact}
                 autoFocus
                 helpId="pbd-receipt-email-help"
               />
-              <div className="deposit-contact-actions">
-                <button
-                  type="button"
-                  className="pbd-btn pbd-btn-sm"
-                  disabled={savingContact}
-                  onClick={() => { setEditingContact(false); setContactError(''); }}
-                >
-                  Hủy sửa
-                </button>
-                <button type="submit" className="pbd-btn pbd-btn-primary pbd-btn-sm" disabled={savingContact}>
-                  {savingContact ? 'Đang lưu…' : 'Lưu thông tin'}
-                </button>
-              </div>
             </form>
           ) : (
             <>
@@ -513,10 +554,8 @@ export default function PaymentCheckoutDialog({
                 <div><dt>Số điện thoại</dt><dd>{order.tenantPhone || 'Chưa cập nhật'}</dd></div>
                 <div><dt>Email</dt><dd>{order.tenantEmail || 'Chưa cập nhật'}</dd></div>
               </dl>
-              {canEditContact && (
-                <button type="button" className="pbd-btn pbd-btn-sm" onClick={() => {
-                  setEditingContact(true); setContactError(''); setContactMessage('');
-                }}>
+              {canEditContact && !savingContact && (
+                <button type="button" className="pbd-btn pbd-btn-sm" onClick={handleEditContact}>
                   Sửa thông tin liên hệ
                 </button>
               )}

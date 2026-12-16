@@ -17,6 +17,7 @@ import {
 import VndMoneyInput from './VndMoneyInput.jsx';
 import RentalContractScanPanel from './RentalContractScanPanel.jsx';
 import TenantIdentityUpload from './TenantIdentityUpload.jsx';
+import ContractGroupStatusCard from './messaging/ContractGroupStatusCard.jsx';
 import {MotionButton} from './motion/MotionUI.jsx';
 import {
   CONTRACT_LABELS,
@@ -51,6 +52,8 @@ export default function RentalContractEditor({
   landlordIdentityStatus,
   landlordScanError,
   onScanLandlordIdentity,
+  onLandlordCardRead,
+  landlordScanMode,
   onSkipLandlordPreparation,
   electricityHandoverHint=null,
   catalogError,
@@ -72,8 +75,8 @@ export default function RentalContractEditor({
   const draft=drafts[selected];
   const landlordPreparing=landlordIdentityStatus==='loading'||landlordIdentityStatus==='scanning';
   const landlordProgress=landlordIdentityStatus==='scanning'
-    ? 'Đang đọc chữ trên ảnh CCCD Bên A…'
-    : 'Đang lấy thông tin CCCD Bên A từ hồ sơ…';
+    ? 'AI đang đọc ảnh CCCD Bên A để bổ sung thông tin…'
+    : 'Đang đọc mã QR trên CCCD Bên A bằng ZXing…';
   const occupants=contractOccupants(draft);
   const mode=draft.sourceMode;
   const isHouse=draft.template===HOUSE_RENTAL_TEMPLATE;
@@ -388,7 +391,7 @@ export default function RentalContractEditor({
               <p className="rc-error" role="alert">{landlordScanError}</p>
             )}
             {landlordIdentityStatus==='available'&&!landlordScanError&&draft.landlordIdentity&&draft.landlordAddress&&(
-              <p className="rc-success-note" role="status">Đã điền thông tin CCCD Bên A.</p>
+              <p className="rc-success-note" role="status">Đã đọc CCCD Bên A. Hãy kiểm tra ở bước Hai bên.</p>
             )}
 
             {mode==='template'?(
@@ -469,8 +472,12 @@ export default function RentalContractEditor({
                   <h3 id={`rc-landlord-heading-${selected}`}>Bên cho thuê (Bên A)</h3>
                   <p role="status">
                     {landlordPreparing?landlordProgress:
-                      landlordIdentityStatus==='available'?'Đã lấy thông tin từ CCCD đã nộp. Hãy kiểm tra và bổ sung các mục còn trống.':
-                      'Chưa đọc được thông tin từ CCCD đã nộp. Bạn có thể điền các mục còn trống.'}
+                      landlordIdentityStatus==='available' ? (
+                        landlordScanMode==='QR_ONLY'?'Đã đọc mã QR bằng ZXing. Hãy kiểm tra thông tin Bên A.':
+                        landlordScanMode==='VLM_ONLY'?'AI đã đọc ảnh CCCD. Hãy kiểm tra thông tin Bên A.':
+                        landlordScanMode==='QR_PLUS_VLM'?'Đã đọc mã QR và bổ sung thông tin bằng AI. Hãy kiểm tra lại.':
+                        'Đã đọc CCCD Bên A. Hãy kiểm tra lại thông tin.'
+                      ):'Bạn có thể chọn ảnh CCCD rõ hơn hoặc điền thông tin Bên A.'}
                   </p>
                 </div>
               </div>
@@ -495,7 +502,7 @@ export default function RentalContractEditor({
               (!draft.landlordIdentity||!draft.landlordAddress)&&(
                 <div className="rc-consent-box">
                   <p id={`rc-landlord-scan-help-${selected}`} className="rc-consent-sub">
-                    Hai mặt CCCD đã nộp có thể được gửi tới {catalog.tenantIdentityScanProvider||'dịch vụ đọc ảnh'} để đọc chữ và điền vào hợp đồng.
+                    Nếu mã QR thiếu thông tin, NestHub sẽ gửi ảnh đã nộp tới {catalog.tenantIdentityScanProvider||'dịch vụ đọc ảnh'} để AI đọc.
                   </p>
                   <MotionButton
                     type="button"
@@ -504,11 +511,17 @@ export default function RentalContractEditor({
                     onClick={onScanLandlordIdentity}
                   >
                     <ScanLine size={14} aria-hidden="true"/>
-                    {landlordScanError?'Đồng ý quét lại CCCD':'Đồng ý gửi ảnh để quét'}
+                    {landlordScanError?'Quét lại ảnh đã nộp':'Quét ảnh đã nộp'}
                   </MotionButton>
                 </div>
               )}
             {landlordScanError&&<p className="rc-error" role="alert">{landlordScanError}</p>}
+            {!landlordPreparing&&(!draft.landlordIdentity||!draft.landlordAddress)&&(
+              <TenantIdentityUpload key={`landlord-${selected}`} roomId={selected}
+                available={catalog?.tenantIdentityScanAvailable===true}
+                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD bên cho thuê"
+                onRead={onLandlordCardRead}/>
+            )}
 
             {!showLandlordFields?(
               <dl className="rc-summary-dl">
@@ -570,7 +583,7 @@ export default function RentalContractEditor({
             </div>
             <div className="rc-grid">
               <TenantIdentityUpload key={selected} roomId={selected} available={catalog?.tenantIdentityScanAvailable===true}
-                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD người thuê chính" onRead={applyIdentity}/>
+                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD người thuê chính" onRead={details=>applyIdentity(details)}/>
               {renderField('tenantName',{required:true,labelText:'Ông / Bà (Họ tên Bên B)',placeholder:'Nhập họ và tên người thuê'})}
               {renderField('tenantPhone',{required:true,maxLength:20,type:'tel',labelText:'Số điện thoại',placeholder:'Nhập số điện thoại liên hệ'})}
               {renderField('tenantEmail',{maxLength:255,type:'email',labelText:'Email người thuê',placeholder:'Nhập email để nhận hóa đơn'})}
@@ -585,6 +598,14 @@ export default function RentalContractEditor({
                 </select>
               </div>
             </div>
+
+            <ContractGroupStatusCard
+              preview={{
+                propertyName: property?.name || catalog?.propertyName || room?.propertyName || '',
+                roomNumber: room?.roomNumber || '',
+                tenantEmail: draft.tenantEmail || '',
+              }}
+            />
 
             {!isHouse&&<div className="rc-subtoggle-wrap">
               <button

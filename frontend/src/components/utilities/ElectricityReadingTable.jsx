@@ -25,7 +25,6 @@ export default function ElectricityReadingTable({
   edits = {},
   selectedKeys,
   editable = true,
-  configured = true,
   onToggleRow,
   onToggleAll,
   onChangeReading,
@@ -65,7 +64,7 @@ export default function ElectricityReadingTable({
       const targetKeys = [];
       for (let i = startRowIndex; i < rows.length && targetKeys.length < values.length; i++) {
         const r = rows[i];
-        if (editable && configured && (r.status === 'UNRECORDED' || r.status === 'SAVED')) {
+        if (editable && (r.status === 'UNRECORDED' || r.status === 'SAVED')) {
           targetKeys.push(meterRowKey(r));
         }
       }
@@ -73,7 +72,7 @@ export default function ElectricityReadingTable({
         onBulkPaste(targetKeys.map((key, idx) => [key, values[idx]]));
       }
     },
-    [rows, editable, configured, onBulkPaste]
+    [rows, editable, onBulkPaste]
   );
 
   return (
@@ -112,7 +111,7 @@ export default function ElectricityReadingTable({
               const isMissingInitial = row.status === 'MISSING_INITIAL';
               const isIssue = row.status === 'ISSUE';
               const isFuture = row.status === 'FUTURE_LEASE';
-              const canType = editable && configured && !isFinal && !isMissingInitial && !isIssue && !isFuture;
+              const canType = editable && !isFinal && !isMissingInitial && !isIssue && !isFuture;
               const checked = selectedKeys.has(key);
 
               const rowClass = [
@@ -221,7 +220,7 @@ export default function ElectricityReadingTable({
                           className="ut-micro-link"
                           to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}
                         >
-                          Bổ sung hồ sơ <ExternalLink size={11} aria-hidden="true" />
+                          Kiểm tra đợt thuê <ExternalLink size={11} aria-hidden="true" />
                         </Link>
                       </div>
                     ) : isFuture ? (
@@ -291,7 +290,7 @@ export default function ElectricityReadingTable({
           const isMissingInitial = row.status === 'MISSING_INITIAL';
           const isIssue = row.status === 'ISSUE';
           const isFuture = row.status === 'FUTURE_LEASE';
-          const canType = editable && configured && !isFinal && !isMissingInitial && !isIssue && !isFuture;
+          const canType = editable && !isFinal && !isMissingInitial && !isIssue && !isFuture;
 
           return (
             <article key={`m-${key}`} className={`ut-mobile-card ${ev.dirty ? 'is-dirty' : ''} ${ev.error ? 'is-error' : ''}`}>
@@ -317,7 +316,7 @@ export default function ElectricityReadingTable({
                 <div className="ut-issue-inline">
                   <small>{row.issue}</small>
                   <Link className="ut-micro-link" to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}>
-                    Bổ sung hồ sơ <ExternalLink size={11} />
+                    Kiểm tra đợt thuê <ExternalLink size={11} aria-hidden="true" />
                   </Link>
                 </div>
               ) : isFuture ? (
@@ -355,6 +354,9 @@ export default function ElectricityReadingTable({
                       )}
                     </label>
                   </div>
+                  {row.unitPrice != null && (
+                    <p className="ut-muted-text" style={{ margin: 0 }}>Đơn giá {money(row.unitPrice)}/kWh</p>
+                  )}
                   {ev.error && <small className="ut-cell-error" role="alert">{ev.error}</small>}
                   <div className="ut-mobile-card-foot">
                     <span>

@@ -33,6 +33,8 @@ public class MessagingMediaService {
     }
     public List<Attachment> metadata(Long messageId){return attachments.metadata(messageId).stream()
         .map(a->new Attachment(a.getId(),a.getType(),a.getFileName(),a.getContentType(),a.getByteSize())).toList();}
+    public List<Attachment> sharedInConversation(Long conversationId){return attachments.sharedInConversation(conversationId, org.springframework.data.domain.PageRequest.of(0, 30)).stream()
+        .map(a->new Attachment(a.getId(),a.getType(),a.getFileName(),a.getContentType(),a.getByteSize())).toList();}
     public boolean matches(Long messageId,List<Upload> files){
         var stored=attachments.metadata(messageId);if(stored.size()!=files.size())return false;
         for(int i=0;i<stored.size();i++)if(!stored.get(i).getDigest().equals(files.get(i).digest())

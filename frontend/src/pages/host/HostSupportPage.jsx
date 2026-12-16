@@ -1,633 +1,590 @@
-import UIField from '../../components/common/Field.jsx';
-import { MotionButton, AnimatePresence } from '../../components/motion/MotionUI.jsx';
-import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  LifeBuoy,
-  Plus,
-  RotateCcw,
-  Search,
-  Filter,
-  Clock,
-  CheckCircle2,
   AlertCircle,
-  Eye,
-  MessageSquare,
-  Send,
   Building2,
+  CheckCircle2,
+  Clock,
+  Eye,
   FileText,
-  User,
+  Headset,
+  Inbox,
+  LayoutGrid,
   List,
-  LayoutGrid
+  MessageSquare,
+  Plus,
+  Search,
+  User,
+  X,
 } from 'lucide-react';
-import { MOCK_HOST_SUPPORT, MOCK_HOST_PROPERTY } from '../../fixtures/mockHostData.js';
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.jsx';
-import Modal from '../../components/common/Modal.jsx';
-import StatusBadge from '../../components/common/StatusBadge.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { hostApi } from '../../services/host.js';
+import {
+  appendSupportReply,
+  createHostSupportTicket,
+  loadSupportTickets,
+  subscribeSupportTickets,
+} from '../../services/support-tickets-store.js';
+import Pagination from '../../components/common/Pagination.jsx';
 import { useToast } from '../../components/PortalUI.jsx';
+import CreateSupportTicketModal from '../../components/support/CreateSupportTicketModal.jsx';
+import TicketDetailDrawer, {
+  SupportStatusBadge,
+} from '../../components/support/TicketDetailDrawer.jsx';
+import {
+  SUPPORT_CATEGORIES,
+  SUPPORT_STATUS_TABS,
+  computeSupportStats,
+  filterAndSortSupportRequests,
+  formatSupportDate,
+  getCategoryLabel,
+} from '../../components/support/support-helpers.js';
+import '../../styles/host-support-center.css';
 
-const SUPPORT_CATEGORIES = [
-  { value: 'PROPERTY_LISTING', label: 'Nhà trọ & thông tin đăng' },
-  { value: 'VERIFICATION', label: 'Xác minh / xét duyệt nhà trọ' },
-  { value: 'ROOMS_AVAILABILITY', label: 'Phòng & biểu phí dịch vụ' },
-  { value: 'ACCOUNT', label: 'Tài khoản & phân quyền' },
-  { value: 'OTHER', label: 'Vấn đề kỹ thuật khác' }
-];
+const PAGE_SIZE = 8;
 
 export default function HostSupportPage() {
+  const { user } = useAuth();
   const notify = useToast();
-  const [requests, setRequests] = useState(MOCK_HOST_SUPPORT);
+
+  const [requests, setRequests] = useState(() => loadSupportTickets());
+  const [properties, setProperties] = useState([]);
+  const [loadError, setLoadError] = useState('');
+
+  // Keep Host support list & drawer synchronized with Staff portal updates
+  useEffect(() => subscribeSupportTickets(setRequests), []);
+
   const [viewMode, setViewMode] = useState('table');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('PENDING');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sortOrder, setSortOrder] = useState('NEWEST');
+  const [page, setPage] = useState(1);
 
-  // Modal States
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [selectedRequestId, setSelectedRequestId] = useState(null);
 
-  // New Request Form State
-  const [formSubject, setFormSubject] = useState('');
-  const [formCategory, setFormCategory] = useState('');
-  const [formContent, setFormContent] = useState('');
-  const [formReply, setFormReply] = useState('');
-
-  // KPIs
-  const totalCount = requests.length;
-  const pendingCount = requests.filter(r => r.status === 'PENDING').length;
-  const inProgressCount = requests.filter(r => r.status === 'IN_PROGRESS' || r.status === 'WAITING_FOR_HOST').length;
-  const resolvedCount = requests.filter(r => r.status === 'RESOLVED').length;
-
-  const filteredRequests = useMemo(() => {
-    return requests
-      .filter(item => {
-        if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-        if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
-        if (search) {
-          const q = search.toLowerCase();
-          const matchTitle = item.subject?.toLowerCase().includes(q) || item.title?.toLowerCase().includes(q);
-          const matchCode = item.ticketCode?.toLowerCase().includes(q) || item.code?.toLowerCase().includes(q) || item.id?.toLowerCase().includes(q);
-          const matchContent = item.content?.toLowerCase().includes(q) || item.description?.toLowerCase().includes(q);
-          if (!matchTitle && !matchCode && !matchContent) return false;
+  // Load real host properties so host can optionally tag a property on a support ticket.
+  useEffect(() => {
+    const controller = new AbortController();
+    hostApi
+      .property(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.records)) {
+          setProperties(data.records.filter(r => r && r.name));
         }
-        return true;
       })
-      .sort((a, b) => {
-        if (sortOrder === 'NEWEST') return new Date(b.createdAt) - new Date(a.createdAt);
-        return new Date(a.createdAt) - new Date(b.createdAt);
+      .catch(() => {
+        // Non-blocking: support center remains usable even if property list is unavailable.
       });
-  }, [requests, statusFilter, categoryFilter, search, sortOrder]);
+    return () => controller.abort();
+  }, [user?.userId]);
 
-  const handleCreateSubmit = (e) => {
-    e.preventDefault();
-    if (!formSubject.trim() || !formCategory || !formContent.trim()) {
-      notify('Vui lòng điền đầy đủ các thông tin bắt buộc (*)', 'error');
-      return;
-    }
+  const stats = useMemo(() => computeSupportStats(requests), [requests]);
 
-    const catObj = SUPPORT_CATEGORIES.find(c => c.value === formCategory);
-    const newReq = {
-      id: `REQ-${Date.now()}`,
-      ticketCode: `SP-${Math.floor(1000 + Math.random() * 9000)}`,
-      subject: formSubject,
-      category: formCategory,
-      categoryLabel: catObj ? catObj.label : formCategory,
-      content: formContent,
-      status: 'PENDING',
-      statusLabel: 'Chờ tiếp nhận',
-      createdAt: new Date().toISOString(),
-      replies: [
-        {
-          id: 1,
-          author: MOCK_HOST_PROPERTY.hostName,
-          role: 'HOST',
-          time: new Date().toLocaleString('vi-VN'),
-          text: formContent
-        }
-      ]
-    };
+  const filteredRequests = useMemo(
+    () =>
+      filterAndSortSupportRequests(requests, {
+        statusFilter,
+        categoryFilter,
+        search,
+        sortOrder,
+      }),
+    [requests, statusFilter, categoryFilter, search, sortOrder]
+  );
 
-    setRequests([newReq, ...requests]);
-    setIsCreateOpen(false);
-    setFormSubject('');
-    setFormCategory('');
-    setFormContent('');
-    notify('Đã gửi yêu cầu hỗ trợ tới ban quản trị NestHub!', 'success');
+  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedRequests = useMemo(
+    () => filteredRequests.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredRequests, safePage]
+  );
+
+  const selectedRequest = useMemo(
+    () => requests.find(r => r.id === selectedRequestId) || null,
+    [requests, selectedRequestId]
+  );
+
+  const hasActiveFilters =
+    categoryFilter !== 'ALL' || search.trim().length > 0;
+
+  const handleSelectStatus = nextStatus => {
+    setStatusFilter(nextStatus);
+    setPage(1);
   };
 
-  const handleSendReply = () => {
-    if (!formReply.trim()) return;
-    const updated = {
-      ...selectedRequest,
-      replies: [
-        ...(selectedRequest.replies || []),
-        {
-          id: Date.now(),
-          author: MOCK_HOST_PROPERTY.hostName,
-          role: 'HOST',
-          time: new Date().toLocaleString('vi-VN'),
-          text: formReply
-        }
-      ]
-    };
-    setSelectedRequest(updated);
-    setRequests(prev => prev.map(r => r.id === updated.id ? updated : r));
-    setFormReply('');
-    notify('Đã gửi phản hồi thành công!', 'success');
+  const handleClearFilters = () => {
+    setStatusFilter('ALL');
+    setCategoryFilter('ALL');
+    setSearch('');
+    setPage(1);
+  };
+
+  const handleCreateTicket = async payload => {
+    const { tickets } = createHostSupportTicket({
+      subject: payload.subject,
+      category: payload.category,
+      content: payload.content,
+      propertyId: payload.propertyId || null,
+      propertyName: payload.propertyName || '',
+      hostUser: user,
+    });
+    setRequests(tickets);
+    setIsCreateOpen(false);
+    setStatusFilter('PENDING');
+    setPage(1);
+    notify('Đã gửi yêu cầu hỗ trợ tới đội ngũ NestHub.', 'success');
+  };
+
+  const handleSendReply = async (ticketId, text) => {
+    const authorName = user?.fullName || user?.email || 'Chủ trọ';
+    const { tickets } = appendSupportReply(ticketId, {
+      role: 'HOST',
+      author: authorName,
+      text,
+    });
+    setRequests(tickets);
+    notify('Đã gửi phản hồi bổ sung tới Staff.', 'success');
+  };
+
+  const tabCountFor = key => {
+    if (key === 'PENDING') return stats.pending;
+    if (key === 'IN_PROGRESS') return stats.inProgress;
+    if (key === 'RESOLVED') return stats.resolved;
+    return stats.total;
+  };
+
+  const statCards = [
+    {
+      key: 'ALL',
+      label: 'Tổng yêu cầu',
+      value: stats.total,
+      tone: 'primary',
+      icon: FileText,
+    },
+    {
+      key: 'PENDING',
+      label: 'Chờ tiếp nhận',
+      value: stats.pending,
+      tone: 'warning',
+      icon: Clock,
+    },
+    {
+      key: 'IN_PROGRESS',
+      label: 'Đang xử lý',
+      value: stats.inProgress,
+      tone: 'processing',
+      icon: MessageSquare,
+    },
+    {
+      key: 'RESOLVED',
+      label: 'Đã hoàn tất',
+      value: stats.resolved,
+      tone: 'success',
+      icon: CheckCircle2,
+    },
+  ];
+
+  const renderTicketCard = item => {
+    const title = item.subject || item.title;
+    const content = item.content || item.description;
+    const categoryText = getCategoryLabel(item.category, item.categoryLabel);
+    return (
+      <article
+        key={item.id}
+        className="hsc-card"
+        tabIndex={0}
+        role="button"
+        onClick={() => setSelectedRequestId(item.id)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelectedRequestId(item.id);
+          }
+        }}
+      >
+        <div className="hsc-card-top">
+          <span className="hsc-cat-chip">{categoryText}</span>
+          <SupportStatusBadge status={item.status} label={item.statusLabel} />
+        </div>
+
+        <h3 className="hsc-card-title">{title}</h3>
+        <p className="hsc-card-preview">{content}</p>
+
+        {(item.assignedStaff || item.propertyName) && (
+          <div className="hsc-ticket-submeta">
+            {item.assignedStaff && (
+              <span>
+                <User size={12} aria-hidden="true" />
+                Phụ trách: {item.assignedStaff}
+              </span>
+            )}
+            {item.propertyName && (
+              <span>
+                <Building2 size={12} aria-hidden="true" />
+                {item.propertyName}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="hsc-card-footer">
+          <span className="hsc-date">{formatSupportDate(item.createdAt)}</span>
+          <span className="hsc-btn hsc-btn-sm">
+            <Eye size={13} aria-hidden="true" />
+            <span>Chi tiết</span>
+          </span>
+        </div>
+      </article>
+    );
   };
 
   return (
-    <div className="portal-page-container sp-main-area">
-      <DemoNoticeBanner
-        message="Module Yêu cầu Staff hỗ trợ kết nối trực tiếp với đội ngũ vận hành NestHub. Phản hồi và tạo phiếu hoạt động ngay trên giao diện thử nghiệm."
-      />
+    <div className="hsc-page">
+      {/* Compact Page Header (Host Topbar already displays H1 "Yêu cầu hỗ trợ") */}
+      <header className="hsc-page-header">
+        <p className="hsc-page-subtitle">
+          Kết nối và theo dõi yêu cầu hỗ trợ từ NestHub.
+        </p>
 
-      {/* Header */}
-      <div className="sp-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <div>
-          <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>Gửi và theo dõi các yêu cầu hỗ trợ kỹ thuật, kiểm định và vận hành từ NestHub.</p>
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <MotionButton
+        <div className="hsc-page-actions">
+          <button
             type="button"
-            className="p-button"
-            onClick={() => {
-              setRequests(MOCK_HOST_SUPPORT);
-              notify('Đã làm mới danh sách yêu cầu hỗ trợ', 'info');
-            }}
-          >
-            <RotateCcw size={16} /> Làm mới
-          </MotionButton>
-          <MotionButton
-            type="button"
-            className="p-button primary"
+            className="hsc-btn hsc-btn-primary"
             onClick={() => setIsCreateOpen(true)}
           >
-            <Plus size={16} /> Gửi yêu cầu hỗ trợ
-          </MotionButton>
+            <Plus size={16} aria-hidden="true" />
+            <span>Gửi yêu cầu hỗ trợ</span>
+          </button>
         </div>
-      </div>
+      </header>
 
-      {/* Info Notice Banner */}
-      <section className="support-info-banner" style={{ background: '#f0fdfa', border: '1px solid #ccfbf1', borderRadius: '10px', padding: '14px 18px', marginBottom: '20px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-        <span style={{ fontSize: '20px' }}>ℹ️</span>
-        <div style={{ fontSize: '13px', color: '#134e4a', lineHeight: '1.5' }}>
-          Đội ngũ vận hành NestHub tiếp nhận xử lý các vấn đề về hiển thị nhà trọ, kiểm định phòng thực tế, cập nhật biểu phí và hỗ trợ kỹ thuật trong giờ hành chính (8h00 - 18h00 từ Thứ 2 đến Thứ 7).
+      {/* Compact Support Information Banner */}
+      <section className="hsc-info-banner" aria-label="Thông tin đội ngũ hỗ trợ">
+        <div className="hsc-info-banner-main">
+          <div className="hsc-info-icon" aria-hidden="true">
+            <Headset size={20} />
+          </div>
+          <div className="hsc-info-copy">
+            <div className="hsc-info-title-row">
+              <h2 className="hsc-info-title">Đội ngũ hỗ trợ NestHub</h2>
+            </div>
+            <p className="hsc-info-desc">
+              Hỗ trợ kỹ thuật, kiểm định hồ sơ nhà trọ và xử lý vấn đề vận hành dành cho chủ trọ.
+            </p>
+          </div>
+        </div>
+
+        <div className="hsc-info-hours">
+          <Clock size={14} aria-hidden="true" />
+          <span>08:00–18:00, Thứ 2–Thứ 7</span>
         </div>
       </section>
 
-      {/* KPIs */}
-      <section className="kpi-metric-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-        <article
-          className="kpi-metric-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => setStatusFilter('ALL')}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Tất cả yêu cầu</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#f0fdfa', color: '#0f766e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <FileText size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#0f172a', marginBottom: '6px' }}>{totalCount}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>Tổng số phiếu đã gửi</div>
-        </article>
-
-        <article
-          className="kpi-metric-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'PENDING' ? '2px solid #f59e0b' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => setStatusFilter('PENDING')}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Chờ tiếp nhận</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Clock size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#d97706', marginBottom: '6px' }}>{pendingCount}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>Chờ Staff phân công</div>
-        </article>
-
-        <article
-          className="kpi-metric-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'IN_PROGRESS' ? '2px solid #3b82f6' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => setStatusFilter('IN_PROGRESS')}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Đang xử lý</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <MessageSquare size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#2563eb', marginBottom: '6px' }}>{inProgressCount}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>Staff đang hỗ trợ</div>
-        </article>
-
-        <article
-          className="kpi-metric-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'RESOLVED' ? '2px solid #10b981' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => setStatusFilter('RESOLVED')}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Đã hoàn tất</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#10b981', marginBottom: '6px' }}>{resolvedCount}</div>
-          <div style={{ fontSize: '12px', color: '#64748b' }}>Đã phản hồi & giải quyết</div>
-        </article>
+      {/* 4 Interactive Statistics Cards */}
+      <section className="hsc-stats-grid" aria-label="Thống kê yêu cầu hỗ trợ">
+        {statCards.map(card => {
+          const Icon = card.icon;
+          const active = statusFilter === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={`hsc-stat-card tone-${card.tone}${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              onClick={() => handleSelectStatus(card.key)}
+            >
+              <div className="hsc-stat-meta">
+                <span className="hsc-stat-label">{card.label}</span>
+                <span className="hsc-stat-value">{card.value}</span>
+              </div>
+              <span className="hsc-stat-icon" aria-hidden="true">
+                <Icon size={19} />
+              </span>
+            </button>
+          );
+        })}
       </section>
 
-      {/* Toolbar & Filters */}
-      <section className="sp-toolbar-box" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '16px', marginBottom: '20px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', flex: 1, minWidth: '240px', gap: '8px', alignItems: 'center' }}>
-            <div style={{ position: 'relative', width: '100%' }}>
-              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-              <input
-                type="text"
-                placeholder="Tìm theo mã (#SP...), tiêu đề, nội dung..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px 9px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-              />
-            </div>
+      {/* Unified Ticket Management Container */}
+      <section className="hsc-panel" aria-label="Danh sách yêu cầu hỗ trợ">
+        <div className="hsc-panel-head">
+          <div className="hsc-panel-title-wrap">
+            <h2 className="hsc-panel-title">Danh sách yêu cầu</h2>
+            <span className="hsc-count-pill">{filteredRequests.length} phiếu</span>
+          </div>
+        </div>
+
+        {/* Single-Row Desktop Toolbar (no duplicate status dropdown) */}
+        <div className="hsc-toolbar">
+          <div className="hsc-search-wrap">
+            <Search size={15} className="hsc-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              className="hsc-search-input"
+              placeholder="Tìm theo tiêu đề, nội dung hoặc nhân viên phụ trách..."
+              value={search}
+              onChange={e => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Tìm kiếm yêu cầu hỗ trợ"
+            />
+            {search && (
+              <button
+                type="button"
+                className="hsc-search-clear"
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+                aria-label="Xóa từ khóa tìm kiếm"
+                title="Xóa tìm kiếm"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="hsc-toolbar-controls">
             <select
-              aria-label="Lọc loại vấn đề"
+              className="hsc-select"
+              aria-label="Lọc theo loại vấn đề"
               value={categoryFilter}
-              onChange={e => setCategoryFilter(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+              onChange={e => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="ALL">Tất cả loại vấn đề</option>
               {SUPPORT_CATEGORIES.map(c => (
-                <option key={c.value} value={c.value}>{c.label}</option>
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
             </select>
 
             <select
-              aria-label="Lọc trạng thái"
-              value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ tiếp nhận</option>
-              <option value="IN_PROGRESS">Đang xử lý</option>
-              <option value="RESOLVED">Đã hoàn tất</option>
-            </select>
-
-            <select
-              aria-label="Sắp xếp"
+              className="hsc-select"
+              aria-label="Sắp xếp danh sách"
               value={sortOrder}
-              onChange={e => setSortOrder(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+              onChange={e => {
+                setSortOrder(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="NEWEST">Mới nhất</option>
               <option value="OLDEST">Cũ nhất</option>
             </select>
 
-            <div style={{ display: 'flex', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
-              <MotionButton
+            <div className="hsc-view-toggle" role="group" aria-label="Chế độ hiển thị">
+              <button
                 type="button"
-                onClick={() => setViewMode('table')}
-                style={{ padding: '8px 12px', border: 'none', background: viewMode === 'table' ? '#0f766e' : '#fff', color: viewMode === 'table' ? '#fff' : '#64748b', cursor: 'pointer' }}
+                className={`hsc-view-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
                 title="Xem dạng bảng"
+                aria-label="Xem dạng bảng"
+                onClick={() => setViewMode('table')}
               >
-                <List size={16} />
-              </MotionButton>
-              <MotionButton
+                <List size={16} aria-hidden="true" />
+              </button>
+              <button
                 type="button"
-                onClick={() => setViewMode('cards')}
-                style={{ padding: '8px 12px', border: 'none', borderLeft: '1px solid #cbd5e1', background: viewMode === 'cards' ? '#0f766e' : '#fff', color: viewMode === 'cards' ? '#fff' : '#64748b', cursor: 'pointer' }}
-                title="Xem dạng thẻ"
+                className={`hsc-view-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Xem dạng lưới"
+                aria-label="Xem dạng lưới"
+                onClick={() => setViewMode('grid')}
               >
-                <LayoutGrid size={16} />
-              </MotionButton>
+                <LayoutGrid size={16} aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Status Tabs */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <MotionButton
-            type="button"
-            className={`p-button ${statusFilter === 'ALL' ? 'primary' : ''}`}
-            style={{ padding: '6px 14px', fontSize: '13px' }}
-            onClick={() => setStatusFilter('ALL')}
-          >
-            Tất cả ({totalCount})
-          </MotionButton>
-          <MotionButton
-            type="button"
-            className={`p-button ${statusFilter === 'PENDING' ? 'primary' : ''}`}
-            style={{ padding: '6px 14px', fontSize: '13px' }}
-            onClick={() => setStatusFilter('PENDING')}
-          >
-            Chờ tiếp nhận ({pendingCount})
-          </MotionButton>
-          <MotionButton
-            type="button"
-            className={`p-button ${statusFilter === 'IN_PROGRESS' ? 'primary' : ''}`}
-            style={{ padding: '6px 14px', fontSize: '13px' }}
-            onClick={() => setStatusFilter('IN_PROGRESS')}
-          >
-            Đang xử lý ({inProgressCount})
-          </MotionButton>
-          <MotionButton
-            type="button"
-            className={`p-button ${statusFilter === 'RESOLVED' ? 'primary' : ''}`}
-            style={{ padding: '6px 14px', fontSize: '13px' }}
-            onClick={() => setStatusFilter('RESOLVED')}
-          >
-            Đã hoàn tất ({resolvedCount})
-          </MotionButton>
+        {/* Synchronized Status Tabs */}
+        <div className="hsc-tabs" role="tablist" aria-label="Lọc theo trạng thái xử lý">
+          {SUPPORT_STATUS_TABS.map(tab => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`hsc-tab${active ? ' is-active' : ''}`}
+                onClick={() => handleSelectStatus(tab.key)}
+              >
+                <span>{tab.label}</span>
+                <span className="hsc-tab-count">{tabCountFor(tab.key)}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Error / Empty / Data Views */}
+        {loadError ? (
+          <div className="hsc-state" role="alert">
+            <div className="hsc-state-icon is-error" aria-hidden="true">
+              <AlertCircle size={22} />
+            </div>
+            <h3>Không thể tải danh sách yêu cầu</h3>
+            <p>{loadError}</p>
+            <button type="button" className="hsc-btn" onClick={() => setLoadError('')}>
+              <span>Thử lại</span>
+            </button>
+          </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="hsc-state">
+            <div className="hsc-state-icon" aria-hidden="true">
+              <Inbox size={22} />
+            </div>
+            <h3>
+              {hasActiveFilters
+                ? 'Không tìm thấy yêu cầu phù hợp'
+                : 'Chưa có yêu cầu hỗ trợ nào'}
+            </h3>
+            <p>
+              {hasActiveFilters
+                ? 'Thử thay đổi từ khóa tìm kiếm, loại vấn đề hoặc trạng thái để xem thêm phiếu hỗ trợ.'
+                : 'Nếu gặp vấn đề trong quá trình quản lý nhà trọ, hãy gửi yêu cầu để đội ngũ NestHub hỗ trợ.'}
+            </p>
+            {hasActiveFilters ? (
+              <button type="button" className="hsc-btn" onClick={handleClearFilters}>
+                Xóa bộ lọc
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="hsc-btn hsc-btn-primary"
+                onClick={() => setIsCreateOpen(true)}
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>Gửi yêu cầu hỗ trợ</span>
+              </button>
+            )}
+          </div>
+        ) : viewMode === 'table' ? (
+          <>
+            <div className="hsc-table-wrap">
+              <table className="hsc-table">
+                <thead>
+                  <tr>
+                    <th>Tiêu đề & nội dung</th>
+                    <th>Loại vấn đề</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày gửi</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedRequests.map(item => {
+                    const title = item.subject || item.title;
+                    const content = item.content || item.description;
+                    const categoryText = getCategoryLabel(
+                      item.category,
+                      item.categoryLabel
+                    );
+                    const isSelected = selectedRequestId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className={isSelected ? 'is-selected' : ''}
+                        onClick={() => setSelectedRequestId(item.id)}
+                      >
+                        <td className="hsc-ticket-main">
+                          <div className="hsc-ticket-title" title={title}>
+                            {title}
+                          </div>
+                          <div className="hsc-ticket-preview" title={content}>
+                            {content}
+                          </div>
+                          {(item.assignedStaff || item.propertyName) && (
+                            <div className="hsc-ticket-submeta">
+                              {item.assignedStaff && (
+                                <span>
+                                  <User size={12} aria-hidden="true" />
+                                  Phụ trách: {item.assignedStaff}
+                                </span>
+                              )}
+                              {item.propertyName && (
+                                <span>
+                                  <Building2 size={12} aria-hidden="true" />
+                                  {item.propertyName}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span className="hsc-cat-chip">{categoryText}</span>
+                        </td>
+                        <td>
+                          <SupportStatusBadge
+                            status={item.status}
+                            label={item.statusLabel}
+                          />
+                        </td>
+                        <td>
+                          <span className="hsc-date">
+                            {formatSupportDate(item.createdAt)}
+                          </span>
+                        </td>
+                        <td className="hsc-row-actions">
+                          <button
+                            type="button"
+                            className="hsc-btn hsc-btn-sm"
+                            onClick={e => {
+                              e.stopPropagation();
+                              setSelectedRequestId(item.id);
+                            }}
+                          >
+                            <Eye size={14} aria-hidden="true" />
+                            <span>Chi tiết</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Responsive Mobile Ticket Cards */}
+            <div className="hsc-mobile-cards">
+              {paginatedRequests.map(renderTicketCard)}
+            </div>
+          </>
+        ) : (
+          <div className="hsc-cards-grid">
+            {paginatedRequests.map(renderTicketCard)}
+          </div>
+        )}
+
+        {!loadError && filteredRequests.length > 0 && (
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filteredRequests.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={next => setPage(next)}
+          />
+        )}
       </section>
 
-      {/* Main Content List */}
-      {filteredRequests.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '36px', marginBottom: '12px' }}>💬</div>
-          <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a', margin: '0 0 6px 0' }}>Chưa có yêu cầu hỗ trợ nào</h3>
-          <p style={{ fontSize: '14px', color: '#64748b', margin: '0 0 16px 0' }}>Nếu gặp vấn đề khi quản lý nhà trọ, bạn có thể tạo phiếu yêu cầu mới.</p>
-          <MotionButton
-            type="button"
-            className="p-button primary"
-            onClick={() => setIsCreateOpen(true)}
-          >
-            + Gửi yêu cầu hỗ trợ ngay
-          </MotionButton>
-        </div>
-      ) : viewMode === 'table' ? (
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
-              <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                <tr>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px' }}>MÃ PHIẾU</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px' }}>TIÊU ĐỀ & NỘI DUNG</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px' }}>LOẠI VẤN ĐỀ</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px' }}>TRẠNG THÁI</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px' }}>GỬI LÚC</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '700', color: '#475569', fontSize: '12px', textAlign: 'right' }}>THAO TÁC</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRequests.map((item, index) => (
-                  <tr key={item.id} style={{ borderBottom: index < filteredRequests.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                    <td style={{ padding: '14px 16px', fontWeight: '700', color: '#0f766e' }}>
-                      {item.ticketCode || item.code}
-                    </td>
-                    <td style={{ padding: '14px 16px', maxWidth: '380px' }}>
-                      <div style={{ fontWeight: '700', color: '#0f172a', marginBottom: '2px' }}>{item.subject || item.title}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.content || item.description}
-                      </div>
-                      {item.assignedStaff && (
-                        <div style={{ fontSize: '11px', color: '#0f766e', marginTop: '2px' }}>
-                          Phụ trách: {item.assignedStaff}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <span style={{ fontSize: '12px', padding: '3px 8px', borderRadius: '4px', background: '#f1f5f9', color: '#334155' }}>
-                        {item.categoryLabel}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <StatusBadge status={item.status}>{item.statusLabel}</StatusBadge>
-                    </td>
-                    <td style={{ padding: '14px 16px', fontSize: '12px', color: '#64748b' }}>
-                      {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                    </td>
-                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                      <MotionButton
-                        type="button"
-                        className="p-button"
-                        style={{ padding: '6px 10px', fontSize: '12px' }}
-                        onClick={() => setSelectedRequest(item)}
-                      >
-                        <Eye size={14} /> Chi tiết
-                      </MotionButton>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
-          {filteredRequests.map(item => (
-            <div key={item.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#0f766e' }}>{item.ticketCode || item.code}</span>
-                  <h3 style={{ fontSize: '15px', fontWeight: '700', margin: '2px 0 0 0', color: '#0f172a' }}>{item.subject || item.title}</h3>
-                </div>
-                <StatusBadge status={item.status}>{item.statusLabel}</StatusBadge>
-              </div>
+      {/* Create Support Ticket Modal */}
+      <CreateSupportTicketModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={handleCreateTicket}
+        properties={properties}
+      />
 
-              <p style={{ margin: 0, fontSize: '13px', color: '#475569', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                {item.content || item.description}
-              </p>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: '#64748b', marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-                <span>{item.categoryLabel}</span>
-                <MotionButton
-                  type="button"
-                  className="p-button"
-                  style={{ padding: '6px 10px', fontSize: '12px' }}
-                  onClick={() => setSelectedRequest(item)}
-                >
-                  <Eye size={14} /> Chi tiết
-                </MotionButton>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* MODAL 1: CREATE SUPPORT REQUEST */}
-      <AnimatePresence>{isCreateOpen && (
-        <Modal
-          isOpen={true}
-          onClose={() => setIsCreateOpen(false)}
-          title="Gửi yêu cầu hỗ trợ mới"
-        >
-          <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#475569' }}>
-              🔒 Vui lòng không chia sẻ mật khẩu, mã OTP hoặc thông tin ngân hàng trong nội dung yêu cầu.
-            </div>
-
-            <div>
-              <UIField htmlFor="req-title" style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#334155', marginBottom: '4px' }}>
-                Tiêu đề yêu cầu <span style={{ color: '#ef4444' }}>*</span>
-              </UIField>
-              <input
-                id="req-title"
-                type="text"
-                placeholder="Ví dụ: Cần cập nhật lại giá điện sinh hoạt"
-                maxLength={120}
-                value={formSubject}
-                onChange={e => setFormSubject(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-                required
-              />
-            </div>
-
-            <div>
-              <UIField htmlFor="req-cat" style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#334155', marginBottom: '4px' }}>
-                Loại vấn đề <span style={{ color: '#ef4444' }}>*</span>
-              </UIField>
-              <select
-                id="req-cat"
-                value={formCategory}
-                onChange={e => setFormCategory(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', background: '#fff' }}
-                required
-              >
-                <option value="">-- Chọn loại vấn đề --</option>
-                {SUPPORT_CATEGORIES.map(c => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <UIField htmlFor="req-desc" style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#334155', marginBottom: '4px' }}>
-                Mô tả chi tiết <span style={{ color: '#ef4444' }}>*</span>
-              </UIField>
-              <textarea
-                id="req-desc"
-                rows={4}
-                placeholder="Mô tả cụ thể nội dung cần hỗ trợ để Staff có thể xử lý nhanh nhất..."
-                maxLength={1000}
-                value={formContent}
-                onChange={e => setFormContent(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-                required
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-              <MotionButton type="button" className="p-button" onClick={() => setIsCreateOpen(false)}>
-                Hủy
-              </MotionButton>
-              <MotionButton type="submit" className="p-button primary">
-                Gửi yêu cầu
-              </MotionButton>
-            </div>
-          </form>
-        </Modal>
-      )}</AnimatePresence>
-
-      {/* MODAL 2: REQUEST DETAILS & THREAD */}
-      <AnimatePresence>{selectedRequest && (
-        <Modal
-          isOpen={true}
-          onClose={() => setSelectedRequest(null)}
-          title={`Phiếu yêu cầu #${selectedRequest.ticketCode || selectedRequest.code}`}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '12px 16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-              <div>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>Trạng thái:</span>
-                <div style={{ marginTop: '4px' }}>
-                  <StatusBadge status={selectedRequest.status}>{selectedRequest.statusLabel}</StatusBadge>
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>Loại vấn đề:</span>
-                <div style={{ fontSize: '13px', fontWeight: '600', color: '#0f172a' }}>{selectedRequest.categoryLabel}</div>
-              </div>
-            </div>
-
-            <div>
-              <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a', margin: '0 0 6px 0' }}>
-                {selectedRequest.subject || selectedRequest.title}
-              </h3>
-              <p style={{ margin: 0, fontSize: '14px', color: '#334155', lineHeight: '1.5', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                {selectedRequest.content || selectedRequest.description}
-              </p>
-            </div>
-
-            {/* Conversation Messages */}
-            <div>
-              <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', textTransform: 'uppercase', marginBottom: '10px' }}>
-                Trao đổi & Phản hồi
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '240px', overflowY: 'auto' }}>
-                {(selectedRequest.replies && selectedRequest.replies.length > 0) ? (
-                  selectedRequest.replies.map(msg => (
-                    <div
-                      key={msg.id}
-                      style={{
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        background: msg.role === 'HOST' ? '#f0fdfa' : '#f1f5f9',
-                        border: msg.role === 'HOST' ? '1px solid #ccfbf1' : '1px solid #e2e8f0',
-                        alignSelf: msg.role === 'HOST' ? 'flex-end' : 'flex-start',
-                        maxWidth: '85%'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '11px', color: '#64748b', marginBottom: '4px' }}>
-                        <strong>{msg.author}</strong>
-                        <span>{msg.time}</span>
-                      </div>
-                      <div style={{ fontSize: '13px', color: '#1e293b' }}>{msg.text}</div>
-                    </div>
-                  ))
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '20px', fontSize: '13px', color: '#94a3b8' }}>
-                    Chưa có phản hồi nào. Ban quản trị sẽ sớm tiếp nhận yêu cầu của bạn.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Reply Input */}
-            {selectedRequest.status !== 'RESOLVED' && (
-              <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-                <input
-                  type="text"
-                  placeholder="Gửi phản hồi bổ sung cho Staff..."
-                  value={formReply}
-                  onChange={e => setFormReply(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleSendReply(); }}
-                  style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
-                />
-                <MotionButton
-                  type="button"
-                  className="p-button primary"
-                  onClick={handleSendReply}
-                >
-                  <Send size={15} /> Gửi
-                </MotionButton>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
-              <MotionButton type="button" className="p-button" onClick={() => setSelectedRequest(null)}>
-                Đóng
-              </MotionButton>
-            </div>
-          </div>
-        </Modal>
-      )}</AnimatePresence>
+      {/* Right Slide-Over Ticket Detail Drawer */}
+      <TicketDetailDrawer
+        ticket={selectedRequest}
+        onClose={() => setSelectedRequestId(null)}
+        onSendReply={handleSendReply}
+      />
     </div>
   );
 }

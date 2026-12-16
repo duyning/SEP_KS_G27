@@ -123,6 +123,13 @@ public class TenantIdentityVlm {
 
     public Map<String, String> read(List<MultipartFile> files) {
         requireReady(files.size());
+        return scan(uploadedImages(files));
+    }
+
+    static List<StoredImage> uploadedImages(List<MultipartFile> files) {
+        if (files == null || files.isEmpty() || files.size() > 2) {
+            throw new BadRequestException("Chọn một hoặc hai ảnh CCCD JPG/PNG.");
+        }
         var sources = new ArrayList<StoredImage>(files.size());
         for (var file : files) {
             validateImageType(file.getContentType(), file.getSize());
@@ -132,7 +139,7 @@ public class TenantIdentityVlm {
                 throw new BadRequestException("Không mở được ảnh CCCD. Hãy chọn lại tệp JPG/PNG.");
             }
         }
-        return scan(sources);
+        return sources;
     }
 
     Map<String, String> readStored(List<StoredImage> images) {

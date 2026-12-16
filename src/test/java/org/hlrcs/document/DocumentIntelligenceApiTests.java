@@ -9,6 +9,8 @@ import org.hlrcs.entity.enums.UserStatus;
 import org.hlrcs.repository.*;
 import org.hlrcs.security.JwtTokenProvider;
 import org.hlrcs.service.PhoneOtpProvider;
+import org.hlrcs.service.TenantIdentityVlm;
+import org.hlrcs.document.client.DocumentAiServiceClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +32,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -56,6 +59,8 @@ class DocumentIntelligenceApiTests {
     @Autowired ObjectMapper json;
     @Autowired Environment env;
     @MockitoBean PhoneOtpProvider sms;
+    @MockitoBean TenantIdentityVlm vision;
+    @MockitoBean DocumentAiServiceClient hybrid;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -123,6 +128,7 @@ class DocumentIntelligenceApiTests {
         assertThat(scanResp.statusCode()).isEqualTo(200);
         JsonNode data = json.readTree(scanResp.body()).path("data");
         assertThat(data.path("qrDecoded").asBoolean()).isTrue();
+        assertThat(data.path("pipelineMode").asText()).isEqualTo("QR_ONLY");
         assertThat(data.path("fields").path("idNumber").path("normalizedValue").asText()).isEqualTo("001204012345");
         assertThat(data.path("legacyFlatFields").path("tenantIdentity").asText()).isEqualTo("001204012345");
         assertThat(data.path("validation").path("valid").asBoolean()).isTrue();
@@ -148,6 +154,38 @@ class DocumentIntelligenceApiTests {
         ));
         assertThat(confirmResp.statusCode()).isEqualTo(200);
         assertThat(json.readTree(confirmResp.body()).path("data").path("status").asText()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void contractCardUsesVisionOnlyForMissingQrDataWithConsent() throws Exception {
+        var host = createHostFixture();
+        var params = Map.of("roomId", host.room().getRoomId().toString(), "consent", "true");
+        String path = "/api/identity-cards/scan";
+        when(vision.available()).thenReturn(true);
+        when(hybrid.isHybridEnabled()).thenReturn(true);
+        var card = new FilePart("files", "card.png", "image/png", DocumentIntelligenceUnitTests.generateQrCardPng(
+                "001204012345||NGUYỄN VĂN AN|15082002|Nam|Hà Nội|20062021", 0, true, false));
+        var qr = postMultipart(host.token(), path, params, List.of(card));
+        assertThat(qr.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(qr.body()).path("data").path("pipelineMode").asText()).isEqualTo("QR_ONLY");
+        verify(vision, never()).read(anyList());
+
+        var unreadable = new FilePart("files", "other.png", "image/png", DocumentIntelligenceUnitTests.generateQrCardPng(
+                "not-a-citizen-card", 0, true, false));
+        var noConsent = postMultipart(host.token(), path, Map.of("roomId", params.get("roomId"), "consent", "false"), List.of(unreadable));
+        assertThat(noConsent.statusCode()).isEqualTo(200);
+        verify(vision, never()).read(anyList());
+        when(vision.read(anyList())).thenReturn(Map.of("identity", "001204012345", "name", "Nguyễn Văn An"));
+        var fallback = postMultipart(host.token(), path, params, List.of(unreadable));
+        var result = json.readTree(fallback.body()).path("data");
+        assertThat(result.path("pipelineMode").asText()).isEqualTo("VLM_ONLY");
+        assertThat(result.path("legacyFlatFields").path("identity").asText()).isEqualTo("001204012345");
+        verify(vision).read(anyList());
+
+        var other = new FilePart("files", "back.png", "image/png", DocumentIntelligenceUnitTests.generateQrCardPng(
+                "001204012346||NGUYỄN VĂN BÌNH|15082002|Nam|Hà Nội|20062021", 0, true, false));
+        assertThat(postMultipart(host.token(), path, params, List.of(card, other)).statusCode()).isEqualTo(400);
+        verify(hybrid, never()).scanIdentityCard(any(), any(), any(), any());
     }
 
     @Test

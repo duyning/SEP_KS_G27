@@ -26,14 +26,15 @@ public class LandlordIdentityReader {
     private final PropertyDocumentRepository documents;
 
     public record Details(String landlordName, String landlordIdentity, String landlordAddress,
-                          LocalDate landlordBirthDate, LocalDate landlordIdentityDate, String landlordIdentityPlace) {
+                          LocalDate landlordBirthDate, LocalDate landlordIdentityDate, String landlordIdentityPlace,
+                          String scanMode) {
         static Details fromScan(Map<String, String> fields) {
             if (fields.isEmpty()) return null;
             var birth = fields.get("birthDate");
             var issued = fields.get("identityDate");
             return new Details(fields.get("name"), fields.get("identity"), fields.get("address"),
                     birth == null ? null : LocalDate.parse(birth), issued == null ? null : LocalDate.parse(issued),
-                    fields.get("identityPlace"));
+                    fields.get("identityPlace"), "VLM_ONLY");
         }
 
         Details fillFromScan(Details scan) {
@@ -43,7 +44,7 @@ public class LandlordIdentityReader {
             }
             return new Details(landlordName, landlordIdentity,
                     landlordAddress.isBlank() ? scan.landlordAddress : landlordAddress,
-                    landlordBirthDate, landlordIdentityDate, scan.landlordIdentityPlace);
+                    landlordBirthDate, landlordIdentityDate, scan.landlordIdentityPlace, "QR_PLUS_VLM");
         }
     }
 
@@ -84,10 +85,8 @@ public class LandlordIdentityReader {
     }
 
     static Optional<Details> readQr(List<TenantIdentityVlm.StoredImage> images) {
-        return images.stream()
-                .map(image -> CitizenIdentityQr.decode(image.bytes()))
-                .flatMap(Optional::stream).findFirst()
+        return CitizenIdentityQr.decodeSides(images.stream().map(TenantIdentityVlm.StoredImage::bytes).toList())
                 .map(details -> new Details(details.name(), details.identity(), details.address(),
-                        details.birthDate(), details.identityDate(), null));
+                        details.birthDate(), details.identityDate(), null, "QR_ONLY"));
     }
 }

@@ -35,6 +35,7 @@ public class PropertyBillingConfigService {
     private final AuthService auth;
     private final UserRepository users;
     private final SepayConnectionRepository sepayConnections;
+    private final BankAccountRepository bankAccounts;
     private final DepositTransactionLogRepository sepayTransactions;
     private final PaymentAuditService audit;
     private final NoticeService notices;
@@ -156,7 +157,8 @@ public class PropertyBillingConfigService {
 
     private ConfigSummary sepaySummary(Integer owner, PaymentAccountResolver.ResolvedAccount resolved, ConfigSummary base) {
         var c=sepayConnections.findById(owner).orElse(null);
-        if(!resolved.isValid() || !SepayLinkService.matches(c,resolved.bankBin(),resolved.bankCode(),resolved.accountNumber()))return base;
+        var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner);
+        if(!resolved.isValid() || !SepayLinkService.matchesAny(c,linkedBanks,resolved.bankBin(),resolved.bankCode(),resolved.accountNumber()))return base;
         ReconciliationStatus state=c.getSyncError()!=null?ReconciliationStatus.ERROR:
             c.getLastSyncedAt()!=null || c.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;
         return new ConfigSummary(true,resolved.bankCode(),resolved.bankBin(),resolved.bankName(),resolved.maskedAccountNumber(),
@@ -295,7 +297,8 @@ public class PropertyBillingConfigService {
                 ReconciliationStatus status = cfg != null && cfg.getReconciliationStatus() != null
                         ? cfg.getReconciliationStatus() : ReconciliationStatus.DISCONNECTED;
                 var shared=sepayConnections.findById(bill.getOwnerId()).orElse(null);
-                if(SepayLinkService.matches(shared,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
+                var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(bill.getOwnerId());
+                if(SepayLinkService.matchesAny(shared,linkedBanks,snap.getBankBin(),snap.getBankCode(),snap.getAccountNumber())) {
                     mode=ReconciliationMode.WEBHOOK;
                     status=shared.getSyncError()!=null?ReconciliationStatus.ERROR:
                         shared.getLastSyncedAt()!=null||shared.getLastWebhookAt()!=null?ReconciliationStatus.CONNECTED:ReconciliationStatus.DISCONNECTED;
@@ -528,12 +531,13 @@ public class PropertyBillingConfigService {
         boolean ambiguous=found.size()!=1 || Pattern.compile("(?i)(?<![A-Z0-9])COC[A-F0-9]{20}(?![A-Z0-9])").matcher(memo).find();
         var snap=snapshots.findByInvoiceId(bill.getId()).orElse(null);
         var connection=sepayConnections.findById(owner).orElse(null);
+        var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(owner);
         var tx=new BankReconciliationTransaction();tx.setPropertyId(bill.getPropertyId());tx.setOwnerId(owner);
         tx.setExternalTxId(reference);tx.setProvider("SEPAY_PERSONAL");tx.setAccountNumber(account);tx.setAmount(amount);
         tx.setTransferContent(memo.length()>500?memo.substring(0,500):memo);tx.setReceivedAt(Instant.now());
         tx.setTransactionDate(paidOn!=null?paidOn:RoomTenancyService.today());tx.setStatus(Status.UNMATCHED);
         boolean accountMatches=snap!=null && account.equals(snap.getAccountNumber()) &&
-            SepayLinkService.matches(connection,snap.getBankBin(),snap.getBankCode(),account);
+            SepayLinkService.matchesAny(connection,linkedBanks,snap.getBankBin(),snap.getBankCode(),account);
         boolean dateMatches=paidOn!=null && !paidOn.isAfter(RoomTenancyService.today()) && bill.getIssuedAt()!=null &&
             !paidOn.isBefore(bill.getIssuedAt().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate());
         if(ambiguous || !accountMatches || !stableReference || !dateMatches || bill.getIssuedAt()==null || bill.isCancelled()) {

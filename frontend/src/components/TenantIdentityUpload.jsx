@@ -36,7 +36,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [warnings, setWarnings] = useState([]);
-  const [qrDecoded, setQrDecoded] = useState(false);
+  const [scanMode, setScanMode] = useState('');
   const [conflicts, setConflicts] = useState([]); // Only shown when 2 sources disagree!
   const [pendingPayload, setPendingPayload] = useState(null);
 
@@ -51,7 +51,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
     request.current = null;
     setBusy(false);
     setWarnings([]);
-    setQrDecoded(false);
+    setScanMode('');
     setConflicts([]);
     setPendingPayload(null);
     if (!validIdentityImages(selected)) {
@@ -69,23 +69,18 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
     request.current = controller;
     setBusy(true);
     setWarnings([]);
-    setQrDecoded(false);
+    setScanMode('');
     setConflicts([]);
     setPendingPayload(null);
-    setStatus('Đang đọc ảnh & mã QR CCCD…');
+    setStatus('Đang đọc mã QR CCCD bằng ZXing…');
     let slowTimer;
     try {
       const images = await Promise.all(files.map(file => prepareIdentityImage(file, controller.signal)));
       if (controller.signal.aborted) return;
       if (available) {
-        setStatus(`Đang quét CCCD (QR + ${provider})…`);
-        if (provider === 'HH Tech') {
-          slowTimer = setTimeout(() => {
-            if (!controller.signal.aborted) {
-              setStatus('HH Tech đang xử lý ảnh CCCD. Thông tin sẽ tự điền vào các ô bên dưới ngay khi xong.');
-            }
-          }, 9000);
-        }
+        slowTimer = setTimeout(() => {
+          if (!controller.signal.aborted) setStatus('Đang xử lý ảnh CCCD. Bạn có thể chọn lại ảnh rõ hơn.');
+        }, 9000);
       }
 
       let structured = null;
@@ -96,11 +91,11 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
         });
       } catch (err) {
         if (controller.signal.aborted) return;
-        if (available) {
+        if (available && [404, 405].includes(err.status)) {
           const legacy = await rentalContractsApi.scanTenantIdentity(roomId, images, controller.signal);
           if (controller.signal.aborted) return;
           if (Object.keys(legacy).length) {
-            onRead(legacy);
+            onRead(legacy, 'LEGACY');
             setFiles([]);
             setStatus('Đã điền thông tin vào các ô bên dưới. Hãy kiểm tra lại và bổ sung ô còn trống.');
             return;
@@ -122,7 +117,7 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
           selectedValue: formPayload[IDENTITY_TO_LEGACY_KEY[key]] || '',
         }));
 
-      setQrDecoded(Boolean(structured?.qrDecoded));
+      setScanMode(structured?.pipelineMode || '');
       setWarnings(Array.isArray(structured?.warnings) ? structured.warnings : []);
 
       if (Object.keys(formPayload).length === 0) {
@@ -134,19 +129,15 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
       if (conflictItems.length > 0) {
         setConflicts(conflictItems);
         setPendingPayload(formPayload);
-        setStatus('Phát hiện chênh lệch giữa QR và OCR ở mục bên dưới — hãy chọn giá trị đúng rồi bấm Áp dụng.');
+        setStatus('Thông tin từ mã QR và AI khác nhau. Hãy chọn giá trị đúng rồi bấm Áp dụng.');
         return;
       }
 
       // Clean happy path: fill the actual form inputs below immediately!
-      onRead(formPayload);
+      onRead(formPayload, structured.pipelineMode);
       setFiles([]);
       const count = Object.keys(formPayload).length;
-      setStatus(
-        structured?.qrDecoded
-          ? `Đã tự động điền ${count} trường từ mã QR CCCD vào biểu mẫu bên dưới. Hãy kiểm tra lại và nhập số điện thoại.`
-          : `Đã tự động điền ${count} trường vào biểu mẫu bên dưới. Hãy kiểm tra lại và bổ sung các ô còn trống.`
-      );
+      setStatus(`Đã đọc ${count} trường. Hãy kiểm tra thông tin và bổ sung các ô còn trống.`);
     } catch (error) {
       if (!controller.signal.aborted) {
         setStatus(
@@ -166,7 +157,12 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
 
   function applyConflictResolution() {
     if (!pendingPayload) return;
-    onRead(pendingPayload);
+    try {
+      onRead(pendingPayload, scanMode);
+    } catch (error) {
+      setStatus(error.message);
+      return;
+    }
     setFiles([]);
     setConflicts([]);
     setPendingPayload(null);
@@ -186,8 +182,8 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
         onChange={selectFiles}
       />
       <small id={`${id}-hint`}>
-        Chọn 1 hoặc 2 ảnh CCCD JPG/PNG rõ nét (tối đa 5 MB mỗi ảnh). Hệ thống đọc mã QR CCCD
-        {available ? ` kết hợp ${provider} và tự điền trực tiếp vào các ô bên dưới.` : ' và tự điền trực tiếp vào các ô bên dưới.'}
+        Chọn 1 hoặc 2 ảnh JPG/PNG (tối đa 5 MB mỗi ảnh). NestHub đọc mã QR bằng ZXing.
+        {available && ` Khi bấm quét, bạn đồng ý gửi ảnh tới ${provider} để AI đọc nếu mã QR bị mờ hoặc thiếu địa chỉ.`}
       </small>
       <div className="rc-inline-actions">
         <button
@@ -213,10 +209,10 @@ export default function TenantIdentityUpload({ roomId, label, available, scanPro
           <span id={`${id}-scan`}>{busy ? 'Đang quét…' : 'Quét & điền tự động'}</span>
         </button>
         {files.length > 0 && <small>Đã chọn {files.length} ảnh</small>}
-        {qrDecoded && (
+        {['QR_ONLY', 'QR_PLUS_VLM', 'VLM_ONLY'].includes(scanMode) && (
           <span className="doc-ai-badge is-matched">
-            <QrCode size={12} aria-hidden="true" />
-            <span>Đã đọc QR</span>
+            {scanMode === 'VLM_ONLY' ? <ScanLine size={12} aria-hidden="true" /> : <QrCode size={12} aria-hidden="true" />}
+            <span>{scanMode === 'QR_ONLY' ? 'Đã đọc QR' : scanMode === 'VLM_ONLY' ? 'Đã đọc bằng AI' : 'Đã đọc QR và AI'}</span>
           </span>
         )}
       </div>

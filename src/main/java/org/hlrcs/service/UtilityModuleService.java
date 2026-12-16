@@ -1,6 +1,7 @@
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
+import org.hlrcs.dto.request.RentalContractRequest;
 import org.hlrcs.dto.request.UtilityModuleRequest;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.PropertyUtilityConfig.WaterCalculationMethod;
@@ -86,7 +87,8 @@ public class UtilityModuleService {
             LocalDate readOn,
             Long revision,
             Instant finalizedAt,
-            Long billedInBillId
+            Long billedInBillId,
+            String pricingSource
     ) {}
 
     public record ElectricityLedger(
@@ -135,7 +137,9 @@ public class UtilityModuleService {
             LocalDate readOn,
             Long revision,
             Instant finalizedAt,
-            Long billedInBillId
+            Long billedInBillId,
+            BigDecimal minimumCubicMeters,
+            String pricingSource
     ) {}
 
     public record WaterLedger(
@@ -217,6 +221,9 @@ public class UtilityModuleService {
             PropertyUtilityConfig activeConfig
     ) {}
 
+    record ElectricityTerms(BigDecimal unitPrice, String source) {}
+    record WaterTerms(WaterCalculationMethod method, BigDecimal unitPrice, BigDecimal minimum, String source) {}
+
     private record ResolvedPrevious(
             BigDecimal reading,
             String source,
@@ -249,12 +256,6 @@ public class UtilityModuleService {
         if (!editable(scope.property())) {
             throw new AppException("Nhà trọ cần đang hoạt động để ghi chỉ số điện.", HttpStatus.CONFLICT);
         }
-        PropertyUtilityConfig config = scope.activeConfig();
-        if (config == null || config.getElectricityUnitPrice() == null) {
-            throw new BadRequestException("Nhà trọ chưa cấu hình đơn giá điện cho kỳ này. Vui lòng thiết lập tại Cấu hình điện nước.");
-        }
-        BigDecimal unitPrice = config.getElectricityUnitPrice();
-
         Map<String, Target> targetMap = scope.targets().stream()
                 .filter(t -> t.lease() != null)
                 .collect(Collectors.toMap(t -> t.lease().key(), Function.identity()));
@@ -289,6 +290,9 @@ public class UtilityModuleService {
                 throw invalid(roomNo, "Ngày ghi chỉ số điện phải nằm trong kỳ thuê.");
             }
 
+            ElectricityTerms terms = electricityTerms(scope, target);
+            if (terms == null) throw invalid(roomNo, "Hợp đồng chưa có đơn giá điện hợp lệ.");
+            BigDecimal unitPrice = terms.unitPrice();
             ResolvedPrevious prev = resolvePreviousReading(scope, target, row, UtilityType.ELECTRICITY);
             if (prev.reading() == null) {
                 throw invalid(roomNo, "Thiếu chỉ số điện ban đầu. Hãy thiết lập chỉ số ban đầu trước khi ghi.");
@@ -345,12 +349,6 @@ public class UtilityModuleService {
         if (!editable(scope.property())) {
             throw new AppException("Nhà trọ cần đang hoạt động để ghi và chốt tiền nước.", HttpStatus.CONFLICT);
         }
-        PropertyUtilityConfig config = scope.activeConfig();
-        if (config == null || config.getWaterCalculationMethod() == null || config.getWaterUnitPrice() == null) {
-            throw new BadRequestException("Nhà trọ chưa được cấu hình cách tính tiền nước. Vui lòng thiết lập trước khi thu tiền.");
-        }
-        WaterCalculationMethod method = config.getWaterCalculationMethod();
-        BigDecimal unitPrice = config.getWaterUnitPrice();
 
         Map<String, Target> targetMap = scope.targets().stream()
                 .filter(t -> t.lease() != null)
@@ -386,6 +384,11 @@ public class UtilityModuleService {
                 throw invalid(roomNo, "Ngày ghi nước phải nằm trong kỳ thuê.");
             }
 
+            WaterTerms terms = waterTerms(scope, target);
+            if (terms == null) throw invalid(roomNo, "Hợp đồng chưa có cách tính hoặc đơn giá nước hợp lệ.");
+            WaterCalculationMethod method = terms.method();
+            BigDecimal unitPrice = terms.unitPrice();
+
             BigDecimal waterStart = null;
             BigDecimal waterEnd = null;
             BigDecimal waterConsumption = null;
@@ -407,9 +410,7 @@ public class UtilityModuleService {
                 waterStart = prev.reading();
                 waterEnd = entry.currentReading();
                 waterConsumption = waterEnd.subtract(waterStart);
-                BigDecimal minCubic = config.getWaterMinimumCubicMeters() == null ? BigDecimal.ZERO : config.getWaterMinimumCubicMeters();
-                BigDecimal billableCubic = waterConsumption.compareTo(minCubic) < 0 ? minCubic : waterConsumption;
-                amount = billableCubic.multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
+                amount = waterConsumption.max(terms.minimum()).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
             } else if (method == WaterCalculationMethod.PER_PERSON) {
                 occupantSnapshot = countActiveOccupants(target, readOn);
                 amount = BigDecimal.valueOf(occupantSnapshot).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
@@ -563,11 +564,9 @@ public class UtilityModuleService {
             throw new BadRequestException("Chỉ số điện cuối khi trả phòng (" + finalReading.stripTrailingZeros().toPlainString()
                     + " kWh) không được nhỏ hơn chỉ số đầu kỳ (" + prev.reading().stripTrailingZeros().toPlainString() + " kWh).");
         }
-        PropertyUtilityConfig cfg = scope.activeConfig();
-        if (cfg == null || cfg.getElectricityUnitPrice() == null) {
-            return;
-        }
-        BigDecimal unitPrice = cfg.getElectricityUnitPrice();
+        ElectricityTerms terms = electricityTerms(scope, target);
+        if (terms == null) return;
+        BigDecimal unitPrice = terms.unitPrice();
         if (row == null) {
             row = materializeReading(scope, target, ownerId, month, checkoutDate);
         }
@@ -594,14 +593,12 @@ public class UtilityModuleService {
         Integer propertyId = room.getProperty().getPropertyId();
         YearMonth month = YearMonth.from(checkoutDate);
         Scope scope = loadScope(propertyId, month, ownerId, UtilityType.WATER);
-        PropertyUtilityConfig cfg = scope.activeConfig();
-        if (cfg == null || cfg.getWaterCalculationMethod() != WaterCalculationMethod.METER_BASED || cfg.getWaterUnitPrice() == null) {
-            return;
-        }
         Target target = scope.targets().stream()
                 .filter(t -> closedLease.getId().equals(t.tenancyId()))
                 .findFirst().orElse(null);
         if (target == null) return;
+        WaterTerms terms = waterTerms(scope, target);
+        if (terms == null || terms.method() != WaterCalculationMethod.METER_BASED) return;
 
         RoomUtilityReading row = findStored(scope, target);
         if (row != null && row.effectiveWaterStatus() == ReadingStatus.FINALIZED) {
@@ -615,14 +612,12 @@ public class UtilityModuleService {
             throw new BadRequestException("Chỉ số nước cuối khi trả phòng (" + finalReading.stripTrailingZeros().toPlainString()
                     + " m³) không được nhỏ hơn chỉ số đầu kỳ (" + prev.reading().stripTrailingZeros().toPlainString() + " m³).");
         }
-        BigDecimal unitPrice = cfg.getWaterUnitPrice();
+        BigDecimal unitPrice = terms.unitPrice();
         if (row == null) {
             row = materializeReading(scope, target, ownerId, month, checkoutDate);
         }
         BigDecimal consumption = finalReading.subtract(prev.reading());
-        BigDecimal minCubic = cfg.getWaterMinimumCubicMeters() == null ? BigDecimal.ZERO : cfg.getWaterMinimumCubicMeters();
-        BigDecimal billable = consumption.compareTo(minCubic) < 0 ? minCubic : consumption;
-        BigDecimal amount = billable.multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal amount = consumption.max(terms.minimum()).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
 
         row.setPeriodStart(target.from());
         if (row.effectiveElectricityStatus() == ReadingStatus.UNRECORDED) {
@@ -815,9 +810,6 @@ public class UtilityModuleService {
     private ElectricityLedger buildElectricityLedger(Scope scope) {
         YearMonth currentMonth = YearMonth.from(scope.today());
         boolean canEdit = !scope.month().isAfter(currentMonth) && editable(scope.property());
-        PropertyUtilityConfig cfg = scope.activeConfig();
-        BigDecimal configPrice = cfg == null ? null : cfg.getElectricityUnitPrice();
-        boolean configured = configPrice != null;
 
         List<ElectricityRow> rows = new ArrayList<>();
         int unrecorded = 0, saved = 0, finalized = 0, needsAttention = 0, futureLease = 0;
@@ -832,7 +824,7 @@ public class UtilityModuleService {
                 rows.add(new ElectricityRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), null, null,
                         null, null, null, false, target.roomState(), target.issue(), "ISSUE",
                         null, "NONE", null, null, null, null, null, null,
-                        null, null, configPrice, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null));
                 continue;
             }
             String tenantName = primaryTenantName(target.lease());
@@ -842,35 +834,40 @@ public class UtilityModuleService {
                 rows.add(new ElectricityRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
                         target.from(), target.until(), target.limit(), target.handover(), target.roomState(), target.issue(), "FUTURE_LEASE",
                         null, "NONE", null, null, contractCode, null, null, null,
-                        null, null, configPrice, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null));
                 continue;
             }
-            if (!"ACTIVE".equals(target.roomState())) {
-                needsAttention++;
-                rows.add(new ElectricityRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                        target.from(), target.until(), target.limit(), target.handover(), target.roomState(), target.issue(), "ISSUE",
-                        null, "NONE", null, null, contractCode, null, null, null,
-                        null, null, configPrice, null, null, null, null, null));
-                continue;
-            }
-
             RoomUtilityReading stored = findStored(scope, target);
             ReadingStatus storedStatus = stored == null ? ReadingStatus.UNRECORDED : stored.effectiveElectricityStatus();
-            RoomBill billed = target.tenancyId() == null ? null : scope.billsByTenancy().get(target.tenancyId());
+            boolean isFinalized = storedStatus == ReadingStatus.FINALIZED;
+            boolean active = "ACTIVE".equals(target.roomState());
+            ElectricityTerms terms = isFinalized ? new ElectricityTerms(stored.getElectricityRate(), "FINALIZED")
+                    : active ? electricityTerms(scope, target) : null;
+            if (terms == null) {
+                needsAttention++;
+                String issue = active ? "Hợp đồng chưa có đơn giá điện hợp lệ." : target.issue();
+                rows.add(new ElectricityRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
+                        target.from(), target.until(), target.limit(), target.handover(), target.roomState(), issue, "ISSUE",
+                        null, "NONE", null, null, contractCode, null, null, null,
+                        null, null, null, null, null, null, null, null, null));
+                continue;
+            }
 
-            if (stored != null && storedStatus != ReadingStatus.UNRECORDED) {
-                BigDecimal start = stored.getElectricityStart();
+            RoomBill billed = target.tenancyId() == null ? null : scope.billsByTenancy().get(target.tenancyId());
+            BigDecimal rate = terms.unitPrice();
+            ResolvedPrevious prev = resolvePreviousReading(scope, target, stored, UtilityType.ELECTRICITY);
+
+            if (isFinalized || (storedStatus == ReadingStatus.SAVED && prev.reading() != null)) {
+                BigDecimal start = isFinalized ? stored.getElectricityStart() : prev.reading();
                 BigDecimal end = stored.getElectricityEnd();
-                BigDecimal cons = stored.effectiveElectricityConsumption();
-                BigDecimal rate = storedStatus == ReadingStatus.FINALIZED
-                        ? stored.getElectricityRate()
-                        : (configPrice != null ? configPrice : stored.getElectricityRate());
-                BigDecimal amt = storedStatus == ReadingStatus.FINALIZED
+                BigDecimal cons = isFinalized ? stored.effectiveElectricityConsumption()
+                        : end != null && end.compareTo(start) >= 0 ? end.subtract(start) : null;
+                BigDecimal amt = isFinalized
                         ? stored.getElectricityAmount()
-                        : (cons != null && rate != null ? cons.multiply(rate).setScale(0, RoundingMode.HALF_UP) : stored.getElectricityAmount());
+                        : cons == null ? null : cons.multiply(rate).setScale(0, RoundingMode.HALF_UP);
 
                 if (cons != null) totalKwh = totalKwh.add(cons);
-                if (storedStatus == ReadingStatus.FINALIZED) {
+                if (isFinalized) {
                     finalized++;
                     if (amt != null) totalFinalized = totalFinalized.add(amt);
                 } else {
@@ -878,16 +875,14 @@ public class UtilityModuleService {
                     if (amt != null) totalEstimated = totalEstimated.add(amt);
                 }
 
-                ResolvedPrevious prev = resolvePreviousReading(scope, target, stored, UtilityType.ELECTRICITY);
                 rows.add(new ElectricityRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
                         target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, storedStatus.name(),
                         start, prev.source(), prev.sourceDetail(), prev.date(), prev.contractCode() != null ? prev.contractCode() : contractCode,
                         prev.gapWarning(), prev.vacancyConsumption(), prev.previousTenantFinalReading(),
                         end, cons, rate, amt == null ? null : amt.toPlainString(),
                         stored.effectiveElectricityReadOn(), stored.getRevision(), stored.getElectricityFinalizedAt(),
-                        billed == null ? null : billed.getId()));
+                        billed == null ? null : billed.getId(), terms.source()));
             } else {
-                ResolvedPrevious prev = resolvePreviousReading(scope, target, stored, UtilityType.ELECTRICITY);
                 String status;
                 if (prev.reading() == null) {
                     status = "MISSING_INITIAL";
@@ -900,9 +895,9 @@ public class UtilityModuleService {
                         target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, status,
                         prev.reading(), prev.source(), prev.sourceDetail(), prev.date(), prev.contractCode() != null ? prev.contractCode() : contractCode,
                         prev.gapWarning(), prev.vacancyConsumption(), prev.previousTenantFinalReading(),
-                        null, null, configPrice, null,
+                        null, null, rate, null,
                         target.limit(), stored == null ? null : stored.getRevision(), null,
-                        billed == null ? null : billed.getId()));
+                        billed == null ? null : billed.getId(), terms.source()));
             }
         }
 
@@ -910,197 +905,169 @@ public class UtilityModuleService {
                 rows.size(), unrecorded, saved, finalized, needsAttention, futureLease,
                 totalKwh, totalEstimated.toPlainString(), totalFinalized.toPlainString()
         );
+        var pricedRows = rows.stream().filter(row -> row.unitPrice() != null).toList();
+        BigDecimal firstPrice = pricedRows.isEmpty() ? null : pricedRows.get(0).unitPrice();
+        BigDecimal commonPrice = firstPrice != null && pricedRows.stream()
+                .allMatch(row -> firstPrice.compareTo(row.unitPrice()) == 0) ? firstPrice : null;
+        String configFrom = !pricedRows.isEmpty() && pricedRows.stream().allMatch(row -> "LEGACY_PROPERTY".equals(row.pricingSource()))
+                ? YearMonth.from(scope.activeConfig().getEffectiveFrom()).toString() : null;
         return new ElectricityLedger(
                 scope.property().getPropertyId(),
                 scope.property().getName(),
                 scope.month().toString(),
                 currentMonth.toString(),
                 canEdit,
-                configured,
-                configPrice,
-                cfg == null ? null : YearMonth.from(cfg.getEffectiveFrom()).toString(),
+                !pricedRows.isEmpty(),
+                commonPrice,
+                configFrom,
                 stats,
                 rows
         );
     }
 
+    private ElectricityTerms electricityTerms(Scope scope, Target target) {
+        return resolveElectricityTerms(contractDetails(scope, target), scope.activeConfig());
+    }
+
+    static ElectricityTerms resolveElectricityTerms(RentalContractRequest details, PropertyUtilityConfig cfg) {
+        if (details != null && details.electricityPrice() != null) {
+            BigDecimal rate = details.electricityPrice();
+            return rate.signum() < 0 ? null : new ElectricityTerms(rate, "CONTRACT");
+        }
+        return cfg == null || cfg.getElectricityUnitPrice() == null ? null
+                : new ElectricityTerms(cfg.getElectricityUnitPrice(), "LEGACY_PROPERTY");
+    }
+
+    private WaterTerms waterTerms(Scope scope, Target target) {
+        return resolveWaterTerms(contractDetails(scope, target), scope.activeConfig());
+    }
+
+    private RentalContractRequest contractDetails(Scope scope, Target target) {
+        if (target.lease() == null) return null;
+        return contractDetails(scope.contractById().get(target.lease().contractId()));
+    }
+
+    private RentalContractRequest contractDetails(RentalContract contract) {
+        return contract != null && !"DRAFT".equalsIgnoreCase(contract.getStatus()) && contract.getDetailsJson() != null
+                ? tenancyService.details(contract) : null;
+    }
+
+    static WaterTerms resolveWaterTerms(RentalContractRequest details, PropertyUtilityConfig cfg) {
+        if (details != null && (details.waterPrice() != null || (details.waterUnit() != null && !details.waterUnit().isBlank()))) {
+            var method = WaterCalculationMethod.fromContractUnit(details.waterUnit());
+            if (method == null || details.waterPrice() == null || details.waterPrice().signum() < 0) return null;
+            return new WaterTerms(method, details.waterPrice(), BigDecimal.ZERO, "CONTRACT");
+        }
+        // Older leases may already use a property-level rate.
+        if (cfg == null || cfg.getWaterCalculationMethod() == null || cfg.getWaterUnitPrice() == null) return null;
+        BigDecimal minimum = cfg.getWaterMinimumCubicMeters() == null ? BigDecimal.ZERO : cfg.getWaterMinimumCubicMeters();
+        return new WaterTerms(cfg.getWaterCalculationMethod(), cfg.getWaterUnitPrice(), minimum, "LEGACY_PROPERTY");
+    }
+
     private WaterLedger buildWaterLedger(Scope scope) {
         YearMonth currentMonth = YearMonth.from(scope.today());
         boolean canEdit = !scope.month().isAfter(currentMonth) && editable(scope.property());
-        PropertyUtilityConfig cfg = scope.activeConfig();
-        WaterCalculationMethod method = cfg == null ? null : cfg.getWaterCalculationMethod();
-        BigDecimal configPrice = cfg == null ? null : cfg.getWaterUnitPrice();
-        BigDecimal configMinCubic = (cfg == null || cfg.getWaterMinimumCubicMeters() == null)
-                ? BigDecimal.ZERO
-                : cfg.getWaterMinimumCubicMeters();
-        boolean configured = method != null && configPrice != null;
-
-        if (!configured) {
-            Stats emptyStats = new Stats(scope.targets().size(), 0, 0, 0, 0, 0, BigDecimal.ZERO, "0", "0");
-            return new WaterLedger(
-                    scope.property().getPropertyId(),
-                    scope.property().getName(),
-                    scope.month().toString(),
-                    currentMonth.toString(),
-                    canEdit,
-                    false,
-                    null,
-                    null,
-                    null,
-                    null,
-                    emptyStats,
-                    List.of()
-            );
-        }
-
-        List<WaterRow> rows = new ArrayList<>();
+        List<WaterRow> rows = scope.targets().stream().map(target -> buildWaterRow(scope, target)).toList();
         int unrecorded = 0, saved = 0, finalized = 0, needsAttention = 0, futureLease = 0;
         BigDecimal totalM3 = BigDecimal.ZERO;
         BigDecimal totalEstimated = BigDecimal.ZERO;
         BigDecimal totalFinalized = BigDecimal.ZERO;
-
-        for (Target target : scope.targets()) {
-            Room room = target.room();
-            if (target.lease() == null) {
-                needsAttention++;
-                rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), null, null,
-                        null, null, null, false, target.roomState(), target.issue(), "ISSUE",
-                        method, null, "NONE", null, null, null, null, null, null,
-                        null, null, null, 0, false, List.of(),
-                        configPrice, null, null, null, null, null));
-                continue;
+        for (WaterRow row : rows) {
+            switch (row.status()) {
+                case "UNRECORDED" -> unrecorded++;
+                case "SAVED" -> saved++;
+                case "FINALIZED" -> finalized++;
+                case "FUTURE_LEASE" -> futureLease++;
+                default -> needsAttention++;
             }
-            String tenantName = primaryTenantName(target.lease());
-            String contractCode = formatContractCode(scope.contractById().get(target.lease().contractId()));
-            int activeOccupants = countActiveOccupants(target, target.limit());
-            boolean midChange = hasMidPeriodOccupantChange(target);
-            List<String> occNames = activeOccupantNames(target, target.limit());
-
-            if ("FUTURE_LEASE".equals(target.roomState())) {
-                futureLease++;
-                rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                        target.from(), target.until(), target.limit(), target.handover(), target.roomState(), target.issue(), "FUTURE_LEASE",
-                        method, null, "NONE", null, null, contractCode, null, null, null,
-                        null, null, null, activeOccupants, midChange, occNames,
-                        configPrice, null, null, null, null, null));
-                continue;
-            }
-            if (!"ACTIVE".equals(target.roomState())) {
-                needsAttention++;
-                rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                        target.from(), target.until(), target.limit(), target.handover(), target.roomState(), target.issue(), "ISSUE",
-                        method, null, "NONE", null, null, contractCode, null, null, null,
-                        null, null, null, activeOccupants, midChange, occNames,
-                        configPrice, null, null, null, null, null));
-                continue;
-            }
-
-            RoomUtilityReading stored = findStored(scope, target);
-            ReadingStatus storedStatus = stored == null ? ReadingStatus.UNRECORDED : stored.effectiveWaterStatus();
-            RoomBill billed = target.tenancyId() == null ? null : scope.billsByTenancy().get(target.tenancyId());
-
-            if (stored != null && storedStatus != ReadingStatus.UNRECORDED) {
-                WaterCalculationMethod rowMethod = storedStatus == ReadingStatus.FINALIZED
-                        ? WaterCalculationMethod.fromLegacyMode(stored.getWaterMode())
-                        : method;
-                BigDecimal rate = storedStatus == ReadingStatus.FINALIZED ? stored.getWaterRate() : configPrice;
-                BigDecimal start = rowMethod == WaterCalculationMethod.METER_BASED ? stored.getWaterStart() : null;
-                BigDecimal end = rowMethod == WaterCalculationMethod.METER_BASED ? stored.getWaterEnd() : null;
-                BigDecimal cons = rowMethod == WaterCalculationMethod.METER_BASED ? stored.effectiveWaterConsumption() : null;
-                Integer occCount = rowMethod == WaterCalculationMethod.PER_PERSON
-                        ? (storedStatus == ReadingStatus.FINALIZED ? stored.getOccupantCount() : activeOccupants)
-                        : null;
-                BigDecimal amt;
-                if (storedStatus == ReadingStatus.FINALIZED) {
-                    amt = stored.getWaterAmount();
-                } else if (rowMethod == WaterCalculationMethod.METER_BASED) {
-                    BigDecimal billableCons = (cons != null && cons.compareTo(configMinCubic) < 0) ? configMinCubic : cons;
-                    amt = (billableCons != null && rate != null) ? billableCons.multiply(rate).setScale(0, RoundingMode.HALF_UP) : null;
-                } else if (rowMethod == WaterCalculationMethod.PER_PERSON) {
-                    amt = BigDecimal.valueOf(occCount == null ? 0 : occCount).multiply(rate).setScale(0, RoundingMode.HALF_UP);
-                } else {
-                    amt = rate.setScale(0, RoundingMode.HALF_UP);
-                }
-
-                if (cons != null) totalM3 = totalM3.add(cons);
-                if (storedStatus == ReadingStatus.FINALIZED) {
-                    finalized++;
-                    if (amt != null) totalFinalized = totalFinalized.add(amt);
-                } else {
-                    saved++;
-                    if (amt != null) totalEstimated = totalEstimated.add(amt);
-                }
-
-                ResolvedPrevious prev = rowMethod == WaterCalculationMethod.METER_BASED
-                        ? resolvePreviousReading(scope, target, stored, UtilityType.WATER)
-                        : new ResolvedPrevious(null, "NONE", null, null, contractCode, null, null, null);
-                rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                        target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, storedStatus.name(),
-                        rowMethod, start, prev.source(), prev.sourceDetail(), prev.date(), prev.contractCode() != null ? prev.contractCode() : contractCode,
-                        prev.gapWarning(), prev.vacancyConsumption(), prev.previousTenantFinalReading(),
-                        end, cons, occCount, activeOccupants, midChange, occNames,
-                        rate, amt == null ? null : amt.toPlainString(), stored.effectiveWaterReadOn(), stored.getRevision(),
-                        stored.getWaterFinalizedAt(), billed == null ? null : billed.getId()));
-            } else {
-                if (method == WaterCalculationMethod.METER_BASED) {
-                    ResolvedPrevious prev = resolvePreviousReading(scope, target, stored, UtilityType.WATER);
-                    String status;
-                    if (prev.reading() == null) {
-                        status = "MISSING_INITIAL";
-                        needsAttention++;
-                    } else {
-                        status = "UNRECORDED";
-                        unrecorded++;
-                    }
-                    rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                            target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, status,
-                            method, prev.reading(), prev.source(), prev.sourceDetail(), prev.date(), prev.contractCode() != null ? prev.contractCode() : contractCode,
-                            prev.gapWarning(), prev.vacancyConsumption(), prev.previousTenantFinalReading(),
-                            null, null, null, activeOccupants, midChange, occNames,
-                            configPrice, null, target.limit(), stored == null ? null : stored.getRevision(), null,
-                            billed == null ? null : billed.getId()));
-                } else if (method == WaterCalculationMethod.PER_PERSON) {
-                    unrecorded++;
-                    BigDecimal est = BigDecimal.valueOf(activeOccupants).multiply(configPrice).setScale(0, RoundingMode.HALF_UP);
-                    totalEstimated = totalEstimated.add(est);
-                    rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                            target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, "UNRECORDED",
-                            method, null, "NONE", null, null, contractCode, null, null, null,
-                            null, null, activeOccupants, activeOccupants, midChange, occNames,
-                            configPrice, est.toPlainString(), target.limit(), stored == null ? null : stored.getRevision(), null,
-                            billed == null ? null : billed.getId()));
-                } else {
-                    unrecorded++;
-                    BigDecimal est = configPrice.setScale(0, RoundingMode.HALF_UP);
-                    totalEstimated = totalEstimated.add(est);
-                    rows.add(new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), target.lease().key(), tenantName,
-                            target.from(), target.until(), target.limit(), target.handover(), target.roomState(), null, "UNRECORDED",
-                            method, null, "NONE", null, null, contractCode, null, null, null,
-                            null, null, null, activeOccupants, midChange, occNames,
-                            configPrice, est.toPlainString(), target.limit(), stored == null ? null : stored.getRevision(), null,
-                            billed == null ? null : billed.getId()));
-                }
+            if (row.consumption() != null) totalM3 = totalM3.add(row.consumption());
+            if (row.amount() != null) {
+                BigDecimal amount = new BigDecimal(row.amount());
+                if ("FINALIZED".equals(row.status())) totalFinalized = totalFinalized.add(amount);
+                else totalEstimated = totalEstimated.add(amount);
             }
         }
 
-        Stats stats = new Stats(
-                rows.size(), unrecorded, saved, finalized, needsAttention, futureLease,
-                totalM3, totalEstimated.toPlainString(), totalFinalized.toPlainString()
-        );
-        return new WaterLedger(
-                scope.property().getPropertyId(),
-                scope.property().getName(),
-                scope.month().toString(),
-                currentMonth.toString(),
-                canEdit,
-                true,
-                method,
-                configPrice,
-                method == WaterCalculationMethod.METER_BASED ? configMinCubic : null,
-                YearMonth.from(cfg.getEffectiveFrom()).toString(),
-                stats,
-                rows
-        );
+        List<WaterRow> pricedRows = rows.stream().filter(row -> row.calculationMethod() != null).toList();
+        WaterCalculationMethod method = pricedRows.stream().map(WaterRow::calculationMethod).distinct().count() == 1
+                ? pricedRows.get(0).calculationMethod() : null;
+        BigDecimal rate = method != null && pricedRows.stream().map(WaterRow::unitPrice).distinct().count() == 1
+                ? pricedRows.get(0).unitPrice() : null;
+        BigDecimal minimum = method == WaterCalculationMethod.METER_BASED
+                && pricedRows.stream().map(WaterRow::minimumCubicMeters).distinct().count() == 1
+                ? pricedRows.get(0).minimumCubicMeters() : null;
+        String configFrom = pricedRows.stream().anyMatch(row -> "LEGACY_PROPERTY".equals(row.pricingSource()))
+                ? YearMonth.from(scope.activeConfig().getEffectiveFrom()).toString() : null;
+        Stats stats = new Stats(rows.size(), unrecorded, saved, finalized, needsAttention, futureLease,
+                totalM3, totalEstimated.toPlainString(), totalFinalized.toPlainString());
+        return new WaterLedger(scope.property().getPropertyId(), scope.property().getName(), scope.month().toString(),
+                currentMonth.toString(), canEdit, !pricedRows.isEmpty(), method, rate, minimum, configFrom, stats, rows);
+    }
+
+    private WaterRow buildWaterRow(Scope scope, Target target) {
+        Room room = target.room();
+        var lease = target.lease();
+        if (lease == null) {
+            return new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), null, null,
+                    null, null, null, false, target.roomState(), target.issue(), "ISSUE",
+                    null, null, "NONE", null, null, null, null, null, null,
+                    null, null, null, 0, false, List.of(), null, null, null, null, null, null, null, null);
+        }
+
+        String contractCode = formatContractCode(scope.contractById().get(lease.contractId()));
+        int activeOccupants = countActiveOccupants(target, target.limit());
+        RoomUtilityReading stored = findStored(scope, target);
+        boolean finalized = stored != null && stored.effectiveWaterStatus() == ReadingStatus.FINALIZED;
+        boolean active = "ACTIVE".equals(target.roomState());
+        WaterTerms terms = finalized
+                ? new WaterTerms(WaterCalculationMethod.fromLegacyMode(stored.getWaterMode()), stored.getWaterRate(), null, "FINALIZED")
+                : waterTerms(scope, target);
+        WaterCalculationMethod method = terms == null ? null : terms.method();
+        boolean metered = method == WaterCalculationMethod.METER_BASED;
+        boolean saved = stored != null && stored.effectiveWaterStatus() == ReadingStatus.SAVED
+                && method != null && method.toLegacyMode() == stored.getWaterMode();
+        boolean recorded = finalized || (active && saved);
+        ResolvedPrevious previous = metered && (active || finalized)
+                ? resolvePreviousReading(scope, target, stored, UtilityType.WATER)
+                : new ResolvedPrevious(null, "NONE", null, null, contractCode, null, null, null);
+        BigDecimal start = metered ? (recorded ? stored.getWaterStart() : previous.reading()) : null;
+        BigDecimal end = metered && recorded ? stored.getWaterEnd() : null;
+        BigDecimal usage = metered && recorded ? stored.effectiveWaterConsumption() : null;
+        Integer occupants = method == WaterCalculationMethod.PER_PERSON
+                ? (finalized ? stored.getOccupantCount() : Integer.valueOf(activeOccupants)) : null;
+        BigDecimal amount = null;
+        if (finalized) {
+            amount = stored.getWaterAmount();
+        } else if (active && terms != null) {
+            amount = switch (method) {
+                case METER_BASED -> usage == null ? null : usage.max(terms.minimum()).multiply(terms.unitPrice());
+                case PER_PERSON -> BigDecimal.valueOf(activeOccupants).multiply(terms.unitPrice());
+                case FIXED_PER_ROOM -> terms.unitPrice();
+            };
+            if (amount != null) amount = amount.setScale(0, RoundingMode.HALF_UP);
+        }
+
+        String issue = target.issue();
+        String status;
+        if (finalized) status = "FINALIZED";
+        else if ("FUTURE_LEASE".equals(target.roomState())) status = "FUTURE_LEASE";
+        else if (!active) status = "ISSUE";
+        else if (terms == null) {
+            status = "ISSUE";
+            issue = "Hợp đồng chưa có cách tính hoặc đơn giá nước hợp lệ.";
+        } else if (saved) status = "SAVED";
+        else if (metered && start == null) status = "MISSING_INITIAL";
+        else status = "UNRECORDED";
+        RoomBill billed = target.tenancyId() == null ? null : scope.billsByTenancy().get(target.tenancyId());
+        return new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), lease.key(), primaryTenantName(lease),
+                target.from(), target.until(), target.limit(), target.handover(), target.roomState(), issue, status,
+                method, start, previous.source(), previous.sourceDetail(), previous.date(), contractCode,
+                previous.gapWarning(), previous.vacancyConsumption(), previous.previousTenantFinalReading(),
+                end, usage, occupants, activeOccupants, hasMidPeriodOccupantChange(target), activeOccupantNames(target, target.limit()),
+                terms == null ? null : terms.unitPrice(), amount == null ? null : amount.toPlainString(),
+                recorded ? stored.effectiveWaterReadOn() : target.limit(), stored == null ? null : stored.getRevision(),
+                finalized ? stored.getWaterFinalizedAt() : null, billed == null ? null : billed.getId(),
+                metered ? terms.minimum() : null, terms == null ? null : terms.source());
     }
 
     private ResolvedPrevious resolvePreviousReading(Scope scope, Target target, RoomUtilityReading current, UtilityType utilityType) {
@@ -1181,8 +1148,16 @@ public class UtilityModuleService {
         BigDecimal handoverReading = null;
         String handoverSource = null;
         String handoverDetail = null;
-        if (contract != null && !"DRAFT".equalsIgnoreCase(contract.getStatus()) && contract.getInitialElectricityReading() != null) {
-            handoverReading = contract.getInitialElectricityReading();
+        BigDecimal contractReading = null;
+        if (contract != null && !"DRAFT".equalsIgnoreCase(contract.getStatus())) {
+            contractReading = contract.getInitialElectricityReading();
+            if (contractReading == null) {
+                var details = contractDetails(contract);
+                if (details != null) contractReading = details.initialElectricityReading();
+            }
+        }
+        if (contractReading != null) {
+            handoverReading = contractReading;
             handoverSource = "CONTRACT_HANDOVER";
             handoverDetail = "Nguồn: Chỉ số bàn giao từ hợp đồng " + contractCode;
         } else if (savedTenancy != null && savedTenancy.getInitialElectricityReading() != null) {

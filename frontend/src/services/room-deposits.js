@@ -5,6 +5,7 @@ export const depositApi={
  create:(id,body)=>request(`/houses/${id}/deposits`,{basePath:'/api/public',authenticated:false,method:'POST',body}),
  link:signal=>request('/sepay',{basePath:'/api/host',signal}),
  accounts:()=>request('/sepay/accounts',{basePath:'/api/host'}),
+ connect:apiToken=>request('/sepay/connect',{basePath:'/api/host',method:'POST',body:{apiToken}}),
  select:(id,apiToken)=>request('/sepay/account',{basePath:'/api/host',method:'POST',body:{id,apiToken}}),
  inspect:apiToken=>request('/sepay/accounts',{basePath:'/api/host',method:'POST',body:{apiToken}}),
  setup:()=>request('/sepay/setup',{basePath:'/api/host'}),

@@ -8,9 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Read-only provider polling complements personal webhooks and reconciles missed deliveries. */
+/** Read-only provider polling complements personal webhooks and reconciles missed deliveries across all SePay-linked accounts. */
 @Service @RequiredArgsConstructor
-
 public class SepayDepositSyncService {
     private final SepayConnectionRepository connections;
     private final SepayLinkService sepay;
@@ -32,32 +31,51 @@ public class SepayDepositSyncService {
     public Object sync(int owner) {
         if(!hostPlans.has(owner,HostPlanService.Feature.ROOM_DEPOSIT)&&!hostPlans.has(owner,HostPlanService.Feature.E_INVOICE)&&!bills.hasOutstandingInvoices(owner)&&!orders.existsByOwnerIdAndPaymentMethodAndCreatedAtAfter(owner,"SEPAY_TRANSFER",java.time.Instant.now().minusSeconds(86400))){connections.defer(owner,java.time.Instant.now().plusSeconds(3600));return sepay.summary(owner);}
         if(!running.add(owner))return sepay.summary(owner);
-        SepayLinkService.SyncCredentials snapshot=null;
+        String fingerprint = null;
         try {
-            snapshot=sepay.credentials(owner);
-            if(snapshot==null)return sepay.summary(owner);
-            sepay.refreshBankDetails(snapshot);
+            var primary = sepay.credentials(owner);
+            if(primary==null)return sepay.summary(owner);
+            fingerprint = primary.fingerprint();
+            sepay.refreshBankDetails(primary);
             billingAccounts.synchronize(owner);
-            String last=snapshot.cursor();
-            for(int page=1;page<=100;page++) {
-                var response=sepay.transactions(snapshot,page);
-                if(!response.path("data").isArray()||response.path("meta").path("pagination").path("has_more").isMissingNode())
-                    throw new IllegalStateException("Invalid SePay pagination");
-                for(var transaction:response.path("data")) {
-                    String id=transaction.path("id").asString("");
-                    UUID.fromString(id);
-                    deposits.apiTransfer(owner,snapshot.accountId(),transaction);
-                    last=id;
+
+            List<SepayLinkService.SyncCredentials> targets = sepay.allAccountCredentials(owner);
+            if (targets.isEmpty()) {
+                targets = List.of(primary);
+            }
+            for (SepayLinkService.SyncCredentials target : targets) {
+                String last = target.cursor();
+                boolean finished = false;
+                for (int page = 1; page <= 100; page++) {
+                    var response = sepay.transactions(target, page);
+                    if (!response.path("data").isArray() || response.path("meta").path("pagination").path("has_more").isMissingNode()) {
+                        throw new IllegalStateException("Invalid SePay pagination");
+                    }
+                    for (var transaction : response.path("data")) {
+                        String id = transaction.path("id").asString("");
+                        UUID.fromString(id);
+                        deposits.apiTransfer(owner, target.accountId(), transaction);
+                        last = id;
+                    }
+                    if (!response.path("meta").path("pagination").path("has_more").asBoolean()) {
+                        // Advance per-account cursor only after every page was applied.
+                        sepay.syncAccountResult(target, last);
+                        finished = true;
+                        break;
+                    }
                 }
-                if(!response.path("meta").path("pagination").path("has_more").asBoolean()) {
-                    // Advance only after every page was applied. Retries reuse the same cursor and audit deduplication.
-                    sepay.syncResult(snapshot,last,null);
-                    return sepay.summary(owner);
+                if (!finished) {
+                    throw new IllegalStateException("SePay backlog exceeds one scan");
                 }
             }
-            throw new IllegalStateException("SePay backlog exceeds one scan");
+            sepay.finishOwnerSync(owner, fingerprint, null);
+            return sepay.summary(owner);
         } catch(Exception e) {
-            if(snapshot!=null)sepay.syncResult(snapshot,snapshot.cursor(),e instanceof org.hlrcs.exception.AppException?e.getMessage():"Chưa đồng bộ đủ giao dịch. Hệ thống sẽ thử lại; vui lòng kiểm tra SePay nếu lỗi kéo dài.");
+            if(fingerprint!=null) {
+                sepay.finishOwnerSync(owner, fingerprint, e instanceof org.hlrcs.exception.AppException
+                        ? e.getMessage()
+                        : "Chưa đồng bộ đủ giao dịch. Hệ thống sẽ thử lại; vui lòng kiểm tra SePay nếu lỗi kéo dài.");
+            }
             return sepay.summary(owner);
         } finally { running.remove(owner); }
     }

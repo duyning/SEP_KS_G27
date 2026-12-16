@@ -213,9 +213,9 @@ test('resolveUtilityMissingDetail separates missing readings, unfinalized readin
   );
   assert.equal(unconfiguredWater.missingBoth, true);
   assert.equal(unconfiguredWater.elecReason, 'Chưa chốt chỉ số điện');
-  assert.equal(unconfiguredWater.waterReason, 'Chưa cấu hình cách tính nước');
+  assert.equal(unconfiguredWater.waterReason, 'Thiếu thông tin nước trong hợp đồng');
   assert.match(unconfiguredWater.electricityUrl, /\/host\/utilities\/electricity\?propertyId=7&month=2026-11&roomId=105/);
-  assert.match(unconfiguredWater.waterUrl, /\/host\/utilities\/water\/settings\?propertyId=7/);
+  assert.match(unconfiguredWater.waterUrl, /\/host\/utilities\/water\?propertyId=7&month=2026-11&roomId=105/);
 });
 
 test('quick filter counts, advanced filter count, and priority sorting work accurately', () => {

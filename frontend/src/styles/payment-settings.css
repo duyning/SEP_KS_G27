@@ -876,8 +876,23 @@
   100% { background-position: -200% 0; }
 }
 
+@keyframes ps-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ps-page .spin,
+.ps-drawer-form .spin,
+.ps-modal .spin,
+.bad-dialog .spin {
+  animation: ps-spin 0.9s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ps-skeleton {
+  .ps-skeleton,
+  .ps-page .spin,
+  .ps-drawer-form .spin,
+  .ps-modal .spin,
+  .bad-dialog .spin {
     animation: none;
   }
 }

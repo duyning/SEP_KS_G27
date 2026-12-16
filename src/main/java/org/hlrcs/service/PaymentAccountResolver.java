@@ -45,6 +45,8 @@ public class PaymentAccountResolver {
             String qrImageId,
             String qrImageUrl,
             boolean defaultAccount,
+            boolean sepaySupported,
+            String sepayAccountId,
             String message
     ) {
         public boolean isValid() {
@@ -98,6 +100,8 @@ public class PaymentAccountResolver {
         if (legacyOpt.isPresent() && legacyOpt.get().isBankConfigured()) {
             PropertyBillingConfig legacy = legacyOpt.get();
             Bank bank = banks.findByBin(legacy.getBankBin()).orElse(null);
+            var conn = sepayConnections.findById(landlordId).filter(SepayLinkService::linked).orElse(null);
+            boolean legacySepay = SepayLinkService.matches(conn, legacy.getBankBin(), legacy.getBankCode(), legacy.getAccountNumber());
             return new ResolvedAccount(
                     ResolutionStatus.VALID_LEGACY,
                     null,
@@ -114,6 +118,8 @@ public class PaymentAccountResolver {
                     null,
                     null,
                     true,
+                    legacySepay,
+                    legacySepay && conn != null ? conn.getPersonalAccountId() : null,
                     "Đang sử dụng cấu hình ngân hàng theo nhà trọ."
             );
         }
@@ -126,7 +132,8 @@ public class PaymentAccountResolver {
                 ResolutionStatus.VALID_DEFAULT, null, SetupMethod.MANUAL_ACCOUNT, bin, sepay.getBankCode(),
                 sepay.getBankName(), sepay.getBankName(), bank == null ? null : bank.getLogoUrl(),
                 sepay.getAccountNumber(), sepay.getAccountHolder(), "SePay cá nhân", BankAccount.maskAccountNumber(sepay.getAccountNumber()),
-                null, null, true, "Dùng tài khoản SePay đã liên kết để nhận cọc và thanh toán hóa đơn.");
+                null, null, true, true, sepay.getPersonalAccountId(),
+                "Dùng tài khoản SePay đã liên kết để nhận cọc và thanh toán hóa đơn.");
         }
         return missing("Chưa thiết lập thông tin nhận tiền cho nhà trọ này.");
     }
@@ -139,9 +146,18 @@ public class PaymentAccountResolver {
                 : (acc.getBankName() != null ? acc.getBankName()
                 : (acc.isUploadedQr() ? "Ảnh mã QR nhận tiền" : bankCode));
         String logoUrl = bank != null ? bank.getLogoUrl() : null;
+        var conn = sepayConnections.findById(acc.getLandlordId()).filter(SepayLinkService::linked).orElse(null);
+        String sepayAccountId = null;
+        if (conn != null && !acc.isUploadedQr()) {
+            if (acc.isSepaySupported()) {
+                sepayAccountId = acc.getSepayAccountId();
+            } else if (SepayLinkService.matches(conn, acc.getBankBin(), bankCode, acc.getAccountNumber())) {
+                sepayAccountId = conn.getPersonalAccountId();
+            }
+        }
         String msg = status == ResolutionStatus.VALID_CUSTOM
-                ? "Đang áp dụng thông tin nhận tiền riêng của nhà trọ."
-                : "Đang áp dụng thông tin nhận tiền mặc định của chủ trọ.";
+                ? "Đang áp dụng tài khoản thanh toán riêng của nhà trọ."
+                : "Đang áp dụng tài khoản thanh toán mặc định của chủ trọ.";
         return new ResolvedAccount(
                 status,
                 acc.getId(),
@@ -158,17 +174,19 @@ public class PaymentAccountResolver {
                 acc.getQrImageId(),
                 acc.getQrImageUrl(),
                 acc.isDefaultAccount(),
+                sepayAccountId != null,
+                sepayAccountId,
                 msg
         );
     }
 
     private static ResolvedAccount invalidCustom(String message) {
         return new ResolvedAccount(ResolutionStatus.INVALID_CUSTOM_INACTIVE,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, false, message);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, false, false, null, message);
     }
 
     private static ResolvedAccount missing(String message) {
         return new ResolvedAccount(ResolutionStatus.MISSING_ACCOUNT,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, false, message);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, false, false, null, message);
     }
 }

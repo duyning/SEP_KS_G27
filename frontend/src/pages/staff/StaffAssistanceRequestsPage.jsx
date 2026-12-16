@@ -1,290 +1,609 @@
-import Link from '../../components/OperationsLink.jsx';
-import { MotionButton } from '../../components/motion/MotionUI.jsx';
-import React, { useState, useMemo } from 'react';
-
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  RotateCcw,
-  Search,
-  LifeBuoy,
-  Clock,
-  MessageSquare,
+  AlertCircle,
   CheckCircle2,
-  Eye,
-  User
+  Clock,
+  Inbox,
+  MessageSquare,
+  Search,
+  UserCheck,
+  X,
 } from 'lucide-react';
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.jsx';
-import StatusBadge from '../../components/common/StatusBadge.jsx';
-import Pagination from '../../components/common/Pagination.jsx';
-import { MOCK_STAFF_ASSISTANCE } from '../../fixtures/mockStaffData.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../components/PortalUI.jsx';
+import Pagination from '../../components/common/Pagination.jsx';
+import StaffTicketDrawer, {
+  StaffSupportStatusBadge,
+} from '../../components/support/StaffTicketDrawer.jsx';
+import {
+  SUPPORT_CATEGORIES,
+  computeSupportStats,
+  formatSupportDate,
+  getCategoryLabel,
+  getInitials,
+  normalizeSupportStatus,
+} from '../../components/support/support-helpers.js';
+import {
+  appendSupportReply,
+  getStaffActionMeta,
+  loadSupportTickets,
+  subscribeSupportTickets,
+  transitionSupportTicketStatus,
+} from '../../services/support-tickets-store.js';
+import '../../styles/staff-support-center.css';
+
+const PAGE_SIZE = 6;
+
+const STAFF_STATUS_TABS = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'PENDING', label: 'Chờ tiếp nhận' },
+  { key: 'IN_PROGRESS', label: 'Đang xử lý' },
+  { key: 'RESOLVED', label: 'Đã giải quyết' },
+];
 
 export default function StaffAssistanceRequestsPage() {
+  const { user } = useAuth();
   const notify = useToast();
-  const [requests, setRequests] = useState(MOCK_STAFF_ASSISTANCE);
+  const [params, setParams] = useSearchParams();
+
+  const [requests, setRequests] = useState(() => loadSupportTickets());
+  const [loadError, setLoadError] = useState('');
+
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('PENDING');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sortOrder, setSortOrder] = useState('NEWEST');
   const [page, setPage] = useState(1);
-  const pageSize = 5;
+  const [selectedId, setSelectedId] = useState(() => params.get('ticket') || null);
 
-  const totalAssigned = requests.length;
-  const pendingCount = requests.filter(r => r.status === 'PENDING').length;
-  const inProgressCount = requests.filter(r => r.status === 'IN_PROGRESS' || r.status === 'WAITING_FOR_HOST').length;
-  const resolvedCount = requests.filter(r => r.status === 'RESOLVED').length;
+  const canProcess = ['STAFF', 'ADMIN'].includes(
+    String(user?.role || '').toUpperCase()
+  );
+
+  // Sync live updates from Host Portal or other tabs
+  useEffect(() => subscribeSupportTickets(setRequests), []);
+
+  // Support optional deep-link ?ticket=<id>
+  useEffect(() => {
+    const ticketParam = params.get('ticket');
+    if (ticketParam) setSelectedId(ticketParam);
+  }, [params]);
+
+  const stats = useMemo(() => computeSupportStats(requests), [requests]);
 
   const filteredRequests = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return requests
       .filter(item => {
-        if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-        if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
-        if (search) {
-          const q = search.toLowerCase();
-          const matchTitle = item.title?.toLowerCase().includes(q);
-          const matchCode = item.code?.toLowerCase().includes(q) || item.id?.toLowerCase().includes(q);
-          const matchHost = item.hostName?.toLowerCase().includes(q);
-          const matchProp = item.propertyTitle?.toLowerCase().includes(q);
-          if (!matchTitle && !matchCode && !matchHost && !matchProp) return false;
+        if (statusFilter !== 'ALL') {
+          const bucket = normalizeSupportStatus(item.status).bucket;
+          if (bucket !== statusFilter) return false;
+        }
+        if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
+          return false;
+        }
+        if (query) {
+          const haystack = [
+            item.code,
+            item.id,
+            item.title,
+            item.description,
+            item.hostName,
+            item.propertyTitle,
+            item.categoryLabel,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(query)) return false;
         }
         return true;
       })
       .sort((a, b) => {
-        if (sortOrder === 'NEWEST') return new Date(b.createdAt) - new Date(a.createdAt);
-        if (sortOrder === 'OLDEST') return new Date(a.createdAt) - new Date(b.createdAt);
-        return new Date(b.updatedAt) - new Date(a.updatedAt);
+        if (sortOrder === 'OLDEST') {
+          return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
+        }
+        if (sortOrder === 'UPDATED') {
+          return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0);
+        }
+        return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
       });
   }, [requests, statusFilter, categoryFilter, search, sortOrder]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / pageSize));
-  const paginatedItems = filteredRequests.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(
+    () => filteredRequests.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredRequests, safePage]
+  );
+
+  const selectedTicket = useMemo(
+    () => requests.find(item => item.id === selectedId) || null,
+    [requests, selectedId]
+  );
+
+  const hasActiveFilters =
+    categoryFilter !== 'ALL' ||
+    search.trim().length > 0 ||
+    sortOrder !== 'NEWEST';
+
+  const handleSelectStatus = nextStatus => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setCategoryFilter('ALL');
+    setSortOrder('NEWEST');
+    setPage(1);
+  };
+
+  const openTicketDrawer = id => {
+    setSelectedId(id);
+  };
+
+  const closeTicketDrawer = () => {
+    setSelectedId(null);
+    if (params.has('ticket')) {
+      const next = new URLSearchParams(params);
+      next.delete('ticket');
+      setParams(next, { replace: true });
+    }
+  };
+
+  const handleTransitionStatus = async (ticketId, nextStatus, note = '') => {
+    try {
+      const { ticket, tickets } = transitionSupportTicketStatus(ticketId, {
+        nextStatus,
+        staffUser: user,
+        note,
+      });
+      setRequests(tickets);
+      notify(
+        `Đã cập nhật trạng thái yêu cầu sang: ${ticket.statusLabel}`,
+        'success'
+      );
+    } catch (err) {
+      notify(err?.message || 'Không thể cập nhật trạng thái yêu cầu.', 'error');
+      throw err;
+    }
+  };
+
+  const handleSendReply = async (ticketId, text) => {
+    const staffName = user?.fullName || user?.email || 'Nhân viên NestHub';
+    const { tickets } = appendSupportReply(ticketId, {
+      role: 'STAFF',
+      author: `${staffName} (Staff)`,
+      text,
+    });
+    setRequests(tickets);
+    notify('Đã gửi phản hồi tới chủ trọ.', 'success');
+  };
+
+  const tabCountFor = key => {
+    if (key === 'PENDING') return stats.pending;
+    if (key === 'IN_PROGRESS') return stats.inProgress;
+    if (key === 'RESOLVED') return stats.resolved;
+    return stats.total;
+  };
+
+  const statCards = [
+    {
+      key: 'ALL',
+      label: 'Được giao cho tôi',
+      sub: 'Tổng phụ trách',
+      value: stats.total,
+      tone: 'primary',
+      icon: UserCheck,
+    },
+    {
+      key: 'PENDING',
+      label: 'Chờ tiếp nhận',
+      sub: 'Chưa tiếp nhận',
+      value: stats.pending,
+      tone: 'warning',
+      icon: Clock,
+    },
+    {
+      key: 'IN_PROGRESS',
+      label: 'Đang xử lý',
+      sub: 'Đang trao đổi',
+      value: stats.inProgress,
+      tone: 'processing',
+      icon: MessageSquare,
+    },
+    {
+      key: 'RESOLVED',
+      label: 'Đã giải quyết',
+      sub: 'Đã hoàn tất',
+      value: stats.resolved,
+      tone: 'success',
+      icon: CheckCircle2,
+    },
+  ];
 
   return (
-    <div className="portal-page-container staff-content">
-      <DemoNoticeBanner
-        message="Xem và xử lý các yêu cầu hỗ trợ được phân công cho bạn từ các Chủ trọ đối tác."
-      />
+    <div className="ssc-page">
+      {/* Compact Page Header (Staff Topbar already renders H1 & live status chip) */}
+      <header className="ssc-page-header">
+        <p className="ssc-page-subtitle">
+          Tiếp nhận, xử lý và theo dõi yêu cầu từ chủ trọ.
+        </p>
+      </header>
 
-      {/* KPI Cards */}
-      <section className="staff-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '20px' }}>
-        <article
-          className="kpi-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'ALL' ? '2px solid #0f766e' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => { setStatusFilter('ALL'); setPage(1); }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Được giao cho tôi</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#f0fdfa', color: '#0f766e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <User size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#0f172a', marginBottom: '4px' }}>{totalAssigned}</div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>Tổng phụ trách</span>
-        </article>
-
-        <article
-          className="kpi-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'PENDING' ? '2px solid #f59e0b' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => { setStatusFilter('PENDING'); setPage(1); }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Chờ xử lý</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Clock size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#d97706', marginBottom: '4px' }}>{pendingCount}</div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>Chưa tiếp nhận</span>
-        </article>
-
-        <article
-          className="kpi-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'IN_PROGRESS' ? '2px solid #3b82f6' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => { setStatusFilter('IN_PROGRESS'); setPage(1); }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Đang xử lý</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <MessageSquare size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#2563eb', marginBottom: '4px' }}>{inProgressCount}</div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>Đang trao đổi</span>
-        </article>
-
-        <article
-          className="kpi-card"
-          tabIndex={0}
-          role="button"
-          style={{ background: '#fff', border: statusFilter === 'RESOLVED' ? '2px solid #10b981' : '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', cursor: 'pointer' }}
-          onClick={() => { setStatusFilter('RESOLVED'); setPage(1); }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Đã giải quyết</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '28px', fontWeight: '800', color: '#10b981', marginBottom: '4px' }}>{resolvedCount}</div>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>Đã hoàn tất</span>
-        </article>
+      {/* 4 Interactive Statistics Cards */}
+      <section className="ssc-stats-grid" aria-label="Thống kê yêu cầu hỗ trợ">
+        {statCards.map(card => {
+          const Icon = card.icon;
+          const active = statusFilter === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={`ssc-stat-card tone-${card.tone}${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              onClick={() => handleSelectStatus(card.key)}
+            >
+              <div className="ssc-stat-meta">
+                <span className="ssc-stat-label">{card.label}</span>
+                <span className="ssc-stat-value">{card.value}</span>
+                <span className="ssc-stat-sub">{card.sub}</span>
+              </div>
+              <span className="ssc-stat-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+            </button>
+          );
+        })}
       </section>
 
-      {/* Table Section */}
-      <section style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '20px' }}>
-        {/* Filters */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div style={{ position: 'relative', width: '320px', maxWidth: '100%' }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+      {/* Unified Ticket Management Container */}
+      <section className="ssc-panel" aria-label="Quản lý danh sách yêu cầu hỗ trợ">
+        <div className="ssc-panel-head">
+          <div className="ssc-panel-title-wrap">
+            <h2 className="ssc-panel-title">Danh sách yêu cầu</h2>
+            <span className="ssc-count-pill">
+              {filteredRequests.length} yêu cầu
+            </span>
+          </div>
+        </div>
+
+        {/* Single-Row Desktop Toolbar (no duplicate status dropdown) */}
+        <div className="ssc-toolbar">
+          <div className="ssc-search-wrap">
+            <Search size={15} className="ssc-search-icon" aria-hidden="true" />
             <input
               type="text"
-              placeholder="Tìm theo mã (#SP...), tiêu đề, chủ trọ..."
+              className="ssc-search-input"
+              placeholder="Tìm theo tiêu đề, nội dung, chủ trọ hoặc nhà trọ..."
               value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
-              style={{ width: '100%', padding: '9px 12px 9px 36px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+              onChange={e => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Tìm kiếm yêu cầu hỗ trợ"
             />
+            {search && (
+              <button
+                type="button"
+                className="ssc-search-clear"
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+                aria-label="Xóa từ khóa tìm kiếm"
+                title="Xóa tìm kiếm"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="ssc-toolbar-controls">
             <select
-              aria-label="Lọc trạng thái"
-              value={statusFilter}
-              onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ xử lý (Pending)</option>
-              <option value="IN_PROGRESS">Đang xử lý (In Progress)</option>
-              <option value="WAITING_FOR_HOST">Chờ Host bổ sung (Waiting)</option>
-              <option value="RESOLVED">Đã giải quyết (Resolved)</option>
-            </select>
-
-            <select
-              aria-label="Lọc loại vấn đề"
+              className="ssc-select"
+              aria-label="Lọc theo loại vấn đề"
               value={categoryFilter}
-              onChange={e => { setCategoryFilter(e.target.value); setPage(1); }}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+              onChange={e => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="ALL">Tất cả loại vấn đề</option>
-              <option value="PROPERTY_LISTING">Nhà trọ & thông tin đăng</option>
-              <option value="VERIFICATION">Xác minh / xét duyệt nhà trọ</option>
-              <option value="ROOMS_AVAILABILITY">Phòng & tình trạng phòng</option>
-              <option value="ACCOUNT">Tài khoản & phân quyền</option>
-              <option value="OTHER">Vấn đề khác</option>
+              {SUPPORT_CATEGORIES.map(c => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
             </select>
 
             <select
-              aria-label="Sắp xếp"
+              className="ssc-select"
+              aria-label="Sắp xếp yêu cầu"
               value={sortOrder}
-              onChange={e => setSortOrder(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+              onChange={e => {
+                setSortOrder(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="NEWEST">Mới nhất trước</option>
               <option value="OLDEST">Cũ nhất trước</option>
               <option value="UPDATED">Cập nhật gần nhất</option>
             </select>
 
-            <MotionButton
-              type="button"
-              className="p-button"
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('ALL');
-                setCategoryFilter('ALL');
-                setSortOrder('NEWEST');
-                setPage(1);
-              }}
-            >
-              <RotateCcw size={14} /> Đặt lại
-            </MotionButton>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="ssc-btn ssc-btn-outline ssc-btn-sm"
+                onClick={handleResetFilters}
+              >
+                Xóa bộ lọc
+              </button>
+            )}
           </div>
         </div>
 
-        <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '12px' }}>
-          Hiển thị: <strong>{filteredRequests.length}</strong> yêu cầu
+        {/* Synchronized Status Tabs */}
+        <div
+          className="ssc-tabs"
+          role="tablist"
+          aria-label="Lọc yêu cầu theo trạng thái"
+        >
+          {STAFF_STATUS_TABS.map(tab => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`ssc-tab${active ? ' is-active' : ''}`}
+                onClick={() => handleSelectStatus(tab.key)}
+              >
+                <span>{tab.label}</span>
+                <span className="ssc-tab-count">{tabCountFor(tab.key)}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
-            <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <tr>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '38%' }}>MÃ YÊU CẦU & NỘI DUNG</th>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '20%' }}>CHỦ TRỌ / NHÀ TRỌ</th>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '14%' }}>VẤN ĐỀ</th>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '12%' }}>NGÀY GỬI</th>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '10%' }}>TRẠNG THÁI</th>
-                <th style={{ padding: '12px 14px', color: '#475569', fontSize: '12px', fontWeight: '700', width: '6%', textAlign: 'right' }}>THAO TÁC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedItems.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-                    Không tìm thấy yêu cầu hỗ trợ nào.
-                  </td>
-                </tr>
-              ) : (
-                paginatedItems.map((item, index) => (
-                  <tr key={item.id} style={{ borderBottom: index < paginatedItems.length - 1 ? '1px solid #f1f5f9' : 'none' }}>
-                    <td style={{ padding: '14px' }}>
-                      <div style={{ fontWeight: '700', color: '#0f172a', marginBottom: '2px' }}>
-                        {item.title}
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '380px' }}>
-                        {item.description}
-                      </div>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#0f766e', marginTop: '4px', display: 'inline-block' }}>
-                        {item.code}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px' }}>
-                      <div style={{ fontWeight: '600', color: '#0f172a' }}>{item.hostName}</div>
-                      <div style={{ fontSize: '12px', color: '#64748b' }}>{item.propertyTitle}</div>
-                    </td>
-                    <td style={{ padding: '14px' }}>
-                      <span style={{ fontSize: '12px', padding: '3px 8px', borderRadius: '4px', background: '#f1f5f9', color: '#334155' }}>
-                        {item.categoryLabel}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px', fontSize: '13px', color: '#475569' }}>
-                      {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                    </td>
-                    <td style={{ padding: '14px' }}>
-                      <StatusBadge status={item.status}>{item.statusLabel}</StatusBadge>
-                    </td>
-                    <td style={{ padding: '14px', textAlign: 'right' }}>
-                      <Link
-                        to={`/staff/assistance/detail?id=${item.id}`}
-                        className="p-button primary"
-                        style={{ padding: '6px 10px', fontSize: '12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <Eye size={14} /> Xử lý
-                      </Link>
-                    </td>
+        {/* Error / Empty / Table & Mobile Cards */}
+        {loadError ? (
+          <div className="ssc-state" role="alert">
+            <div className="ssc-state-icon" aria-hidden="true">
+              <AlertCircle size={22} color="#dc2626" />
+            </div>
+            <h3>Không thể tải danh sách yêu cầu</h3>
+            <p>{loadError}</p>
+            <button
+              type="button"
+              className="ssc-btn ssc-btn-outline"
+              onClick={() => {
+                setLoadError('');
+                setRequests(loadSupportTickets());
+              }}
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="ssc-state">
+            <div className="ssc-state-icon" aria-hidden="true">
+              <Inbox size={22} />
+            </div>
+            <h3>
+              {hasActiveFilters
+                ? 'Không tìm thấy yêu cầu phù hợp'
+                : 'Chưa có yêu cầu hỗ trợ nào'}
+            </h3>
+            <p>
+              {hasActiveFilters
+                ? 'Thử điều chỉnh từ khóa tìm kiếm, loại vấn đề hoặc trạng thái để xem các yêu cầu khác.'
+                : 'Các yêu cầu hỗ trợ từ chủ trọ được phân công cho bạn sẽ hiển thị tại đây.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="ssc-btn ssc-btn-outline"
+                onClick={handleResetFilters}
+              >
+                Đặt lại bộ lọc
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Desktop 6-Column Table (fixed proportional widths — zero horizontal scroll) */}
+            <div className="ssc-table-wrap">
+              <table className="ssc-table">
+                <colgroup>
+                  <col style={{ width: '28%' }} />
+                  <col style={{ width: '20%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '13%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>Tiêu đề & nội dung</th>
+                    <th>Chủ trọ / Nhà trọ</th>
+                    <th>Loại vấn đề</th>
+                    <th>Ngày gửi</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {paginatedItems.map(item => {
+                    const action = getStaffActionMeta(item.status);
+                    const categoryText = getCategoryLabel(
+                      item.category,
+                      item.categoryLabel
+                    );
+                    const isSelected = selectedId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className={isSelected ? 'is-selected' : ''}
+                        onClick={() => openTicketDrawer(item.id)}
+                      >
+                        <td className="ssc-ticket-col">
+                          <div className="ssc-ticket-title" title={item.title}>
+                            {item.title}
+                          </div>
+                          <div
+                            className="ssc-ticket-preview"
+                            title={item.description}
+                          >
+                            {item.description}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="ssc-host-cell">
+                            <span
+                              className="ssc-host-avatar"
+                              aria-hidden="true"
+                            >
+                              {getInitials(item.hostName, 'CT')}
+                            </span>
+                            <div className="ssc-host-text">
+                              <div
+                                className="ssc-host-name"
+                                title={item.hostName}
+                              >
+                                {item.hostName}
+                              </div>
+                              <div
+                                className="ssc-property-name"
+                                title={item.propertyTitle}
+                              >
+                                {item.propertyTitle || 'Chưa gắn nhà trọ'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="ssc-cat-chip" title={categoryText}>
+                            {categoryText}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="ssc-date">
+                            {formatSupportDate(item.createdAt)}
+                          </span>
+                        </td>
+                        <td>
+                          <StaffSupportStatusBadge
+                            status={item.status}
+                            label={item.statusLabel}
+                          />
+                        </td>
+                        <td className="ssc-row-actions">
+                          <button
+                            type="button"
+                            className={`ssc-btn ssc-btn-${action.variant} ssc-btn-sm`}
+                            onClick={e => {
+                              e.stopPropagation();
+                              openTicketDrawer(item.id);
+                            }}
+                          >
+                            {action.label}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-        {/* Pagination */}
-        <div style={{ marginTop: '16px' }}>
+            {/* Mobile Ticket Cards (zero horizontal overflow) */}
+            <div className="ssc-mobile-cards">
+              {paginatedItems.map(item => {
+                const action = getStaffActionMeta(item.status);
+                const categoryText = getCategoryLabel(
+                  item.category,
+                  item.categoryLabel
+                );
+                return (
+                  <article
+                    key={item.id}
+                    className="ssc-mobile-card"
+                    tabIndex={0}
+                    role="button"
+                    onClick={() => openTicketDrawer(item.id)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openTicketDrawer(item.id);
+                      }
+                    }}
+                  >
+                    <div className="ssc-mobile-card-top">
+                      <span className="ssc-cat-chip">{categoryText}</span>
+                      <StaffSupportStatusBadge
+                        status={item.status}
+                        label={item.statusLabel}
+                      />
+                    </div>
+                    <div className="ssc-ticket-title">{item.title}</div>
+                    <div className="ssc-ticket-preview">{item.description}</div>
+                    <div className="ssc-host-cell">
+                      <span className="ssc-host-avatar" aria-hidden="true">
+                        {getInitials(item.hostName, 'CT')}
+                      </span>
+                      <div className="ssc-host-text">
+                        <div className="ssc-host-name">{item.hostName}</div>
+                        <div className="ssc-property-name">
+                          {item.propertyTitle || categoryText}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="ssc-mobile-card-footer">
+                      <span className="ssc-date">
+                        {formatSupportDate(item.createdAt)}
+                      </span>
+                      <button
+                        type="button"
+                        className={`ssc-btn ssc-btn-${action.variant} ssc-btn-sm`}
+                        onClick={e => {
+                          e.stopPropagation();
+                          openTicketDrawer(item.id);
+                        }}
+                      >
+                        {action.label}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* Compact Pagination Footer */}
+        {!loadError && filteredRequests.length > 0 && (
           <Pagination
-            currentPage={page}
+            currentPage={safePage}
             totalPages={totalPages}
             onPageChange={setPage}
             totalItems={filteredRequests.length}
-            pageSize={pageSize}
+            pageSize={PAGE_SIZE}
           />
-        </div>
+        )}
       </section>
+
+      {/* Right Slide-Over Ticket Processing Drawer */}
+      <StaffTicketDrawer
+        ticket={selectedTicket}
+        canProcess={canProcess}
+        onClose={closeTicketDrawer}
+        onTransitionStatus={handleTransitionStatus}
+        onSendReply={handleSendReply}
+      />
     </div>
   );
 }

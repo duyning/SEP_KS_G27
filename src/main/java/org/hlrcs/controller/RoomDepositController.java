@@ -26,6 +26,7 @@ public class RoomDepositController {
  @PostMapping("/api/host/deposits/{id}/cash") @PreAuthorize("hasRole('ROOM_HOST')") public Object cash(@PathVariable long id,@Valid @RequestBody Cash r){return ApiResponse.success(service.cash(id,r.confirm()));}
  @GetMapping("/api/host/sepay") @PreAuthorize("hasRole('ROOM_HOST')") public Object summary(){return ApiResponse.success(sepay.summary(auth.getCurrentUser().getUserId()));}
  @GetMapping("/api/host/sepay/accounts") @PreAuthorize("hasRole('ROOM_HOST')") public Object accounts(){return ApiResponse.success(sepay.accounts(auth.getCurrentUser().getUserId()));}
+ @PostMapping("/api/host/sepay/connect") @PreAuthorize("hasRole('ROOM_HOST')") public Object connect(@Valid @RequestBody Token r){return ApiResponse.success(sepay.connectToken(auth.getCurrentUser().getUserId(),r.apiToken()));}
  @PostMapping("/api/host/sepay/account") @PreAuthorize("hasRole('ROOM_HOST')") public Object select(@Valid @RequestBody Select r){return ApiResponse.success(sepay.select(auth.getCurrentUser().getUserId(),r.apiToken(),r.id()));}
  @PostMapping("/api/host/sepay/accounts") @PreAuthorize("hasRole('ROOM_HOST')") public Object inspect(@Valid @RequestBody Token r){return ApiResponse.success(sepay.inspect(r.apiToken()));}
  @GetMapping("/api/host/sepay/setup") @PreAuthorize("hasRole('ROOM_HOST')") public Object setup(){return ApiResponse.success(sepay.setup(auth.getCurrentUser().getUserId()));}

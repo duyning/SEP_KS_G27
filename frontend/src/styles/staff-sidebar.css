@@ -1,0 +1,393 @@
+/* ==========================================================================
+   NestHub Staff Portal — Compact Collapsible SaaS Sidebar (.ssb-*)
+   ========================================================================== */
+
+.portal-app.staff-portal {
+  --p-sidebar-width: 240px;
+  --ssb-primary: #0f766e;
+  --ssb-primary-hover: #115e59;
+  --ssb-active-bg: #e0f2ed;
+  --ssb-hover-bg: #f1f5f9;
+  --ssb-bg: #ffffff;
+  --ssb-text: #334155;
+  --ssb-text-secondary: #64748b;
+  --ssb-section-label: #8492a6;
+  --ssb-border: #e2e8f0;
+  --ssb-radius: 8px;
+}
+
+.portal-app.staff-portal.staff-sidebar-collapsed {
+  --p-sidebar-width: 64px;
+}
+
+/* Smooth layout width adjustment when toggling sidebar */
+.portal-app.staff-portal .portal-topbar,
+.portal-app.staff-portal .portal-content {
+  transition: margin-left 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sidebar Shell */
+.portal-app.staff-portal .portal-sidebar.ssb-sidebar {
+  width: var(--p-sidebar-width);
+  background: var(--ssb-bg);
+  border-right: 1px solid var(--ssb-border);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: visible;
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Fixed Logo Header (68px, no border box around STAFF PORTAL) */
+.ssb-header {
+  position: relative;
+  flex-shrink: 0;
+  height: 68px;
+  min-height: 64px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--ssb-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ssb-sidebar.is-collapsed .ssb-header {
+  padding: 0;
+  justify-content: center;
+}
+
+.ssb-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-decoration: none;
+  border-radius: var(--ssb-radius);
+  padding: 4px;
+  margin-left: -4px;
+}
+
+.ssb-sidebar.is-collapsed .ssb-brand-link {
+  margin-left: 0;
+  padding: 6px;
+  justify-content: center;
+}
+
+.ssb-brand-link:focus-visible {
+  outline: 2px solid var(--ssb-primary);
+  outline-offset: 2px;
+}
+
+.ssb-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.ssb-brand-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0f5955;
+  white-space: nowrap;
+}
+
+.ssb-brand-role {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ssb-primary);
+  margin-top: 2px;
+  white-space: nowrap;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* Desktop Collapse Toggle Button */
+.ssb-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ssb-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.ssb-collapse-btn:hover {
+  background: var(--ssb-hover-bg);
+  color: var(--ssb-primary);
+}
+
+.ssb-collapse-btn:focus-visible {
+  outline: 2px solid var(--ssb-primary);
+  outline-offset: 2px;
+}
+
+.ssb-collapse-btn.is-collapsed {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid var(--ssb-border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  z-index: 5;
+}
+
+.ssb-collapse-btn.is-collapsed:hover {
+  background: var(--ssb-active-bg);
+  border-color: #99f6e4;
+  color: var(--ssb-primary);
+}
+
+/* Navigation Area (fits 9 items cleanly without scrollbar on standard desktop) */
+.portal-app.staff-portal .portal-sidebar.ssb-sidebar > nav.ssb-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 10px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.portal-app.staff-portal .portal-sidebar.ssb-sidebar.is-collapsed > nav.ssb-nav {
+  padding: 16px 8px 16px;
+}
+
+/* Navigation Groups */
+.ssb-group {
+  margin: 0 0 20px;
+}
+
+.ssb-group:last-child {
+  margin-bottom: 0;
+}
+
+.ssb-group.is-collapsed {
+  margin-bottom: 12px;
+}
+
+.ssb-group-label {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ssb-section-label);
+  user-select: none;
+}
+
+.ssb-group-divider {
+  height: 1px;
+  margin: 0 8px 12px;
+  background: var(--ssb-border);
+}
+
+.ssb-group:first-child .ssb-group-divider {
+  display: none;
+}
+
+.ssb-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Menu Item (40px height, 14px text, 3px left active indicator) */
+.ssb-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ssb-radius);
+  background: transparent;
+  color: var(--ssb-text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 170ms ease, color 170ms ease;
+}
+
+.ssb-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  transition: background-color 170ms ease;
+}
+
+.ssb-item:hover {
+  background: var(--ssb-hover-bg);
+  color: #0f172a;
+}
+
+.ssb-item:focus-visible {
+  outline: 2px solid var(--ssb-primary);
+  outline-offset: -2px;
+}
+
+.ssb-item.is-active {
+  background: var(--ssb-active-bg);
+  color: var(--ssb-primary);
+  font-weight: 600;
+}
+
+.ssb-item.is-active::before {
+  background: var(--ssb-primary);
+}
+
+.ssb-item.is-active:hover {
+  background: var(--ssb-active-bg);
+  color: var(--ssb-primary-hover);
+}
+
+.ssb-item.is-collapsed {
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+  height: 40px;
+  margin-inline: auto;
+}
+
+.ssb-item-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--ssb-text-secondary);
+  transition: color 170ms ease;
+}
+
+.ssb-item:hover .ssb-item-icon {
+  color: var(--ssb-text);
+}
+
+.ssb-item.is-active .ssb-item-icon {
+  color: var(--ssb-primary);
+}
+
+.ssb-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Notification Badges (hidden when 0) */
+.ssb-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--ssb-primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssb-badge-mini {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--ssb-primary);
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Collapsed Tooltip */
+.ssb-tooltip {
+  position: fixed;
+  z-index: 85;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+}
+
+.ssb-tooltip-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: var(--ssb-primary);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Mobile Drawer Behavior (<= 900px) */
+@media (max-width: 900px) {
+  .portal-app.staff-portal .portal-sidebar.ssb-sidebar {
+    width: min(280px, calc(100vw - 44px));
+    overflow: hidden;
+  }
+
+  .ssb-collapse-btn {
+    display: none;
+  }
+
+  .ssb-tooltip {
+    display: none;
+  }
+}

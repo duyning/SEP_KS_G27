@@ -29,6 +29,7 @@ const HostPropertyCreatePage = lazy(() => import('./host/HostPropertyCreatePage.
 const HostPropertyEditPage = lazy(() => import('./host/HostPropertyEditPage.jsx'));
 const HostViewingRequestsPage = lazy(() => import('./host/HostViewingRequestsPage.jsx'));
 const HostSupportPage = lazy(() => import('./host/HostSupportPage.jsx'));
+const HostMessagesPage = lazy(() => import('./host/messages/HostMessagesPage.jsx'));
 const HostNotificationsPage = lazy(() => import('./host/HostNotificationsPage.jsx'));
 const ElectricityManagementPage = lazy(() => import('./host/ElectricityManagementPage.jsx'));
 const ElectricitySettingsPage = lazy(() => import('./host/ElectricitySettingsPage.jsx'));
@@ -113,6 +114,8 @@ export default function PortalScreens({ screen }) {
       return <HostViewingRequestsPage />;
     case '/host/support':
       return <HostSupportPage />;
+    case '/host/messages':
+      return <HostMessagesPage />;
     case '/host/notifications':
       return <HostNotificationsPage />;
     case '/host/utilities/electricity':

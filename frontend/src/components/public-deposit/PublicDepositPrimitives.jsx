@@ -17,7 +17,7 @@ export function RoomStatusBadge({ room, statusMeta = null }) {
   );
 }
 
-export function BookingStepper({ currentStep = 1 }) {
+export function BookingStepper({ currentStep = 1, onEditInformation }) {
   const steps = [
     { id: 1, label: 'Thông tin' },
     { id: 2, label: 'Thanh toán' },
@@ -29,14 +29,20 @@ export function BookingStepper({ currentStep = 1 }) {
       {steps.map((step, index) => {
         const isDone = currentStep > step.id || (currentStep === 3 && step.id === 3);
         const isActive = currentStep === step.id && !isDone;
+        const canEdit = step.id === 1 && currentStep === 2 && Boolean(onEditInformation);
+        const Step = canEdit ? 'button' : 'div';
         return (
           <div key={step.id} style={{ display: 'contents' }}>
-            <div className={`pbd-step ${isDone ? 'is-done' : isActive ? 'is-active' : ''}`}>
+            <Step
+              className={`pbd-step ${isDone ? 'is-done' : isActive ? 'is-active' : ''}`}
+              aria-current={currentStep === step.id ? 'step' : undefined}
+              {...(canEdit ? { type: 'button', onClick: onEditInformation } : {})}
+            >
               <span className="pbd-step-dot" aria-hidden="true">
                 {isDone ? <Check size={13} strokeWidth={3} /> : step.id}
               </span>
               <span>{step.label}</span>
-            </div>
+            </Step>
             {index < steps.length - 1 && (
               <span
                 className={`pbd-step-line ${currentStep > step.id ? 'is-done' : ''}`}

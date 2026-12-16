@@ -7,6 +7,7 @@ import org.hlrcs.entity.PropertyBillingConfig.ReconciliationMode;
 import org.hlrcs.entity.Room;
 import org.hlrcs.entity.RoomBill;
 import org.hlrcs.entity.RoomBill.InvoiceType;
+import org.hlrcs.repository.BankAccountRepository;
 import org.hlrcs.repository.PropertyRepository;
 import org.hlrcs.repository.PropertyBillingConfigRepository;
 import org.hlrcs.repository.RoomBillRepository;
@@ -45,6 +46,7 @@ public class InvoiceTransferContentService {
     private final RoomBillRepository bills;
     private final PropertyBillingConfigRepository billingConfigs;
     private final org.hlrcs.repository.SepayConnectionRepository sepayConnections;
+    private final BankAccountRepository bankAccounts;
 
     public record Input(
             Long invoiceId,
@@ -103,7 +105,8 @@ public class InvoiceTransferContentService {
 
     private boolean usesSepay(RoomBill bill, InvoicePaymentSnapshot snapshot) {
         var c=sepayConnections.findById(bill.getOwnerId()).orElse(null);
-        return snapshot != null && SepayLinkService.matches(c, snapshot.getBankBin(), snapshot.getBankCode(), snapshot.getAccountNumber());
+        var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(bill.getOwnerId());
+        return snapshot != null && SepayLinkService.matchesAny(c, linkedBanks, snapshot.getBankBin(), snapshot.getBankCode(), snapshot.getAccountNumber());
     }
     public TransferContentResult generateForBill(RoomBill bill) {
         if (bill == null) {

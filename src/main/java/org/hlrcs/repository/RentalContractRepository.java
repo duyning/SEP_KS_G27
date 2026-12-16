@@ -65,4 +65,6 @@ public interface RentalContractRepository extends JpaRepository<RentalContract,L
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from RentalContract c where c.roomId = :roomId and c.ownerId = :ownerId and c.status in ('ACTIVE','SCHEDULED')")
     List<RentalContract> lockActiveForRoom(Integer roomId, Integer ownerId);
+
+    List<RentalContract> findByStatusOrderByIdDesc(String status);
 }

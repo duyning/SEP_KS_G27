@@ -4,6 +4,7 @@ import com.google.zxing.*;
 import com.google.zxing.common.GlobalHistogramBinarizer;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
+import org.hlrcs.exception.BadRequestException;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -50,6 +51,25 @@ public final class CitizenIdentityQr {
         public Details toLegacyDetails() {
             return new Details(name, identity, address, birthDate, identityDate);
         }
+
+        public boolean needsVision() {
+            // The optional issuing authority is not encoded in a CCCD QR.
+            return address.isBlank();
+        }
+    }
+
+    public static Optional<ExtendedDetails> decodeSides(List<byte[]> images) {
+        ExtendedDetails card = null;
+        for (byte[] image : images) {
+            var decoded = decodeExtended(image);
+            if (decoded.isEmpty()) continue;
+            var side = decoded.get();
+            if (card != null && !card.identity().equals(side.identity())) {
+                throw new BadRequestException("Hai ảnh có mã QR của hai CCCD khác nhau. Hãy chọn ảnh của cùng một người.");
+            }
+            if (card == null || card.needsVision()) card = side;
+        }
+        return Optional.ofNullable(card);
     }
 
     public static Optional<Details> decode(byte[] bytes) {

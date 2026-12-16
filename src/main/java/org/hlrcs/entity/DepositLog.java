@@ -29,6 +29,7 @@ public class DepositLog {
  @Column(nullable=false,length=30) private String paymentMethod;
  @Column(nullable=false,length=30) private String status;
  @Column(unique=true,length=100) private String bankRefCode;
+ private Long bankAccountId;
  @Column(length=100) private String accountNumber;
  private String bankCode;
  @Column(length=64,nullable=false) private String receiptHash;

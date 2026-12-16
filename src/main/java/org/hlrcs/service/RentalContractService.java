@@ -42,8 +42,16 @@ public class RentalContractService {
     @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtimeRooms;
     @org.springframework.beans.factory.annotation.Autowired private RoomDepositReservations reservations;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private PropertyGroupLifecycleService propertyGroupLifecycle;
     private void contractChanged(RentalContract contract) {
         realtime.record("contract.updated",contract.getId(),java.util.List.of("user:"+contract.getOwnerId()));
+        try {
+            propertyGroupLifecycle.syncContract(contract);
+        } catch (Exception ex) {
+            log.warn("Property group lifecycle sync deferred for contract {}: {}", contract.getId(), ex.getMessage());
+        }
     }
     private static final List<String> OPEN_STATUSES = List.of("ACTIVE", "SCHEDULED");
 

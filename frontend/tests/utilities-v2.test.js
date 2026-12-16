@@ -95,8 +95,21 @@ test('computeMeterStats distinguishes estimated vs finalized amounts accurately'
   assert.equal(stats.estimatedAmount, 70000n);
 });
 
-test('sidebar DỊCH VỤ TIỆN ÍCH, routes, legacy redirect, and visual reference screens match specification', () => {
-  const portalLayout = readSrc('src/layouts/PortalLayout.jsx');
+test('water totals use the pricing method and minimum for each tenancy', () => {
+  const rows = [
+    { tenancyKey: 'meter', status: 'UNRECORDED', calculationMethod: 'METER_BASED', previousReading: 10, unitPrice: 12000, minimumCubicMeters: 0 },
+    { tenancyKey: 'legacy', status: 'UNRECORDED', calculationMethod: 'METER_BASED', previousReading: 10, unitPrice: 20000, minimumCubicMeters: 5 },
+    { tenancyKey: 'person', status: 'UNRECORDED', calculationMethod: 'PER_PERSON', amount: '160000' },
+    { tenancyKey: 'fixed', status: 'FINALIZED', calculationMethod: 'FIXED_PER_ROOM', amount: '90000' },
+  ];
+  const stats = computeMeterStats(rows, { meter: '12', legacy: '12' });
+  assert.equal(stats.validDirtyCount, 2);
+  assert.equal(stats.estimatedAmount, 284000n);
+  assert.equal(stats.finalizedAmount, 90000n);
+});
+
+test('sidebar TÀI CHÍNH & TIỆN ÍCH (Điện & nước), routes, legacy redirect, and visual reference screens match specification', () => {
+  const hostNav = readSrc('src/routing/host-navigation.js');
   const screensSrc = readSrc('src/routing/screens.js');
   const roomsPage = readSrc('src/pages/host/HostRoomsPage.jsx');
   const elecPage = readSrc('src/pages/host/ElectricityManagementPage.jsx');
@@ -108,9 +121,9 @@ test('sidebar DỊCH VỤ TIỆN ÍCH, routes, legacy redirect, and visual refer
   const statusBadge = readSrc('src/components/utilities/UtilityStatusBadge.jsx');
   const roomDetail = readSrc('src/components/RoomDetailModal.jsx');
 
-  // Sidebar group has ONLY Điện & Nước under DỊCH VỤ TIỆN ÍCH
-  const utilitiesNavMatch = portalLayout.match(/DỊCH VỤ TIỆN ÍCH'[\s\S]*?\]\]/);
-  assert.ok(utilitiesNavMatch, 'DỊCH VỤ TIỆN ÍCH sidebar group should exist');
+  // Sidebar accordion Điện & nước has ONLY Điện & Nước (no legacy /host/utilities/settings item)
+  const utilitiesNavMatch = hostNav.match(/id:\s*'utilities'[\s\S]*?id:\s*'billing'/);
+  assert.ok(utilitiesNavMatch, 'Điện & nước sidebar accordion should exist');
   assert.match(utilitiesNavMatch[0], /\/host\/utilities\/electricity/);
   assert.match(utilitiesNavMatch[0], /\/host\/utilities\/water/);
   assert.doesNotMatch(utilitiesNavMatch[0], /\/host\/utilities\/settings/);
@@ -134,10 +147,12 @@ test('sidebar DỊCH VỤ TIỆN ÍCH, routes, legacy redirect, and visual refer
   assert.match(elecPage, /UtilityFilters/);
   assert.match(elecPage, /UtilityTableFooter/);
   assert.match(elecPage, /Ghi chỉ số tháng mới/);
+  assert.match(elecPage, /Đơn giá điện và chỉ số bàn giao được lấy từ hợp đồng/);
+  assert.doesNotMatch(elecPage, /electricity-settings/);
 
   assert.match(waterPage, /UtilityPeriodBanner/);
-  assert.match(waterPage, /Nhà trọ chưa được cấu hình cách tính tiền nước\./);
-  assert.match(waterPage, /Thiết lập cách tính nước/);
+  assert.match(waterPage, /đơn giá nước được lấy từ hợp đồng/);
+  assert.doesNotMatch(waterPage, /water-settings/);
   assert.ok(WATER_METHOD_META.METER_BASED);
   assert.ok(WATER_METHOD_META.PER_PERSON);
   assert.ok(WATER_METHOD_META.FIXED_PER_ROOM);
