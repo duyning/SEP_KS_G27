@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của thanh toán qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomTenancy.java», «UserRole.java», «UserStatus.java», «QrImageRenderer.java», «VietQrPayloadGenerator.java», «PaymentAuditLogRepository.java», «RoomBillPaymentProofRepository.java».
+ * Điểm đọc đầu tiên gồm «ManualPaymentConfirmationE2ETests», «createUser», «RoomFixture», «createRoomFixture», «makePngBytes», «makePngDataUrl», «makeQrScreenshot».
+ * ManualPaymentConfirmationE2ETests.java · F01917 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import com.google.zxing.BinaryBitmap;
@@ -42,6 +49,7 @@ import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của thanh toán. */
 /**
  * Comprehensive End-to-End integration tests for NestHub Manual Payment Confirmation refactor:
  * - SePay Bank Hub removal verification
@@ -78,6 +86,13 @@ class ManualPaymentConfirmationE2ETests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID», «passwordEncoder.encode».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     * H09769 · users.
+     */
     private User createUser(UserRole role, String name, String phone) {
         return users.save(User.builder()
                 .email("manual-pay-" + UUID.randomUUID() + "@test.invalid")
@@ -89,8 +104,16 @@ class ManualPaymentConfirmationE2ETests {
                 .build());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý phòng. */
     private record RoomFixture(Property property, Room room, RoomTenancy tenancy) {}
 
+    /*
+     * Thao tác chính đi qua «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder», «rooms.save».
+     * Đầu vào gồm «owner» (User), «propName» (String), «roomNo» (String), «tenantName» (String), «tenantPhone» (String), «monthlyRent» (BigDecimal), «monthStart» (LocalDate).
+     * Trả về «RoomFixture».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     * H09770 · properties, room_types, rooms.
+     */
     private RoomFixture createRoomFixture(User owner, String propName, String roomNo,
                                           String tenantName, String tenantPhone,
                                           BigDecimal monthlyRent, LocalDate monthStart) {
@@ -118,6 +141,12 @@ class ManualPaymentConfirmationE2ETests {
         return new RoomFixture(prop, room, tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «img.createGraphics», «g.setColor», «g.fillRect», «g.dispose», «ImageIO.write».
+     * Đầu vào gồm «colorRgb» (int).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.makePngDataUrl», «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private byte[] makePngBytes(int colorRgb) throws Exception {
         BufferedImage img = new BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
@@ -129,10 +158,22 @@ class ManualPaymentConfirmationE2ETests {
         return out.toByteArray();
     }
 
+    /*
+     * Thao tác chính đi qua «Base64.getEncoder», «makePngBytes».
+     * Đầu vào gồm «colorRgb» (int).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private String makePngDataUrl(int colorRgb) throws Exception {
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(makePngBytes(colorRgb));
     }
 
+    /*
+     * Thao tác chính đi qua «image.createGraphics», «graphics.setColor», «graphics.fillRect», «image.getWidth», «image.getHeight».
+     * Đầu vào gồm «format» (String), «payloads» (String[]).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private byte[] makeQrScreenshot(String format, String... payloads) throws Exception {
         BufferedImage image = new BufferedImage(576, 1248, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
@@ -154,6 +195,12 @@ class ManualPaymentConfirmationE2ETests {
         return bytes.toByteArray();
     }
 
+    /*
+     * Thao tác chính đi qua «upload.path», «assertTrue», «dataUrl.startsWith», «assertEquals», «Base64.getDecoder».
+     * Đầu vào gồm «upload» (JsonNode), «payload» (String).
+     * Trả về «byte[]» với các giá trị trực tiếp như «png».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private byte[] assertCroppedQr(JsonNode upload, String payload) throws Exception {
         String dataUrl = upload.path("qrImageDataUrl").asText();
         String prefix = "data:image/png;base64,";
@@ -170,6 +217,12 @@ class ManualPaymentConfirmationE2ETests {
         return png;
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.draftAndIssue», «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -181,12 +234,24 @@ class ManualPaymentConfirmationE2ETests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<byte[]>».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private HttpResponse<byte[]> callBytes(String token, String path) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path)).GET();
         if (token != null) req.header("Authorization", "Bearer " + token);
         return http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray());
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «out.write», «HttpRequest.newBuilder», «URI.create», «env.getProperty».
+     * Đầu vào gồm «token» (String), «path» (String), «filename» (String), «contentType» (String), «data» (byte[]).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private HttpResponse<String> uploadMultipart(String token, String path, String filename, String contentType, byte[] data) throws Exception {
         String boundary = "----NestHubTestBoundary" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -204,6 +269,12 @@ class ManualPaymentConfirmationE2ETests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «callJson», «fix.property», «fix.room», «fix.tenancy», «ym.toString».
+     * Đầu vào gồm «token» (String), «fix» (RoomFixture), «ym» (YearMonth), «rent» (BigDecimal), «dueDate» (LocalDate).
+     * Trả về «long» với các giá trị trực tiếp như «billId».
+     * Điểm gọi trong mã gồm «ManualPaymentConfirmationE2ETests.fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E».
+     */
     private long draftAndIssue(String token, RoomFixture fix, YearMonth ym, BigDecimal rent, LocalDate dueDate) throws Exception {
         var draftRes = callJson(token, "PUT", "/api/host/room-billing/draft", Map.of(
                 "period", Map.of(
@@ -228,6 +299,7 @@ class ManualPaymentConfirmationE2ETests {
         return billId;
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.minusMonths», «ym.atDay», «prevYm.atDay». H09779 · payment_qr_assets, room_bill_payment_proofs, user_notices. T00970 đối chiếu qua assertNotEquals, assertEquals, assertTrue. */
     @Test
     void fullManualPaymentConfirmationUploadedQrSnapshotsConcurrencyAndSecurityE2E() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));

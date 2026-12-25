@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.rt-amenity-more», «.rt-amenity-tooltip».
+ * Được tham chiếu từ «RoomTypeAmenityTags.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-amenity-tags.css · F00758 · docs/modules/M05.md.
+ */
 .rt-amenity-more{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;border:1px solid #b8d8d3;border-radius:5px;padding:3px 7px;background:#f0fdfa;color:#115e59;font:600 12px/1.5 'Segoe UI',system-ui,sans-serif;cursor:pointer}
 .rt-amenity-more:hover{background:#ddf6ef;border-color:#0f766e}
 .rt-amenity-more:focus-visible{outline:2px solid #0f766e;outline-offset:3px}

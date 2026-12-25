@@ -1,3 +1,10 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Mobile Expo.
+ * Cung cấp các thao tác phòng · điện nước cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «billing.tsx», «room-type-detail.tsx», «room-type.tsx», «utilities.tsx», «[roomTypeId].tsx», «utilities-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «WaterMode», «WaterCalculationMethod», «waterCalculationUnit», «UtilityStay», «UtilitySavedReading», «UtilityRow», «UtilityLedger».
+ */
+/* Khai báo cấu trúc dữ liệu dùng cho nước. room-utilities.ts · F01203 · docs/modules/M01.md. */
 export type WaterMode = 'METER' | 'PER_PERSON' | 'FIXED';
 
 const WATER_CALCULATION_UNITS = {
@@ -6,16 +13,24 @@ const WATER_CALCULATION_UNITS = {
   FIXED_PER_ROOM: 'phòng/tháng',
 } as const;
 
+/* Khai báo cấu trúc dữ liệu dùng cho nước. */
 export type WaterCalculationMethod = keyof typeof WATER_CALCULATION_UNITS;
 
+/*
+ * Xử lý «waterCalculationUnit» trong phạm vi nước.
+ * Nhận «method?: WaterCalculationMethod | null» từ bên gọi.
+ * H05693 được tham chiếu từ RoomTypeDetailContent, RoomTypeEditorContent.
+ */
 export const waterCalculationUnit = (method?: WaterCalculationMethod | null) =>
   WATER_CALCULATION_UNITS[method ?? 'METER_BASED'] ?? WATER_CALCULATION_UNITS.METER_BASED;
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityStay {
   joinedOn: string;
   leftOn: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước · chỉ số. */
 export interface UtilitySavedReading {
   revision: number | null;
   readOn: string;
@@ -31,6 +46,7 @@ export interface UtilitySavedReading {
   waterAmount: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityRow {
   roomId: number;
   roomNumber: string;
@@ -53,6 +69,7 @@ export interface UtilityRow {
   saved: UtilitySavedReading | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityLedger {
   month: string;
   currentMonth: string;
@@ -60,6 +77,7 @@ export interface UtilityLedger {
   rows: UtilityRow[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityDraft {
   readOn: string;
   electricityStart: string;
@@ -73,10 +91,13 @@ export interface UtilityDraft {
   suggestedOccupants: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export type UtilityDraftPatch = Partial<Omit<UtilityDraft, 'suggestedOccupants'>>;
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export type UtilityStatusFilter = 'ALL' | 'UNRECORDED' | 'UNSAVED' | 'FINALIZED' | 'ISSUE';
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityEntryPayload {
   roomId: number;
   tenancyKey: string;
@@ -92,12 +113,14 @@ export interface UtilityEntryPayload {
   occupantCount: number | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilitySaveRequest {
   propertyId: number;
   month: string;
   entries: UtilityEntryPayload[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityDraftErrors {
   readOn?: string;
   electricityStart?: string;
@@ -109,6 +132,7 @@ export interface UtilityDraftErrors {
   occupantCount?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước · kiểm tra dữ liệu. */
 export interface UtilityRowValidation {
   errors: UtilityDraftErrors;
   electricityUsage: bigint | null;
@@ -119,6 +143,7 @@ export interface UtilityRowValidation {
   valid: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityBatchItem {
   key: string;
   row: UtilityRow;
@@ -129,6 +154,7 @@ export interface UtilityBatchItem {
   valid: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityStats {
   total: number;
   completed: number;
@@ -159,6 +185,14 @@ const EDITABLE_KEYS: readonly (keyof Omit<UtilityDraft, 'suggestedOccupants'>)[]
   'occupantCount',
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «y && m».
+ * Nhận «now: Date = new Date()» từ bên gọi.
+ * Điểm gọi chính gồm «formatToParts», «parts.find», «now.getTime», «vn.getUTCFullYear», «padStart», «String».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «shiftUtilityMonth».
+ * H05694 được tham chiếu từ HostBillingScreen, HostUtilitiesScreen.
+ */
 export function utilityCurrentMonth(now: Date = new Date()): string {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -178,6 +212,12 @@ export function utilityCurrentMonth(now: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!match».
+ * Nhận «month: string», «delta: number» từ bên gọi.
+ * Điểm gọi chính gồm «exec», «utilityCurrentMonth», «Number», «Date.UTC», «target.getUTCFullYear», «padStart».
+ * H05695 nhận thao tác từ E03936, E03938, E04374.
+ */
 export function shiftUtilityMonth(month: string, delta: number): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
   if (!match) return utilityCurrentMonth();
@@ -189,51 +229,113 @@ export function shiftUtilityMonth(month: string, delta: number): string {
   return `${y}-${m}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!month || !/^\d{4}-\d{2}$/.test(month)».
+ * Nhận «month?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «month.split», «Number».
+ * H05696 được tham chiếu từ HostBillingScreen, HostUtilitiesScreen.
+ */
 export function formatUtilityMonth(month?: string | null): string {
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return month || '';
   const [year, m] = month.split('-');
   return `Tháng ${Number(m)}/${year}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «iso.split».
+ * Điểm gọi trong mã gồm «validateUtilityRow».
+ * H05697 được tham chiếu từ UtilityDatePickerSheet, UtilityFinalizeConfirmSheet.
+ */
 export function formatIsoDateVi(iso?: string | null): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
 
+/*
+ * Xử lý «utilityRowKey» trong phạm vi điện nước.
+ * Nhận «row: Pick<UtilityRow, 'roomId' | 'tenancyKey'>» từ bên gọi.
+ * Điểm gọi trong mã gồm «findCarriedHandover», «partitionUtilitySaveBatch», «filterUtilityRows».
+ * H05698 được tham chiếu từ HostUtilitiesScreen, loadLedger.
+ */
 export function utilityRowKey(row: Pick<UtilityRow, 'roomId' | 'tenancyKey'>): string {
   return row.tenancyKey || `room-${row.roomId}`;
 }
 
+/*
+ * Điểm gọi chính gồm «Boolean».
+ * Nhận «row: Pick<UtilityRow, 'saved'>» từ bên gọi.
+ * Điểm gọi trong mã gồm «summarizeUtilityStats», «filterUtilityRows», «isPending».
+ * H05699 được tham chiếu từ UtilityRoomCard, summarizeUtilityStats.
+ */
 export function isUtilityRowFinal(row: Pick<UtilityRow, 'saved'>): boolean {
   return Boolean(row.saved);
 }
 
+/*
+ * Điểm gọi chính gồm «WATER_MODE_OPTIONS.find».
+ * Nhận «mode?: WaterMode | null» từ bên gọi.
+ * H05700 được tham chiếu từ UtilityFinalizeConfirmSheet, UtilityRoomCard.
+ */
 export function waterModeLabel(mode?: WaterMode | null): string {
   return WATER_MODE_OPTIONS.find(item => item.key === mode)?.label || 'Theo đồng hồ (m³)';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null».
+ * Nhận «value: number | string | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «String».
+ * Điểm gọi trong mã gồm «buildUtilityDraft».
+ * H05701 được tham chiếu từ buildUtilityDraft.
+ */
 function textValue(value: number | string | null | undefined): string {
   return value == null ? '' : String(value);
 }
 
+/*
+ * Điểm gọi chính gồm «instant.setUTCDate», «instant.getUTCDate», «slice», «instant.toISOString».
+ * Nhận «isoDate: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «findCarriedHandover».
+ * H05702 được tham chiếu từ findCarriedHandover.
+ */
 function previousDay(isoDate: string): string {
   const instant = new Date(`${isoDate}T00:00:00Z`);
   instant.setUTCDate(instant.getUTCDate() - 1);
   return instant.toISOString().slice(0, 10);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!METER_SYNTAX.test(value)».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi chính gồm «METER_SYNTAX.test», «value.split», «BigInt», «fraction.padEnd».
+ * Điểm gọi trong mã gồm «computeMeter».
+ * H05703 được tham chiếu từ computeMeter.
+ */
 export function parseMeterMilliUnits(value: string): bigint | null {
   if (!METER_SYNTAX.test(value)) return null;
   const [integer, fraction = ''] = value.split('.');
   return BigInt(integer) * 1000n + BigInt(fraction.padEnd(3, '0'));
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «value.toString».
+ * Nhận «value: bigint» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatMeterUsage», «formatVndAmount».
+ * H05704 được tham chiếu từ formatMeterUsage, formatVndAmount.
+ */
 function formatVietnameseInteger(value: bigint): string {
   // Group the digits directly because some mobile runtimes reject BigInt in Intl.NumberFormat.
   return value.toString().replace(/\B(?=(?:\d{3})+$)/g, '.');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «milliUnits == null», «negative», «fraction».
+ * Nhận «milliUnits: bigint | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «formatVietnameseInteger», «replace», «padStart», «toString».
+ * H05705 được tham chiếu từ UtilityFinalizeConfirmSheet, UtilityRoomCard.
+ */
 export function formatMeterUsage(milliUnits: bigint | null | undefined): string {
   if (milliUnits == null) return '—';
   const negative = milliUnits < 0n;
@@ -243,6 +345,13 @@ export function formatMeterUsage(milliUnits: bigint | null | undefined): string 
   return `${negative ? '-' : ''}${integer}${fraction ? `,${fraction}` : ''}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «amount == null || amount === ''», «typeof amount === 'bigint'».
+ * Nhận «amount: bigint | number | string | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «BigInt», «split», «String», «formatVietnameseInteger».
+ * Xử lý lỗi qua «catch».
+ * H05706 được tham chiếu từ UtilityFinalizeConfirmSheet, UtilityRoomCard.
+ */
 export function formatVndAmount(amount: bigint | number | string | null | undefined): string {
   if (amount == null || amount === '') return '—';
   try {
@@ -253,6 +362,12 @@ export function formatVndAmount(amount: bigint | number | string | null | undefi
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «firstDot === -1».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «raw.replace», «normalized.indexOf», «normalized.slice», «slice».
+ * H05707 nhận thao tác từ E05726, E05727, E05730.
+ */
 export function sanitizeDecimalInput(raw: string): string {
   const normalized = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
   const firstDot = normalized.indexOf('.');
@@ -265,10 +380,22 @@ export function sanitizeDecimalInput(raw: string): string {
   return `${intPart}.${fracPart}`;
 }
 
+/*
+ * Điểm gọi chính gồm «slice», «raw.replace».
+ * Nhận «raw: string», «maxDigits = 9» từ bên gọi.
+ * H05708 nhận thao tác từ E05728, E05732, E05733.
+ */
 export function sanitizeIntegerInput(raw: string, maxDigits = 9): string {
   return raw.replace(/\D/g, '').slice(0, maxDigits);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row.stays?.length || !readOn || !row.periodStart».
+ * Nhận «row: UtilityRow», «readOn: string» từ bên gọi.
+ * Điểm gọi chính gồm «row.stays.filter».
+ * Điểm gọi trong mã gồm «buildUtilityDraft».
+ * H05709 được tham chiếu từ buildUtilityDraft.
+ */
 export function utilityOccupantCount(row: UtilityRow, readOn: string): number {
   if (!row.stays?.length || !readOn || !row.periodStart) return row.suggestedOccupants;
   return row.stays.filter(
@@ -276,6 +403,12 @@ export function utilityOccupantCount(row: UtilityRow, readOn: string): number {
   ).length;
 }
 
+/*
+ * Điểm gọi chính gồm «textValue», «utilityOccupantCount».
+ * Nhận «row: UtilityRow», «changes?: UtilityDraftPatch | null», «preceding?: UtilityDraft | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «hasRealUtilityEdit», «findCarriedHandover», «partitionUtilitySaveBatch».
+ * H05710 được tham chiếu từ HostUtilitiesScreen, handleRequestFinalizeSingle.
+ */
 export function buildUtilityDraft(
   row: UtilityRow,
   changes?: UtilityDraftPatch | null,
@@ -302,6 +435,13 @@ export function buildUtilityDraft(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!changes || Object.keys(changes).length === 0».
+ * Nhận «row: UtilityRow», «changes?: UtilityDraftPatch | null», «preceding?: UtilityDraft | null» từ bên gọi.
+ * Điểm gọi chính gồm «buildUtilityDraft», «EDITABLE_KEYS.some», «String».
+ * Điểm gọi trong mã gồm «findCarriedHandover», «partitionUtilitySaveBatch», «filterUtilityRows».
+ * H05711 được tham chiếu từ HostUtilitiesScreen, loadLedger.
+ */
 export function hasRealUtilityEdit(
   row: UtilityRow,
   changes?: UtilityDraftPatch | null,
@@ -313,9 +453,23 @@ export function hasRealUtilityEdit(
   return EDITABLE_KEYS.some(key => String(baseline[key] ?? '') !== String(current[key] ?? ''));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!draft.readOn || !/^\d{4}-\d{2}-\d{2}$/.test(draft.readOn)», «!RATE_SYNTAX.test(draft[key].trim())», «draft.waterMode === 'METER'».
+ * Nhận «draft: UtilityDraft» từ bên gọi.
+ * Điểm gọi chính gồm «test», «RATE_SYNTAX.test», «draft.key.trim», «computeMeter», «draft.occupantCount.trim», «String».
+ * Điểm gọi trong mã gồm «validateUtilityRow».
+ * H05712 được tham chiếu từ validateUtilityRow.
+ */
 export function assessUtilityDraft(draft: UtilityDraft): Omit<UtilityRowValidation, 'valid'> {
   const errors: UtilityDraftErrors = {};
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!METER_SYNTAX.test(startVal)», «!METER_SYNTAX.test(endVal)», «errors[startKey] || errors[endKey]».
+   * Nhận «startKey: 'electricityStart' | 'waterStart'», «endKey: 'electricityEnd' | 'waterEnd'» từ bên gọi.
+   * Điểm gọi chính gồm «draft.startKey.trim», «draft.endKey.trim», «METER_SYNTAX.test», «parseMeterMilliUnits».
+   * Điểm gọi trong mã gồm «assessUtilityDraft».
+   * H05713 được tham chiếu từ assessUtilityDraft.
+   */
   const computeMeter = (
     startKey: 'electricityStart' | 'waterStart',
     endKey: 'electricityEnd' | 'waterEnd'
@@ -370,6 +524,13 @@ export function assessUtilityDraft(draft: UtilityDraft): Omit<UtilityRowValidati
   }
 
   // Exact RoundingMode.HALF_UP matching Java BigDecimal.setScale(0, RoundingMode.HALF_UP)
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «unitsMilli === null || errors[rateKey]».
+   * Nhận «unitsMilli: bigint | null», «rateKey: 'electricityRate' | 'waterRate'» từ bên gọi.
+   * Điểm gọi chính gồm «BigInt», «draft.rateKey.trim».
+   * Điểm gọi trong mã gồm «assessUtilityDraft».
+   * H05714 được tham chiếu từ assessUtilityDraft.
+   */
   const charge = (unitsMilli: bigint | null, rateKey: 'electricityRate' | 'waterRate'): bigint | null => {
     if (unitsMilli === null || errors[rateKey]) return null;
     return (unitsMilli * BigInt(draft[rateKey].trim()) + 500n) / 1000n;
@@ -390,6 +551,13 @@ export function assessUtilityDraft(draft: UtilityDraft): Omit<UtilityRowValidati
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!errors.readOn && row.periodStart && row.latestReadOn», «draft.readOn < row.periodStart || draft.readOn > row.latestReadOn».
+ * Nhận «row: UtilityRow», «draft: UtilityDraft» từ bên gọi.
+ * Điểm gọi chính gồm «assessUtilityDraft», «formatIsoDateVi».
+ * Điểm gọi trong mã gồm «partitionUtilitySaveBatch».
+ * H05715 được tham chiếu từ HostUtilitiesScreen, handleRequestFinalizeSingle.
+ */
 export function validateUtilityRow(row: UtilityRow, draft: UtilityDraft): UtilityRowValidation {
   const base = assessUtilityDraft(draft);
   const errors: UtilityDraftErrors = { ...base.errors };
@@ -407,6 +575,13 @@ export function validateUtilityRow(row: UtilityRow, draft: UtilityDraft): Utilit
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row.periodStart», «!prior», «priorDraft.readOn === prior.periodEnd».
+ * Nhận «row: UtilityRow», «allRows: readonly UtilityRow[]», «edits: Record<string, UtilityDraftPatch>» từ bên gọi.
+ * Điểm gọi chính gồm «allRows.find», «Boolean», «previousDay», «hasRealUtilityEdit», «utilityRowKey», «buildUtilityDraft».
+ * Điểm gọi trong mã gồm «partitionUtilitySaveBatch», «filterUtilityRows».
+ * H05716 được tham chiếu từ HostUtilitiesScreen, handleRequestFinalizeSingle.
+ */
 export function findCarriedHandover(
   row: UtilityRow,
   allRows: readonly UtilityRow[],
@@ -432,6 +607,13 @@ export function findCarriedHandover(
   return { priorRow: prior, linkedDraft, carriedDate: linkedDraft?.readOn ?? null };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row.handover», «!hasRealUtilityEdit(row, edits[key])», «!hasRealUtilityEdit(row, edits[key], linkedDraft)».
+ * Nhận «rows: readonly UtilityRow[]», «edits: Record<string, UtilityDraftPatch>» từ bên gọi.
+ * Điểm gọi chính gồm «utilityRowKey», «hasRealUtilityEdit», «buildUtilityDraft», «priorValidity.set», «validateUtilityRow», «findCarriedHandover».
+ * Điểm gọi trong mã gồm «summarizeUtilityStats».
+ * H05717 được tham chiếu từ HostUtilitiesScreen, summarizeUtilityStats.
+ */
 export function partitionUtilitySaveBatch(
   rows: readonly UtilityRow[],
   edits: Record<string, UtilityDraftPatch>
@@ -478,6 +660,12 @@ export function partitionUtilitySaveBatch(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.issue», «isUtilityRowFinal(row)».
+ * Nhận «rows: readonly UtilityRow[]», «edits: Record<string, UtilityDraftPatch>» từ bên gọi.
+ * Điểm gọi chính gồm «partitionUtilitySaveBatch», «isUtilityRowFinal».
+ * H05718 được tham chiếu từ HostUtilitiesScreen.
+ */
 export function summarizeUtilityStats(
   rows: readonly UtilityRow[],
   edits: Record<string, UtilityDraftPatch>
@@ -504,6 +692,12 @@ export function summarizeUtilityStats(
   };
 }
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize».
+ * Nhận «text?: string | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterUtilityRows».
+ * H05719 được tham chiếu từ filterUtilityRows.
+ */
 function foldVietnamese(text?: string | null): string {
   return (text || '')
     .normalize('NFD')
@@ -514,6 +708,12 @@ function foldVietnamese(text?: string | null): string {
     .trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «label».
+ * Nhận «rows: readonly UtilityRow[]» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «set.add», «sort», «a.localeCompare».
+ * H05720 được tham chiếu từ HostUtilitiesScreen.
+ */
 export function extractUtilityFloors(rows: readonly UtilityRow[]): string[] {
   const set = new Set<string>();
   for (const row of rows) {
@@ -523,6 +723,12 @@ export function extractUtilityFloors(rows: readonly UtilityRow[]): string[] {
   return [...set].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filter.roomId != null && row.roomId !== filter.roomId», «filter.floor !== 'ALL' && (row.floor || '').trim() !== filter.floor», «filter.status === 'FINALIZED' && (!isUtilityRowFinal(row) || edited)».
+ * Nhận «rows: readonly UtilityRow[]», «edits: Record<string, UtilityDraftPatch>», «filter: { search: string status: UtilityStatusFilter floor: string roomId: number | null }» từ bên gọi.
+ * Điểm gọi chính gồm «foldVietnamese», «rows.filter», «trim», «utilityRowKey», «findCarriedHandover», «hasRealUtilityEdit».
+ * H05721 được tham chiếu từ HostUtilitiesScreen.
+ */
 export function filterUtilityRows(
   rows: readonly UtilityRow[],
   edits: Record<string, UtilityDraftPatch>,
@@ -559,6 +765,12 @@ export function filterUtilityRows(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!rows.length», «currentKey», «startIdx >= 0».
+ * Nhận «rows: readonly UtilityRow[]», «currentKey: string | null», «edits: Record<string, UtilityDraftPatch>» từ bên gọi.
+ * Điểm gọi chính gồm «rows.findIndex», «utilityRowKey», «rows.slice», «ordered.find».
+ * H05722 được tham chiếu từ HostUtilitiesScreen, handleGoNextRoom.
+ */
 export function findNextPendingUtilityRow(
   rows: readonly UtilityRow[],
   currentKey: string | null,
@@ -569,6 +781,11 @@ export function findNextPendingUtilityRow(
   const ordered =
     startIdx >= 0 ? [...rows.slice(startIdx + 1), ...rows.slice(0, startIdx)] : [...rows];
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «row.issue».
+   * Nhận «row: UtilityRow» từ bên gọi.
+   * Điểm gọi chính gồm «hasRealUtilityEdit», «utilityRowKey», «isUtilityRowFinal».
+   */
   const isPending = (row: UtilityRow) => {
     if (row.issue) return false;
     const edited = hasRealUtilityEdit(row, edits[utilityRowKey(row)]);
@@ -578,6 +795,12 @@ export function findNextPendingUtilityRow(
   return ordered.find(isPending) || null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.waterMode === 'METER'», «draft.waterMode === 'PER_PERSON' && draft.occupantCount.trim() !== ''».
+ * Nhận «row: UtilityRow», «draft: UtilityDraft» từ bên gọi.
+ * Điểm gọi chính gồm «draft.electricityStart.trim», «draft.electricityEnd.trim», «draft.electricityRate.trim», «draft.waterStart.trim», «draft.waterEnd.trim», «draft.waterRate.trim».
+ * H05724 được tham chiếu từ handleConfirmFinalize.
+ */
 export function utilityEntryPayload(row: UtilityRow, draft: UtilityDraft): UtilityEntryPayload {
   return {
     roomId: row.roomId,
@@ -598,6 +821,11 @@ export function utilityEntryPayload(row: UtilityRow, draft: UtilityDraft): Utili
   };
 }
 
+/*
+ * Điểm gọi chính gồm «toISOString».
+ * Nhận «edits: Record<string, UtilityDraftPatch>» từ bên gọi.
+ * H05725 được tham chiếu từ handleSaveLocalDraft, handleConfirmFinalize.
+ */
 export function serializeUtilityDrafts(edits: Record<string, UtilityDraftPatch>): string {
   return JSON.stringify({
     version: 1,
@@ -606,6 +834,12 @@ export function serializeUtilityDrafts(edits: Record<string, UtilityDraftPatch>)
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data?.version !== 1 || typeof data.edits !== 'object' || !data.edits», «typeof rawPatch !== 'object' || !rawPatch», «typeof p[field] === 'string'».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «slice».
+ * H05726 được tham chiếu từ loadLedger.
+ */
 export function parseUtilityDrafts(raw: string): Record<string, UtilityDraftPatch> {
   const data = JSON.parse(raw) as Record<string, unknown>;
   if (data?.version !== 1 || typeof data.edits !== 'object' || !data.edits) {
@@ -632,6 +866,12 @@ export function parseUtilityDrafts(raw: string): Record<string, UtilityDraftPatc
   return clean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «startIso?: string | null», «endIso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «dates.push», «slice», «cursor.toISOString», «cursor.setUTCDate», «cursor.getUTCDate».
+ * H05727 được tham chiếu từ UtilityDatePickerSheet.
+ */
 export function listDatesInRange(startIso?: string | null, endIso?: string | null): string[] {
   if (
     !startIso ||

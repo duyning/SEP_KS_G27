@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.prototype-become-host», «.bh-confirm-modal».
+ * Được tham chiếu từ «BecomeHostPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * become-host-integration.css · F00649 · docs/modules/M04.md.
+ */
 .prototype-become-host button,.prototype-become-host input,.prototype-become-host select,.prototype-become-host textarea { font-family:inherit; }
 .prototype-become-host button:disabled { opacity:.6;cursor:not-allowed; }
 .prototype-become-host .bh-account-grid,.prototype-become-host .bh-form-group { min-width:0; }

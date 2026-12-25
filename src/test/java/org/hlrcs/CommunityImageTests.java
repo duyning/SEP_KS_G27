@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PostMediaRepository.java», «PostRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityImageTests», «actors», «call», «register», «details», «image», «photo».
+ * CommunityImageTests.java · F01898 · docs/modules/M08.md. Bảng liên quan gồm posts, post_media.
+ */
 package org.hlrcs;
 
 import org.hlrcs.repository.PostMediaRepository;
@@ -23,6 +30,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:community-image-test;MODE=MySQL;DB_CLOSE_DELAY=-1", "spring.jpa.show-sql=false"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -34,12 +45,19 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
     private String author;
     private String staff;
 
+    /* Thao tác chính đi qua «register», «call». */
     @BeforeEach
     void actors() throws Exception {
         author = register();
         staff = call("POST", "/api/auth/login", Map.of("email", "staff@hlrcs.com", "password", "123456"), null, 200).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «request», «java.net.URI.create», «request.header», «request.contentType», «json.writeValueAsBytes».
+     * Đầu vào gồm «method» (String), «path» (String), «body» · nội dung gửi (Object), «token» (String), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityImageTests.actors», «CommunityImageTests.register», «CommunityImageTests.formattingSurvivesModerationAndCanBeRevisedWithoutChangingText».
+     */
     private JsonNode call(String method, String path, Object body, String token, int expected) throws Exception {
         var request = request(method, java.net.URI.create(path));
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -47,26 +65,54 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «call», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityImageTests.actors», «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.countLimitRetainedOwnershipAndResubmissionAreAtomic».
+     */
     private String register() throws Exception {
         String email = "image-" + UUID.randomUUID() + "@hlrcs.test";
         return call("POST", "/api/auth/register", Map.of("email", email,
                 "password", "Password@123", "fullName", "Image Author", "verificationToken", verifyContact(email)), null, 201).path("accessToken").asString();
     }
 
+    /*
+     * Xử lý «details» trong phạm vi cộng đồng.
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «CommunityImageTests.formattingSurvivesModerationAndCanBeRevisedWithoutChangingText», «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.invalidOrSpoofedFilesAreRejectedWithImageFieldErrorsAndNoPartialPost».
+     */
     private Map<String, Object> details() {
         return new HashMap<>(Map.of("type", "SECOND_HAND", "title", "Đồ dùng sinh viên có hình ảnh thực tế",
                 "content", "Bàn học còn mới và chắc chắn, ảnh chụp thực tế để mọi người tham khảo.", "location", "Tân Xã, Hòa Lạc",
                 "authorName", "Người đăng", "authorPhone", "0912345678"));
     }
 
+    /*
+     * Thao tác chính đi qua «assertTrue», «ImageIO.write», «bytes.toByteArray».
+     * Đầu vào gồm «format» (String), «width» (int), «height» (int).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.invalidOrSpoofedFilesAreRejectedWithImageFieldErrorsAndNoPartialPost», «CommunityImageTests.countLimitRetainedOwnershipAndResubmissionAreAtomic».
+     */
     private byte[] image(String format, int width, int height) throws Exception {
         var bytes = new ByteArrayOutputStream();
         assertTrue(ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), format, bytes));
         return bytes.toByteArray();
     }
 
+    /*
+     * Xử lý «photo» trong phạm vi cộng đồng.
+     * Đầu vào gồm «name» · tên (String), «type» · loại (String), «bytes» (byte[]).
+     * Trả về «MockMultipartFile».
+     * Điểm gọi trong mã gồm «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.invalidOrSpoofedFilesAreRejectedWithImageFieldErrorsAndNoPartialPost», «CommunityImageTests.countLimitRetainedOwnershipAndResubmissionAreAtomic».
+     */
     private MockMultipartFile photo(String name, String type, byte[] bytes) { return new MockMultipartFile("photos", name, type, bytes); }
 
+    /*
+     * Thao tác chính đi qua «multipart», «json.writeValueAsBytes», «request.file», «request.with», «value.setMethod».
+     * Đầu vào gồm «id» · định danh (Integer), «details» (Map<String, Object>), «token» (String), «expected» (int), «photos» (MockMultipartFile[]).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «value».
+     * Điểm gọi trong mã gồm «CommunityImageTests.formattingSurvivesModerationAndCanBeRevisedWithoutChangingText», «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.invalidOrSpoofedFilesAreRejectedWithImageFieldErrorsAndNoPartialPost».
+     */
     private JsonNode upload(Integer id, Map<String, Object> details, String token, int expected, MockMultipartFile... photos) throws Exception {
         var request = multipart(id == null ? "/api/community/posts" : "/api/community/posts/" + id)
                 .file(new MockMultipartFile("details", "details.json", "application/json", json.writeValueAsBytes(details)));
@@ -76,8 +122,15 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
+    /*
+     * Xử lý «imagePath» trong phạm vi cộng đồng.
+     * Đầu vào gồm «postId» (int), «imageId» (int).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityImageTests.jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic», «CommunityImageTests.countLimitRetainedOwnershipAndResubmissionAreAtomic».
+     */
     private String imagePath(int postId, int imageId) { return "/api/community/posts/" + postId + "/images/" + imageId; }
 
+    /* Thao tác chính đi qua «details», «draft.put», «upload», «saved.path», «call». H09438 · posts. T00802 đối chiếu qua assertEquals, assertNull, assertTrue. */
     @Test
     void formattingSurvivesModerationAndCanBeRevisedWithoutChangingText() throws Exception {
         var draft = details();
@@ -108,6 +161,7 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
         assertTrue(call("POST", "/api/community/posts", draft, author, 400).has("contentFormat"));
     }
 
+    /* Thao tác chính đi qua «image», «upload», «details», «photo», «saved.path». H09439 · post_media. T00803 đối chiếu qua assertEquals, assertFalse. */
     @Test
     void jpgJpegAndPngPersistAndOnlyApprovedImagesBecomePublic() throws Exception {
         byte[] png = image("png", 3, 2), jpeg = image("jpg", 2, 3);
@@ -133,6 +187,7 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
         mvc.perform(get(imagePath(id, imageId))).andExpect(status().isNotFound());
     }
 
+    /* Thao tác chính đi qua «image», «photo», «Arrays.copyOf», «posts.count», «media.count». H09440 · posts, post_media. T00804 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void invalidOrSpoofedFilesAreRejectedWithImageFieldErrorsAndNoPartialPost() throws Exception {
         byte[] png = image("png", 2, 2), jpeg = image("jpg", 2, 2);
@@ -153,6 +208,7 @@ class CommunityImageTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «photo», «image», «assertTrue», «upload», «details». H09441 · posts, post_media. T00805 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void countLimitRetainedOwnershipAndResubmissionAreAtomic() throws Exception {
         var png = photo("photo.png", "image/png", image("png", 2, 2));

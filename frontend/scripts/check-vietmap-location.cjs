@@ -1,3 +1,9 @@
+/*
+ * Module Bản đồ và địa chỉ · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-vietmap-location.cjs» cho bản đồ và địa chỉ.
+ * Điểm đọc đầu tiên gồm «ok», «open», «draft».
+ * check-vietmap-location.cjs · F00133 · docs/modules/M09.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
@@ -10,7 +16,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  const chosen={latitude:21.0124167,longitude:105.5252892,addressDetail:'Địa chỉ được chọn từ Vietmap',commune:'Thạch Hòa',nearby:null,places:[],warnings:[],attribution:'VIETMAP'};
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','vietmap-fixture'));
  await page.route('https://**/*',r=>r.abort());
- await page.route(base+'/api/**',async r=>{const p=new URL(r.request().url()).pathname,body=r.request().postDataJSON(),ok=data=>r.fulfill({json:{success:true,data}}).catch(()=>{});
+ await page.route(base+'/api/**',async r=>{/* Điểm gọi chính gồm «catch», «r.fulfill». Nhận «data» từ bên gọi. */ const p=new URL(r.request().url()).pathname,body=r.request().postDataJSON(),ok=data=>r.fulfill({json:{success:true,data}}).catch(()=>{});
   assert.ok(!r.request().url().includes('apikey='),'Services key never in browser requests');
   if(p==='/api/auth/me')return ok({userId:8,role:actor,fullName:'Chủ trọ kiểm thử',email:'fixture@example.test',phoneNumber:'0912345678',phoneVerifiedAt:'2026-11-14T10:00:00Z'});
   if(p==='/api/property-location/status')return ok({enabled,provider:enabled?'vietmap':'legacy'});
@@ -32,7 +38,12 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   if(p==='/api/host-onboarding/current')return ok({account:null,registration:null});
   assert.equal(r.request().method(),'GET','No real registrations or edits submitted');return ok({items:[],total:0,canRegister:true,reason:'ELIGIBLE',places:[],attribution:'fixture'});
  });
+ /* Điểm gọi chính gồm «page.goto», «waitFor», «page.getByRole». */
  const open=async()=>{await page.goto(base+'/host/property/edit?registrationId=77');await page.getByRole('combobox',{name:'Tìm địa chỉ hoặc dán liên kết Google Maps',exact:true}).waitFor();};
+ /*
+  * Điểm gọi chính gồm «click», «page.getByRole», «page.evaluate», «sessionStorage.getItem».
+  * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+  */
  const draft=async()=>{await page.getByRole('button',{name:'Lưu bản nháp',exact:true}).click();return page.evaluate(()=>JSON.parse(sessionStorage.getItem('hlrcs:property-edit:8:77')).fields);};
  await open();assert.equal(reverseCalls,0,'Do not overwrite an existing profile on mount');
  const input=page.locator('#property-pasted-address');await input.fill('Nhà trọ chậm');await page.waitForTimeout(330);await input.fill('Nhà trọ mới');

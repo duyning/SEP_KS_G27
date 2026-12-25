@@ -1,7 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-registration-file-focus.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-registration-file-focus.cjs · F00098 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5173';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=','base64');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «new URL(route.request().url()).hostname!=='127.0.0.1'», «route.request().method()!=='GET'», «url==='/api/auth/me'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.addInitScript», «sessionStorage.setItem».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{

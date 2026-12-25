@@ -1,5 +1,18 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-multiple-properties.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-multiple-properties.cjs · F00076 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=','base64');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «index», «pathname==='/api/auth/me'», «pathname==='/api/host/property-registrations/eligibility'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.addInitScript», «sessionStorage.setItem».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({viewport:{width:1536,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{sessionStorage.setItem('hlrcs_access_token','browser-only');sessionStorage.setItem('hlrcs:property-draft:1',JSON.stringify({version:1,fields:{name:'Nhà trọ thứ ba',propertyType:'Chung cư mini',description:'Thông tin nhà trọ thứ ba đầy đủ để kiểm tra đăng ký nhiều cơ sở độc lập.',managerName:'Test owner',contactPhone:'0912345678',zaloPhone:'',commune:'Tân Xã',addressDetail:'Số 30, thôn 2, Tân Xã',nearby:'',latitude:'21.0188',longitude:'105.5215',amenities:[],selectedRules:[],rules:''}}));});

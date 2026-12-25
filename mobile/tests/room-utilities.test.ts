@@ -1,3 +1,9 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «NumberFormatWithoutBigInt», «constructor», «format», «loadTsModule».
+ * room-utilities.test.ts · F01232 · docs/modules/M01.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,19 +13,34 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/* Tổ chức phương thức và trạng thái cho điện, nước và phí dịch vụ. */
 class NumberFormatWithoutBigInt {
   private readonly formatter: Intl.NumberFormat;
 
+  /*
+   * Xử lý «constructor» trong phạm vi phòng.
+   * Nhận «locale: string» từ bên gọi.
+   */
   constructor(locale: string) {
     this.formatter = new Intl.NumberFormat(locale);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value === 'bigint'».
+   * Nhận «value: number | bigint» từ bên gọi.
+   * Điểm gọi chính gồm «this.formatter.format».
+   * Xử lý lỗi qua «TypeError».
+   */
   format(value: number | bigint): string {
     if (typeof value === 'bigint') throw new TypeError('Cannot convert BigInt to number');
     return this.formatter.format(value);
   }
 }
 
+/*
+ * Điểm gọi chính gồm «ts.transpileModule», «readFileSync», «runInNewContext».
+ * Nhận «relativePath: string» từ bên gọi.
+ */
 function loadTsModule<T>(relativePath: string): T {
   const url = new URL(relativePath, import.meta.url);
   const code = ts.transpileModule(readFileSync(url, 'utf8'), {

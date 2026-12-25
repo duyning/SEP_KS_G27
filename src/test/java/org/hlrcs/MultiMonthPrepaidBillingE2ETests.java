@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của hóa đơn và công nợ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeController.java», «RentalContractRequest.java», «UserRole.java», «UserStatus.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «MultiMonthPrepaidBillingE2ETests», «setupMailMock», «createUser», «data», «callJson», «createTenancy», «saveUtility».
+ * MultiMonthPrepaidBillingE2ETests.java · F01919 · docs/modules/M02.md. Bảng liên quan gồm users, rental_contracts, room_tenancies, room_utility_readings.
+ */
 package org.hlrcs;
 
 import jakarta.mail.BodyPart;
@@ -38,6 +45,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của hóa đơn và công nợ. */
 /**
  * Full End-to-End verification for NestHub Multi-Month Billing Cycles & Prepaid Rent (Section 9):
  * 1. Cycles: 1, 2, 3, 6, 12 months
@@ -85,12 +93,20 @@ class MultiMonthPrepaidBillingE2ETests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /* Thao tác chính đi qua «reset», «when», «mailSender.createMimeMessage». */
     @BeforeEach
     void setupMailMock() {
         reset(mailSender);
         when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «passwordEncoder.encode».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String), «email» · địa chỉ thư điện tử (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E», «MultiMonthPrepaidBillingE2ETests.allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E».
+     * H09802 · users.
+     */
     private User createUser(UserRole role, String name, String phone, String email) {
         return users.save(User.builder()
                 .email(email)
@@ -102,12 +118,24 @@ class MultiMonthPrepaidBillingE2ETests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «res.body», «root.has», «root.path».
+     * Đầu vào gồm «res» (HttpResponse<String>).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E», «MultiMonthPrepaidBillingE2ETests.allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E».
+     */
     private JsonNode data(HttpResponse<String> res) {
         JsonNode root = json.readTree(res.body());
         return root.has("data") && !root.path("data").isMissingNode() && !root.path("data").isNull()
                 ? root.path("data") : root;
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E», «MultiMonthPrepaidBillingE2ETests.allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -119,6 +147,13 @@ class MultiMonthPrepaidBillingE2ETests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «owner.getFullName», «owner.getPhoneNumber», «startDate.toString», «firstDueDate.toString».
+     * Đầu vào gồm «owner» (User), «prop» (Property), «room» (Room), «startDate» · ngày bắt đầu (LocalDate), «endDate» · ngày kết thúc (LocalDate), «monthlyRent» (BigDecimal), «cycleMonths» (int), «dueDay» (int), «firstDueDate» (LocalDate), «tenantName» (String), «tenantPhone» (String), «email» · địa chỉ thư điện tử (String), «services» (List<RentalContractRequest.ContractServiceItem>).
+     * Trả về «RoomTenancy».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E», «MultiMonthPrepaidBillingE2ETests.allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E».
+     * H09805 · rental_contracts, room_tenancies.
+     */
     private RoomTenancy createTenancy(User owner, Property prop, Room room,
                                       LocalDate startDate, LocalDate endDate,
                                       BigDecimal monthlyRent, int cycleMonths, int dueDay, LocalDate firstDueDate,
@@ -164,6 +199,13 @@ class MultiMonthPrepaidBillingE2ETests {
         return tenancies.save(t);
     }
 
+    /*
+     * Thao tác chính đi qua «r.setTenancyId», «tenancy.getId», «r.setRoomId», «room.getRoomId», «r.setOwnerId».
+     * Đầu vào gồm «owner» (User), «room» (Room), «tenancy» (RoomTenancy), «ym» (YearMonth), «eStart» (BigDecimal), «eEnd» (BigDecimal), «eRate» (BigDecimal), «wStart» (BigDecimal), «wEnd» (BigDecimal), «wRate» (BigDecimal).
+     * Trả về «RoomUtilityReading».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E».
+     * H09806 · room_utility_readings.
+     */
     private RoomUtilityReading saveUtility(User owner, Room room, RoomTenancy tenancy, YearMonth ym,
                                            BigDecimal eStart, BigDecimal eEnd, BigDecimal eRate,
                                            BigDecimal wStart, BigDecimal wEnd, BigDecimal wRate) {
@@ -198,6 +240,13 @@ class MultiMonthPrepaidBillingE2ETests {
         return utilityReadings.save(r);
     }
 
+    /*
+     * Thao tác chính đi qua «ledger.path», «roomNumber.equals», «c.path», «fail».
+     * Đầu vào gồm «ledger» (JsonNode), «roomNumber» (String).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «c», «null».
+     * Điểm dừng trong thân hàm gồm «(roomNumber.equals(c.path(…).asText())) → trả về sớm».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E», «MultiMonthPrepaidBillingE2ETests.allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E».
+     */
     private JsonNode findCandidate(JsonNode ledger, String roomNumber) {
         for (JsonNode c : ledger.path("candidates")) {
             if (roomNumber.equals(c.path("roomNumber").asText())) return c;
@@ -206,6 +255,12 @@ class MultiMonthPrepaidBillingE2ETests {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «msg.saveChanges», «extractParts», «msg.getContent», «sb.toString».
+     * Đầu vào gồm «msg» (MimeMessage).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E».
+     */
     private String extractHtml(MimeMessage msg) throws Exception {
         msg.saveChanges();
         StringBuilder sb = new StringBuilder();
@@ -213,6 +268,11 @@ class MultiMonthPrepaidBillingE2ETests {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «mp.getCount», «mp.getBodyPart», «p.getContentType», «ct.startsWith».
+     * Đầu vào gồm «content» (Object), «sb» (StringBuilder).
+     * Điểm gọi trong mã gồm «MultiMonthPrepaidBillingE2ETests.extractHtml», «MultiMonthPrepaidBillingE2ETests.extractParts».
+     */
     private void extractParts(Object content, StringBuilder sb) throws Exception {
         if (content instanceof String s) sb.append(s);
         else if (content instanceof Multipart mp) {
@@ -225,6 +285,7 @@ class MultiMonthPrepaidBillingE2ETests {
         }
     }
 
+    /* Thao tác chính đi qua «createUser», «UUID.randomUUID», «tokens.generateTokenFromUser», «properties.save», «Property.builder». H09810 · properties, property_utility_configs, room_types. T00982 đối chiếu qua assertEquals, assertFalse, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void prepaid3MonthCycleZeroDoubleCountingPartialCarryoverAndIndependentUtilitiesE2E() throws Exception {
         var owner = createUser(UserRole.ROOM_HOST, "Chủ trọ Chu Kỳ", "0903331111", "owner-mm1-" + UUID.randomUUID() + "@nesthub.vn");
@@ -478,6 +539,7 @@ class MultiMonthPrepaidBillingE2ETests {
         assertEquals(404, callJson(otherJwt, "GET", "/api/host/room-billing/" + bill101Nov, null).statusCode());
     }
 
+    /* Thao tác chính đi qua «createUser», «UUID.randomUUID», «tokens.generateTokenFromUser», «properties.save», «Property.builder». H09811 · properties, room_types, rooms. T00983 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void allCycleLengthsMidMonthMonthEndLeapYearExpiryRenewalAndCycleChangeE2E() throws Exception {
         var owner = createUser(UserRole.ROOM_HOST, "Chủ trọ Edge Cases", "0904442222", "owner-edge-" + UUID.randomUUID() + "@nesthub.vn");

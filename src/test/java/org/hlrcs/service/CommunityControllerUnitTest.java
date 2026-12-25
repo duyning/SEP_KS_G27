@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java».
+ * Điểm đọc đầu tiên gồm «CommunityControllerUnitTest», «controllerCases».
+ * CommunityControllerUnitTest.java · F01953 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.controller.*;
 import org.hlrcs.dto.request.*;
@@ -12,8 +19,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Direct controller units cover delegation/response construction. Security annotations need HTTP tests. */
 class CommunityControllerUnitTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «add», «mock», «request», «when», «feed.page».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01185 đối chiếu qua assertSame, verify, assertEquals. Thiết lập phụ thuộc qua mock, when.
+     */
     @TestFactory List<DynamicTest> controllerCases(){
         for(String method:List.of("feed","myFeed","myCount","feedPost","myFeedPost","published","mine","submit","resubmit","submitWithImages","resubmitWithImages","image","video","delete","oversizedImages"))add("CommunityController."+method,"Normal","valid arguments; mocked service","Forward exact arguments; preserve envelope/data or media headers/status",()->{
             var s=mock(CommunityService.class);var images=mock(CommunityImageService.class);var feed=mock(CommunityFeedService.class);var c=new CommunityController(s,images,feed);var req=request();byte[] bytes={1,2,3};

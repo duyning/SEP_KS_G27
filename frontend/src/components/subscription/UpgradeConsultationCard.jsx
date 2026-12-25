@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý «UpgradeConsultationCard».
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js».
+ * Được tham chiếu từ «HostPlans.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UpgradeConsultationCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UpgradeConsultationCard.jsx · F00407 · docs/modules/M07.md.
+ */
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,6 +27,11 @@ const FEATURE_ICONS = {
   ROOM_DEPOSIT: Wallet,
 };
 
+/*
+ * Điểm gọi chính gồm «map», «activeFeatures.includes».
+ * Nhận «{ activeFeatures = [] }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function UpgradeConsultationCard({ activeFeatures = [] }) {
   return (
     <aside className="hs-consult-card" aria-labelledby="hs-consult-title">
@@ -69,7 +83,7 @@ export default function UpgradeConsultationCard({ activeFeatures = [] }) {
       </p>
 
       <div className="hs-consult-footer">
-        <Link to="/host/support" className="hs-btn hs-btn-primary hs-btn-full">
+        <Link /* Đích «/host/support». E02192. */ to="/host/support" className="hs-btn hs-btn-primary hs-btn-full">
           <span>Liên hệ nâng cấp</span>
           <ArrowRight size={16} aria-hidden="true" />
         </Link>

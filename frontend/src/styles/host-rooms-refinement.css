@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · phòng với nhóm bộ chọn như «.host-workspace», «.hm-room-tile», «.is-deposited».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-rooms-refinement.css · F00712 · docs/modules/M05.md.
+ */
 /* Room inventory: consistent property context, controls and aligned results. */
 .host-workspace .host-rooms-page{--hr-action:#0f766e;--hr-ink:#1d3540;--hr-muted:#526571;--hr-line:#e2e8f0;font:14px/1.6 'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:var(--hr-ink);min-width:0}
 .host-workspace .host-rooms-page :is(button,input,select){font-family:inherit}

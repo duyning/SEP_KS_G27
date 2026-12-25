@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm phòng với nhóm bộ chọn như «.portal-app», «.rental-detail», «.rd-container», «.rd-breadcrumb-band».
+ * accommodation-detail.css · F00639 · docs/modules/M05.md.
+ */
 .portal-app .public-content.detail-public-content{max-width:none;padding:0;background:#fff}
 .rental-detail{--rd-teal:#509a91;--rd-ink:#101827;--rd-muted:#7b8798;--rd-line:#e6ebf1;background:#fff;color:var(--rd-ink);font-size:14px;line-height:1.65}
 .rd-container{width:min(1200px,calc(100% - 48px));margin:0 auto}

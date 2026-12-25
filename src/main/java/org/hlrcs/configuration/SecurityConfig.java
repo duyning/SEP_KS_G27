@@ -1,3 +1,10 @@
+/*
+ * Module Tài khoản và phân quyền · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho xác thực và phân quyền.
+ * Phụ thuộc nội bộ gồm «CustomAccessDeniedHandler.java», «CustomUserDetailsService.java», «JwtAuthenticationEntryPoint.java», «JwtAuthenticationFilter.java».
+ * Điểm đọc đầu tiên gồm «SecurityConfig», «passwordEncoder», «authenticationProvider», «authenticationManager», «corsConfigurationSource», «addHttpsOrigin», «securityFilterChain».
+ * SecurityConfig.java · F01339 · docs/modules/M06.md.
+ */
 package org.hlrcs.configuration;
 
 import org.hlrcs.security.CustomAccessDeniedHandler;
@@ -27,6 +34,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+/*
+ * Cung cấp «SecurityConfig» trong phạm vi xác thực và phân quyền.
+ * Spring đọc cấu hình này khi dựng application context.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
@@ -43,6 +54,10 @@ public class SecurityConfig {
     @Value("${app.public-base-url:}")
     private String publicBaseUrl;
 
+    /*
+     * Khởi tạo «SecurityConfig» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «jwtAuthenticationFilter» (JwtAuthenticationFilter), «jwtAuthenticationEntryPoint» (JwtAuthenticationEntryPoint), «customAccessDeniedHandler» (CustomAccessDeniedHandler), «customUserDetailsService» (CustomUserDetailsService).
+     */
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
                           CustomAccessDeniedHandler customAccessDeniedHandler,
@@ -53,11 +68,21 @@ public class SecurityConfig {
         this.customUserDetailsService = customUserDetailsService;
     }
 
+    /*
+     * Xử lý «passwordEncoder» trong phạm vi mật khẩu.
+     * Trả về «PasswordEncoder».
+     * Điểm gọi trong mã gồm «SecurityConfig.authenticationProvider».
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /*
+     * Thao tác chính đi qua «authProvider.setPasswordEncoder», «passwordEncoder».
+     * Trả về «DaoAuthenticationProvider» với các giá trị trực tiếp như «authProvider».
+     * Điểm gọi trong mã gồm «SecurityConfig.securityFilterChain».
+     */
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(customUserDetailsService);
@@ -65,11 +90,21 @@ public class SecurityConfig {
         return authProvider;
     }
 
+    /*
+     * Thao tác chính đi qua «authConfig.getAuthenticationManager».
+     * Đầu vào gồm «authConfig» (AuthenticationConfiguration).
+     * Trả về «AuthenticationManager».
+     */
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
         return authConfig.getAuthenticationManager();
     }
 
+    /*
+     * Thao tác chính đi qua «addHttpsOrigin», «configuration.setAllowedOrigins», «configuration.setAllowedMethods», «Arrays.asList», «configuration.setAllowedHeaders».
+     * Trả về «CorsConfigurationSource» với các giá trị trực tiếp như «source».
+     * Điểm gọi trong mã gồm «SecurityConfig.securityFilterChain».
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -96,6 +131,12 @@ public class SecurityConfig {
         return source;
     }
 
+    /*
+     * Thao tác chính đi qua «configuredUrl.isBlank», «URI.create», «configuredUrl.strip», «url.getScheme», «url.getHost».
+     * Đầu vào gồm «allowedOrigins» (List<String>), «configuredUrl» (String).
+     * Điểm dừng trong thân hàm gồm «(configuredUrl == null || configuredUrl.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SecurityConfig.corsConfigurationSource».
+     */
     private void addHttpsOrigin(List<String> allowedOrigins, String configuredUrl) {
         if (configuredUrl == null || configuredUrl.isBlank()) return;
         try {
@@ -109,6 +150,12 @@ public class SecurityConfig {
         }
     }
 
+    /*
+     * Áp dụng matcher theo thứ tự, tách API công khai khỏi khu vực chủ trọ, nhân viên và quản trị. JWT chạy trước bộ lọc tên đăng nhập và mật khẩu.
+     * Đầu vào gồm «http» (HttpSecurity).
+     * Trả về «SecurityFilterChain».
+     * Thao tác chính đi qua «http.cors», «cors.configurationSource», «corsConfigurationSource», «csrf.disable», «session.sessionCreationPolicy».
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -135,6 +182,9 @@ public class SecurityConfig {
                                 "/api/webhooks/bank-reconciliation/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, org.hlrcs.service.RoomSheetSyncService.WEBHOOK_PATH).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/webhooks/payos/host-plans").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/webhooks/sepay/advertisements").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/advertisements/packages", "/api/advertisements/active").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/advertisements/events").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
                         .requestMatchers("/api/auth/profile/phone/**", "/api/auth/profile/password-reset/**").authenticated()

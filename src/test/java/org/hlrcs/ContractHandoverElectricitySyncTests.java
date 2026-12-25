@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của hợp đồng · điện qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRole.java», «UserStatus.java», «JwtTokenProvider.java», «ExternalContractOcrParser.java».
+ * Điểm đọc đầu tiên gồm «ContractHandoverElectricitySyncTests», «host», «call», «tinyPng», «postExternalMultipart», «systemContract», «fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant».
+ * ContractHandoverElectricitySyncTests.java · F01905 · docs/modules/M03.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -30,6 +37,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của hợp đồng · điện. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false", "rental.contract.scan.key="})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -46,6 +54,12 @@ class ContractHandoverElectricitySyncTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant», «ContractHandoverElectricitySyncTests.legacySignedContractWithoutInitialReadingShowsMissingInitialAndSupplementsWithoutMutatingContract», «ContractHandoverElectricitySyncTests.meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint».
+     * H09531 · users.
+     */
     private User host() {
         return users.save(User.builder()
                 .email("handover-elec-" + UUID.randomUUID() + "@test.invalid")
@@ -57,6 +71,12 @@ class ContractHandoverElectricitySyncTests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant», «ContractHandoverElectricitySyncTests.legacySignedContractWithoutInitialReadingShowsMissingInitialAndSupplementsWithoutMutatingContract», «ContractHandoverElectricitySyncTests.meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint».
+     */
     private HttpResponse<String> call(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -66,6 +86,11 @@ class ContractHandoverElectricitySyncTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.write», «out.toByteArray».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.postExternalMultipart».
+     */
     private byte[] tinyPng() throws Exception {
         var img = new BufferedImage(12, 12, BufferedImage.TYPE_INT_RGB);
         var out = new ByteArrayOutputStream();
@@ -73,6 +98,12 @@ class ContractHandoverElectricitySyncTests {
         return out.toByteArray();
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «out.write», «json.writeValueAsString», «tinyPng», «HttpRequest.newBuilder».
+     * Đầu vào gồm «token» (String), «roomId» · phòng cần xử lý (int), «details» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant», «ContractHandoverElectricitySyncTests.meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint».
+     */
     private HttpResponse<String> postExternalMultipart(String token, int roomId, Map<String, Object> details) throws Exception {
         String boundary = "----NestHubHandoverExt" + UUID.randomUUID().toString().replace("-", "");
         var out = new ByteArrayOutputStream();
@@ -89,6 +120,12 @@ class ContractHandoverElectricitySyncTests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «c.put», «room.getRoomId», «start.toString», «end.toString».
+     * Đầu vào gồm «room» (Room), «contractNumber» (String), «tenantName» (String), «tenantPhone» (String), «start» (LocalDate), «end» (LocalDate), «initialElectricity» (Object).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «c».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant», «ContractHandoverElectricitySyncTests.meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint».
+     */
     private Map<String, Object> systemContract(Room room, String contractNumber, String tenantName, String tenantPhone,
                                                LocalDate start, LocalDate end, Object initialElectricity) {
         var c = new HashMap<String, Object>();
@@ -113,6 +150,7 @@ class ContractHandoverElectricitySyncTests {
         return c;
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «currentMonth.minusMonths». H09536 · properties, room_types, rooms. T00849 đối chiếu qua assertEquals, assertTrue, checkoutDate.toString. */
     @Test
     void fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant() throws Exception {
         var owner = host();
@@ -322,6 +360,7 @@ class ContractHandoverElectricitySyncTests {
         assertEquals("350000", savedB.path("amount").asText());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «ym.atDay». H09537 · properties, room_types, rooms. T00850 đối chiếu qua assertEquals, assertTrue, assertNull. */
     @Test
     void legacySignedContractWithoutInitialReadingShowsMissingInitialAndSupplementsWithoutMutatingContract() throws Exception {
         var owner = host();
@@ -404,6 +443,7 @@ class ContractHandoverElectricitySyncTests {
         assertNull(contracts.findById(legacyContract.getId()).orElseThrow().getInitialElectricityReading());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «LocalDate.now». H09538 · properties, room_types, rooms. T00851 đối chiếu qua assertEquals, assertTrue, assertNotNull. */
     @Test
     void meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint() throws Exception {
         var owner = host();
@@ -412,7 +452,9 @@ class ContractHandoverElectricitySyncTests {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
 
         var prop = properties.save(Property.builder().owner(owner).name("Nhà trọ Nước Khối").address("Hòa Lạc").status("ACTIVE").build());
-        var rt = types.save(RoomType.builder().property(prop).roomType("Studio").price(new BigDecimal("3000000")).build());
+        var rt = types.save(RoomType.builder().property(prop).roomType("Studio").price(new BigDecimal("3000000"))
+                .electricityPrice(BigDecimal.valueOf(3500)).waterPrice(BigDecimal.valueOf(30000))
+                .waterCalculationMethod(PropertyUtilityConfig.WaterCalculationMethod.METER_BASED).build());
         var room101 = rooms.save(Room.builder().property(prop).roomType(rt).roomNumber("101").floor("Tầng 1").status("VACANT").build());
 
         assertEquals(200, call(token, "PUT", "/api/host/utilities/config", Map.of(
@@ -426,8 +468,7 @@ class ContractHandoverElectricitySyncTests {
         // 1. Missing initialWaterReading when waterUnit = m³ -> rejected (400)
         var missingWaterContract = systemContract(room101, "HD-W-101", "Nguyễn Văn Nước", "0912000111",
                 currentMonth.atDay(1), currentMonth.plusMonths(6).atDay(1), 100);
-        missingWaterContract.put("waterUnit", "m³");
-        missingWaterContract.put("waterPrice", 30000);
+        missingWaterContract.put("waterUnit", "người");
         var missingWaterRes = call(token, "PATCH", "/api/host/rooms/status", Map.of(
                 "propertyId", prop.getPropertyId(),
                 "roomIds", List.of(room101.getRoomId()),
@@ -441,8 +482,6 @@ class ContractHandoverElectricitySyncTests {
         // 2. Valid initialWaterReading = 15 -> accepted & synced to Water Management
         var okWaterContract = systemContract(room101, "HD-W-101", "Nguyễn Văn Nước", "0912000111",
                 currentMonth.atDay(1), currentMonth.plusMonths(6).atDay(1), 100);
-        okWaterContract.put("waterUnit", "m³");
-        okWaterContract.put("waterPrice", 30000);
         okWaterContract.put("initialWaterReading", 15);
         var createRes = call(token, "PATCH", "/api/host/rooms/status", Map.of(
                 "propertyId", prop.getPropertyId(),
@@ -543,6 +582,7 @@ class ContractHandoverElectricitySyncTests {
         assertEquals(0, new BigDecimal("22").compareTo(new BigDecimal(newRow.path("previousTenantFinalReading").asText())));
     }
 
+    /* Thao tác chính đi qua «ExternalContractOcrParser.parse», «assertEquals», «parsed.fields», «parsedDec.fields», «assertNull». T00852 đối chiếu qua assertEquals, assertNull. */
     @Test
     void ocrParserExtractsHandoverElectricityReadingAndNeverFabricatesWhenAbsent() {
         String withElec = """
@@ -567,6 +607,13 @@ class ContractHandoverElectricitySyncTests {
         assertNull(parsedNone.fields().get("initialWaterReading"));
     }
 
+    /*
+     * Thao tác chính đi qua «roomNumber.equals», «r.path», «fail».
+     * Đầu vào gồm «rows» (tools.jackson.databind.JsonNode), «roomNumber» (String).
+     * Trả về «tools.jackson.databind.JsonNode» với các giá trị trực tiếp như «r», «null».
+     * Điểm dừng trong thân hàm gồm «(roomNumber.equals(r.path(…).asText())) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.fullContractHandoverToElectricityLifecycleAcrossMonthsCheckoutAndNewTenant», «ContractHandoverElectricitySyncTests.legacySignedContractWithoutInitialReadingShowsMissingInitialAndSupplementsWithoutMutatingContract», «ContractHandoverElectricitySyncTests.meteredWaterHandoverSyncsToWaterManagementAndCheckoutUpdatesHint».
+     */
     private tools.jackson.databind.JsonNode findRow(tools.jackson.databind.JsonNode rows, String roomNumber) {
         for (var r : rows) {
             if (roomNumber.equals(r.path("roomNumber").asText())) return r;

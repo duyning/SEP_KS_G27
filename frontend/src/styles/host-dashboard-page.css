@@ -1,3 +1,8 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · tổng quan với nhóm bộ chọn như «.host-dashboard-page», «.host-dashboard-heading», «.host-pending-registration», «.host-dashboard-kpis».
+ * host-dashboard-page.css · F00686 · docs/modules/M07.md.
+ */
 /* Onboarding geometry and colors retained from the original host-dashboard.css. */
 .host-dashboard-page{max-width:1280px;margin:0 auto;min-width:0}
 .host-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:28px}

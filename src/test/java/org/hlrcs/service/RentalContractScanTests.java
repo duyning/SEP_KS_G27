@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng · hợp đồng · quét tài liệu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «Property.java», «Room.java», «User.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java».
+ * Điểm đọc đầu tiên gồm «RentalContractScanTests», «landlordUsesVisionWhenSubmittedImagesHaveNoReadableQr», «extractsRoomCodeWhenOpusInsertsWhitespaceAfterThePrefix», «contractImageAndMultiPageScansUseGatewayAndLocalExtractionRequiresConsent», «gatewayReply», «geminiPageResponse», «createPng».
+ * RentalContractScanTests.java · F01985 · docs/modules/M03.md.
+ */
 package org.hlrcs.service;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -35,9 +42,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của thuê phòng · hợp đồng · quét tài liệu. */
 class RentalContractScanTests {
     final ObjectMapper json = new ObjectMapper();
 
+    /* Thao tác chính đi qua «mock», «user.setUserId», «when», «auth.getCurrentUser», «createPng». T01248 đối chiếu qua assertEquals, verify. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void landlordUsesVisionWhenSubmittedImagesHaveNoReadableQr() throws Exception {
         var contracts = mock(RentalContractService.class);
@@ -47,15 +56,19 @@ class RentalContractScanTests {
         when(auth.getCurrentUser()).thenReturn(user);
         var vision = mock(TenantIdentityVlm.class);
         var images = List.of(new TenantIdentityVlm.StoredImage("image/png", createPng(80, 80, Color.WHITE)));
-        when(contracts.landlordIdentityImages(1)).thenReturn(images);
-        when(vision.readStored(images)).thenReturn(Map.of("identity", "001204012345", "name", "Nguyễn Văn An"));
+        when(contracts.landlordIdentity(eq(1), any())).thenAnswer(call -> {
+            java.util.function.Function<List<TenantIdentityVlm.StoredImage>, LandlordIdentityReader.Details> scan = call.getArgument(1);
+            return scan.apply(images);
+        });
+        when(vision.readApprovedFront(images.get(0))).thenReturn(Map.of("identity", "001204012345", "name", "Nguyễn Văn An"));
         var service = new RentalContractScanService(contracts, auth, json, vision, "", "test", mock(HttpClient.class));
         var result = service.scanLandlordIdentity(1, true);
         assertEquals("VLM_ONLY", result.scanMode());
         assertEquals("001204012345", result.landlordIdentity());
-        verify(vision).readStored(images);
+        verify(vision).readApprovedFront(images.get(0));
     }
 
+    /* Thao tác chính đi qua «ExternalContractOcrParser.parse», «assertEquals», «parsed.detectedRoomNumber», «parsed.fields», «assertFalse». T01249 đối chiếu qua assertEquals, assertFalse. */
     @Test
     void extractsRoomCodeWhenOpusInsertsWhitespaceAfterThePrefix() {
         String transcript = """
@@ -75,6 +88,7 @@ class RentalContractScanTests {
         assertFalse(parsed.warnings().stream().anyMatch(warning -> warning.contains("Mã phòng đọc được")));
     }
 
+    /* Thao tác chính đi qua «mock», «user.setUserId», «when», «auth.getCurrentUser», «property.setName». T01250 đối chiếu qua assertEquals, assertThrows, verifyNoInteractions. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void contractImageAndMultiPageScansUseGatewayAndLocalExtractionRequiresConsent() throws Exception {
         var owned = mock(RentalContractService.class);
@@ -128,6 +142,12 @@ class RentalContractScanTests {
                 requests.getAllValues().stream().map(request -> request.timeout().orElseThrow()).toList());
     }
 
+    /*
+     * Thao tác chính đi qua «mock», «when», «reply.statusCode», «json.writeValueAsString», «reply.body».
+     * Đầu vào gồm «data» (Map<String, Object>).
+     * Trả về «HttpResponse<byte[]>» với các giá trị trực tiếp như «reply».
+     * Điểm gọi trong mã gồm «RentalContractScanTests.contractImageAndMultiPageScansUseGatewayAndLocalExtractionRequiresConsent».
+     */
     private HttpResponse<byte[]> gatewayReply(Map<String, Object> data) {
         @SuppressWarnings("unchecked")
         HttpResponse<byte[]> reply = mock(HttpResponse.class);
@@ -138,6 +158,12 @@ class RentalContractScanTests {
         return reply;
     }
 
+    /*
+     * Thao tác chính đi qua «payload.put», «json.writeValueAsBytes», «json.writeValueAsString».
+     * Đầu vào gồm «finish» (String), «pageId» (String), «pageStatus» (String), «text» (String), «spans» (List<Map<String, Object>>).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «RentalContractScanTests.preservesExactCharactersVietnameseDiacriticsTablesAndUncertainMarkersWithoutNormalizing», «RentalContractScanTests.multiPagePdfExtractsTrustworthyTextDetectsBlankAndRoutesSparseImagePageToGeminiOcr», «RentalContractScanTests.singlePageRescanWorksIndependentlyForReplacementOrRetry».
+     */
     private byte[] geminiPageResponse(String finish, String pageId, String pageStatus, String text, List<Map<String, Object>> spans) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("pageId", pageId);
@@ -150,6 +176,12 @@ class RentalContractScanTests {
                         "content", Map.of("parts", List.of(Map.of("text", json.writeValueAsString(payload))))))));
     }
 
+    /*
+     * Thao tác chính đi qua «img.createGraphics», «g.setColor», «g.fillRect», «g.drawRect», «g.dispose».
+     * Đầu vào gồm «w» (int), «h» (int), «bg» (Color).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «RentalContractScanTests.landlordUsesVisionWhenSubmittedImagesHaveNoReadableQr», «RentalContractScanTests.contractImageAndMultiPageScansUseGatewayAndLocalExtractionRequiresConsent», «RentalContractScanTests.enforcesFileLimitsConsentOwnershipAndDetectsMissingDuplicateOrUnreadablePages».
+     */
     private byte[] createPng(int w, int h, Color bg) throws Exception {
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
@@ -163,6 +195,11 @@ class RentalContractScanTests {
         return out.toByteArray();
     }
 
+    /*
+     * Thao tác chính đi qua «doc.addPage», «cs.beginText», «cs.setFont», «cs.setLeading», «cs.newLineAtOffset».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «RentalContractScanTests.multiPagePdfExtractsTrustworthyTextDetectsBlankAndRoutesSparseImagePageToGeminiOcr».
+     */
     private byte[] createMultiPageTestPdf() throws Exception {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             // Page 1: Reliable text layer with critical numbers, leading zeros, dates, room code, table & trailing periods.
@@ -215,6 +252,7 @@ class RentalContractScanTests {
         }
     }
 
+    /* Thao tác chính đi qua «geminiPageResponse», «RentalContractScanService.parsePageOcrResponse», «assertEquals», «parsed.text», «assertTrue». T01251 đối chiếu qua assertEquals, assertTrue, assertThrows. */
     @Test
     void preservesExactCharactersVietnameseDiacriticsTablesAndUncertainMarkersWithoutNormalizing() {
         String golden = String.join("\n",
@@ -259,6 +297,7 @@ class RentalContractScanTests {
                 new byte[250_001], "F1-P1", json));
     }
 
+    /* Thao tác chính đi qua «createMultiPageTestPdf», «mock», «user.setUserId», «when», «auth.getCurrentUser». T01252 đối chiếu qua assertEquals, assertTrue, assertNotNull. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void multiPagePdfExtractsTrustworthyTextDetectsBlankAndRoutesSparseImagePageToGeminiOcr() throws Exception {
         byte[] pdfBytes = createMultiPageTestPdf();
@@ -320,6 +359,7 @@ class RentalContractScanTests {
         assertTrue(RentalContractScanService.OCR_PROMPT.contains("`2.200.000` khác `2,200,000`"));
     }
 
+    /* Thao tác chính đi qua «mock», «user.setUserId», «when», «auth.getCurrentUser», «createPng». T01253 đối chiếu qua assertThrows, verifyNoInteractions, assertDoesNotThrow. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void enforcesFileLimitsConsentOwnershipAndDetectsMissingDuplicateOrUnreadablePages() throws Exception {
         var owned = mock(RentalContractService.class);
@@ -364,6 +404,7 @@ class RentalContractScanTests {
         assertFalse(batch.pages().get(0).error().contains("secret-key"));
     }
 
+    /* Thao tác chính đi qua «mock», «user.setUserId», «when», «auth.getCurrentUser», «reply.statusCode». T01254 đối chiếu qua assertEquals, assertNull. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void singlePageRescanWorksIndependentlyForReplacementOrRetry() throws Exception {
         var owned = mock(RentalContractService.class);

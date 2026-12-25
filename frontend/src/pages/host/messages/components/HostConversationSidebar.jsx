@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho chủ trọ · hội thoại.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «HostMessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostConversationSidebar», «onOutside», «onEsc».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostConversationSidebar.jsx · F00499 · docs/modules/M13.md. Các thao tác có thể đi qua A00222.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
@@ -17,6 +26,13 @@ const FILTERS = [
   { key: 'UNREAD', label: 'Chưa đọc' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!pickerOpen», «!q», «pickerOpen».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [pickerOpen]».
+ * Điểm gọi chính gồm «useState», «useRef», «document.addEventListener», «allTenantContacts.filter», «toLowerCase», «pickerQ.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostConversationSidebar({
   searchQ,
   onSearchChange,
@@ -37,15 +53,30 @@ export default function HostConversationSidebar({
   onSelectConversation,
   onOpenTenantContact,
 }) {
+  /* Trạng thái «pickerOpen» được cập nhật qua «setPickerOpen». K02837 · Nơi đặt lại gồm onOutside, onEsc. */
   const [pickerOpen, setPickerOpen] = useState(false);
+  /* Trạng thái «pickerQ» được cập nhật qua «setPickerQ». */
   const [pickerQ, setPickerQ] = useState('');
+  /* Giữ «pickerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pickerRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setPickerOpen», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «pickerOpen». Hàm trả về phụ trách dọn dẹp. K02840 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!pickerOpen) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!pickerRef.current?.contains(e.target)».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «pickerRef.current.contains».
+     * Các lời gọi cập nhật gồm «setPickerOpen».
+     */
     const onOutside = e => {
       if (!pickerRef.current?.contains(e.target)) setPickerOpen(false);
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setPickerOpen».
+     */
     const onEsc = e => {
       if (e.key === 'Escape') setPickerOpen(false);
     };
@@ -85,7 +116,7 @@ export default function HostConversationSidebar({
                 title="Bắt đầu hội thoại với người thuê"
                 aria-label="Bắt đầu hội thoại với người thuê"
                 aria-expanded={pickerOpen}
-                onClick={() => {
+                /* «Bắt đầu hội thoại với người thuê» · hiển thị phụ thuộc allTenantContacts.length > 0 · cập nhật qua setPickerOpen, setPickerQ. E03132. */ onClick={() => {
                   setPickerOpen(v => !v);
                   setPickerQ('');
                 }}
@@ -96,7 +127,7 @@ export default function HostConversationSidebar({
                 <div className="hmsg-new-chat-popover" role="dialog" aria-label="Chọn người thuê để nhắn tin">
                   <div className="hmsg-popover-head">
                     <strong>Nhắn tin cho người thuê</strong>
-                    <button type="button" aria-label="Đóng" onClick={() => setPickerOpen(false)}>
+                    <button type="button" aria-label="Đóng" /* «Đóng» · hiển thị phụ thuộc pickerOpen · cập nhật qua setPickerOpen. E03133. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPickerOpen(false)}>
                       <X size={14} />
                     </button>
                   </div>
@@ -105,7 +136,7 @@ export default function HostConversationSidebar({
                     className="hmsg-popover-search"
                     placeholder="Tìm tên hoặc phòng..."
                     value={pickerQ}
-                    onChange={e => setPickerQ(e.target.value)}
+                    /* «Tìm tên hoặc phòng...» · hiển thị phụ thuộc pickerOpen · cập nhật qua setPickerQ. E03134. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setPickerQ(e.target.value)}
                     autoFocus
                   />
                   <ul className="hmsg-popover-list">
@@ -116,7 +147,7 @@ export default function HostConversationSidebar({
                         <li key={`${c.tenantId}-${c.propertyId}-${c.roomId || 0}`}>
                           <button
                             type="button"
-                            onClick={() => {
+                            /* hiển thị phụ thuộc nhánh của pickerMatches.length === 0 · cập nhật qua setPickerOpen. E03135. Tra nơi truyền E03079. Đích có thể có A00222. */ onClick={() => {
                               setPickerOpen(false);
                               onOpenTenantContact(c, null);
                             }}
@@ -147,11 +178,11 @@ export default function HostConversationSidebar({
             type="search"
             placeholder="Tìm người thuê, phòng hoặc nhóm..."
             value={searchQ}
-            onChange={e => onSearchChange(e.target.value)}
+            /* «Tìm kiếm người thuê hoặc nhóm» · điểm xử lý onSearchChange. E03136. Tra nơi truyền E03074. */ onChange={e => onSearchChange(e.target.value)}
             aria-label="Tìm kiếm người thuê hoặc nhóm"
           />
           {searchQ && (
-            <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => onSearchChange('')}>
+            <button type="button" aria-label="Xóa từ khóa tìm kiếm" /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc searchQ. E03137. Tra nơi truyền E03074. */ onClick={() => onSearchChange('')}>
               <X size={14} />
             </button>
           )}
@@ -163,7 +194,7 @@ export default function HostConversationSidebar({
             <select
               aria-label="Lọc theo nhà trọ"
               value={selectedPropertyId || ''}
-              onChange={e => onPropertyChange(e.target.value ? Number(e.target.value) : null)}
+              /* «Lọc theo nhà trọ» · hiển thị phụ thuộc hostProperties.length > 0. E03138. Tra nơi truyền E03075. */ onChange={e => onPropertyChange(e.target.value ? Number(e.target.value) : null)}
             >
               <option value="">Tất cả nhà trọ ({hostProperties.length})</option>
               {hostProperties.map(p => (
@@ -183,7 +214,7 @@ export default function HostConversationSidebar({
               role="tab"
               aria-selected={filter === f.key}
               className={filter === f.key ? 'is-active' : ''}
-              onClick={() => onFilterChange(f.key)}
+              /* onClick của button chuyển tới onFilterChange. E03139. Tra nơi truyền E03076. */ onClick={() => onFilterChange(f.key)}
             >
               {f.label}
             </button>
@@ -206,7 +237,7 @@ export default function HostConversationSidebar({
                     <button
                       type="button"
                       className={`hmsg-item ${active ? 'is-active' : ''} ${g.unreadCount > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onSelectGroup(g.id)}
+                      /* hiển thị phụ thuộc showGroups && groups.length > 0. E03140. Tra nơi truyền E03077. */ onClick={() => onSelectGroup(g.id)}
                     >
                       <span className="hmsg-avatar is-group" aria-hidden="true">
                         <Building2 size={17} />
@@ -254,7 +285,7 @@ export default function HostConversationSidebar({
                       type="button"
                       disabled={busy}
                       className={`hmsg-item ${active ? 'is-active' : ''} ${unread > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onOpenTenantContact(contact, conversation)}
+                      /* khóa khi busy · hiển thị phụ thuộc showDirect && tenantContacts.length > 0. E03141. Tra nơi truyền E03079. Đích có thể có A00222. */ onClick={() => onOpenTenantContact(contact, conversation)}
                     >
                       <span className="hmsg-avatar is-user" aria-hidden="true">
                         {contact.tenantName?.charAt(0).toUpperCase() || 'N'}
@@ -300,7 +331,7 @@ export default function HostConversationSidebar({
                     <button
                       type="button"
                       className={`hmsg-item ${active ? 'is-active' : ''} ${conv.unreadCount > 0 ? 'is-unread' : ''}`}
-                      onClick={() => onSelectConversation(conv.id)}
+                      /* hiển thị phụ thuộc showDirect && otherConversations.length > 0. E03142. Tra nơi truyền E03078. */ onClick={() => onSelectConversation(conv.id)}
                     >
                       <span className="hmsg-avatar is-user is-muted" aria-hidden="true">
                         {conv.peer?.name?.charAt(0).toUpperCase() || '?'}

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-account-identity.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «detail», «ok».
+ * check-host-account-identity.cjs · F00054 · docs/modules/M04.md.
+ */
 // Browser fixtures only; sample images, zero real application or SMS writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -6,8 +12,9 @@ const base=process.env.HOST_IDENTITY_TEST_URL||'http://127.0.0.1:5187';
  const page=await browser.newPage({reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','host-identity-fixture'));
  let user={userId:21,fullName:'Người dùng kiểm thử',email:'identity@example.test',phoneNumber:'0934567812',role:'USER',status:'ACTIVE'},application=null,writes=0,fail=false,photoReads=0;
+ /* Xử lý «detail» trong phạm vi chủ trọ · tài khoản · định danh. */
  const detail=()=>({application:application||{id:32,userId:21,userName:'Chủ hồ sơ mẫu',userPhone:'0934567812',userEmail:'sample@example.test',status:'PENDING_REVIEW',version:0,hasIdentityImage:true,introduction:'',requestedFields:[],submittedAt:'2026-11-13T10:00:00'},history:[]});
- await page.route('**/api/**',async r=>{const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
+ await page.route('**/api/**',async r=>{/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok(user);
   if(p==='/api/host-applications/current')return ok(application);
   if(p==='/api/host-applications'&&r.request().method()==='POST'){

@@ -1,8 +1,20 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Mobile Expo.
+ * Cung cấp các thao tác phòng · hóa đơn và công nợ cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «bill-detail.tsx», «billing.tsx», «billing-sheets.tsx», «room-billing-api.ts», «room-billing-export.ts», «room-billing-export.web.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillKind», «InvoiceType», «BillStatus», «EmailStatus», «PaymentMethod», «BillingStatusFilter», «BillingSchedule».
+ */
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn. room-billing.ts · F01191 · docs/modules/M02.md. */
 export type BillKind = 'MAIN' | 'UTILITIES';
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn · loại. */
 export type InvoiceType = 'RENT_AND_SERVICE' | 'UTILITIES' | 'LEGACY_COMBINED';
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn. */
 export type BillStatus = 'DRAFT' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'CANCELLED';
+/* Khai báo cấu trúc dữ liệu dùng cho email. */
 export type EmailStatus = 'NOT_SENT' | 'PENDING' | 'SENT' | 'FAILED';
+/* Khai báo cấu trúc dữ liệu dùng cho thanh toán. */
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'OTHER';
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export type BillingStatusFilter =
   | 'ALL'
   | 'UNPAID'
@@ -13,18 +25,21 @@ export type BillingStatusFilter =
   | 'CANCELLED'
   | 'EARLIER';
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingSchedule {
   cycleMonths: number;
   dueDay: number;
   firstDueDate: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingProposedRent {
   from: string;
   through: string;
   amount: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ · điện nước. */
 export interface BillingUtilityCharge {
   readOn: string;
   electricityAmount: string;
@@ -39,11 +54,13 @@ export interface BillingUtilityCharge {
   occupantCount?: number | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingCharge {
   label: string;
   amount: string | number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn. */
 export interface CoveringBillSummary {
   id: number;
   month: string;
@@ -59,6 +76,7 @@ export interface CoveringBillSummary {
   invoiceType?: InvoiceType;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho tổng quan. */
 export interface DashboardStats {
   issuedInMonthTotal: string;
   issuedInMonthCount: number;
@@ -78,6 +96,7 @@ export interface DashboardStats {
   recognizedMonthlyAccrualTotal: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingCandidate {
   roomId: number;
   roomNumber: string;
@@ -109,6 +128,7 @@ export interface BillingCandidate {
   coveringBill?: CoveringBillSummary | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ · hóa đơn. */
 export interface BillingBill {
   id: number;
   revision: number;
@@ -142,6 +162,7 @@ export interface BillingBill {
   cancelledAt?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ · thanh toán. */
 export interface BillingPayment {
   id: number;
   paidOn: string;
@@ -150,11 +171,13 @@ export interface BillingPayment {
   note: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingDetail {
   bill: BillingBill;
   payments: BillingPayment[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingLedger {
   month: string;
   today: string;
@@ -165,6 +188,7 @@ export interface BillingLedger {
   utilityStats?: DashboardStats | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingPeriodPayload {
   propertyId: number;
   roomId: number;
@@ -172,6 +196,7 @@ export interface BillingPeriodPayload {
   month: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingSchedulePayload {
   period: BillingPeriodPayload;
   cycleMonths: number;
@@ -179,6 +204,7 @@ export interface BillingSchedulePayload {
   firstDueDate: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingDraftPayload {
   period: BillingPeriodPayload;
   kind: BillKind;
@@ -189,6 +215,7 @@ export interface BillingDraftPayload {
   charges: { label: string; amount: string }[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ · thanh toán. */
 export interface BillingPaymentPayload {
   requestKey: string;
   amount: string;
@@ -224,16 +251,36 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   OTHER: 'Khác',
 };
 
+/*
+ * Điểm gọi chính gồm «replace», «String».
+ * Nhận «value: string | number | bigint | null | undefined» từ bên gọi.
+ * Điểm gọi trong mã gồm «vndValue», «formatVndInput», «validatePaymentInput».
+ * H05567 được tham chiếu từ vndValue, formatVndInput.
+ */
 export function vndDigits(value: string | number | bigint | null | undefined): string {
   return String(value ?? '').replace(/[.\s,]/g, '');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value === 'bigint'», «value >= 0n», «/^\d+$/.test(digits)».
+ * Nhận «value: string | number | bigint | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «vndDigits», «test», «BigInt».
+ * Điểm gọi trong mã gồm «formatBillMoney», «billPaidPercent», «billTotals».
+ * H05568 được tham chiếu từ BillDetailScreen, renderBillCard.
+ */
 export function vndValue(value: string | number | bigint | null | undefined): bigint {
   if (typeof value === 'bigint') return value >= 0n ? value : 0n;
   const digits = vndDigits(value);
   return /^\d+$/.test(digits) ? BigInt(digits) : 0n;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «negative».
+ * Nhận «value: bigint» từ bên gọi.
+ * Điểm gọi chính gồm «toString», «absStr.replace».
+ * Điểm gọi trong mã gồm «formatVndInput», «formatBillMoney».
+ * H05569 được tham chiếu từ formatVndInput, formatBillMoney.
+ */
 function groupVndBigInt(value: bigint): string {
   const negative = value < 0n;
   const absStr = (negative ? -value : value).toString();
@@ -241,6 +288,12 @@ function groupVndBigInt(value: bigint): string {
   return negative ? `-${grouped}` : grouped;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits», «!/^\d+$/.test(digits)».
+ * Nhận «value: string | number | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «vndDigits», «test», «String», «groupVndBigInt», «BigInt».
+ * H05570 nhận thao tác từ E04806, E04807, E04822.
+ */
 export function formatVndInput(value: string | number | null | undefined): string {
   const digits = vndDigits(value);
   if (!digits) return '';
@@ -248,27 +301,59 @@ export function formatVndInput(value: string | number | null | undefined): strin
   return groupVndBigInt(BigInt(digits));
 }
 
+/*
+ * Điểm gọi chính gồm «groupVndBigInt», «vndValue».
+ * Nhận «value: string | number | bigint | null | undefined» từ bên gọi.
+ * Điểm gọi trong mã gồm «validatePaymentInput».
+ * H05571 được tham chiếu từ BillDetailScreen, handleRecordPayment.
+ */
 export function formatBillMoney(value: string | number | bigint | null | undefined): string {
   return `${groupVndBigInt(vndValue(value))}đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id == null».
+ * Nhận «id: number | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «padStart», «String».
+ * Điểm gọi trong mã gồm «filterBills», «buildBillsCsv».
+ * H05572 được tham chiếu từ BillDetailScreen, handleConfirmIssue.
+ */
 export function formatBillCode(id: number | null | undefined): string {
   if (id == null) return '#—';
   return `#${String(id).padStart(3, '0')}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!month || !/^\d{4}-\d{2}$/.test(month)».
+ * Nhận «month?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «month.split».
+ * Điểm gọi trong mã gồm «buildBillsCsv».
+ * H05573 được tham chiếu từ BillDetailScreen, HostBillingScreen.
+ */
 export function formatBillingMonthShort(month?: string | null): string {
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return month || '';
   const [year, m] = month.split('-');
   return `${m}/${year}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «iso.split».
+ * H05574 được tham chiếu từ BillDetailScreen, renderBillCard.
+ */
 export function formatIsoDateShort(iso?: string | null): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bill || bill.status === 'DRAFT' || bill.status === 'CANCELLED'», «total <= 0n», «paid >= total».
+ * Nhận «bill: Pick<BillingBill, 'status' | 'totalAmount' | 'paidAmount'> | null» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «Number».
+ * H05575 được tham chiếu từ BillDetailScreen.
+ */
 export function billPaidPercent(bill: Pick<BillingBill, 'status' | 'totalAmount' | 'paidAmount'> | null): number {
   if (!bill || bill.status === 'DRAFT' || bill.status === 'CANCELLED') return 0;
   const total = vndValue(bill.totalAmount);
@@ -281,6 +366,7 @@ export function billPaidPercent(bill: Pick<BillingBill, 'status' | 'totalAmount'
   return Math.min(99, Math.max(0, pct));
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingTotals {
   total: bigint;
   paid: bigint;
@@ -292,6 +378,11 @@ export interface BillingTotals {
   paidPercent: number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.status === 'DRAFT'», «bill.status === 'CANCELLED'», «bOut > 0n».
+ * Nhận «bills: readonly BillingBill[]» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «Number».
+ */
 /**
  * Financial KPIs strictly exclude DRAFT bills (only officially issued bills count toward debt/collection).
  */
@@ -341,11 +432,24 @@ export function billTotals(bills: readonly BillingBill[]): BillingTotals {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!candidate?.utilities».
+ * Nhận «candidate: BillingCandidate | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue».
+ * Điểm gọi trong mã gồm «candidateNeedsSupplementalUtilities».
+ * H05577 được tham chiếu từ renderCandidateCard, candidateNeedsSupplementalUtilities.
+ */
 export function candidateUtilitiesTotal(candidate: BillingCandidate | null | undefined): bigint {
   if (!candidate?.utilities) return 0n;
   return vndValue(candidate.utilities.electricityAmount) + vndValue(candidate.utilities.waterAmount);
 }
 
+/*
+ * Điểm gọi chính gồm «Boolean», «candidateUtilitiesTotal».
+ * Nhận «candidate: BillingCandidate | null | undefined» từ bên gọi.
+ * Điểm gọi trong mã gồm «candidateNeedsBilling».
+ * H05578 được tham chiếu từ renderCandidateCard, candidateNeedsBilling.
+ */
 export function candidateNeedsSupplementalUtilities(candidate: BillingCandidate | null | undefined): boolean {
   return Boolean(
     candidate &&
@@ -357,6 +461,11 @@ export function candidateNeedsSupplementalUtilities(candidate: BillingCandidate 
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!candidate», «candidate.issue», «!candidate.mainBillId».
+ * Nhận «candidate: BillingCandidate | null | undefined» từ bên gọi.
+ * Điểm gọi chính gồm «candidateNeedsSupplementalUtilities».
+ */
 export function candidateNeedsBilling(candidate: BillingCandidate | null | undefined): boolean {
   if (!candidate) return false;
   if (candidate.issue) return true;
@@ -372,6 +481,12 @@ export function candidateNeedsBilling(candidate: BillingCandidate | null | undef
   return candidateNeedsSupplementalUtilities(candidate);
 }
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize».
+ * Nhận «text?: string | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterBills», «filterCandidates».
+ * H05580 được tham chiếu từ filterBills, filterCandidates.
+ */
 function foldVi(text?: string | null): string {
   return (text || '')
     .normalize('NFD')
@@ -382,6 +497,12 @@ function foldVi(text?: string | null): string {
     .trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'EARLIER'», «options.roomId != null && bill.roomId !== options.roomId», «status !== 'ALL' && status !== 'EARLIER'».
+ * Nhận «bills: readonly BillingBill[]», «earlierDebt: readonly BillingBill[]», «options: { status?: BillingStatusFilter roomId?: number | null query?: string } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «foldVi», «source.filter», «formatBillCode», «hay.includes».
+ * H05581 được tham chiếu từ HostBillingScreen.
+ */
 export function filterBills(
   bills: readonly BillingBill[],
   earlierDebt: readonly BillingBill[],
@@ -413,6 +534,12 @@ export function filterBills(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «options.roomId != null && candidate.roomId !== options.roomId», «q», «!hay.includes(q)».
+ * Nhận «candidates: readonly BillingCandidate[]», «options: { roomId?: number | null query?: string } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «foldVi», «candidates.filter», «hay.includes».
+ * H05582 được tham chiếu từ HostBillingScreen.
+ */
 export function filterCandidates(
   candidates: readonly BillingCandidate[],
   options: { roomId?: number | null; query?: string } = {}
@@ -428,6 +555,12 @@ export function filterCandidates(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(n) || n < 1», «n === 1».
+ * Nhận «cycleMonths?: number | null» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * H05583 được tham chiếu từ renderCandidateCard, BillingScheduleContent.
+ */
 export function describeCycle(cycleMonths?: number | null): string {
   const n = Number(cycleMonths);
   if (!Number.isInteger(n) || n < 1) return 'Chưa thiết lập';
@@ -435,11 +568,22 @@ export function describeCycle(cycleMonths?: number | null): string {
   return `Mỗi ${n} tháng`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(dueDay) || dueDay < 29 || dueDay > 31», «dueDay === 31».
+ * Nhận «dueDay: number» từ bên gọi.
+ * H05584 được tham chiếu từ BillingScheduleContent.
+ */
 export function describeDueDayRule(dueDay: number): string {
   if (!Number.isInteger(dueDay) || dueDay < 29 || dueDay > 31) return '';
   return `Quy tắc ngày cuối tháng: với tháng không có ngày ${dueDay} (ví dụ tháng 2${dueDay === 31 ? ', 4, 6, 9, 11' : ''}), hạn thu tự động áp dụng vào ngày cuối cùng của tháng đó.`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits || !/^\d{1,20}$/.test(digits)», «amount <= 0n», «amount > maxDebt».
+ * Nhận «input: { amountText: string paidOn: string todayIso: string outstanding: string | bigint }» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «vndDigits», «test», «BigInt», «formatBillMoney».
+ * H05585 được tham chiếu từ BillingPaymentContent.
+ */
 export function validatePaymentInput(input: {
   amountText: string;
   paidOn: string;
@@ -502,6 +646,12 @@ export function validatePaymentInput(input: {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isSupplemental», «!input.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)», «!/^\d{1,12}$/.test(rentDigits)».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «vndDigits», «test», «input.charges.i.label.trim», «vndValue», «cleanCharges.push», «BigInt».
+ * H05586 được tham chiếu từ BillingDraftContent.
+ */
 export function validateDraftInput(input: {
   kind: BillKind;
   dueDate: string;
@@ -605,6 +755,12 @@ export function validateDraftInput(input: {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(input.cycleMonths) || input.cycleMonths < 1 || input.cycleMonths > 24», «!Number.isInteger(input.dueDay) || input.dueDay < 1 || input.dueDay > 31», «!input.firstDueDate || !/^\d{4}-\d{2}-\d{2}$/.test(input.firstDueDate)».
+ * Nhận «input: { cycleMonths: number dueDay: number firstDueDate: string }» từ bên gọi.
+ * Điểm gọi chính gồm «test».
+ * H05587 được tham chiếu từ handleSave.
+ */
 export function validateScheduleInput(input: {
   cycleMonths: number;
   dueDay: number;
@@ -622,6 +778,10 @@ export function validateScheduleInput(input: {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof globalThis.crypto?.randomUUID === 'function'», «typeof globalThis.crypto?.getRandomValues === 'function'».
+ * Điểm gọi chính gồm «toLowerCase», «globalThis.crypto.randomUUID», «globalThis.crypto.getRandomValues», «join», «str.slice».
+ */
 /**
  * Generates an RFC 4122 lowercase UUID v4 matching RoomBillingRequest.Payment.requestKey.
  */
@@ -629,6 +789,10 @@ export function generatePaymentRequestKey(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID().toLowerCase();
   }
+  /*
+   * Điểm gọi chính gồm «padStart», «n.toString».
+   * Nhận «n: number» từ bên gọi.
+   */
   const hex = (n: number) => n.toString(16).padStart(2, '0');
   const bytes = new Uint8Array(16);
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
@@ -642,10 +806,21 @@ export function generatePaymentRequestKey(): string {
   return `${str.slice(0, 8)}-${str.slice(8, 12)}-${str.slice(12, 16)}-${str.slice(16, 20)}-${str.slice(20)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.kind === 'UTILITIES'», «bill.overdue», «bill.includesUtilities».
+ * Nhận «bills: readonly BillingBill[]», «meta: { propertyName?: string month?: string } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «bills.map», «formatBillCode», «formatBillingMonthShort», «join», «map», «cols.map».
+ * H05590 được tham chiếu từ exportBillsCsvReport.
+ */
 export function buildBillsCsv(
   bills: readonly BillingBill[],
   meta: { propertyName?: string; month?: string } = {}
 ): string {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «/[",\n\r]/.test(str)».
+   * Nhận «value: unknown» từ bên gọi.
+   * Điểm gọi chính gồm «String», «test», «str.replace».
+   */
   const escape = (value: unknown) => {
     const str = String(value ?? '');
     return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;

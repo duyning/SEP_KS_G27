@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của người thuê · hóa đơn và công nợ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomBillingRequest.java», «UserRole.java», «UserStatus.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «BankRepository.java».
+ * Điểm đọc đầu tiên gồm «TenantBillingRedesignE2ETests», «setUp», «tearDown», «createUser», «createRoom», «createTenancy», «authenticate».
+ * TenantBillingRedesignE2ETests.java · F01938 · docs/modules/M02.md. Bảng liên quan gồm properties, room_types, banks, users.
+ */
 package org.hlrcs;
 
 import org.hlrcs.dto.request.RoomBillingRequest;
@@ -29,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của người thuê · hóa đơn và công nợ. */
 @SpringBootTest
 @ActiveProfiles("test")
 class TenantBillingRedesignE2ETests {
@@ -54,6 +62,7 @@ class TenantBillingRedesignE2ETests {
     private RoomTenancy tenancyA;
     private RoomTenancy tenancyB;
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «createUser», «property.setOwner», «property.setName», «property.setAddress». H10100 · properties, room_types, banks. */
     @BeforeEach
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 6);
@@ -102,11 +111,19 @@ class TenantBillingRedesignE2ETests {
         ));
     }
 
+    /* Thao tác chính đi qua «SecurityContextHolder.clearContext». */
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
     }
 
+    /*
+     * Thao tác chính đi qua «u.setFullName», «u.setEmail», «u.setPhoneNumber», «u.setPasswordHash», «u.setRole».
+     * Đầu vào gồm «name» · tên (String), «email» · địa chỉ thư điện tử (String), «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «TenantBillingRedesignE2ETests.setUp».
+     * H10102 · users.
+     */
     private User createUser(String name, String email, UserRole role) {
         User u = new User();
         u.setFullName(name);
@@ -119,6 +136,13 @@ class TenantBillingRedesignE2ETests {
         return users.saveAndFlush(u);
     }
 
+    /*
+     * Thao tác chính đi qua «r.setProperty», «r.setRoomType», «r.setRoomNumber», «r.setFloor», «r.setStatus».
+     * Đầu vào gồm «prop» (Property), «rt» (RoomType), «number» (String).
+     * Trả về «Room».
+     * Điểm gọi trong mã gồm «TenantBillingRedesignE2ETests.setUp».
+     * H10103 · rooms.
+     */
     private Room createRoom(Property prop, RoomType rt, String number) {
         Room r = new Room();
         r.setProperty(prop);
@@ -129,6 +153,13 @@ class TenantBillingRedesignE2ETests {
         return rooms.saveAndFlush(r);
     }
 
+    /*
+     * Thao tác chính đi qua «t.setRoomId», «room.getRoomId», «t.setOwnerId», «host.getUserId», «t.setActiveRoomId».
+     * Đầu vào gồm «room» (Room), «tenant» (User).
+     * Trả về «RoomTenancy».
+     * Điểm gọi trong mã gồm «TenantBillingRedesignE2ETests.setUp».
+     * H10104 · room_tenancies.
+     */
     private RoomTenancy createTenancy(Room room, User tenant) {
         RoomTenancy t = new RoomTenancy();
         t.setRoomId(room.getRoomId());
@@ -142,11 +173,23 @@ class TenantBillingRedesignE2ETests {
         return tenancies.saveAndFlush(t);
     }
 
+    /*
+     * Thao tác chính đi qua «user.getEmail», «SecurityContextHolder.getContext».
+     * Đầu vào gồm «user» (User).
+     * Điểm gọi trong mã gồm «TenantBillingRedesignE2ETests.setUp», «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     */
     private void authenticate(User user) {
         var auth = new UsernamePasswordAuthenticationToken(user.getEmail(), null, List.of());
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
+    /*
+     * Thao tác chính đi qua «b.setOwnerId», «host.getUserId», «b.setPropertyId», «property.getPropertyId», «b.setRoomId».
+     * Đầu vào gồm «tenancy» (RoomTenancy), «room» (Room), «tenant» (User), «type» · loại (RoomBill.InvoiceType), «month» · kỳ tháng (LocalDate), «rentFrom» (LocalDate), «rentThrough» (LocalDate), «dueDate» (LocalDate), «rent» (BigDecimal), «elec» (BigDecimal), «water» (BigDecimal), «cancelled» (boolean).
+     * Trả về «RoomBill».
+     * Điểm gọi trong mã gồm «TenantBillingRedesignE2ETests.tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants», «TenantBillingRedesignE2ETests.partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid».
+     * H10106 · room_bills.
+     */
     private RoomBill createIssuedBill(RoomTenancy tenancy, Room room, User tenant, RoomBill.InvoiceType type,
                                       LocalDate month, LocalDate rentFrom, LocalDate rentThrough,
                                       LocalDate dueDate, BigDecimal rent, BigDecimal elec, BigDecimal water,
@@ -180,6 +223,7 @@ class TenantBillingRedesignE2ETests {
         return bills.saveAndFlush(b);
     }
 
+    /* Thao tác chính đi qua «createIssuedBill», «LocalDate.of», «LocalDate.now», «BigDecimal.valueOf», «authenticate». T01134 đối chiếu qua assertEquals, assertThrows, assertNull. */
     @Test
     void tenantSummaryBalancesSeparatedTypesAndExcludesCancelledAndOtherTenants() {
         // 1. Multi-month rent bill (3 months: 2026-11-01..2027-01-31) UNPAID overdue = 6,600,000
@@ -249,6 +293,7 @@ class TenantBillingRedesignE2ETests {
         assertNull(rentSummary.paidThroughDate());
     }
 
+    /* Thao tác chính đi qua «createIssuedBill», «LocalDate.of», «LocalDate.now», «BigDecimal.valueOf», «authenticate». T01135 đối chiếu qua assertEquals, assertThrows, assertTrue. */
     @Test
     void partialPaymentUpdatesDynamicQrDuplicatePendingBlockedAndFullPaymentMarksMultiMonthPrepaid() {
         RoomBill rentBill = createIssuedBill(

@@ -1,3 +1,6 @@
+# Module Cộng đồng và kiểm duyệt · Cấu hình và vận hành. seed-community-auto-moderation.ps1 · F01250 · docs/modules/M08.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho cộng đồng · kiểm duyệt.
+# Điểm đọc đầu tiên gồm «Get-DemoHeaders», «New-OffTopicImage», «Submit-DemoPost».
 #requires -Version 7.0
 param(
     [int]$Port = 8081,
@@ -14,6 +17,7 @@ $postsPath = "$api/community/posts"
 $staffPath = "$api/staff/community/posts"
 $settingsPath = "$staffPath/auto-moderation"
 
+# Thao tác «Get-DemoHeaders» của seed-community-auto-moderation.ps1 dùng «Invoke-RestMethod».
 function Get-DemoHeaders([string]$Email, [string]$Password) {
     $body = @{ email = $Email; password = $Password } | ConvertTo-Json -Compress
     $login = Invoke-RestMethod -Method Post -Uri "$api/auth/login" -ContentType 'application/json' -Body $body
@@ -21,6 +25,7 @@ function Get-DemoHeaders([string]$Email, [string]$Password) {
     return @{ Authorization = "Bearer $($login.data.accessToken)" }
 }
 
+# Thao tác «New-OffTopicImage» của seed-community-auto-moderation.ps1 dùng «Add-Type».
 function New-OffTopicImage {
     Add-Type -AssemblyName System.Drawing
     $bitmap = [Drawing.Bitmap]::new(640, 400)
@@ -45,6 +50,7 @@ function New-OffTopicImage {
     }
 }
 
+# Thao tác «Submit-DemoPost» của seed-community-auto-moderation.ps1 dùng «Invoke-RestMethod».
 function Submit-DemoPost($Scenario, $Headers, $Client) {
     $body = @{
         type = 'ROOM_TRANSFER'

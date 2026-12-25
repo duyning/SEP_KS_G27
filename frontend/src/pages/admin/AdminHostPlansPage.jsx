@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Màn hình hoặc route cho quản trị · chủ trọ.
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «AdminPlanCatalogCard.jsx», «AssignPlanDrawer.jsx», «CreatePlanShortcutCard.jsx», «HostSubscriptionTable.jsx», «PlanFormDialog.jsx», «RevokeSubscriptionDialog.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AdminHostPlansPage», «loadData», «openCreateModal», «openEditModal», «openGrantDrawer», «handleSavePlan», «handleConfirmGrant».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * AdminHostPlansPage.jsx · F00474 · docs/modules/M07.md. Mở qua /admin/host-plans. ADMIN. Các thao tác có thể đi qua A00157.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useRealtime from '../../hooks/useRealtime.js';
 import {
@@ -24,26 +33,60 @@ import RevokeSubscriptionDialog from '../../components/admin-plans/RevokeSubscri
 import '../../styles/host-subscription.css';
 import '../../styles/admin-host-plans.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «manual && inFlightRef.current», «manual», «Array.isArray(rows)».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback []», «useEffect [loadData]».
+ * Điểm gọi chính gồm «useState», «useRef», «Promise.all», «planApi.list», «planApi.overview», «loadData».
+ * Các lời gọi cập nhật gồm «setRefreshing», «setPlans», «setOverview», «setError», «setLoaded».
+ * Xử lý lỗi qua «e».
+ * Trả về cây giao diện cho React render.
+ */
 export default function AdminHostPlansPage() {
+  /* Trạng thái «plans» được cập nhật qua «setPlans» trong «AdminHostPlansPage». */
   const [plans, setPlans] = useState([]);
+  /* Trạng thái «overview» được cập nhật qua «setOverview» trong «AdminHostPlansPage». */
   const [overview, setOverview] = useState(null);
+  /* Trạng thái «loaded» được cập nhật qua «setLoaded» trong «AdminHostPlansPage». */
   const [loaded, setLoaded] = useState(false);
+  /* Trạng thái «tab» được cập nhật qua «setTab». */
   const [tab, setTab] = useState('catalog');
 
+  /* Trạng thái «editTarget» được cập nhật qua «setEditTarget». K02416 · Nơi đặt lại gồm openCreateModal, openEditModal, handleSavePlan. */
   const [editTarget, setEditTarget] = useState(undefined); // undefined = closed, null = create new, object = edit
+  /* Trạng thái «drawerOpen» được cập nhật qua «setDrawerOpen». K02417 · Nơi đặt lại gồm openGrantDrawer, handleConfirmGrant. */
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /* Trạng thái «drawerHostId» được cập nhật qua «setDrawerHostId». K02418 · Nơi đặt lại gồm openGrantDrawer. */
   const [drawerHostId, setDrawerHostId] = useState('');
+  /* Trạng thái «toggleTarget» được cập nhật qua «setToggleTarget». K02419 · Nơi đặt lại gồm handleConfirmToggle. */
   const [toggleTarget, setToggleTarget] = useState(null);
+  /* Trạng thái «revokeTarget» được cập nhật qua «setRevokeTarget». K02420 · Nơi đặt lại gồm handleConfirmRevoke. */
   const [revokeTarget, setRevokeTarget] = useState(null);
 
+  /* Trạng thái «error» được cập nhật qua «setError» trong «AdminHostPlansPage». K02421 · Nơi đặt lại gồm handleConfirmToggle. */
   const [error, setError] = useState('');
+  /* Trạng thái «modalError» được cập nhật qua «setModalError». K02422 · Nơi đặt lại gồm openCreateModal, openEditModal, openGrantDrawer. */
   const [modalError, setModalError] = useState('');
+  /* Trạng thái «revokeError» được cập nhật qua «setRevokeError». K02423 · Nơi đặt lại gồm handleConfirmRevoke. */
   const [revokeError, setRevokeError] = useState('');
+  /* Trạng thái «message» được cập nhật qua «setMessage». K02424 · Nơi đặt lại gồm handleSavePlan, handleConfirmGrant, handleConfirmToggle. */
   const [message, setMessage] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K02425 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSavePlan, handleConfirmGrant, handleConfirmToggle. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «AdminHostPlansPage». K02426 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Giữ «inFlightRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inFlightRef = useRef(false);
 
+  /* Giữ tham chiếu hàm «loadData» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «manual && inFlightRef.current», «manual», «Array.isArray(rows)».
+   * Nhận «{ manual = false } = {}» từ bên gọi.
+   * Điểm gọi chính gồm «Promise.all», «planApi.list», «planApi.overview».
+   * Các lời gọi cập nhật gồm «setRefreshing», «setPlans», «setOverview», «setError», «setLoaded».
+   * Xử lý lỗi qua «e».
+   * Điểm gọi trong mã gồm «AdminHostPlansPage», «handleSavePlan», «handleConfirmGrant».
+   * K02428 · Đường gọi có thể tới A00151, A00150.
+   */
   const loadData = useCallback(async ({ manual = false } = {}) => {
     if (manual && inFlightRef.current) return;
     inFlightRef.current = true;
@@ -62,27 +105,53 @@ export default function AdminHostPlansPage() {
     }
   }, []);
 
+  /* Hiệu ứng liên quan đến «loadData» khi phụ thuộc thay đổi, gồm «loadData». */
   useEffect(() => {
     loadData();
   }, [loadData]);
   useRealtime(()=>{if(!inFlightRef.current)loadData();},{types:['host.plan.*'],scopes:['admin','public']});
 
+  /*
+   * Xử lý «openCreateModal» trong phạm vi quản trị · chủ trọ.
+   * Các lời gọi cập nhật gồm «setModalError», «setEditTarget».
+   * H02088 nhận thao tác từ E02635, E02646.
+   */
   function openCreateModal() {
     setModalError('');
     setEditTarget(null);
   }
 
+  /*
+   * Điểm gọi chính gồm «extractPlanFeatures».
+   * Nhận «plan» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setModalError», «setEditTarget».
+   * H02089 nhận thao tác từ E02644.
+   */
   function openEditModal(plan) {
     setModalError('');
     setEditTarget({ ...plan, features: extractPlanFeatures(plan) });
   }
 
+  /*
+   * Điểm gọi chính gồm «String».
+   * Nhận «hostId = ''» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setModalError», «setDrawerHostId», «setDrawerOpen».
+   * H02090 nhận thao tác từ E02636, E02642.
+   */
   function openGrantDrawer(hostId = '') {
     setModalError('');
     setDrawerHostId(String(hostId || ''));
     setDrawerOpen(true);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+   * Nhận «planId», «payload» từ bên gọi.
+   * Điểm gọi chính gồm «planApi.save», «loadData».
+   * Các lời gọi cập nhật gồm «setBusy», «setModalError», «setMessage», «setEditTarget».
+   * Xử lý lỗi qua «e».
+   * H02091 nhận thao tác từ E02647.
+   */
   async function handleSavePlan(planId, payload) {
     if (busy) return;
     setBusy(true);
@@ -100,6 +169,14 @@ export default function AdminHostPlansPage() {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+   * Nhận «host», «payload» từ bên gọi.
+   * Điểm gọi chính gồm «planApi.grant», «loadData».
+   * Các lời gọi cập nhật gồm «setBusy», «setModalError», «setMessage», «setDrawerOpen».
+   * Xử lý lỗi qua «e».
+   * H02092 nhận thao tác từ E02649.
+   */
   async function handleConfirmGrant(host, payload) {
     if (busy) return;
     setBusy(true);
@@ -117,6 +194,13 @@ export default function AdminHostPlansPage() {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!toggleTarget || busy», «toggleTarget.active».
+   * Điểm gọi chính gồm «planApi.save», «extractPlanFeatures», «loadData».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setMessage», «setToggleTarget».
+   * Xử lý lỗi qua «e».
+   * H02093 nhận thao tác từ E02655.
+   */
   async function handleConfirmToggle() {
     if (!toggleTarget || busy) return;
     setBusy(true);
@@ -143,6 +227,14 @@ export default function AdminHostPlansPage() {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!host || busy».
+   * Nhận «host» từ bên gọi.
+   * Điểm gọi chính gồm «planApi.revoke», «loadData».
+   * Các lời gọi cập nhật gồm «setBusy», «setRevokeError», «setMessage», «setRevokeTarget».
+   * Xử lý lỗi qua «e».
+   * H02094 nhận thao tác từ E02651.
+   */
   async function handleConfirmRevoke(host) {
     if (!host || busy) return;
     setBusy(true);
@@ -179,7 +271,7 @@ export default function AdminHostPlansPage() {
           <button
             type="button"
             className="ahp-btn ahp-btn-secondary"
-            onClick={openCreateModal}
+            /* khóa khi busy · cập nhật qua setModalError, setEditTarget. E02635 → H02088. */ onClick={openCreateModal}
             disabled={busy}
           >
             <Plus size={16} aria-hidden="true" />
@@ -189,7 +281,7 @@ export default function AdminHostPlansPage() {
           <button
             type="button"
             className="ahp-btn ahp-btn-primary"
-            onClick={() => openGrantDrawer()}
+            /* khóa khi busy · cập nhật qua setModalError, setDrawerHostId, setDrawerOpen. E02636 → H02090. */ onClick={() => openGrantDrawer()}
             disabled={busy}
           >
             <UserPlus size={16} aria-hidden="true" />
@@ -209,7 +301,7 @@ export default function AdminHostPlansPage() {
             type="button"
             className="ahp-clear-btn"
             aria-label="Đóng thông báo"
-            onClick={() => setMessage('')}
+            /* «Đóng thông báo» · hiển thị phụ thuộc message · cập nhật qua setMessage. E02637. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMessage('')}
           >
             <X size={14} aria-hidden="true" />
           </button>
@@ -225,7 +317,7 @@ export default function AdminHostPlansPage() {
           <button
             type="button"
             className="ahp-btn ahp-btn-secondary ahp-btn-sm"
-            onClick={() => loadData({ manual: true })}
+            /* khóa khi refreshing · hiển thị phụ thuộc error · xét manual && inFlightRef.current · cập nhật qua setRefreshing, setPlans, setOverview. E02638 → H02087. */ onClick={() => loadData({ manual: true })}
             disabled={refreshing}
           >
             <RefreshCw size={14} aria-hidden="true" />
@@ -296,7 +388,7 @@ export default function AdminHostPlansPage() {
               aria-controls={`ahp-panel-${item.key}`}
               aria-selected={tab === item.key}
               className="ahp-tab-btn"
-              onClick={() => setTab(item.key)}
+              /* cập nhật qua setTab. E02639. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setTab(item.key)}
             >
               <span>{item.label}</span>
               {item.count != null && <span className="ahp-tab-count">{item.count}</span>}
@@ -311,7 +403,7 @@ export default function AdminHostPlansPage() {
           aria-label="Làm mới dữ liệu"
           aria-busy={refreshing}
           disabled={refreshing || busy}
-          onClick={() => loadData({ manual: true })}
+          /* «Làm mới dữ liệu» · khóa khi refreshing || busy · xét manual && inFlightRef.current · cập nhật qua setRefreshing, setPlans, setOverview. E02640 → H02087. */ onClick={() => loadData({ manual: true })}
         >
           <RefreshCw size={15} className={refreshing ? 'ahp-spin' : undefined} aria-hidden="true" />
           <span>{refreshing ? 'Đang làm mới…' : 'Làm mới'}</span>
@@ -331,9 +423,9 @@ export default function AdminHostPlansPage() {
             loading={!loaded}
             error={error}
             busy={busy}
-            onRetry={() => loadData({ manual: true })}
-            onGrantHost={openGrantDrawer}
-            onRevokeHost={host => {
+            /* hiển thị phụ thuộc nhánh của tab === 'hosts' · xét manual && inFlightRef.current · cập nhật qua setRefreshing, setPlans, setOverview. E02641 → H02087. */ onRetry={() => loadData({ manual: true })}
+            /* hiển thị phụ thuộc nhánh của tab === 'hosts' · cập nhật qua setModalError, setDrawerHostId, setDrawerOpen. E02642 → H02090. */ onGrantHost={openGrantDrawer}
+            /* hiển thị phụ thuộc nhánh của tab === 'hosts' · cập nhật qua setRevokeError, setRevokeTarget. E02643. */ onRevokeHost={host => {
               setRevokeError('');
               setRevokeTarget(host);
             }}
@@ -360,12 +452,12 @@ export default function AdminHostPlansPage() {
                     key={plan.id}
                     plan={plan}
                     busy={busy}
-                    onEdit={openEditModal}
-                    onToggle={setToggleTarget}
+                    /* hiển thị phụ thuộc tab === 'catalog' · cập nhật qua setModalError, setEditTarget. E02644 → H02089. */ onEdit={openEditModal}
+                    /* hiển thị phụ thuộc tab === 'catalog' · cập nhật qua setToggleTarget. E02645. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={setToggleTarget}
                   />
                 ))}
 
-                <CreatePlanShortcutCard onCreate={openCreateModal} disabled={busy} />
+                <CreatePlanShortcutCard /* khóa khi busy · hiển thị phụ thuộc tab === 'catalog' · cập nhật qua setModalError, setEditTarget. E02646 → H02088. */ onCreate={openCreateModal} disabled={busy} />
               </div>
             )}
 
@@ -382,8 +474,8 @@ export default function AdminHostPlansPage() {
           initialPlan={editTarget}
           busy={busy}
           serverError={modalError}
-          onSave={handleSavePlan}
-          onClose={() => setEditTarget(undefined)}
+          /* hiển thị phụ thuộc editTarget !== undefined · xét busy · cập nhật qua setBusy, setModalError, setMessage. E02647 → H02091. */ onSave={handleSavePlan}
+          /* hiển thị phụ thuộc editTarget !== undefined · cập nhật qua setEditTarget. E02648. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setEditTarget(undefined)}
         />
       )}
 
@@ -395,8 +487,8 @@ export default function AdminHostPlansPage() {
           plans={plans}
           busy={busy}
           serverError={modalError}
-          onConfirmGrant={handleConfirmGrant}
-          onClose={() => setDrawerOpen(false)}
+          /* hiển thị phụ thuộc drawerOpen · xét busy · cập nhật qua setBusy, setModalError, setMessage. E02649 → H02092. */ onConfirmGrant={handleConfirmGrant}
+          /* hiển thị phụ thuộc drawerOpen · cập nhật qua setDrawerOpen. E02650. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDrawerOpen(false)}
         />
       )}
 
@@ -405,8 +497,8 @@ export default function AdminHostPlansPage() {
         host={revokeTarget}
         busy={busy}
         serverError={revokeError}
-        onConfirm={handleConfirmRevoke}
-        onClose={() => {
+        /* xét !host || busy · cập nhật qua setBusy, setRevokeError, setMessage. E02651 → H02094. Đích có thể có A00157. */ onConfirm={handleConfirmRevoke}
+        /* cập nhật qua setRevokeError, setRevokeTarget. E02652. */ onClose={() => {
           setRevokeError('');
           setRevokeTarget(null);
         }}
@@ -423,14 +515,14 @@ export default function AdminHostPlansPage() {
           maxWidth="460px"
           className="ahp-modal"
           closeDisabled={busy}
-          onClose={() => { if (!busy) setToggleTarget(null); }}
+          /* hiển thị phụ thuộc toggleTarget · cập nhật qua setToggleTarget. E02653. */ onClose={() => { if (!busy) setToggleTarget(null); }}
           footer={
             <div className="ahp-modal-footer">
               <button
                 type="button"
                 className="ahp-btn ahp-btn-secondary"
                 disabled={busy}
-                onClick={() => setToggleTarget(null)}
+                /* «Hủy bỏ» · khóa khi busy · hiển thị phụ thuộc toggleTarget · cập nhật qua setToggleTarget. E02654. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setToggleTarget(null)}
               >
                 Hủy bỏ
               </button>
@@ -438,7 +530,7 @@ export default function AdminHostPlansPage() {
                 type="button"
                 className={`ahp-btn ${toggleTarget.active ? 'ahp-btn-danger' : 'ahp-btn-primary'}`}
                 disabled={busy}
-                onClick={handleConfirmToggle}
+                /* khóa khi busy · hiển thị phụ thuộc toggleTarget · xét !toggleTarget || busy · cập nhật qua setBusy, setError, setMessage. E02655 → H02093. */ onClick={handleConfirmToggle}
               >
                 {busy
                   ? 'Đang xử lý…'

@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «explore».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «filter-bottom-sheet.tsx», «home-search-bar.tsx», «search-map-sheet.tsx», «search-map-view.tsx».
+ * Điểm đọc đầu tiên gồm «ExploreScreen», «combinedFilters», «roomTypeIds», «openSheet», «handleSwitchMode», «handleOpenDetail», «handleApplyFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * explore.tsx · F00951 · docs/modules/M04.md. Mở qua /explore. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -48,6 +56,13 @@ import {
 
 const NESTHUB_LOGO = require('@/assets/images/nesthub-icon.png');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «viewMode === 'map' && mapSheetSnap === 'collapsed'», «viewMode === 'map'», «filters.location && filters.location !== 'all'».
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [mapSheetSnap, setExtraBottomOffset, viewMode]», «useMemo [filters, keyword]».
+ * Điểm gọi chính gồm «useRoomSearch», «useState», «useTroMay», «useTroMaySuppress», «useListings», «data.items.map».
+ * Các lời gọi cập nhật gồm «setExtraBottomOffset».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ExploreScreen() {
   const {
     query,
@@ -67,7 +82,9 @@ export default function ExploreScreen() {
     setSelectedMapGroupId,
   } = useRoomSearch();
 
+  /* Trạng thái «sheet» được cập nhật qua «setSheet». K03341 · Nơi đặt lại gồm openSheet. */
   const [sheet, setSheet] = useState<'filters' | 'sort' | null>(null);
+  /* Trạng thái «mapSheetSnap» được cập nhật qua «setMapSheetSnap». */
   const [mapSheetSnap, setMapSheetSnap] = useState<MapSheetSnap>('partial');
   const mapMounted = hasOpenedMap || viewMode === 'map';
 
@@ -87,6 +104,8 @@ export default function ExploreScreen() {
     }, [mapSheetSnap, setExtraBottomOffset, viewMode])
   );
 
+  /* Tính lại «combinedFilters» khi phụ thuộc thay đổi, gồm «filters», «keyword». */
+  /* Xử lý «combinedFilters» trong phạm vi «explore.tsx». */
   const combinedFilters = useMemo(
     () => ({ ...filters, q: keyword }),
     [filters, keyword]
@@ -98,6 +117,8 @@ export default function ExploreScreen() {
     keepPreviousWhileLoading: viewMode === 'map',
   });
 
+  /* Tính lại «roomTypeIds» khi phụ thuộc thay đổi, gồm «data.items». */
+  /* Điểm gọi chính gồm «data.items.map». */
   const roomTypeIds = useMemo(
     () => data.items.map(item => item.roomTypeId),
     [data.items]
@@ -113,12 +134,25 @@ export default function ExploreScreen() {
     filters.price === '15-25' ||
     (filters.maxPrice != null && filters.maxPrice <= 2_500_000);
 
+  /*
+   * Điểm gọi chính gồm «Keyboard.dismiss», «triggerHaptic».
+   * Nhận «mode: 'filters' | 'sort'» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setSheet».
+   * H03867 nhận thao tác từ E03709, E03711, E03714.
+   */
   const openSheet = (mode: 'filters' | 'sort') => {
     Keyboard.dismiss();
     void triggerHaptic('selection');
     setSheet(mode);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextMode === viewMode».
+   * Nhận «nextMode: 'list' | 'map'» từ bên gọi.
+   * Điểm gọi chính gồm «Keyboard.dismiss», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setViewMode».
+   * H03868 nhận thao tác từ E03716, E03717, E03732.
+   */
   const handleSwitchMode = (nextMode: 'list' | 'map') => {
     if (nextMode === viewMode) return;
     Keyboard.dismiss();
@@ -126,6 +160,11 @@ export default function ExploreScreen() {
     setViewMode(nextMode);
   };
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «router.push».
+   * Nhận «room: AccommodationSummary» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((room: AccommodationSummary) => {
     router.push({
       pathname: '/rooms/[roomTypeId]',
@@ -136,12 +175,24 @@ export default function ExploreScreen() {
     });
   }, []);
 
+  /*
+   * Xử lý thao tác «handleApplyFilters» trong phạm vi «explore.tsx».
+   * Nhận «next: SearchFilters» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setMapBoundsFilter», «setSelectedMapGroupId», «setFilters».
+   * H03870 nhận thao tác từ E03735.
+   */
   const handleApplyFilters = (next: SearchFilters) => {
     setMapBoundsFilter(null);
     setSelectedMapGroupId(null);
     setFilters(next);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «filters.sort === 'nearest'».
+   * Điểm gọi chính gồm «triggerHaptic», «defaultFilters».
+   * Các lời gọi cập nhật gồm «setMapBoundsFilter», «setSelectedMapGroupId», «setFilters».
+   * H03871 nhận thao tác từ E03708, E03723.
+   */
   const handleResetFilters = () => {
     void triggerHaptic('selection');
     setMapBoundsFilter(null);
@@ -150,6 +201,11 @@ export default function ExploreScreen() {
   };
 
   // Build removable applied filter pills for List Mode
+  /* Tính lại «appliedPills» khi phụ thuộc thay đổi, gồm «filters», «setFilters». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «filters.location && filters.location !== 'all'», «lbl», «filters.price && filters.price !== 'all'».
+   * Điểm gọi chính gồm «LOCATIONS.find», «list.push», «PRICE_OPTIONS.find», «fmt», «ROOM_TYPES.find», «filter».
+   */
   const appliedPills = useMemo(() => {
     const list: { id: string; label: string; onRemove: () => void }[] = [];
     if (filters.location && filters.location !== 'all') {
@@ -158,6 +214,10 @@ export default function ExploreScreen() {
         list.push({
           id: 'location',
           label: lbl,
+          /*
+           * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+           * Các lời gọi cập nhật gồm «setFilters».
+           */
           onRemove: () => setFilters(prev => ({ ...prev, location: 'all' })),
         });
       }
@@ -168,10 +228,20 @@ export default function ExploreScreen() {
         list.push({
           id: 'price',
           label: lbl,
+          /*
+           * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+           * Các lời gọi cập nhật gồm «setFilters».
+           */
           onRemove: () => setFilters(prev => ({ ...prev, price: 'all' })),
         });
       }
     } else if (filters.minPrice != null || filters.maxPrice != null) {
+      /*
+       * Điểm gọi chính gồm «format».
+       * Nhận «v: number» từ bên gọi.
+       * Điểm gọi trong mã gồm «ExploreScreen», «appliedPills».
+       * H03875 được tham chiếu từ ExploreScreen.
+       */
       const fmt = (v: number) => `${new Intl.NumberFormat('vi-VN').format(v)}đ`;
       const label =
         filters.minPrice != null && filters.maxPrice != null
@@ -182,6 +252,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'customPrice',
         label,
+        /*
+         * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => ({ ...prev, minPrice: undefined, maxPrice: undefined })),
       });
     }
@@ -191,6 +265,10 @@ export default function ExploreScreen() {
         list.push({
           id: 'type',
           label: lbl,
+          /*
+           * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+           * Các lời gọi cập nhật gồm «setFilters».
+           */
           onRemove: () => setFilters(prev => ({ ...prev, type: 'all' })),
         });
       }
@@ -199,6 +277,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'minArea',
         label: `≥ ${filters.minArea} m²`,
+        /*
+         * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => ({ ...prev, minArea: undefined })),
       });
     }
@@ -206,6 +288,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'minCapacity',
         label: `${filters.minCapacity}+ người`,
+        /*
+         * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => ({ ...prev, minCapacity: undefined })),
       });
     }
@@ -214,6 +300,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'origin',
         label: filters.radiusKm ? `≤ ${filters.radiusKm} km · ${name}` : `Quanh ${name}`,
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «prev.sort === 'nearest'».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () =>
           setFilters(prev => ({
             ...prev,
@@ -229,6 +319,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'availableOnly',
         label: 'Còn phòng',
+        /*
+         * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => ({ ...prev, availableOnly: false })),
       });
     }
@@ -236,6 +330,10 @@ export default function ExploreScreen() {
       list.push({
         id: 'verifiedOnly',
         label: 'Đã xác minh',
+        /*
+         * Xử lý thao tác «onRemove» trong phạm vi «explore.tsx».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => ({ ...prev, verifiedOnly: false })),
       });
     }
@@ -243,6 +341,10 @@ export default function ExploreScreen() {
       list.push({
         id: `amenity:${key}`,
         label: AMENITY_LABELS[key] || key,
+        /*
+         * Điểm gọi chính gồm «toggleAmenityInFilters».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onRemove: () => setFilters(prev => toggleAmenityInFilters(prev, key)),
       });
     }
@@ -250,6 +352,8 @@ export default function ExploreScreen() {
   }, [filters, setFilters]);
 
   // Quick horizontal filter chips (single-row, no wrap)
+  /* Tính lại «quickChips» khi phụ thuộc thay đổi, gồm «activeGroupCount», «filters», «fptActive», «under25Active». */
+  /* Điểm gọi chính gồm «Boolean», «hasAmenityFilter». */
   const quickChips = useMemo(
     () => [
       {
@@ -264,6 +368,10 @@ export default function ExploreScreen() {
         label: 'Còn phòng',
         icon: 'check-circle' as const,
         active: Boolean(filters.availableOnly),
+        /*
+         * Điểm gọi chính gồm «triggerHaptic».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           setFilters(prev => ({ ...prev, availableOnly: !prev.availableOnly }));
@@ -274,6 +382,11 @@ export default function ExploreScreen() {
         label: 'Gần ĐH FPT',
         icon: 'map-pin' as const,
         active: fptActive,
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «fptActive», «prev.sort === 'nearest'».
+         * Điểm gọi chính gồm «triggerHaptic».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           if (fptActive) {
@@ -302,6 +415,10 @@ export default function ExploreScreen() {
         label: 'Có điều hòa',
         icon: 'wind' as const,
         active: hasAmenityFilter(filters, 'airConditioner'),
+        /*
+         * Điểm gọi chính gồm «triggerHaptic», «toggleAmenityInFilters».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           setFilters(prev => toggleAmenityInFilters(prev, 'airConditioner'));
@@ -312,6 +429,10 @@ export default function ExploreScreen() {
         label: 'Có ban công',
         icon: 'sun' as const,
         active: hasAmenityFilter(filters, 'balcony'),
+        /*
+         * Điểm gọi chính gồm «triggerHaptic», «toggleAmenityInFilters».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           setFilters(prev => toggleAmenityInFilters(prev, 'balcony'));
@@ -322,6 +443,10 @@ export default function ExploreScreen() {
         label: 'Có giặt đồ',
         icon: 'droplet' as const,
         active: hasAmenityFilter(filters, 'washingMachine'),
+        /*
+         * Điểm gọi chính gồm «triggerHaptic», «toggleAmenityInFilters».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           setFilters(prev => toggleAmenityInFilters(prev, 'washingMachine'));
@@ -332,6 +457,11 @@ export default function ExploreScreen() {
         label: 'Dưới 2,5 triệu',
         icon: 'tag' as const,
         active: under25Active,
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «under25Active».
+         * Điểm gọi chính gồm «triggerHaptic».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           if (under25Active) {
@@ -346,6 +476,10 @@ export default function ExploreScreen() {
         label: 'Đã xác minh',
         icon: 'shield' as const,
         active: Boolean(filters.verifiedOnly),
+        /*
+         * Điểm gọi chính gồm «triggerHaptic».
+         * Các lời gọi cập nhật gồm «setFilters».
+         */
         onPress: () => {
           void triggerHaptic('selection');
           setFilters(prev => ({ ...prev, verifiedOnly: !prev.verifiedOnly }));
@@ -359,6 +493,12 @@ export default function ExploreScreen() {
   const currentSortLabel =
     SORT_OPTIONS.find(x => x.id === filters.sort)?.label || 'Phù hợp nhất';
 
+  /* Giữ tham chiếu hàm «renderRoomItem» khi phụ thuộc thay đổi, gồm «canFavorite», «favorites», «filters.originLabel», «handleOpenDetail», «pendingFavorites», «toggleFavorite». */
+  /*
+   * Điểm gọi chính gồm «Boolean».
+   * Nhận «{ item }: { item: AccommodationSummary }» từ bên gọi.
+   * Trả về cây giao diện cho React render.
+   */
   const renderRoomItem = useCallback(
     ({ item }: { item: AccommodationSummary }) => (
       <SearchRoomCard
@@ -367,8 +507,8 @@ export default function ExploreScreen() {
         favoritePending={Boolean(pendingFavorites[item.roomTypeId])}
         favoriteEnabled={canFavorite}
         originLabel={filters.originLabel}
-        onToggleFavorite={toggleFavorite}
-        onPressCard={handleOpenDetail}
+        /* onToggleFavorite của SearchRoomCard chuyển tới toggleFavorite. E03705. */ onToggleFavorite={toggleFavorite}
+        /* gọi tiếp router.push. E03706 → H03869. */ onPressCard={handleOpenDetail}
       />
     ),
     [
@@ -395,7 +535,7 @@ export default function ExploreScreen() {
               scaleTo={0.96}
               style={s.appliedChip}
               accessibilityLabel={`Bỏ lọc ${pill.label}`}
-              onPress={() => {
+              /* hiển thị phụ thuộc appliedPills.length > 0. E03707 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 pill.onRemove();
               }}
@@ -407,7 +547,7 @@ export default function ExploreScreen() {
           <AnimatedPressable
             style={s.resetInlineBtn}
             accessibilityLabel="Xóa tất cả bộ lọc"
-            onPress={handleResetFilters}
+            /* hiển thị phụ thuộc appliedPills.length > 0 · xét filters.sort === 'nearest' · cập nhật qua setMapBoundsFilter, setSelectedMapGroupId, setFilters. E03708 → H03871. */ onPress={handleResetFilters}
           >
             <Text style={s.resetInlineText}>Xóa tất cả</Text>
           </AnimatedPressable>
@@ -427,7 +567,7 @@ export default function ExploreScreen() {
         <AnimatedPressable
           style={s.sortBtn}
           accessibilityLabel={`Sắp xếp: ${currentSortLabel}`}
-          onPress={() => openSheet('sort')}
+          /* cập nhật qua setSheet. E03709 → H03867. */ onPress={() => openSheet('sort')}
         >
           <Feather name="bar-chart-2" size={14} color={c.primary} />
           <Text style={s.sortBtnText} numberOfLines={1}>
@@ -440,7 +580,7 @@ export default function ExploreScreen() {
       {data.error && data.items.length > 0 && (
         <View style={s.inlineErrorRow}>
           <Text style={s.inlineErrorText}>{data.error}</Text>
-          <AnimatedPressable onPress={data.retry}>
+          <AnimatedPressable /* hiển thị phụ thuộc data.error && data.items.length > 0. E03710. */ onPress={data.retry}>
             <Text style={s.retryInline}>Thử lại</Text>
           </AnimatedPressable>
         </View>
@@ -448,6 +588,8 @@ export default function ExploreScreen() {
     </View>
   );
 
+  /* Tính lại «mapOrigin» khi phụ thuộc thay đổi, gồm «filters.originLat», «filters.originLng», «filters.radiusKm». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «filters.originLat != null && filters.originLng != null». */
   const mapOrigin = useMemo(
     () =>
       filters.originLat != null && filters.originLng != null
@@ -479,7 +621,7 @@ export default function ExploreScreen() {
               <AnimatedPressable
                 style={s.areaRow}
                 accessibilityLabel={`Khu vực đang tìm: ${areaSubtitle}`}
-                onPress={() => openSheet('filters')}
+                /* cập nhật qua setSheet. E03711 → H03867. */ onPress={() => openSheet('filters')}
               >
                 <Feather name="map-pin" size={11.5} color={c.primary} />
                 <Text style={s.areaText} numberOfLines={1}>
@@ -497,9 +639,9 @@ export default function ExploreScreen() {
         <HomeSearchBar
           compact
           query={query}
-          onChangeQuery={setQuery}
-          onSubmitSearch={submit}
-          onOpenFilter={() => openSheet('filters')}
+          /* «Tên phòng, nhà trọ, địa chỉ...» · cập nhật qua setQuery. E03712. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeQuery={setQuery}
+          /* «Tên phòng, nhà trọ, địa chỉ...» · điểm xử lý submit. E03713. */ onSubmitSearch={submit}
+          /* «Tên phòng, nhà trọ, địa chỉ...» · cập nhật qua setSheet. E03714 → H03867. */ onOpenFilter={() => openSheet('filters')}
           activeFilterCount={activeGroupCount}
           placeholder="Tên phòng, nhà trọ, địa chỉ..."
         />
@@ -518,7 +660,7 @@ export default function ExploreScreen() {
               accessibilityState={{ selected: chip.active }}
               accessibilityLabel={chip.label}
               style={[s.quickChip, chip.active && s.quickChipActive]}
-              onPress={chip.onPress}
+              /* onPress của AnimatedPressable chuyển tới chip.onPress. E03715. */ onPress={chip.onPress}
             >
               <Feather
                 name={chip.icon}
@@ -540,7 +682,7 @@ export default function ExploreScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: viewMode === 'list' }}
               style={[s.segmentBtn, viewMode === 'list' && s.segmentBtnActive]}
-              onPress={() => handleSwitchMode('list')}
+              /* xét nextMode === viewMode · cập nhật qua setViewMode. E03716 → H03868. */ onPress={() => handleSwitchMode('list')}
             >
               <Feather
                 name="list"
@@ -559,7 +701,7 @@ export default function ExploreScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: viewMode === 'map' }}
               style={[s.segmentBtn, viewMode === 'map' && s.segmentBtnActive]}
-              onPress={() => handleSwitchMode('map')}
+              /* xét nextMode === viewMode · cập nhật qua setViewMode. E03717 → H03868. */ onPress={() => handleSwitchMode('map')}
             >
               <Feather
                 name="map"
@@ -595,15 +737,15 @@ export default function ExploreScreen() {
               paddingTop: 6,
               paddingBottom: 104,
             }}
-            onScrollBeginDrag={notifyScroll}
+            /* onScrollBeginDrag của FlatList chuyển tới notifyScroll. E03718. */ onScrollBeginDrag={notifyScroll}
             refreshing={data.refreshing}
-            onRefresh={data.refresh}
-            onEndReached={() => {
+            /* onRefresh của FlatList chuyển tới data.refresh. E03719. */ onRefresh={data.refresh}
+            /* onEndReached của FlatList chuyển tới data.loadMore. E03720. */ onEndReached={() => {
               if (!searching && !data.moreError && !data.localRefined) {
                 data.loadMore();
               }
             }}
-            onEndReachedThreshold={0.35}
+            /* onEndReachedThreshold của FlatList chuyển tới 0.35. E03721. */ onEndReachedThreshold={0.35}
             ListEmptyComponent={
               searching || data.loading ? (
                 <SearchRoomSkeleton count={3} />
@@ -614,7 +756,7 @@ export default function ExploreScreen() {
                   </View>
                   <Text style={s.emptyTitle}>Không thể tải kết quả tìm kiếm</Text>
                   <Text style={s.emptySub}>{data.error}</Text>
-                  <AnimatedPressable style={s.primaryActionBtn} onPress={data.retry}>
+                  <AnimatedPressable style={s.primaryActionBtn} /* hiển thị phụ thuộc nhánh của data.error. E03722. */ onPress={data.retry}>
                     <Text style={s.primaryActionText}>Thử lại</Text>
                   </AnimatedPressable>
                 </View>
@@ -631,7 +773,7 @@ export default function ExploreScreen() {
                     {activeGroupCount > 0 && (
                       <AnimatedPressable
                         style={s.primaryActionBtn}
-                        onPress={handleResetFilters}
+                        /* hiển thị phụ thuộc activeGroupCount > 0 · xét filters.sort === 'nearest' · cập nhật qua setMapBoundsFilter, setSelectedMapGroupId, setFilters. E03723 → H03871. */ onPress={handleResetFilters}
                       >
                         <Text style={s.primaryActionText}>Xóa bộ lọc</Text>
                       </AnimatedPressable>
@@ -639,7 +781,7 @@ export default function ExploreScreen() {
                     {Boolean(query) && (
                       <AnimatedPressable
                         style={s.secondaryActionBtn}
-                        onPress={() => setQuery('')}
+                        /* hiển thị phụ thuộc Boolean(query) · cập nhật qua setQuery. E03724. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setQuery('')}
                       >
                         <Text style={s.secondaryActionText}>Xóa từ khóa</Text>
                       </AnimatedPressable>
@@ -654,7 +796,7 @@ export default function ExploreScreen() {
               ) : data.moreError ? (
                 <View style={s.footerRetry}>
                   <Text style={s.emptySub}>{data.moreError}</Text>
-                  <AnimatedPressable onPress={data.loadMore}>
+                  <AnimatedPressable /* hiển thị phụ thuộc nhánh của data.moreError. E03725. */ onPress={data.loadMore}>
                     <Text style={s.retryInline}>Thử tải thêm</Text>
                   </AnimatedPressable>
                 </View>
@@ -679,10 +821,10 @@ export default function ExploreScreen() {
               favorites={favorites}
               pendingFavorites={pendingFavorites}
               canFavorite={canFavorite}
-              onSelectGroup={setSelectedMapGroupId}
-              onApplyBoundsFilter={setMapBoundsFilter}
-              onViewportChange={setMapViewport}
-              onLocateOrigin={(latitude, longitude) => {
+              /* hiển thị phụ thuộc mapMounted · cập nhật qua setSelectedMapGroupId. E03726. Setter cục bộ, xem effect khi giá trị đổi. */ onSelectGroup={setSelectedMapGroupId}
+              /* hiển thị phụ thuộc mapMounted · cập nhật qua setMapBoundsFilter. E03727. Setter cục bộ, xem effect khi giá trị đổi. */ onApplyBoundsFilter={setMapBoundsFilter}
+              /* hiển thị phụ thuộc mapMounted · cập nhật qua setMapViewport. E03728. Setter cục bộ, xem effect khi giá trị đổi. */ onViewportChange={setMapViewport}
+              /* hiển thị phụ thuộc mapMounted · cập nhật qua setFilters. E03729 → H05604. */ onLocateOrigin={(latitude, longitude) => {
                 setFilters(prev =>
                   normalizeFilters({
                     ...prev,
@@ -694,10 +836,10 @@ export default function ExploreScreen() {
                   })
                 );
               }}
-              onToggleFavorite={toggleFavorite}
-              onOpenDetail={handleOpenDetail}
-              onSwitchToList={() => handleSwitchMode('list')}
-              onMapSheetSnapChange={setMapSheetSnap}
+              /* hiển thị phụ thuộc mapMounted. E03730. */ onToggleFavorite={toggleFavorite}
+              /* hiển thị phụ thuộc mapMounted. E03731 → H03869. */ onOpenDetail={handleOpenDetail}
+              /* hiển thị phụ thuộc mapMounted · xét nextMode === viewMode · cập nhật qua setViewMode. E03732 → H03868. */ onSwitchToList={() => handleSwitchMode('list')}
+              /* hiển thị phụ thuộc mapMounted · cập nhật qua setMapSheetSnap. E03733. Setter cục bộ, xem effect khi giá trị đổi. */ onMapSheetSnapChange={setMapSheetSnap}
             />
           </View>
         )}
@@ -712,8 +854,8 @@ export default function ExploreScreen() {
           mode={sheet}
           filters={filters}
           query={keyword}
-          onClose={() => setSheet(null)}
-          onApplyFilters={handleApplyFilters}
+          /* hiển thị phụ thuộc sheet · cập nhật qua setSheet. E03734. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
+          /* hiển thị phụ thuộc sheet · cập nhật qua setMapBoundsFilter, setSelectedMapGroupId, setFilters. E03735 → H03870. */ onApplyFilters={handleApplyFilters}
         />
       )}
     </SafeAreaView>

@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «UtilityStatusBadge.jsx», «room-types.js», «rooms.js», «utilities-v2.js».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx», «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityHistoryDrawer».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityHistoryDrawer.jsx · F00425 · docs/modules/M01.md.
+ */
 import { useEffect, useState } from 'react';
 import { Gauge, History, LoaderCircle } from 'lucide-react';
 import HostDrawer from '../HostDrawer.jsx';
@@ -11,6 +20,14 @@ import {
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isElec», «!controller.signal.aborted», «roomNumber».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isElec, propertyId, roomId]».
+ * Điểm gọi chính gồm «useState», «utilitiesApi.electricityHistory», «utilitiesApi.waterHistory», «catch», «req.then», «readings.map».
+ * Các lời gọi cập nhật gồm «setState».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityHistoryDrawer({
   utilityType = 'ELECTRICITY',
   propertyId,
@@ -20,9 +37,12 @@ export default function UtilityHistoryDrawer({
   onClose,
 }) {
   const isElec = utilityType === 'ELECTRICITY';
+  /* Trạng thái «tab» được cập nhật qua «setTab». */
   const [tab, setTab] = useState('readings'); // 'readings' | 'meters'
+  /* Trạng thái «state» được cập nhật qua «setState» trong «UtilityHistoryDrawer». */
   const [state, setState] = useState({ loading: true, data: null, error: '' });
 
+  /* Hiệu ứng liên quan đến «setState», «utilitiesApi.electricityHistory», «utilitiesApi.waterHistory» khi phụ thuộc thay đổi, gồm «isElec», «propertyId», «roomId». Hàm trả về phụ trách dọn dẹp. K02070 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setState({ loading: true, data: null, error: '' });
@@ -48,7 +68,7 @@ export default function UtilityHistoryDrawer({
       kicker={isElec ? 'Lịch sử điện' : 'Lịch sử nước'}
       title={roomNumber ? `Lịch sử ${isElec ? 'điện' : 'nước'} — Phòng ${roomNumber}` : `Lịch sử ghi ${isElec ? 'điện' : 'nước'}`}
       subtitle={propertyName}
-      onClose={onClose}
+      /* onClose của HostDrawer chuyển tới onClose. E02267. Tra nơi truyền E02683, E03045. */ onClose={onClose}
     >
       <div className="ut-history-tabs" role="tablist">
         <button
@@ -56,7 +76,7 @@ export default function UtilityHistoryDrawer({
           role="tab"
           aria-selected={tab === 'readings'}
           className={tab === 'readings' ? 'is-active' : ''}
-          onClick={() => setTab('readings')}
+          /* cập nhật qua setTab. E02268. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setTab('readings')}
         >
           <History size={14} aria-hidden="true" />
           <span>Lịch sử các kỳ ({readings.length})</span>
@@ -66,7 +86,7 @@ export default function UtilityHistoryDrawer({
           role="tab"
           aria-selected={tab === 'meters'}
           className={tab === 'meters' ? 'is-active' : ''}
-          onClick={() => setTab('meters')}
+          /* cập nhật qua setTab. E02269. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setTab('meters')}
         >
           <Gauge size={14} aria-hidden="true" />
           <span>Nhật ký đồng hồ ({logs.length})</span>

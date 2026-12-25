@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · báo cáo.
+ * Phụ thuộc nội bộ gồm «Service.java», «CommunityReportAnalysisRepository.java», «PostRepository.java», «ReportRepository.java», «AuthService.java», «GeminiCommunityScanner.java», «ServiceRegistrationService.java».
+ * Được tham chiếu từ «CommunityReportAiController.java», «CommunityReportAiTests.java», «CommunityReportAssistantMatrixTest.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityReportAssistant», «start», «stop», «Item», «View», «Attachment», «Work».
+ * CommunityReportAssistant.java · F01751 · docs/modules/M08.md. Bảng liên quan gồm community_report_analyses, posts, reports, community_report_evidence. Điểm kích hoạt ngoài HTTP gồm CommunityReportAssistant.start, CommunityReportAssistant.stop, CommunityReportAssistant.submitted.
+ */
 package org.hlrcs.service;
 
 import jakarta.annotation.PostConstruct;
@@ -24,6 +32,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.hlrcs.service.CommunityReportAiPolicy.*;
 
+/* Cung cấp «CommunityReportAssistant» trong phạm vi cộng đồng · báo cáo. */
 @Service
 public class CommunityReportAssistant {
     private final CommunityReportAnalysisRepository jobs;
@@ -42,6 +51,10 @@ public class CommunityReportAssistant {
         var thread = new Thread(task, "community-report-assistant"); thread.setDaemon(true); return thread;
     });
 
+    /*
+     * Khởi tạo «CommunityReportAssistant» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «jobs» (CommunityReportAnalysisRepository), «reports» (ReportRepository), «posts» (PostRepository), «media» (PostMediaRepository), «evidence» (CommunityReportEvidenceRepository), «scanner» (GeminiCommunityScanner), «auth» (AuthService), «json» (ObjectMapper), «events» (ApplicationEventPublisher), «manager» (PlatformTransactionManager), «enabled» · cờ kích hoạt (boolean @Value(…)), «pollMs» (long @Value(…)).
+     */
     public CommunityReportAssistant(CommunityReportAnalysisRepository jobs, ReportRepository reports, PostRepository posts,
             PostMediaRepository media, CommunityReportEvidenceRepository evidence, GeminiCommunityScanner scanner,
             AuthService auth, ObjectMapper json, ApplicationEventPublisher events, PlatformTransactionManager manager,
@@ -51,22 +64,38 @@ public class CommunityReportAssistant {
         this.scanner=scanner; this.auth=auth; this.json=json; this.events=events;
         this.tx=new TransactionTemplate(manager); this.enabled=enabled; this.pollMs=Math.max(1000, pollMs);
     }
+    /* Thao tác chính đi qua «worker.scheduleWithFixedDelay», «runNext», «org.slf4j.LoggerFactory.getLogger», «getClass», «error.getClass». */
     @PostConstruct void start() { worker.scheduleWithFixedDelay(() -> {
         try { runNext(); } catch (RuntimeException error) {
             org.slf4j.LoggerFactory.getLogger(getClass()).warn("Report AI worker failed ({})", error.getClass().getSimpleName());
         }
     }, pollMs, pollMs, TimeUnit.MILLISECONDS); }
+    /*
+     * Thao tác chính đi qua «worker.shutdownNow».
+     * Điểm gọi trong mã gồm «F.close».
+     */
     @PreDestroy void stop() { worker.shutdownNow(); }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Item». */
     public record Item(Integer reportId, String state, String recommendation, List<Finding> findings,
                        int completedChecks, int totalChecks, LocalDateTime finishedAt, LocalDateTime retryAt,
                        String model, String errorCode) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «View». */
     public record View(boolean enabled, boolean configured, String rulesVersion, List<Rule> rules,
                        String recommendation, int totalOpen, int readyOpen, List<Item> items) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Attachment». */
     private record Attachment(String source, PostMedia media) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Work». */
     private record Work(Integer reportId, Integer postId, int generation, String fingerprint, String context,
                         String postText, String reportText, String reasonCode, List<Attachment> attachments) {}
 
+    /*
+     * Thao tác chính đi qua «jobs.existsById», «event.reportId», «jobs.save», «CommunityReportAnalysis.builder», «event.postId».
+     * Đầu vào gồm «event» · sự kiện (CommunityReportSubmitted).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(jobs.existsById(event.reportId())) → trả về sớm».
+     * H07840 · community_report_analyses.
+     */
     @EventListener @Transactional(propagation = Propagation.MANDATORY)
     public void submitted(CommunityReportSubmitted event) {
         if (jobs.existsById(event.reportId())) return;
@@ -75,6 +104,14 @@ public class CommunityReportAssistant {
                 .rulesVersion(VERSION).model(scanner.modelName()).requestedAt(LocalDateTime.now()).build());
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «report», «posts.findById», «selected.getTargetId», «reports.findByTargetTypeAndTargetId».
+     * Đầu vào gồm «reportId» (Integer).
+     * Trả về «View».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityReportAiController.view», «CommunityReportAssistant.request».
+     * H07841 · posts, reports, community_report_analyses.
+     */
     @Transactional(readOnly = true)
     public View view(Integer reportId) {
         admin();
@@ -109,6 +146,16 @@ public class CommunityReportAssistant {
         return new View(enabled, scanner.configured(), VERSION, RULES, group, open, ready, items);
     }
 
+    /*
+     * Thao tác chính đi qua «admin», «available», «reports.findTargetId», «posts.findForReview», «p.getStatus».
+     * Đầu vào gồm «reportId» (Integer).
+     * Trả về «View».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(!available()) → dừng bằng ngoại lệ», «(!open(report)) → bỏ qua lượt này», «(queued == 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityReportAiController.request».
+     * H07842 · reports, posts, community_report_analyses.
+     */
     @Transactional
     public View request(Integer reportId) {
         admin();
@@ -135,6 +182,11 @@ public class CommunityReportAssistant {
     }
 
     // Network calls happen outside DB transactions and never call CommunityReportService.resolve.
+    /*
+     * Thao tác chính đi qua «available», «tx.execute», «claim», «findings.add», «check».
+     * Điểm dừng trong thân hàm gồm «(!available()) → trả về sớm», «(work == null) → trả về sớm», «(!Boolean.TRUE.equals(tx.execute((status)->current(work)))) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.start», «CommunityReportAiTests.queuesAutomaticallyAndOnlySuggestsWithoutChangingBusinessState», «CommunityReportAiTests.externalFraudClaimIsNeverClearedByNormalLookingPost».
+     */
     public void runNext() {
         if (!available()) return;
         Work work=tx.execute(status -> claim());
@@ -152,12 +204,26 @@ public class CommunityReportAssistant {
         final boolean failure=failed;
         tx.executeWithoutResult(status -> finish(work, findings, failure));
     }
+    /*
+     * Thao tác chính đi qua «file.getFileContent», «file.getContentType», «uncertain», «file.getMediaId», «scanner.assessReport».
+     * Đầu vào gồm «work» (Work), «source» (String), «file» · tệp (PostMedia).
+     * Trả về «Finding».
+     * Điểm dừng trong thân hàm gồm «(file != null && (file.getFileContent() == null || file.getContentType() == null)) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.runNext».
+     */
     private Finding check(Work work, String source, PostMedia file) throws Exception {
         if (file!=null && (file.getFileContent()==null || file.getContentType()==null))
             return uncertain(source, file.getMediaId(), "Không đọc được tệp gốc; cần admin kiểm tra thủ công.");
         var result=scanner.assessReport(work.context()+"\nCURRENT_ARTIFACT_SOURCE="+source, file);
         return validate(result, source, file==null?null:file.getMediaId(), work.postText(), work.reportText(), file!=null && file.getMediaType()==MediaType.VIDEO);
     }
+    /*
+     * Thao tác chính đi qua «LocalDateTime.now», «jobs.expire», «now.minusMinutes», «changed», «jobs.findFirstByStateOrderByRequestedAtAscReportIdAsc».
+     * Trả về «Work» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(entry == null) → trả về sớm», «(job == null || job.getState() != State.QUEUED) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.runNext».
+     * H07845 · community_report_analyses, reports, posts.
+     */
     private Work claim() {
         var now=LocalDateTime.now();
         if (jobs.expire(State.RUNNING, State.FAILED, now, now.minusMinutes(15)) > 0) changed(null);
@@ -187,6 +253,14 @@ public class CommunityReportAssistant {
         return new Work(report.getReportId(), postId, job.getGeneration(), fingerprint, context,
                 postText(post), reportText, report.getReasonCode(), attachments);
     }
+    /*
+     * Thao tác chính đi qua «posts.findForReview», «work.postId», «reports.lockForTarget», «r.getReportId», «work.reportId».
+     * Đầu vào gồm «work» (Work).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(job == null || job.getState() != State.RUNNING || job.getGeneration() != work.generation()) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.runNext», «CommunityReportAssistant.finish».
+     * H07846 · posts, reports, community_report_analyses.
+     */
     private boolean current(Work work) {
         var post=posts.findForReview(work.postId()).orElse(null);
         var report=reports.lockForTarget(ReportTargetType.POST, work.postId()).stream()
@@ -199,6 +273,12 @@ public class CommunityReportAssistant {
         }
         return true;
     }
+    /*
+     * Thao tác chính đi qua «tx.executeWithoutResult», «jobs.lockById», «work.reportId», «job.getState», «job.getGeneration».
+     * Đầu vào gồm «work» (Work), «completed» (int).
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.runNext».
+     * H07847 · community_report_analyses.
+     */
     private void progress(Work work, int completed) {
         tx.executeWithoutResult(status -> {
             var job=jobs.lockById(work.reportId()).orElse(null);
@@ -207,6 +287,13 @@ public class CommunityReportAssistant {
             }
         });
     }
+    /*
+     * Thao tác chính đi qua «current», «jobs.findById», «work.reportId», «work.reasonCode», «recommendation».
+     * Đầu vào gồm «work» (Work), «findings» (List<Finding>), «failed» (boolean).
+     * Điểm dừng trong thân hàm gồm «(!current(work)) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.runNext».
+     * H07848 · community_report_analyses.
+     */
     private void finish(Work work, List<Finding> findings, boolean failed) {
         if (!current(work)) return;
         var job=jobs.findById(work.reportId()).orElseThrow();
@@ -219,15 +306,35 @@ public class CommunityReportAssistant {
         job.setErrorCode(failed?"PROVIDER_OR_RESPONSE_ERROR":null);
         changed(work.postId());
     }
+    /*
+     * Thao tác chính đi qua «post.getPostType», «post.getTitle», «post.getDescription», «post.getLocation», «post.getPrice».
+     * Đầu vào gồm «post» (Post).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.claim».
+     */
     private Map<String, Object> context(Post post) {
         return Map.of("category", post.getPostType().name(), "title", Objects.toString(post.getTitle(), ""),
                 "description", Objects.toString(post.getDescription(), ""), "location", Objects.toString(post.getLocation(), ""),
                 "price", Objects.toString(post.getPrice(), "NEGOTIABLE"));
     }
+    /*
+     * Thao tác chính đi qua «post.getTitle», «post.getDescription», «post.getLocation», «post.getPrice».
+     * Đầu vào gồm «post» (Post).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.claim», «CommunityReportAssistant.fingerprint».
+     */
     private String postText(Post post) {
         return Objects.toString(post.getTitle(), "")+"\n"+Objects.toString(post.getDescription(), "")+"\n"
                 +Objects.toString(post.getLocation(), "")+"\n"+Objects.toString(post.getPrice(), "NEGOTIABLE");
     }
+    /*
+     * Thao tác chính đi qua «json.writeValueAsString», «scanner.modelName», «post.revision», «postText», «post.getPostType».
+     * Đầu vào gồm «post» (Post), «report» (Report), «mediaIds» (List<Integer>).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.view», «CommunityReportAssistant.claim», «CommunityReportAssistant.current».
+     * H07851 · community_report_evidence.
+     */
     private String fingerprint(Post post, Report report, List<Integer> mediaIds) {
         try {
             String input=json.writeValueAsString(List.of(VERSION, scanner.modelName(), post.revision(),
@@ -236,14 +343,47 @@ public class CommunityReportAssistant {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
+    /*
+     * Thao tác chính đi qua «scanner.configured».
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.submitted», «CommunityReportAssistant.request», «CommunityReportAssistant.runNext».
+     */
     private boolean available() { return enabled && scanner.configured(); }
+    /*
+     * Thao tác chính đi qua «report.getStatus».
+     * Đầu vào gồm «report» (Report).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.view», «CommunityReportAssistant.request», «CommunityReportAssistant.claim».
+     */
     private boolean open(Report report) { return report.getStatus()==ReportStatus.OPEN || report.getStatus()==ReportStatus.PENDING; }
+    /*
+     * Thao tác chính đi qua «reports.findByReportIdAndTargetType».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Report».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.view».
+     * H07854 · reports.
+     */
     private Report report(Integer id) { return reports.findByReportIdAndTargetType(id, ReportTargetType.POST).orElseThrow(this::missing); }
+    /*
+     * Xử lý «missing» trong phạm vi cộng đồng · báo cáo.
+     * Trả về «ResourceNotFoundException».
+     */
     private ResourceNotFoundException missing() { return new ResourceNotFoundException("Không tìm thấy báo cáo."); }
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «user.getStatus», «user.getRole».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(user.getStatus() != UserStatus.ACTIVE || user.getRole() != UserRole.ADMIN) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.view», «CommunityReportAssistant.request».
+     */
     private void admin() {
         var user=auth.getCurrentUser();
         if (user.getStatus()!=UserStatus.ACTIVE || user.getRole()!=UserRole.ADMIN)
             throw new AppException("Chỉ admin được sử dụng AI hỗ trợ xử lý báo cáo.", HttpStatus.FORBIDDEN);
     }
+    /*
+     * Thao tác chính đi qua «events.publishEvent», «CommunityRealtimeEvent.reports».
+     * Đầu vào gồm «postId» (Integer).
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.request», «CommunityReportAssistant.claim», «CommunityReportAssistant.current».
+     */
     private void changed(Integer postId) { events.publishEvent(CommunityRealtimeEvent.reports(postId)); }
 }

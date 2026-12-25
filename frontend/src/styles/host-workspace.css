@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.portal-topbar-title», «.host-workspace».
+ * Được tham chiếu từ «PortalLayout.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-workspace.css · F00722 · docs/modules/M04.md.
+ */
 /* Shared geometry for the five primary Host workflows. */
 .portal-topbar-title{display:flex;align-items:center;gap:10px;min-width:0}
 .host-workspace{--hw-ink:#17252b;--hw-muted:#52636d;--hw-line:#dce5e8;--hw-action:#0f766e;--hw-blue:#2563eb;--hw-amber:#b45309;--hw-surface:#fff;background:#f6f8f9;letter-spacing:0}

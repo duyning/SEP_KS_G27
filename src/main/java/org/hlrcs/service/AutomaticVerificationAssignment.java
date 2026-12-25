@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho xác minh.
+ * Phụ thuộc nội bộ gồm «Service.java», «PropertyAssignmentEventRepository.java», «PropertyRegistrationRepository.java», «UserRepository.java», «VerificationAssignmentQueueRepository.java», «PropertyVerificationAccess.java», «VerificationRealtime.java».
+ * Được tham chiếu từ «AutomaticAssignmentConfiguration.java», «AutomaticVerificationAssignmentTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AutomaticVerificationAssignment», «Submitted», «initialize», «assign», «tryAssign», «retryWaiting».
+ * AutomaticVerificationAssignment.java · F01727 · docs/modules/M04.md. Bảng liên quan gồm verification_assignment_queue, property_registrations, users, property_assignment_events.
+ */
 package org.hlrcs.service;
 
 import lombok.extern.slf4j.Slf4j;
@@ -12,9 +20,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/* Cung cấp «AutomaticVerificationAssignment» trong phạm vi xác minh. */
 @Service @Slf4j
 public class AutomaticVerificationAssignment {
     @org.springframework.beans.factory.annotation.Autowired private VerificationRealtime realtime;
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Submitted». */
     public record Submitted(Integer registrationId) {}
     private final VerificationAssignmentQueueRepository queue;
     private final PropertyRegistrationRepository registrations;
@@ -25,6 +35,11 @@ public class AutomaticVerificationAssignment {
     private final TransactionTemplate transaction;
     private final boolean enabled;
 
+    /*
+     * Khởi tạo «AutomaticVerificationAssignment» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «queue» (VerificationAssignmentQueueRepository), «registrations» (PropertyRegistrationRepository), «events» (PropertyAssignmentEventRepository), «users» (UserRepository), «policy» (PropertyVerificationAccess), «em» (jakarta.persistence.EntityManager), «manager» (PlatformTransactionManager), «enabled» · cờ kích hoạt (boolean @Value(…)).
+     * Thao tác chính đi qua «transaction.setPropagationBehavior», «transaction.setIsolationLevel», «transaction.setTimeout».
+     */
     public AutomaticVerificationAssignment(VerificationAssignmentQueueRepository queue,
             PropertyRegistrationRepository registrations, PropertyAssignmentEventRepository events,
             UserRepository users, PropertyVerificationAccess policy, jakarta.persistence.EntityManager em,
@@ -38,6 +53,12 @@ public class AutomaticVerificationAssignment {
         transaction.setTimeout(20);
     }
 
+    /*
+     * Thao tác chính đi qua «transaction.executeWithoutResult», «queue.existsById», «queue.saveAndFlush».
+     * Điểm dừng trong thân hàm gồm «(!enabled) → trả về sớm», «(!queue.existsById(1)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AutomaticAssignmentConfiguration.run».
+     * H07539 · verification_assignment_queue.
+     */
     public void initialize() {
         if (!enabled) return;
         try {
@@ -49,6 +70,13 @@ public class AutomaticVerificationAssignment {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «Boolean.TRUE.equals», «transaction.execute», «queue.lockQueue», «registrations.findForReview», «em.refresh».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(!enabled) → trả về sớm», «(row == null) → trả về sớm», «(row.getAssignedStaff() != null || row.getStatus() != RegistrationStatus.PENDING) → trả về sớm».
+     * Điểm gọi trong mã gồm «AutomaticVerificationAssignment.tryAssign», «AutomaticVerificationAssignmentTests.leastWorkloadIncludesSupplementButExcludesCompletedAndWritesAuditOnce», «AutomaticVerificationAssignmentTests.equalWorkloadPrioritizesStaffWhoHasNeverBeenAssigned».
+     */
     /** Separate transaction: assignment failure must not undo a submitted application. */
     public boolean assign(Integer id) {
         if (!enabled) return false;
@@ -89,6 +117,11 @@ public class AutomaticVerificationAssignment {
         }));
     }
 
+    /*
+     * Thao tác chính đi qua «assign», «failure.getClass».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Điểm gọi trong mã gồm «AutomaticAssignmentConfiguration.submitted», «AutomaticVerificationAssignment.retryWaiting».
+     */
     public void tryAssign(Integer id) {
         try { assign(id); }
         catch (RuntimeException failure) {
@@ -97,6 +130,12 @@ public class AutomaticVerificationAssignment {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.findWaitingAssignmentIds», «org.springframework.data.domain.PageRequest.of», «batch.isEmpty», «tryAssign», «batch.get».
+     * Điểm dừng trong thân hàm gồm «(!enabled) → trả về sớm», «(batch.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «AutomaticAssignmentConfiguration.retryWaiting», «AutomaticVerificationAssignmentTests.noEligibleStaffStaysWaitingAndRetryPicksUpWhenStaffBecomesAvailable».
+     * H07542 · property_registrations.
+     */
     public void retryWaiting() {
         if (!enabled) return;
         int afterId=0;

@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «service-registration.js».
+ * Điểm đọc đầu tiên gồm «getItem», «json», «dispatchEvent».
+ * service-registration.test.js · F00908 · docs/modules/M04.md.
+ */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serviceRegistrationApi, validateServiceRegistration, validateServiceRegistrationFields, serviceRegistrationFieldErrors } from '../src/services/service-registration.js';
@@ -7,7 +14,7 @@ const file = { name: 'license.pdf', type: 'application/pdf', size: 1024 };
 
 test('image submissions retain cancellation and the legacy signal-only call', async () => {
   const saved = [globalThis.fetch, globalThis.sessionStorage, globalThis.localStorage];
-  globalThis.sessionStorage = globalThis.localStorage = { getItem: () => 'test-token' };
+  globalThis.sessionStorage = globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi dịch vụ. */ getItem: () => 'test-token' };
   const controller = new AbortController();
   const image = new File(['png'], 'cover.png', { type: 'image/png' });
   let expectedImages = 0;
@@ -15,7 +22,7 @@ test('image submissions retain cancellation and the legacy signal-only call', as
     globalThis.fetch = async (url, options) => {
       assert.equal(options.signal, controller.signal);
       assert.equal(options.body.getAll('image').length, expectedImages);
-      return { ok: true, status: 201, json: async () => ({ success: true, data: { registrationId: 42, serviceName: form.serviceName, status: 'PENDING', documents: [{ documentId: 1 }] } }) };
+      return { ok: true, status: 201, /* Xử lý «json» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json: async () => ({ success: true, data: { registrationId: 42, serviceName: form.serviceName, status: 'PENDING', documents: [{ documentId: 1 }] } }) };
     };
     await serviceRegistrationApi.submit(form, [], controller.signal);
     expectedImages = 1;
@@ -64,8 +71,8 @@ test('submission sends multipart evidence and refuses unconfirmed success', asyn
   const originalWindow = globalThis.window;
   const originalSession = globalThis.sessionStorage;
   const originalLocal = globalThis.localStorage;
-  globalThis.sessionStorage = globalThis.localStorage = { getItem: () => 'test-token' };
-  globalThis.window = { dispatchEvent() {} };
+  globalThis.sessionStorage = globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi dịch vụ. */ getItem: () => 'test-token' };
+  globalThis.window = { /* Phát thông tin «dispatchEvent» trong phạm vi dịch vụ. */ dispatchEvent() {} };
   try {
     globalThis.fetch = async (url, options) => {
       assert.equal(url, '/api/service-registrations');
@@ -75,14 +82,14 @@ test('submission sends multipart evidence and refuses unconfirmed success', asyn
       assert.equal(options.headers['Content-Type'], undefined);
       assert.equal(JSON.parse(await options.body.get('details').text()).serviceName, form.serviceName);
       assert.equal(options.body.getAll('documents').length, 0);
-      return { ok: true, status: 201, json: async () => ({ success: true, data: { registrationId: 42, serviceName: form.serviceName, status: 'PENDING', documents: [] } }) };
+      return { ok: true, status: 201, /* Xử lý «json» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json: async () => ({ success: true, data: { registrationId: 42, serviceName: form.serviceName, status: 'PENDING', documents: [] } }) };
     };
     const result = await serviceRegistrationApi.submit(form, []);
     assert.equal(result.registrationId, 42);
-    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: {} }) });
+    globalThis.fetch = async () => ({ ok: true, status: 200, /* Xử lý «json» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json: async () => ({ success: true, data: {} }) });
     await assert.rejects(serviceRegistrationApi.submit(form, []), error => error.status === 502);
     await assert.rejects(serviceRegistrationApi.current(), error => error.status === 502);
-    globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ success: false, message: 'Hồ sơ đang chờ duyệt' }) });
+    globalThis.fetch = async () => ({ ok: false, status: 409, /* Xử lý «json» trong phạm vi dịch vụ. Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json: async () => ({ success: false, message: 'Hồ sơ đang chờ duyệt' }) });
     await assert.rejects(serviceRegistrationApi.submit(form, []), error => error.status === 409);
   } finally {
     globalThis.fetch = originalFetch; globalThis.window = originalWindow;

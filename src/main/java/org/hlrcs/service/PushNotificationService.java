@@ -1,3 +1,11 @@
+/*
+ * Module Thông báo và realtime · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho thông báo đẩy · thông báo · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «UserPushToken.java», «MediaType.java», «UserPushTokenRepository.java».
+ * Được tham chiếu từ «PushTokenController.java», «BillingNotificationService.java», «RealtimeDispatcher.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PushNotificationService», «PushResult», «isEnabled», «registerToken», «deactivateToken», «activeTokens», «sendToUser».
+ * PushNotificationService.java · F01822 · docs/modules/M10.md. Bảng liên quan gồm user_push_tokens.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.UserPushToken;
@@ -15,14 +23,21 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
+/* Cung cấp «PushNotificationService» trong phạm vi thông báo đẩy · thông báo · dịch vụ. */
 @Service
 public class PushNotificationService {
     private final UserPushTokenRepository tokens;
     private final RestClient expoClient;
     private final boolean enabled;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý thông báo đẩy. */
     public record PushResult(boolean success, int deliveredCount, String errorReason) {}
 
+    /*
+     * Khởi tạo «PushNotificationService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «tokens» (UserPushTokenRepository), «expoPushUrl» (String @Value(…)), «enabled» · cờ kích hoạt (boolean @Value(…)).
+     * Thao tác chính đi qua «factory.setConnectTimeout», «Duration.ofSeconds», «factory.setReadTimeout», «RestClient.builder».
+     */
     public PushNotificationService(
             UserPushTokenRepository tokens,
             @Value("${app.push.expo.url:https://exp.host/--/api/v2/push/send}") String expoPushUrl,
@@ -35,10 +50,25 @@ public class PushNotificationService {
         this.expoClient = RestClient.builder().baseUrl(expoPushUrl).requestFactory(factory).build();
     }
 
+    /*
+     * Kiểm tra điều kiện «isEnabled» trong phạm vi thông báo đẩy · thông báo · dịch vụ.
+     * Trả về «boolean» với các giá trị trực tiếp như «enabled».
+     * Điểm gọi trong mã gồm «BillingNotificationService.previewBatch», «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.buildChannelOptions».
+     */
     public boolean isEnabled() {
         return enabled;
     }
 
+    /*
+     * Thao tác chính đi qua «rawToken.trim», «cleanToken.isBlank», «cleanToken.length», «platform.isBlank», «platform.trim».
+     * Đầu vào gồm «userId» · tài khoản (Integer), «rawToken» (String), «platform» (String), «deviceName» (String).
+     * Trả về «UserPushToken».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «org.hlrcs.exception.BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(cleanToken.isBlank() || cleanToken.length() > 255) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PushTokenController.register».
+     * H08489 · user_push_tokens.
+     */
     @Transactional
     public UserPushToken registerToken(Integer userId, String rawToken, String platform, String deviceName) {
         String cleanToken = rawToken == null ? "" : rawToken.trim();
@@ -71,6 +101,14 @@ public class PushNotificationService {
         return tokens.save(entity);
     }
 
+    /*
+     * Thao tác chính đi qua «rawToken.isBlank», «tokens.findByToken», «rawToken.trim», «t.getUserId», «t.setActive».
+     * Đầu vào gồm «userId» · tài khoản (Integer), «rawToken» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(rawToken == null || rawToken.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PushTokenController.unregister».
+     * H08490 · user_push_tokens.
+     */
     @Transactional
     public void deactivateToken(Integer userId, String rawToken) {
         if (rawToken == null || rawToken.isBlank()) return;
@@ -83,12 +121,30 @@ public class PushNotificationService {
                 });
     }
 
+    /*
+     * Thao tác chính đi qua «tokens.findByUserIdAndActiveTrue».
+     * Đầu vào gồm «userId» · tài khoản (Integer).
+     * Trả về «List<UserPushToken>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(userId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingNotificationService.recipientInfoForBill», «BillingNotificationService.notifyPaymentConfirmed», «PushNotificationService.sendToUser».
+     * H08491 · user_push_tokens.
+     */
     @Transactional(readOnly = true)
     public List<UserPushToken> activeTokens(Integer userId) {
         if (userId == null) return List.of();
         return tokens.findByUserIdAndActiveTrue(userId);
     }
 
+    /*
+     * Thao tác chính đi qua «activeTokens», «active.isEmpty», «device.getToken», «isExpoPushToken», «expoTargets.add».
+     * Đầu vào gồm «userId» · tài khoản (Integer), «title» · tiêu đề (String), «lockSafeBody» (String), «data» (Map<String, Object>).
+     * Trả về «PushResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!enabled) → trả về sớm», «(active.isEmpty()) → trả về sớm», «(!isExpoPushToken(token)) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «BillingNotificationService.notifyPaymentConfirmed», «BillingNotificationService.dispatchBillInternal», «RealtimeDispatcher.deliverPush».
+     * H08492 · user_push_tokens.
+     */
     @Transactional
     public PushResult sendToUser(Integer userId, String title, String lockSafeBody, Map<String, Object> data) {
         if (!enabled) {
@@ -158,6 +214,12 @@ public class PushNotificationService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «token.startsWith».
+     * Đầu vào gồm «token» (String).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PushNotificationService.sendToUser».
+     */
     public static boolean isExpoPushToken(String token) {
         return token != null && (token.startsWith("ExponentPushToken[") || token.startsWith("ExpoPushToken["));
     }

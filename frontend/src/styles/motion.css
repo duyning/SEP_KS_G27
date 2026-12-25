@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «motion» với nhóm bộ chọn như «.spin», «.auth-flip-box».
+ * Được tham chiếu từ «main.jsx», «motion-harness.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * motion.css · F00734 · docs/modules/M04.md.
+ */
 /* Small controls share Animate UI transition.color at app tempo .85.
    No layout properties, global route entrances, or delayed focus rings. */
 :root {

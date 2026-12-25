@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «FieldWrapper.jsx», «property-registration.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyAmenitiesStep», «toggleAmenity», «toggleRule».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyAmenitiesStep.jsx · F00376 · docs/modules/M05.md.
+ */
 import {
   AlertCircle,
   ArrowUpDown,
@@ -53,6 +62,12 @@ const AMENITY_ICONS = {
   commonArea: Users
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «quietChecked», «selected», «key === 'quietHours'».
+ * Nhận «{ data, errors, quietTimeDraft, onQuietTimeChange, inputProps, onUpdate }» từ bên gọi.
+ * Điểm gọi chính gồm «hasQuietHoursRule», «getQuietHoursTime», «AMENITIES.map», «data.amenities.includes», «RULES.map», «data.selectedRules.includes».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyAmenitiesStep({
   data,
   errors,
@@ -64,6 +79,12 @@ export default function PropertyAmenitiesStep({
   const quietChecked = hasQuietHoursRule(data.selectedRules);
   const activeQuietTime = quietChecked ? getQuietHoursTime(data.selectedRules) : quietTimeDraft;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «data.amenities.includes(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «data.amenities.includes», «data.amenities.filter», «onUpdate».
+   * H01588 nhận thao tác từ E01972.
+   */
   function toggleAmenity(key) {
     const next = data.amenities.includes(key)
       ? data.amenities.filter((item) => item !== key)
@@ -71,6 +92,12 @@ export default function PropertyAmenitiesStep({
     onUpdate('amenities', next);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «data.selectedRules.includes(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «data.selectedRules.includes», «data.selectedRules.filter», «onUpdate».
+   * H01589 nhận thao tác từ E01975.
+   */
   function toggleRule(key) {
     const next = data.selectedRules.includes(key)
       ? data.selectedRules.filter((item) => item !== key)
@@ -100,7 +127,7 @@ export default function PropertyAmenitiesStep({
               <button
                 type="button"
                 className="prw-clear-link"
-                onClick={() => onUpdate('amenities', [])}
+                /* «Bỏ chọn tất cả» · hiển thị phụ thuộc data.amenities.length > 0. E01971. Tra nơi truyền E02025. */ onClick={() => onUpdate('amenities', [])}
               >
                 Bỏ chọn tất cả
               </button>
@@ -121,7 +148,7 @@ export default function PropertyAmenitiesStep({
                   type="checkbox"
                   className="prw-sr-checkbox"
                   checked={selected}
-                  onChange={() => toggleAmenity(key)}
+                  /* xét data.amenities.includes(key). E01972 → H01588. Tra nơi truyền E02025. */ onChange={() => toggleAmenity(key)}
                 />
                 <span className="prw-choice-icon" aria-hidden="true">
                   <Icon size={17} />
@@ -173,7 +200,7 @@ export default function PropertyAmenitiesStep({
                       type="checkbox"
                       className="prw-sr-checkbox"
                       checked={quietChecked}
-                      onChange={(event) =>
+                      /* cập nhật qua setQuietHoursRule. E01973 → H03001. Tra nơi truyền E02025. */ onChange={(event) =>
                         onUpdate(
                           'selectedRules',
                           setQuietHoursRule(data.selectedRules, event.target.checked, activeQuietTime)
@@ -193,7 +220,7 @@ export default function PropertyAmenitiesStep({
                     className="prw-quiet-time-input"
                     aria-label="Giờ giữ trật tự"
                     value={activeQuietTime}
-                    onChange={(event) => {
+                    /* «Giờ giữ trật tự» · cập nhật qua setQuietHoursRule. E01974 → H03001. Tra nơi truyền E02024, E02025. */ onChange={(event) => {
                       const nextTime = event.target.value || DEFAULT_QUIET_HOURS_TIME;
                       onQuietTimeChange(nextTime);
                       onUpdate('selectedRules', setQuietHoursRule(data.selectedRules, true, nextTime));
@@ -213,7 +240,7 @@ export default function PropertyAmenitiesStep({
                   type="checkbox"
                   className="prw-sr-checkbox"
                   checked={selected}
-                  onChange={() => toggleRule(key)}
+                  /* xét data.selectedRules.includes(key). E01975 → H01589. Tra nơi truyền E02025. */ onChange={() => toggleRule(key)}
                 />
                 <span className="prw-choice-label">{label}</span>
                 <span className="prw-choice-check" aria-hidden="true">

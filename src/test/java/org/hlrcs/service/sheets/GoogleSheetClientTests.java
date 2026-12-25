@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của Google · bảng tính qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java».
+ * Điểm đọc đầu tiên gồm «GoogleSheetClientTests», «readsOnlyMappedColumnsAndWritesOnlyTheSelectedStatusCells».
+ * GoogleSheetClientTests.java · F01998 · docs/modules/M04.md.
+ */
 package org.hlrcs.service.sheets;
 
 import org.junit.jupiter.api.Test;
@@ -25,9 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+/* Kiểm thử các trường hợp của Google · bảng tính. */
 class GoogleSheetClientTests {
     @TempDir Path tempDir;
 
+    /* Thao tác chính đi qua «KeyPairGenerator.getInstance», «tempDir.resolve», «Files.writeString», «mapper.writeValueAsString», «Base64.getEncoder». T01340 đối chiếu qua assertTrue, assertEquals. Thiết lập phụ thuộc qua MockRestServiceServer.bindTo. */
     @Test
     void readsOnlyMappedColumnsAndWritesOnlyTheSelectedStatusCells() throws Exception {
         var mapper = new ObjectMapper();

@@ -1,3 +1,8 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. engine.py · F00015 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «engine».
+# Phụ thuộc nội bộ gồm «config.py».
+# Được tham chiếu từ «routes.py», «main.py», «test_pipeline.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «PaddleOcrEngine», «__init__», «available», «structure_available», «init_error», «warmup», «recognize_page».
 from __future__ import annotations
 
 import logging
@@ -10,12 +15,14 @@ from app.core.config import settings
 logger = logging.getLogger("document_ai.ocr")
 
 
+# Tổ chức dữ liệu và phương thức cho nhận dạng ký tự.
 class PaddleOcrEngine:
     """
     Singleton lifecycle wrapper around PaddleOCR + PP-StructureV3.
     Models are loaded once at startup (or lazily on first call) and reused across all requests.
     """
 
+    # Xử lý «__init__» trong phạm vi «engine.py».
     def __init__(self) -> None:
         self._ocr: Any = None
         self._structure: Any = None
@@ -23,18 +30,29 @@ class PaddleOcrEngine:
         self._structure_available = False
         self._init_error: str = ""
 
+    # Xử lý «available» trong phạm vi «engine.py».
+    # Decorator áp dụng gồm «property».
+    # Kết quả theo kiểu «bool».
     @property
     def available(self) -> bool:
         return self._available
 
+    # Xử lý «structure_available» trong phạm vi «engine.py».
+    # Decorator áp dụng gồm «property».
+    # Kết quả theo kiểu «bool».
     @property
     def structure_available(self) -> bool:
         return self._structure_available
 
+    # Xử lý «init_error» trong phạm vi «engine.py».
+    # Decorator áp dụng gồm «property».
+    # Kết quả theo kiểu «str».
     @property
     def init_error(self) -> str:
         return self._init_error
 
+    # Xử lý «warmup» trong phạm vi «engine.py».
+    # Điểm gọi trong thân hàm gồm «settings.device.lower», «settings.ocr_lang.lower», «PaddleOCR», «logger.info», «logger.warning», «PPStructureV3».
     def warmup(self) -> None:
         if self._ocr is not None:
             return
@@ -76,6 +94,9 @@ class PaddleOcrEngine:
                 self._structure_available = False
                 logger.warning("PP-StructureV3 unavailable: %s", exc.__class__.__name__)
 
+    # Xử lý «recognize_page» trong phạm vi «engine.py».
+    # Đầu vào gồm «image_bgr», «page_number».
+    # Điểm gọi trong thân hàm gồm «self.warmup», «self._ocr.predict», «isinstance», «page_item.get», «zip», «float».
     def recognize_page(self, image_bgr: np.ndarray, page_number: int = 1) -> Dict[str, Any]:
         if self._ocr is None and settings.lazy_load:
             self.warmup()
@@ -129,6 +150,9 @@ class PaddleOcrEngine:
             "error": None,
         }
 
+    # Xử lý «analyze_layout» trong phạm vi bố cục.
+    # Đầu vào gồm «image_bgr», «page_number».
+    # Điểm gọi trong thân hàm gồm «self.warmup», «self._structure.predict», «enumerate», «isinstance», «item.get», «str».
     def analyze_layout(self, image_bgr: np.ndarray, page_number: int = 1) -> Dict[str, Any]:
         if self._structure is None and settings.lazy_load and settings.enable_structure_v3:
             self.warmup()

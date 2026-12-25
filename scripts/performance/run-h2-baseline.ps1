@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. run-h2-baseline.ps1 · F01248 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «run-h2-baseline».
 param([string]$Output='docs/performance/query-after-local.json')
 $ErrorActionPreference='Stop'
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path

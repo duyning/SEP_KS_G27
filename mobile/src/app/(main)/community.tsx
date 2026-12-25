@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Màn hình hoặc route cho cộng đồng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «community-post-card.tsx», «community-sheets.tsx», «animated-pressable.tsx», «home-search-bar.tsx», «motion.ts», «auth-context.tsx».
+ * Điểm đọc đầu tiên gồm «CommunityFeedSkeleton», «CommunityFeedScreen», «filterKey», «loadFeed», «handleRefresh», «handleLoadMore», «handleOpenCreate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * community.tsx · F00950 · docs/modules/M08.md. Mở qua /community. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -47,6 +55,10 @@ import {
   submitCommunityReport,
 } from '@/services/community-api';
 
+/*
+ * Điểm gọi chính gồm «map».
+ * Trả về cây giao diện cho React render.
+ */
 function CommunityFeedSkeleton() {
   return (
     <View style={s.skeletonWrap} accessibilityLabel="Đang tải bảng tin cộng đồng">
@@ -69,46 +81,83 @@ function CommunityFeedSkeleton() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «controller.signal.aborted», «token».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [queryInput]», «useFocusEffect», «useCallback [user]».
+ * Điểm gọi chính gồm «useAuth», «useState», «useRef», «queryInput.trim», «then», «tokenStore.get».
+ * Các lời gọi cập nhật gồm «setTimeout», «setKeyword», «setMyCount», «setAuthToken», «setLoadingMore», «setMoreError».
+ * Xử lý lỗi qua «err», «catch».
+ * Trả về cây giao diện cho React render.
+ */
 export default function CommunityFeedScreen() {
   const { user } = useAuth();
+  /* Trạng thái «queryInput» được cập nhật qua «setQueryInput». */
   const [queryInput, setQueryInput] = useState('');
+  /* Trạng thái «keyword» · từ khóa được cập nhật qua «setKeyword» trong «CommunityFeedScreen». */
   const [keyword, setKeyword] = useState('');
+  /* Trạng thái «filters» được cập nhật qua «setFilters». */
   const [filters, setFilters] = useState<CommunityFilterState>({
     category: 'ALL',
     location: 'all',
     sort: 'newest',
   });
 
+  /* Trạng thái «items» được cập nhật qua «setItems» trong «CommunityFeedScreen». K03306 · Nơi đặt lại gồm handleConfirmDelete. */
   const [items, setItems] = useState<CommunityPost[]>([]);
+  /* Trạng thái «counts» được cập nhật qua «setCounts» trong «CommunityFeedScreen». */
   const [counts, setCounts] = useState<Record<string, number>>({});
+  /* Trạng thái «nextCursor» được cập nhật qua «setNextCursor» trong «CommunityFeedScreen». */
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  /* Trạng thái «hasMore» được cập nhật qua «setHasMore» trong «CommunityFeedScreen». */
   const [hasMore, setHasMore] = useState(false);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «CommunityFeedScreen». K03310 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «CommunityFeedScreen». K03311 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm handleRefresh. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadingMore» được cập nhật qua «setLoadingMore» trong «CommunityFeedScreen». */
   const [loadingMore, setLoadingMore] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «CommunityFeedScreen». */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «moreError» được cập nhật qua «setMoreError» trong «CommunityFeedScreen». */
   const [moreError, setMoreError] = useState<string | null>(null);
+  /* Trạng thái «myCount» được cập nhật qua «setMyCount» trong «CommunityFeedScreen». K03315 · Nơi đặt lại gồm handleConfirmDelete. */
   const [myCount, setMyCount] = useState(0);
+  /* Trạng thái «authToken» được cập nhật qua «setAuthToken» trong «CommunityFeedScreen». */
   const [authToken, setAuthToken] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision». K03317 · Nơi đặt lại gồm handleRefresh. */
   const [revision, setRevision] = useState(0);
 
   // Active sheets
+  /* Trạng thái «filterOpen» được cập nhật qua «setFilterOpen». */
   const [filterOpen, setFilterOpen] = useState(false);
+  /* Trạng thái «guidelinesOpen» được cập nhật qua «setGuidelinesOpen». */
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
+  /* Trạng thái «menuPost» được cập nhật qua «setMenuPost». */
   const [menuPost, setMenuPost] = useState<CommunityPost | null>(null);
+  /* Trạng thái «contactPost» được cập nhật qua «setContactPost». */
   const [contactPost, setContactPost] = useState<CommunityPost | null>(null);
+  /* Trạng thái «deleteTarget» được cập nhật qua «setDeleteTarget». K03322 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteTarget, setDeleteTarget] = useState<CommunityPost | null>(null);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K03323 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K03324 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /* Trạng thái «reportTarget» được cập nhật qua «setReportTarget». K03325 · Nơi đặt lại gồm handleSubmitReport. */
   const [reportTarget, setReportTarget] = useState<CommunityPost | null>(null);
+  /* Trạng thái «reportBusy» được cập nhật qua «setReportBusy». K03326 · Nơi đặt lại gồm handleSubmitReport. */
   const [reportBusy, setReportBusy] = useState(false);
+  /* Trạng thái «reportError» được cập nhật qua «setReportError». K03327 · Nơi đặt lại gồm handleSubmitReport. */
   const [reportError, setReportError] = useState<string | null>(null);
 
+  /* Giữ «generation» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const generation = useRef(0);
+  /* Giữ «requestRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestRef = useRef<AbortController | null>(null);
+  /* Giữ «busyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const busyRef = useRef(false);
 
   // Debounce search query
+  /* Hiệu ứng liên quan đến «setTimeout», «setKeyword», «queryInput.trim» khi phụ thuộc thay đổi, gồm «queryInput». Hàm trả về phụ trách dọn dẹp. K03331 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     const timer = setTimeout(() => setKeyword(queryInput.trim()), 350);
     return () => clearTimeout(timer);
@@ -138,11 +187,23 @@ export default function CommunityFeedScreen() {
     }, [user])
   );
 
+  /* Tính lại «filterKey» khi phụ thuộc thay đổi, gồm «filters», «keyword». */
+  /* Xử lý «filterKey» trong phạm vi cộng đồng. */
   const filterKey = useMemo(
     () => JSON.stringify({ ...filters, q: keyword }),
     [filters, keyword]
   );
 
+  /* Giữ tham chiếu hàm «loadFeed» khi phụ thuộc thay đổi, gồm «filterKey». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «append», «controller.signal.aborted || ver !== generation.current», «err instanceof Error».
+   * Nhận «cursor: string | null», «append: boolean», «controller: AbortController», «ver: number» từ bên gọi.
+   * Điểm gọi chính gồm «fetchCommunityFeed», «values», «merged.map».
+   * Các lời gọi cập nhật gồm «setLoadingMore», «setMoreError», «setLoading», «setError», «setItems», «setCounts».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «CommunityFeedScreen», «handleLoadMore».
+   */
   const loadFeed = useCallback(
     async (
       cursor: string | null,
@@ -198,6 +259,7 @@ export default function CommunityFeedScreen() {
     [filterKey]
   );
 
+  /* Hiệu ứng liên quan đến «loadFeed», «controller.abort» khi phụ thuộc thay đổi, gồm «loadFeed», «revision». Hàm trả về phụ trách dọn dẹp. K03336 · Có nhánh dọn tài nguyên qua requestRef.current?.abort, controller.abort. */
   useEffect(() => {
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -207,12 +269,22 @@ export default function CommunityFeedScreen() {
     return () => controller.abort();
   }, [loadFeed, revision]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busyRef.current».
+   * Các lời gọi cập nhật gồm «setRefreshing», «setRevision».
+   * H03854 nhận thao tác từ E03683.
+   */
   const handleRefresh = () => {
     if (busyRef.current) return;
     setRefreshing(true);
     setRevision(v => v + 1);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busyRef.current || !hasMore || !nextCursor || moreError».
+   * Điểm gọi chính gồm «loadFeed».
+   * H03855 nhận thao tác từ E03684, E03689.
+   */
   const handleLoadMore = () => {
     if (busyRef.current || !hasMore || !nextCursor || moreError) return;
     const controller = new AbortController();
@@ -220,6 +292,11 @@ export default function CommunityFeedScreen() {
     void loadFeed(nextCursor, true, controller, generation.current);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «triggerHaptic», «Alert.alert», «router.push».
+   * H03856 nhận thao tác từ E03673, E03678, E03688.
+   */
   const handleOpenCreate = () => {
     Keyboard.dismiss();
     void triggerHaptic('light');
@@ -229,7 +306,7 @@ export default function CommunityFeedScreen() {
         'Vui lòng đăng nhập tài khoản NestHub để đăng bài lên cộng đồng Hòa Lạc.',
         [
           { text: 'Để sau', style: 'cancel' },
-          { text: 'Đăng nhập', onPress: () => router.push('/login') },
+          { text: 'Đăng nhập', /* Điểm gọi chính gồm «router.push». */ onPress: () => router.push('/login') },
         ]
       );
       return;
@@ -237,6 +314,11 @@ export default function CommunityFeedScreen() {
     router.push('/community/create');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «router.push».
+   * H03858 nhận thao tác từ E03677.
+   */
   const handleOpenMyPosts = () => {
     Keyboard.dismiss();
     if (!user) {
@@ -246,6 +328,11 @@ export default function CommunityFeedScreen() {
     router.push('/community/mine');
   };
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «router.push», «String».
+   * Nhận «post: CommunityPost» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((post: CommunityPost) => {
     router.push({
       pathname: '/community/[postId]',
@@ -253,6 +340,12 @@ export default function CommunityFeedScreen() {
     });
   }, []);
 
+  /* Giữ tham chiếu hàm «handleSharePost» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «Share.share», «formatCommunityPrice».
+   * Nhận «post: CommunityPost» từ bên gọi.
+   * Xử lý lỗi qua «catch».
+   */
   const handleSharePost = useCallback(async (post: CommunityPost) => {
     try {
       await Share.share({
@@ -263,6 +356,14 @@ export default function CommunityFeedScreen() {
     }
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «deleteBusy», «!token», «err instanceof Error».
+   * Nhận «post: CommunityPost» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «deleteCommunityPost», «prev.filter», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setDeleteError», «setDeleteBusy», «setItems», «setMyCount», «setDeleteTarget».
+   * Xử lý lỗi qua «err».
+   * H03861 nhận thao tác từ E03702.
+   */
   const handleConfirmDelete = async (post: CommunityPost) => {
     if (deleteBusy) return;
     const token = await tokenStore.get();
@@ -285,6 +386,14 @@ export default function CommunityFeedScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «reportBusy», «!user», «!token».
+   * Nhận «post: CommunityPost», «reason: CommunityReportReason», «details: string», «evidence: CommunityLocalPhoto | null» từ bên gọi.
+   * Điểm gọi chính gồm «router.push», «tokenStore.get», «submitCommunityReport», «triggerHaptic», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setReportTarget», «setReportError», «setReportBusy».
+   * Xử lý lỗi qua «err».
+   * H03862 nhận thao tác từ E03704.
+   */
   const handleSubmitReport = async (
     post: CommunityPost,
     reason: CommunityReportReason,
@@ -346,15 +455,20 @@ export default function CommunityFeedScreen() {
       ? COMMUNITY_SORTS.find(sOpt => sOpt.id === filters.sort)?.label
       : null;
 
+  /* Giữ tham chiếu hàm «renderItem» khi phụ thuộc thay đổi, gồm «authToken», «handleOpenDetail», «handleSharePost». */
+  /*
+   * Trả về cây giao diện cho React render.
+   * Nhận «{ item }: { item: CommunityPost }» từ bên gọi.
+   */
   const renderItem = useCallback(
     ({ item }: { item: CommunityPost }) => (
       <CommunityPostCard
         post={item}
         authToken={authToken}
-        onPressDetail={handleOpenDetail}
-        onPressMenu={setMenuPost}
-        onPressContact={setContactPost}
-        onPressShare={handleSharePost}
+        /* gọi tiếp router.push, String. E03669 → H03859. */ onPressDetail={handleOpenDetail}
+        /* cập nhật qua setMenuPost. E03670. Setter cục bộ, xem effect khi giá trị đổi. */ onPressMenu={setMenuPost}
+        /* cập nhật qua setContactPost. E03671. Setter cục bộ, xem effect khi giá trị đổi. */ onPressContact={setContactPost}
+        /* gọi tiếp Share.share, formatCommunityPrice. E03672 → H03860. */ onPressShare={handleSharePost}
       />
     ),
     [authToken, handleOpenDetail, handleSharePost]
@@ -367,7 +481,7 @@ export default function CommunityFeedScreen() {
         scaleTo={0.988}
         style={s.quickComposer}
         accessibilityLabel="Mở màn đăng bài viết cộng đồng mới"
-        onPress={handleOpenCreate}
+        /* xét !user. E03673 → H03856. */ onPress={handleOpenCreate}
       >
         <View style={s.composerAvatar}>
           <Text style={s.composerAvatarText}>
@@ -388,7 +502,7 @@ export default function CommunityFeedScreen() {
           {zoneLabel && (
             <AnimatedPressable
               style={s.activePill}
-              onPress={() => setFilters(p => ({ ...p, location: 'all' }))}
+              /* hiển thị phụ thuộc zoneLabel · cập nhật qua setFilters. E03674. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilters(p => ({ ...p, location: 'all' }))}
             >
               <Feather name="map-pin" size={11.5} color={c.primary} />
               <Text style={s.activePillText}>{zoneLabel}</Text>
@@ -398,7 +512,7 @@ export default function CommunityFeedScreen() {
           {sortLabel && (
             <AnimatedPressable
               style={s.activePill}
-              onPress={() => setFilters(p => ({ ...p, sort: 'newest' }))}
+              /* hiển thị phụ thuộc sortLabel · cập nhật qua setFilters. E03675. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilters(p => ({ ...p, sort: 'newest' }))}
             >
               <Feather name="sliders" size={11.5} color={c.primary} />
               <Text style={s.activePillText}>{sortLabel}</Text>
@@ -426,7 +540,7 @@ export default function CommunityFeedScreen() {
             <AnimatedPressable
               style={s.iconBtn}
               accessibilityLabel="Quy tắc cộng đồng"
-              onPress={() => setGuidelinesOpen(true)}
+              /* cập nhật qua setGuidelinesOpen. E03676. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuidelinesOpen(true)}
             >
               <Feather name="shield" size={18} color={c.forestInk} />
             </AnimatedPressable>
@@ -434,7 +548,7 @@ export default function CommunityFeedScreen() {
             <AnimatedPressable
               style={s.iconBtn}
               accessibilityLabel="Bài viết của tôi"
-              onPress={handleOpenMyPosts}
+              /* xét !user. E03677 → H03858. */ onPress={handleOpenMyPosts}
             >
               <Feather name="file-text" size={18} color={c.forestInk} />
               {myCount > 0 && (
@@ -447,7 +561,7 @@ export default function CommunityFeedScreen() {
             <AnimatedPressable
               style={s.postBtn}
               accessibilityLabel="Đăng bài viết mới"
-              onPress={handleOpenCreate}
+              /* xét !user. E03678 → H03856. */ onPress={handleOpenCreate}
             >
               <Feather name="plus" size={16} color="#FFFFFF" />
               <Text style={s.postBtnText}>Đăng bài</Text>
@@ -459,9 +573,9 @@ export default function CommunityFeedScreen() {
         <HomeSearchBar
           compact
           query={queryInput}
-          onChangeQuery={setQueryInput}
-          onSubmitSearch={() => setKeyword(queryInput.trim())}
-          onOpenFilter={() => {
+          /* «Tìm bài viết, địa điểm, đồ dùng...» · cập nhật qua setQueryInput. E03679. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeQuery={setQueryInput}
+          /* «Tìm bài viết, địa điểm, đồ dùng...» · cập nhật qua setKeyword. E03680. */ onSubmitSearch={() => setKeyword(queryInput.trim())}
+          /* «Tìm bài viết, địa điểm, đồ dùng...» · cập nhật qua setFilterOpen. E03681. */ onOpenFilter={() => {
             Keyboard.dismiss();
             setFilterOpen(true);
           }}
@@ -485,7 +599,7 @@ export default function CommunityFeedScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 style={[s.catChip, active && s.catChipActive]}
-                onPress={() => {
+                /* cập nhật qua setFilters. E03682 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setFilters(prev => ({ ...prev, category: tab.id }));
                 }}
@@ -519,9 +633,9 @@ export default function CommunityFeedScreen() {
         windowSize={7}
         contentContainerStyle={{ paddingBottom: 28 }}
         refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.35}
+        /* xét busyRef.current · cập nhật qua setRefreshing, setRevision. E03683 → H03854. */ onRefresh={handleRefresh}
+        /* xét busyRef.current || !hasMore || !nextCursor || moreError. E03684 → H03855. */ onEndReached={handleLoadMore}
+        /* onEndReachedThreshold của FlatList chuyển tới 0.35. E03685. */ onEndReachedThreshold={0.35}
         ListEmptyComponent={
           loading || queryInput.trim() !== keyword ? (
             <CommunityFeedSkeleton />
@@ -534,7 +648,7 @@ export default function CommunityFeedScreen() {
               <Text style={s.emptySub}>{error}</Text>
               <AnimatedPressable
                 style={s.primaryActionBtn}
-                onPress={() => setRevision(v => v + 1)}
+                /* hiển thị phụ thuộc nhánh của error · cập nhật qua setRevision. E03686. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setRevision(v => v + 1)}
               >
                 <Text style={s.primaryActionText}>Thử lại</Text>
               </AnimatedPressable>
@@ -558,7 +672,7 @@ export default function CommunityFeedScreen() {
                 {(keyword || activeFilterCount > 0) && (
                   <AnimatedPressable
                     style={s.secondaryActionBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc keyword || activeFilterCount > 0 · cập nhật qua setQueryInput, setKeyword, setFilters. E03687. */ onPress={() => {
                       setQueryInput('');
                       setKeyword('');
                       setFilters({ category: 'ALL', location: 'all', sort: 'newest' });
@@ -567,7 +681,7 @@ export default function CommunityFeedScreen() {
                     <Text style={s.secondaryActionText}>Xóa bộ lọc</Text>
                   </AnimatedPressable>
                 )}
-                <AnimatedPressable style={s.primaryActionBtn} onPress={handleOpenCreate}>
+                <AnimatedPressable style={s.primaryActionBtn} /* hiển thị phụ thuộc nhánh của error · xét !user. E03688 → H03856. */ onPress={handleOpenCreate}>
                   <Text style={s.primaryActionText}>Đăng bài viết mới</Text>
                 </AnimatedPressable>
               </View>
@@ -580,7 +694,7 @@ export default function CommunityFeedScreen() {
           ) : moreError ? (
             <View style={s.footerError}>
               <Text style={s.emptySub}>{moreError}</Text>
-              <AnimatedPressable onPress={handleLoadMore}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của moreError · xét busyRef.current || !hasMore || !nextCursor || moreError. E03689 → H03855. */ onPress={handleLoadMore}>
                 <Text style={s.retryLink}>Thử tải thêm</Text>
               </AnimatedPressable>
             </View>
@@ -595,24 +709,24 @@ export default function CommunityFeedScreen() {
         <CommunityFilterSheet
           visible
           value={filters}
-          onClose={() => setFilterOpen(false)}
-          onApply={setFilters}
+          /* hiển thị phụ thuộc filterOpen · cập nhật qua setFilterOpen. E03690. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterOpen(false)}
+          /* hiển thị phụ thuộc filterOpen · cập nhật qua setFilters. E03691. Setter cục bộ, xem effect khi giá trị đổi. */ onApply={setFilters}
         />
       )}
 
       <CommunityGuidelinesSheet
         visible={guidelinesOpen}
-        onClose={() => setGuidelinesOpen(false)}
-        onSelectZone={zone => setFilters(prev => ({ ...prev, location: zone }))}
+        /* cập nhật qua setGuidelinesOpen. E03692. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setGuidelinesOpen(false)}
+        /* cập nhật qua setFilters. E03693. Setter cục bộ, xem effect khi giá trị đổi. */ onSelectZone={zone => setFilters(prev => ({ ...prev, location: zone }))}
       />
 
       <CommunityPostMenuSheet
         post={menuPost}
         currentUserId={user?.userId}
-        onClose={() => setMenuPost(null)}
-        onOpenDetail={handleOpenDetail}
-        onShare={handleSharePost}
-        onReport={post => {
+        /* cập nhật qua setMenuPost. E03694. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuPost(null)}
+        /* gọi tiếp router.push, String. E03695 → H03859. */ onOpenDetail={handleOpenDetail}
+        /* gọi tiếp Share.share, formatCommunityPrice. E03696 → H03860. */ onShare={handleSharePost}
+        /* cập nhật qua setReportError, setReportTarget. E03697. */ onReport={post => {
           if (!user) {
             router.push('/login');
             return;
@@ -620,13 +734,13 @@ export default function CommunityFeedScreen() {
           setReportError(null);
           setReportTarget(post);
         }}
-        onEdit={post =>
+        /* onEdit của CommunityPostMenuSheet chuyển tới router.push, String. E03698. */ onEdit={post =>
           router.push({
             pathname: '/community/create',
             params: { editPostId: String(post.id) },
           })
         }
-        onDelete={post => {
+        /* cập nhật qua setDeleteError, setDeleteTarget. E03699. */ onDelete={post => {
           setDeleteError(null);
           setDeleteTarget(post);
         }}
@@ -634,23 +748,23 @@ export default function CommunityFeedScreen() {
 
       <CommunityContactSheet
         post={contactPost}
-        onClose={() => setContactPost(null)}
+        /* cập nhật qua setContactPost. E03700. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setContactPost(null)}
       />
 
       <CommunityDeleteConfirmSheet
         post={deleteTarget}
         busy={deleteBusy}
         error={deleteError}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
+        /* cập nhật qua setDeleteTarget. E03701. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDeleteTarget(null)}
+        /* xét deleteBusy · cập nhật qua setDeleteError, setDeleteBusy, setItems. E03702 → H03861. */ onConfirm={handleConfirmDelete}
       />
 
       <ReportCommunityPostSheet
         post={reportTarget}
         busy={reportBusy}
         error={reportError}
-        onClose={() => setReportTarget(null)}
-        onSubmit={handleSubmitReport}
+        /* cập nhật qua setReportTarget. E03703. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setReportTarget(null)}
+        /* xét reportBusy · cập nhật qua setReportTarget, setReportError, setReportBusy. E03704 → H03862. */ onSubmit={handleSubmitReport}
       />
     </SafeAreaView>
   );

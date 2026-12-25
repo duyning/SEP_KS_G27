@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng · đợt thuê.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-room-types.ts», «host.ts», «rental-contracts.ts», «room-tenancy.ts».
+ * Được tham chiếu từ «room.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomCurrentTenancyPanel», «RoomTenancyHistoryPanel», «OccupantRow».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-tenancy-panel.tsx · F01076 · docs/modules/M03.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,6 +35,12 @@ import {
 /* Current Tenancy Tab ("Hồ sơ đợt thuê")                                      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading && !profile», «error && !profile», «!current».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «FadeInDown.duration», «splitTenancyOccupants», «tenancyContractStatusMeta», «formatContractIsoDate».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomCurrentTenancyPanel({
   room,
   profile,
@@ -60,6 +75,7 @@ export function RoomCurrentTenancyPanel({
   onOpenCloseTenancy: () => void;
 }) {
   const reducedMotion = useReducedMotionPreference();
+  /* Trạng thái «formerOpen» được cập nhật qua «setFormerOpen». */
   const [formerOpen, setFormerOpen] = useState(false);
 
   if (loading && !profile) {
@@ -77,7 +93,7 @@ export function RoomCurrentTenancyPanel({
         <Feather name="alert-circle" size={24} color={c.error} />
         <Text style={s.emptyTitle}>Chưa tải được hồ sơ đợt thuê</Text>
         <Text style={s.emptySub}>{error}</Text>
-        <AnimatedPressable style={s.retryBtn} onPress={onRetry}>
+        <AnimatedPressable style={s.retryBtn} /* onPress của AnimatedPressable chuyển tới onRetry. E05395. Tra nơi truyền E04323. */ onPress={onRetry}>
           <Feather name="refresh-cw" size={14} color={c.primary} />
           <Text style={s.retryText}>Thử lại</Text>
         </AnimatedPressable>
@@ -110,7 +126,7 @@ export function RoomCurrentTenancyPanel({
             <AnimatedPressable
               scaleTo={0.98}
               style={s.primaryActionBtn}
-              onPress={onOpenCreateContract}
+              /* hiển thị phụ thuộc canManage. E05396. Tra nơi truyền E04331. */ onPress={onOpenCreateContract}
             >
               <Feather name="file-plus" size={15} color="#FFFFFF" />
               <Text style={s.primaryActionText}>Lập hợp đồng thuê phòng</Text>
@@ -118,7 +134,7 @@ export function RoomCurrentTenancyPanel({
             <AnimatedPressable
               scaleTo={0.98}
               style={s.secondaryActionBtn}
-              onPress={onOpenStartTenancy}
+              /* hiển thị phụ thuộc canManage. E05397. Tra nơi truyền E04326. */ onPress={onOpenStartTenancy}
             >
               <Feather name="user-plus" size={15} color={c.primary} />
               <Text style={s.secondaryActionText}>
@@ -186,7 +202,7 @@ export function RoomCurrentTenancyPanel({
           <AnimatedPressable
             scaleTo={0.98}
             style={s.quickLinkBtn}
-            onPress={() => onOpenUtilities()}
+            /* onPress của AnimatedPressable chuyển tới onOpenUtilities. E05398. Tra nơi truyền E04324. */ onPress={() => onOpenUtilities()}
           >
             <Feather name="zap" size={14} color={c.primary} />
             <Text style={s.quickLinkText}>Ghi điện nước</Text>
@@ -194,7 +210,7 @@ export function RoomCurrentTenancyPanel({
           <AnimatedPressable
             scaleTo={0.98}
             style={s.quickLinkBtn}
-            onPress={() => onOpenBilling()}
+            /* onPress của AnimatedPressable chuyển tới onOpenBilling. E05399. Tra nơi truyền E04325. */ onPress={() => onOpenBilling()}
           >
             <Feather name="credit-card" size={14} color={c.primary} />
             <Text style={s.quickLinkText}>Hóa đơn &amp; công nợ</Text>
@@ -219,7 +235,7 @@ export function RoomCurrentTenancyPanel({
             <OccupantRow
               key={person.id ?? `${person.name}-${person.joinedOn}`}
               person={person}
-              onLeave={
+              /* onLeave của OccupantRow chuyển tới biểu thức tại chỗ. E05400. */ onLeave={
                 canManage && !person.primaryTenant && !person.leftOn && person.id != null
                   ? () => onOpenLeaveOccupant(person)
                   : undefined
@@ -232,7 +248,7 @@ export function RoomCurrentTenancyPanel({
           <View style={s.formerWrap}>
             <AnimatedPressable
               style={s.formerToggle}
-              onPress={() => setFormerOpen(v => !v)}
+              /* hiển thị phụ thuộc former.length > 0 · cập nhật qua setFormerOpen. E05401. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFormerOpen(v => !v)}
             >
               <Text style={s.formerToggleText}>Đã rời phòng ({former.length})</Text>
               <Feather
@@ -259,7 +275,7 @@ export function RoomCurrentTenancyPanel({
             scaleTo={0.98}
             style={s.addOccupantBtn}
             accessibilityLabel="Thêm người ở cùng"
-            onPress={onOpenAddOccupant}
+            /* hiển thị phụ thuộc canManage. E05402. Tra nơi truyền E04327. */ onPress={onOpenAddOccupant}
           >
             <Feather name="user-plus" size={15} color={c.primary} />
             <Text style={s.addOccupantBtnText}>Thêm người ở cùng</Text>
@@ -339,7 +355,7 @@ export function RoomCurrentTenancyPanel({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.secondaryActionBtnFlex}
-                onPress={() => onOpenContract(current.contractId!)}
+                /* hiển thị phụ thuộc nhánh của current.contractId. E05403. Tra nơi truyền E04329. */ onPress={() => onOpenContract(current.contractId!)}
               >
                 <Feather name="eye" size={15} color={c.primary} />
                 <Text style={s.secondaryActionText}>Xem hợp đồng</Text>
@@ -348,7 +364,7 @@ export function RoomCurrentTenancyPanel({
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.primaryActionBtnFlex}
-                  onPress={() => onOpenSigning(current.contractId!)}
+                  /* hiển thị phụ thuộc !current.landlordSigned || !current.tenantSigned. E05404. Tra nơi truyền E04330. */ onPress={() => onOpenSigning(current.contractId!)}
                 >
                   <Feather name="pen-tool" size={15} color="#FFFFFF" />
                   <Text style={s.primaryActionText}>
@@ -368,7 +384,7 @@ export function RoomCurrentTenancyPanel({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.primaryActionBtn}
-                onPress={onOpenCreateContract}
+                /* hiển thị phụ thuộc canManage. E05405. Tra nơi truyền E04331. */ onPress={onOpenCreateContract}
               >
                 <Feather name="file-plus" size={15} color="#FFFFFF" />
                 <Text style={s.primaryActionText}>Lập hợp đồng thuê phòng</Text>
@@ -392,7 +408,7 @@ export function RoomCurrentTenancyPanel({
             scaleTo={0.98}
             accessibilityLabel="Kết thúc đợt thuê"
             style={s.endTenancyBtn}
-            onPress={onOpenCloseTenancy}
+            /* hiển thị phụ thuộc canManage. E05406. Tra nơi truyền E04332. */ onPress={onOpenCloseTenancy}
           >
             <Feather name="log-out" size={15} color={c.error} />
             <Text style={s.endTenancyBtnText}>Kết thúc đợt thuê</Text>
@@ -407,6 +423,12 @@ export function RoomCurrentTenancyPanel({
 /* Tenancy History Tab ("Lịch sử đợt thuê")                                    */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading && !profile», «error && !profile», «reducedMotion».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «FadeInDown.duration», «history.map», «splitTenancyOccupants», «lease.closedDate.slice».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTenancyHistoryPanel({
   profile,
   loading,
@@ -427,6 +449,7 @@ export function RoomTenancyHistoryPanel({
   onOpenContract: (contractId: number) => void;
 }) {
   const reducedMotion = useReducedMotionPreference();
+  /* Trạng thái «expandedKey» được cập nhật qua «setExpandedKey». */
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   if (loading && !profile) {
@@ -444,7 +467,7 @@ export function RoomTenancyHistoryPanel({
         <Feather name="alert-circle" size={24} color={c.error} />
         <Text style={s.emptyTitle}>Chưa tải được lịch sử đợt thuê</Text>
         <Text style={s.emptySub}>{error}</Text>
-        <AnimatedPressable style={s.retryBtn} onPress={onRetry}>
+        <AnimatedPressable style={s.retryBtn} /* onPress của AnimatedPressable chuyển tới onRetry. E05407. Tra nơi truyền E04333. */ onPress={onRetry}>
           <Feather name="refresh-cw" size={14} color={c.primary} />
           <Text style={s.retryText}>Thử lại</Text>
         </AnimatedPressable>
@@ -471,7 +494,7 @@ export function RoomTenancyHistoryPanel({
           <AnimatedPressable
             scaleTo={0.97}
             style={s.handoverBtn}
-            onPress={() => onOpenUtilities(handoverMonth)}
+            /* hiển thị phụ thuộc nhánh của handoverMonth. E05408. Tra nơi truyền E04334. */ onPress={() => onOpenUtilities(handoverMonth)}
           >
             <Text style={s.handoverBtnText}>Chốt điện nước</Text>
           </AnimatedPressable>
@@ -501,7 +524,7 @@ export function RoomTenancyHistoryPanel({
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
                 style={s.historyHead}
-                onPress={() => setExpandedKey(expanded ? null : lease.key)}
+                /* hiển thị phụ thuộc nhánh của history.length === 0 · cập nhật qua setExpandedKey. E05409. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setExpandedKey(expanded ? null : lease.key)}
               >
                 <View style={s.timelineDot} />
                 <View style={{ flex: 1, gap: 2 }}>
@@ -559,7 +582,7 @@ export function RoomTenancyHistoryPanel({
                       <AnimatedPressable
                         scaleTo={0.97}
                         style={s.historyLinkBtn}
-                        onPress={() => onOpenContract(lease.contractId!)}
+                        /* hiển thị phụ thuộc lease.contractId. E05410. Tra nơi truyền E04336. */ onPress={() => onOpenContract(lease.contractId!)}
                       >
                         <Feather name="file-text" size={13} color={c.primary} />
                         <Text style={s.historyLinkText}>Xem hợp đồng</Text>
@@ -568,7 +591,7 @@ export function RoomTenancyHistoryPanel({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.historyLinkBtn}
-                      onPress={() => onOpenUtilities(closedMonth)}
+                      /* hiển thị phụ thuộc expanded. E05411. Tra nơi truyền E04334. */ onPress={() => onOpenUtilities(closedMonth)}
                     >
                       <Feather name="zap" size={13} color={c.primary} />
                       <Text style={s.historyLinkText}>Điện nước bàn giao</Text>
@@ -576,7 +599,7 @@ export function RoomTenancyHistoryPanel({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.historyLinkBtn}
-                      onPress={() => onOpenBilling(closedMonth)}
+                      /* hiển thị phụ thuộc expanded. E05412. Tra nơi truyền E04335. */ onPress={() => onOpenBilling(closedMonth)}
                     >
                       <Feather name="credit-card" size={13} color={c.primary} />
                       <Text style={s.historyLinkText}>Hóa đơn &amp; công nợ</Text>
@@ -596,6 +619,12 @@ export function RoomTenancyHistoryPanel({
 /* Occupant Compact Row                                                        */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «person.primaryTenant», «person.phone», «person.leftOn».
+ * Nhận «{ person, onLeave, }: { person: RoomOccupant onLeave?: () => void }» từ bên gọi.
+ * Điểm gọi chính gồm «occupantInitials», «formatContractIsoDate».
+ * Trả về cây giao diện cho React render.
+ */
 function OccupantRow({
   person,
   onLeave,
@@ -626,7 +655,7 @@ function OccupantRow({
         <View style={s.personMetaRow}>
           {person.phone ? (
             <AnimatedPressable
-              onPress={() => {
+              /* hiển thị phụ thuộc nhánh của person.phone. E05413. */ onPress={() => {
                 void Linking.openURL(`tel:${person.phone!.replace(/[^+\d]/g, '')}`);
               }}
             >
@@ -645,7 +674,7 @@ function OccupantRow({
           scaleTo={0.96}
           accessibilityLabel={`Ghi nhận rời phòng cho ${person.name}`}
           style={s.leaveBtn}
-          onPress={onLeave}
+          /* hiển thị phụ thuộc onLeave. E05414. */ onPress={onLeave}
         >
           <Text style={s.leaveBtnText}>Rời phòng</Text>
         </AnimatedPressable>

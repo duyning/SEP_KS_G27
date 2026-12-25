@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của «accommodations» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «load», «require», «get», «json», «start», «fail».
+ * accommodations.test.ts · F01213 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,14 +13,22 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const source = readFileSync(new URL('../src/services/accommodations.ts', import.meta.url), 'utf8');
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule».
+ * Nhận «fetcher: typeof fetch», «token: string | null = null» từ bên gọi.
+ */
 function load(fetcher: typeof fetch, token: string | null = null) {
   const module = { exports: {} };
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-    module, exports: module.exports, require: () => ({ tokenStore: { get: async () => token } }),
+    module, exports: module.exports, /* Kiểm tra điều kiện «require» trong phạm vi «accommodations.test.ts». */ require: () => ({ tokenStore: { /* Đọc hoặc tra cứu «get» trong phạm vi «accommodations.test.ts». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => token } }),
     process: { env: { EXPO_PUBLIC_API_URL: 'https://api.example.test/' } }, URLSearchParams, URL, AbortController, setTimeout, clearTimeout, fetch: fetcher,
   });
   return module.exports as typeof import('../src/services/accommodations');
 }
+/*
+ * Xử lý «json» trong phạm vi «accommodations.test.ts».
+ * Nhận «data: unknown», «status = 200» từ bên gọi.
+ */
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 
 test('a slow AI response can finish after the default timeout when given a longer deadline', async context => {
@@ -36,6 +50,10 @@ test('the longer deadline still bounds AI response-body parsing with a specific 
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const api = load(async (_input, init) => {
     const body = new ReadableStream<Uint8Array>({
+      /*
+       * Điểm gọi chính gồm «init.signal.addEventListener», «controller.error».
+       * Nhận «controller» từ bên gọi.
+       */
       start(controller) {
         init?.signal?.addEventListener('abort', () => controller.error(new Error('aborted')), { once: true });
       },
@@ -105,6 +123,7 @@ test('viewing dates use Vietnam calendar boundaries and reject invalid dates and
 });
 test('caller cancellation is passed through to the network', async () => {
   const api = load(async (_, init) => new Promise((_, reject) => {
+    /* Điểm gọi chính gồm «reject». */
     const fail = () => reject(new Error('cancelled'));
     if (init?.signal?.aborted) fail(); else init?.signal?.addEventListener('abort', fail);
   }));

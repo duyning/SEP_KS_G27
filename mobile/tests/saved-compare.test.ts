@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «saved-compare» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «favorites.ts».
+ * Điểm đọc đầu tiên gồm «loadTs», «require», «getApiBase», «requestJson», «get», «makeSavedItem», «makeDetail».
+ * saved-compare.test.ts · F01233 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +17,10 @@ import type { AccommodationDetail } from '../src/services/accommodations';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «mocks: Record<string, unknown> = {}» từ bên gọi.
+ */
 function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -19,6 +30,11 @@ function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   runInNewContext(transpiled, {
     module: mod,
     exports: mod.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id in mocks».
+     * Nhận «id: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (id: string) => {
       if (id in mocks) return mocks[id];
       throw new Error(`Unexpected require: ${id}`);
@@ -69,8 +85,12 @@ const favoritesModels = loadTs<typeof import('../src/services/favorites')>(
   '../src/services/favorites.ts',
   {
     './accommodations': {},
-    './config': { getApiBase: () => 'https://api.example.test' },
+    './config': { /* Đọc hoặc tra cứu «getApiBase» trong phạm vi «saved-compare.test.ts». */ getApiBase: () => 'https://api.example.test' },
     './http': {
+      /*
+       * Xử lý «requestJson» trong phạm vi «saved-compare.test.ts».
+       * Xử lý lỗi qua «Error».
+       */
       requestJson: async () => {
         throw new Error('unexpected HTTP');
       },
@@ -81,10 +101,16 @@ const { FavoritesStore } = loadTs<typeof import('../src/services/favorites-store
   '../src/services/favorites-store.ts',
   {
     './favorites': favoritesModels,
-    './auth': { tokenStore: { get: async () => 'token-A' } },
+    './auth': { tokenStore: { /* Đọc hoặc tra cứu «get» trong phạm vi «saved-compare.test.ts». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ get: async () => 'token-A' } },
   }
 );
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «available».
+ * Nhận «favoriteId: number», «roomTypeId: number», «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi trong mã gồm «save».
+ * H05954 được tham chiếu từ api.save.
+ */
 function makeSavedItem(
   favoriteId: number,
   roomTypeId: number,
@@ -118,6 +144,10 @@ function makeSavedItem(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «'capacity' in overrides», «'deposit' in overrides», «'electricityPrice' in overrides».
+ * Nhận «roomTypeId: number», «overrides: Partial<AccommodationDetail> = {}» từ bên gọi.
+ */
 function makeDetail(
   roomTypeId: number,
   overrides: Partial<AccommodationDetail> = {}
@@ -372,6 +402,11 @@ test('FavoritesStore save increments total/items immediately and loadAll fetches
   const rows = Array.from({ length: 18 }, (_, i) => makeSavedItem(i + 101, i + 1));
   const fetchedPages: number[] = [];
   const api: FavoritesApi = {
+    /*
+     * Điểm gọi chính gồm «fetchedPages.push», «rows.slice».
+     * Nhận «page» · trang kết quả từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     list: async page => {
       fetchedPages.push(page);
       return {
@@ -382,12 +417,26 @@ test('FavoritesStore save increments total/items immediately and loadAll fetches
         totalPages: Math.ceil(rows.length / 15),
       };
     },
+    /*
+     * Xử lý «states» trong phạm vi «saved-compare.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     states: async () => ({}),
+    /*
+     * Điểm gọi chính gồm «makeSavedItem», «rows.unshift».
+     * Nhận «roomTypeId» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     save: async roomTypeId => {
       const created = makeSavedItem(999, roomTypeId, { createdAt: '2026-11-24T10:00:00Z' });
       rows.unshift(created);
       return created;
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «idx >= 0».
+     * Nhận «favoriteId» từ bên gọi.
+     * Điểm gọi chính gồm «rows.findIndex», «rows.splice».
+     */
     remove: async favoriteId => {
       const idx = rows.findIndex(r => r.favoriteId === favoriteId);
       if (idx >= 0) rows.splice(idx, 1);

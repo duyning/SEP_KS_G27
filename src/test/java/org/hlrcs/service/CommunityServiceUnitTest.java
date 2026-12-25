@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PostRepository.java», «AuthService.java».
+ * Điểm đọc đầu tiên gồm «CommunityServiceUnitTest», «F», «communityCases».
+ * CommunityServiceUnitTest.java · F01969 · docs/modules/M08.md. Bảng liên quan gồm posts.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.request.*;
@@ -13,7 +20,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · dịch vụ.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityServiceUnitTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         PostRepository posts=mock(PostRepository.class); ModerationLogRepository logs=mock(ModerationLogRepository.class);
         AuthService auth=mock(AuthService.class); CommunityImageService images=mock(CommunityImageService.class);
@@ -21,12 +33,22 @@ class CommunityServiceUnitTest extends CommunityUnitSupport {
         CommunityScanRepository scans=mock(CommunityScanRepository.class); CommunityAutoModeration auto=mock(CommunityAutoModeration.class);
         CommunityService s=new CommunityService(posts,logs,auth,images,videos,comments,JSON,scans,auto);
         Post p=post();
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «when», «auth.getCurrentUser», «p.getAuthor», «posts.findForReview», «Optional.of».
+         * H10260 · posts.
+         */
         F() {
             when(auth.getCurrentUser()).thenReturn(p.getAuthor());
             when(posts.findForReview(10)).thenReturn(Optional.of(p)); when(posts.findById(10)).thenReturn(Optional.of(p));
             when(posts.saveAndFlush(any())).thenAnswer(i-> { Post value=i.getArgument(0); value.setPostId(10); return value; });
         }
     }
+    /*
+     * Thao tác chính đi qua «PostType.values», «add», «f.p.setPostType», «f.p.setContactName», «f.p.setReviewer».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01196 đối chiếu qua assertEquals, assertNotNull, assertTrue. Thiết lập phụ thuộc qua mock, when.
+     */
     @TestFactory List<DynamicTest> communityCases() {
         for (PostType t:PostType.values()) for(boolean privacy:List.of(false,true)) for(boolean reviewer:List.of(false,true)) {
             add("CommunityService.response", "Normal", "postType="+t+", privateView="+privacy+", reviewer="+reviewer,

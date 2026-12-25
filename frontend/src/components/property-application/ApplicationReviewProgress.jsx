@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «ApplicationReviewProgress».
+ * Phụ thuộc nội bộ gồm «application-status.js».
+ * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ApplicationReviewProgress».
+ * ApplicationReviewProgress.jsx · F00371 · docs/modules/M05.md.
+ */
 import { AlertTriangle, Check, Clock3, FileCheck2, X } from 'lucide-react';
 import { buildReviewSteps } from '../../services/application-status.js';
 
@@ -9,6 +17,12 @@ const STEP_ICONS = {
   x: X,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isCurrent», «prevCompleted».
+ * Nhận «{ record }» từ bên gọi.
+ * Điểm gọi chính gồm «buildReviewSteps», «steps.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ApplicationReviewProgress({ record }) {
   const steps = buildReviewSteps(record);
 

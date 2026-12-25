@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-billing.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * room-billing.test.js · F00886 · docs/modules/M02.md.
+ */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -202,6 +209,10 @@ test('filterBills supports room, payment status, dispatchStatus, overdue, search
 
 test('redesigned billing screens, settings route, VietQR, 2-col send modal and contrast fix are wired cleanly', () => {
   const root = path.resolve(import.meta.dirname, '..');
+  /*
+   * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+   * Nhận «rel» từ bên gọi.
+   */
   const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
   assert.equal(roomBillingPath(1, 10, '2026-11'), '/host/billing?propertyId=1&roomId=10&month=2026-11');

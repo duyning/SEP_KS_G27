@@ -1,13 +1,37 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho «screens».
+ * Phụ thuộc nội bộ gồm «operations-navigation.js».
+ * Được tham chiếu từ «audit-prototype.mjs», «App.jsx», «PublicNavbar.jsx», «PortalLayout.jsx», «BecomeHostPage.jsx», «HostOnboardingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «canAccess», «landingFor», «screen», «findScreen», «legacyTarget».
+ * screens.js · F00541 · docs/modules/M04.md.
+ */
 import { operationsDestination } from './operations-navigation.js';
 // Roles mirror SecurityConfig, including ADMIN access to host/staff areas.
 export const roleLabels = { USER: 'Người thuê', ROOM_HOST: 'Chủ trọ', STAFF: 'Nhân viên vận hành', ADMIN: 'Quản trị viên' };
 export const portalRoles = { public: null, favorites: ['USER', 'ROOM_HOST'], member: ['USER', 'ROOM_HOST', 'STAFF', 'ADMIN'], host: ['ROOM_HOST', 'ADMIN'], staff: ['STAFF', 'ADMIN'], admin: ['ADMIN'] };
+/*
+ * Đối chiếu vai trò với portalRoles. Portal chưa khai báo bị từ chối, portal công khai không đòi tài khoản.
+ * Nhận «portal», «user» từ bên gọi.
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Object.hasOwn(portalRoles, portal)».
+ * Điểm gọi chính gồm «portalRoles.portal.includes».
+ * H02611 được tham chiếu từ ScreenRoute, sessionDestination.
+ */
 export function canAccess(portal, user) {
   if (!Object.hasOwn(portalRoles, portal)) return false;
   return portalRoles[portal] === null || !!user && portalRoles[portal].includes(user.role);
 }
+/*
+ * Xử lý «landingFor» trong phạm vi «screens.js».
+ * Nhận «user» từ bên gọi.
+ * H02612 nhận thao tác từ E00002, E02405.
+ */
 export function landingFor(user) { return ({ ROOM_HOST: '/host', STAFF: '/staff', ADMIN: '/admin' })[user?.role] || '/'; }
 
+/*
+ * Xử lý «screen» trong phạm vi «screens.js».
+ * Nhận «source», «path», «portal», «title» · tiêu đề, «kind», «extra = {}» từ bên gọi.
+ */
 const screen = (source, path, portal, title, kind, extra = {}) => ({ source, path, portal, title, kind, integration: 'blocked', ...extra });
 export const screens = [
   screen(null, '/collected-posts', 'public', 'Bài đăng tổng hợp', 'collectedPosts', { integration: 'connected' }),
@@ -31,6 +55,7 @@ export const screens = [
   screen('service-detail.html', '/services/detail', 'public', 'Chi tiết dịch vụ', 'detail', { sections: ['Thông tin dịch vụ', 'Loại dịch vụ', 'Khu vực phục vụ', 'Nhà cung cấp'], actions: ['Liên hệ nhà cung cấp'] }),
   screen('notifications.html', '/notifications', 'member', 'Thông báo của bạn', 'notifications'),
   screen(null, '/my-bills', 'member', 'Hóa đơn & thanh toán', 'tenantBills', { integration: 'connected' }),
+  screen(null, '/my-advertisements', 'member', 'Quảng cáo của tôi', 'myAdvertisements', { integration: 'connected' }),
   screen('become-host.html', '/become-host', 'member', 'Đăng ký làm chủ trọ', 'becomeHost', { integration: 'connected' }),
   screen('profile.html', '/profile', 'member', 'Hồ sơ cá nhân', 'profile', { integration: 'partial' }),
   screen(null, '/contracts/sign', 'public', 'Ký hợp đồng', 'contractSigning', { integration: 'connected' }),
@@ -68,7 +93,13 @@ export const screens = [
   screen('staff-assistance-requests.html', '/staff/assistance', 'staff', 'Yêu cầu hỗ trợ từ đối tác', 'list', { metrics: ['Tổng yêu cầu', 'Chờ xử lý', 'Đang xử lý', 'Đã hoàn tất'], columns: ['Mã yêu cầu & nội dung', 'Chủ trọ', 'Vấn đề', 'Ngày gửi', 'Trạng thái', 'Thao tác'], filters: ['Tất cả trạng thái', 'Chờ xử lý', 'Đang xử lý', 'Chờ chủ trọ bổ sung', 'Đã giải quyết'] }),
   screen('staff-assistance-request-detail.html', '/staff/assistance/detail', 'staff', 'Chi tiết yêu cầu hỗ trợ', 'supportDetail', { sections: ['Nội dung yêu cầu từ Chủ trọ', 'Thông tin liên quan (Nhà trọ)', 'Lịch sử xử lý & Nhật ký nghiệp vụ'] }),
   screen(null, '/admin/host-plans', 'admin', 'Gói chủ trọ', 'hostPlans', { integration:'connected' }),
+  screen(null, '/admin/advertisements', 'admin', 'Quản lý quảng cáo', 'adminAdvertisements', { integration: 'connected' }),
+  screen(null, '/admin/advertisements/packages', 'admin', 'Gói quảng cáo', 'adminAdvertisementsPackages', { integration: 'connected' }),
+  screen(null, '/admin/advertisements/campaigns', 'admin', 'Chiến dịch quảng cáo', 'adminAdvertisementsCampaigns', { integration: 'connected' }),
+  screen(null, '/admin/advertisements/placements', 'admin', 'Vị trí hiển thị quảng cáo', 'adminAdvertisementsPlacements', { integration: 'connected' }),
+  screen(null, '/admin/advertisements/transactions', 'admin', 'Giao dịch quảng cáo', 'adminAdvertisementsTransactions', { integration: 'connected' }),
   screen(null, '/host/plan', 'host', 'Gói sử dụng', 'hostPlan', { integration:'connected' }),
+  screen(null, '/host/advertisements', 'host', 'Quảng cáo', 'hostAdvertisements', { integration: 'connected' }),
   screen('admin-dashboard.html', '/admin', 'admin', 'Bảng điều khiển quản trị', 'admin', { integration: 'connected', metrics: ['Tài khoản hệ thống', 'Hồ sơ chờ xác minh', 'Bài viết chờ duyệt', 'Công việc cần xử lý'] }),
   screen(null, '/admin/community/reports', 'admin', 'Báo cáo bài viết cộng đồng', 'communityReports', { integration: 'connected' }),
   screen(null, '/admin/community/comment-reports', 'admin', 'Báo cáo bình luận cộng đồng', 'communityCommentReports', { integration: 'connected' }),
@@ -78,5 +109,13 @@ screens.push(...screens.filter(item => item.portal === 'staff').map(item => ({
   ...item, source: null, path: operationsDestination('ADMIN', item.path), portal: 'admin',
   componentPath: item.path, ...(item.path === '/staff' ? { title: 'Hàng đợi vận hành' } : {}),
 })));
+/*
+ * Điểm gọi chính gồm «screens.find».
+ * Nhận «pathname» từ bên gọi.
+ */
 export const findScreen = pathname => screens.find(item => item.path === pathname);
+/*
+ * Điểm gọi chính gồm «screens.find».
+ * Nhận «filename» từ bên gọi.
+ */
 export const legacyTarget = filename => screens.find(item => item.source === filename)?.path;

@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-admin-and-role-login.cjs» cho gói chủ trọ và quản trị.
+ * Điểm đọc đầu tiên gồm «overview», «ok», «signOut», «login».
+ * check-admin-and-role-login.cjs · F00037 · docs/modules/M07.md.
+ */
 const assert=require('node:assert/strict'),path=require('node:path'),os=require('node:os');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
@@ -7,8 +13,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const applications=Array.from({length:9},(_,i)=>({registrationId:i+1,name:['Nhà trọ An Khang','Studio Tân Xã','Căn hộ sinh viên Bình Yên'][i%3]+(i>2?` · Cơ sở ${i+1}`:''),ownerName:'Chủ hồ sơ kiểm thử',status:['PENDING','APPROVED','NEEDS_SUPPLEMENT'][i%3],assignedStaffId:i%3===0?null:21,assignedStaffName:i%3===0?null:'Nguyễn Văn An',assignedStaffStatus:i%3===0?null:'ACTIVE',assignmentVersion:i%3===0?0:1,createdAt:'2026-11-01T10:00:00'}));
  const activities=Array.from({length:9},(_,i)=>({logId:i+1,actor:i%2?'Nguyễn Văn An':'Lê Thị Thảo',type:['PROPERTY_REGISTRATION','COMMUNITY_POST','SERVICE_REGISTRATION'][i%3],targetId:i+1,action:i%2?'REQUESTED_SUPPLEMENT':'APPROVED',note:'Đã kiểm tra thông tin và ghi nhận kết quả xử lý hồ sơ.',createdAt:'2026-11-01T10:00:00'}));
  let releaseLogout,holdLogout=true,mode='data',hostReads=0,adminReads=0,writes=[];
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «mode==='empty'».
+  * Điểm gọi chính gồm «map», «applications.slice», «activities.slice».
+  */
  const overview=()=>mode==='empty'?{totalAccounts:0,activeAccounts:0,totalProperties:0,pendingVerifications:0,unassignedVerifications:0,roles:[],staff:[],recentApplications:[],activities:[],fetchedAt:'2026-11-02T10:00:00'}:{totalAccounts:12,activeAccounts:11,totalProperties:7,pendingVerifications:3,unassignedVerifications:3,roles:['ADMIN','STAFF','ROOM_HOST','USER'].map(role=>({role,count:3})),staff:[{userId:21,name:'Nguyễn Văn An',status:'ACTIVE',assigned:5,pending:2},{userId:24,name:'Lê Thị Thảo',status:'ACTIVE',assigned:4,pending:1}],recentApplications:applications.slice(0,6),activities:activities.slice(0,4),fetchedAt:'2026-11-02T10:00:00'};
- await page.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url()),p=url.pathname,ok=data=>route.fulfill({json:{success:true,data}});
+ await page.route('**/api/**',async route=>{/* Điểm gọi chính gồm «route.fulfill». Nhận «data» từ bên gọi. */ const req=route.request(),url=new URL(req.url()),p=url.pathname,ok=data=>route.fulfill({json:{success:true,data}});
   if(req.method()!=='GET')writes.push(p);
   if(p==='/api/auth/me'){const token=(req.headers().authorization||'').replace('Bearer ','');return ok(actors[token]||actors.user);}
   if(p==='/api/auth/login'){const key=Object.keys(actors).find(k=>req.postDataJSON().email.startsWith(k))||'user';return ok({...actors[key],accessToken:key});}
@@ -24,10 +34,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   return route.fulfill({status:503,json:{success:false,message:'Endpoint ngoài phạm vi kiểm thử giao diện.'}});
  });
  await page.addInitScript(()=>{if(!sessionStorage.getItem('admin-test-init')){localStorage.setItem('hlrcs_access_token','host');sessionStorage.setItem('admin-test-init','1');}});
- const base='http://127.0.0.1:5173'; const signOut=async()=>{await page.locator('#btnHostUserDropdown').click();await page.locator('#btnPopoverLogout').click();};
+ const base='http://127.0.0.1:5173'; /* Điểm gọi chính gồm «click», «page.locator». */ const signOut=async()=>{await page.locator('#btnHostUserDropdown').click();await page.locator('#btnPopoverLogout').click();};
  await page.goto(base+'/host/property');await page.locator('#btnHostUserDropdown').waitFor();
  await signOut();await page.waitForURL('**/login');
  assert.deepEqual(await page.evaluate(()=>[sessionStorage.getItem('hlrcs_access_token'),localStorage.getItem('hlrcs_access_token')]),[null,null]);
+ /*
+  * Điểm gọi chính gồm «fill», «page.locator», «click».
+  * Nhận «actor» từ bên gọi.
+  */
  const login=async actor=>{await page.locator('#loginIdentifier').fill(actor+'@test.local');await page.locator('#loginPassword').fill('test-password');await page.locator('#loginForm button[type=submit]').click();};
  await login('staff');await page.waitForURL(base+'/staff');assert.equal(await page.evaluate(()=>sessionStorage.getItem('hlrcs_access_token')),'staff');
  releaseLogout();await page.waitForTimeout(250);assert.equal(new URL(page.url()).pathname,'/staff');assert.equal(await page.evaluate(()=>sessionStorage.getItem('hlrcs_access_token')),'staff');

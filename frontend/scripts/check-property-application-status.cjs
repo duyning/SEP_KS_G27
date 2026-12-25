@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-application-status.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * check-property-application-status.cjs · F00083 · docs/modules/M05.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «admin-plan-helpers.js», «Pagination.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SubscriptionHistoryTable», «hostLookup», «filtered», «resetFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SubscriptionHistoryTable.jsx · F00280 · docs/modules/M07.md.
+ */
 import { useMemo, useState } from 'react';
 import { History, RotateCcw, Search, X } from 'lucide-react';
 import Pagination from '../common/Pagination.jsx';
@@ -6,18 +15,33 @@ import { filterHistoryRows, resolveHistoryStatus } from './admin-plan-helpers.js
 
 const PAGE_SIZE = 10;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «visible.length === 0», «hasFilters», «item.expiresAt».
+ * Nhận «{ rows = [], hosts = [] }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [hosts]», «useMemo [rows, hostLookup, query, statusFilter]».
+ * Điểm gọi chính gồm «useState», «map.set», «filterHistoryRows», «filtered.slice», «Boolean», «query.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
+  /* Trạng thái «query» · truy vấn được cập nhật qua «setQuery». K01309 · Nơi đặt lại gồm resetFilters. */
   const [query, setQuery] = useState('');
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». K01310 · Nơi đặt lại gồm resetFilters. */
   const [statusFilter, setStatusFilter] = useState('ALL');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K01311 · Nơi đặt lại gồm resetFilters. */
   const [page, setPage] = useState(1);
+  /* Trạng thái «expandedId» được cập nhật qua «setExpandedId». */
   const [expandedId, setExpandedId] = useState(null);
 
+  /* Tính lại «hostLookup» khi phụ thuộc thay đổi, gồm «hosts». */
+  /* Điểm gọi chính gồm «map.set». */
   const hostLookup = useMemo(() => {
     const map = new Map();
     for (const h of hosts) map.set(h.id, h);
     return map;
   }, [hosts]);
 
+  /* Tính lại «filtered» khi phụ thuộc thay đổi, gồm «rows», «hostLookup», «query», «statusFilter». */
+  /* Điểm gọi chính gồm «filterHistoryRows». */
   const filtered = useMemo(
     () => filterHistoryRows(rows, hostLookup, { query, statusFilter }),
     [rows, hostLookup, query, statusFilter]
@@ -28,6 +52,11 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
   const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const hasFilters = Boolean(query.trim()) || statusFilter !== 'ALL';
 
+  /*
+   * Xử lý «resetFilters» trong phạm vi gói sử dụng.
+   * Các lời gọi cập nhật gồm «setQuery», «setStatusFilter», «setPage».
+   * H01196 nhận thao tác từ E01268, E01269.
+   */
   function resetFilters() {
     setQuery('');
     setStatusFilter('ALL');
@@ -44,7 +73,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
             aria-label="Tìm trong lịch sử cấp gói"
             placeholder="Tìm chủ trọ, tên gói, lý do hoặc mã Admin…"
             value={query}
-            onChange={e => {
+            /* «Tìm trong lịch sử cấp gói» · cập nhật qua setQuery, setPage. E01265. */ onChange={e => {
               setQuery(e.target.value);
               setPage(1);
             }}
@@ -54,7 +83,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
               type="button"
               className="ahp-clear-btn"
               aria-label="Xóa từ khóa tìm kiếm"
-              onClick={() => {
+              /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc query · cập nhật qua setQuery, setPage. E01266. */ onClick={() => {
                 setQuery('');
                 setPage(1);
               }}
@@ -68,7 +97,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
           className="ahp-select-filter"
           aria-label="Lọc theo trạng thái lịch sử"
           value={statusFilter}
-          onChange={e => {
+          /* «Lọc theo trạng thái lịch sử» · cập nhật qua setStatusFilter, setPage. E01267. */ onChange={e => {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
@@ -82,7 +111,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
         </select>
 
         {hasFilters && (
-          <button type="button" className="ahp-btn ahp-btn-ghost" onClick={resetFilters}>
+          <button type="button" className="ahp-btn ahp-btn-ghost" /* hiển thị phụ thuộc hasFilters · cập nhật qua setQuery, setStatusFilter, setPage. E01268 → H01196. */ onClick={resetFilters}>
             <RotateCcw size={14} aria-hidden="true" />
             <span>Xóa lọc</span>
           </button>
@@ -105,7 +134,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
               : 'Mọi quyết định cấp, thay đổi và thu hồi gói cho chủ trọ sẽ được lưu trữ tại đây.'}
           </p>
           {hasFilters && (
-            <button type="button" className="ahp-btn ahp-btn-secondary" onClick={resetFilters}>
+            <button type="button" className="ahp-btn ahp-btn-secondary" /* «Đặt lại bộ lọc» · hiển thị phụ thuộc hasFilters · cập nhật qua setQuery, setStatusFilter, setPage. E01269 → H01196. */ onClick={resetFilters}>
               Đặt lại bộ lọc
             </button>
           )}
@@ -183,7 +212,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
                           <button
                             type="button"
                             className="ahp-link-toggle"
-                            onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                            /* hiển thị phụ thuộc isLongNote · cập nhật qua setExpandedId. E01270. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setExpandedId(isExpanded ? null : item.id)}
                           >
                             {isExpanded ? 'Thu gọn' : 'Xem đầy đủ'}
                           </button>
@@ -208,7 +237,7 @@ export default function SubscriptionHistoryTable({ rows = [], hosts = [] }) {
               totalPages={totalPages}
               totalItems={filtered.length}
               pageSize={PAGE_SIZE}
-              onPageChange={setPage}
+              /* hiển thị phụ thuộc filtered.length > PAGE_SIZE · cập nhật qua setPage. E01271. Setter cục bộ, xem effect khi giá trị đổi. */ onPageChange={setPage}
             />
           )}
 

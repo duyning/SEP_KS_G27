@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng · bài đăng với nhóm bộ chọn như «.community-post-description», «.community-rich-text».
+ * Được tham chiếu từ «CommunityPostDescription.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-post-description.css · F00663 · docs/modules/M08.md.
+ */
 .community-post-description .community-description-collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--community-preview-lines, 5); overflow: hidden; }
 .community-post-description .community-description-toggle { display: inline-flex; align-items: center; min-height: 36px; margin: -8px 0 12px; padding: 4px 0; border: 0; background: transparent; color: #0f766e; font: inherit; font-weight: 650; cursor: pointer; }
 .community-post-description .community-description-toggle:hover { text-decoration: underline; }

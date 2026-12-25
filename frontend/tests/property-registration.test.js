@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «property-registration.js».
+ * property-registration.test.js · F00876 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DOCUMENTS, createPropertyForm, formatRuleLabel, getQuietHoursTime, hasQuietHoursRule, isVietnamesePhone, parsePropertyCoordinates, propertyDraft, propertyDraftStep, restorePropertyDraft, setQuietHoursRule, validatePropertyStep, validateRegistrationFile } from '../src/services/property-registration.js';

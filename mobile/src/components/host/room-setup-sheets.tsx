@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-room-types.ts».
+ * Được tham chiếu từ «room-setup.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «QuickTypePickSheet», «DraftRoomEditSheet», «DraftRoomEditSheetContent», «handleSave», «AddSingleDraftRoomSheet», «AddSingleDraftRoomSheetContent», «handleFloorChange».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-setup-sheets.tsx · F01074 · docs/modules/M05.md.
+ */
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,6 +44,12 @@ import {
 /* 0. Fast 1-Tap Room Type Picker Sheet ([Chọn loại] / [Thay đổi])            */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !row», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «formatFloorDisplay».
+ * Trả về cây giao diện cho React render.
+ */
 export function QuickTypePickSheet({
   visible,
   row,
@@ -52,9 +67,9 @@ export function QuickTypePickSheet({
   if (!visible || !row) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05319. Tra nơi truyền E04213. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05320. Tra nơi truyền E04213. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -65,7 +80,7 @@ export function QuickTypePickSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng chọn loại phòng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05321. Tra nơi truyền E04213. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -80,7 +95,7 @@ export function QuickTypePickSheet({
               selectableTypes={selectableTypes}
               selectedId={row.roomTypeId}
               allowUnassigned
-              onSelect={nextId => {
+              /* onSelect của TypeOptionList chuyển tới onSelectType, onClose. E05322. Tra nơi truyền E04214, E04213. */ onSelect={nextId => {
                 onSelectType(row.rowId, nextId);
                 onClose();
               }}
@@ -96,6 +111,11 @@ export function QuickTypePickSheet({
 /* 1. Edit Single Draft Room Sheet                                            */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !row».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function DraftRoomEditSheet({
   visible,
   row,
@@ -120,13 +140,19 @@ export function DraftRoomEditSheet({
       row={row}
       issue={issue}
       selectableTypes={selectableTypes}
-      onClose={onClose}
-      onSave={onSave}
-      onDelete={onDelete}
+      /* onClose của DraftRoomEditSheetContent chuyển tới onClose. E05323. Tra nơi truyền E04215. */ onClose={onClose}
+      /* onSave của DraftRoomEditSheetContent chuyển tới onSave. E05324. Tra nơi truyền E04216. */ onSave={onSave}
+      /* onDelete của DraftRoomEditSheetContent chuyển tới onDelete. E05325. Tra nơi truyền E04217. */ onDelete={onDelete}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «formatFloorDisplay».
+ * Trả về cây giao diện cho React render.
+ */
 function DraftRoomEditSheetContent({
   row,
   issue,
@@ -143,11 +169,21 @@ function DraftRoomEditSheetContent({
   onDelete: (rowId: string) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «roomNumber» được cập nhật qua «setRoomNumber». K04582 · Nơi đặt lại gồm handleFloorChange, AddSingleDraftRoomSheetContent. */
   const [roomNumber, setRoomNumber] = useState(row.roomNumber);
+  /* Trạng thái «floor» được cập nhật qua «setFloor». K04583 · Nơi đặt lại gồm handleFloorChange. */
   const [floor, setFloor] = useState(row.floor);
+  /* Trạng thái «roomTypeId» được cập nhật qua «setRoomTypeId». */
   const [roomTypeId, setRoomTypeId] = useState<number | null>(row.roomTypeId);
+  /* Trạng thái «localError» được cập nhật qua «setLocalError». K04585 · Nơi đặt lại gồm handleSave. */
   const [localError, setLocalError] = useState<string | null>(null);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmedCode», «!trimmedFloor».
+   * Điểm gọi chính gồm «roomNumber.trim», «floor.trim», «onSave», «onClose».
+   * Các lời gọi cập nhật gồm «setLocalError».
+   * H04639 nhận thao tác từ E05333.
+   */
   const handleSave = () => {
     const trimmedCode = roomNumber.trim();
     const trimmedFloor = floor.trim();
@@ -168,12 +204,12 @@ function DraftRoomEditSheetContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05326. */ onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05327. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -184,7 +220,7 @@ function DraftRoomEditSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng chỉnh sửa phòng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05328. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -204,7 +240,7 @@ function DraftRoomEditSheetContent({
                 <AuthInput
                   label="Mã phòng *"
                   value={roomNumber}
-                  onChangeText={v => {
+                  /* «Mã phòng *» · cập nhật qua setRoomNumber, setLocalError. E05329. */ onChangeText={v => {
                     setRoomNumber(v);
                     setLocalError(null);
                   }}
@@ -216,7 +252,7 @@ function DraftRoomEditSheetContent({
                 <AuthInput
                   label="Tầng *"
                   value={floor}
-                  onChangeText={v => {
+                  /* «Tầng *» · cập nhật qua setFloor, setLocalError. E05330. */ onChangeText={v => {
                     setFloor(v);
                     setLocalError(null);
                   }}
@@ -232,7 +268,7 @@ function DraftRoomEditSheetContent({
                 selectableTypes={selectableTypes}
                 selectedId={roomTypeId}
                 allowUnassigned
-                onSelect={setRoomTypeId}
+                /* cập nhật qua setRoomTypeId. E05331. Setter cục bộ, xem effect khi giá trị đổi. */ onSelect={setRoomTypeId}
               />
             </View>
           </ScrollView>
@@ -242,7 +278,7 @@ function DraftRoomEditSheetContent({
               scaleTo={0.97}
               accessibilityLabel="Xóa phòng khỏi bản nháp"
               style={s.dangerOutlineBtn}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onDelete, onClose. E05332. */ onPress={() => {
                 onDelete(row.rowId);
                 onClose();
               }}
@@ -251,7 +287,7 @@ function DraftRoomEditSheetContent({
               <Text style={s.dangerOutlineText}>Xóa</Text>
             </AnimatedPressable>
             <View style={{ flex: 1 }}>
-              <PrimaryButton title="Lưu thay đổi" onPress={handleSave} />
+              <PrimaryButton title="Lưu thay đổi" /* «Lưu thay đổi» · xét !trimmedCode · cập nhật qua setLocalError. E05333 → H04639. */ onPress={handleSave} />
             </View>
           </View>
         </SafeAreaView>
@@ -264,6 +300,11 @@ function DraftRoomEditSheetContent({
 /* 2. Add Single Room (+ Phòng lẻ) Sheet                                      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function AddSingleDraftRoomSheet({
   visible,
   defaultFloorLabel,
@@ -286,12 +327,18 @@ export function AddSingleDraftRoomSheet({
       defaultFloorLabel={defaultFloorLabel}
       existingAndDraftRooms={existingAndDraftRooms}
       selectableTypes={selectableTypes}
-      onClose={onClose}
-      onAdd={onAdd}
+      /* onClose của AddSingleDraftRoomSheetContent chuyển tới onClose. E05334. Tra nơi truyền E04218. */ onClose={onClose}
+      /* onAdd của AddSingleDraftRoomSheetContent chuyển tới onAdd. E05335. Tra nơi truyền E04219. */ onAdd={onAdd}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «defaultFloorLabel && defaultFloorLabel !== 'ALL'», «selectableTypes.length === 1», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «layoutFloorNumber», «nextRoomSequence», «padStart», «String», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function AddSingleDraftRoomSheetContent({
   defaultFloorLabel,
   existingAndDraftRooms,
@@ -310,17 +357,28 @@ function AddSingleDraftRoomSheetContent({
   const initialSeq = nextRoomSequence(existingAndDraftRooms, initialFloorNo, '');
   const suggestedCode = `${initialFloorNo}${String(initialSeq).padStart(2, '0')}`;
 
+  /* Trạng thái «floor» được cập nhật qua «setFloor». K04587 · Nơi đặt lại gồm DraftRoomEditSheetContent, handleFloorChange. */
   const [floor, setFloor] = useState(
     defaultFloorLabel && defaultFloorLabel !== 'ALL'
       ? defaultFloorLabel
       : `Tầng ${initialFloorNo}`
   );
+  /* Trạng thái «roomNumber» được cập nhật qua «setRoomNumber». K04588 · Nơi đặt lại gồm DraftRoomEditSheetContent, handleFloorChange. */
   const [roomNumber, setRoomNumber] = useState(suggestedCode);
+  /* Trạng thái «roomTypeId» được cập nhật qua «setRoomTypeId». */
   const [roomTypeId, setRoomTypeId] = useState<number | null>(
     selectableTypes.length === 1 ? selectableTypes[0].id : null
   );
+  /* Trạng thái «error» được cập nhật qua «setError». K04590 · Nơi đặt lại gồm handleFloorChange, handleAdd. */
   const [error, setError] = useState<string | null>(null);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «num != null».
+   * Nhận «val: string» từ bên gọi.
+   * Điểm gọi chính gồm «layoutFloorNumber», «nextRoomSequence», «padStart», «String».
+   * Các lời gọi cập nhật gồm «setFloor», «setError», «setRoomNumber».
+   * H04642 nhận thao tác từ E05339.
+   */
   const handleFloorChange = (val: string) => {
     setFloor(val);
     setError(null);
@@ -331,6 +389,12 @@ function AddSingleDraftRoomSheetContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmedFloor», «!trimmedCode», «duplicate».
+   * Điểm gọi chính gồm «roomNumber.trim», «floor.trim», «roomKey», «existingAndDraftRooms.some», «onAdd», «test».
+   * Các lời gọi cập nhật gồm «setError».
+   * H04643 nhận thao tác từ E05342.
+   */
   const handleAdd = () => {
     const trimmedCode = roomNumber.trim();
     const trimmedFloor = floor.trim();
@@ -357,12 +421,12 @@ function AddSingleDraftRoomSheetContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05336. */ onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05337. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -373,7 +437,7 @@ function AddSingleDraftRoomSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng thêm phòng lẻ"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05338. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -392,7 +456,7 @@ function AddSingleDraftRoomSheetContent({
                 <AuthInput
                   label="Tầng *"
                   value={floor}
-                  onChangeText={handleFloorChange}
+                  /* «Tầng *» · xét num != null · cập nhật qua setFloor, setError, setRoomNumber. E05339 → H04642. */ onChangeText={handleFloorChange}
                   placeholder="VD: Tầng 2"
                   maxLength={50}
                 />
@@ -401,7 +465,7 @@ function AddSingleDraftRoomSheetContent({
                 <AuthInput
                   label="Mã phòng *"
                   value={roomNumber}
-                  onChangeText={v => {
+                  /* «Mã phòng *» · cập nhật qua setRoomNumber, setError. E05340. */ onChangeText={v => {
                     setRoomNumber(v);
                     setError(null);
                   }}
@@ -417,14 +481,14 @@ function AddSingleDraftRoomSheetContent({
                 selectableTypes={selectableTypes}
                 selectedId={roomTypeId}
                 allowUnassigned
-                onSelect={setRoomTypeId}
+                /* cập nhật qua setRoomTypeId. E05341. Setter cục bộ, xem effect khi giá trị đổi. */ onSelect={setRoomTypeId}
               />
             </View>
           </ScrollView>
 
           <View style={s.sheetFooter}>
             <View style={{ flex: 1 }}>
-              <PrimaryButton title="Thêm vào bản nháp" onPress={handleAdd} />
+              <PrimaryButton title="Thêm vào bản nháp" /* «Thêm vào bản nháp» · xét !trimmedFloor · cập nhật qua setError. E05342 → H04643. */ onPress={handleAdd} />
             </View>
           </View>
         </SafeAreaView>
@@ -437,8 +501,14 @@ function AddSingleDraftRoomSheetContent({
 /* 3. Bulk / Explicit-Scope Type Assign Sheet                                 */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type AssignScopeKey = 'SELECTED' | 'FLOOR_UNASSIGNED' | 'ALL_UNASSIGNED' | 'FLOOR_ALL';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BulkAssignTypeSheet({
   visible,
   mode,
@@ -467,12 +537,19 @@ export function BulkAssignTypeSheet({
       draftRooms={draftRooms}
       selectedRowIds={selectedRowIds}
       selectableTypes={selectableTypes}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của BulkAssignTypeSheetContent chuyển tới onClose. E05343. Tra nơi truyền E04220. */ onClose={onClose}
+      /* onApply của BulkAssignTypeSheetContent chuyển tới onApply. E05344. Tra nơi truyền E04221. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'SELECTED'», «hasSpecificFloor», «selectableTypes.length === 1».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [activeFloor, draftRooms, hasSpecificFloor, mode, selectedRowIds]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «draftRooms.filter», «selectedRowIds.has», «opts.push», «formatFloorDisplay».
+ * Trả về cây giao diện cho React render.
+ */
 function BulkAssignTypeSheetContent({
   mode,
   activeFloor,
@@ -500,12 +577,20 @@ function BulkAssignTypeSheetContent({
       ? 'FLOOR_UNASSIGNED'
       : 'ALL_UNASSIGNED';
 
+  /* Trạng thái «scope» được cập nhật qua «setScope». */
   const [scope, setScope] = useState<AssignScopeKey>(defaultScope);
+  /* Trạng thái «chosenTypeId» được cập nhật qua «setChosenTypeId». */
   const [chosenTypeId, setChosenTypeId] = useState<number | null>(
     selectableTypes.length === 1 ? selectableTypes[0].id : null
   );
+  /* Trạng thái «confirmAllUnassigned» được cập nhật qua «setConfirmAllUnassigned». */
   const [confirmAllUnassigned, setConfirmAllUnassigned] = useState(false);
 
+  /* Tính lại «scopeOptions» khi phụ thuộc thay đổi, gồm «activeFloor», «draftRooms», «hasSpecificFloor», «mode», «selectedRowIds». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'SELECTED'», «hasSpecificFloor».
+   * Điểm gọi chính gồm «draftRooms.filter», «selectedRowIds.has», «opts.push», «formatFloorDisplay».
+   */
   const scopeOptions = useMemo(() => {
     if (mode === 'SELECTED') {
       const selectedRows = draftRooms.filter(r => selectedRowIds.has(r.rowId));
@@ -570,9 +655,9 @@ function BulkAssignTypeSheetContent({
     (!needsAllConfirm || confirmAllUnassigned);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05345. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05346. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -587,7 +672,7 @@ function BulkAssignTypeSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng hộp thoại gán loại"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05347. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -610,7 +695,7 @@ function BulkAssignTypeSheetContent({
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
                     style={[s.scopeOption, active && s.scopeOptionActive]}
-                    onPress={() => setScope(opt.key)}
+                    /* cập nhật qua setScope. E05348. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setScope(opt.key)}
                   >
                     <View style={[s.radioOuter, active && s.radioOuterActive]}>
                       {active && <View style={s.radioInner} />}
@@ -636,7 +721,7 @@ function BulkAssignTypeSheetContent({
                 selectableTypes={selectableTypes}
                 selectedId={chosenTypeId}
                 allowUnassigned={false}
-                onSelect={setChosenTypeId}
+                /* cập nhật qua setChosenTypeId. E05349. Setter cục bộ, xem effect khi giá trị đổi. */ onSelect={setChosenTypeId}
               />
             </View>
 
@@ -658,7 +743,7 @@ function BulkAssignTypeSheetContent({
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: confirmAllUnassigned }}
                 style={s.confirmCheckRow}
-                onPress={() => setConfirmAllUnassigned(prev => !prev)}
+                /* hiển thị phụ thuộc needsAllConfirm · cập nhật qua setConfirmAllUnassigned. E05350. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConfirmAllUnassigned(prev => !prev)}
               >
                 <View style={[s.confirmBox, confirmAllUnassigned && s.confirmBoxActive]}>
                   {confirmAllUnassigned && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -679,7 +764,7 @@ function BulkAssignTypeSheetContent({
                     : 'Không có phòng phù hợp'
                 }
                 disabled={!canApply}
-                onPress={() => {
+                /* khóa khi !canApply. E05351. */ onPress={() => {
                   if (!canApply || chosenTypeId == null || !currentScopeObj) return;
                   onApply(
                     new Set(currentScopeObj.rows.map(r => r.rowId)),
@@ -701,6 +786,11 @@ function BulkAssignTypeSheetContent({
 /* 4. Review Before Submit Modal (Inside Step 3 — NOT a 4th step)             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function SetupReviewModal({
   visible,
   propertyName,
@@ -753,14 +843,21 @@ export function SetupReviewModal({
       ambiguousAttempt={ambiguousAttempt}
       reconciling={reconciling}
       reconcileNote={reconcileNote}
-      onClose={onClose}
-      onJumpToRow={onJumpToRow}
-      onReconcile={onReconcile}
-      onConfirmCreate={onConfirmCreate}
+      /* onClose của SetupReviewModalContent chuyển tới onClose. E05352. Tra nơi truyền E04222. */ onClose={onClose}
+      /* onJumpToRow của SetupReviewModalContent chuyển tới onJumpToRow. E05353. Tra nơi truyền E04223. */ onJumpToRow={onJumpToRow}
+      /* onReconcile của SetupReviewModalContent chuyển tới onReconcile. E05354. Tra nơi truyền E04224. */ onReconcile={onReconcile}
+      /* onConfirmCreate của SetupReviewModalContent chuyển tới onConfirmCreate. E05355. Tra nơi truyền E04225. */ onConfirmCreate={onConfirmCreate}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «draftTypes.length > 0», «totalPhotos > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draftRooms]», «useMemo [selectableTypes]», «useMemo [draftTypes]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «extractDraftFloorLabels», «selectableTypes.forEach», «map.set», «draftRooms.forEach».
+ * Trả về cây giao diện cho React render.
+ */
 function SetupReviewModalContent({
   propertyName,
   draftTypes,
@@ -797,26 +894,42 @@ function SetupReviewModalContent({
   onConfirmCreate: () => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «expandedFloors» được cập nhật qua «setExpandedFloors». K04597 · Nơi đặt lại gồm toggleFloor. */
   const [expandedFloors, setExpandedFloors] = useState<Set<string>>(() => new Set());
 
+  /* Tính lại «floorLabels» khi phụ thuộc thay đổi, gồm «draftRooms». */
+  /* Điểm gọi chính gồm «extractDraftFloorLabels». */
   const floorLabels = useMemo(() => extractDraftFloorLabels(draftRooms), [draftRooms]);
+  /* Tính lại «typeById» khi phụ thuộc thay đổi, gồm «selectableTypes». */
+  /* Điểm gọi chính gồm «selectableTypes.forEach», «map.set». */
   const typeById = useMemo(() => {
     const map = new Map<number, SelectableRoomType>();
     selectableTypes.forEach(t => map.set(t.id, t));
     return map;
   }, [selectableTypes]);
 
+  /* Tính lại «rowById» khi phụ thuộc thay đổi, gồm «draftRooms». */
+  /* Điểm gọi chính gồm «draftRooms.forEach», «map.set». */
   const rowById = useMemo(() => {
     const map = new Map<string, DraftRoomRow>();
     draftRooms.forEach(r => map.set(r.rowId, r));
     return map;
   }, [draftRooms]);
 
+  /* Tính lại «totalPhotos» khi phụ thuộc thay đổi, gồm «draftTypes». */
+  /* Điểm gọi chính gồm «draftTypes.reduce». */
   const totalPhotos = useMemo(
     () => draftTypes.reduce((sum, t) => sum + t.form.photos.length, 0),
     [draftTypes]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(label)».
+   * Nhận «label: string» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setExpandedFloors».
+   * H04653 nhận thao tác từ E05360.
+   */
   const toggleFloor = (label: string) => {
     setExpandedFloors(prev => {
       const next = new Set(prev);
@@ -835,7 +948,7 @@ function SetupReviewModalContent({
       visible
       animationType={reduced ? 'none' : 'slide'}
       presentationStyle="fullScreen"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05356. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -846,7 +959,7 @@ function SetupReviewModalContent({
             disabled={busy}
             accessibilityLabel="Quay lại bước gán loại phòng"
             style={[s.closeBtn, busy && { opacity: 0.45 }]}
-            onPress={onClose}
+            /* khóa khi busy. E05357. */ onPress={onClose}
           >
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -922,7 +1035,7 @@ function SetupReviewModalContent({
               scaleTo={0.98}
               disabled={reconciling || busy}
               style={s.reconcileBtn}
-              onPress={onReconcile}
+              /* khóa khi reconciling || busy · hiển thị phụ thuộc ambiguousAttempt. E05358. */ onPress={onReconcile}
             >
               {reconciling ? (
                 <ActivityIndicator size="small" color={c.primary} />
@@ -957,7 +1070,7 @@ function SetupReviewModalContent({
                       key={item.rowId}
                       scaleTo={0.98}
                       style={s.issueRow}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc hasIssues. E05359. */ onPress={() => {
                         if (targetRow) onJumpToRow(targetRow);
                       }}
                     >
@@ -1025,7 +1138,7 @@ function SetupReviewModalContent({
                       accessibilityRole="button"
                       accessibilityState={{ expanded }}
                       style={s.floorAccordionHeader}
-                      onPress={() => toggleFloor(floorLabel)}
+                      /* hiển thị phụ thuộc floorLabels.length > 0 · xét next.has(label) · cập nhật qua setExpandedFloors. E05360 → H04653. */ onPress={() => toggleFloor(floorLabel)}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={s.floorAccordionTitle}>
@@ -1057,7 +1170,7 @@ function SetupReviewModalContent({
                                 s.floorRoomRow,
                                 idx === floorRows.length - 1 && { borderBottomWidth: 0 },
                               ]}
-                              onPress={() => onJumpToRow(row)}
+                              /* hiển thị phụ thuộc expanded. E05361. */ onPress={() => onJumpToRow(row)}
                             >
                               <Text style={s.floorRoomCode}>{row.roomNumber}</Text>
                               <Text
@@ -1097,7 +1210,7 @@ function SetupReviewModalContent({
             }
             loading={busy}
             disabled={!canConfirm}
-            onPress={onConfirmCreate}
+            /* khóa khi !canConfirm. E05362. */ onPress={onConfirmCreate}
           />
         </View>
       </SafeAreaView>
@@ -1105,6 +1218,10 @@ function SetupReviewModalContent({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function ReviewMetric({
   label,
   value,
@@ -1136,6 +1253,12 @@ function ReviewMetric({
 /* Shared Room Type Picker List                                               */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.areaSqm != null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «selectableTypes.map», «formatMoneyVnd».
+ * Trả về cây giao diện cho React render.
+ */
 function TypeOptionList({
   selectableTypes,
   selectedId,
@@ -1155,7 +1278,7 @@ function TypeOptionList({
           accessibilityRole="radio"
           accessibilityState={{ checked: selectedId == null }}
           style={[s.typeOpt, selectedId == null && s.typeOptActive]}
-          onPress={() => onSelect(null)}
+          /* hiển thị phụ thuộc allowUnassigned. E05363. */ onPress={() => onSelect(null)}
         >
           <View style={[s.radioOuter, selectedId == null && s.radioOuterActive]}>
             {selectedId == null && <View style={s.radioInner} />}
@@ -1175,7 +1298,7 @@ function TypeOptionList({
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
             style={[s.typeOpt, active && s.typeOptActive]}
-            onPress={() => onSelect(item.id)}
+            /* onPress của AnimatedPressable chuyển tới onSelect. E05364. */ onPress={() => onSelect(item.id)}
           >
             <View style={[s.radioOuter, active && s.radioOuterActive]}>
               {active && <View style={s.radioInner} />}

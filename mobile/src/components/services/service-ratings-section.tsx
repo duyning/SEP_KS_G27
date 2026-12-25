@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «auth-context.tsx», «accommodations.ts», «services-api.ts», «services-marketplace.ts».
+ * Được tham chiếu từ «[serviceId].tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RatingStarsRow», «InteractiveStar», «WriteServiceReviewSheet», «appendAssets», «handlePickLibrary», «handleTakePhoto», «handleSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * service-ratings-section.tsx · F01106 · docs/modules/M04.md. Các thao tác có thể đi qua A00361.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -53,6 +62,12 @@ const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 const STAR_GOLD = '#E9B64E';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filled», «half», «filled || half».
+ * Nhận «{ value, size = 15, showBadge = false, }: { value: number size?: number showBadge?: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function RatingStarsRow({
   value,
   size = 15,
@@ -84,6 +99,12 @@ export function RatingStarsRow({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filled».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useSharedValue», «useAnimatedStyle».
+ * Trả về cây giao diện cho React render.
+ */
 function InteractiveStar({
   starNumber,
   filled,
@@ -109,7 +130,7 @@ function InteractiveStar({
       accessibilityLabel={`Chọn ${starNumber} sao`}
       accessibilityState={{ selected: filled }}
       style={s.starTapTarget}
-      onPress={() => {
+      /* khóa khi disabled. E05860 → H04970. */ onPress={() => {
         void triggerHaptic('selection');
         if (!reduced) {
           scale.set(
@@ -133,6 +154,12 @@ function InteractiveStar({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «Platform.OS === 'ios'», «stars === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «useRef», «content.trim», «reduceMotion», «FadeIn.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function WriteServiceReviewSheet({
   visible,
   service,
@@ -145,15 +172,29 @@ export function WriteServiceReviewSheet({
   onSubmitted: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «stars» được cập nhật qua «setStars». */
   const [stars, setStars] = useState<number | null>(null);
+  /* Trạng thái «content» được cập nhật qua «setContent». */
   const [content, setContent] = useState('');
+  /* Trạng thái «images» được cập nhật qua «setImages». K04954 · Nơi đặt lại gồm appendAssets. */
   const [images, setImages] = useState<LocalMediaFile[]>([]);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04955 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04956 · Nơi đặt lại gồm appendAssets, handleSubmit, load. */
   const [error, setError] = useState<string | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   if (!visible) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «fileErr», «valid.length».
+   * Nhận «assets: ImagePicker.ImagePickerAsset[]» từ bên gọi.
+   * Điểm gọi chính gồm «Date.now», «validateServiceMediaFile», «valid.push», «slice».
+   * Các lời gọi cập nhật gồm «setError», «setImages».
+   * Điểm gọi trong mã gồm «handlePickLibrary», «handleTakePhoto».
+   * H04904 được tham chiếu từ handlePickLibrary, handleTakePhoto.
+   */
   const appendAssets = (assets: ImagePicker.ImagePickerAsset[]) => {
     const valid: LocalMediaFile[] = [];
     for (let i = 0; i < assets.length; i++) {
@@ -177,6 +218,11 @@ export function WriteServiceReviewSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images.length >= 5 || busy», «!perm.granted», «!res.canceled && res.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «Alert.alert», «ImagePicker.launchImageLibraryAsync», «appendAssets».
+   * H04905 nhận thao tác từ E05868.
+   */
   const handlePickLibrary = async () => {
     if (images.length >= 5 || busy) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -193,6 +239,11 @@ export function WriteServiceReviewSheet({
     if (!res.canceled && res.assets.length) appendAssets(res.assets);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images.length >= 5 || busy», «!perm.granted», «!res.canceled && res.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «Alert.alert», «ImagePicker.launchCameraAsync», «appendAssets».
+   * H04906 nhận thao tác từ E05867.
+   */
   const handleTakePhoto = async () => {
     if (images.length >= 5 || busy) return;
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -207,6 +258,13 @@ export function WriteServiceReviewSheet({
     if (!res.canceled && res.assets.length) appendAssets(res.assets);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || busy», «!validated.ok», «err instanceof Error».
+   * Điểm gọi chính gồm «validateServiceRatingForm», «serviceApi.submitRating», «triggerHaptic», «onSubmitted».
+   * Các lời gọi cập nhật gồm «setError», «setBusy».
+   * Xử lý lỗi qua «err».
+   * H04907 nhận thao tác từ E05870.
+   */
   const handleSubmit = async () => {
     if (lockRef.current || busy) return;
     const validated = validateServiceRatingForm({ stars, content, images });
@@ -238,7 +296,7 @@ export function WriteServiceReviewSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05861. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -251,7 +309,7 @@ export function WriteServiceReviewSheet({
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={() => { if (!busy) onClose(); }} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05862. */ onPress={() => { if (!busy) onClose(); }} />
         </Animated.View>
 
         <Animated.View
@@ -267,7 +325,7 @@ export function WriteServiceReviewSheet({
                 {service.serviceName} · {service.providerName}
               </Text>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={onClose} accessibilityLabel="Đóng">
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy. E05863. */ onPress={onClose} accessibilityLabel="Đóng">
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -287,7 +345,7 @@ export function WriteServiceReviewSheet({
                     starNumber={n}
                     filled={stars !== null && n <= stars}
                     disabled={busy}
-                    onPress={() => {
+                    /* khóa khi busy · cập nhật qua setStars, setError. E05864. */ onPress={() => {
                       setStars(n);
                       setError(null);
                     }}
@@ -302,7 +360,7 @@ export function WriteServiceReviewSheet({
                 accessibilityRole="button"
                 accessibilityState={{ selected: stars === 0 }}
                 accessibilityLabel="Chủ động chọn 0 sao"
-                onPress={() => {
+                /* khóa khi busy · cập nhật qua setStars, setError. E05865 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setStars(0);
                   setError(null);
@@ -335,7 +393,7 @@ export function WriteServiceReviewSheet({
                 multiline
                 editable={!busy}
                 value={content}
-                onChangeText={val => {
+                /* «Chia sẻ trải nghiệm thực tế của bạn về chất lượng, giá cả và thái độ phục vụ...» · cập nhật qua setContent, setError. E05866. */ onChangeText={val => {
                   setContent(val);
                   setError(null);
                 }}
@@ -355,11 +413,11 @@ export function WriteServiceReviewSheet({
               </View>
               {images.length < 5 && (
                 <View style={s.uploadBtnRow}>
-                  <AnimatedPressable disabled={busy} style={s.uploadActionBtn} onPress={handleTakePhoto}>
+                  <AnimatedPressable disabled={busy} style={s.uploadActionBtn} /* khóa khi busy · hiển thị phụ thuộc images.length < 5 · xét images.length >= 5 || busy. E05867 → H04906. */ onPress={handleTakePhoto}>
                     <Feather name="camera" size={15} color={SVC_TEAL} />
                     <Text style={s.uploadActionText}>Chụp ảnh</Text>
                   </AnimatedPressable>
-                  <AnimatedPressable disabled={busy} style={s.uploadActionBtn} onPress={handlePickLibrary}>
+                  <AnimatedPressable disabled={busy} style={s.uploadActionBtn} /* khóa khi busy · hiển thị phụ thuộc images.length < 5 · xét images.length >= 5 || busy. E05868 → H04905. */ onPress={handlePickLibrary}>
                     <Feather name="image" size={15} color={SVC_TEAL} />
                     <Text style={s.uploadActionText}>Chọn từ thư viện</Text>
                   </AnimatedPressable>
@@ -373,7 +431,7 @@ export function WriteServiceReviewSheet({
                       <Pressable
                         style={s.thumbRemove}
                         accessibilityLabel="Xóa ảnh"
-                        onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
+                        /* hiển thị phụ thuộc images.length > 0 · cập nhật qua setImages. E05869. */ onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
                       >
                         <Feather name="x" size={12} color="#FFFFFF" />
                       </Pressable>
@@ -400,7 +458,7 @@ export function WriteServiceReviewSheet({
               disabled={!canSend}
               scaleTo={0.98}
               style={[s.primaryBtn, !canSend && s.primaryBtnDisabled]}
-              onPress={handleSubmit}
+              /* khóa khi !canSend · xét lockRef.current || busy · cập nhật qua setError, setBusy. E05870 → H04907. */ onPress={handleSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -418,6 +476,12 @@ export function WriteServiceReviewSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!full», «Boolean(row.reply)», «isOwner».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «toUpperCase», «charAt», «trim», «formatVietnamTimestamp», «row.imageUrls.map».
+ * Trả về cây giao diện cho React render.
+ */
 function ReviewCard({
   row,
   isOwner,
@@ -429,11 +493,22 @@ function ReviewCard({
   onOpenImage: (uri: string) => void;
   onReplied: () => void;
 }) {
+  /* Trạng thái «replyOpen» được cập nhật qua «setReplyOpen». K04958 · Nơi đặt lại gồm sendReply. */
   const [replyOpen, setReplyOpen] = useState(false);
+  /* Trạng thái «replyText» được cập nhật qua «setReplyText». K04959 · Nơi đặt lại gồm sendReply. */
   const [replyText, setReplyText] = useState('');
+  /* Trạng thái «replyBusy» được cập nhật qua «setReplyBusy». K04960 · Nơi đặt lại gồm sendReply. */
   const [replyBusy, setReplyBusy] = useState(false);
+  /* Trạng thái «replyErr» được cập nhật qua «setReplyErr». K04961 · Nơi đặt lại gồm sendReply. */
   const [replyErr, setReplyErr] = useState<string | null>(null);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!replyText.trim() || replyBusy», «err instanceof Error».
+   * Điểm gọi chính gồm «replyText.trim», «serviceApi.replyRating», «triggerHaptic», «onReplied».
+   * Các lời gọi cập nhật gồm «setReplyBusy», «setReplyErr», «setReplyText», «setReplyOpen».
+   * Xử lý lỗi qua «err».
+   * H04909 nhận thao tác từ E05874.
+   */
   const sendReply = async () => {
     if (!replyText.trim() || replyBusy) return;
     setReplyBusy(true);
@@ -476,7 +551,7 @@ function ReviewCard({
             const full = resolveImageUrl(url);
             if (!full) return null;
             return (
-              <Pressable key={`${url}-${idx}`} onPress={() => onOpenImage(full)}>
+              <Pressable key={`${url}-${idx}`} /* hiển thị phụ thuộc row.imageUrls.length > 0. E05871. */ onPress={() => onOpenImage(full)}>
                 <Image source={{ uri: full }} style={s.reviewPhoto} contentFit="cover" />
               </Pressable>
             );
@@ -498,7 +573,7 @@ function ReviewCard({
             <TextInput
               multiline
               value={replyText}
-              onChangeText={setReplyText}
+              /* «Nhập phản hồi của nhà cung cấp...» · hiển thị phụ thuộc nhánh của replyOpen · cập nhật qua setReplyText. E05872. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setReplyText}
               maxLength={3000}
               placeholder="Nhập phản hồi của nhà cung cấp..."
               placeholderTextColor={c.placeholder}
@@ -506,13 +581,13 @@ function ReviewCard({
             />
             {Boolean(replyErr) && <Text style={s.errorText}>{replyErr}</Text>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <AnimatedPressable style={s.smallGhostBtn} onPress={() => setReplyOpen(false)}>
+              <AnimatedPressable style={s.smallGhostBtn} /* hiển thị phụ thuộc nhánh của replyOpen · cập nhật qua setReplyOpen. E05873. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReplyOpen(false)}>
                 <Text style={s.smallGhostText}>Hủy</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 disabled={replyBusy || !replyText.trim()}
                 style={s.smallPrimaryBtn}
-                onPress={sendReply}
+                /* khóa khi replyBusy || !replyText.trim() · hiển thị phụ thuộc nhánh của replyOpen · xét !replyText.trim() || replyBusy · có thể gọi POST /api/service-ratings/{}/reply · cập nhật qua setReplyBusy, setReplyErr, setReplyText. E05874 → H04909. Đích có thể có A00361. */ onPress={sendReply}
               >
                 <Text style={s.smallPrimaryText}>
                   {replyBusy ? 'Đang gửi…' : 'Gửi phản hồi'}
@@ -521,7 +596,7 @@ function ReviewCard({
             </View>
           </View>
         ) : (
-          <AnimatedPressable style={s.replyTrigger} onPress={() => setReplyOpen(true)}>
+          <AnimatedPressable style={s.replyTrigger} /* hiển thị phụ thuộc nhánh của replyOpen · cập nhật qua setReplyOpen. E05875. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReplyOpen(true)}>
             <Feather name="corner-up-left" size={13} color={SVC_TEAL} />
             <Text style={s.replyTriggerText}>Phản hồi đánh giá</Text>
           </AnimatedPressable>
@@ -531,6 +606,13 @@ function ReviewCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading && !data», «error && !data», «data».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [onSummaryLoaded, revision, service.serviceId, starFilter, user?.userId]».
+ * Điểm gọi chính gồm «useAuth», «Boolean», «useState», «load», «data.average.toFixed», «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceRatingsSection({
   service,
   onSummaryLoaded,
@@ -545,20 +627,38 @@ export function ServiceRatingsSection({
   const { user } = useAuth();
   const isOwner = Boolean(user && user.userId === service.providerId);
 
+  /* Trạng thái «starFilter» được cập nhật qua «setStarFilter». */
   const [starFilter, setStarFilter] = useState<number | 'all'>('all');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K04964 · Nơi đặt lại gồm load, handleLoadMore. */
   const [page, setPage] = useState(0);
+  /* Trạng thái «data» được cập nhật qua «setData». K04965 · Nơi đặt lại gồm load. */
   const [data, setData] = useState<ServiceRatingResults | null>(null);
+  /* Trạng thái «items» được cập nhật qua «setItems». K04966 · Nơi đặt lại gồm load, handleLoadMore. */
   const [items, setItems] = useState<ServiceRating[]>([]);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04967 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «loadingMore» được cập nhật qua «setLoadingMore». K04968 · Nơi đặt lại gồm handleLoadMore. */
   const [loadingMore, setLoadingMore] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «appendAssets», «handleSubmit». K04969 · Nơi đặt lại gồm appendAssets, handleSubmit, WriteServiceReviewSheet. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision». */
   const [revision, setRevision] = useState(0);
+  /* Trạng thái «writeOpen» được cập nhật qua «setWriteOpen». K04971 · Nơi đặt lại gồm handleWritePress. */
   const [writeOpen, setWriteOpen] = useState(false);
 
+  /* Hiệu ứng liên quan đến «serviceApi.ratings», «setData», «setItems» khi phụ thuộc thay đổi, gồm «onSummaryLoaded», «revision», «service.serviceId», «starFilter», «user.userId». Hàm trả về phụ trách dọn dẹp. K04972 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «!ignore && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «serviceApi.ratings», «onSummaryLoaded».
+     * Các lời gọi cập nhật gồm «setData», «setItems», «setPage», «setError», «setLoading».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «ServiceRatingsSection».
+     * H04911 được tham chiếu từ ServiceRatingsSection.
+     */
     async function load() {
       try {
         const res = await serviceApi.ratings(
@@ -588,6 +688,14 @@ export function ServiceRatingsSection({
     };
   }, [onSummaryLoaded, revision, service.serviceId, starFilter, user?.userId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!data || loadingMore || page + 1 >= data.totalPages».
+   * Điểm gọi chính gồm «serviceApi.ratings», «prev.map», «res.items.filter», «seen.has».
+   * Các lời gọi cập nhật gồm «setLoadingMore», «setItems», «setPage».
+   * Xử lý lỗi qua «catch».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04912 nhận thao tác từ E05882.
+   */
   const handleLoadMore = async () => {
     if (!data || loadingMore || page + 1 >= data.totalPages) return;
     setLoadingMore(true);
@@ -609,6 +717,12 @@ export function ServiceRatingsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user».
+   * Điểm gọi chính gồm «triggerHaptic», «onRequireLogin».
+   * Các lời gọi cập nhật gồm «setWriteOpen».
+   * H04913 nhận thao tác từ E05876, E05878.
+   */
   const handleWritePress = () => {
     void triggerHaptic('selection');
     if (!user) {
@@ -623,7 +737,7 @@ export function ServiceRatingsSection({
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle}>Đánh giá dịch vụ</Text>
         {!isOwner && !data?.mine && (
-          <AnimatedPressable scaleTo={0.96} style={s.writeBtn} onPress={handleWritePress}>
+          <AnimatedPressable scaleTo={0.96} style={s.writeBtn} /* hiển thị phụ thuộc !isOwner && !data?.mine · xét !user · cập nhật qua setWriteOpen. E05876 → H04913. Tra nơi truyền E04468. */ onPress={handleWritePress}>
             <Feather name="edit-3" size={13} color={SVC_TEAL} />
             <Text style={s.writeBtnText}>Viết đánh giá</Text>
           </AnimatedPressable>
@@ -639,7 +753,7 @@ export function ServiceRatingsSection({
           <Text style={s.errorText}>{error}</Text>
           <AnimatedPressable
             style={s.writeBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của error && !data · cập nhật qua setLoading, setError, setRevision. E05877. */ onPress={() => {
               setLoading(true);
               setError(null);
               setRevision(r => r + 1);
@@ -661,7 +775,7 @@ export function ServiceRatingsSection({
                 Chia sẻ trải nghiệm của bạn về dịch vụ này.
               </Text>
               {!isOwner && (
-                <AnimatedPressable style={s.writePrimaryBtn} onPress={handleWritePress}>
+                <AnimatedPressable style={s.writePrimaryBtn} /* hiển thị phụ thuộc !isOwner · xét !user · cập nhật qua setWriteOpen. E05878 → H04913. Tra nơi truyền E04468. */ onPress={handleWritePress}>
                   <Feather name="edit-3" size={14} color="#FFFFFF" />
                   <Text style={s.writePrimaryText}>Viết đánh giá đầu tiên</Text>
                 </AnimatedPressable>
@@ -723,7 +837,7 @@ export function ServiceRatingsSection({
                     key={String(opt.id)}
                     scaleTo={0.96}
                     style={[s.filterChip, active && s.filterChipActive]}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc data.total > 0 · cập nhật qua setStarFilter. E05879 → H04970. */ onPress={() => {
                       void triggerHaptic('selection');
                       setStarFilter(opt.id);
                     }}
@@ -745,15 +859,15 @@ export function ServiceRatingsSection({
                   key={row.ratingId}
                   row={row}
                   isOwner={isOwner}
-                  onOpenImage={onOpenImage}
-                  onReplied={() => setRevision(r => r + 1)}
+                  /* hiển thị phụ thuộc nhánh của items.length > 0. E05880. Tra nơi truyền E04467. */ onOpenImage={onOpenImage}
+                  /* hiển thị phụ thuộc nhánh của items.length > 0 · cập nhật qua setRevision. E05881. Setter cục bộ, xem effect khi giá trị đổi. */ onReplied={() => setRevision(r => r + 1)}
                 />
               ))}
               {page + 1 < data.totalPages && (
                 <AnimatedPressable
                   disabled={loadingMore}
                   style={s.loadMoreBtn}
-                  onPress={handleLoadMore}
+                  /* khóa khi loadingMore · hiển thị phụ thuộc page + 1 < data.totalPages · xét !data || loadingMore || page + 1 >= data.totalPages · cập nhật qua setLoadingMore, setItems, setPage. E05882 → H04912. */ onPress={handleLoadMore}
                 >
                   {loadingMore ? (
                     <ActivityIndicator size="small" color={SVC_TEAL} />
@@ -774,8 +888,8 @@ export function ServiceRatingsSection({
       <WriteServiceReviewSheet
         visible={writeOpen}
         service={service}
-        onClose={() => setWriteOpen(false)}
-        onSubmitted={() => {
+        /* cập nhật qua setWriteOpen. E05883. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setWriteOpen(false)}
+        /* cập nhật qua setWriteOpen, setStarFilter, setRevision. E05884. */ onSubmitted={() => {
           setWriteOpen(false);
           setStarFilter('all');
           setRevision(r => r + 1);

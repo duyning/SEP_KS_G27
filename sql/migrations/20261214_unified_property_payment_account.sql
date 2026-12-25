@@ -1,3 +1,5 @@
+-- Module Thanh toán, hóa đơn và đặt cọc · MySQL. 20261214_unified_property_payment_account.sql · F01313 · docs/modules/M02.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL liên quan «bank_accounts», «deposit_logs».
 -- ============================================================================
 -- NestHub Unified Property Payment Account & Multi-Account SePay Migration
 -- Date: 2026-12-14
@@ -7,6 +9,7 @@
 -- ============================================================================
 
 -- 1. Additive columns on bank_accounts for per-account SePay Personal tracking
+-- Thay đổi lược đồ bảng «bank_accounts» cho ngân hàng · tài khoản.
 ALTER TABLE bank_accounts
     ADD COLUMN sepay_account_id VARCHAR(36) NULL AFTER status,
     ADD COLUMN sepay_cursor VARCHAR(36) NULL AFTER sepay_account_id,
@@ -17,6 +20,7 @@ CREATE INDEX ix_bank_accounts_landlord_sepay
     ON bank_accounts (landlord_id, sepay_account_id);
 
 -- 2. Additive audit snapshot link on deposit_logs (existing rows stay NULL & valid)
+-- Thay đổi lược đồ bảng «deposit_logs» cho đặt cọc.
 ALTER TABLE deposit_logs
     ADD COLUMN bank_account_id BIGINT NULL AFTER bank_ref_code;
 
@@ -24,6 +28,7 @@ ALTER TABLE deposit_logs
 --    Attach sepay_account_id onto existing MANUAL_ACCOUNT bank_accounts that
 --    EXACTLY match the landlord's currently linked sepay_connections account.
 --    Does NOT alter property_payment_settings, default flags, or CONFLICT properties.
+-- Cập nhật dữ liệu trong bảng «bank_accounts» cho ngân hàng · tài khoản.
 UPDATE bank_accounts ba
 JOIN sepay_connections sc
   ON sc.owner_id = ba.landlord_id

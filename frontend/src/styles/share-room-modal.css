@@ -1,0 +1,426 @@
+/* ==========================================================================
+   NestHub — Share Room Modal (.srm-*)
+   Render qua React Portal trực tiếp vào document.body để luôn căn chính giữa
+   viewport, không bị ảnh hưởng bởi .prototype-home * { margin: 0; padding: 0 }.
+   ========================================================================== */
+
+.srm-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  background-color: rgba(15, 23, 42, 0.5) !important;
+  backdrop-filter: none !important;
+  box-sizing: border-box;
+}
+
+.srm-modal-overlay *,
+.srm-modal-overlay *::before,
+.srm-modal-overlay *::after {
+  box-sizing: border-box;
+}
+
+.srm-modal-overlay .modal-container {
+  width: 100% !important;
+  max-width: min(640px, calc(100vw - 32px)) !important;
+  max-height: 90dvh !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.24) !important;
+  overflow: hidden !important;
+  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Header ngang: Icon trái (48x48) — Tiêu đề & Mô tả giữa — Nút X phải (36x36) */
+.srm-modal-overlay .modal-header {
+  padding: 24px 24px 18px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}
+
+.srm-modal-overlay .modal-title-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+  min-width: 0 !important;
+}
+
+.srm-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #e6f5f1;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.srm-modal-overlay .modal-header h3 {
+  margin: 0 !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  line-height: 1.28 !important;
+  letter-spacing: -0.015em;
+  color: #0f172a !important;
+}
+
+.srm-modal-overlay .modal-subtitle {
+  margin: 4px 0 0 !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 1.45 !important;
+  color: #64748b !important;
+}
+
+.srm-modal-overlay .modal-header > button {
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  color: #64748b !important;
+  flex-shrink: 0 !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.srm-modal-overlay .modal-header > button:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Nội dung chính (gap 20px giữa các section) */
+.srm-modal-overlay .modal-body {
+  padding: 20px 24px 24px !important;
+  overflow-y: auto !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.srm-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Room Preview Card */
+.srm-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f0faf8;
+  border: 1px solid #d5eae5;
+  min-width: 0;
+}
+
+.srm-preview-thumb {
+  width: 112px;
+  height: 88px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #e2e8f0;
+}
+
+.srm-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.srm-preview-thumb .detail-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #e6f5f1;
+  color: #0f766e;
+  font-size: 11px;
+}
+
+.srm-preview-thumb .detail-photo-placeholder svg {
+  width: 22px;
+  height: 22px;
+}
+
+.srm-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.srm-preview-property {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.srm-preview-room-type {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.35;
+}
+
+.srm-preview-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.srm-preview-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.srm-preview-dot {
+  color: #94a3b8;
+}
+
+.srm-preview-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Khu vực liên kết phòng trọ */
+.srm-link-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.srm-field-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.4;
+}
+
+.srm-link-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.srm-link-icon {
+  position: absolute;
+  left: 14px;
+  color: #64748b;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.srm-link-input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px 0 42px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.srm-link-input:hover {
+  border-color: #cbd5e1;
+}
+
+.srm-link-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.srm-copy-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #dc2626;
+  line-height: 1.45;
+}
+
+.srm-copy-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Footer Modal có divider nhẹ, căn phải, hai nút cách nhau 12px */
+.srm-modal-overlay .modal-footer {
+  padding: 16px 24px 20px !important;
+  border-top: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+}
+
+.srm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.srm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.srm-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.srm-btn-secondary {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.srm-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.srm-btn-primary {
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  color: #ffffff;
+}
+
+.srm-btn-primary:hover {
+  background: #115e59;
+  border-color: #115e59;
+  color: #ffffff;
+}
+
+.srm-btn-primary.is-copied {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+/* Responsive Mobile */
+@media (max-width: 640px) {
+  .srm-modal-overlay {
+    padding: 12px !important;
+  }
+
+  .srm-modal-overlay .modal-container {
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
+  }
+
+  .srm-modal-overlay .modal-header {
+    padding: 16px 16px 14px !important;
+    gap: 12px !important;
+  }
+
+  .srm-header-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .srm-modal-overlay .modal-header h3 {
+    font-size: 19px !important;
+  }
+
+  .srm-modal-overlay .modal-subtitle {
+    font-size: 13px !important;
+  }
+
+  .srm-modal-overlay .modal-body {
+    padding: 16px !important;
+  }
+
+  .srm-modal-overlay .modal-footer {
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .srm-content {
+    gap: 16px;
+  }
+
+  .srm-preview-card {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .srm-preview-thumb {
+    width: 88px;
+    height: 74px;
+  }
+
+  .srm-preview-property {
+    font-size: 15px;
+  }
+
+  .srm-preview-price {
+    font-size: 15px;
+  }
+
+  .srm-footer {
+    gap: 10px;
+  }
+
+  .srm-btn {
+    flex: 1 1 0;
+    padding: 0 14px;
+  }
+}

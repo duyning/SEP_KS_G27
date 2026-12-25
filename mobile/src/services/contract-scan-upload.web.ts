@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp các thao tác hợp đồng · quét tài liệu cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «contract-scan-upload.ts», «contract-wizard.ts», «host.ts», «rental-contracts.ts».
+ * Điểm đọc đầu tiên gồm «fetchContractTemplates», «createRoomContractApi», «occupyRoomAndCreateContractApi», «scanContractFilesNative».
+ * contract-scan-upload.web.ts · F01146 · docs/modules/M03.md.
+ */
 import { getApiBase } from './accommodations';
 import { HostError, hostRequest } from './host';
 import type { ContractCreatePayload, ContractTemplateCatalog } from './contract-wizard';
@@ -12,6 +19,13 @@ export type {
   ScanUncertainSpan,
 } from './contract-scan-upload';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «data.templates.every».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchContractTemplates(
   token: string,
   signal: AbortSignal
@@ -34,6 +48,11 @@ export async function fetchContractTemplates(
   return data;
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «validateRentalContractsList».
+ * Nhận «roomId: number», «payload: ContractCreatePayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function createRoomContractApi(
   roomId: number,
   payload: ContractCreatePayload,
@@ -50,6 +69,10 @@ export async function createRoomContractApi(
   return validateRentalContractsList([result])[0];
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest».
+ * Nhận «giá trị theo khai báo», «token: string», «signal: AbortSignal» từ bên gọi.
+ */
 export async function occupyRoomAndCreateContractApi(
   params: {
     propertyId: number;
@@ -77,6 +100,13 @@ export async function occupyRoomAndCreateContractApi(
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «item.file», «!resp.ok».
+ * Nhận «roomId: number», «files: readonly ScanLocalFile[]», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «form.append», «String», «fetch», «resp.blob», «blob.slice», «getApiBase».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function scanContractFilesNative(
   roomId: number,
   files: readonly ScanLocalFile[],

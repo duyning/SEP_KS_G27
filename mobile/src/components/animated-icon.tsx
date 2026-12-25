@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «animated-icon».
+ * Điểm đọc đầu tiên gồm «AnimatedSplashOverlay», «AnimatedIcon».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * animated-icon.tsx · F00999 · docs/modules/M04.md.
+ */
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
@@ -8,8 +15,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «animate», «finished».
+ * Điểm gọi chính gồm «useState», «Easing.elastic», «require», «withCallback», «splashKeyframe.duration», «scheduleOnRN».
+ */
 export function AnimatedSplashOverlay() {
+  /* Trạng thái «animate» được cập nhật qua «setAnimate». */
   const [animate, setAnimate] = useState(false);
+  /* Trạng thái «visible» được cập nhật qua «setVisible». K04201 · Ban đầu true. true là cho phép hiện, false là yêu cầu ẩn. */
   const [visible, setVisible] = useState(true);
 
   if (!visible) return null;
@@ -48,7 +61,7 @@ export function AnimatedSplashOverlay() {
     </Animated.View>
   ) : (
     <View
-      onLayout={() => {
+      /* hiển thị phụ thuộc nhánh của animate · cập nhật qua setAnimate. E04591. */ onLayout={() => {
         SplashScreen.hideAsync().finally(() => {
           setAnimate(true);
         });
@@ -95,6 +108,10 @@ const glowKeyframe = new Keyframe({
   },
 });
 
+/*
+ * Điểm gọi chính gồm «glowKeyframe.duration», «require», «keyframe.duration», «logoKeyframe.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>

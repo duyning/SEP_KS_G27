@@ -1,11 +1,28 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · định danh.
+ * Phụ thuộc nội bộ gồm «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «HostIdentityImages», «Image», «parse».
+ * HostIdentityImages.java · F01775 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.exception.BadRequestException;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.util.Base64;
+/* Cung cấp «HostIdentityImages» trong phạm vi chủ trọ · định danh. */
 final class HostIdentityImages {
+ /* Khởi tạo «HostIdentityImages» và nhận cấu hình hoặc phụ thuộc qua tham số. */
  private HostIdentityImages() { }
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Image». */
  record Image(String contentType,byte[] bytes) { }
+ /*
+  * Thao tác chính đi qua «value.isBlank», «value.length», «value.startsWith», «Base64.getDecoder», «value.substring».
+  * Đầu vào gồm «value» (String).
+  * Trả về «Image» với các giá trị trực tiếp như «null».
+  * Có nhánh phát sinh «BadRequestException», «IllegalArgumentException».
+  * Điểm dừng trong thân hàm gồm «(value == null || value.isBlank()) → trả về sớm», «(value.length() > 7000000) → dừng bằng ngoại lệ», «(mime == null) → dừng bằng ngoại lệ».
+  */
  static Image parse(String value){
   if(value==null||value.isBlank())return null;
   if(value.length()>7_000_000)throw new BadRequestException("Ảnh định danh tối đa 5 MB.");

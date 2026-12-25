@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho phòng · loại.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «room-type-editor-sheets.tsx», «room-type-photo-editor.tsx», «profile-ui.tsx».
+ * Điểm đọc đầu tiên gồm «EditorTab», «RoomTypeScreen», «RoomTypeEditorContent», «property», «siblingRoomTypes», «propertyRooms», «dirty».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-type.tsx · F00982 · docs/modules/M05.md. Mở qua /host/room-type. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -62,8 +70,14 @@ import {
   updateHostType,
 } from '@/services/host-type-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type EditorTab = 'INFO_PHOTOS' | 'AMENITIES_FEES';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.id && /^\d+$/.test(params.id)», «params.propertyId && /^\d+$/.test(params.propertyId)».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «test», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomTypeScreen() {
   const params = useLocalSearchParams<{ id?: string; propertyId?: string }>();
   const { user } = useAuth();
@@ -80,6 +94,15 @@ export default function RoomTypeScreen() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(propertyId)», «!isEditMode || !id», «Number.isSafeInteger(propertyId) && value.propertyId !== propertyId».
+ * Nhận «{ id, propertyId, }: { id?: number propertyId: number }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useMemo [host.data.properties?.records, host.data.roomTypes?.properties, propertyId]», «useMemo [host.data.roomTypes?.roomTypes, propertyId]».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «useState», «useRef», «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+ * Các lời gọi cập nhật gồm «setTimeout», «setOriginal», «setDraft», «setBaseline», «setLoadError», «setLoading».
+ * Xử lý lỗi qua «Error», «e».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeEditorContent({
   id,
   propertyId,
@@ -91,31 +114,54 @@ function RoomTypeEditorContent({
   const reducedMotion = useReducedMotionPreference();
   const isEditMode = typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 
+  /* Trạng thái «activeTab» được cập nhật qua «setActiveTab». K03885 · Nơi đặt lại gồm handleSwitchTab, handleJumpToFirstError, handleSave. */
   const [activeTab, setActiveTab] = useState<EditorTab>('INFO_PHOTOS');
+  /* Trạng thái «draft» được cập nhật qua «setDraft» trong «RoomTypeEditorContent». K03886 · Nơi đặt lại gồm updateField, handleSave. */
   const [draft, setDraft] = useState<RoomTypeEditorDraft>(createEmptyRoomTypeEditorDraft);
+  /* Trạng thái «baseline» được cập nhật qua «setBaseline» trong «RoomTypeEditorContent». K03887 · Nơi đặt lại gồm handleSave. */
   const [baseline, setBaseline] = useState<RoomTypeEditorDraft>(createEmptyRoomTypeEditorDraft);
+  /* Trạng thái «original» được cập nhật qua «setOriginal» trong «RoomTypeEditorContent». K03888 · Nơi đặt lại gồm handleSave. */
   const [original, setOriginal] = useState<HostRoomType | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «RoomTypeEditorContent». */
   const [loading, setLoading] = useState(isEditMode);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «RoomTypeEditorContent». */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K03891 · Nơi đặt lại gồm updateField, handleSave. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «touched» được cập nhật qua «setTouched». K03892 · Nơi đặt lại gồm markTouched, handleSave. */
   const [touched, setTouched] = useState<Partial<Record<RoomTypeEditorErrorKey, boolean>>>({});
+  /* Trạng thái «showAllErrors» được cập nhật qua «setShowAllErrors». K03893 · Nơi đặt lại gồm handleJumpToFirstError, handleSave. */
   const [showAllErrors, setShowAllErrors] = useState(false);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K03894 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSave. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «saved» được cập nhật qua «setSaved». K03895 · Nơi đặt lại gồm handleSave. */
   const [saved, setSaved] = useState(false);
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
 
   // Unsaved-changes guard & auxiliary sheets
+  /* Trạng thái «discardAction» được cập nhật qua «setDiscardAction» trong «RoomTypeEditorContent». K03897 · Nơi đặt lại gồm navigateWithUnsavedGuard. */
   const [discardAction, setDiscardAction] = useState<(() => void) | null>(null);
+  /* Trạng thái «amenitySheetOpen» được cập nhật qua «setAmenitySheetOpen». */
   const [amenitySheetOpen, setAmenitySheetOpen] = useState(false);
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «deleteOpen» được cập nhật qua «setDeleteOpen». K03900 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteOpen, setDeleteOpen] = useState(false);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K03901 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K03902 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /* Trạng thái «deletedSuccess» được cập nhật qua «setDeletedSuccess». K03903 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deletedSuccess, setDeletedSuccess] = useState(false);
 
+  /* Giữ «scrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  /* Giữ «saveLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const saveLock = useRef(false);
+  /* Giữ «deleteLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const deleteLock = useRef(false);
+  /* Giữ «mounted» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -125,6 +171,11 @@ function RoomTypeEditorContent({
     };
   }, []);
 
+  /* Tính lại «property» khi phụ thuộc thay đổi, gồm «host.data.properties.records», «host.data.roomTypes.properties», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(propertyId)».
+   * Điểm gọi chính gồm «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+   */
   const property = useMemo(() => {
     if (!Number.isSafeInteger(propertyId)) return undefined;
     return (
@@ -133,16 +184,21 @@ function RoomTypeEditorContent({
     );
   }, [host.data.properties?.records, host.data.roomTypes?.properties, propertyId]);
 
+  /* Tính lại «siblingRoomTypes» khi phụ thuộc thay đổi, gồm «host.data.roomTypes.roomTypes», «propertyId». */
+  /* Điểm gọi chính gồm «filter». */
   const siblingRoomTypes = useMemo(
     () => (host.data.roomTypes?.roomTypes || []).filter(item => item.propertyId === propertyId),
     [host.data.roomTypes?.roomTypes, propertyId]
   );
 
+  /* Tính lại «propertyRooms» khi phụ thuộc thay đổi, gồm «host.data.rooms.rooms», «propertyId». */
+  /* Điểm gọi chính gồm «host.data.rooms.rooms.filter». */
   const propertyRooms = useMemo(
     () => host.data.rooms?.rooms.filter(r => r.propertyId === propertyId),
     [host.data.rooms?.rooms, propertyId]
   );
 
+  /* Hiệu ứng liên quan đến «setTimeout», «controller.abort», «tokenStore.get» khi phụ thuộc thay đổi, gồm «attempt», «id», «isEditMode», «propertyId». Hàm trả về phụ trách dọn dẹp. K03912 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout. */
   useEffect(() => {
     if (!isEditMode || !id) return;
     const controller = new AbortController();
@@ -198,8 +254,12 @@ function RoomTypeEditorContent({
         : ['ACTIVE', 'VISIBLE'].includes(property.displayStatus))
   );
 
+  /* Tính lại «dirty» khi phụ thuộc thay đổi, gồm «draft», «baseline». */
+  /* Điểm gọi chính gồm «isRoomTypeDraftDirty». */
   const dirty = useMemo(() => isRoomTypeDraftDirty(draft, baseline), [draft, baseline]);
 
+  /* Tính lại «liveErrors» khi phụ thuộc thay đổi, gồm «draft», «id», «siblingRoomTypes». */
+  /* Điểm gọi chính gồm «validateRoomTypeEditorDraft». */
   const liveErrors = useMemo(
     () =>
       validateRoomTypeEditorDraft(draft, {
@@ -210,8 +270,12 @@ function RoomTypeEditorContent({
   );
 
   const isValid = Object.keys(liveErrors).length === 0;
+  /* Tính lại «photoSummary» khi phụ thuộc thay đổi, gồm «draft». */
+  /* Điểm gọi chính gồm «activeRoomTypePhotos». */
   const photoSummary = useMemo(() => activeRoomTypePhotos(draft), [draft]);
 
+  /* Tính lại «visibleErrors» khi phụ thuộc thay đổi, gồm «liveErrors», «showAllErrors», «touched». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «showAllErrors», «touched[k] || k === 'photos'». */
   const visibleErrors = useMemo(() => {
     if (showAllErrors) return liveErrors;
     const filtered: Partial<Record<RoomTypeEditorErrorKey, string>> = {};
@@ -223,13 +287,25 @@ function RoomTypeEditorContent({
     return filtered;
   }, [liveErrors, showAllErrors, touched]);
 
+  /* Tính lại «tabErrorCounts» khi phụ thuộc thay đổi, gồm «liveErrors», «showAllErrors», «visibleErrors». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «showAllErrors».
+   * Điểm gọi chính gồm «sectionErrorCounts».
+   */
   const tabErrorCounts = useMemo(
     () => sectionErrorCounts(showAllErrors ? liveErrors : visibleErrors),
     [liveErrors, showAllErrors, visibleErrors]
   );
 
+  /* Tính lại «allTabErrorCounts» khi phụ thuộc thay đổi, gồm «liveErrors». */
+  /* Điểm gọi chính gồm «sectionErrorCounts». */
   const allTabErrorCounts = useMemo(() => sectionErrorCounts(liveErrors), [liveErrors]);
 
+  /* Tính lại «inventory» khi phụ thuộc thay đổi, gồm «original», «propertyRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «original».
+   * Điểm gọi chính gồm «roomTypeInventory».
+   */
   const inventory = useMemo(
     () => (original ? roomTypeInventory(original, propertyRooms) : null),
     [original, propertyRooms]
@@ -242,6 +318,7 @@ function RoomTypeEditorContent({
     }
   });
 
+  /* Hiệu ứng liên quan đến «router.canGoBack», «router.back», «router.replace» khi phụ thuộc thay đổi, gồm «propertyId», «saved». */
   useEffect(() => {
     if (saved) {
       if (router.canGoBack()) {
@@ -257,10 +334,24 @@ function RoomTypeEditorContent({
     }
   }, [propertyId, saved]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev[key]».
+   * Nhận «key: RoomTypeEditorErrorKey» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setTouched».
+   * Điểm gọi trong mã gồm «updateField».
+   * H04160 nhận thao tác từ E04257, E04259, E04261.
+   */
   const markTouched = (key: RoomTypeEditorErrorKey) => {
     setTouched(prev => (prev[key] ? prev : { ...prev, [key]: true }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key in liveErrors || touched[key as RoomTypeEditorErrorKey]».
+   * Nhận «key: K», «value: RoomTypeEditorDraft[K]» từ bên gọi.
+   * Điểm gọi chính gồm «markTouched».
+   * Các lời gọi cập nhật gồm «setDraft», «setSubmitError».
+   * H04161 nhận thao tác từ E04256, E04258, E04260.
+   */
   const updateField = <K extends keyof RoomTypeEditorDraft>(
     key: K,
     value: RoomTypeEditorDraft[K]
@@ -272,6 +363,14 @@ function RoomTypeEditorContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «dirty && !saved».
+   * Nhận «action: () => void» từ bên gọi.
+   * Điểm gọi chính gồm «action».
+   * Các lời gọi cập nhật gồm «setDiscardAction».
+   * Điểm gọi trong mã gồm «handleBackPress».
+   * H04162 nhận thao tác từ E04277, E04278, E04281.
+   */
   const navigateWithUnsavedGuard = (action: () => void) => {
     if (dirty && !saved) {
       setDiscardAction(() => action);
@@ -280,6 +379,11 @@ function RoomTypeEditorContent({
     action();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || deleteBusy», «router.canGoBack()», «Number.isSafeInteger(propertyId)».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «navigateWithUnsavedGuard», «router.replace», «String».
+   * H04163 nhận thao tác từ E04251.
+   */
   const handleBackPress = () => {
     if (busy || deleteBusy) return;
     if (router.canGoBack()) {
@@ -296,6 +400,13 @@ function RoomTypeEditorContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next === activeTab».
+   * Nhận «next: EditorTab» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «scrollRef.current.scrollTo».
+   * Các lời gọi cập nhật gồm «setActiveTab».
+   * H04164 nhận thao tác từ E04254, E04255.
+   */
   const handleSwitchTab = (next: EditorTab) => {
     if (next === activeTab) return;
     triggerHaptic('selection');
@@ -303,6 +414,12 @@ function RoomTypeEditorContent({
     scrollRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allTabErrorCounts.infoErrors > 0», «allTabErrorCounts.amenitiesFeesErrors > 0».
+   * Điểm gọi chính gồm «scrollRef.current.scrollTo».
+   * Các lời gọi cập nhật gồm «setShowAllErrors», «setActiveTab».
+   * H04165 nhận thao tác từ E04272.
+   */
   const handleJumpToFirstError = () => {
     setShowAllErrors(true);
     if (allTabErrorCounts.infoErrors > 0) {
@@ -313,6 +430,14 @@ function RoomTypeEditorContent({
     scrollRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «saveLock.current || !property || !canEdit || loading || (isEditMode && !original)», «Object.keys(errors).length > 0», «counts.infoErrors > 0 && activeTab !== 'INFO_PHOTOS'».
+   * Điểm gọi chính gồm «validateRoomTypeEditorDraft», «triggerHaptic», «sectionErrorCounts», «scrollRef.current.scrollTo», «buildRoomTypeUpdatePayload», «draft.newPhotos.filter».
+   * Các lời gọi cập nhật gồm «setShowAllErrors», «setActiveTab», «setBusy», «setSubmitError», «setOriginal», «setDraft».
+   * Xử lý lỗi qua «HostError», «e».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04166 nhận thao tác từ E04273.
+   */
   const handleSave = async () => {
     if (saveLock.current || !property || !canEdit || loading || (isEditMode && !original)) {
       return;
@@ -396,6 +521,13 @@ function RoomTypeEditorContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!id || !original || deleteLock.current», «mounted.current», «e instanceof Error».
+   * Điểm gọi chính gồm «host.store.mutate», «deleteHostRoomType», «triggerHaptic», «router.replace», «String».
+   * Các lời gọi cập nhật gồm «setDeleteBusy», «setDeleteError», «setDeletedSuccess», «setDeleteOpen».
+   * Xử lý lỗi qua «e».
+   * H04167 nhận thao tác từ E04282.
+   */
   const handleConfirmDelete = async () => {
     if (!id || !original || deleteLock.current) return;
     deleteLock.current = true;
@@ -434,6 +566,8 @@ function RoomTypeEditorContent({
     }
   };
 
+  /* Tính lại «depositHint» khi phụ thuộc thay đổi, gồm «draft.deposit», «draft.price». */
+  /* Điểm gọi chính gồm «formatDepositHint». */
   const depositHint = useMemo(
     () => formatDepositHint(draft.deposit, draft.price),
     [draft.deposit, draft.price]
@@ -461,7 +595,7 @@ function RoomTypeEditorContent({
           accessibilityLabel="Quay lại"
           disabled={busy || deleteBusy}
           style={[s.headerIconBtn, (busy || deleteBusy) && { opacity: 0.45 }]}
-          onPress={handleBackPress}
+          /* khóa khi busy || deleteBusy · xét busy || deleteBusy. E04251 → H04163. */ onPress={handleBackPress}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -483,7 +617,7 @@ function RoomTypeEditorContent({
             accessibilityLabel="Tùy chọn loại phòng"
             disabled={busy || deleteBusy}
             style={[s.headerIconBtn, (busy || deleteBusy) && { opacity: 0.45 }]}
-            onPress={() => setMenuOpen(true)}
+            /* khóa khi busy || deleteBusy · hiển thị phụ thuộc nhánh của isEditMode && original · cập nhật qua setMenuOpen. E04252. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
           >
             <Feather name="more-horizontal" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -517,7 +651,7 @@ function RoomTypeEditorContent({
           </Text>
           <PrimaryButton
             title="Thử lại"
-            onPress={() => {
+            /* «Thử lại» · hiển thị phụ thuộc nhánh của !property || (isEditMode && !original) · cập nhật qua setLoading, setLoadError, setAttempt. E04253. */ onPress={() => {
               setLoading(isEditMode);
               setLoadError(null);
               setAttempt(v => v + 1);
@@ -535,7 +669,7 @@ function RoomTypeEditorContent({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activeTab === 'INFO_PHOTOS' }}
                 style={[s.segmentTab, activeTab === 'INFO_PHOTOS' && s.segmentTabActive]}
-                onPress={() => handleSwitchTab('INFO_PHOTOS')}
+                /* hiển thị phụ thuộc nhánh của !property || (isEditMode && !original) · xét next === activeTab · cập nhật qua setActiveTab. E04254 → H04164. */ onPress={() => handleSwitchTab('INFO_PHOTOS')}
               >
                 <Text
                   style={[
@@ -554,7 +688,7 @@ function RoomTypeEditorContent({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activeTab === 'AMENITIES_FEES' }}
                 style={[s.segmentTab, activeTab === 'AMENITIES_FEES' && s.segmentTabActive]}
-                onPress={() => handleSwitchTab('AMENITIES_FEES')}
+                /* hiển thị phụ thuộc nhánh của !property || (isEditMode && !original) · xét next === activeTab · cập nhật qua setActiveTab. E04255 → H04164. */ onPress={() => handleSwitchTab('AMENITIES_FEES')}
               >
                 <Text
                   style={[
@@ -609,8 +743,8 @@ function RoomTypeEditorContent({
                       </Text>
                       <TextInput
                         value={draft.roomType}
-                        onChangeText={v => updateField('roomType', v)}
-                        onBlur={() => markTouched('roomType')}
+                        /* «VD: Phòng khép kín có ban công» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04256 → H04161. */ onChangeText={v => updateField('roomType', v)}
+                        /* «VD: Phòng khép kín có ban công» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04257 → H04160. */ onBlur={() => markTouched('roomType')}
                         maxLength={ROOM_TYPE_MAX_NAME_LENGTH}
                         editable={!busy && canEdit}
                         placeholder="VD: Phòng khép kín có ban công"
@@ -643,8 +777,8 @@ function RoomTypeEditorContent({
                         >
                           <TextInput
                             value={draft.areaSqm}
-                            onChangeText={v => updateField('areaSqm', sanitizeAreaInput(v))}
-                            onBlur={() => markTouched('areaSqm')}
+                            /* «25» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04258 → H04161, H05286. */ onChangeText={v => updateField('areaSqm', sanitizeAreaInput(v))}
+                            /* «25» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04259 → H04160. */ onBlur={() => markTouched('areaSqm')}
                             keyboardType="decimal-pad"
                             maxLength={8}
                             editable={!busy && canEdit}
@@ -672,8 +806,8 @@ function RoomTypeEditorContent({
                         >
                           <TextInput
                             value={draft.capacity}
-                            onChangeText={v => updateField('capacity', sanitizeCapacityInput(v))}
-                            onBlur={() => markTouched('capacity')}
+                            /* «2» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04260 → H04161, H05287. */ onChangeText={v => updateField('capacity', sanitizeCapacityInput(v))}
+                            /* «2» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04261 → H04160. */ onBlur={() => markTouched('capacity')}
                             keyboardType="number-pad"
                             maxLength={2}
                             editable={!busy && canEdit}
@@ -703,8 +837,8 @@ function RoomTypeEditorContent({
                       >
                         <TextInput
                           value={formatVndIntegerInput(draft.price)}
-                          onChangeText={v => updateField('price', parseVndDigitsInput(v))}
-                          onBlur={() => markTouched('price')}
+                          /* «VD: 3.500.000» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04262 → H04161, H05285. */ onChangeText={v => updateField('price', parseVndDigitsInput(v))}
+                          /* «VD: 3.500.000» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04263 → H04160. */ onBlur={() => markTouched('price')}
                           keyboardType="number-pad"
                           maxLength={14}
                           editable={!busy && canEdit}
@@ -731,8 +865,8 @@ function RoomTypeEditorContent({
                       >
                         <TextInput
                           value={formatVndIntegerInput(draft.deposit)}
-                          onChangeText={v => updateField('deposit', parseVndDigitsInput(v))}
-                          onBlur={() => markTouched('deposit')}
+                          /* «Theo giá thuê (1 tháng)» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04264 → H04161, H05285. */ onChangeText={v => updateField('deposit', parseVndDigitsInput(v))}
+                          /* «Theo giá thuê (1 tháng)» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04265 → H04160. */ onBlur={() => markTouched('deposit')}
                           keyboardType="number-pad"
                           maxLength={14}
                           editable={!busy && canEdit}
@@ -763,8 +897,8 @@ function RoomTypeEditorContent({
                       <Text style={s.label}>Mô tả loại phòng</Text>
                       <TextInput
                         value={draft.description}
-                        onChangeText={v => updateField('description', v)}
-                        onBlur={() => markTouched('description')}
+                        /* «Mô tả không gian, nội thất, hướng phòng hoặc điểm nổi bật...» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04266 → H04161. */ onChangeText={v => updateField('description', v)}
+                        /* «Mô tả không gian, nội thất, hướng phòng hoặc điểm nổi bật...» · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · xét prev[key] · cập nhật qua setTouched. E04267 → H04160. */ onBlur={() => markTouched('description')}
                         multiline
                         numberOfLines={4}
                         maxLength={ROOM_TYPE_MAX_DESCRIPTION_LENGTH}
@@ -806,7 +940,7 @@ function RoomTypeEditorContent({
                     imageToken={host.imageToken}
                     disabled={busy || !canEdit}
                     error={visibleErrors.photos}
-                    onChangeImages={updater => {
+                    /* khóa khi busy || !canEdit · hiển thị phụ thuộc activeTab === 'INFO_PHOTOS' · cập nhật qua setDraft, setSubmitError. E04268. */ onChangeImages={updater => {
                       setDraft(prev => {
                         const next = updater({
                           existingImages: prev.existingImages,
@@ -874,7 +1008,7 @@ function RoomTypeEditorContent({
                       accessibilityRole="button"
                       accessibilityLabel="Chỉnh sửa tiện nghi"
                       style={[s.editAmenitiesBtn, (busy || !canEdit) && { opacity: 0.5 }]}
-                      onPress={() => setAmenitySheetOpen(true)}
+                      /* khóa khi busy || !canEdit · hiển thị phụ thuộc activeTab === 'AMENITIES_FEES' · cập nhật qua setAmenitySheetOpen. E04269. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAmenitySheetOpen(true)}
                     >
                       <Feather name="sliders" size={15} color={c.primary} />
                       <Text style={s.editAmenitiesBtnText}>Chỉnh sửa tiện nghi</Text>
@@ -924,8 +1058,8 @@ function RoomTypeEditorContent({
                             >
                               <TextInput
                                 value={formatVndIntegerInput(rawVal)}
-                                onChangeText={v => updateField(fee.key, parseVndDigitsInput(v))}
-                                onBlur={() => markTouched(fee.key)}
+                                /* «fee.placeholder» · hiển thị phụ thuộc activeTab === 'AMENITIES_FEES' · xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04270 → H04161, H05285. */ onChangeText={v => updateField(fee.key, parseVndDigitsInput(v))}
+                                /* «fee.placeholder» · hiển thị phụ thuộc activeTab === 'AMENITIES_FEES' · xét prev[key] · cập nhật qua setTouched. E04271 → H04160. */ onBlur={() => markTouched(fee.key)}
                                 keyboardType="number-pad"
                                 maxLength={14}
                                 editable={!busy && canEdit}
@@ -955,7 +1089,7 @@ function RoomTypeEditorContent({
                   scaleTo={0.99}
                   style={s.validationPrompt}
                   accessibilityRole="button"
-                  onPress={handleJumpToFirstError}
+                  /* hiển thị phụ thuộc nhánh của dirty && !isValid && totalErrorsCount > 0 · xét allTabErrorCounts.infoErrors > 0 · cập nhật qua setShowAllErrors, setActiveTab. E04272 → H04165. */ onPress={handleJumpToFirstError}
                 >
                   <Feather name="alert-circle" size={14} color={c.error} />
                   <Text style={s.validationPromptText} numberOfLines={1}>
@@ -972,7 +1106,7 @@ function RoomTypeEditorContent({
                 accessibilityLabel={isEditMode ? 'Lưu thay đổi' : 'Tạo loại phòng'}
                 accessibilityState={{ disabled: !canSubmit, busy }}
                 style={[s.saveBtn, !canSubmit && s.saveBtnDisabled]}
-                onPress={() => {
+                /* khóa khi !canSubmit · hiển thị phụ thuộc nhánh của !property || (isEditMode && !original) · xét saveLock.current || !property || !canEdit || loading || (isEditMode && !original) · cập nhật qua setShowAllErrors, setActiveTab, setBusy. E04273 → H04166. */ onPress={() => {
                   void handleSave();
                 }}
               >
@@ -998,8 +1132,8 @@ function RoomTypeEditorContent({
       <RoomTypeAmenitiesSheet
         visible={amenitySheetOpen}
         selected={draft.amenities}
-        onClose={() => setAmenitySheetOpen(false)}
-        onApply={next => {
+        /* cập nhật qua setAmenitySheetOpen. E04274. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setAmenitySheetOpen(false)}
+        /* xét key in liveErrors || touched[key as RoomTypeEditorErrorKey] · cập nhật qua setDraft, setSubmitError. E04275 → H04161. */ onApply={next => {
           updateField('amenities', next);
         }}
       />
@@ -1014,8 +1148,8 @@ function RoomTypeEditorContent({
           canDelete={host.allowed}
           showEdit={false}
           showViewDetail
-          onClose={() => setMenuOpen(false)}
-          onViewDetail={() => {
+          /* hiển thị phụ thuộc isEditMode && original · cập nhật qua setMenuOpen. E04276. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuOpen(false)}
+          /* hiển thị phụ thuộc isEditMode && original · xét dirty && !saved · cập nhật qua setDiscardAction. E04277 → H04162. */ onViewDetail={() => {
             navigateWithUnsavedGuard(() => {
               router.replace({
                 pathname: '/host/room-type-detail',
@@ -1026,7 +1160,7 @@ function RoomTypeEditorContent({
               });
             });
           }}
-          onManageRooms={() => {
+          /* hiển thị phụ thuộc isEditMode && original · xét dirty && !saved · cập nhật qua setDiscardAction. E04278 → H04162. */ onManageRooms={() => {
             navigateWithUnsavedGuard(() => {
               router.push({
                 pathname: '/host/rooms',
@@ -1037,7 +1171,7 @@ function RoomTypeEditorContent({
               });
             });
           }}
-          onDelete={() => {
+          /* hiển thị phụ thuộc isEditMode && original · cập nhật qua setDeleteError, setDeleteOpen. E04279. */ onDelete={() => {
             setDeleteError(null);
             setDeleteOpen(true);
           }}
@@ -1053,13 +1187,13 @@ function RoomTypeEditorContent({
           canManage={host.allowed}
           busy={deleteBusy}
           error={deleteError}
-          onClose={() => {
+          /* hiển thị phụ thuộc isEditMode && original · cập nhật qua setDeleteOpen, setDeleteError. E04280. */ onClose={() => {
             if (!deleteBusy) {
               setDeleteOpen(false);
               setDeleteError(null);
             }
           }}
-          onInspectRooms={() => {
+          /* hiển thị phụ thuộc isEditMode && original · xét dirty && !saved · cập nhật qua setDeleteOpen, setDeleteError, setDiscardAction. E04281 → H04162. */ onInspectRooms={() => {
             setDeleteOpen(false);
             setDeleteError(null);
             navigateWithUnsavedGuard(() => {
@@ -1072,7 +1206,7 @@ function RoomTypeEditorContent({
               });
             });
           }}
-          onConfirmDelete={() => {
+          /* hiển thị phụ thuộc isEditMode && original · xét !id || !original || deleteLock.current · cập nhật qua setDeleteBusy, setDeleteError, setDeletedSuccess. E04282 → H04167. */ onConfirmDelete={() => {
             void handleConfirmDelete();
           }}
         />
@@ -1085,8 +1219,8 @@ function RoomTypeEditorContent({
           description="Các thay đổi của loại phòng này chưa được lưu. Bạn muốn tiếp tục chỉnh sửa hay bỏ thay đổi?"
           cancelLabel="Tiếp tục chỉnh sửa"
           confirmLabel="Bỏ thay đổi"
-          onCancel={() => setDiscardAction(null)}
-          onConfirm={() => {
+          /* «Bạn có thay đổi chưa lưu» · hiển thị phụ thuộc discardAction · cập nhật qua setDiscardAction. E04283. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setDiscardAction(null)}
+          /* «Bạn có thay đổi chưa lưu» · hiển thị phụ thuộc discardAction · cập nhật qua setDiscardAction. E04284. */ onConfirm={() => {
             const leave = discardAction;
             setDiscardAction(null);
             leave();
@@ -1097,6 +1231,10 @@ function RoomTypeEditorContent({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ message }: { message: string }» từ bên gọi.
+ */
 function FieldError({ message }: { message: string }) {
   return (
     <View style={s.fieldErrRow} accessibilityRole="alert">

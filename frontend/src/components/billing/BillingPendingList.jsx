@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «host-management.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Điểm đọc đầu tiên gồm «amountText», «isUtilFinalized», «isCandidateReady», «UtilityChargeCell», «BillingPendingList», «pendingList», «stats».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingPendingList.jsx · F00290 · docs/modules/M02.md.
+ */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -26,12 +34,28 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «UtilityChargeCell», «BillingPendingList».
+ * H01260 được tham chiếu từ UtilityChargeCell, BillingPendingList.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Kiểm tra điều kiện «isUtilFinalized» trong phạm vi hóa đơn và công nợ.
+ * Nhận «status» · trạng thái từ bên gọi.
+ * Điểm gọi trong mã gồm «isCandidateReady», «BillingPendingList», «stats».
+ * H01261 được tham chiếu từ isCandidateReady, BillingPendingList.
+ */
 function isUtilFinalized(status) {
   return status === 'FINALIZED' || status === 'BILLED';
 }
 
+/*
+ * Điểm gọi chính gồm «Boolean», «isUtilFinalized».
+ * Nhận «c» từ bên gọi.
+ */
 function isCandidateReady(c) {
   return (
     !c.issue &&
@@ -43,6 +67,12 @@ function isCandidateReady(c) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'FINALIZED' || status === 'BILLED'», «status === 'SAVED'», «status === 'FUTURE_LEASE'».
+ * Nhận «{ finalized, finalizedAmount, draftAmount, status }» từ bên gọi.
+ * Điểm gọi chính gồm «amountText».
+ * Trả về cây giao diện cho React render.
+ */
 function UtilityChargeCell({ finalized, finalizedAmount, draftAmount, status }) {
   const label = candidateUtilityStatuses[status] || 'Chưa ghi';
   const tone =
@@ -78,6 +108,13 @@ function UtilityChargeCell({ finalized, finalizedAmount, draftAmount, status }) 
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «showBilled», «quickFilter === 'READY'», «quickFilter === 'UNFINALIZED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [candidates]», «useMemo [pendingList]», «useMemo [candidates, pendingList, showBilled, quickFilter]».
+ * Điểm gọi chính gồm «useState», «candidates.filter», «pendingList.filter», «isUtilFinalized», «base.filter», «visible.filter».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingPendingList({
   candidates,
   bills,
@@ -91,13 +128,20 @@ export default function BillingPendingList({
   onOpenBill,
   onBulkCreate,
 }) {
+  /* Trạng thái «selectedKeys» được cập nhật qua «setSelectedKeys». K01382 · Nơi đặt lại gồm toggleRow, toggleAll, executeBulk. */
   const [selectedKeys, setSelectedKeys] = useState(() => new Set());
+  /* Trạng thái «quickFilter» được cập nhật qua «setQuickFilter». */
   const [quickFilter, setQuickFilter] = useState('ALL'); // ALL | READY | UNFINALIZED | NO_SCHEDULE
+  /* Trạng thái «bulkConfirm» được cập nhật qua «setBulkConfirm». K01384 · Nơi đặt lại gồm executeBulk. */
   const [bulkConfirm, setBulkConfirm] = useState(false);
 
+  /* Tính lại «pendingList» khi phụ thuộc thay đổi, gồm «candidates». */
+  /* Điểm gọi chính gồm «candidates.filter». */
   const pendingList = useMemo(() => candidates.filter(candidateNeedsBilling), [candidates]);
   const alreadyBilledCount = candidates.length - pendingList.length;
 
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «pendingList». */
+  /* Điểm gọi chính gồm «pendingList.filter», «isUtilFinalized». */
   const stats = useMemo(() => {
     const readyCount = pendingList.filter(isCandidateReady).length;
     const noScheduleCount = pendingList.filter(c => !c.schedule && !c.mainBillId).length;
@@ -115,6 +159,11 @@ export default function BillingPendingList({
     };
   }, [pendingList]);
 
+  /* Tính lại «visible» khi phụ thuộc thay đổi, gồm «candidates», «pendingList», «showBilled», «quickFilter». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «showBilled», «quickFilter === 'READY'», «quickFilter === 'UNFINALIZED'».
+   * Điểm gọi chính gồm «base.filter», «isUtilFinalized».
+   */
   const visible = useMemo(() => {
     const base = showBilled ? candidates : pendingList;
     if (quickFilter === 'READY') return base.filter(isCandidateReady);
@@ -127,16 +176,22 @@ export default function BillingPendingList({
     return base;
   }, [candidates, pendingList, showBilled, quickFilter]);
 
+  /* Tính lại «selectable» khi phụ thuộc thay đổi, gồm «visible». */
+  /* Điểm gọi chính gồm «visible.filter», «vndValue». */
   const selectable = useMemo(
     () => visible.filter(c => !c.issue && !c.mainBillId && vndValue(c.estimatedTotal) > 0n),
     [visible]
   );
 
+  /* Tính lại «selectedCandidates» khi phụ thuộc thay đổi, gồm «selectable», «selectedKeys». */
+  /* Điểm gọi chính gồm «selectable.filter», «selectedKeys.has». */
   const selectedCandidates = useMemo(
     () => selectable.filter(c => selectedKeys.has(c.tenancyKey)),
     [selectable, selectedKeys]
   );
 
+  /* Tính lại «selectedEstimatedTotal» khi phụ thuộc thay đổi, gồm «selectedCandidates». */
+  /* Điểm gọi chính gồm «selectedCandidates.reduce», «vndValue». */
   const selectedEstimatedTotal = useMemo(
     () => selectedCandidates.reduce((acc, c) => acc + vndValue(c.estimatedTotal), 0n),
     [selectedCandidates]
@@ -149,6 +204,13 @@ export default function BillingPendingList({
     c => !isUtilFinalized(c.electricityStatus) || !isUtilFinalized(c.waterStatus)
   ).length;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedKeys».
+   * H01271 nhận thao tác từ E01404.
+   */
   const toggleRow = key => {
     setSelectedKeys(prev => {
       const next = new Set(prev);
@@ -158,11 +220,24 @@ export default function BillingPendingList({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allSelected».
+   * Điểm gọi chính gồm «selectable.map».
+   * Các lời gọi cập nhật gồm «setSelectedKeys».
+   * H01272 nhận thao tác từ E01403.
+   */
   const toggleAll = () => {
     if (allSelected) setSelectedKeys(new Set());
     else setSelectedKeys(new Set(selectable.map(c => c.tenancyKey)));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!keys.length».
+   * Nhận «{ issueImmediately, openSendAfter = false }» từ bên gọi.
+   * Điểm gọi chính gồm «selectedCandidates.map», «onBulkCreate».
+   * Các lời gọi cập nhật gồm «setBulkConfirm», «setSelectedKeys».
+   * H01273 nhận thao tác từ E01417, E01418, E01419.
+   */
   const executeBulk = ({ issueImmediately, openSendAfter = false }) => {
     const keys = selectedCandidates.map(c => c.tenancyKey);
     setBulkConfirm(false);
@@ -204,7 +279,7 @@ export default function BillingPendingList({
               <input
                 type="checkbox"
                 checked={showBilled}
-                onChange={event => onToggleShowBilled(event.target.checked)}
+                /* hiển thị phụ thuộc alreadyBilledCount > 0. E01400. */ onChange={event => onToggleShowBilled(event.target.checked)}
               />
               <span>Hiện đã lập ({alreadyBilledCount})</span>
             </label>
@@ -222,7 +297,7 @@ export default function BillingPendingList({
               key={key}
               type="button"
               className={`hb-quick-pill ${quickFilter === key ? 'is-active' : ''}`}
-              onClick={() => setQuickFilter(key)}
+              /* cập nhật qua setQuickFilter. E01401. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setQuickFilter(key)}
             >
               {label}
             </button>
@@ -251,7 +326,7 @@ export default function BillingPendingList({
           </p>
           {quickFilter !== 'ALL' && (
             <div className="hb-empty-actions">
-              <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setQuickFilter('ALL')}>
+              <button type="button" className="hb-btn hb-btn-secondary" /* «Xem tất cả» · hiển thị phụ thuộc quickFilter !== 'ALL' · cập nhật qua setQuickFilter. E01402. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setQuickFilter('ALL')}>
                 Xem tất cả
               </button>
             </div>
@@ -272,7 +347,7 @@ export default function BillingPendingList({
                         if (el) el.indeterminate = someSelected;
                       }}
                       disabled={selectable.length === 0}
-                      onChange={toggleAll}
+                      /* «Chọn tất cả đợt thuê hợp lệ» · khóa khi selectable.length === 0 · hiển thị phụ thuộc nhánh của !visible.length · xét allSelected · cập nhật qua setSelectedKeys. E01403 → H01272. */ onChange={toggleAll}
                     />
                   </th>
                   <th scope="col">Phòng / Người thuê</th>
@@ -314,7 +389,7 @@ export default function BillingPendingList({
                           aria-label={`Chọn ${roomLabel}`}
                           checked={checked}
                           disabled={!canSelect}
-                          onChange={() => toggleRow(candidate.tenancyKey)}
+                          /* khóa khi !canSelect · hiển thị phụ thuộc nhánh của !visible.length · xét next.has(key) · cập nhật qua setSelectedKeys. E01404 → H01271. */ onChange={() => toggleRow(candidate.tenancyKey)}
                         />
                       </td>
 
@@ -412,7 +487,7 @@ export default function BillingPendingList({
                               <button
                                 type="button"
                                 className="hb-btn hb-btn-secondary hb-btn-sm"
-                                onClick={() => onOpenBill(main)}
+                                /* hiển thị phụ thuộc nhánh của main. E01405. */ onClick={() => onOpenBill(main)}
                               >
                                 <Eye size={13} aria-hidden="true" />
                                 <span>{main.status === 'DRAFT' ? 'Sửa nháp' : 'Xem phiếu'}</span>
@@ -421,7 +496,7 @@ export default function BillingPendingList({
                                 <button
                                   type="button"
                                   className="hb-btn hb-btn-secondary hb-btn-sm"
-                                  onClick={() => onOpenBill(supplemental)}
+                                  /* hiển thị phụ thuộc nhánh của supplemental. E01406. */ onClick={() => onOpenBill(supplemental)}
                                 >
                                   <span>Phiếu ĐN</span>
                                 </button>
@@ -430,7 +505,7 @@ export default function BillingPendingList({
                                   <button
                                     type="button"
                                     className="hb-btn hb-btn-primary hb-btn-sm"
-                                    onClick={() => onDraft(candidate, 'UTILITIES')}
+                                    /* hiển thị phụ thuộc needsSupplemental. E01407. */ onClick={() => onDraft(candidate, 'UTILITIES')}
                                   >
                                     <Plus size={13} aria-hidden="true" />
                                     <span>Phiếu ĐN</span>
@@ -444,7 +519,7 @@ export default function BillingPendingList({
                             <button
                               type="button"
                               className="hb-btn hb-btn-tonal hb-btn-sm"
-                              onClick={() => onSchedule(candidate)}
+                              /* hiển thị phụ thuộc nhánh của !candidate.schedule. E01408. */ onClick={() => onSchedule(candidate)}
                             >
                               <CalendarClock size={13} aria-hidden="true" />
                               <span>Thiết lập chu kỳ</span>
@@ -454,7 +529,7 @@ export default function BillingPendingList({
                               {!isUtilFinalized(elecStatus) && elecStatus !== 'FUTURE_LEASE' && (
                                 <Link
                                   className="hb-btn hb-btn-secondary hb-btn-sm"
-                                  to={elecLink}
+                                  /* «Mở trang Quản lý điện để ghi & chốt chỉ số» · Đích theo to · hiển thị phụ thuộc !isUtilFinalized(elecStatus) && elecStatus !== 'FUTURE_LEASE'. E01409. */ to={elecLink}
                                   title="Mở trang Quản lý điện để ghi & chốt chỉ số"
                                 >
                                   <Zap size={13} aria-hidden="true" />
@@ -464,7 +539,7 @@ export default function BillingPendingList({
                               {isUtilFinalized(elecStatus) && !isUtilFinalized(waterStatus) && waterStatus !== 'FUTURE_LEASE' && (
                                 <Link
                                   className="hb-btn hb-btn-secondary hb-btn-sm"
-                                  to={waterLink}
+                                  /* «Mở trang Quản lý nước để ghi & chốt tiền nước» · Đích theo to · hiển thị phụ thuộc isUtilFinalized(elecStatus) && !isUtilFinalized(waterStatus) && waterStatus !== 'FUTURE_LEASE'. E01410. */ to={waterLink}
                                   title="Mở trang Quản lý nước để ghi & chốt tiền nước"
                                 >
                                   <Droplets size={13} aria-hidden="true" />
@@ -477,7 +552,7 @@ export default function BillingPendingList({
                                   className="hb-btn hb-btn-ghost hb-btn-sm"
                                   title="Chỉnh chu kỳ thu tiền phòng"
                                   aria-label={`Chu kỳ thu ${roomLabel}`}
-                                  onClick={() => onSchedule(candidate)}
+                                  /* hiển thị phụ thuộc !candidate.scheduleLocked. E01411. */ onClick={() => onSchedule(candidate)}
                                 >
                                   <CalendarClock size={14} aria-hidden="true" />
                                 </button>
@@ -485,7 +560,7 @@ export default function BillingPendingList({
                               <button
                                 type="button"
                                 className="hb-btn hb-btn-primary hb-btn-sm"
-                                onClick={() => onDraft(candidate, 'MAIN')}
+                                /* hiển thị phụ thuộc nhánh của !candidate.schedule. E01412. */ onClick={() => onDraft(candidate, 'MAIN')}
                               >
                                 <Plus size={13} aria-hidden="true" />
                                 <span>Lập phiếu</span>
@@ -522,7 +597,7 @@ export default function BillingPendingList({
                   <button
                     type="button"
                     className="hb-btn hb-btn-secondary hb-btn-sm"
-                    onClick={() => setSelectedKeys(new Set())}
+                    /* «Bỏ chọn» · hiển thị phụ thuộc selectedCandidates.length > 0 · cập nhật qua setSelectedKeys. E01413. */ onClick={() => setSelectedKeys(new Set())}
                   >
                     Bỏ chọn
                   </button>
@@ -531,7 +606,7 @@ export default function BillingPendingList({
                   type="button"
                   className="hb-btn hb-btn-primary"
                   disabled={busy || selectedCandidates.length === 0}
-                  onClick={() => setBulkConfirm(true)}
+                  /* khóa khi busy || selectedCandidates.length === 0 · hiển thị phụ thuộc selectable.length > 0 && onBulkCreate · cập nhật qua setBulkConfirm. E01414. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setBulkConfirm(true)}
                 >
                   {busy ? (
                     <LoaderCircle size={15} className="spin" aria-hidden="true" />
@@ -551,7 +626,7 @@ export default function BillingPendingList({
       {bulkConfirm && (
         <Modal
           title={`Lập phiếu thu hàng loạt (${selectedCandidates.length} phòng)`}
-          onClose={() => setBulkConfirm(false)}
+          /* hiển thị phụ thuộc bulkConfirm · cập nhật qua setBulkConfirm. E01415. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setBulkConfirm(false)}
           className="hb-confirm-modal"
         >
           <div className="hb-send-body">
@@ -573,27 +648,27 @@ export default function BillingPendingList({
               <strong>{selectedCandidates.length} đợt thuê</strong>. Hệ thống tự động chống trùng nếu đợt thuê đã có phiếu chính trong kỳ này.
             </p>
             <div className="hb-confirm-actions" style={{ flexWrap: 'wrap' }}>
-              <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setBulkConfirm(false)}>
+              <button type="button" className="hb-btn hb-btn-secondary" /* «Hủy» · hiển thị phụ thuộc bulkConfirm · cập nhật qua setBulkConfirm. E01416. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setBulkConfirm(false)}>
                 Hủy
               </button>
               <MotionButton
                 type="button"
                 className="hb-btn hb-btn-secondary"
-                onClick={() => executeBulk({ issueImmediately: false })}
+                /* «Tạo bản nháp» · hiển thị phụ thuộc bulkConfirm · xét !keys.length · cập nhật qua setBulkConfirm, setSelectedKeys. E01417 → H01273. */ onClick={() => executeBulk({ issueImmediately: false })}
               >
                 Tạo bản nháp
               </MotionButton>
               <MotionButton
                 type="button"
                 className="hb-btn hb-btn-tonal"
-                onClick={() => executeBulk({ issueImmediately: true, openSendAfter: false })}
+                /* «Phát hành» · hiển thị phụ thuộc bulkConfirm · xét !keys.length · cập nhật qua setBulkConfirm, setSelectedKeys. E01418 → H01273. */ onClick={() => executeBulk({ issueImmediately: true, openSendAfter: false })}
               >
                 Phát hành
               </MotionButton>
               <MotionButton
                 type="button"
                 className="hb-btn hb-btn-primary"
-                onClick={() => executeBulk({ issueImmediately: true, openSendAfter: true })}
+                /* hiển thị phụ thuộc bulkConfirm · xét !keys.length · cập nhật qua setBulkConfirm, setSelectedKeys. E01419 → H01273. */ onClick={() => executeBulk({ issueImmediately: true, openSendAfter: true })}
               >
                 <Send size={14} aria-hidden="true" />
                 <span>Phát hành &amp; gửi</span>

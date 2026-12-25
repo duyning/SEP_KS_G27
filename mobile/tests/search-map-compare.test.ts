@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm kiếm · bản đồ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTs», «require».
+ * search-map-compare.test.ts · F01234 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,10 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «mocks: Record<string, unknown> = {}» từ bên gọi.
+ */
 function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -17,6 +27,11 @@ function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   runInNewContext(transpiled, {
     module: mod,
     exports: mod.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id in mocks».
+     * Nhận «id: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (id: string) => {
       if (id in mocks) return mocks[id];
       throw new Error(`Unexpected require: ${id}`);

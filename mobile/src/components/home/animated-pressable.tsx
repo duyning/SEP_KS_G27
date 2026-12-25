@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «animated-pressable».
+ * Phụ thuộc nội bộ gồm «motion.ts».
+ * Được tham chiếu từ «account.tsx», «community.tsx», «explore.tsx», «services.tsx», «edit.tsx», «become-host.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AnimatedPressableProps», «AnimatedPressable», «handlePressIn», «handlePressOut».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * animated-pressable.tsx · F01030 · docs/modules/M04.md.
+ */
 import { ReactNode, useState } from 'react';
 import {
   Animated,
@@ -12,6 +21,7 @@ import { MotionTokens, triggerHaptic, useReducedMotionPreference } from '@/const
 
 const AnimatedPressableComponent = Animated.createAnimatedComponent(Pressable);
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -19,6 +29,12 @@ export interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
   haptic?: 'light' | 'medium' | 'success' | 'selection' | 'none';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduceMotion».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function AnimatedPressable({
   children,
   style,
@@ -32,6 +48,12 @@ export function AnimatedPressable({
   const [scale] = useState(() => new Animated.Value(1));
   const reduceMotion = useReducedMotionPreference();
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «disabled», «haptic !== 'none'», «!reduceMotion».
+   * Nhận «e: GestureResponderEvent» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «start», «Animated.spring», «onPressIn».
+   * H04384 nhận thao tác từ E04714.
+   */
   const handlePressIn = (e: GestureResponderEvent) => {
     if (disabled) return;
     if (haptic !== 'none') {
@@ -49,6 +71,12 @@ export function AnimatedPressable({
     onPressIn?.(e);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «disabled», «!reduceMotion».
+   * Nhận «e: GestureResponderEvent» từ bên gọi.
+   * Điểm gọi chính gồm «start», «Animated.spring», «onPressOut».
+   * H04385 nhận thao tác từ E04715.
+   */
   const handlePressOut = (e: GestureResponderEvent) => {
     if (disabled) return;
     if (!reduceMotion) {
@@ -70,8 +98,8 @@ export function AnimatedPressable({
         style,
         reduceMotion ? undefined : { transform: [{ scale }] },
       ]}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+      /* khóa khi disabled · xét disabled. E04714 → H04384. */ onPressIn={handlePressIn}
+      /* khóa khi disabled · xét disabled. E04715 → H04385. */ onPressOut={handlePressOut}
       disabled={disabled}
       accessibilityRole="button"
       {...rest}

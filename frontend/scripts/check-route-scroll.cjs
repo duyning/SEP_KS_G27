@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-route-scroll.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «check», «ok», «scrollY», «scrollDown», «navigate».
+ * check-route-scroll.cjs · F00112 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
@@ -17,6 +23,11 @@ const posts = Array.from({ length: 8 }, (_, index) => ({
   content: 'Phòng có điều hòa', authorName: 'Người đăng', status: 'APPROVED', price: null,
 }));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url.pathname === '/api/properties/search'», «url.pathname.endsWith('/details')», «url.pathname === '/api/community/posts/feed'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.route», «url», «route.request», «ok».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function check() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
@@ -24,6 +35,12 @@ async function check() {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' });
       await page.route(`${base}/api/**`, route => {
         const url = new URL(route.request().url());
+        /*
+         * Điểm gọi chính gồm «route.fulfill».
+         * Nhận «data» từ bên gọi.
+         * Điểm gọi trong mã gồm «check».
+         * H00295 được tham chiếu từ check.
+         */
         const ok = data => route.fulfill({ json: { success: true, data } });
         if (url.pathname === '/api/properties/search') {
           return ok({ items: rooms, page: Number(url.searchParams.get('page')), size: 6, totalElements: 12, totalPages: 2 });
@@ -41,11 +58,28 @@ async function check() {
 
       const search = page.getByRole('heading', { name: 'Khám phá nhà trọ & Căn hộ tại Hòa Lạc' });
       const pagination = page.getByRole('navigation', { name: 'Phân trang kết quả' });
+      /*
+       * Điểm gọi chính gồm «page.evaluate».
+       * Điểm gọi trong mã gồm «check», «scrollDown».
+       * H00296 được tham chiếu từ check, scrollDown.
+       */
       const scrollY = () => page.evaluate(() => window.scrollY);
+      /*
+       * Điểm gọi chính gồm «page.evaluate», «window.scrollTo», «assert.ok», «scrollY».
+       * Điểm gọi trong mã gồm «check».
+       * H00297 được tham chiếu từ check.
+       */
       const scrollDown = async () => {
         await page.evaluate(() => window.scrollTo({ top: 750, behavior: 'instant' }));
         assert.ok(await scrollY() > 300, 'Fixture page must be tall enough to scroll');
       };
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «await mobileMenu.isVisible()».
+       * Nhận «name» · tên từ bên gọi.
+       * Điểm gọi chính gồm «page.getByRole», «mobileMenu.isVisible», «mobileMenu.click», «click», «getByRole».
+       * Điểm gọi trong mã gồm «check».
+       * H00298 được tham chiếu từ check.
+       */
       const navigate = async name => {
         const mobileMenu = page.getByRole('button', { name: 'Mở thực đơn', exact: true });
         if (await mobileMenu.isVisible()) await mobileMenu.click();

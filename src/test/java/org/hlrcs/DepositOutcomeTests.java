@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của đặt cọc qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomTenancyRepository.java», «AuthService.java», «BillingEmailService.java», «HostDashboardService.java», «HostPlanService.java», «RoomDepositReservations.java», «RoomDepositService.java».
+ * Điểm đọc đầu tiên gồm «DepositOutcomeTests», «Fixture», «tx», «prepare», «fixture», «create», «order».
+ * DepositOutcomeTests.java · F01906 · docs/modules/M02.md. Bảng liên quan gồm deposit_email_deliveries, users, property_registrations, properties.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -24,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.awaitility.Awaitility.await;
 
+/* Kiểm thử các trường hợp của đặt cọc. */
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:deposit-outcomes;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.jpa.show-sql=false","app.deposits.email.enabled=false","app.push.expo.enabled=false",
         "app.sepay.poll-enabled=false","app.room-sheet.worker-delay=PT1H"})
@@ -55,15 +63,28 @@ class DepositOutcomeTests {
     @MockitoBean JavaMailSender sender;
     @MockitoBean BillingEmailService emailSettings;
     private static final AtomicInteger phones=new AtomicInteger();
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Fixture». */
     record Fixture(User owner,Property house,Room room) {}
+    /*
+     * Xử lý «tx» trong phạm vi đặt cọc.
+     * Trả về «TransactionTemplate».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail», «DepositOutcomeTests.cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce», «DepositOutcomeTests.lateAndMismatchedTransfersNotifyWithoutFalselyReservingRoom».
+     */
     private TransactionTemplate tx(){return new TransactionTemplate(manager);}
 
+    /* Thao tác chính đi qua «deliveries.deleteAll», «when», «emailSettings.isConfigured», «emailSettings.isRecipientAllowed», «anyString». H09542 · deposit_email_deliveries. */
     @BeforeEach void prepare(){
         deliveries.deleteAll();
         when(emailSettings.isConfigured()).thenReturn(true);when(emailSettings.isRecipientAllowed(anyString())).thenReturn(true);
         when(emailSettings.effectiveFrom()).thenReturn("nesthub@test.invalid");
         when(plans.has(anyInt(),any())).thenReturn(true);
     }
+    /*
+     * Thao tác chính đi qua «users.saveAndFlush», «User.builder», «UUID.randomUUID», «when», «auth.getCurrentUser».
+     * Trả về «Fixture».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail», «DepositOutcomeTests.cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce», «DepositOutcomeTests.transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook».
+     * H09543 · users, property_registrations, properties.
+     */
     private Fixture fixture(){
         var owner=users.saveAndFlush(User.builder().email(UUID.randomUUID()+"@test.invalid").fullName("Owner fixture").passwordHash("test").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
         when(auth.getCurrentUser()).thenReturn(owner);
@@ -74,16 +95,47 @@ class DepositOutcomeTests {
         var bank=new SepayConnection();bank.setOwnerId(owner.getUserId());bank.setPersonalTokenCipher("test-only");bank.setPersonalAccountId(UUID.randomUUID().toString());bank.setAccountNumber("123456789");bank.setBankCode("MB");links.saveAndFlush(bank);
         return new Fixture(owner,house,room);
     }
+    /*
+     * Thao tác chính đi qua «service.create», «f.house.getPropertyId», «f.room.getRoomId», «phones.incrementAndGet».
+     * Đầu vào gồm «f» (Fixture), «method» (String).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail», «DepositOutcomeTests.cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce», «DepositOutcomeTests.transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook».
+     */
     @SuppressWarnings("unchecked") private Map<String,Object> create(Fixture f,String method){
         return (Map<String,Object>)service.create(f.house.getPropertyId(),f.room.getRoomId(),"Người đặt cọc","09"+String.format("%08d",phones.incrementAndGet()),"tenant@test.invalid",method);
     }
+    /*
+     * Thao tác chính đi qua «deposits.findById», «result.get».
+     * Đầu vào gồm «result» (Map<String, Object>).
+     * Trả về «DepositLog».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail», «DepositOutcomeTests.cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce», «DepositOutcomeTests.transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook».
+     * H09545 · deposit_logs.
+     */
     @SuppressWarnings("unchecked") private DepositLog order(Map<String,Object> result){return deposits.findById(((Number)((Map<String,Object>)result.get("order")).get("id")).longValue()).orElseThrow();}
+    /*
+     * Thao tác chính đi qua «deliveries.findAll», «e.getDepositId», «order.getId».
+     * Đầu vào gồm «order» (DepositLog).
+     * Trả về «List<DepositEmailDelivery>».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail», «DepositOutcomeTests.cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce», «DepositOutcomeTests.transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook».
+     * H09546 · deposit_email_deliveries.
+     */
     private List<DepositEmailDelivery> mail(DepositLog order){return deliveries.findAll().stream().filter(e->e.getDepositId().equals(order.getId())).toList();}
+    /*
+     * Xử lý «worker» trong phạm vi đặt cọc.
+     * Trả về «DepositEmailNotifications».
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.successfulAndFailedOutcomesAreDeliveredToEmailAndRetryDoesNotUndoPayment», «DepositOutcomeTests.bothSuccessfulPaymentMethodsSendSuccessEmailOnceWithCompetingWorkers».
+     */
     private DepositEmailNotifications worker(){return new DepositEmailNotifications(deposits,deliveries,rooms,mailProvider,emailSettings,event->{},manager,validator,realtime,true);}
+    /*
+     * Thao tác chính đi qua «service.webhook», «f.owner.getUserId», «json.valueToTree», «order.getOrderCode».
+     * Đầu vào gồm «f» (Fixture), «order» (DepositLog), «event» · sự kiện (String), «account» (String), «amount» · số tiền (int).
+     * Điểm gọi trong mã gồm «DepositOutcomeTests.transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook», «DepositOutcomeTests.lateAndMismatchedTransfersNotifyWithoutFalselyReservingRoom», «DepositOutcomeTests.bothSuccessfulPaymentMethodsSendSuccessEmailOnceWithCompetingWorkers».
+     */
     private void transfer(Fixture f,DepositLog order,String event,String account,int amount){
         service.webhook(f.owner.getUserId(),"Apikey test",json.valueToTree(Map.of("id",event,"transferType","in","transferAmount",amount,"accountNumber",account,"content",order.getOrderCode(),"referenceCode",event)));
     }
 
+    /* Thao tác chính đi qua «fixture», «create», «order», «service.cash», «order.getId». H09549 · deposit_logs, rooms, room_tenancies. T00853 đối chiếu qua assertEquals, assertTrue, assertThrows. */
     @Test void cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail(){
         var f=fixture();var result=create(f,"CASH");var order=order(result);
         service.cash(order.getId(),true);service.cash(order.getId(),true);
@@ -99,6 +151,7 @@ class DepositOutcomeTests {
         assertThrows(org.hlrcs.exception.AppException.class,()->tx().executeWithoutResult(s->reservations.checkEdit(rooms.findById(f.room.getRoomId()).orElseThrow(),"VACANT")));
     }
 
+    /* Thao tác chính đi qua «fixture», «order», «create», «service.cash», «cash.getId». H09550 · rooms, deposit_logs. T00854 đối chiếu qua assertEquals. */
     @Test void cashRejectionAndBothKindsOfExpiryQueueFailureMailOnce(){
         var f=fixture();var cash=order(create(f,"CASH"));service.cash(cash.getId(),false);service.cash(cash.getId(),false);
         assertEquals(1,mail(cash).stream().filter(e->e.getKind().equals("CASH_REJECTED")).count());
@@ -112,6 +165,7 @@ class DepositOutcomeTests {
         }
     }
 
+    /* Thao tác chính đi qua «fixture», «order», «create», «transfer», «assertEquals». H09551 · deposit_logs, rooms. T00855 đối chiếu qua assertEquals, assertTrue. */
     @Test void transferUnderpaymentThenSuccessKeepsSeparateMessagesAndDeduplicatesWebhook(){
         var f=fixture();var order=order(create(f,"SEPAY_TRANSFER"));
         transfer(f,order,"under-1","123456789",100);transfer(f,order,"under-1","123456789",100);
@@ -122,6 +176,7 @@ class DepositOutcomeTests {
         assertTrue(mail(order).stream().filter(e->e.getKind().equals("UNDERPAID")).findFirst().orElseThrow().getBody().contains("chưa đủ"));
     }
 
+    /* Thao tác chính đi qua «fixture», «order», «create», «transfer», «tx». H09552 · deposit_logs, rooms. T00856 đối chiếu qua assertEquals, assertTrue. */
     @Test void lateAndMismatchedTransfersNotifyWithoutFalselyReservingRoom(){
         var f=fixture();var order=order(create(f,"SEPAY_TRANSFER"));
         transfer(f,order,"wrong-bank","987654321",500000);
@@ -133,6 +188,7 @@ class DepositOutcomeTests {
         assertTrue(mail(order).stream().anyMatch(e->e.getKind().equals("TRANSFER_REVIEW")));
     }
 
+    /* Thao tác chính đi qua «fixture», «LocalDate.now», «ZoneId.of», «contract.setRoomId», «f.room.getRoomId». H09553 · rental_contracts, room_tenancies, rooms. T00857 đối chiếu qua assertEquals, assertTrue. */
     @Test void oldTenantKeepsOccupancyAndBillingWhileNextTenantHasPaidDeposit(){
         var f=fixture();var today=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         var contract=new RentalContract();contract.setRoomId(f.room.getRoomId());contract.setOwnerId(f.owner.getUserId());contract.setStatus("ACTIVE");contract.setPropertyName("Fixture");contract.setRoomNumber("101");contract.setStartDate(today.minusMonths(1));contract.setEndDate(today.plusDays(3));contract.setDetailsJson("{}");contracts.saveAndFlush(contract);
@@ -146,6 +202,7 @@ class DepositOutcomeTests {
         assertEquals("DEPOSITED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
     }
 
+    /* Thao tác chính đi qua «fixture», «order», «create», «service.cash», «order.getId». H09554 · deposit_email_deliveries, deposit_logs, rooms. T00858 đối chiếu qua verify, assertTrue, failedWorker.dispatch. Thiết lập phụ thuộc qua org.mockito.ArgumentCaptor.forClass. */
     @Test void successfulAndFailedOutcomesAreDeliveredToEmailAndRetryDoesNotUndoPayment(){
         var f=fixture();var order=order(create(f,"CASH"));service.cash(order.getId(),false);
         var worker=worker();
@@ -169,6 +226,7 @@ class DepositOutcomeTests {
         }finally{failedWorker.stop();}
     }
 
+    /* Thao tác chính đi qua «fixture», «deliveries.count», «tx», «create», «s.setRollbackOnly». H09555 · deposit_email_deliveries, users, rooms. T00859 đối chiếu qua assertEquals, verifyNoInteractions, assertThrows. Thiết lập phụ thuộc qua when. */
     @Test void rollbackAndUnauthorizedConfirmationDoNotQueueOutcomeMail(){
         var f=fixture();long before=deliveries.count();
         tx().executeWithoutResult(s->{create(f,"CASH");s.setRollbackOnly();});assertEquals(before,deliveries.count());verifyNoInteractions(sender);
@@ -177,6 +235,7 @@ class DepositOutcomeTests {
         assertEquals(1,mail(order).size());assertEquals("VACANT",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
     }
 
+    /* Thao tác chính đi qua «fixture», «order», «create», «method.equals», «service.cash». T00860 đối chiếu qua verify, assertEquals, assertTrue. Thiết lập phụ thuộc qua org.mockito.ArgumentCaptor.forClass. */
     @Test void bothSuccessfulPaymentMethodsSendSuccessEmailOnceWithCompetingWorkers(){
         for(String method:List.of("CASH","SEPAY_TRANSFER")){
             var f=fixture();var order=order(create(f,method));
@@ -192,6 +251,7 @@ class DepositOutcomeTests {
         }
     }
 
+    /* Thao tác chính đi qua «fixture», «create», «order», «service.cash», «order.getId». H09557 · deposit_logs, rooms, room_tenancies. T00861 đối chiếu qua assertNotNull, assertNull, assertEquals. Thiết lập phụ thuộc qua reservations.completeWhenOccupied. */
     @Test void actualNewTenancyCompletesReservationButPaymentAloneDoesNot(){
         var f=fixture();var result=create(f,"CASH");var order=order(result);service.cash(order.getId(),true);
         assertNotNull(deposits.findById(order.getId()).orElseThrow().getActiveRoomId());
@@ -207,6 +267,7 @@ class DepositOutcomeTests {
         assertEquals(2,mail(order).size());
     }
 
+    /* Thao tác chính đi qua «fixture», «create», «order», «assertThrows», «service.updateContact». T00862 đối chiếu qua assertThrows, assertEquals. */
     @Test void contactCorrectionBeforeConfirmationUsesTheNewEmailAndInvalidEmailIsRejected(){
         var f=fixture();var result=create(f,"CASH");var order=order(result);
         assertThrows(org.hlrcs.exception.AppException.class,()->service.updateContact(order.getOrderCode(),(String)result.get("receiptToken"),"Tenant","0912345678","wrong-email"));

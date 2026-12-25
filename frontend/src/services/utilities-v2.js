@@ -1,3 +1,11 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp các thao tác điện nước cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.js», «room-utilities.js».
+ * Được tham chiếu từ «PublicPropertyCard.jsx», «RoomDetailModal.jsx», «RoomTypeCreateModal.jsx», «RoomTypeDetailModal.jsx», «SearchPrototypeCard.jsx», «ElectricityReadingTable.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «waterMethodMeta», «monthDateRangeLabel», «utilitiesPath», «getConfig», «saveConfig», «electricityLedger», «saveElectricity».
+ * utilities-v2.js · F00635 · docs/modules/M01.md.
+ */
 import { request } from './auth.js';
 import { formatMeterUsage, formatUtilityMonth, utilityCurrentMonth } from './room-utilities.js';
 
@@ -38,6 +46,11 @@ export const WATER_METHOD_META = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Object.hasOwn(WATER_METHOD_META, method)».
+ * Nhận «method» từ bên gọi.
+ * H03526 được tham chiếu từ PublicPropertyDetail, RoomTypeCreateModal.
+ */
 export function waterMethodMeta(method) {
   return Object.hasOwn(WATER_METHOD_META, method) ? WATER_METHOD_META[method] : WATER_METHOD_META.METER_BASED;
 }
@@ -61,6 +74,12 @@ export const PREVIOUS_SOURCE_LABELS = {
   NONE: 'Chưa có chỉ số bàn giao',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}$/.test(month || '')».
+ * Nhận «month» · kỳ tháng từ bên gọi.
+ * Điểm gọi chính gồm «test», «month.split», «Number», «getUTCDate», «Date.UTC», «padStart».
+ * H03527 được tham chiếu từ UtilityPeriodBanner.
+ */
 export function monthDateRangeLabel(month) {
   if (!/^\d{4}-\d{2}$/.test(month || '')) return '';
   const [yStr, mStr] = month.split('-');
@@ -71,6 +90,12 @@ export function monthDateRangeLabel(month) {
   return `01/${mStr}/${yStr} – ${dd}/${mStr}/${yStr}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «section === 'water'», «section === 'water-settings'», «section === 'electricity-settings'».
+ * Nhận «section», «{ propertyId, month, roomId } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «params.set», «String», «params.toString».
+ * H03528 nhận thao tác từ E00780, E02695, E02700.
+ */
 export function utilitiesPath(section, { propertyId, month, roomId } = {}) {
   const path = section === 'water'
     ? '/host/utilities/water'
@@ -90,40 +115,114 @@ export function utilitiesPath(section, { propertyId, month, roomId } = {}) {
 }
 
 export const utilitiesApi = {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «month».
+   * Nhận «propertyId» · nhà trọ, «month» · kỳ tháng, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/utilities/config → UtilityModuleController.getConfig».
+   * Điểm gọi chính gồm «String», «params.set», «request».
+   * H03529 được tham chiếu từ RoomDetailModal.
+   */
   getConfig: (propertyId, month, signal) => {
     const params = new URLSearchParams({ propertyId: String(propertyId) });
     if (month) params.set('month', month);
     return request(`/config?${params}`, { basePath, signal });
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «PUT /api/host/utilities/config → UtilityModuleController.saveConfig».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03530 được tham chiếu từ executeSave · A00400.
+   */
   saveConfig: (body, signal) => request('/config', { basePath, method: 'PUT', body, signal }),
 
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/utilities/electricity → UtilityModuleController.electricityLedger».
+   * Nhận «propertyId» · nhà trọ, «month» · kỳ tháng, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «request», «String».
+   */
   electricityLedger: (propertyId, month, signal) =>
     request(`/electricity?${new URLSearchParams({ propertyId: String(propertyId), month })}`, { basePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/utilities/electricity/save → UtilityModuleController.saveElectricity».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03532 được tham chiếu từ executeSave · A00402.
+   */
   saveElectricity: (body, signal) => request('/electricity/save', { basePath, method: 'POST', body, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/utilities/electricity/baseline → UtilityModuleController.recordElectricityBaseline».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03533 được tham chiếu từ handleSubmitBaseline · A00403.
+   */
   recordElectricityBaseline: (body, signal) => request('/electricity/baseline', { basePath, method: 'POST', body, signal }),
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «roomId != null && roomId !== ''».
+   * Nhận «propertyId» · nhà trọ, «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/utilities/electricity/history → UtilityModuleController.electricityHistory».
+   * Điểm gọi chính gồm «String», «params.set», «request».
+   * H03534 được tham chiếu từ UtilityHistoryDrawer.
+   */
   electricityHistory: (propertyId, roomId, signal) => {
     const params = new URLSearchParams({ propertyId: String(propertyId) });
     if (roomId != null && roomId !== '') params.set('roomId', String(roomId));
     return request(`/electricity/history?${params}`, { basePath, signal });
   },
 
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/utilities/water → UtilityModuleController.waterLedger».
+   * Nhận «propertyId» · nhà trọ, «month» · kỳ tháng, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «request», «String».
+   */
   waterLedger: (propertyId, month, signal) =>
     request(`/water?${new URLSearchParams({ propertyId: String(propertyId), month })}`, { basePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/utilities/water/save → UtilityModuleController.saveWater».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03536 được tham chiếu từ executeSave · A00406.
+   */
   saveWater: (body, signal) => request('/water/save', { basePath, method: 'POST', body, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/utilities/water/baseline → UtilityModuleController.recordWaterBaseline».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03537 được tham chiếu từ handleSubmitBaseline · A00407.
+   */
   recordWaterBaseline: (body, signal) => request('/water/baseline', { basePath, method: 'POST', body, signal }),
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «roomId != null && roomId !== ''».
+   * Nhận «propertyId» · nhà trọ, «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/utilities/water/history → UtilityModuleController.waterHistory».
+   * Điểm gọi chính gồm «String», «params.set», «request».
+   * H03538 được tham chiếu từ UtilityHistoryDrawer.
+   */
   waterHistory: (propertyId, roomId, signal) => {
     const params = new URLSearchParams({ propertyId: String(propertyId) });
     if (roomId != null && roomId !== '') params.set('roomId', String(roomId));
     return request(`/water/history?${params}`, { basePath, signal });
   },
 
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/utilities/notify-readings → UtilityModuleController.notifyReadings».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03539 được tham chiếu từ handleSend · A00409.
+   */
   notifyReadings: (body, signal) => request('/notify-readings', { basePath, method: 'POST', body, signal }),
 };
 
+/*
+ * Xử lý «meterRowKey» trong phạm vi điện nước.
+ * Nhận «row» từ bên gọi.
+ * Điểm gọi trong mã gồm «computeMeterStats».
+ * H03540 được tham chiếu từ ElectricityReadingTable, WaterFixedFeeTable.
+ */
 export const meterRowKey = row => row.tenancyKey || `room-${row.roomId}`;
 
 const METER_SYNTAX = /^\d{1,9}(?:\.\d{1,3})?$/;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!METER_SYNTAX.test(str)».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «trim», «String», «METER_SYNTAX.test», «str.split», «BigInt».
+ * Điểm gọi trong mã gồm «formatMeterValue», «evaluateMeterRow».
+ * H03541 được tham chiếu từ formatMeterValue, evaluateMeterRow.
+ */
 function toMilliUnits(raw) {
   const str = String(raw).trim().replace(',', '.');
   if (!METER_SYNTAX.test(str)) return null;
@@ -131,12 +230,24 @@ function toMilliUnits(raw) {
   return BigInt(intPart) * 1000n + BigInt(fracPart.padEnd(3, '0'));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value === null || value === undefined || value === ''», «milli === null».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «toMilliUnits», «String», «formatMeterUsage».
+ * H03542 được tham chiếu từ ElectricityReadingTable, UtilityHistoryDrawer.
+ */
 export function formatMeterValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   const milli = toMilliUnits(value);
   return milli === null ? String(value) : formatMeterUsage(milli);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.currentReading != null», «typedInput !== undefined», «minCubicMeters».
+ * Nhận «row», «typedInput», «minCubicMeters = row.minimumCubicMeters ?? 0» từ bên gọi.
+ * Điểm gọi chính gồm «String», «replace», «trim», «toMilliUnits», «BigInt», «test».
+ * Điểm gọi trong mã gồm «computeMeterStats».
+ */
 /**
  * Evaluates a single meter-based row (Electricity or Water METER_BASED) given the host's typed new reading.
  * Never defaults missing values to 0.
@@ -245,6 +356,11 @@ export function evaluateMeterRow(row, typedInput, minCubicMeters = row.minimumCu
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof clipboardText !== 'string'», «lines.length <= 1», «!lines.every(val => METER_SYNTAX.test(val))».
+ * Nhận «clipboardText» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «map», «split», «replace», «clipboardText.replace», «trim».
+ */
 /**
  * Safely parses pasted newline/tab-separated meter numbers for bulk spreadsheet paste.
  * Returns array of clean numeric strings or null if not a multi-value paste.
@@ -262,6 +378,11 @@ export function parsePastedReadings(clipboardText) {
   return lines;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.status === 'FUTURE_LEASE'», «row.status === 'ISSUE' || row.status === 'MISSING_INITIAL'», «isMeterBased ?? (row.calculationMethod == null || row.calculationMethod === 'METER_BASED')».
+ * Nhận «rows», «edits», «isMeterBased» từ bên gọi.
+ * Điểm gọi chính gồm «meterRowKey», «evaluateMeterRow», «BigInt».
+ */
 /**
  * Computes live stats across all rows including unsaved client-side edits.
  */

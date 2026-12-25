@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký mới.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «registration-assist.tsx», «registration-pickers.tsx», «auth.ts».
+ * Được tham chiếu từ «become-host.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «OnboardingStage2FormProps», «OnboardingStage2Form», «setQuietTime», «toggleAmenity», «toggleRule», «renderDocSlot».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * onboarding-stage2-form.tsx · F01059 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -38,6 +47,7 @@ import {
   type RegistrationValues,
 } from '@/services/property-registration';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 interface OnboardingStage2FormProps {
   user: AuthUser;
   subStep: number;
@@ -56,6 +66,12 @@ interface OnboardingStage2FormProps {
   onJumpToSubStep: (step: number) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «subStep === 0», «subStep === 1», «values.latitude && values.longitude».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useDescriptionAssist», «values.selectedRules.find», «quietHours.test», «quietRule.match», «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function OnboardingStage2Form({
   user,
   subStep,
@@ -73,12 +89,19 @@ export function OnboardingStage2Form({
   onJumpToStage1,
   onJumpToSubStep,
 }: OnboardingStage2FormProps) {
+  /* Trạng thái «sheet» được cập nhật qua «setSheet». */
   const [sheet, setSheet] = useState<'type' | 'area' | 'amenities' | 'rules' | 'map' | null>(null);
   const aiAssist = useDescriptionAssist(values);
 
   const quietRule = values.selectedRules.find(item => quietHours.test(item));
   const quietTime = quietRule?.match(quietHours)?.[1] || '23:00';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «cleaned».
+   * Nhận «timeText: string» từ bên gọi.
+   * Điểm gọi chính gồm «slice», «timeText.replace», «values.selectedRules.filter», «quietHours.test», «next.push», «onUpdateValue».
+   * H04546 nhận thao tác từ E05100.
+   */
   const setQuietTime = (timeText: string) => {
     const cleaned = timeText.replace(/[^0-9:]/g, '').slice(0, 5);
     const next = values.selectedRules.filter(item => !quietHours.test(item));
@@ -86,6 +109,12 @@ export function OnboardingStage2Form({
     onUpdateValue('selectedRules', next);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «exists».
+   * Nhận «key: string» từ bên gọi.
+   * Điểm gọi chính gồm «values.amenities.includes», «onUpdateValue», «values.amenities.filter».
+   * H04547 nhận thao tác từ E05117.
+   */
   const toggleAmenity = (key: string) => {
     const exists = values.amenities.includes(key);
     onUpdateValue(
@@ -94,6 +123,12 @@ export function OnboardingStage2Form({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key === 'quietHours'», «exists».
+   * Nhận «key: string» từ bên gọi.
+   * Điểm gọi chính gồm «values.selectedRules.some», «quietHours.test», «onUpdateValue», «values.selectedRules.filter», «values.selectedRules.includes».
+   * H04548 nhận thao tác từ E05119.
+   */
   const toggleRule = (key: string) => {
     if (key === 'quietHours') {
       const exists = values.selectedRules.some(item => quietHours.test(item));
@@ -119,6 +154,14 @@ export function OnboardingStage2Form({
   );
   const selectedRuleLabels = values.selectedRules.map(ruleLabel);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «asset», «asset.mimeType === 'application/pdf'», «errorText».
+   * Nhận «key: 'ownership' | 'fireSafety'», «title: string», «hint: string» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «OnboardingStage2Form».
+   * H04549 được tham chiếu từ OnboardingStage2Form.
+   */
   const renderDocSlot = (
     key: 'ownership' | 'fireSafety',
     title: string,
@@ -156,7 +199,7 @@ export function OnboardingStage2Form({
             <AnimatedPressable
               accessibilityLabel={`Xóa ${title}`}
               disabled={busy}
-              onPress={() => onRemoveDocument(key)}
+              /* khóa khi busy · hiển thị phụ thuộc nhánh của asset. E05079. */ onPress={() => onRemoveDocument(key)}
             >
               <Feather name="x-circle" size={18} color={c.textMuted} />
             </AnimatedPressable>
@@ -168,7 +211,7 @@ export function OnboardingStage2Form({
             scaleTo={0.98}
             disabled={busy}
             style={s.docBtn}
-            onPress={() => onPickDocument(key, 'file')}
+            /* khóa khi busy. E05080. */ onPress={() => onPickDocument(key, 'file')}
           >
             <Feather name="file-plus" size={14} color={c.primary} />
             <Text style={s.docBtnText}>Chọn PDF/Tệp</Text>
@@ -177,7 +220,7 @@ export function OnboardingStage2Form({
             scaleTo={0.98}
             disabled={busy}
             style={s.docBtn}
-            onPress={() => onPickDocument(key, 'camera')}
+            /* khóa khi busy. E05081. */ onPress={() => onPickDocument(key, 'camera')}
           >
             <Feather name="camera" size={14} color={c.primary} />
             <Text style={s.docBtnText}>Chụp ảnh</Text>
@@ -186,7 +229,7 @@ export function OnboardingStage2Form({
             scaleTo={0.98}
             disabled={busy}
             style={s.docBtn}
-            onPress={() => onPickDocument(key, 'library')}
+            /* khóa khi busy. E05082. */ onPress={() => onPickDocument(key, 'library')}
           >
             <Feather name="image" size={14} color={c.primary} />
             <Text style={s.docBtnText}>Thư viện</Text>
@@ -209,7 +252,7 @@ export function OnboardingStage2Form({
           <AnimatedPressable
             scaleTo={0.97}
             accessibilityLabel="Quay lại Giai đoạn 1 Tài khoản và CCCD"
-            onPress={onJumpToStage1}
+            /* onPress của AnimatedPressable chuyển tới onJumpToStage1. E05083. Tra nơi truyền E03791. */ onPress={onJumpToStage1}
           >
             <Text style={s.backStageLink}>Sửa tài khoản & CCCD</Text>
           </AnimatedPressable>
@@ -231,7 +274,7 @@ export function OnboardingStage2Form({
             label="Tên nhà trọ *"
             placeholder="Ví dụ: Nhà trọ Xanh Hòa Lạc"
             value={values.name}
-            onChangeText={t => onUpdateValue('name', t)}
+            /* «Tên nhà trọ *» · hiển thị phụ thuộc nhánh của subStep === 0. E05084. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('name', t)}
             error={errors.name}
             editable={!busy}
             maxLength={100}
@@ -242,7 +285,7 @@ export function OnboardingStage2Form({
             value={values.propertyType}
             placeholder="Chọn loại hình nhà trọ"
             error={errors.propertyType}
-            onPress={() => setSheet('type')}
+            /* «Loại hình nhà trọ *» · hiển thị phụ thuộc nhánh của subStep === 0 · cập nhật qua setSheet. E05085. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSheet('type')}
           />
 
           <View style={{ gap: 6 }}>
@@ -252,7 +295,7 @@ export function OnboardingStage2Form({
                 <Text style={s.charCount}>{values.description.length}/2000</Text>
                 <DescriptionAssistTrigger
                   busy={aiAssist.busy}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của subStep === 0. E05086. */ onPress={() => {
                     void aiAssist.generate();
                   }}
                 />
@@ -265,7 +308,7 @@ export function OnboardingStage2Form({
               placeholder="Mô tả không gian, vị trí thuận tiện gần trường/công ty, ưu điểm nổi bật (tối thiểu 30 ký tự)..."
               placeholderTextColor={c.textMuted}
               value={values.description}
-              onChangeText={t => onUpdateValue('description', t)}
+              /* «Mô tả không gian, vị trí thuận tiện gần trường/công ty, ưu điểm nổi bật (tối thiểu 30 ký tự)...» · hiển thị phụ thuộc nhánh của subStep === 0. E05087. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('description', t)}
               editable={!busy}
               maxLength={2000}
             />
@@ -273,8 +316,8 @@ export function OnboardingStage2Form({
             <DescriptionAssistResult
               error={aiAssist.error}
               suggestion={aiAssist.suggestion}
-              onApply={text => onUpdateValue('description', text)}
-              onDismiss={aiAssist.dismiss}
+              /* hiển thị phụ thuộc nhánh của subStep === 0. E05088. Tra nơi truyền E03784. */ onApply={text => onUpdateValue('description', text)}
+              /* hiển thị phụ thuộc nhánh của subStep === 0. E05089. */ onDismiss={aiAssist.dismiss}
             />
           </View>
 
@@ -284,7 +327,7 @@ export function OnboardingStage2Form({
             label="Người đón khách / quản lý *"
             placeholder="Họ và tên người phụ trách"
             value={values.managerName}
-            onChangeText={t => onUpdateValue('managerName', t)}
+            /* «Người đón khách / quản lý *» · hiển thị phụ thuộc nhánh của subStep === 0. E05090. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('managerName', t)}
             error={errors.managerName}
             editable={!busy}
             maxLength={100}
@@ -294,7 +337,7 @@ export function OnboardingStage2Form({
             label="Số hotline liên hệ *"
             placeholder="Ví dụ: 0912345678"
             value={values.contactPhone}
-            onChangeText={t => onUpdateValue('contactPhone', t)}
+            /* «Số hotline liên hệ *» · hiển thị phụ thuộc nhánh của subStep === 0. E05091. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('contactPhone', t)}
             error={errors.contactPhone}
             keyboardType="phone-pad"
             editable={!busy}
@@ -305,7 +348,7 @@ export function OnboardingStage2Form({
             label="Số Zalo (tùy chọn)"
             placeholder="Để trống nếu dùng cùng số hotline"
             value={values.zaloPhone}
-            onChangeText={t => onUpdateValue('zaloPhone', t)}
+            /* «Số Zalo (tùy chọn)» · hiển thị phụ thuộc nhánh của subStep === 0. E05092. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('zaloPhone', t)}
             error={errors.zaloPhone}
             keyboardType="phone-pad"
             editable={!busy}
@@ -321,7 +364,7 @@ export function OnboardingStage2Form({
             label="Địa chỉ chi tiết *"
             placeholder="Số nhà, ngõ, thôn/xóm (tối thiểu 10 ký tự)"
             value={values.addressDetail}
-            onChangeText={t => onUpdateValue('addressDetail', t)}
+            /* «Địa chỉ chi tiết *» · hiển thị phụ thuộc nhánh của subStep === 1. E05093. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('addressDetail', t)}
             error={errors.addressDetail}
             editable={!busy}
             maxLength={255}
@@ -332,14 +375,14 @@ export function OnboardingStage2Form({
             value={values.commune}
             placeholder="Chọn xã / khu vực"
             error={errors.commune}
-            onPress={() => setSheet('area')}
+            /* «Khu vực Hòa Lạc *» · hiển thị phụ thuộc nhánh của subStep === 1 · cập nhật qua setSheet. E05094. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSheet('area')}
           />
 
           <AuthInput
             label="Địa điểm gần nhà trọ (tùy chọn)"
             placeholder="Ví dụ: Cách ĐH FPT 800m, gần chợ Tân Xã"
             value={values.nearby}
-            onChangeText={t => onUpdateValue('nearby', t)}
+            /* «Địa điểm gần nhà trọ (tùy chọn)» · hiển thị phụ thuộc nhánh của subStep === 1. E05095. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('nearby', t)}
             error={errors.nearby}
             editable={!busy}
             maxLength={255}
@@ -359,7 +402,7 @@ export function OnboardingStage2Form({
                 scaleTo={0.98}
                 disabled={busy}
                 style={s.mapPrimaryBtn}
-                onPress={() => setSheet('map')}
+                /* khóa khi busy · hiển thị phụ thuộc nhánh của subStep === 1 · cập nhật qua setSheet. E05096. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSheet('map')}
               >
                 <Feather name="map-pin" size={15} color="#FFFFFF" />
                 <Text style={s.mapPrimaryText}>
@@ -371,7 +414,7 @@ export function OnboardingStage2Form({
                   scaleTo={0.98}
                   disabled={busy}
                   style={s.mapClearBtn}
-                  onPress={() => onPatchValues({ latitude: '', longitude: '' })}
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của values.latitude || values.longitude. E05097. Tra nơi truyền E03785. */ onPress={() => onPatchValues({ latitude: '', longitude: '' })}
                 >
                   <Text style={s.mapClearText}>Bỏ ghim</Text>
                 </AnimatedPressable>
@@ -394,7 +437,7 @@ export function OnboardingStage2Form({
             }
             placeholder="Chạm để chọn tiện ích có sẵn"
             error={errors.amenities}
-            onPress={() => setSheet('amenities')}
+            /* «Tiện ích tòa nhà» · hiển thị phụ thuộc nhánh của subStep === 2 · cập nhật qua setSheet. E05098. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSheet('amenities')}
           />
 
           {amenityLabels.length > 0 ? (
@@ -414,7 +457,7 @@ export function OnboardingStage2Form({
             }
             placeholder="Chạm để chọn quy định áp dụng"
             error={errors.selectedRules}
-            onPress={() => setSheet('rules')}
+            /* «Quy định chung của nhà trọ» · hiển thị phụ thuộc nhánh của subStep === 2 · cập nhật qua setSheet. E05099. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSheet('rules')}
           />
 
           {selectedRuleLabels.length > 0 ? (
@@ -432,7 +475,7 @@ export function OnboardingStage2Form({
                   Boolean(quietTime && !timePattern.test(quietTime)) && s.inputInvalid,
                 ]}
                 value={quietTime}
-                onChangeText={setQuietTime}
+                /* «23:00» · hiển thị phụ thuộc nhánh của quietRule · xét cleaned · cập nhật qua setQuietTime. E05100 → H04546. Tra nơi truyền E03784. */ onChangeText={setQuietTime}
                 placeholder="23:00"
                 keyboardType="numbers-and-punctuation"
                 maxLength={5}
@@ -450,7 +493,7 @@ export function OnboardingStage2Form({
               placeholder="Ví dụ: Quy định gửi xe, khách đến chơi, đóng tiền đúng hạn..."
               placeholderTextColor={c.textMuted}
               value={values.rules}
-              onChangeText={t => onUpdateValue('rules', t)}
+              /* «Ví dụ: Quy định gửi xe, khách đến chơi, đóng tiền đúng hạn...» · hiển thị phụ thuộc nhánh của subStep === 2. E05101. Tra nơi truyền E03784. */ onChangeText={t => onUpdateValue('rules', t)}
               editable={!busy}
               maxLength={2000}
             />
@@ -475,7 +518,7 @@ export function OnboardingStage2Form({
               scaleTo={0.98}
               disabled={busy || files.photos.length >= 10}
               style={[s.photoBtn, files.photos.length >= 10 && { opacity: 0.5 }]}
-              onPress={() => onPickPhotos('camera')}
+              /* khóa khi busy || files.photos.length >= 10 · hiển thị phụ thuộc nhánh của subStep === 3. E05102. Tra nơi truyền E03786. */ onPress={() => onPickPhotos('camera')}
             >
               <Feather name="camera" size={16} color={c.primary} />
               <Text style={s.photoBtnText}>Chụp ảnh</Text>
@@ -484,7 +527,7 @@ export function OnboardingStage2Form({
               scaleTo={0.98}
               disabled={busy || files.photos.length >= 10}
               style={[s.photoBtn, files.photos.length >= 10 && { opacity: 0.5 }]}
-              onPress={() => onPickPhotos('library')}
+              /* khóa khi busy || files.photos.length >= 10 · hiển thị phụ thuộc nhánh của subStep === 3. E05103. Tra nơi truyền E03786. */ onPress={() => onPickPhotos('library')}
             >
               <Feather name="image" size={16} color={c.primary} />
               <Text style={s.photoBtnText}>Chọn thư viện</Text>
@@ -501,8 +544,8 @@ export function OnboardingStage2Form({
                   asset={asset}
                   index={index}
                   disabled={busy}
-                  onMakeCover={() => onMakeCover(index)}
-                  onRemove={() => onRemovePhoto(index)}
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của files.photos.length > 0. E05104. Tra nơi truyền E03787. */ onMakeCover={() => onMakeCover(index)}
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của files.photos.length > 0. E05105. Tra nơi truyền E03788. */ onRemove={() => onRemovePhoto(index)}
                 />
               ))}
             </View>
@@ -560,7 +603,7 @@ export function OnboardingStage2Form({
           <View style={s.summaryCard}>
             <View style={s.rowBetween}>
               <Text style={s.summaryTitle}>1. Tài khoản & CCCD</Text>
-              <AnimatedPressable onPress={onJumpToStage1}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05106. Tra nơi truyền E03791. */ onPress={onJumpToStage1}>
                 <Text style={s.editBtn}>Sửa</Text>
               </AnimatedPressable>
             </View>
@@ -580,7 +623,7 @@ export function OnboardingStage2Form({
           <View style={s.summaryCard}>
             <View style={s.rowBetween}>
               <Text style={s.summaryTitle}>2. Thông tin cơ bản</Text>
-              <AnimatedPressable onPress={() => onJumpToSubStep(0)}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05107. Tra nơi truyền E03792. */ onPress={() => onJumpToSubStep(0)}>
                 <Text style={s.editBtn}>Sửa</Text>
               </AnimatedPressable>
             </View>
@@ -595,7 +638,7 @@ export function OnboardingStage2Form({
           <View style={s.summaryCard}>
             <View style={s.rowBetween}>
               <Text style={s.summaryTitle}>3. Vị trí nhà trọ</Text>
-              <AnimatedPressable onPress={() => onJumpToSubStep(1)}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05108. Tra nơi truyền E03792. */ onPress={() => onJumpToSubStep(1)}>
                 <Text style={s.editBtn}>Sửa</Text>
               </AnimatedPressable>
             </View>
@@ -613,7 +656,7 @@ export function OnboardingStage2Form({
           <View style={s.summaryCard}>
             <View style={s.rowBetween}>
               <Text style={s.summaryTitle}>4. Tiện ích & Quy định</Text>
-              <AnimatedPressable onPress={() => onJumpToSubStep(2)}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05109. Tra nơi truyền E03792. */ onPress={() => onJumpToSubStep(2)}>
                 <Text style={s.editBtn}>Sửa</Text>
               </AnimatedPressable>
             </View>
@@ -629,7 +672,7 @@ export function OnboardingStage2Form({
           <View style={s.summaryCard}>
             <View style={s.rowBetween}>
               <Text style={s.summaryTitle}>5. Hình ảnh & Chứng từ nhà trọ</Text>
-              <AnimatedPressable onPress={() => onJumpToSubStep(3)}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05110. Tra nơi truyền E03792. */ onPress={() => onJumpToSubStep(3)}>
                 <Text style={s.editBtn}>Sửa ảnh</Text>
               </AnimatedPressable>
             </View>
@@ -652,7 +695,7 @@ export function OnboardingStage2Form({
                   Chứng nhận PCCC: {files.fireSafety?.fileName || 'Đã đính kèm'}
                 </Text>
               </View>
-              <AnimatedPressable onPress={() => onJumpToSubStep(4)}>
+              <AnimatedPressable /* hiển thị phụ thuộc nhánh của subStep === 5. E05111. Tra nơi truyền E03792. */ onPress={() => onJumpToSubStep(4)}>
                 <Text style={s.editBtn}>Sửa giấy tờ</Text>
               </AnimatedPressable>
             </View>
@@ -666,7 +709,7 @@ export function OnboardingStage2Form({
               accessibilityState={{ checked: values.termsAccepted }}
               accessibilityLabel="Xác nhận gửi hồ sơ đăng ký chủ trọ và nhà trọ đầu tiên"
               style={s.checkboxRow}
-              onPress={() => onUpdateValue('termsAccepted', !values.termsAccepted)}
+              /* hiển thị phụ thuộc nhánh của subStep === 5. E05112. Tra nơi truyền E03784. */ onPress={() => onUpdateValue('termsAccepted', !values.termsAccepted)}
             >
               <Feather
                 name={values.termsAccepted ? 'check-square' : 'square'}
@@ -689,8 +732,8 @@ export function OnboardingStage2Form({
         title="Chọn loại hình nhà trọ"
         options={PROPERTY_TYPES.map(item => ({ key: item, label: item }))}
         selectedValue={values.propertyType}
-        onClose={() => setSheet(null)}
-        onSelect={val => onUpdateValue('propertyType', val)}
+        /* «Chọn loại hình nhà trọ» · cập nhật qua setSheet. E05113. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
+        /* «Chọn loại hình nhà trọ» · điểm xử lý onUpdateValue. E05114. Tra nơi truyền E03784. */ onSelect={val => onUpdateValue('propertyType', val)}
       />
 
       <SingleSelectSheet
@@ -698,8 +741,8 @@ export function OnboardingStage2Form({
         title="Chọn khu vực Hòa Lạc"
         options={PROPERTY_AREAS.map(item => ({ key: item, label: item }))}
         selectedValue={values.commune}
-        onClose={() => setSheet(null)}
-        onSelect={val => onUpdateValue('commune', val)}
+        /* «Chọn khu vực Hòa Lạc» · cập nhật qua setSheet. E05115. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
+        /* «Chọn khu vực Hòa Lạc» · điểm xử lý onUpdateValue. E05116. Tra nơi truyền E03784. */ onSelect={val => onUpdateValue('commune', val)}
       />
 
       <MultiSelectChecklistSheet
@@ -708,8 +751,8 @@ export function OnboardingStage2Form({
         items={AMENITIES}
         selectedCount={values.amenities.length}
         isSelected={key => values.amenities.includes(key)}
-        onToggle={toggleAmenity}
-        onClose={() => setSheet(null)}
+        /* «Chọn tiện ích nhà trọ» · xét exists. E05117 → H04547. Tra nơi truyền E03784. */ onToggle={toggleAmenity}
+        /* «Chọn tiện ích nhà trọ» · cập nhật qua setSheet. E05118. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
       />
 
       <MultiSelectChecklistSheet
@@ -722,16 +765,16 @@ export function OnboardingStage2Form({
             ? values.selectedRules.some(item => quietHours.test(item))
             : values.selectedRules.includes(key)
         }
-        onToggle={toggleRule}
-        onClose={() => setSheet(null)}
+        /* «Chọn quy định nhà trọ» · xét key === 'quietHours'. E05119 → H04548. Tra nơi truyền E03784. */ onToggle={toggleRule}
+        /* «Chọn quy định nhà trọ» · cập nhật qua setSheet. E05120. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
       />
 
       {sheet === 'map' ? (
         <LocationSheet
           values={values}
           lookupPath="/host-onboarding/location/resolve-mobile"
-          onClose={() => setSheet(null)}
-          onApply={location => {
+          /* hiển thị phụ thuộc nhánh của sheet === 'map' · cập nhật qua setSheet. E05121. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSheet(null)}
+          /* hiển thị phụ thuộc nhánh của sheet === 'map' · cập nhật qua setSheet. E05122. Tra nơi truyền E03785. */ onApply={location => {
             onPatchValues(location);
             setSheet(null);
           }}

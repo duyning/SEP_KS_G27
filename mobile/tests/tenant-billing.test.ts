@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của người thuê qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTsModule».
+ * tenant-billing.test.ts · F01237 · docs/modules/M02.md.
+ */
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «ts.transpileModule», «readFileSync», «runInNewContext».
+ * Nhận «relativePath: string» từ bên gọi.
+ */
 function loadTsModule<T>(relativePath: string): T {
   const url = new URL(relativePath, import.meta.url);
   const code = ts.transpileModule(readFileSync(url, 'utf8'), {

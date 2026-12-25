@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho sự cố · báo cáo.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «MessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «MyIncidentReportsDrawer», «onKey», «stats», «filtered».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * MyIncidentReportsDrawer.jsx · F00534 · docs/modules/M13.md.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -23,6 +32,13 @@ const STATUS_FILTERS = [
 
 const IN_PROGRESS_SET = new Set(['ACKNOWLEDGED', 'IN_PROGRESS', 'WAITING_CONFIRMATION']);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!open», «r.status === 'PENDING'», «IN_PROGRESS_SET.has(r.status)».
+ * Nhận «{ open, reports = [], loading = false, error = '', onRefresh, onSelectReport, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [open, onClose]», «useMemo [reports]», «useMemo [reports, statusFilter]».
+ * Điểm gọi chính gồm «useState», «window.addEventListener», «IN_PROGRESS_SET.has», «reports.filter», «STATUS_FILTERS.map», «filtered.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MyIncidentReportsDrawer({
   open,
   reports = [],
@@ -32,10 +48,17 @@ export default function MyIncidentReportsDrawer({
   onSelectReport,
   onClose,
 }) {
+  /* Trạng thái «statusFilter» được cập nhật qua «setStatusFilter». */
   const [statusFilter, setStatusFilter] = useState('ALL');
 
+  /* Hiệu ứng liên quan đến «window.addEventListener», «window.removeEventListener» khi phụ thuộc thay đổi, gồm «open», «onClose». Hàm trả về phụ trách dọn dẹp. K03282 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     if (!open) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «onClose».
+     */
     const onKey = e => {
       if (e.key === 'Escape') onClose?.();
     };
@@ -43,6 +66,11 @@ export default function MyIncidentReportsDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  /* Tính lại «stats» khi phụ thuộc thay đổi, gồm «reports». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «r.status === 'PENDING'», «IN_PROGRESS_SET.has(r.status)», «r.status === 'RESOLVED'».
+   * Điểm gọi chính gồm «IN_PROGRESS_SET.has».
+   */
   const stats = useMemo(() => {
     let pending = 0;
     let inProgress = 0;
@@ -55,6 +83,11 @@ export default function MyIncidentReportsDrawer({
     return { pending, inProgress, resolved };
   }, [reports]);
 
+  /* Tính lại «filtered» khi phụ thuộc thay đổi, gồm «reports», «statusFilter». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter === 'ALL'», «statusFilter === 'PENDING'», «statusFilter === 'ACTIVE'».
+   * Điểm gọi chính gồm «reports.filter», «IN_PROGRESS_SET.has».
+   */
   const filtered = useMemo(() => {
     return reports.filter(r => {
       if (statusFilter === 'ALL') return true;
@@ -72,7 +105,7 @@ export default function MyIncidentReportsDrawer({
     <div
       className="tm-drawer-backdrop"
       role="presentation"
-      onClick={e => {
+      /* onClick của div chuyển tới onClose. E03610. Tra nơi truyền E02568. */ onClick={e => {
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
@@ -94,11 +127,11 @@ export default function MyIncidentReportsDrawer({
               title="Làm mới danh sách"
               aria-label="Làm mới danh sách báo cáo"
               disabled={loading}
-              onClick={onRefresh}
+              /* «Làm mới danh sách báo cáo» · khóa khi loading. E03611. Tra nơi truyền E02566. */ onClick={onRefresh}
             >
               <RefreshCw size={15} className={loading ? 'msg-spin' : ''} />
             </button>
-            <button type="button" className="msg-icon-btn sm" aria-label="Đóng" onClick={onClose}>
+            <button type="button" className="msg-icon-btn sm" aria-label="Đóng" /* «Đóng» · điểm xử lý onClose. E03612. Tra nơi truyền E02568. */ onClick={onClose}>
               <X size={18} />
             </button>
           </div>
@@ -130,7 +163,7 @@ export default function MyIncidentReportsDrawer({
                 role="tab"
                 aria-selected={statusFilter === f.key}
                 className={statusFilter === f.key ? 'is-active' : ''}
-                onClick={() => setStatusFilter(f.key)}
+                /* cập nhật qua setStatusFilter. E03613. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setStatusFilter(f.key)}
               >
                 {f.label}
               </button>
@@ -182,7 +215,7 @@ export default function MyIncidentReportsDrawer({
                       <button
                         type="button"
                         className="msg-btn msg-btn-sm"
-                        onClick={() => onSelectReport?.(item.id)}
+                        /* «Xem chi tiết» · hiển thị phụ thuộc nhánh của filtered.length === 0. E03614. Tra nơi truyền E02567. */ onClick={() => onSelectReport?.(item.id)}
                       >
                         Xem chi tiết
                       </button>

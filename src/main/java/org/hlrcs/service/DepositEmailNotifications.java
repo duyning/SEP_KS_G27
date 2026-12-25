@@ -1,3 +1,11 @@
+/*
+ * Module Thông báo và realtime · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho đặt cọc · email · thông báo.
+ * Phụ thuộc nội bộ gồm «Service.java», «AppException.java», «DepositEmailDeliveryRepository.java», «DepositLogRepository.java», «BillingEmailService.java», «RealtimeOutbox.java», «SingleDueWakeup.java».
+ * Được tham chiếu từ «RoomDepositService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DepositEmailNotifications», «Ready», «Contact», «Claimed», «normalizeEmail», «enqueueCashRejection», «enqueue».
+ * DepositEmailNotifications.java · F01762 · docs/modules/M10.md. Bảng liên quan gồm deposit_email_deliveries, rooms, deposit_logs. Điểm kích hoạt ngoài HTTP gồm DepositEmailNotifications.committed, DepositEmailNotifications.recover, DepositEmailNotifications.dispatch.
+ */
 package org.hlrcs.service;
 
 import jakarta.annotation.PreDestroy;
@@ -23,6 +31,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
+/* Cung cấp «DepositEmailNotifications» trong phạm vi đặt cọc · email · thông báo. */
 /** Outcome mail is committed with the deposit. SMTP runs outside its transaction. */
 @Service @lombok.extern.slf4j.Slf4j
 public class DepositEmailNotifications {
@@ -37,10 +46,17 @@ public class DepositEmailNotifications {
     private final RealtimeOutbox realtime;
     private final jakarta.validation.Validator validator;
     private final SingleDueWakeup wakeup;
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Ready». */
     public record Ready() {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Contact». */
     private record Contact(@NotBlank @Email @Size(max=254) String email) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Claimed». */
     private record Claimed(Long id,Long depositId,String token,String recipient,String subject,String body) {}
 
+    /*
+     * Khởi tạo «DepositEmailNotifications» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «deposits» (DepositLogRepository), «deliveries» (DepositEmailDeliveryRepository), «rooms» (RoomRepository), «mailSender» (ObjectProvider<JavaMailSender>), «settings» (BillingEmailService), «events» (ApplicationEventPublisher), «manager» (PlatformTransactionManager), «validator» (jakarta.validation.Validator), «realtime» (RealtimeOutbox), «enabled» · cờ kích hoạt (boolean @Value(…)).
+     */
     public DepositEmailNotifications(DepositLogRepository deposits,DepositEmailDeliveryRepository deliveries,RoomRepository rooms,
             ObjectProvider<JavaMailSender> mailSender,BillingEmailService settings,ApplicationEventPublisher events,
             PlatformTransactionManager manager,jakarta.validation.Validator validator,RealtimeOutbox realtime,
@@ -50,6 +66,14 @@ public class DepositEmailNotifications {
         this.wakeup=new SingleDueWakeup("deposit-email-due",this::drain);
     }
 
+    /*
+     * Thao tác chính đi qua «email.strip», «validator.validate», «BillingEmailService.isValidEmail».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String).
+     * Trả về «String» với các giá trị trực tiếp như «normalized».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!validator.validate(new Contact(normalized)).isEmpty() || !BillingEmailService.isValidEmail(normalized)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.enqueue», «RoomDepositService.create», «RoomDepositService.updateContact».
+     */
     public String normalizeEmail(String email){
         String normalized=email==null?"":email.strip();
         if(!validator.validate(new Contact(normalized)).isEmpty()||!BillingEmailService.isValidEmail(normalized))
@@ -57,9 +81,24 @@ public class DepositEmailNotifications {
         return normalized;
     }
 
+    /*
+     * Thao tác chính đi qua «enqueue».
+     * Đầu vào gồm «row» (DepositLog).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.drain», «RoomDepositService.cash».
+     */
     @Transactional(propagation=Propagation.MANDATORY)
     public void enqueueCashRejection(DepositLog row){enqueue(row,"CASH_REJECTED",null);}
 
+    /*
+     * Thao tác chính đi qua «row.getId», «SepayLinkService.hash», «deliveries.existsByEventKey», «entry.setDepositId», «entry.setKind».
+     * Đầu vào gồm «row» (DepositLog), «kind» (String), «source» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(deliveries.existsByEventKey(key)) → trả về sớm».
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.enqueueCashRejection».
+     * H07945 · deposit_email_deliveries, rooms.
+     */
     @Transactional(propagation=Propagation.MANDATORY)
     public void enqueue(DepositLog row,String kind,String source){
         String key=row.getId()+":"+kind+(source==null?"":":"+SepayLinkService.hash(source));
@@ -100,12 +139,30 @@ public class DepositEmailNotifications {
         events.publishEvent(new Ready());
     }
 
+    /*
+     * Thao tác chính đi qua «dispatch».
+     * Đầu vào gồm «ignored» (Ready).
+     * Thực thi trong transaction do Spring quản lý.
+     */
     @TransactionalEventListener public void committed(Ready ignored){dispatch();}
+    /* Thao tác chính đi qua «dispatch». */
     @EventListener(ApplicationReadyEvent.class) public void recover(){dispatch();}
     // Sparse recovery also imports the old cancellation-only queue. No per-second scan.
+    /*
+     * Thao tác chính đi qua «wakeup.request».
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.committed», «DepositEmailNotifications.recover».
+     */
     @Scheduled(fixedDelayString="${app.deposits.email.interval-ms:60000}",initialDelayString="${app.deposits.email.interval-ms:60000}")
     public void dispatch(){if(enabled)wakeup.request();}
 
+    /*
+     * Thao tác chính đi qua «deposits.findTop20ByCashRejectionEmailStatusAndNextEmailAttemptAtLessThanEqualOrderByIdAsc», «Instant.now», «transaction.executeWithoutResult», «deposits.lockForEmail», «old.getId».
+     * Trả về «Instant» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(!enabled) → trả về sớm», «(row == null || row.getNextAttemptAt() == null || row.getNextAttemptAt().isAfter(Instant.now())) → trả về sớm», «(claim == null) → bỏ qua lượt này».
+     * H07949 · deposit_logs, deposit_email_deliveries.
+     */
     private Instant drain(){
         if(!enabled)return null;
         for(var old:deposits.findTop20ByCashRejectionEmailStatusAndNextEmailAttemptAtLessThanEqualOrderByIdAsc("PENDING",Instant.now())){
@@ -143,6 +200,12 @@ public class DepositEmailNotifications {
         return deliveries.findFirstByNextAttemptAtIsNotNullOrderByNextAttemptAtAscIdAsc().map(DepositEmailDelivery::getNextAttemptAt).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «deposit.getNotificationEmailKey», «row.getEventKey», «deposit.setNotificationEmailStatus», «row.getStatus», «row.getKind».
+     * Đầu vào gồm «deposit» (DepositLog), «row» (DepositEmailDelivery).
+     * Điểm dừng trong thân hàm gồm «(deposit == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.drain».
+     */
     private void syncStatus(DepositLog deposit,DepositEmailDelivery row){
         if(deposit==null)return;
         if(Objects.equals(deposit.getNotificationEmailKey(),row.getEventKey()))deposit.setNotificationEmailStatus(row.getStatus());
@@ -150,5 +213,6 @@ public class DepositEmailNotifications {
         realtime.record("deposit.updated",deposit.getId(),List.of("deposit:"+deposit.getId(),"user:"+deposit.getOwnerId()));
     }
 
+    /* Thao tác chính đi qua «wakeup.close». */
     @PreDestroy public void stop(){wakeup.close();}
 }

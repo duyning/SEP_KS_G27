@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-identity-two-sides.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-host-identity-two-sides.cjs · F00058 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.HOST_IDENTITY_TEST_URL||'http://127.0.0.1:5198';
@@ -7,6 +13,10 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','two-sides-fixture'));
  await page.route('https://**/*',r=>r.abort());
  await page.route('**/api/**',r=>{
+  /*
+   * Điểm gọi chính gồm «r.fulfill».
+   * Nhận «data» từ bên gọi.
+   */
   const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:1,fullName:'Người đăng ký',phoneNumber:'0934567812',phoneVerifiedAt:'2026-11-14T10:00:00Z',email:'fixture@example.test',role:'USER'});
   if(p==='/api/host-applications/current')return ok(submitted);

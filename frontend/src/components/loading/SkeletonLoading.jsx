@@ -1,3 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «SkeletonLoading».
+ * Được tham chiếu từ «index.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SkeletonLoading».
+ */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «className», «rowIdx === 0», «colIdx % 2 === 0».
+ * Nhận «{ variant = 'lines', count = 3, columns = 4, label = 'Đang tải dữ liệu...', className = '' }» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «items.map».
+ * Trả về cây giao diện cho React render.
+ * SkeletonLoading.jsx · F00338 · docs/modules/M04.md.
+ */
 /**
  * Reusable skeleton placeholders for partial in-page data loading.
  * Avoid using GlobalLoading for section/table/card API requests — use SkeletonLoading instead.

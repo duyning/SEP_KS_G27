@@ -1,3 +1,11 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «host-management.js».
+ * Điểm đọc đầu tiên gồm «UtilityPeriodFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityPeriodFilters.jsx · F00429 · docs/modules/M01.md.
+ */
 import { Building2, Calendar, Layers, RotateCcw, Search } from 'lucide-react';
 import { compareFloorNames, formatFloorHeading } from '../../services/host-management.js';
 
@@ -11,6 +19,12 @@ const STATUS_OPTIONS = [
   { value: 'FUTURE_LEASE', label: 'Chưa đến ngày thuê' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «p.status !== 'ACTIVE'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «sort», «Boolean», «search.trim», «String», «properties.map», «sortedFloors.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityPeriodFilters({
   properties = [],
   propertyId,
@@ -41,7 +55,7 @@ export default function UtilityPeriodFilters({
           <select
             aria-label="Chọn nhà trọ"
             value={String(propertyId ?? '')}
-            onChange={e => onPropertyChange(e.target.value)}
+            /* «Chọn nhà trọ» · điểm xử lý onPropertyChange. E02285. */ onChange={e => onPropertyChange(e.target.value)}
           >
             {properties.map(p => (
               <option key={p.propertyId} value={String(p.propertyId)}>
@@ -62,7 +76,7 @@ export default function UtilityPeriodFilters({
             value={month}
             min="1900-01"
             max="9998-12"
-            onChange={e => onMonthChange(e.target.value)}
+            /* «Chọn tháng ghi» · điểm xử lý onMonthChange. E02286. */ onChange={e => onMonthChange(e.target.value)}
           />
         </label>
 
@@ -70,7 +84,7 @@ export default function UtilityPeriodFilters({
           <span>
             <Layers size={13} aria-hidden="true" /> Tầng / Khu vực
           </span>
-          <select aria-label="Lọc theo tầng" value={floor} onChange={e => onFloorChange(e.target.value)}>
+          <select aria-label="Lọc theo tầng" value={floor} /* «Lọc theo tầng» · điểm xử lý onFloorChange. E02287. */ onChange={e => onFloorChange(e.target.value)}>
             <option value="">Tất cả tầng ({sortedFloors.length})</option>
             {sortedFloors.map(f => (
               <option key={f} value={f}>
@@ -85,7 +99,7 @@ export default function UtilityPeriodFilters({
           <select
             aria-label="Lọc theo trạng thái"
             value={statusFilter}
-            onChange={e => onStatusFilterChange(e.target.value)}
+            /* «Lọc theo trạng thái» · điểm xử lý onStatusFilterChange. E02288. */ onChange={e => onStatusFilterChange(e.target.value)}
           >
             {STATUS_OPTIONS.map(opt => (
               <option key={opt.value} value={opt.value}>
@@ -104,7 +118,7 @@ export default function UtilityPeriodFilters({
               aria-label="Tìm mã phòng hoặc tên người thuê"
               placeholder="Mã phòng, tên người thuê..."
               value={search}
-              onChange={e => onSearchChange(e.target.value)}
+              /* «Tìm mã phòng hoặc tên người thuê» · điểm xử lý onSearchChange. E02289. */ onChange={e => onSearchChange(e.target.value)}
             />
           </div>
         </label>
@@ -115,13 +129,13 @@ export default function UtilityPeriodFilters({
           <input
             type="checkbox"
             checked={onlyUnfinalized}
-            onChange={e => onToggleUnfinalized(e.target.checked)}
+            /* onChange của input chuyển tới onToggleUnfinalized. E02290. */ onChange={e => onToggleUnfinalized(e.target.checked)}
           />
           <span>Chỉ hiện phòng chưa chốt</span>
         </label>
 
         {hasLocalFilter && (
-          <button type="button" className="ut-reset-link" onClick={onResetFilters}>
+          <button type="button" className="ut-reset-link" /* hiển thị phụ thuộc hasLocalFilter. E02291. */ onClick={onResetFilters}>
             <RotateCcw size={13} aria-hidden="true" />
             <span>Xóa bộ lọc</span>
           </button>

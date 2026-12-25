@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Định nghĩa kiểu hiển thị cho người thuê với nhóm bộ chọn như «.tm-page», «.tm-page-header», «.tm-header-copy», «.tm-my-reports-btn».
+ * Được tham chiếu từ «MessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * tenant-messages.css · F00810 · docs/modules/M13.md.
+ */
 /* ============================================================================
  * NestHub Tenant Portal — Tenant Messaging Center V2 (/messages)
  * Modern Messaging UI (Messenger / Zalo inspired), Friendly & Clean

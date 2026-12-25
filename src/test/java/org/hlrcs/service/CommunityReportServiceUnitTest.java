@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · báo cáo · dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PostRepository.java», «ReportRepository.java», «AuthService.java».
+ * Điểm đọc đầu tiên gồm «CommunityReportServiceUnitTest», «F», «reportCases».
+ * CommunityReportServiceUnitTest.java · F01965 · docs/modules/M08.md. Bảng liên quan gồm posts, reports.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -12,17 +19,32 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · báo cáo · dịch vụ.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityReportServiceUnitTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         ReportRepository reports=mock(ReportRepository.class);CommunityReportEvidenceRepository evidence=mock(CommunityReportEvidenceRepository.class);
         PostRepository posts=mock(PostRepository.class);ModerationLogRepository logs=mock(ModerationLogRepository.class);CommunityService community=mock(CommunityService.class);AuthService auth=mock(AuthService.class);
         CommunityReportService s=new CommunityReportService(reports,evidence,posts,logs,community,auth);Post p=post();User actor=user(2,UserRole.ADMIN);
         Report r=Report.builder().reportId(30).targetType(ReportTargetType.POST).targetId(10).reporter(user(3,UserRole.USER)).postTitle("Stored title").reasonCode("SPAM").reason("Details").status(ReportStatus.OPEN).build();
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «p.setStatus», «when», «auth.getCurrentUser», «posts.findForReview», «Optional.of».
+         * H10238 · posts, reports.
+         */
         F(){p.setStatus(PostStatus.APPROVED);when(auth.getCurrentUser()).thenReturn(actor);when(posts.findForReview(10)).thenReturn(Optional.of(p));when(posts.findById(10)).thenReturn(Optional.of(p));
             when(reports.findByReportIdAndTargetType(30,ReportTargetType.POST)).thenReturn(Optional.of(r));when(reports.findTargetId(30,ReportTargetType.POST)).thenReturn(Optional.of(10));
             when(reports.lockForTarget(ReportTargetType.POST,10)).thenReturn(List.of(r));when(reports.findByTargetTypeAndTargetId(ReportTargetType.POST,10)).thenReturn(List.of(r));
             when(reports.saveAndFlush(any())).thenAnswer(i->{Report x=i.getArgument(0);x.setReportId(30);return x;});}
     }
+    /*
+     * Thao tác chính đi qua «CommunityReportReason.values», «Arrays.asList», «add», «details.isEmpty», «status».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01193 đối chiếu qua assertEquals, verify, assertSame. Thiết lập phụ thuộc qua when, mock.
+     */
     @TestFactory List<DynamicTest> reportCases(){
         for(CommunityReportReason reason:CommunityReportReason.values())for(String details:Arrays.asList(null,"","explanation"))add("CommunityReportService.submit","Normal","reason="+reason+", details="+details,"OTHER requires nonblank details; other reasons accept absent details; persist OPEN",()->{
             F f=new F();if(reason==CommunityReportReason.OTHER&&(details==null||details.isEmpty()))status(400,()->f.s.submit(10,new CommunityReportRequest(reason,details),List.of()));

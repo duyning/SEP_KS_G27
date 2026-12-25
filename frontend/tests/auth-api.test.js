@@ -1,13 +1,25 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của tài khoản và xác thực qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «auth.js».
+ * Điểm đọc đầu tiên gồm «storage», «getItem», «setItem», «removeItem», «respond», «listener».
+ * auth-api.test.js · F00822 · docs/modules/M06.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { authApi, clearToken, getToken, saveToken } from '../src/services/auth.js';
 
 const original = { fetch: globalThis.fetch, window: globalThis.window, localStorage: globalThis.localStorage, sessionStorage: globalThis.sessionStorage };
-const storage = () => { const values = new Map(); return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }; };
+/* Xử lý «storage» trong phạm vi tài khoản và xác thực. */
+const storage = () => { const values = new Map(); return { /* Điểm gọi chính gồm «values.get». Nhận «key» từ bên gọi. */ getItem: key => values.get(key) || null, /* Điểm gọi chính gồm «values.set». Nhận «key», «value» từ bên gọi. */ setItem: (key, value) => values.set(key, value), /* Điểm gọi chính gồm «values.delete». Nhận «key» từ bên gọi. */ removeItem: key => values.delete(key) }; };
 globalThis.sessionStorage = storage();
 globalThis.localStorage = storage();
 globalThis.window = new EventTarget();
 after(() => Object.assign(globalThis, original));
+/*
+ * Xử lý «respond» trong phạm vi tài khoản và xác thực.
+ * Nhận «status» · trạng thái, «data» từ bên gọi.
+ */
 const respond = (status, data) => { globalThis.fetch = async () => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } }); };
 
 test('remember me selects exactly one token store', () => {
@@ -35,6 +47,7 @@ test('profile and password use existing DTOs and PUT endpoints', async () => {
 });
 test('401 expires current session; 403 does not claim logout', async () => {
   let expired = 0;
+  /* Đọc hoặc tra cứu «listener» trong phạm vi tài khoản và xác thực. */
   const listener = () => expired++;
   window.addEventListener('hlrcs:session-expired', listener);
   saveToken('test-token', false);

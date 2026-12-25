@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho hóa đơn.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «billing-sheets.tsx», «index.ts», «profile-ui.tsx».
+ * Điểm đọc đầu tiên gồm «statusPillColors», «BillDetailScreen», «fetchDetail», «handleRecordPayment», «handleConfirmIssue», «handleSendEmail».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * bill-detail.tsx · F00967 · docs/modules/M04.md. Mở qua /host/bill-detail. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -44,6 +52,12 @@ import {
 } from '@/services/room-billing-api';
 import { todayIsoVietnam } from '@/services/host-rooms';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status».
+ * Nhận «status: BillStatus» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillDetailScreen».
+ * H03985 được tham chiếu từ BillDetailScreen.
+ */
 function statusPillColors(status: BillStatus) {
   switch (status) {
     case 'PAID':
@@ -59,34 +73,63 @@ function statusPillColors(status: BillStatus) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id && /^\d+$/.test(id)», «event.type==='foreground'||Number(event.resourceId)===billId», «!host.allowed || !billId».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [host.allowed, billId, reloadTick]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «test», «Number», «useHost», «useState», «useRealtimeResource».
+ * Các lời gọi cập nhật gồm «setReloadTick».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const billId = id && /^\d+$/.test(id) ? Number(id) : null;
   const host = useHost();
 
+  /* Trạng thái «detail» được cập nhật qua «setDetail». K03539 · Nơi đặt lại gồm fetchDetail, handleRecordPayment. */
   const [detail, setDetail] = useState<BillingDetail | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K03540 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm fetchDetail. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing». K03541 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm fetchDetail. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K03542 · Nơi đặt lại gồm fetchDetail, handleConfirmIssue, handleSendEmail. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «notice» được cập nhật qua «setNotice». K03543 · Nơi đặt lại gồm handleRecordPayment, handleConfirmIssue, handleSendEmail. */
   const [notice, setNotice] = useState<string | null>(null);
 
+  /* Trạng thái «paySheetOpen» được cập nhật qua «setPaySheetOpen». K03544 · Nơi đặt lại gồm handleRecordPayment. */
   const [paySheetOpen, setPaySheetOpen] = useState(false);
+  /* Trạng thái «payBusy» được cập nhật qua «setPayBusy». K03545 · Nơi đặt lại gồm handleRecordPayment. */
   const [payBusy, setPayBusy] = useState(false);
+  /* Trạng thái «payError» được cập nhật qua «setPayError». K03546 · Nơi đặt lại gồm handleRecordPayment. */
   const [payError, setPayError] = useState<string | null>(null);
 
+  /* Trạng thái «issueConfirmOpen» được cập nhật qua «setIssueConfirmOpen». K03547 · Nơi đặt lại gồm handleConfirmIssue. */
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
+  /* Trạng thái «issueBusy» được cập nhật qua «setIssueBusy». K03548 · Nơi đặt lại gồm handleConfirmIssue. */
   const [issueBusy, setIssueBusy] = useState(false);
+  /* Trạng thái «emailBusy» được cập nhật qua «setEmailBusy». K03549 · Nơi đặt lại gồm handleSendEmail. */
   const [emailBusy, setEmailBusy] = useState(false);
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick» trong «BillDetailScreen». K03550 · Nơi đặt lại gồm handleRecordPayment, handleConfirmIssue, handleSendEmail. */
   const [reloadTick, setReloadTick] = useState(0);
   useRealtimeResource(['invoice.*'],event=>{if(event.type==='foreground'||Number(event.resourceId)===billId)setReloadTick(value=>value+1);},host.allowed&&Boolean(billId));
 
+  /* Giữ «actionLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const actionLockRef = useRef(false);
 
+  /* Hiệu ứng liên quan đến «tokenStore.get», «fetchBillingDetail», «setDetail» khi phụ thuộc thay đổi, gồm «host.allowed», «billId», «reloadTick». Hàm trả về phụ trách dọn dẹp. K03553 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!host.allowed || !billId) return;
     let ignore = false;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «!ignore && !controller.signal.aborted», «cause instanceof Error».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchBillingDetail».
+     * Các lời gọi cập nhật gồm «setDetail», «setError», «setLoading», «setRefreshing».
+     * Xử lý lỗi qua «Error», «cause».
+     * Điểm gọi trong mã gồm «BillDetailScreen».
+     * H03987 được tham chiếu từ BillDetailScreen.
+     */
     async function fetchDetail() {
       try {
         const token = await tokenStore.get();
@@ -117,6 +160,14 @@ export default function BillDetailScreen() {
     };
   }, [host.allowed, billId, reloadTick]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current || !billId», «!token», «cause instanceof Error».
+   * Nhận «payload: BillingPaymentPayload» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «recordBillingPayment», «formatBillMoney».
+   * Các lời gọi cập nhật gồm «setPayBusy», «setPayError», «setDetail», «setPaySheetOpen», «setNotice», «setReloadTick».
+   * Xử lý lỗi qua «Error», «cause».
+   * H03988 nhận thao tác từ E03932.
+   */
   const handleRecordPayment = async (payload: BillingPaymentPayload) => {
     if (actionLockRef.current || !billId) return;
     actionLockRef.current = true;
@@ -143,6 +194,13 @@ export default function BillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current || !detail?.bill», «!token», «cause instanceof Error».
+   * Điểm gọi chính gồm «tokenStore.get», «issueBillingBill», «formatBillCode».
+   * Các lời gọi cập nhật gồm «setIssueBusy», «setError», «setIssueConfirmOpen», «setNotice», «setReloadTick».
+   * Xử lý lỗi qua «Error», «cause».
+   * H03989 nhận thao tác từ E03934.
+   */
   const handleConfirmIssue = async () => {
     if (actionLockRef.current || !detail?.bill) return;
     actionLockRef.current = true;
@@ -165,6 +223,14 @@ export default function BillDetailScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current || !detail?.bill», «!token», «reminder».
+   * Nhận «reminder: boolean» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «generatePaymentRequestKey», «remindBillingEmail», «sendBillingEmail».
+   * Các lời gọi cập nhật gồm «setEmailBusy», «setError», «setNotice», «setReloadTick».
+   * Xử lý lỗi qua «Error», «cause».
+   * H03990 nhận thao tác từ E03927, E03928.
+   */
   const handleSendEmail = async (reminder: boolean) => {
     if (actionLockRef.current || !detail?.bill) return;
     actionLockRef.current = true;
@@ -207,7 +273,7 @@ export default function BillDetailScreen() {
         <AnimatedPressable
           accessibilityLabel="Quay lại danh sách hóa đơn"
           style={s.iconBtn}
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới router.canGoBack, router.back, router.replace. E03924. */ onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace('/host/billing');
           }}
@@ -233,7 +299,7 @@ export default function BillDetailScreen() {
         <View style={s.centerWrap}>
           <View style={s.card}>
             <InlineError message={error || 'Không tìm thấy hóa đơn.'} />
-            <PrimaryButton title="Thử tải lại" onPress={() => setReloadTick(prev => prev + 1)} />
+            <PrimaryButton title="Thử tải lại" /* «Thử tải lại» · hiển thị phụ thuộc nhánh của !bill · cập nhật qua setReloadTick. E03925. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReloadTick(prev => prev + 1)} />
           </View>
         </View>
       ) : (
@@ -244,7 +310,7 @@ export default function BillDetailScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của !bill · cập nhật qua setRefreshing, setReloadTick. E03926. */ onRefresh={() => {
                   setRefreshing(true);
                   setReloadTick(prev => prev + 1);
                 }}
@@ -410,7 +476,7 @@ export default function BillDetailScreen() {
                       title={bill.emailStatus === 'FAILED' ? 'Gửi lại email' : 'Gửi email'}
                       loading={emailBusy}
                       disabled={emailBusy}
-                      onPress={() => void handleSendEmail(false)}
+                      /* khóa khi emailBusy · hiển thị phụ thuộc nhánh của !isDraft && !isCancelled · xét actionLockRef.current || !detail?.bill · cập nhật qua setEmailBusy, setError, setNotice. E03927 → H03990. */ onPress={() => void handleSendEmail(false)}
                     />
                   </View>
                   {outstanding > 0n ? (
@@ -419,7 +485,7 @@ export default function BillDetailScreen() {
                         title="Nhắc thanh toán"
                         loading={emailBusy}
                         disabled={emailBusy}
-                        onPress={() => void handleSendEmail(true)}
+                        /* «Nhắc thanh toán» · khóa khi emailBusy · hiển thị phụ thuộc nhánh của outstanding > 0n · xét actionLockRef.current || !detail?.bill · cập nhật qua setEmailBusy, setError, setNotice. E03928 → H03990. */ onPress={() => void handleSendEmail(true)}
                       />
                     </View>
                   ) : null}
@@ -466,14 +532,14 @@ export default function BillDetailScreen() {
                 title="Phát hành hóa đơn"
                 loading={issueBusy}
                 disabled={issueBusy}
-                onPress={() => setIssueConfirmOpen(true)}
+                /* «Phát hành hóa đơn» · khóa khi issueBusy · hiển thị phụ thuộc nhánh của isDraft · cập nhật qua setIssueConfirmOpen. E03929. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setIssueConfirmOpen(true)}
               />
             </View>
           ) : !isCancelled && outstanding > 0n ? (
             <View style={s.footer}>
               <PrimaryButton
                 title="Ghi nhận thanh toán"
-                onPress={() => {
+                /* «Ghi nhận thanh toán» · hiển thị phụ thuộc nhánh của !isCancelled && outstanding > 0n · cập nhật qua setPayError, setPaySheetOpen. E03930. */ onPress={() => {
                   setPayError(null);
                   setPaySheetOpen(true);
                 }}
@@ -489,8 +555,8 @@ export default function BillDetailScreen() {
         todayIso={todayIsoVietnam()}
         busy={payBusy}
         error={payError}
-        onClose={() => setPaySheetOpen(false)}
-        onSubmit={payload => {
+        /* cập nhật qua setPaySheetOpen. E03931. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPaySheetOpen(false)}
+        /* xét actionLockRef.current || !billId · cập nhật qua setPayBusy, setPayError, setDetail. E03932 → H03988. */ onSubmit={payload => {
           void handleRecordPayment(payload);
         }}
       />
@@ -502,8 +568,8 @@ export default function BillDetailScreen() {
           confirmLabel="Xác nhận phát hành"
           cancelLabel="Quay lại"
           busy={issueBusy}
-          onCancel={() => setIssueConfirmOpen(false)}
-          onConfirm={() => {
+          /* hiển thị phụ thuộc nhánh của issueConfirmOpen && bill · cập nhật qua setIssueConfirmOpen. E03933. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setIssueConfirmOpen(false)}
+          /* hiển thị phụ thuộc nhánh của issueConfirmOpen && bill · xét actionLockRef.current || !detail?.bill · cập nhật qua setIssueBusy, setError, setIssueConfirmOpen. E03934 → H03989. */ onConfirm={() => {
             void handleConfirmIssue();
           }}
         />

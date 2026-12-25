@@ -1,3 +1,12 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý cộng đồng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «community.ts».
+ * Được tham chiếu từ «[postId].tsx», «create.tsx», «community-post-card.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DisplayPhoto», «DisplayVideo», «buildServerMediaDisplay», «SafePhotoTile», «CommunityMediaGallery», «CommunityImageViewerModal», «CommunityVideoPlayerModal».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * community-media.tsx · F01020 · docs/modules/M08.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,12 +29,14 @@ import {
   type CommunityMediaMeta,
 } from '@/services/community';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export interface DisplayPhoto {
   key: string;
   uri: string;
   headers?: Record<string, string>;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 export interface DisplayVideo {
   key: string;
   uri: string;
@@ -35,6 +46,12 @@ export interface DisplayVideo {
   sizeLabel?: string | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «token», «videos[0]».
+ * Nhận «postId: number», «images: readonly CommunityMediaMeta[]», «videos: readonly CommunityMediaMeta[]», «token?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «images.map», «getCommunityImageUrl», «getCommunityVideoUrl».
+ * H04347 được tham chiếu từ CommunityPostDetailScreen, CommunityPostCardInner.
+ */
 export function buildServerMediaDisplay(
   postId: number,
   images: readonly CommunityMediaMeta[],
@@ -59,6 +76,12 @@ export function buildServerMediaDisplay(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «failed», «photo.headers».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function SafePhotoTile({
   photo,
   style,
@@ -70,6 +93,7 @@ function SafePhotoTile({
   onPress: () => void;
   overlayCount?: number;
 }) {
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState(false);
 
   return (
@@ -77,7 +101,7 @@ function SafePhotoTile({
       scaleTo={0.985}
       style={[s.photoWrap, style]}
       accessibilityLabel="Mở xem ảnh kích thước đầy đủ"
-      onPress={onPress}
+      /* onPress của AnimatedPressable chuyển tới onPress. E04635. */ onPress={onPress}
     >
       {failed ? (
         <View style={s.imgFallback}>
@@ -90,7 +114,7 @@ function SafePhotoTile({
           style={s.imgFull}
           contentFit="cover"
           recyclingKey={photo.key}
-          onError={() => setFailed(true)}
+          /* hiển thị phụ thuộc nhánh của failed · cập nhật qua setFailed. E04636. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(true)}
         />
       )}
       {overlayCount != null && overlayCount > 0 && (
@@ -102,6 +126,12 @@ function SafePhotoTile({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!photos.length && !video», «compact», «photos.length > 3».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «photos.map».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Renders photos and/or video for a community post.
  * Renders NOTHING when there is no media (no meaningless placeholder).
@@ -116,7 +146,9 @@ export function CommunityMediaGallery({
   video: DisplayVideo | null;
   compact?: boolean;
 }) {
+  /* Trạng thái «viewerIndex» được cập nhật qua «setViewerIndex». */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  /* Trạng thái «videoOpen» được cập nhật qua «setVideoOpen». */
   const [videoOpen, setVideoOpen] = useState(false);
 
   if (!photos.length && !video) return null;
@@ -127,7 +159,7 @@ export function CommunityMediaGallery({
         <SafePhotoTile
           photo={photos[0]}
           style={compact ? s.singleCompact : s.singleFull}
-          onPress={() => setViewerIndex(0)}
+          /* hiển thị phụ thuộc photos.length === 1 · cập nhật qua setViewerIndex. E04637. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(0)}
         />
       )}
 
@@ -138,7 +170,7 @@ export function CommunityMediaGallery({
               key={photo.key}
               photo={photo}
               style={s.halfTile}
-              onPress={() => setViewerIndex(idx)}
+              /* hiển thị phụ thuộc photos.length === 2 · cập nhật qua setViewerIndex. E04638. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(idx)}
             />
           ))}
         </View>
@@ -149,19 +181,19 @@ export function CommunityMediaGallery({
           <SafePhotoTile
             photo={photos[0]}
             style={s.multiPrimary}
-            onPress={() => setViewerIndex(0)}
+            /* hiển thị phụ thuộc photos.length >= 3 · cập nhật qua setViewerIndex. E04639. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(0)}
           />
           <View style={s.multiSideCol}>
             <SafePhotoTile
               photo={photos[1]}
               style={s.multiSideTile}
-              onPress={() => setViewerIndex(1)}
+              /* hiển thị phụ thuộc photos.length >= 3 · cập nhật qua setViewerIndex. E04640. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(1)}
             />
             <SafePhotoTile
               photo={photos[2]}
               style={s.multiSideTile}
               overlayCount={photos.length > 3 ? photos.length - 3 : undefined}
-              onPress={() => setViewerIndex(2)}
+              /* hiển thị phụ thuộc photos.length >= 3 · cập nhật qua setViewerIndex. E04641. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(2)}
             />
           </View>
         </View>
@@ -172,7 +204,7 @@ export function CommunityMediaGallery({
           scaleTo={0.985}
           style={s.videoCard}
           accessibilityLabel={`Phát video ${video.fileName}`}
-          onPress={() => setVideoOpen(true)}
+          /* hiển thị phụ thuộc video · cập nhật qua setVideoOpen. E04642. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setVideoOpen(true)}
         >
           <View style={s.videoPlayCircle}>
             <Feather name="play" size={18} color="#FFFFFF" style={{ marginLeft: 2 }} />
@@ -196,7 +228,7 @@ export function CommunityMediaGallery({
         <CommunityImageViewerModal
           photos={photos}
           initialIndex={viewerIndex}
-          onClose={() => setViewerIndex(null)}
+          /* hiển thị phụ thuộc viewerIndex !== null · cập nhật qua setViewerIndex. E04643. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setViewerIndex(null)}
         />
       )}
 
@@ -204,13 +236,19 @@ export function CommunityMediaGallery({
       {video && videoOpen && (
         <CommunityVideoPlayerModal
           video={video}
-          onClose={() => setVideoOpen(false)}
+          /* hiển thị phụ thuộc video && videoOpen · cập nhật qua setVideoOpen. E04644. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setVideoOpen(false)}
         />
       )}
     </View>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «photo.headers».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useWindowDimensions», «useSafeAreaInsets», «useState», «photos.map».
+ * Trả về cây giao diện cho React render.
+ */
 function CommunityImageViewerModal({
   photos,
   initialIndex,
@@ -222,10 +260,11 @@ function CommunityImageViewerModal({
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  /* Trạng thái «active» được cập nhật qua «setActive». */
   const [active, setActive] = useState(initialIndex);
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" /* onRequestClose của Modal chuyển tới onClose. E04645. */ onRequestClose={onClose}>
       <View style={s.viewerBackdrop}>
         <View style={[s.viewerTopBar, { paddingTop: insets.top + 8 }]}>
           <Text style={s.viewerCounter}>
@@ -234,7 +273,7 @@ function CommunityImageViewerModal({
           <AnimatedPressable
             accessibilityLabel="Đóng xem ảnh"
             style={s.viewerCloseBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E04646. */ onPress={onClose}
           >
             <Feather name="x" size={22} color="#FFFFFF" />
           </AnimatedPressable>
@@ -245,7 +284,7 @@ function CommunityImageViewerModal({
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           contentOffset={{ x: initialIndex * width, y: 0 }}
-          onMomentumScrollEnd={e => {
+          /* cập nhật qua setActive. E04647. */ onMomentumScrollEnd={e => {
             const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width));
             setActive(Math.max(0, Math.min(photos.length - 1, idx)));
           }}
@@ -267,6 +306,12 @@ function CommunityImageViewerModal({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «error», «video.headers && /^https?:\/\//i.test(video.uri)».
+ * Nhận «{ video, onClose, }: { video: DisplayVideo onClose: () => void }» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «test».
+ * Trả về cây giao diện cho React render.
+ */
 function CommunityVideoPlayerModal({
   video,
   onClose,
@@ -275,7 +320,9 @@ function CommunityVideoPlayerModal({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04254 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «error» được cập nhật qua «setError». */
   const [error, setError] = useState(false);
 
   const safeSrc = JSON.stringify(video.uri);
@@ -295,7 +342,7 @@ function CommunityVideoPlayerModal({
 </body></html>`;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" /* onRequestClose của Modal chuyển tới onClose. E04648. */ onRequestClose={onClose}>
       <View style={s.viewerBackdrop}>
         <View style={[s.viewerTopBar, { paddingTop: insets.top + 8 }]}>
           <Text style={s.viewerCounter} numberOfLines={1}>
@@ -304,7 +351,7 @@ function CommunityVideoPlayerModal({
           <AnimatedPressable
             accessibilityLabel="Đóng trình phát video"
             style={s.viewerCloseBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E04649. */ onPress={onClose}
           >
             <Feather name="x" size={22} color="#FFFFFF" />
           </AnimatedPressable>
@@ -317,7 +364,7 @@ function CommunityVideoPlayerModal({
               <Text style={s.videoErrText}>
                 Không thể phát video này trên thiết bị hiện tại.
               </Text>
-              <AnimatedPressable style={s.videoClosePill} onPress={onClose}>
+              <AnimatedPressable style={s.videoClosePill} /* hiển thị phụ thuộc nhánh của error. E04650. */ onPress={onClose}>
                 <Text style={s.videoClosePillText}>Đóng</Text>
               </AnimatedPressable>
             </View>
@@ -333,12 +380,12 @@ function CommunityVideoPlayerModal({
                 allowsInlineMediaPlayback
                 mediaPlaybackRequiresUserAction
                 javaScriptEnabled
-                onLoadEnd={() => setLoading(false)}
-                onError={() => {
+                /* hiển thị phụ thuộc nhánh của error · cập nhật qua setLoading. E04651. Setter cục bộ, xem effect khi giá trị đổi. */ onLoadEnd={() => setLoading(false)}
+                /* hiển thị phụ thuộc nhánh của error · cập nhật qua setLoading, setError. E04652. */ onError={() => {
                   setLoading(false);
                   setError(true);
                 }}
-                onMessage={e => {
+                /* hiển thị phụ thuộc nhánh của error · cập nhật qua setLoading, setError. E04653. */ onMessage={e => {
                   if (e.nativeEvent.data === 'video-error') {
                     setLoading(false);
                     setError(true);

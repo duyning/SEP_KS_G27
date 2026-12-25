@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hợp đồng · nhận dạng ký tự.
+ * Được tham chiếu từ «ContractHandoverElectricitySyncTests.java», «MandatoryContractWorkflowTests.java», «DocumentIntelligenceBenchmarkTest.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ExternalContractOcrParser», «ExtractedResult», «parse», «mergeWithAi», «sanitizeAiField», «finalizeResult», «putIfClean».
+ * ExternalContractOcrParser.java · F01767 · docs/modules/M03.md.
+ */
 package org.hlrcs.service;
 
 import java.time.LocalDate;
@@ -5,6 +12,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/* Cung cấp «ExternalContractOcrParser» trong phạm vi hợp đồng · nhận dạng ký tự. */
 /**
  * Deterministic read-only extractor for Vietnamese rental contract OCR transcripts.
  * Never fabricates missing tenant names, IDs, dates, or money values.
@@ -94,9 +102,11 @@ public final class ExternalContractOcrParser {
             "(?:Nơi\\s*đăng\\s*ký\\s*(?:HKTT|HK|hộ\\s*khẩu)[^:\\n]{0,25}|Đăng\\s*ký\\s*(?:HKTT|thường\\s*trú)|HKTT|Hộ\\s*khẩu(?:\\s*thường\\s*trú)?|Địa\\s*chỉ(?:\\s*(?:thường\\s*trú|liên\\s*hệ|hiện\\s*tại))?|Nơi\\s*(?:thường\\s*trú|cư\\s*trú|ở\\s*hiện\\s*(?:tại|nay))|Chỗ\\s*ở\\s*hiện\\s*(?:tại|nay)|Thường\\s*trú(?:\\s*tại)?)\\s*[:]?[._…\\s]*([^\\n]{5,260})",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /* Khởi tạo «ExternalContractOcrParser» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private ExternalContractOcrParser() {
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ExtractedResult». */
     public record ExtractedResult(
             Map<String, String> fields,
             List<String> lowConfidenceFields,
@@ -105,6 +115,12 @@ public final class ExternalContractOcrParser {
             List<String> warnings
     ) {}
 
+    /*
+     * Thao tác chính đi qua «transcript.replace», «text.isBlank», «lowConfidence.addAll», «warnings.add», «putIfClean».
+     * Đầu vào gồm «transcript» (String), «expectedRoomNumber» (String), «expectedPropertyName» (String), «expectedPropertyAddress» (String).
+     * Trả về «ExtractedResult».
+     * Điểm gọi trong mã gồm «ContractHandoverElectricitySyncTests.ocrParserExtractsHandoverElectricityReadingAndNeverFabricatesWhenAbsent», «MandatoryContractWorkflowTests.ocrParserExtractsVietnameseFieldsDetectsRoomMismatchAndNeverFabricatesMissingData», «DocumentIntelligenceBenchmarkTest.runRealBenchmarkAndPrintMeasuredReport».
+     */
     public static ExtractedResult parse(String transcript, String expectedRoomNumber, String expectedPropertyName, String expectedPropertyAddress) {
         Map<String, String> fields = new LinkedHashMap<>();
         List<String> lowConfidence = new ArrayList<>();
@@ -215,6 +231,11 @@ public final class ExternalContractOcrParser {
         return new ExtractedResult(fields, List.copyOf(lowConfidence), detectedRoom, detectedAddress, List.copyOf(warnings));
     }
 
+    /*
+     * Thao tác chính đi qua «regexResult.fields», «aiFields.entrySet», «entry.getKey», «sanitizeAiField», «entry.getValue».
+     * Đầu vào gồm «regexResult» (ExtractedResult), «aiFields» (Map<String, String>), «aiDetectedRoom» (String), «aiDetectedAddress» (String), «expectedRoomNumber» (String), «rawTranscript» (String).
+     * Trả về «ExtractedResult».
+     */
     public static ExtractedResult mergeWithAi(
             ExtractedResult regexResult,
             Map<String, String> aiFields,
@@ -247,6 +268,13 @@ public final class ExternalContractOcrParser {
         return new ExtractedResult(merged, List.copyOf(lowConfidence), detectedRoom, detectedAddress, List.copyOf(warnings));
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «stripFormDots», «val.equalsIgnoreCase», «val.contains», «parseIsoDate».
+     * Đầu vào gồm «key» (String), «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(val == null || val.equalsIgnoreCase(…) || val.equalsIgnoreCase(…) || val.contains(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.mergeWithAi».
+     */
     private static String sanitizeAiField(String key, String raw) {
         if (raw == null || raw.isBlank()) return null;
         String val = stripFormDots(raw);
@@ -277,6 +305,11 @@ public final class ExternalContractOcrParser {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «fields.containsKey», «lowConfidence.contains», «lowConfidence.add», «expectedRoomNumber.isBlank», «normalizeRoomCode».
+     * Đầu vào gồm «fields» (Map<String, String>), «lowConfidence» (List<String>), «warnings» (List<String>), «detectedRoom» (String), «expectedRoomNumber» (String), «text» (String).
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.mergeWithAi».
+     */
     private static void finalizeResult(
             Map<String, String> fields,
             List<String> lowConfidence,
@@ -301,6 +334,12 @@ public final class ExternalContractOcrParser {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «value.isBlank», «value.contains», «lowConfidence.contains», «lowConfidence.add», «stripFormDots».
+     * Đầu vào gồm «out» (Map<String, String>), «lowConfidence» (List<String>), «key» (String), «value» (String).
+     * Điểm dừng trong thân hàm gồm «(value == null || value.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse».
+     */
     private static void putIfClean(Map<String, String> out, List<String> lowConfidence, String key, String value) {
         if (value == null || value.isBlank()) return;
         if (value.contains("⟦KHÔNG ĐỌC RÕ:")) {
@@ -315,6 +354,13 @@ public final class ExternalContractOcrParser {
         out.put(key, cleaned);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.strip», «s.isEmpty», «s.matches».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «s».
+     * Điểm dừng trong thân hàm gồm «(raw == null) → trả về sớm», «(s.isEmpty() || s.matches(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.sanitizeAiField», «ExternalContractOcrParser.putIfClean», «ExternalContractOcrParser.cleanToken».
+     */
     private static String stripFormDots(String raw) {
         if (raw == null) return null;
         String s = raw.strip()
@@ -327,20 +373,45 @@ public final class ExternalContractOcrParser {
         return s;
     }
 
+    /*
+     * Thao tác chính đi qua «pattern.matcher», «m.find», «m.group».
+     * Đầu vào gồm «pattern» (Pattern), «text» (String), «group» (int).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse».
+     */
     private static String findGroup(Pattern pattern, String text, int group) {
         Matcher m = pattern.matcher(text);
         return m.find() ? m.group(group) : null;
     }
 
+    /*
+     * Thao tác chính đi qua «stripFormDots».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.mergeWithAi», «ExternalContractOcrParser.cleanRoomCode».
+     */
     private static String cleanToken(String raw) {
         return stripFormDots(raw);
     }
 
+    /*
+     * Thao tác chính đi qua «cleanToken», «code.replaceFirst».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.mergeWithAi».
+     */
     private static String cleanRoomCode(String raw) {
         String code = cleanToken(raw);
         return code == null ? null : code.replaceFirst("(?i)^P\\.\\h+(?=\\d)", "P.");
     }
 
+    /*
+     * Thao tác chính đi qua «cleanToken», «token.replaceAll», «token.length».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «token».
+     * Điểm dừng trong thân hàm gồm «(token == null) → trả về sớm», «(token == null || token.length() < 2 || token.length() > 150) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String cleanPersonName(String raw) {
         String token = cleanToken(raw);
         if (token == null) return null;
@@ -350,6 +421,13 @@ public final class ExternalContractOcrParser {
         return token;
     }
 
+    /*
+     * Thao tác chính đi qua «stripFormDots», «token.replaceAll», «digits.length», «Pattern.compile», «m.find».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «digits».
+     * Điểm dừng trong thân hàm gồm «(token == null) → trả về sớm», «(digits.length() == 9 || digits.length() == 12) → trả về sớm», «(m.find()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String cleanIdentity(String raw) {
         String token = stripFormDots(raw);
         if (token == null) return null;
@@ -364,6 +442,13 @@ public final class ExternalContractOcrParser {
         return token.length() <= 30 ? token : token.substring(0, 30);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.strip», «Pattern.compile», «cleaned.replaceAll», «vnPhone.find», «vnPhone.group».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «digits».
+     * Điểm dừng trong thân hàm gồm «(raw == null) → trả về sớm», «(vnPhone.find()) → trả về sớm», «(digits.length() < 8 || digits.length() > 12) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String cleanPhone(String raw) {
         if (raw == null) return null;
         String cleaned = raw.strip().replaceAll("[^+0-9 ()-]", " ").replaceAll("\\s{2,}", " ").strip();
@@ -376,6 +461,13 @@ public final class ExternalContractOcrParser {
         return digits;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.contains», «raw.replaceAll», «s.isEmpty», «s.matches», «s.replace».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.contains(…)) → trả về sớm», «(s.isEmpty()) → trả về sớm», «(!s.matches(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String parseMeterReading(String raw) {
         if (raw == null || raw.contains("⟦KHÔNG ĐỌC RÕ:")) return null;
         String s = raw.replaceAll("(?i)(?:kwh|kw|m3|m³|khối|số|\\s)", "").trim();
@@ -398,6 +490,13 @@ public final class ExternalContractOcrParser {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «raw.contains», «raw.toLowerCase», «Pattern.compile», «trieu.find», «Double.parseDouble».
+     * Đầu vào gồm «raw» (String), «requirePositive» (boolean).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.contains(…)) → trả về sớm», «(requirePositive && total <= 0) → trả về sớm», «(digits.isEmpty() || digits.length() > 10) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String parseVndDigits(String raw, boolean requirePositive) {
         if (raw == null || raw.contains("⟦KHÔNG ĐỌC RÕ:")) return null;
         String lower = raw.toLowerCase(Locale.ROOT).trim();
@@ -426,6 +525,13 @@ public final class ExternalContractOcrParser {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.contains», «raw.strip», «Pattern.compile», «vn.find».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank() || raw.contains(…)) → trả về sớm», «(vn.find()) → trả về sớm», «(ymd.find()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parse», «ExternalContractOcrParser.sanitizeAiField».
+     */
     private static String parseIsoDate(String raw) {
         if (raw == null || raw.isBlank() || raw.contains("⟦KHÔNG ĐỌC RÕ:")) return null;
         String s = raw.strip();
@@ -446,6 +552,13 @@ public final class ExternalContractOcrParser {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «Integer.parseInt», «LocalDate.of».
+     * Đầu vào gồm «y» (String), «m» (String), «d» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(year < 1900 || year > 2100) → trả về sớm».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.parseIsoDate».
+     */
     private static String toSafeIso(String y, String m, String d) {
         try {
             int year = Integer.parseInt(y);
@@ -458,6 +571,12 @@ public final class ExternalContractOcrParser {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «code.toUpperCase».
+     * Đầu vào gồm «code» · mã (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ExternalContractOcrParser.finalizeResult».
+     */
     private static String normalizeRoomCode(String code) {
         return code.toUpperCase(Locale.ROOT)
                 .replaceFirst("^(?:PHÒNG|PHONG|P|R)\\.?\\s*", "")

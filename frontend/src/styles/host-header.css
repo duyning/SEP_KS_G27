@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.host-portal».
+ * Được tham chiếu từ «PortalLayout.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-header.css · F00689 · docs/modules/M04.md.
+ */
 /* Page-specific host content; header geometry lives in workspace-header.css. */
 .host-portal .hsr-page-description{margin:0;font-size:.85rem;line-height:1.8;color:#526573}
 .host-portal .host-viewings-heading{justify-content:flex-end}

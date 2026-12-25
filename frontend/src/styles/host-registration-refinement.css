@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · đăng ký với nhóm bộ chọn như «.property-registration», «.host-portal», «.registration-review-summary-icon», «.registration-review-summary».
+ * host-registration-refinement.css · F00705 · docs/modules/M04.md.
+ */
 /* Match the property detail view's readable Vietnamese system typography. */
 .property-registration,.registration-pending{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:.9rem;color:#182e37;line-height:1.65}
 .host-portal .property-registration :is(input,select,textarea,button){font-family:inherit}

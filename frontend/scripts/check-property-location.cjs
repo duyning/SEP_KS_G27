@@ -1,3 +1,9 @@
+/*
+ * Module Bản đồ và địa chỉ · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-location.cjs» cho bản đồ và địa chỉ.
+ * Điểm đọc đầu tiên gồm «open», «draft».
+ * check-property-location.cjs · F00089 · docs/modules/M09.md.
+ */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -29,7 +35,12 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
    else throw new Error(`Unexpected request ${req.method()} ${url.pathname}`);
    await route.fulfill({json:{success:true,data}}).catch(()=>{});
   });
+  /* Điểm gọi chính gồm «page.goto», «waitFor», «page.locator». */
   const open=async()=>{await page.goto(base+'/host/property/edit?registrationId=77');await page.locator('.leaflet-marker-icon').waitFor();};
+  /*
+   * Điểm gọi chính gồm «click», «page.getByRole», «page.evaluate», «sessionStorage.getItem».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   const draft=async()=>{await page.getByRole('button',{name:'Lưu bản nháp',exact:true}).click();return page.evaluate(()=>JSON.parse(sessionStorage.getItem('hlrcs:property-edit:8:77')).fields);};
   await open();assert.equal(await page.locator('#latitude,#longitude').count(),0);
   assert.equal(calls,0,'No automatic reverse lookup on mount');

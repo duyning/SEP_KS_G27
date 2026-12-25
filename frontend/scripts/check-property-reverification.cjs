@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-reverification.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «summary», «property».
+ * check-property-reverification.cjs · F00094 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.REVERIFICATION_TEST_URL||'http://127.0.0.1:5187';
@@ -8,7 +14,17 @@ try{
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','reverification-fixture-only'));
  let role='ROOM_HOST',status='PENDING';
  const form={name:'Nhà trọ tái xác minh',propertyType:'Nhà trọ truyền thống / Phòng trọ sinh viên',description:'Nhà trọ có sân để xe rộng, phòng thoáng mát và khu vực phơi đồ.',managerName:'Nguyễn Văn An',contactPhone:'0912345678',zaloPhone:'',addressDetail:'Số 99, thôn 2',commune:'Tân Xã',nearby:'',latitude:'21.0188',longitude:'105.5215',amenities:[],selectedRules:[],rules:'',termsAccepted:true};
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «status==='PENDING'».
+  * Điểm gọi chính gồm «includes».
+  * Điểm gọi trong mã gồm «property».
+  * H00253 được tham chiếu từ property.
+  */
  const summary=()=>({registrationId:13,name:form.name,address:'Số 99, thôn 2, Tân Xã',ownerName:'Nguyễn Văn An',ownerEmail:'owner@test.local',ownerPhone:'0912345678',ownerId:1,managerName:form.managerName,contactPhone:form.contactPhone,propertyType:form.propertyType,status,createdAt:'2026-11-01T09:00:00',submittedAt:'2026-11-11T20:00:00',reviewedAt:status==='PENDING'?null:'2026-11-11T21:00:00',reviewerName:status==='PENDING'?null:'Nhân viên xét duyệt',documentCount:2,requiredDocumentCount:2,photoCount:0,coverId:null,targetPropertyId:12,assignedStaffName:'Nhân viên xét duyệt',assignmentVersion:1,canReview:['PENDING','NEEDS_SUPPLEMENT'].includes(status),readyForApproval:false,publishedPropertyId:null,reverificationRequired:true,reverificationReasons:['Địa chỉ nhà trọ'],reasonNote:status==='PENDING'?'':'Vui lòng kiểm tra lại địa chỉ và bổ sung mô tả.'});
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «status==='NEEDS_SUPPLEMENT'».
+  * Điểm gọi chính gồm «summary».
+  */
  const property=()=>({propertyId:12,registrationId:10,name:form.name,address:'Số 18, thôn 2, Tân Xã',displayStatus:'INACTIVE',verified:false,propertyType:form.propertyType,description:form.description,amenities:[],selectedRules:[],photos:[],documents:[],roomTypeCount:1,totalRooms:5,vacantRooms:2,pendingViewingCount:0,createdAt:'2026-11-01T09:00:00',updatedAt:'2026-11-11T20:00:00',reverificationRequired:true,reverificationReasons:['Địa chỉ nhà trọ'],changeRequest:{registrationId:13,status,reasonNote:summary().reasonNote,requestedFields:status==='NEEDS_SUPPLEMENT'?['description']:[],fieldNotes:{}}});
  await page.route(base+'/api/**',async route=>{
   const p=new URL(route.request().url()).pathname;let data;

@@ -1,10 +1,16 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-queue-default.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-property-queue-default.cjs · F00091 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.REVERIFICATION_TEST_URL||'http://127.0.0.1:5187';
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const page=await browser.newPage({reducedMotion:'reduce'}),errors=[];let writes=0;page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','property-queue-fixture'));
  const row={registrationId:13,name:'Nhà trọ chờ xét duyệt',address:'Tân Xã',ownerName:'Chủ trọ mẫu',ownerPhone:'0934567812',ownerEmail:'sample@example.test',ownerId:1,status:'PENDING',createdAt:'2026-11-12T10:00:00',submittedAt:'2026-11-13T10:00:00',documentCount:2,requiredDocumentCount:2,photoCount:0,coverId:null,assignmentVersion:1,canReview:true,readyForApproval:false};
- await page.route('**/api/**',r=>{const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});if(r.request().method()!=='GET')writes++;
+ await page.route('**/api/**',r=>{/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});if(r.request().method()!=='GET')writes++;
   if(p==='/api/auth/me')return ok({userId:2,fullName:'Staff kiểm thử',role:'STAFF',email:'staff@example.test',status:'ACTIVE'});
   if(p==='/api/staff/verifications')return ok([row,{...row,registrationId:14,name:'Nhà trọ đã duyệt',status:'APPROVED',canReview:false}]);
   if(p==='/api/staff/verifications/13')return ok({summary:row,submission:{name:row.name,addressDetail:'Tân Xã',commune:'Tân Xã',managerName:row.ownerName,contactPhone:row.ownerPhone,amenities:[],selectedRules:[]},photos:[],documents:[],history:[],submissionEvents:[],assignmentVersion:1,canReview:true});

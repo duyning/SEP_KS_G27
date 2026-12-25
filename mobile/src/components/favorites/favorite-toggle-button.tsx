@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý yêu thích.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «motion.ts».
+ * Được tham chiếu từ «compare.tsx», «saved-room-card.tsx», «tro-may-bottom-sheet.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FavoriteToggleButtonProps», «FavoriteToggleButton», «handlePress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * favorite-toggle-button.tsx · F01027 · docs/modules/M05.md.
+ */
 import { ActivityIndicator, StyleSheet, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
@@ -11,6 +20,7 @@ import { AnimatedPressable } from '@/components/home/animated-pressable';
 import { MotionTokens, triggerHaptic, useReducedMotionPreference } from '@/constants/motion';
 import { FAVORITE_HEART_RED } from './favorite-header-button';
 
+/* Khai báo cấu trúc dữ liệu dùng cho yêu thích. */
 export interface FavoriteToggleButtonProps {
   saved: boolean;
   pending?: boolean;
@@ -22,6 +32,12 @@ export interface FavoriteToggleButtonProps {
   onToggle: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «saved», «roomLabel».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useSharedValue», «useAnimatedStyle».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Consistent Heart Toggle Button across RoomCard, SearchRoomCard, SavedRoomCard,
  * Map Bottom Sheet, Room Detail, and Comparison screens.
@@ -45,6 +61,11 @@ export function FavoriteToggleButton({
     return { transform: [{ scale: scale.value }] };
   });
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «pending || disabled», «!reduced».
+   * Điểm gọi chính gồm «triggerHaptic», «scale.set», «withSequence», «withSpring», «onToggle».
+   * H04379 nhận thao tác từ E04709.
+   */
   const handlePress = () => {
     if (pending || disabled) return;
     void triggerHaptic('selection');
@@ -80,7 +101,8 @@ export function FavoriteToggleButton({
         variant === 'surface' && s.surface,
         style,
       ]}
-      onPress={event => {
+      /* khóa khi pending || disabled · xét pending || disabled. E04709 → H04379. Tra nơi truyền E04453, E04713. */ onPress={event => {
+        /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
         event.stopPropagation();
         handlePress();
       }}

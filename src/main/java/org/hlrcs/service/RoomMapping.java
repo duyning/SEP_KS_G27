@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho phòng.
+ * Phụ thuộc nội bộ gồm «RentalContract.java», «Room.java», «DepositLogRepository.java», «RentalContractRepository.java».
+ * Được tham chiếu từ «HostRoomTypeService.java», «HostRoomsService.java», «RentalContractService.java», «DepositOutcomeTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomMapping», «summary», «summaries», «buildSummary».
+ * RoomMapping.java · F01838 · docs/modules/M05.md. Bảng liên quan gồm rental_contracts, deposit_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -11,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.*;
 
+/* Cung cấp «RoomMapping» trong phạm vi phòng. */
 @Component
 public class RoomMapping {
     private static final List<String> OPEN_CONTRACT_STATUSES = List.of("ACTIVE", "SCHEDULED");
@@ -18,16 +27,33 @@ public class RoomMapping {
     private final RentalContractRepository contracts;
     @org.springframework.beans.factory.annotation.Autowired private org.hlrcs.repository.DepositLogRepository deposits;
 
+    /*
+     * Khởi tạo «RoomMapping» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «contracts» (RentalContractRepository).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     public RoomMapping(ObjectMapper json, RentalContractRepository contracts) {
         this.json = json;
         this.contracts = contracts;
     }
 
+    /*
+     * Khởi tạo «RoomMapping» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper).
+     * Thao tác chính đi qua «this».
+     */
     public RoomMapping(ObjectMapper json) {
         this(json, null);
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «buildSummary», «contracts.summariesForRooms», «room.getProperty», «deposits.paidReservationRooms».
+     * Đầu vào gồm «room» (Room).
+     * Trả về «RoomSummary».
+     * Điểm dừng trong thân hàm gồm «(room.getRoomId() == null || contracts == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomsService.startTenancy», «HostRoomsService.closeTenancy», «HostRoomsService.save».
+     * H08783 · rental_contracts, deposit_logs.
+     */
     public RoomSummary summary(Room room) {
         if (room.getRoomId() == null || contracts == null) {
             return buildSummary(room, List.of());
@@ -37,6 +63,14 @@ public class RoomMapping {
         return buildSummary(room, open,paid);
     }
 
+    /*
+     * Thao tác chính đi qua «roomList.isEmpty», «roomList.stream», «ids.isEmpty», «contracts.summariesForRooms», «byRoom.computeIfAbsent».
+     * Đầu vào gồm «ownerId» · chủ sở hữu (Integer), «roomList» (List<Room>).
+     * Trả về «List<RoomSummary>».
+     * Điểm dừng trong thân hàm gồm «(roomList == null || roomList.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomTypeService.summary», «HostRoomTypeService.getRoomTypes», «HostRoomsService.updateStatuses».
+     * H08784 · rental_contracts, deposit_logs.
+     */
     public List<RoomSummary> summaries(Integer ownerId, List<Room> roomList) {
         if (roomList == null || roomList.isEmpty()) return List.of();
         var ids = roomList.stream().map(Room::getRoomId).filter(Objects::nonNull).toList();
@@ -52,9 +86,21 @@ public class RoomMapping {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «buildSummary».
+     * Đầu vào gồm «room» (Room), «openContracts» (List<RentalContractRepository.RoomSummary>).
+     * Trả về «RoomSummary».
+     * Điểm gọi trong mã gồm «RoomMapping.summary», «RoomMapping.summaries», «RoomMapping.buildSummary».
+     */
     private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts) {
         return buildSummary(room,openContracts,false);
     }
+    /*
+     * Thao tác chính đi qua «room.getRoomType», «room.getConfirmedAt», «java.time.ZoneId.of», «AvailabilityFreshness.status», «type.getAmenitiesJson».
+     * Đầu vào gồm «room» (Room), «openContracts» (List<RentalContractRepository.RoomSummary>), «depositPaid» (boolean).
+     * Trả về «RoomSummary».
+     * Điểm gọi trong mã gồm «RoomMapping.summary», «RoomMapping.summaries», «RoomMapping.buildSummary».
+     */
     private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts,boolean depositPaid) {
         var type = room.getRoomType();
         List<String> amenities = List.of();

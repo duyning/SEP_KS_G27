@@ -17,7 +17,6 @@ import useCommunityLive from '../components/useCommunityLive.js';
 import { staffHostApi } from '../services/staff-host-applications.js';
 import PublicNavbar from '../components/layout/PublicNavbar.jsx';
 import HostSidebar from '../components/layout/HostSidebar.jsx';
-import HostFooter from '../components/layout/HostFooter.jsx';
 import StaffSidebar from '../components/layout/StaffSidebar.jsx';
 import { useHostSidebarBadges } from '../hooks/useHostSidebarBadges.js';
 import { BrandIcon, BRAND, formatDocumentTitle } from '../components/brand/index.js';
@@ -25,7 +24,24 @@ import NotificationBell from '../components/NotificationBell.jsx';
 import { getHostWorkspaceMemory } from '../services/host-management.js';
 import '../styles/host-workspace.css';
 import '../styles/host-header.css';
-import '../styles/host-mobile-refinements.css';
+
+const hostFooterTitles = {
+  '/host/property': 'Quản lý nhà trọ',
+  '/host/room-types': 'Quản lý loại phòng',
+  '/host/rooms': 'Danh sách phòng',
+  '/host/utilities/electricity': 'Quản lý điện',
+  '/host/utilities/electricity/settings': 'Cấu hình giá điện',
+  '/host/utilities/water': 'Quản lý nước',
+  '/host/utilities/water/settings': 'Cấu hình thu nước',
+  '/host/utilities/settings': 'Cấu hình điện nước',
+  '/host/billing': 'Hóa đơn & công nợ',
+  '/host/billing/settings': 'Thiết lập thanh toán',
+  '/host/billing/accounts': 'Thiết lập thanh toán',
+  '/host/viewings': 'Lịch xem phòng',
+  '/host/messages': 'Tin nhắn & hỗ trợ',
+  '/host/property/new': 'Đăng ký nhà trọ',
+  '/host/property/edit': 'Cập nhật hồ sơ nhà trọ',
+};
 
 const menus = {
   staff: [['TỔNG QUAN', [['Bảng điều khiển', '/staff', LayoutDashboard]]], ['XÁC MINH & KIỂM DUYỆT', [['Xác minh nhà trọ', '/staff/verifications', House], ['Bài đăng tổng hợp', '/staff/collected-posts', Globe], ['Hồ sơ dịch vụ', '/staff/service-applications', Wrench], ['Báo cáo dịch vụ', '/staff/service-complaints', Flag], ['Kiểm duyệt tin đăng', '/staff?view=content-moderation', Flag], ['Kiểm duyệt cộng đồng', '/staff/community', Users], ['Xác minh đánh giá', '/staff?view=feedback-verification', Star], ['Yêu cầu hỗ trợ', '/staff/assistance', MessagesSquare]]], ['HỆ THỐNG & NHẬT KÝ', [['Lịch sử kiểm duyệt', '/staff?view=history', History]]]],
@@ -465,7 +481,15 @@ function OperationsLayout({ screen, children }) {
       </main>
 
       {portal === 'host' && screen.path !== '/host/messages' && (
-        <HostFooter title={screen.title} />
+        <footer className="host-footer">
+          <div className="footer-inner">
+            <span>{hostFooterTitles[screen.path] ? `© 2026 ${BRAND.name} · ${hostFooterTitles[screen.path]} (Room Host Portal).` : `© 2026 ${BRAND.name} • Bảng điều khiển dành riêng cho Chủ trọ Hòa Lạc (Room Host Portal).`}</span>
+            <span className="footer-links">
+              <Link to="/">Trang chủ</Link> •
+              {hostFooterTitles[screen.path] ? <><Link to="/host">Bảng điều khiển</Link> · <Link to="/profile">Hồ sơ cá nhân</Link></> : <><Link to="/profile">Hồ sơ</Link> • <a href="tel:0912345678">Hotline: 0912 345 678</a></>}
+            </span>
+          </div>
+        </footer>
       )}
 
     </div>

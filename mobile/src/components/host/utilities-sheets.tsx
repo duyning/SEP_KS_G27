@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «room-utilities.ts».
+ * Được tham chiếu từ «billing.tsx», «utilities.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityMonthPickerSheet», «UtilityMonthPickerContent», «UtilityDatePickerSheet», «UtilityFilterValue», «UtilityFilterSheet», «UtilityFilterSheetContent», «UtilityFinalizeConfirmSheet».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * utilities-sheets.tsx · F01087 · docs/modules/M01.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
@@ -31,6 +40,12 @@ import {
 /* 1. Month Picker Bottom Sheet (iOS & Android native-friendly grid)           */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «utilityCurrentMonth».
+ * Trả về cây giao diện cho React render.
+ */
 export function UtilityMonthPickerSheet({
   visible,
   selectedMonth,
@@ -49,12 +64,18 @@ export function UtilityMonthPickerSheet({
     <UtilityMonthPickerContent
       selectedMonth={selectedMonth}
       currentMonth={currentMonth || utilityCurrentMonth()}
-      onClose={onClose}
-      onSelect={onSelect}
+      /* onClose của UtilityMonthPickerContent chuyển tới onClose. E05687. Tra nơi truyền E03959, E04400. */ onClose={onClose}
+      /* onSelect của UtilityMonthPickerContent chuyển tới onSelect. E05688. Tra nơi truyền E03960, E04401. */ onSelect={onSelect}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «isCurrent», «isFuture».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «Number», «selectedMonth.slice», «currentMonth.slice», «useState», «map».
+ * Trả về cây giao diện cho React render.
+ */
 function UtilityMonthPickerContent({
   selectedMonth,
   currentMonth,
@@ -68,17 +89,18 @@ function UtilityMonthPickerContent({
 }) {
   const reduced = useReducedMotionPreference();
   const initialYear = Number(selectedMonth.slice(0, 4)) || Number(currentMonth.slice(0, 4));
+  /* Trạng thái «year» được cập nhật qua «setYear». */
   const [year, setYear] = useState(initialYear);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05689. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05690. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Chọn tháng ghi điện nước</Text>
-            <AnimatedPressable accessibilityLabel="Đóng chọn tháng" style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable accessibilityLabel="Đóng chọn tháng" style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05691. */ onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -87,7 +109,7 @@ function UtilityMonthPickerContent({
             <AnimatedPressable
               accessibilityLabel="Năm trước"
               style={s.yearNavBtn}
-              onPress={() => setYear(y => Math.max(2000, y - 1))}
+              /* cập nhật qua setYear. E05692. */ onPress={() => setYear(y => Math.max(2000, y - 1))}
             >
               <Feather name="chevron-left" size={18} color={c.forestInk} />
             </AnimatedPressable>
@@ -95,7 +117,7 @@ function UtilityMonthPickerContent({
             <AnimatedPressable
               accessibilityLabel="Năm sau"
               style={s.yearNavBtn}
-              onPress={() => setYear(y => Math.min(2100, y + 1))}
+              /* cập nhật qua setYear. E05693. */ onPress={() => setYear(y => Math.min(2100, y + 1))}
             >
               <Feather name="chevron-right" size={18} color={c.forestInk} />
             </AnimatedPressable>
@@ -120,7 +142,7 @@ function UtilityMonthPickerContent({
                     active && s.monthCellActive,
                     isCurrent && !active && s.monthCellCurrent,
                   ]}
-                  onPress={() => {
+                  /* onPress của AnimatedPressable chuyển tới onSelect, onClose. E05694. */ onPress={() => {
                     onSelect(value);
                     onClose();
                   }}
@@ -161,7 +183,7 @@ function UtilityMonthPickerContent({
           <AnimatedPressable
             scaleTo={0.98}
             style={s.todayShortcut}
-            onPress={() => {
+            /* onPress của AnimatedPressable chuyển tới onSelect, onClose. E05695. */ onPress={() => {
               onSelect(currentMonth);
               onClose();
             }}
@@ -181,6 +203,12 @@ function UtilityMonthPickerContent({
 /* 2. Date-Only Picker Sheet (Zero timezone shift, bounded to period range)   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «minDate && maxDate».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «listDatesInRange», «formatIsoDateVi», «dates.map», «Number», «iso.slice».
+ * Trả về cây giao diện cho React render.
+ */
 export function UtilityDatePickerSheet({
   visible,
   roomNumber,
@@ -204,9 +232,9 @@ export function UtilityDatePickerSheet({
   const dates = listDatesInRange(minDate, maxDate);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05696. Tra nơi truyền E04404. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05697. Tra nơi truyền E04404. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '78%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
@@ -218,7 +246,7 @@ export function UtilityDatePickerSheet({
                 </Text>
               ) : null}
             </View>
-            <AnimatedPressable accessibilityLabel="Đóng chọn ngày" style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable accessibilityLabel="Đóng chọn ngày" style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05698. Tra nơi truyền E04404. */ onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -235,7 +263,7 @@ export function UtilityDatePickerSheet({
                   accessibilityLabel={`Ngày ${formatIsoDateVi(iso)}`}
                   accessibilityState={{ selected: active }}
                   style={[s.dateCell, active && s.dateCellActive]}
-                  onPress={() => {
+                  /* onPress của AnimatedPressable chuyển tới onSelect, onClose. E05699. Tra nơi truyền E04405, E04404. */ onPress={() => {
                     onSelect(iso);
                     onClose();
                   }}
@@ -258,12 +286,18 @@ export function UtilityDatePickerSheet({
 /* 3. Filter Bottom Sheet (Status, Floor, Specific Room)                       */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 export interface UtilityFilterValue {
   status: UtilityStatusFilter;
   floor: string;
   roomId: number | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function UtilityFilterSheet({
   visible,
   value,
@@ -285,12 +319,18 @@ export function UtilityFilterSheet({
       value={value}
       floors={floors}
       rows={rows}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của UtilityFilterSheetContent chuyển tới onClose. E05700. Tra nơi truyền E04402. */ onClose={onClose}
+      /* onApply của UtilityFilterSheetContent chuyển tới onApply. E05701. Tra nơi truyền E04403. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «floors.length > 0», «uniqueRooms.length > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «values», «rows.map», «statusOptions.map», «floors.map».
+ * Trả về cây giao diện cho React render.
+ */
 function UtilityFilterSheetContent({
   value,
   floors,
@@ -305,6 +345,7 @@ function UtilityFilterSheetContent({
   onApply: (next: UtilityFilterValue) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «draft» được cập nhật qua «setDraft». */
   const [draft, setDraft] = useState<UtilityFilterValue>(value);
 
   const uniqueRooms = Array.from(
@@ -320,14 +361,14 @@ function UtilityFilterSheetContent({
   ];
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05702. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05703. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '84%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Bộ lọc ghi điện nước</Text>
-            <AnimatedPressable accessibilityLabel="Đóng bộ lọc" style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable accessibilityLabel="Đóng bộ lọc" style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05704. */ onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -343,7 +384,7 @@ function UtilityFilterSheetContent({
                       key={opt.key}
                       scaleTo={0.97}
                       style={[s.chip, active && s.chipActive]}
-                      onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
+                      /* cập nhật qua setDraft. E05705. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
                     </AnimatedPressable>
@@ -359,7 +400,7 @@ function UtilityFilterSheetContent({
                   <AnimatedPressable
                     scaleTo={0.97}
                     style={[s.chip, draft.floor === 'ALL' && s.chipActive]}
-                    onPress={() => setDraft(prev => ({ ...prev, floor: 'ALL' }))}
+                    /* hiển thị phụ thuộc nhánh của floors.length > 0 · cập nhật qua setDraft. E05706. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, floor: 'ALL' }))}
                   >
                     <Text style={[s.chipText, draft.floor === 'ALL' && s.chipTextActive]}>
                       Tất cả tầng
@@ -372,7 +413,7 @@ function UtilityFilterSheetContent({
                         key={floor}
                         scaleTo={0.97}
                         style={[s.chip, active && s.chipActive]}
-                        onPress={() => setDraft(prev => ({ ...prev, floor }))}
+                        /* hiển thị phụ thuộc nhánh của floors.length > 0 · cập nhật qua setDraft. E05707. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, floor }))}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>{floor}</Text>
                       </AnimatedPressable>
@@ -389,7 +430,7 @@ function UtilityFilterSheetContent({
                   <AnimatedPressable
                     scaleTo={0.97}
                     style={[s.chip, draft.roomId == null && s.chipActive]}
-                    onPress={() => setDraft(prev => ({ ...prev, roomId: null }))}
+                    /* hiển thị phụ thuộc nhánh của uniqueRooms.length > 0 · cập nhật qua setDraft. E05708. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, roomId: null }))}
                   >
                     <Text style={[s.chipText, draft.roomId == null && s.chipTextActive]}>
                       Tất cả
@@ -402,7 +443,7 @@ function UtilityFilterSheetContent({
                         key={room.roomId}
                         scaleTo={0.97}
                         style={[s.chip, active && s.chipActive]}
-                        onPress={() => setDraft(prev => ({ ...prev, roomId: room.roomId }))}
+                        /* hiển thị phụ thuộc nhánh của uniqueRooms.length > 0 · cập nhật qua setDraft. E05709. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, roomId: room.roomId }))}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>
                           {room.roomNumber}
@@ -419,14 +460,14 @@ function UtilityFilterSheetContent({
             <AnimatedPressable
               scaleTo={0.98}
               style={s.secondaryBtn}
-              onPress={() => setDraft({ status: 'ALL', floor: 'ALL', roomId: null })}
+              /* cập nhật qua setDraft. E05710. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft({ status: 'ALL', floor: 'ALL', roomId: null })}
             >
               <Text style={s.secondaryBtnText}>Đặt lại</Text>
             </AnimatedPressable>
             <AnimatedPressable
               scaleTo={0.98}
               style={s.primaryBtn}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onApply, onClose. E05711. */ onPress={() => {
                 onApply(draft);
                 onClose();
               }}
@@ -444,6 +485,12 @@ function UtilityFilterSheetContent({
 /* 4. Finalize Confirmation Bottom Sheet (Single Room OR Valid Batch)         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || items.length === 0», «reduced», «isSingle».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «items.reduce», «formatUtilityMonth», «formatIsoDateVi», «formatMeterUsage», «formatVndAmount».
+ * Trả về cây giao diện cho React render.
+ */
 export function UtilityFinalizeConfirmSheet({
   visible,
   month,
@@ -475,12 +522,12 @@ export function UtilityFinalizeConfirmSheet({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05712. Tra nơi truyền E04406. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={() => !busy && onClose()} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05713. Tra nơi truyền E04406. */ onPress={() => !busy && onClose()} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '85%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
@@ -491,7 +538,7 @@ export function UtilityFinalizeConfirmSheet({
               accessibilityLabel="Đóng xác nhận chốt kỳ"
               disabled={busy}
               style={s.closeBtn}
-              onPress={onClose}
+              /* khóa khi busy. E05714. Tra nơi truyền E04406. */ onPress={onClose}
             >
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
@@ -594,7 +641,7 @@ export function UtilityFinalizeConfirmSheet({
               scaleTo={0.98}
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={onClose}
+              /* khóa khi busy. E05715. Tra nơi truyền E04406. */ onPress={onClose}
             >
               <Text style={s.secondaryBtnText}>Quay lại kiểm tra</Text>
             </AnimatedPressable>
@@ -602,7 +649,7 @@ export function UtilityFinalizeConfirmSheet({
               scaleTo={0.98}
               disabled={busy}
               style={[s.primaryBtn, busy && { opacity: 0.7 }]}
-              onPress={onConfirm}
+              /* khóa khi busy. E05716. Tra nơi truyền E04407. */ onPress={onConfirm}
             >
               {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
               <Text style={s.primaryBtnText}>
@@ -620,6 +667,12 @@ export function UtilityFinalizeConfirmSheet({
 /* 5. Header Overflow Menu Sheet (Batch Finalize & Clear Local Drafts)         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function UtilityMenuSheet({
   visible,
   validUnsavedCount,
@@ -641,14 +694,14 @@ export function UtilityMenuSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05717. Tra nơi truyền E04408. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05718. Tra nơi truyền E04408. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Tùy chọn kỳ ghi điện nước</Text>
-            <AnimatedPressable accessibilityLabel="Đóng menu" style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable accessibilityLabel="Đóng menu" style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05719. Tra nơi truyền E04408. */ onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -658,7 +711,7 @@ export function UtilityMenuSheet({
               scaleTo={0.98}
               disabled={!editable || validUnsavedCount === 0}
               style={[s.menuOption, (!editable || validUnsavedCount === 0) && { opacity: 0.45 }]}
-              onPress={() => {
+              /* khóa khi !editable || validUnsavedCount === 0. E05720. Tra nơi truyền E04408, E04409. */ onPress={() => {
                 onClose();
                 onBatchFinalize();
               }}
@@ -681,7 +734,7 @@ export function UtilityMenuSheet({
               scaleTo={0.98}
               disabled={!hasAnyDrafts}
               style={[s.menuOption, !hasAnyDrafts && { opacity: 0.45 }]}
-              onPress={() => {
+              /* khóa khi !hasAnyDrafts. E05721. Tra nơi truyền E04408, E04410. */ onPress={() => {
                 onClose();
                 onClearDrafts();
               }}

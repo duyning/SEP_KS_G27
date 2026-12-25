@@ -1,3 +1,5 @@
+-- Module Nhà trọ, phòng và tìm kiếm · MySQL. iteration-2-favorites.sql · F01263 · docs/modules/M05.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho yêu thích.
 -- Run before deploying Iteration 2 against an existing MySQL database; safe to rerun.
 -- Keep the earliest saved reference when historical duplicates exist.
 START TRANSACTION;

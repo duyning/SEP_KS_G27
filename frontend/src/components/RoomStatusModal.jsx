@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «ExternalContractWizard.jsx», «RentalContractEditor.jsx», «RentalContractPreview.jsx», «MotionUI.jsx», «AuthContext.jsx», «host.js», «rental-contracts.js».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomStatusModal», «roomTypeById», «activeUtilities», «fillDrafts», «prepareLandlordIdentity», «scanSavedLandlordIdentity», «applyLandlordCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomStatusModal.jsx · F00230 · docs/modules/M05.md. Các thao tác có thể đi qua A00193, A00197.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion';
@@ -31,6 +40,7 @@ import {
   CONTRACT_STEP,
   STEP_CONTRACT_FIELDS,
   contractPayload,
+  contractUtilityRates,
   extractRoomUtilities,
   firstErrorStep,
   newContract,
@@ -62,6 +72,14 @@ const METHOD_OPTIONS = [
   },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «initialCreateContract», «initialCreateContract && !isMulti», «r.hasActiveContract».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [roomTypes]», «useMemo [activeRoomType]», «useEffect []».
+ * Điểm gọi chính gồm «useAuth», «useId», «useShouldReduceMotion», «useMotionTokens», «map», «useState».
+ * Các lời gọi cập nhật gồm «setCatalogError», «setCatalog», «setDrafts», «setLandlordIdentityStatus», «setElectricityHandoverHints».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomStatusModal({
   rooms,
   propertyId,
@@ -80,25 +98,32 @@ export default function RoomStatusModal({
   const reduce = useShouldReduceMotion();
   const { transition } = useMotionTokens();
 
+  /* Tính lại «roomTypeById» khi phụ thuộc thay đổi, gồm «roomTypes». */
+  /* Điểm gọi chính gồm «map». */
   const roomTypeById = useMemo(
     () => Object.fromEntries((roomTypes || []).map(t => [t.roomTypeId, t])),
     [roomTypes]
   );
 
   const isMulti = rooms.length > 1;
+  /* Trạng thái «status» · trạng thái được cập nhật qua «setStatus». */
   const [status, setStatus] = useState(initialStatus || 'OCCUPIED');
   const isVisibilityUpdate = status === 'PUBLIC' || status === 'PRIVATE';
   const makePublic = status === 'PUBLIC';
+  /* Trạng thái «method» được cập nhật qua «setMethod». */
   const [method, setMethod] = useState(
     initialMethod || (initialCreateContract ? CONTRACT_SOURCE.SYSTEM_CREATED : '')
   );
   // Active sub-flow: null (status/method selector), 'SYSTEM_CREATED' (Flow A), 'EXTERNAL_UPLOADED' (Flow B)
+  /* Trạng thái «activeFlow» được cập nhật qua «setActiveFlow». K00839 · Nơi đặt lại gồm beginContract, prevStep, submitSystemContract. */
   const [activeFlow, setActiveFlow] = useState(
     initialCreateContract && !isMulti ? (initialMethod || CONTRACT_SOURCE.SYSTEM_CREATED) : null
   );
+  /* Trạng thái «activeRoomId» được cập nhật qua «setActiveRoomId». K00840 · Nơi đặt lại gồm beginContract. */
   const [activeRoomId, setActiveRoomId] = useState(rooms[0].roomId);
 
   // Per-room tracking for multi-room OCCUPIED workflow (each room links its own contract & tenancy)
+  /* Trạng thái «roomQueueState» được cập nhật qua «setRoomQueueState». K00841 · Nơi đặt lại gồm submitSystemContract. */
   const [roomQueueState, setRoomQueueState] = useState(() =>
     Object.fromEntries(
       rooms.map(r => [
@@ -115,6 +140,7 @@ export default function RoomStatusModal({
   );
 
   // Flow A (System Contract Wizard) state
+  /* Trạng thái «drafts» được cập nhật qua «setDrafts» trong «RoomStatusModal». K00842 · Nơi đặt lại gồm fillDrafts, applyLandlordCard, updateActiveDate. */
   const [drafts, setDrafts] = useState(() => {
     const tenant = initialTenancy?.occupants?.find(person => person.primaryTenant);
     return Object.fromEntries(
@@ -133,7 +159,7 @@ export default function RoomStatusModal({
                   ? String(initialTenancy.initialElectricityReading)
                   : draft.initialElectricityReading,
                 ...(initialTenancy.initialWaterReading != null
-                  ? { waterUnit: 'm³', initialWaterReading: String(initialTenancy.initialWaterReading) }
+                  ? { initialWaterReading: String(initialTenancy.initialWaterReading) }
                   : {}),
               }
             : draft,
@@ -141,6 +167,7 @@ export default function RoomStatusModal({
       })
     );
   });
+  /* Trạng thái «roomLeases» được cập nhật qua «setRoomLeases». K00843 · Nơi đặt lại gồm updateActiveDate. */
   const [roomLeases, setRoomLeases] = useState(() =>
     Object.fromEntries(
       rooms.map(room => {
@@ -152,44 +179,75 @@ export default function RoomStatusModal({
       })
     )
   );
+  /* Trạng thái «step» được cập nhật qua «setStep». K00844 · Nơi đặt lại gồm beginContract, goToStep, submitSystemContract. */
   const [step, setStep] = useState(CONTRACT_STEP.SOURCE);
+  /* Trạng thái «fullPreview» được cập nhật qua «setFullPreview». K00845 · Nơi đặt lại gồm toggleFullPreview, goToStep, submitSystemContract. */
   const [fullPreview, setFullPreview] = useState(false);
+  /* Trạng thái «contractErrors» được cập nhật qua «setContractErrors». K00846 · Nơi đặt lại gồm clearContractError, checkStep, submitSystemContract. */
   const [contractErrors, setContractErrors] = useState({});
+  /* Trạng thái «leaseErrors» được cập nhật qua «setLeaseErrors». K00847 · Nơi đặt lại gồm beginContract, updateActiveDate, checkStep. */
   const [leaseErrors, setLeaseErrors] = useState({});
-  const [editorScanBusy, setScanBusy] = useState(false);
+  /* Trạng thái «editorScanBusy» được cập nhật qua «setScanBusy». */
+  const [scanBusy, setScanBusy] = useState(false);
+  /* Trạng thái «scanVerifyWide» được cập nhật qua «setScanVerifyWide». */
   const [scanVerifyWide, setScanVerifyWide] = useState(false);
+  /* Trạng thái «scanSessions» được cập nhật qua «setScanSessions». */
   const [scanSessions, setScanSessions] = useState({});
+  /* Trạng thái «catalog» được cập nhật qua «setCatalog» trong «RoomStatusModal». */
   const [catalog, setCatalog] = useState(null);
+  /* Trạng thái «catalogError» được cập nhật qua «setCatalogError» trong «RoomStatusModal». */
   const [catalogError, setCatalogError] = useState('');
+  /* Trạng thái «catalogRetry» được cập nhật qua «setCatalogRetry». */
   const [catalogRetry, setCatalogRetry] = useState(0);
+  /* Trạng thái «landlordIdentityStatus» được cập nhật qua «setLandlordIdentityStatus» trong «RoomStatusModal». K00854 · Nơi đặt lại gồm prepareLandlordIdentity, applyLandlordCard, skipLandlordPreparation. */
   const [landlordIdentityStatus, setLandlordIdentityStatus] = useState('loading');
+  /* Trạng thái «landlordScanMode» được cập nhật qua «setLandlordScanMode». K00855 · Nơi đặt lại gồm prepareLandlordIdentity, applyLandlordCard, skipLandlordPreparation. */
   const [landlordScanMode, setLandlordScanMode] = useState('');
+  /* Trạng thái «manualLandlordEntry» được cập nhật qua «setManualLandlordEntry». */
   const [manualLandlordEntry, setManualLandlordEntry] = useState(false);
+  /* Trạng thái «autoLandlordScan» được cập nhật qua «setAutoLandlordScan». K00857 · Nơi đặt lại gồm scanSavedLandlordIdentity, beginContract. */
   const [autoLandlordScan, setAutoLandlordScan] = useState(false);
+  /* Trạng thái «landlordScanRetry» được cập nhật qua «setLandlordScanRetry». K00858 · Nơi đặt lại gồm scanSavedLandlordIdentity. */
   const [landlordScanRetry, setLandlordScanRetry] = useState(0);
-  const landlordPreparing = landlordIdentityStatus === 'loading' || landlordIdentityStatus === 'scanning';
-  const scanBusy = editorScanBusy || (step !== CONTRACT_STEP.SOURCE && landlordPreparing);
+  /* Trạng thái «landlordScanError» được cập nhật qua «setLandlordScanError». K00859 · Nơi đặt lại gồm prepareLandlordIdentity, scanSavedLandlordIdentity, applyLandlordCard. */
   const [landlordScanError, setLandlordScanError] = useState('');
+  /* Trạng thái «electricityHandoverHints» được cập nhật qua «setElectricityHandoverHints» trong «RoomStatusModal». */
   const [electricityHandoverHints, setElectricityHandoverHints] = useState({});
 
+  /* Trạng thái «failure» được cập nhật qua «setFailure». K00861 · Nơi đặt lại gồm beginContract, updateActiveDate, clearContractError. */
   const [failure, setFailure] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K00862 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm submitUpdate, submitSystemContract. */
   const [busy, setBusy] = useState(false);
+  /* Giữ «request» · yêu cầu giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const request = useRef();
+  /* Giữ «landlordScanRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const landlordScanRequest = useRef();
+  /* Giữ «landlordIdentityCache» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const landlordIdentityCache = useRef(null);
+  /* Giữ «form» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const form = useRef();
+  /* Giữ «scrollBody» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollBody = useRef();
 
   const activeRoom = rooms.find(r => r.roomId === activeRoomId) || rooms[0];
-  const activeDraft = drafts[activeRoom.roomId];
   const canScanLandlord = Boolean(catalog?.tenantIdentityScanAvailable);
   const landlordScanProvider = catalog?.tenantIdentityScanProvider || 'dịch vụ đọc ảnh';
   const activeRoomType = roomTypeById[activeRoom?.roomTypeId] || null;
+  const roomDraft = drafts[activeRoom.roomId];
+  const activeDraft = {
+    ...roomDraft,
+    ...contractUtilityRates(activeRoomType, electricityHandoverHints[activeRoom.roomId]?.propertyWaterMethod, roomDraft),
+  };
+  // Let an input stay empty while the preview and submission use the room type default.
+  const editingDraft = { ...roomDraft, waterUnit: activeDraft.waterUnit };
+  /* Tính lại «activeUtilities» khi phụ thuộc thay đổi, gồm «activeRoomType». */
+  /* Điểm gọi chính gồm «extractRoomUtilities». */
   const activeUtilities = useMemo(() => extractRoomUtilities(activeRoomType), [activeRoomType]);
 
   useEffect(() => () => request.current?.abort(), []);
 
   // Preload templates & scan availability when modal enters contract mode or external scan flow
+  /* Hiệu ứng liên quan đến «setCatalogError», «catch», «then» khi phụ thuộc thay đổi, gồm «activeFlow», «status», «catalog», «catalogRetry». Hàm trả về phụ trách dọn dẹp. K00870 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if ((!activeFlow && status !== 'OCCUPIED') || catalog) return;
     const controller = new AbortController();
@@ -216,7 +274,8 @@ export default function RoomStatusModal({
     return () => controller.abort();
   }, [activeFlow, status, catalog, catalogRetry]);
 
-  // Read the same owner once for the room queue, as soon as the system wizard opens.
+  // Recheck the approved front on each new contract. The server reuses the stored scan.
+  /* Hiệu ứng liên quan đến «setLandlordIdentityStatus», «setDrafts», «Object.fromEntries» khi phụ thuộc thay đổi, gồm «activeFlow», «activeRoom.roomId», «user.userId», «autoLandlordScan», «canScanLandlord», «landlordScanRetry». Hàm trả về phụ trách dọn dẹp. K00871 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (activeFlow !== CONTRACT_SOURCE.SYSTEM_CREATED) return;
     if (landlordIdentityCache.current?.ownerId !== user?.userId || !landlordIdentityCache.current) {
@@ -227,6 +286,14 @@ export default function RoomStatusModal({
     landlordScanRequest.current = controller;
     setLandlordIdentityStatus('loading');
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!identity».
+     * Nhận «identity» từ bên gọi.
+     * Điểm gọi chính gồm «map», «prefillLandlordIdentity».
+     * Các lời gọi cập nhật gồm «setDrafts».
+     * Điểm gọi trong mã gồm «prepareLandlordIdentity».
+     * H00886 được tham chiếu từ prepareLandlordIdentity.
+     */
     const fillDrafts = identity => {
       if (!identity) return;
       setDrafts(previous => Object.fromEntries(
@@ -234,30 +301,38 @@ export default function RoomStatusModal({
       ));
     };
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!cache.localChecked», «controller.signal.aborted», «biểu thức tại chỗ».
+     * Điểm gọi chính gồm «rentalContractsApi.landlordIdentity», «fillDrafts», «rentalContractsApi.scanLandlordIdentity», «filter».
+     * Các lời gọi cập nhật gồm «setLandlordScanError», «setLandlordIdentityStatus», «setLandlordScanMode».
+     * Xử lý lỗi qua «error».
+     * Điểm gọi trong mã gồm «RoomStatusModal».
+     * H00887 được tham chiếu từ RoomStatusModal.
+     */
     async function prepareLandlordIdentity() {
       try {
-        if (!cache.localChecked) {
+        // The consented endpoint already reads the QR before trying AI.
+        if (autoLandlordScan && !cache.scanAttempted &&
+            (!cache.identity?.landlordIdentity || !cache.identity?.landlordAddress)) {
+          cache.error = '';
+          setLandlordScanError('');
+          setLandlordIdentityStatus('scanning');
+          const identity = await rentalContractsApi.scanLandlordIdentity(activeRoom.roomId, controller.signal);
+          if (controller.signal.aborted) return;
+          cache.scanAttempted = true;
+          cache.localChecked = true;
+          if (identity) {
+            cache.identity = { ...cache.identity, ...Object.fromEntries(Object.entries(identity).filter(([, value]) => value)) };
+          } else {
+            cache.error = 'Chưa đọc được mặt trước CCCD đã nộp. Bạn có thể thử lại hoặc điền các ô còn trống.';
+          }
+        } else if (!cache.localChecked) {
           const identity = await rentalContractsApi.landlordIdentity(activeRoom.roomId, controller.signal);
           if (controller.signal.aborted) return;
           cache.identity = identity;
           cache.localChecked = true;
         }
         fillDrafts(cache.identity);
-        if (autoLandlordScan && canScanLandlord && !cache.scanAttempted &&
-            (!cache.identity?.landlordIdentity || !cache.identity?.landlordAddress)) {
-          cache.scanAttempted = true;
-          cache.error = '';
-          setLandlordScanError('');
-          setLandlordIdentityStatus('scanning');
-          const identity = await rentalContractsApi.scanLandlordIdentity(activeRoom.roomId, controller.signal);
-          if (controller.signal.aborted) return;
-          if (identity) {
-            cache.identity = { ...cache.identity, ...Object.fromEntries(Object.entries(identity).filter(([, value]) => value)) };
-            fillDrafts(cache.identity);
-          } else {
-            cache.error = 'Chưa đọc được chữ trên ảnh CCCD đã nộp. Bạn có thể thử lại hoặc điền các ô còn trống.';
-          }
-        }
       } catch (error) {
         if (!controller.signal.aborted) cache.error = error.message;
       } finally {
@@ -272,8 +347,13 @@ export default function RoomStatusModal({
 
     void prepareLandlordIdentity();
     return () => controller.abort();
-  }, [activeFlow, activeRoom.roomId, user?.userId, autoLandlordScan, canScanLandlord, landlordScanRetry]);
+  }, [activeFlow, activeRoom.roomId, user?.userId, autoLandlordScan, landlordScanRetry]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «landlordScanRequest.current || !cache».
+   * Các lời gọi cập nhật gồm «setLandlordScanError», «setAutoLandlordScan», «setLandlordScanRetry».
+   * H00888 nhận thao tác từ E00805.
+   */
   function scanSavedLandlordIdentity() {
     const cache = landlordIdentityCache.current;
     if (landlordScanRequest.current || !cache) return;
@@ -284,6 +364,14 @@ export default function RoomStatusModal({
     setLandlordScanRetry(value => value + 1);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!cache || landlordScanRequest.current», «fields.identity && knownIds.some(id => id !== fields.identity)».
+   * Nhận «fields», «scanMode» từ bên gọi.
+   * Điểm gọi chính gồm «filter», «knownIds.some», «map», «prefillLandlordIdentity».
+   * Các lời gọi cập nhật gồm «setDrafts», «setLandlordScanError», «setLandlordScanMode», «setLandlordIdentityStatus».
+   * Xử lý lỗi qua «Error».
+   * H00889 nhận thao tác từ E00806.
+   */
   function applyLandlordCard(fields, scanMode) {
     const cache = landlordIdentityCache.current;
     if (!cache || landlordScanRequest.current) return;
@@ -312,6 +400,12 @@ export default function RoomStatusModal({
     setLandlordIdentityStatus('available');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «landlordIdentityCache.current?.identity».
+   * Điểm gọi chính gồm «landlordScanRequest.current.abort».
+   * Các lời gọi cập nhật gồm «setLandlordScanMode», «setLandlordIdentityStatus».
+   * H00890 nhận thao tác từ E00807.
+   */
   function skipLandlordPreparation() {
     landlordScanRequest.current?.abort();
     landlordScanRequest.current = null;
@@ -319,8 +413,16 @@ export default function RoomStatusModal({
     setLandlordIdentityStatus(landlordIdentityCache.current?.identity ? 'available' : 'unavailable');
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «flow === CONTRACT_SOURCE.SYSTEM_CREATED».
+   * Nhận «roomId» · phòng cần xử lý, «flow» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setLandlordIdentityStatus», «setLandlordScanError», «setAutoLandlordScan», «setActiveRoomId», «setLeaseErrors», «setStep».
+   * Điểm gọi trong mã gồm «submitUpdate».
+   * H00891 nhận thao tác từ E00823.
+   */
   function beginContract(roomId, flow) {
     if (flow === CONTRACT_SOURCE.SYSTEM_CREATED) {
+      landlordIdentityCache.current = null;
       setLandlordIdentityStatus('loading');
       setLandlordScanError('');
       setAutoLandlordScan(canScanLandlord && !manualLandlordEntry);
@@ -333,6 +435,7 @@ export default function RoomStatusModal({
   }
 
   // Preload confirmed prior checkout handover electricity reading (if available) with explicit source display
+  /* Hiệu ứng liên quan đến «catch», «then», «rentalContractsApi.electricityHandoverHint» khi phụ thuộc thay đổi, gồm «activeFlow», «activeRoom.roomId», «electricityHandoverHints». Hàm trả về phụ trách dọn dẹp. K00872 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (activeFlow !== CONTRACT_SOURCE.SYSTEM_CREATED) return;
     const roomId = activeRoom.roomId;
@@ -343,16 +446,13 @@ export default function RoomStatusModal({
       .then(hint => {
         if (controller.signal.aborted) return;
         setElectricityHandoverHints(prev => ({ ...prev, [roomId]: hint || null }));
-        if (hint && (hint.suggestedReading != null || hint.suggestedWaterReading != null || hint.propertyWaterMethod === 'METER_BASED')) {
+        if (hint && (hint.suggestedReading != null || hint.suggestedWaterReading != null)) {
           setDrafts(prev => {
             const cur = prev[roomId];
             if (!cur) return prev;
             const patch = {};
             if (hint.suggestedReading != null && (cur.initialElectricityReading === '' || cur.initialElectricityReading == null)) {
               patch.initialElectricityReading = String(hint.suggestedReading);
-            }
-            if (hint.propertyWaterMethod === 'METER_BASED' && cur.waterUnit !== 'm³') {
-              patch.waterUnit = 'm³';
             }
             if (hint.suggestedWaterReading != null && (cur.initialWaterReading === '' || cur.initialWaterReading == null)) {
               patch.initialWaterReading = String(hint.suggestedWaterReading);
@@ -368,6 +468,12 @@ export default function RoomStatusModal({
     return () => controller.abort();
   }, [activeFlow, activeRoom.roomId, electricityHandoverHints]);
 
+  /*
+   * Đồng bộ hoặc cập nhật «updateActiveDate» trong phạm vi phòng.
+   * Nhận «key», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRoomLeases», «setLeaseErrors», «setDrafts», «setFailure».
+   * H00892 nhận thao tác từ E00804.
+   */
   const updateActiveDate = (key, value) => {
     setRoomLeases(prev => ({
       ...prev,
@@ -381,6 +487,11 @@ export default function RoomStatusModal({
     setFailure('');
   };
 
+  /*
+   * Xử lý «clearContractError» trong phạm vi hợp đồng.
+   * Nhận «roomId» · phòng cần xử lý, «key» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setContractErrors», «setFailure».
+   */
   const clearContractError = (roomId, key) => {
     setContractErrors(previous => ({
       ...previous,
@@ -389,6 +500,12 @@ export default function RoomStatusModal({
     setFailure('');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «target».
+   * Điểm gọi chính gồm «requestAnimationFrame», «form.current.querySelector», «target.scrollIntoView», «target.focus».
+   * Điểm gọi trong mã gồm «nextStep», «submitSystemContract».
+   * H00894 được tham chiếu từ nextStep, submitSystemContract.
+   */
   const focusInvalid = () => {
     requestAnimationFrame(() => {
       const target = form.current?.querySelector('[aria-invalid=true]');
@@ -399,6 +516,13 @@ export default function RoomStatusModal({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof next === 'function'», «scrollBody.current».
+   * Nhận «next» từ bên gọi.
+   * Điểm gọi chính gồm «next», «requestAnimationFrame».
+   * Các lời gọi cập nhật gồm «setFullPreview».
+   * H00895 nhận thao tác từ E00802, E00803, E00811.
+   */
   const toggleFullPreview = next => {
     const value = typeof next === 'function' ? next(fullPreview) : next;
     setFullPreview(value);
@@ -407,6 +531,14 @@ export default function RoomStatusModal({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «scrollBody.current».
+   * Nhận «nextStep» từ bên gọi.
+   * Điểm gọi chính gồm «requestAnimationFrame», «focus», «form.current.querySelector».
+   * Các lời gọi cập nhật gồm «setFullPreview», «setStep», «setFailure».
+   * Điểm gọi trong mã gồm «nextStep», «prevStep».
+   * H00896 nhận thao tác từ E00801.
+   */
   const goToStep = nextStep => {
     setFullPreview(false);
     setStep(nextStep);
@@ -418,7 +550,16 @@ export default function RoomStatusModal({
   };
 
   // Handle VACANT status update directly (no contract required)
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «request.current || busy», «status === 'OCCUPIED'», «!isMulti».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «beginContract», «rooms.map», «hostApi.updateRoomVisibility», «onSaved», «hostApi.updateRoomStatuses».
+   * Các lời gọi cập nhật gồm «setFailure», «setBusy».
+   * Xử lý lỗi qua «error».
+   * H00897 nhận thao tác từ E00818.
+   */
   const submitUpdate = async event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (request.current || busy) return;
 
@@ -478,12 +619,12 @@ export default function RoomStatusModal({
         initialTenancy={activeRoom.roomId === rooms[0].roomId ? initialTenancy : null}
         scanAvailable={Boolean(catalog?.scanAvailable)}
         scanProvider={catalog?.scanProvider}
-        onBackToMethod={() => {
+        /* cập nhật qua setActiveFlow, setFailure. E00793. */ onBackToMethod={() => {
           setActiveFlow(null);
           setFailure('');
         }}
-        onClose={onClose}
-        onSaved={result => {
+        /* onClose của ExternalContractWizard chuyển tới onClose. E00794. Tra nơi truyền E02930. */ onClose={onClose}
+        /* cập nhật qua setRoomQueueState, setActiveFlow. E00795. Tra nơi truyền E02932, E02931. */ onSaved={result => {
           const updatedRoom = result.room;
           if (!isMulti) {
             onSaved([updatedRoom], result.scheduled
@@ -530,14 +671,34 @@ export default function RoomStatusModal({
       ? 'Tích xác nhận đã đọc bản xem trước để lưu hợp đồng.'
       : `Hoàn tất bước ${missingStepLabel} để lưu hợp đồng.`;
 
+    /*
+     * Điểm gọi chính gồm «STEP_CONTRACT_FIELDS.stepId.some», «Boolean», «some».
+     * Nhận «stepId» từ bên gọi.
+     * Điểm gọi trong mã gồm «RoomStatusModal».
+     * H00898 được tham chiếu từ RoomStatusModal.
+     */
     const stepHasError = stepId =>
       STEP_CONTRACT_FIELDS[stepId].some(k => Boolean(currentRoomErrors[k])) ||
       (stepId === CONTRACT_STEP.LEASE && Object.values(leaseErrors).some(Boolean));
 
+    /*
+     * Điểm gọi chính gồm «STEP_CONTRACT_FIELDS.stepId.some».
+     * Nhận «stepId» từ bên gọi.
+     * Điểm gọi trong mã gồm «RoomStatusModal».
+     * H00899 được tham chiếu từ RoomStatusModal.
+     */
     const stepIsComplete = stepId =>
       !STEP_CONTRACT_FIELDS[stepId].some(key => activeContractValidation[key]) &&
       (stepId !== CONTRACT_STEP.LEASE || leaseValid);
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «stepId === CONTRACT_STEP.LEASE».
+     * Nhận «stepId» từ bên gọi.
+     * Điểm gọi chính gồm «validateContractStep», «STEP_CONTRACT_FIELDS.stepId.map».
+     * Các lời gọi cập nhật gồm «setLeaseErrors», «setContractErrors».
+     * Điểm gọi trong mã gồm «nextStep».
+     * H00900 nhận thao tác từ E00801.
+     */
     const checkStep = stepId => {
       const invalid = validateContractStep(stepId, activeDraft);
       const leaseInvalid = stepId === CONTRACT_STEP.LEASE ? activeLeaseValidation : {};
@@ -552,8 +713,14 @@ export default function RoomStatusModal({
       return !Object.keys(invalid).length && !Object.keys(leaseInvalid).length;
     };
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «busy || scanBusy || landlordPreparing || step === CONTRACT_STEP.REVIEW», «!checkStep(step)».
+     * Điểm gọi chính gồm «checkStep», «focusInvalid», «goToStep».
+     * Điểm gọi trong mã gồm «submitSystemContract».
+     * H00901 nhận thao tác từ E00814.
+     */
     const nextStep = () => {
-      if (busy || scanBusy || landlordPreparing || step === CONTRACT_STEP.REVIEW) return;
+    if (busy || scanBusy || step === CONTRACT_STEP.REVIEW) return;
       if (!checkStep(step)) {
         focusInvalid();
         return;
@@ -561,13 +728,28 @@ export default function RoomStatusModal({
       goToStep(step + 1);
     };
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «busy || scanBusy», «step > CONTRACT_STEP.SOURCE».
+     * Điểm gọi chính gồm «goToStep».
+     * Các lời gọi cập nhật gồm «setActiveFlow».
+     * H00902 nhận thao tác từ E00813.
+     */
     const prevStep = () => {
       if (busy || scanBusy) return;
       if (step > CONTRACT_STEP.SOURCE) goToStep(step - 1);
       else setActiveFlow(null);
     };
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «request.current || scanBusy», «step < CONTRACT_STEP.REVIEW», «activeFirstInvalidStep !== null».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «event.preventDefault», «nextStep», «focusInvalid», «contractPayload», «hostApi.updateRoomStatuses», «Boolean».
+     * Các lời gọi cập nhật gồm «setLeaseErrors», «setContractErrors», «setFullPreview», «setStep», «setFailure», «setBusy».
+     * Xử lý lỗi qua «error».
+     * H00903 nhận thao tác từ E00798.
+     */
     const submitSystemContract = async event => {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       if (request.current || scanBusy) return;
       if (step < CONTRACT_STEP.REVIEW) {
@@ -654,7 +836,8 @@ export default function RoomStatusModal({
       <MotionDialog
         className="portal-modal hr-editor hm-status-modal rc-status-modal rc-wizard-modal"
         aria-labelledby={titleId}
-        onCancel={event => {
+        /* cập nhật qua setFullPreview. E00796. Tra nơi truyền E02930. */ onCancel={event => {
+          /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
           event.preventDefault();
           if (busy || scanBusy) return;
           if (fullPreview) {
@@ -663,13 +846,13 @@ export default function RoomStatusModal({
           }
           onClose();
         }}
-        onClick={event => {
+        /* onClick của MotionDialog chuyển tới onClose. E00797. Tra nơi truyền E02930. */ onClick={event => {
           if (event.target === event.currentTarget && !busy && !scanBusy) onClose();
         }}
       >
         <form
           ref={form}
-          onSubmit={submitSystemContract}
+          /* xét request.current || scanBusy · có thể gọi PATCH /api/host/rooms/status · cập nhật qua setLeaseErrors, setContractErrors, setFullPreview. E00798 → H00903. Tra nơi truyền E02932, E02931. Đích có thể có A00193. */ onSubmit={submitSystemContract}
           noValidate
           aria-busy={busy || scanBusy}
           className="rc-wizard-form"
@@ -689,7 +872,7 @@ export default function RoomStatusModal({
                     type="button"
                     className="rc-exit-contract-link"
                     disabled={busy || scanBusy}
-                    onClick={() => {
+                    /* khóa khi busy || scanBusy · cập nhật qua setActiveFlow, setFullPreview, setFailure. E00799. */ onClick={() => {
                       setActiveFlow(null);
                       setFullPreview(false);
                       setFailure('');
@@ -705,7 +888,7 @@ export default function RoomStatusModal({
                 title="Đóng"
                 aria-label="Đóng"
                 disabled={busy || scanBusy}
-                onClick={onClose}
+                /* «Đóng» · khóa khi busy || scanBusy. E00800. Tra nơi truyền E02930. */ onClick={onClose}
               >
                 <X size={20} />
               </MotionButton>
@@ -723,8 +906,8 @@ export default function RoomStatusModal({
                       type="button"
                       className={`rc-step-btn ${active ? 'is-active' : ''} ${complete ? 'is-complete' : ''} ${invalidStep ? 'is-invalid' : ''}`}
                       aria-current={active ? 'step' : undefined}
-                      disabled={busy || scanBusy || (landlordPreparing && item.id > CONTRACT_STEP.SOURCE)}
-                      onClick={() => {
+                      disabled={busy || scanBusy}
+                      /* khóa khi busy || scanBusy || (landlordPreparing && item.id > CONTRACT_STEP.SOURCE) · xét scrollBody.current · cập nhật qua setFullPreview, setStep, setFailure. E00801 → H00900, H00896. */ onClick={() => {
                         if (item.id > CONTRACT_STEP.SOURCE && !checkStep(CONTRACT_STEP.SOURCE)) {
                           goToStep(CONTRACT_STEP.SOURCE);
                           return;
@@ -746,7 +929,7 @@ export default function RoomStatusModal({
                 className="p-button rc-mobile-preview-btn"
                 disabled={busy || scanBusy}
                 aria-pressed={fullPreview}
-                onClick={() => toggleFullPreview(v => !v)}
+                /* khóa khi busy || scanBusy · xét typeof next === 'function' · cập nhật qua setFullPreview. E00802 → H00895. */ onClick={() => toggleFullPreview(v => !v)}
               >
                 <Eye size={15} aria-hidden="true" />
                 <span>{fullPreview ? `Quay lại bước ${step}` : 'Xem hợp đồng'}</span>
@@ -765,7 +948,7 @@ export default function RoomStatusModal({
                 templateName={currentTemplateName}
                 fullDocument
                 step={step}
-                onCloseFull={() => toggleFullPreview(false)}
+                /* hiển thị phụ thuộc fullPreview · xét typeof next === 'function' · cập nhật qua setFullPreview. E00803 → H00895. */ onCloseFull={() => toggleFullPreview(false)}
               />
             )}
 
@@ -776,11 +959,11 @@ export default function RoomStatusModal({
                 <RentalContractEditor
                   step={step}
                   rooms={[activeRoom]}
-                  drafts={drafts}
+                  drafts={{ ...drafts, [activeRoom.roomId]: editingDraft }}
                   setDrafts={setDrafts}
                   selected={activeRoom.roomId}
                   dates={activeDates}
-                  onDateChange={updateActiveDate}
+                  /* cập nhật qua setRoomLeases, setLeaseErrors, setDrafts. E00804 → H00892. */ onDateChange={updateActiveDate}
                   errors={contractErrors}
                   leaseErrors={leaseErrors}
                   clearError={clearContractError}
@@ -790,20 +973,20 @@ export default function RoomStatusModal({
                   catalog={catalog}
                   landlordIdentityStatus={landlordIdentityStatus}
                   landlordScanError={landlordScanError}
-                  onScanLandlordIdentity={scanSavedLandlordIdentity}
-                  onLandlordCardRead={applyLandlordCard}
+                  /* xét landlordScanRequest.current || !cache · cập nhật qua setLandlordScanError, setAutoLandlordScan, setLandlordScanRetry. E00805 → H00888. */ onScanLandlordIdentity={scanSavedLandlordIdentity}
+                  /* xét !cache || landlordScanRequest.current · cập nhật qua setDrafts, setLandlordScanError, setLandlordScanMode. E00806 → H00889. */ onLandlordCardRead={applyLandlordCard}
                   landlordScanMode={landlordScanMode}
-                  onSkipLandlordPreparation={skipLandlordPreparation}
+                  /* xét landlordIdentityCache.current?.identity · cập nhật qua setLandlordScanMode, setLandlordIdentityStatus. E00807 → H00890. */ onSkipLandlordPreparation={skipLandlordPreparation}
                   electricityHandoverHint={electricityHandoverHints[activeRoom.roomId] || null}
                   catalogError={catalogError}
-                  onRetryCatalog={() => {
+                  /* cập nhật qua setCatalogError, setCatalogRetry. E00808. */ onRetryCatalog={() => {
                     setCatalogError('');
                     setCatalogRetry(v => v + 1);
                   }}
-                  onWorkingChange={setScanBusy}
+                  /* cập nhật qua setScanBusy. E00809. Setter cục bộ, xem effect khi giá trị đổi. */ onWorkingChange={setScanBusy}
                   scanSessions={scanSessions}
                   setScanSessions={setScanSessions}
-                  onScanVerifyWideChange={setScanVerifyWide}
+                  /* cập nhật qua setScanVerifyWide. E00810. Setter cục bộ, xem effect khi giá trị đổi. */ onScanVerifyWideChange={setScanVerifyWide}
                 />
               </div>
 
@@ -817,8 +1000,8 @@ export default function RoomStatusModal({
                   templateName={currentTemplateName}
                   fullDocument={false}
                   step={step}
-                  onOpenFull={() => toggleFullPreview(true)}
-                  onCloseFull={() => toggleFullPreview(false)}
+                  /* xét typeof next === 'function' · cập nhật qua setFullPreview. E00811 → H00895. */ onOpenFull={() => toggleFullPreview(true)}
+                  /* xét typeof next === 'function' · cập nhật qua setFullPreview. E00812 → H00895. */ onCloseFull={() => toggleFullPreview(false)}
                 />
               </div>
             </div>
@@ -841,7 +1024,7 @@ export default function RoomStatusModal({
                   type="button"
                   className="p-button"
                   disabled={busy || scanBusy}
-                  onClick={prevStep}
+                  /* khóa khi busy || scanBusy · xét busy || scanBusy · cập nhật qua setActiveFlow. E00813 → H00902. */ onClick={prevStep}
                 >
                   <ArrowLeft size={15} aria-hidden="true" />
                   <span>{step === CONTRACT_STEP.SOURCE ? 'Quay lại' : 'Bước trước'}</span>
@@ -864,10 +1047,10 @@ export default function RoomStatusModal({
                     key="wizard-next"
                     type="button"
                     className="p-button primary"
-                    disabled={busy || scanBusy || landlordPreparing}
-                    onClick={nextStep}
+                    disabled={busy || scanBusy}
+                    /* khóa khi busy || scanBusy || landlordPreparing · hiển thị phụ thuộc nhánh của step < CONTRACT_STEP.REVIEW · xét busy || scanBusy || landlordPreparing || step === CONTRACT_STEP.REVIEW. E00814 → H00901. */ onClick={nextStep}
                   >
-                    <span>{landlordPreparing ? 'Đang đọc CCCD Bên A…' : 'Tiếp tục'}</span>
+                    <span>Tiếp tục</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </MotionButton>
                 ) : (
@@ -919,11 +1102,11 @@ export default function RoomStatusModal({
       <div>
         <p id={scanNoticeId}>
           {manualLandlordEntry
-            ? 'NestHub sẽ điền thông tin đọc được trực tiếp từ hồ sơ. Bạn có thể bổ sung các ô còn thiếu.'
-            : `NestHub đọc mã QR bằng ZXing trước. Khi tạo hợp đồng, bạn đồng ý gửi ảnh CCCD đã nộp tới ${landlordScanProvider} nếu cần AI đọc bổ sung.`}
+            ? 'NestHub dùng lại thông tin đã lưu hoặc đọc mã QR trên mặt trước CCCD. Bạn tự điền các ô còn thiếu.'
+            : `NestHub lưu kết quả để dùng lại đến khi ảnh mặt trước CCCD thay đổi. Khi tạo hợp đồng, bạn đồng ý cho NestHub gửi riêng ảnh mặt trước tới ${landlordScanProvider} nếu mã QR thiếu thông tin và chưa có kết quả đã lưu.`}
         </p>
         <label className="rsc-landlord-manual">
-          <input type="checkbox" checked={manualLandlordEntry} onChange={event => setManualLandlordEntry(event.target.checked)} />
+          <input type="checkbox" checked={manualLandlordEntry} /* hiển thị phụ thuộc nhánh của startsSystemContract && canScanLandlord · cập nhật qua setManualLandlordEntry. E00815. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setManualLandlordEntry(event.target.checked)} />
           Điền thủ công nếu thiếu thông tin
         </label>
       </div>
@@ -945,15 +1128,16 @@ export default function RoomStatusModal({
     <MotionDialog
       className={`portal-modal rsc-status-modal ${isMulti && status === 'OCCUPIED' ? 'is-multi-queue' : ''}`}
       aria-labelledby={titleId}
-      onCancel={e => {
+      /* onCancel của MotionDialog chuyển tới e.preventDefault, onClose. E00816. Tra nơi truyền E02930. */ onCancel={e => {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         e.preventDefault();
         if (!busy) onClose();
       }}
-      onClick={e => {
+      /* onClick của MotionDialog chuyển tới onClose. E00817. Tra nơi truyền E02930. */ onClick={e => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <form ref={form} onSubmit={submitUpdate} noValidate aria-busy={busy} className="rsc-modal-form">
+      <form ref={form} /* xét request.current || busy · có thể gọi PATCH /api/host/rooms/publication, PATCH /api/host/rooms/status · cập nhật qua setFailure, setBusy. E00818 → H00897. Tra nơi truyền E02932. Đích có thể có A00197, A00193. */ onSubmit={submitUpdate} noValidate aria-busy={busy} className="rsc-modal-form">
         {/* HEADER */}
         <header className="rsc-modal-header">
           <div className="rsc-header-lead">
@@ -977,7 +1161,7 @@ export default function RoomStatusModal({
             aria-label="Đóng"
             title="Đóng"
             disabled={busy}
-            onClick={() => {
+            /* «Đóng» · khóa khi busy. E00819. Tra nơi truyền E02932, E02930. */ onClick={() => {
               if (updatedQueueRooms.length > 0) {
                 onSaved(updatedQueueRooms, `Đã hoàn tất cập nhật ${updatedQueueRooms.length}/${rooms.length} phòng.`);
               } else {
@@ -1047,7 +1231,7 @@ export default function RoomStatusModal({
                 className="rsc-select"
                 value={status}
                 disabled={busy}
-                onChange={e => {
+                /* khóa khi busy · cập nhật qua setStatus, setFailure. E00820. */ onChange={e => {
                   setStatus(e.target.value);
                   setFailure('');
                 }}
@@ -1100,7 +1284,7 @@ export default function RoomStatusModal({
                               value={option.value}
                               checked={selected}
                               className="rsc-method-radio-input"
-                              onChange={() => {
+                              /* «contract-method» · hiển thị phụ thuộc nhánh của !isMulti · cập nhật qua setMethod, setFailure. E00821. */ onChange={() => {
                                 setMethod(option.value);
                                 setFailure('');
                               }}
@@ -1166,7 +1350,7 @@ export default function RoomStatusModal({
                                     className="rsc-queue-method-select"
                                     value={entry.method || CONTRACT_SOURCE.SYSTEM_CREATED}
                                     disabled={isDone}
-                                    onChange={e =>
+                                    /* khóa khi isDone · hiển thị phụ thuộc nhánh của !isMulti · cập nhật qua setRoomQueueState. E00822. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e =>
                                       setRoomQueueState(prev => ({
                                         ...prev,
                                         [room.roomId]: { ...prev[room.roomId], method: e.target.value },
@@ -1212,7 +1396,7 @@ export default function RoomStatusModal({
                                       className="p-button primary rc-btn-compact"
                                       disabled={checkingLandlordScan && entry.method !== CONTRACT_SOURCE.EXTERNAL_UPLOADED}
                                       aria-describedby={canScanLandlord && !manualLandlordEntry && entry.method !== CONTRACT_SOURCE.EXTERNAL_UPLOADED ? scanNoticeId : undefined}
-                                      onClick={() => beginContract(room.roomId, entry.method || CONTRACT_SOURCE.SYSTEM_CREATED)}
+                                      /* khóa khi checkingLandlordScan && entry.method !== CONTRACT_SOURCE.EXTERNAL_UPLOADED · hiển thị phụ thuộc nhánh của isDone · xét flow === CONTRACT_SOURCE.SYSTEM_CREATED · cập nhật qua setLandlordIdentityStatus, setLandlordScanError, setAutoLandlordScan. E00823 → H00891. */ onClick={() => beginContract(room.roomId, entry.method || CONTRACT_SOURCE.SYSTEM_CREATED)}
                                     >
                                       <span>
                                         {(entry.method || CONTRACT_SOURCE.SYSTEM_CREATED) ===
@@ -1276,7 +1460,7 @@ export default function RoomStatusModal({
             type="button"
             className="p-button"
             disabled={busy}
-            onClick={() => {
+            /* khóa khi busy. E00824. Tra nơi truyền E02932, E02930. */ onClick={() => {
               if (updatedQueueRooms.length > 0) {
                 onSaved(updatedQueueRooms, `Đã cập nhật ${updatedQueueRooms.length}/${rooms.length} phòng.`);
               } else {

@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-accommodation-map.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «readDraft».
+ * check-accommodation-map.cjs · F00036 · docs/modules/M05.md.
+ */
 // Browser checks use intercepted API/tile responses; they never write to MySQL.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -158,6 +164,7 @@ const base = process.env.MAP_TEST_URL || 'http://127.0.0.1:5174';
     assert.equal(await page.locator('#addressDetail').inputValue(),'Số 12 ngõ 10 thôn Tân Xã');
     assert.equal(await page.locator('#latitude,#longitude,.registration-map-hint').count(),0);
     const draftKey='hlrcs:property-draft:8';
+    /* Điểm gọi chính gồm «page.evaluate», «localStorage.getItem». */
     const readDraft=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))?.fields,draftKey);
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.fields?.latitude,draftKey);
     const before=await readDraft();

@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «host.ts», «room-setup.ts».
+ * Điểm đọc đầu tiên gồm «assetToBlob», «fetchLatestHostInventory», «submitRoomSetupMultipart», «submitRoomLayoutJson».
+ * room-setup-upload.web.ts · F01197 · docs/modules/M05.md.
+ */
 import { getApiBase } from './accommodations';
 import {
   HostError,
@@ -14,6 +21,15 @@ import {
   type SetupPhotoAsset,
 } from './room-setup';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «asset.file», «!response.ok».
+ * Nhận «asset: SetupPhotoAsset», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «fetch», «response.blob».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «submitRoomSetupMultipart».
+ * H05630 được tham chiếu từ submitRoomSetupMultipart.
+ */
 async function assetToBlob(asset: SetupPhotoAsset, signal: AbortSignal): Promise<Blob> {
   if (asset.file) return asset.file;
   const response = await fetch(asset.uri, { signal });
@@ -23,6 +39,11 @@ async function assetToBlob(asset: SetupPhotoAsset, signal: AbortSignal): Promise
   return response.blob();
 }
 
+/*
+ * Điểm gọi chính gồm «Promise.all», «hostRequest», «validateHostResource».
+ * Nhận «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function fetchLatestHostInventory(
   token: string,
   signal: AbortSignal
@@ -39,6 +60,13 @@ export async function fetchLatestHostInventory(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «!response.ok || result?.success !== true».
+ * Nhận «payload: RoomSetupMultipartPayload», «photos: SetupPhotoAsset[]», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «form.append», «assetToBlob», «asset.mimeType.split», «blob.slice», «fetch», «getApiBase».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function submitRoomSetupMultipart(
   payload: RoomSetupMultipartPayload,
   photos: SetupPhotoAsset[],
@@ -87,6 +115,11 @@ export async function submitRoomSetupMultipart(
   );
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «validateLayoutResponse».
+ * Nhận «payload: RoomLayoutJsonPayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function submitRoomLayoutJson(
   payload: RoomLayoutJsonPayload,
   token: string,

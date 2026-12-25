@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host-room-types.ts», «host.ts», «property-registration.ts».
+ * Được tham chiếu từ «room-setup.tsx», «room-setup-sheets.tsx», «room-setup-type-modal.tsx», «room-setup-upload.ts», «room-setup-upload.web.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomNumberingStyle», «SetupPhotoAsset», «RoomTypeFormDraft», «RoomTypeRequestPayload», «DraftNewRoomType», «SelectableRoomType», «DraftRoomRow».
+ * room-setup.ts · F01198 · docs/modules/M05.md.
+ */
 import type { HostRoom, HostRoomType } from './host';
 import { ROOM_AMENITY_LABELS } from './host-room-types';
 import type { RegistrationAsset } from './property-registration';
@@ -17,12 +25,15 @@ export const SETUP_LIMITS = {
   maxTotalPhotoBytes: 80 * 1024 * 1024,
 } as const;
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export type RoomNumberingStyle = 'ALL' | 'ODD' | 'EVEN';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tệp. */
 export interface SetupPhotoAsset extends RegistrationAsset {
   id: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeFormDraft {
   roomType: string;
   areaSqm: string;
@@ -39,6 +50,7 @@ export interface RoomTypeFormDraft {
   photos: SetupPhotoAsset[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeRequestPayload {
   propertyId: number;
   roomType: string;
@@ -56,12 +68,14 @@ export interface RoomTypeRequestPayload {
   retainedImageIds: number[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface DraftNewRoomType {
   localId: number; // Always negative (-1, -2, ...)
   form: RoomTypeFormDraft;
   details: RoomTypeRequestPayload;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface SelectableRoomType {
   id: number; // > 0 for saved, < 0 for draft
   roomType: string;
@@ -72,6 +86,7 @@ export interface SelectableRoomType {
   photoCount?: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface DraftRoomRow {
   rowId: string;
   batchId: string;
@@ -80,6 +95,7 @@ export interface DraftRoomRow {
   roomTypeId: number | null; // > 0 saved, < 0 draft, null unassigned
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface DraftBatchSummary {
   batchId: string;
   mode: 'RANGE' | 'EXISTING_FLOOR' | 'SINGLE';
@@ -87,6 +103,7 @@ export interface DraftBatchSummary {
   createdAt: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface RoomSetupIssue {
   rowId: string;
   roomNumber: string;
@@ -95,6 +112,7 @@ export interface RoomSetupIssue {
   message: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface AssignmentSnapshot {
   label: string;
   previousTypes: Record<string, number | null>;
@@ -120,18 +138,50 @@ const VALID_AMENITY_SET = new Set(Object.keys(ROOM_AMENITY_LABELS));
 const ROOM_NUMBER_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,29}$/u;
 const PREFIX_PATTERN = /^[\p{L}\p{N} ._-]*$/u;
 
+/*
+ * Điểm gọi chính gồm «toUpperCase», «trim», «String».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «roomNumberBody», «reconcileDraftAgainstServer».
+ * H05634 được tham chiếu từ MultiFloorRoomSetupScreen, handleAdd.
+ */
 export function roomKey(value: unknown): string {
   return String(value ?? '').trim().toUpperCase();
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «roomKey».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «roomIdentityKey», «nextRoomSequence».
+ * H05635 được tham chiếu từ roomIdentityKey, nextRoomSequence.
+ */
 const roomNumberBody = (value: unknown): string => roomKey(value).replace(/^(?:PHÒNG|P)[. _-]*(?=[0-9])/, '');
+/*
+ * Điểm gọi chính gồm «replace», «roomNumberBody».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateDraftRooms», «reconcileDraftAgainstServer».
+ * H05636 được tham chiếu từ MultiFloorRoomSetupScreen, validateDraftRooms.
+ */
 export const roomIdentityKey = (value: unknown): string => roomNumberBody(value).replace(/^0+(?=[0-9]+$)/, '');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «match».
+ * Nhận «label: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «match», «trim», «String», «Number».
+ * Điểm gọi trong mã gồm «nextRoomSequence», «collectNumericFloors», «extractDraftFloorLabels».
+ * H05637 được tham chiếu từ AddSingleDraftRoomSheetContent, handleFloorChange.
+ */
 export function layoutFloorNumber(label: unknown): number | null {
   const match = String(label ?? '').trim().match(/^(?:tầng\s+)?(\d+)$/iu);
   return match ? Number(match[1]) : null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «/^tầng\s+/i.test(trimmed)», «/^\d+$/.test(trimmed)».
+ * Nhận «label: string» từ bên gọi.
+ * Điểm gọi chính gồm «label.trim», «test».
+ * Điểm gọi trong mã gồm «groupPreviewByFloor».
+ * H05638 được tham chiếu từ MultiFloorRoomSetupScreen, handleAddSingleRoom.
+ */
 export function formatFloorDisplay(label: string): string {
   const trimmed = label.trim();
   if (!trimmed) return 'Chưa rõ tầng';
@@ -140,6 +190,12 @@ export function formatFloorDisplay(label: string): string {
   return trimmed;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length <= 1».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «raw.replace», «normalized.split», «slice», «join», «parts.slice».
+ * H05639 nhận thao tác từ E05370.
+ */
 export function sanitizeDecimalInput(raw: string): string {
   const normalized = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
   const parts = normalized.split('.');
@@ -147,10 +203,21 @@ export function sanitizeDecimalInput(raw: string): string {
   return `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
 }
 
+/*
+ * Điểm gọi chính gồm «raw.replace».
+ * Nhận «raw: string» từ bên gọi.
+ * H05640 nhận thao tác từ E04174, E04175, E04176.
+ */
 export function sanitizeDigitsInput(raw: string): string {
   return raw.replace(/[^0-9]/g, '');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «!/^\d+$/.test(trimmed)», «!Number.isSafeInteger(num) || num < 0 || num > max».
+ * Nhận «raw: string», «label: string», «max = 999999999» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «Number», «format».
+ * Điểm gọi trong mã gồm «validateSetupRoomTypeDraft».
+ */
 /**
  * Parses an optional non-negative integer fee or deposit.
  * Critically distinguishes:
@@ -174,6 +241,12 @@ export function parseOptionalNonNegativeInt(
   return { value: num };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «/^\d+$/.test(trimmed)», «num === 0».
+ * Nhận «raw: string», «unit: string», «zeroLabel = 'Miễn phí'» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «Number», «format».
+ * H05642 được tham chiếu từ FeeInputRow.
+ */
 export function formatOptionalFeePreview(
   raw: string,
   unit: string,
@@ -191,6 +264,12 @@ export function formatOptionalFeePreview(
   return 'Chưa hợp lệ';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «excludeLocalId != null && item.localId === excludeLocalId».
+ * Nhận «draftTypes: DraftNewRoomType[]», «excludeLocalId?: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateSetupRoomTypeDraft».
+ * H05643 được tham chiếu từ RoomSetupTypeModalContent, validateSetupRoomTypeDraft.
+ */
 export function totalDraftPhotoStats(
   draftTypes: DraftNewRoomType[],
   excludeLocalId?: number
@@ -207,6 +286,12 @@ export function totalDraftPhotoStats(
   return { count, bytes };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «name.length < 3 || name.length > 100», «dupSaved || dupDraft», «!areaRaw || !Number.isFinite(areaNum) || areaNum < 1 || areaNum > 10000».
+ * Nhận «form: RoomTypeFormDraft», «propertyId: number», «savedTypes: HostRoomType[]», «draftTypes: DraftNewRoomType[]», «editingLocalId?: number» từ bên gọi.
+ * Điểm gọi chính gồm «form.roomType.trim», «name.toLowerCase», «savedTypes.some», «toLowerCase», «t.roomType.trim», «draftTypes.some».
+ * H05644 được tham chiếu từ handleSubmit.
+ */
 export function validateSetupRoomTypeDraft(
   form: RoomTypeFormDraft,
   propertyId: number,
@@ -325,6 +410,12 @@ export function validateSetupRoomTypeDraft(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(floorNo) || floorNo < 0», «rowFloor !== floorNo», «!code.startsWith(stem)».
+ * Nhận «existingAndDraftRooms: readonly { floor?: string | null roomNumber?: string | null }[]», «floor: number», «prefix = ''» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «roomNumberBody», «existingAndDraftRooms.reduce», «layoutFloorNumber», «code.startsWith», «code.slice».
+ * Điểm gọi trong mã gồm «generateFloorRangeBatch», «generateExistingFloorBatch».
+ */
 /**
  * Computes the next available room sequence number on a numeric floor,
  * taking into account BOTH saved rooms and rooms already in the draft.
@@ -349,6 +440,7 @@ export function nextRoomSequence(
   return highest + 1;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface GenerateRangeInput {
   fromFloor: number;
   floorCount: number;
@@ -361,6 +453,7 @@ export interface GenerateRangeInput {
   batchId: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface GenerateExistingFloorInput {
   floor: number;
   extraRooms: number;
@@ -372,6 +465,13 @@ export interface GenerateExistingFloorInput {
   batchId: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(seq) || seq < 1 || seq > SETUP_LIMITS.maxSequence», «numbering === 'ALL'», «numbering === 'ODD' && seq % 2 === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «padStart», «String», «ROOM_NUMBER_PATTERN.test», «rows.push».
+ * Điểm gọi trong mã gồm «generateFloorRangeBatch», «generateExistingFloorBatch».
+ * H05646 được tham chiếu từ generateFloorRangeBatch, generateExistingFloorBatch.
+ */
 function generateFloorRows(params: {
   floor: number;
   count: number;
@@ -412,6 +512,12 @@ function generateFloorRows(params: {
   return { rows };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(from) || from < 0», «!Number.isInteger(floorCount) || floorCount < 1 || floorCount > SETUP_LIMITS.maxFloorsPerBatch», «!Number.isInteger(perFloor) || perFloor < 1 || perFloor > SETUP_LIMITS.maxRoomsPerFloor».
+ * Nhận «input: GenerateRangeInput» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «trim», «PREFIX_PATTERN.test», «nextRoomSequence», «generateFloorRows», «allRows.push».
+ * H05647 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function generateFloorRangeBatch(input: GenerateRangeInput): {
   rows: DraftRoomRow[];
   error?: string;
@@ -460,6 +566,12 @@ export function generateFloorRangeBatch(input: GenerateRangeInput): {
   return { rows: allRows };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(floor) || floor < 0», «!Number.isInteger(extraRooms) || extraRooms < 1 || extraRooms > SETUP_LIMITS.maxRoomsPerFloor», «prefix.length > SETUP_LIMITS.maxPrefixLength || !PREFIX_PATTERN.test(prefix)».
+ * Nhận «input: GenerateExistingFloorInput» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «trim», «PREFIX_PATTERN.test», «nextRoomSequence», «generateFloorRows».
+ * H05648 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function generateExistingFloorBatch(input: GenerateExistingFloorInput): {
   rows: DraftRoomRow[];
   error?: string;
@@ -494,6 +606,11 @@ export function generateExistingFloorBatch(input: GenerateExistingFloorInput): {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «count === 0», «count <= 4».
+ * Nhận «rows: readonly { roomNumber: string }[]» từ bên gọi.
+ * Điểm gọi chính gồm «join», «rows.map», «map», «rows.slice».
+ */
 /**
  * Formats a compact, scannable preview string like:
  * - "5 phòng · 101, 102, 103…105"
@@ -511,6 +628,12 @@ export function formatBatchPreview(rows: readonly { roomNumber: string }[]): str
   return `${count} phòng · ${head}…${tail}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «n != null».
+ * Nhận «savedRooms: readonly { floor?: string | null }[]», «draftRooms: readonly { floor?: string | null }[]» từ bên gọi.
+ * Điểm gọi chính gồm «layoutFloorNumber», «set.add», «sort».
+ * H05650 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function collectNumericFloors(
   savedRooms: readonly { floor?: string | null }[],
   draftRooms: readonly { floor?: string | null }[]
@@ -527,6 +650,12 @@ export function collectNumericFloors(
   return Array.from(set).sort((a, b) => a - b);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «na != null && nb != null», «na != null», «nb != null».
+ * Nhận «draftRooms: readonly { floor: string }[]» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «draftRooms.map», «r.floor.trim», «unique.sort», «layoutFloorNumber», «a.localeCompare».
+ * H05651 được tham chiếu từ MultiFloorRoomSetupScreen, SetupReviewModalContent.
+ */
 export function extractDraftFloorLabels(draftRooms: readonly { floor: string }[]): string[] {
   const unique = Array.from(new Set(draftRooms.map(r => r.floor.trim()).filter(Boolean)));
   return unique.sort((a, b) => {
@@ -539,6 +668,11 @@ export function extractDraftFloorLabels(draftRooms: readonly { floor: string }[]
   });
 }
 
+/*
+ * Điểm gọi chính gồm «draftTypes.map», «savedTypes.map».
+ * Nhận «savedTypes: HostRoomType[]», «draftTypes: DraftNewRoomType[]» từ bên gọi.
+ * H05652 được tham chiếu từ MultiFloorRoomSetupScreen, handleConfirmCreate.
+ */
 export function combineSelectableRoomTypes(
   savedTypes: HostRoomType[],
   draftTypes: DraftNewRoomType[]
@@ -563,6 +697,12 @@ export function combineSelectableRoomTypes(
   return [...drafts, ...saved];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «key», «!code», «!ROOM_NUMBER_PATTERN.test(code)».
+ * Nhận «draftRooms: readonly DraftRoomRow[]», «selectableTypes: readonly SelectableRoomType[]», «savedRooms: readonly Pick<HostRoom, 'roomNumber'>[]» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «savedRooms.map», «roomIdentityKey», «typeById.set», «draftCounts.set», «draftCounts.get».
+ * H05653 được tham chiếu từ MultiFloorRoomSetupScreen, handleConfirmCreate.
+ */
 export function validateDraftRooms(
   draftRooms: readonly DraftRoomRow[],
   selectableTypes: readonly SelectableRoomType[],
@@ -670,6 +810,7 @@ export function validateDraftRooms(
   return { issues, issueByRowId, unassignedCount, duplicateCount };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface RoomSetupMultipartPayload {
   propertyId: number;
   types: {
@@ -684,6 +825,7 @@ export interface RoomSetupMultipartPayload {
   }[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · bố cục. */
 export interface RoomLayoutJsonPayload {
   propertyId: number;
   rooms: {
@@ -693,6 +835,12 @@ export interface RoomLayoutJsonPayload {
   }[];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draftTypes.length === 0».
+ * Nhận «propertyId: number», «draftTypes: DraftNewRoomType[]», «draftRooms: DraftRoomRow[]» từ bên gọi.
+ * Điểm gọi chính gồm «draftRooms.map», «Number», «row.roomNumber.trim», «row.floor.trim», «draftTypes.map», «photos.push».
+ * H05654 được tham chiếu từ handleConfirmCreate.
+ */
 export function buildSetupRequest(
   propertyId: number,
   draftTypes: DraftNewRoomType[],
@@ -734,6 +882,13 @@ export function buildSetupRequest(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data !== 'object'», «obj.createdTypes && typeof obj.createdTypes === 'object'», «Array.isArray(obj.rooms)».
+ * Nhận «data: unknown», «propertyId: number», «expectedTypeLocalIds: number[]», «expectedRoomCount: number» từ bên gọi.
+ * Điểm gọi chính gồm «expectedTypeLocalIds.every», «String», «rooms.every», «Number».
+ * Xử lý lỗi qua «Error».
+ * H05655 được tham chiếu từ submitRoomSetupMultipart.
+ */
 export function validateSetupResponse(
   data: unknown,
   propertyId: number,
@@ -775,6 +930,13 @@ export function validateSetupResponse(
   return { createdTypes, rooms };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Array.isArray(data)», «!valid».
+ * Nhận «data: unknown», «propertyId: number», «expectedRoomCount: number» từ bên gọi.
+ * Điểm gọi chính gồm «rooms.every», «Number».
+ * Xử lý lỗi qua «Error».
+ * H05656 được tham chiếu từ submitRoomLayoutJson.
+ */
 export function validateLayoutResponse(
   data: unknown,
   propertyId: number,
@@ -798,6 +960,11 @@ export function validateLayoutResponse(
   return rooms;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allAlreadyCreated», «matchedTypes.length > 0 || matchedRooms.length > 0», «matchedTypes.length > 0».
+ * Nhận «draftTypes: DraftNewRoomType[]», «draftRooms: DraftRoomRow[]», «latestServerTypes: HostRoomType[]», «latestServerRooms: HostRoom[]» từ bên gọi.
+ * Điểm gọi chính gồm «latestServerTypes.map», «toLowerCase», «t.roomType.trim», «latestServerRooms.map», «roomKey», «roomIdentityKey».
+ */
 /**
  * Reconciles draft state against fresh server data after an ambiguous network failure
  * so a retry cannot silently duplicate already-created types or rooms.
@@ -846,6 +1013,12 @@ export function reconcileDraftAgainstServer(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!targetRowIds.has(row.rowId)», «row.roomTypeId === roomTypeId», «affectedCount === 0».
+ * Nhận «draftRooms: DraftRoomRow[]», «targetRowIds: ReadonlySet<string>», «roomTypeId: number | null», «label: string» từ bên gọi.
+ * Điểm gọi chính gồm «draftRooms.map», «targetRowIds.has».
+ * H05658 được tham chiếu từ handleApplyScopedAssign.
+ */
 export function applyScopedTypeAssignment(
   draftRooms: DraftRoomRow[],
   targetRowIds: ReadonlySet<string>,
@@ -878,6 +1051,12 @@ export function applyScopedTypeAssignment(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Object.prototype.hasOwnProperty.call(snapshot.previousTypes, row.rowId)».
+ * Nhận «draftRooms: DraftRoomRow[]», «snapshot: AssignmentSnapshot» từ bên gọi.
+ * Điểm gọi chính gồm «draftRooms.map».
+ * H05659 được tham chiếu từ handleUndoLastAssign.
+ */
 export function undoTypeAssignment(
   draftRooms: DraftRoomRow[],
   snapshot: AssignmentSnapshot
@@ -894,6 +1073,7 @@ export function undoTypeAssignment(
 /* Grouped Room Amenities, Floor Chip Preview & Local Draft Persistence       */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · nhóm. */
 export interface RoomAmenityGroup {
   id: string;
   title: string;
@@ -928,12 +1108,19 @@ export const ROOM_AMENITY_GROUPS: readonly RoomAmenityGroup[] = [
   },
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhóm. */
 export interface FloorPreviewGroup {
   floor: string;
   displayFloor: string;
   rooms: DraftRoomRow[];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «list», «na != null && nb != null», «na != null».
+ * Nhận «rows: readonly DraftRoomRow[]» từ bên gọi.
+ * Điểm gọi chính gồm «row.floor.trim», «map.get», «list.push», «map.set», «sort», «map.keys».
+ * H05660 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function groupPreviewByFloor(rows: readonly DraftRoomRow[]): FloorPreviewGroup[] {
   const map = new Map<string, DraftRoomRow[]>();
   for (const row of rows) {
@@ -957,6 +1144,12 @@ export function groupPreviewByFloor(rows: readonly DraftRoomRow[]): FloorPreview
   }));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.roomTypeId != null && row.roomTypeId > 0 && savedSet.has(row.roomTypeId)».
+ * Nhận «draftRooms: readonly DraftRoomRow[]», «savedTypes: readonly Pick<HostRoomType, 'roomTypeId'>[]» từ bên gọi.
+ * Điểm gọi chính gồm «savedTypes.map», «savedSet.has», «used.add».
+ * H05661 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function countUsedSavedTypes(
   draftRooms: readonly DraftRoomRow[],
   savedTypes: readonly Pick<HostRoomType, 'roomTypeId'>[]
@@ -971,6 +1164,7 @@ export function countUsedSavedTypes(
   return used.size;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface PersistedRoomSetupDraft {
   version: 1;
   savedAt: string;
@@ -982,6 +1176,11 @@ export interface PersistedRoomSetupDraft {
   draftRooms: DraftRoomRow[];
 }
 
+/*
+ * Điểm gọi chính gồm «toISOString», «input.selectedSavedTypeIds.filter», «input.draftTypes.map», «item.form.photos.map».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * H05662 được tham chiếu từ handleSaveLocalDraft.
+ */
 export function serializeRoomSetupDraft(input: {
   propertyId: number;
   step: 1 | 2 | 3;
@@ -1017,6 +1216,13 @@ export function serializeRoomSetupDraft(input: {
   return JSON.stringify(payload);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «!parsed || parsed.version !== 1 || Number(parsed.propertyId) !== expectedPropertyId», «parsed.step === 2».
+ * Nhận «raw: string | null | undefined», «expectedPropertyId: number», «isUriAvailable?: (uri: string) => boolean» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «parsed.selectedSavedTypeIds.filter», «seenLocalIds.has», «seenLocalIds.add», «isUriAvailable», «keptPhotos.push».
+ * Xử lý lỗi qua «catch».
+ * H05663 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 export function parseRoomSetupDraft(
   raw: string | null | undefined,
   expectedPropertyId: number,

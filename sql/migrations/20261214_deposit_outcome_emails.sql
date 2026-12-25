@@ -1,13 +1,24 @@
+-- Module Thanh toán, hóa đơn và đặt cọc · MySQL. 20261214_deposit_outcome_emails.sql · F01310 · docs/modules/M02.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL liên quan «deposit_email_deliveries».
 -- Apply when not using Hibernate ddl-auto=update. Keep old cash-email audit fields.
+-- Tạo cấu trúc bảng «deposit_email_deliveries» cho đặt cọc · email.
 CREATE TABLE IF NOT EXISTS deposit_email_deliveries (
+-- Cột «id» lưu định danh (khóa chính).
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+-- Cột «event_key» lưu giá trị «event_key» (bắt buộc).
     event_key VARCHAR(160) NOT NULL,
+-- Cột «deposit_id» lưu đặt cọc (bắt buộc).
     deposit_id BIGINT NOT NULL,
+-- Cột «kind» lưu giá trị «kind» (bắt buộc).
     kind VARCHAR(40) NOT NULL,
     recipient VARCHAR(254) NULL,
+-- Cột «subject» lưu giá trị «subject» (bắt buộc).
     subject VARCHAR(255) NOT NULL,
+-- Cột «body» lưu nội dung gửi (bắt buộc).
     body TEXT NOT NULL,
+-- Cột «status» lưu trạng thái (bắt buộc).
     status VARCHAR(20) NOT NULL,
+-- Cột «attempts» lưu giá trị «attempts» (bắt buộc).
     attempts INT NOT NULL DEFAULT 0,
     next_attempt_at DATETIME(6) NULL,
     claim_token VARCHAR(36) NULL,

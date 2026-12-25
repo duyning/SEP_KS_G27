@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của hóa đơn và công nợ · email qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeController.java», «UserRole.java», «UserStatus.java», «BillingTestDataService.java», «BillingEmailService.java».
+ * Điểm đọc đầu tiên gồm «BillingSeedAndEmailAllowlistTests», «setupMailMock», «extractHtml», «extractParts», «resetSeedIdempotencyAndIntegrityVerificationOnIsolatedTestDb», «devEmailTestModeSubjectsWarningBannerAndStrictRecipientAllowlist».
+ * BillingSeedAndEmailAllowlistTests.java · F01889 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import jakarta.mail.BodyPart;
@@ -29,6 +36,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của hóa đơn và công nợ · email. */
 /**
  * Isolated H2 integration tests for:
  * 1. BillingTestDataService (DRY_RUN, RESET_AND_SEED, idempotent SEED_ONLY, VERIFY_DATA)
@@ -63,12 +71,19 @@ class BillingSeedAndEmailAllowlistTests {
     @Autowired RoomTypeRepository roomTypes;
     @Autowired RoomRepository rooms;
 
+    /* Thao tác chính đi qua «reset», «when», «mailSender.createMimeMessage». */
     @BeforeEach
     void setupMailMock() {
         reset(mailSender);
         when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
     }
 
+    /*
+     * Thao tác chính đi qua «msg.saveChanges», «extractParts», «msg.getContent», «sb.toString».
+     * Đầu vào gồm «msg» (MimeMessage).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingSeedAndEmailAllowlistTests.devEmailTestModeSubjectsWarningBannerAndStrictRecipientAllowlist».
+     */
     private String extractHtml(MimeMessage msg) throws Exception {
         msg.saveChanges();
         StringBuilder sb = new StringBuilder();
@@ -76,6 +91,11 @@ class BillingSeedAndEmailAllowlistTests {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «sb.append», «mp.getCount», «mp.getBodyPart», «p.getContentType», «ct.startsWith».
+     * Đầu vào gồm «content» (Object), «sb» (StringBuilder).
+     * Điểm gọi trong mã gồm «BillingSeedAndEmailAllowlistTests.extractHtml», «BillingSeedAndEmailAllowlistTests.extractParts».
+     */
     private void extractParts(Object content, StringBuilder sb) throws Exception {
         if (content instanceof String s) sb.append(s);
         else if (content instanceof Multipart mp) {
@@ -88,6 +108,7 @@ class BillingSeedAndEmailAllowlistTests {
         }
     }
 
+    /* Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID», «properties.save», «Property.builder». H09338 · users, properties, room_types. T00754 đối chiếu qua assertEquals, assertFalse, assertNotNull. */
     @Test
     void resetSeedIdempotencyAndIntegrityVerificationOnIsolatedTestDb() {
         // Prepare 2 properties and 16 rooms mimicking real dev structure
@@ -142,6 +163,7 @@ class BillingSeedAndEmailAllowlistTests {
         assertTrue(verified.verification().passed(), "Violations: " + verified.verification().violations());
     }
 
+    /* Thao tác chính đi qua «emailService.sendInvoiceEmail», «Instant.now», «LocalDate.of», «assertFalse», «blocked.success». T00755 đối chiếu qua assertFalse, assertTrue, verify. */
     @Test
     void devEmailTestModeSubjectsWarningBannerAndStrictRecipientAllowlist() throws Exception {
         // 1. Email outside allowlist MUST be blocked without invoking JavaMailSender!

@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «global-loading».
+ * Phụ thuộc nội bộ gồm «primary-button.tsx», «brand-logo.tsx», «animated-pressable.tsx», «brand.ts», «motion.ts», «loading-context.tsx», «loading-manager.ts».
+ * Được tham chiếu từ «index.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BrandOrbitalLogo», «SubtleLoadingDots», «AnimatedDot», «GlobalSplashLoading», «GlobalLoadingOverlay», «ContentLoading».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * global-loading.tsx · F01093 · docs/modules/M04.md.
+ */
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,6 +58,13 @@ export const loadingColors = {
 /* Brand Orbital Emblem + Subtle Dots (Reanimated, Reduced-Motion Safe)       */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion», «isLarge».
+ * Nhận «{ size = 'lg', reducedMotion, }: { size?: 'lg' | 'sm' reducedMotion: boolean }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [pulse, reducedMotion, rotation]».
+ * Điểm gọi chính gồm «useSharedValue», «cancelAnimation», «withRepeat», «withTiming», «withSequence», «Easing.inOut».
+ * Trả về cây giao diện cho React render.
+ */
 function BrandOrbitalLogo({
   size = 'lg',
   reducedMotion,
@@ -59,6 +75,7 @@ function BrandOrbitalLogo({
   const rotation = useSharedValue(0);
   const pulse = useSharedValue(1);
 
+  /* Hiệu ứng liên quan đến «cancelAnimation», «withRepeat», «withTiming» khi phụ thuộc thay đổi, gồm «pulse», «reducedMotion», «rotation». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (reducedMotion) {
       cancelAnimation(rotation);
@@ -159,6 +176,11 @@ function BrandOrbitalLogo({
   );
 }
 
+/*
+ * Điểm gọi chính gồm «map».
+ * Nhận «{ reducedMotion }: { reducedMotion: boolean }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function SubtleLoadingDots({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={s.dotsRow} importantForAccessibility="no-hide-descendants">
@@ -169,6 +191,13 @@ function SubtleLoadingDots({ reducedMotion }: { reducedMotion: boolean }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion».
+ * Nhận «{ index, reducedMotion, }: { index: number reducedMotion: boolean }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [index, opacity, reducedMotion]».
+ * Điểm gọi chính gồm «useSharedValue», «cancelAnimation», «withDelay», «withRepeat», «withSequence», «withTiming».
+ * Trả về cây giao diện cho React render.
+ */
 function AnimatedDot({
   index,
   reducedMotion,
@@ -178,6 +207,7 @@ function AnimatedDot({
 }) {
   const opacity = useSharedValue(reducedMotion ? 0.65 : 0.3);
 
+  /* Hiệu ứng liên quan đến «cancelAnimation», «withDelay», «withRepeat» khi phụ thuộc thay đổi, gồm «index», «opacity», «reducedMotion». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (reducedMotion) {
       cancelAnimation(opacity);
@@ -213,6 +243,12 @@ function AnimatedDot({
 /* 1. GlobalSplashLoading — App Startup & Auth Session Restore                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «error», «submessage».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «normalizeLoadingMessage».
+ * Trả về cây giao diện cho React render.
+ */
 export function GlobalSplashLoading({
   message = LOADING_MESSAGES.startup,
   submessage,
@@ -250,14 +286,14 @@ export function GlobalSplashLoading({
           <View style={s.errorActions}>
             {onRetry && (
               <View style={{ width: '100%' }}>
-                <PrimaryButton title={retryLabel} icon="refresh-cw" onPress={onRetry} />
+                <PrimaryButton title={retryLabel} icon="refresh-cw" /* «retryLabel» · hiển thị phụ thuộc onRetry. E05791. */ onPress={onRetry} />
               </View>
             )}
             {onSecondaryAction && (
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.secondaryBtn}
-                onPress={onSecondaryAction}
+                /* hiển thị phụ thuộc onSecondaryAction. E05792. */ onPress={onSecondaryAction}
               >
                 <Text style={s.secondaryBtnText}>{secondaryLabel}</Text>
               </AnimatedPressable>
@@ -294,6 +330,11 @@ export function GlobalSplashLoading({
 /* 2. GlobalLoadingOverlay — Single Root-Mounted Blocking Overlay             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!snapshot.visible», «reducedMotion», «isFullscreen».
+ * Điểm gọi chính gồm «useLoading», «useReducedMotionPreference», «normalizeLoadingMessage», «FadeIn.duration», «FadeOut.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function GlobalLoadingOverlay() {
   const { snapshot } = useLoading();
   const reducedMotion = useReducedMotionPreference();
@@ -338,6 +379,13 @@ export function GlobalLoadingOverlay() {
 /* 3. ContentLoading — Skeleton & Inline Data Section Loader                  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reducedMotion || variant === 'inline'», «variant === 'inline'», «variant === 'detail'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [reducedMotion, shimmer, variant]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useSharedValue», «cancelAnimation», «withRepeat», «withSequence», «withTiming».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContentLoading({
   variant = 'list',
   count = 3,
@@ -350,6 +398,7 @@ export function ContentLoading({
   const reducedMotion = useReducedMotionPreference();
   const shimmer = useSharedValue(0.6);
 
+  /* Hiệu ứng liên quan đến «cancelAnimation», «withRepeat», «withSequence» khi phụ thuộc thay đổi, gồm «reducedMotion», «shimmer», «variant». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (reducedMotion || variant === 'inline') {
       cancelAnimation(shimmer);

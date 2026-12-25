@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho phát triển cục bộ · xác minh.
+ * Phụ thuộc nội bộ gồm «Service.java», «PropertyAssignmentEventRepository.java», «PropertyRegistrationRepository.java», «UserRepository.java», «PropertyVerificationAccess.java», «RoomTenancyService.java», «VerificationRealtime.java».
+ * Được tham chiếu từ «DevelopmentVerificationAssignmentRunner.java», «DevelopmentVerificationAssignmentGateTests.java», «HostDashboardTests.java», «PropertyAssignmentSecurityTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DevelopmentVerificationAssignments», «Command», «apply».
+ * DevelopmentVerificationAssignments.java · F01765 · docs/modules/M04.md. Bảng liên quan gồm property_registrations, users, property_assignment_events.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -11,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.util.Objects;
 
+/* Cung cấp «DevelopmentVerificationAssignments» trong phạm vi phát triển cục bộ · xác minh. */
 /** Explicit development/test provisioning only. No controller or applicant input calls this. */
 @Service @RequiredArgsConstructor
 @Profile("(assignment-dev | test) & !prod & !production")
@@ -21,8 +30,18 @@ public class DevelopmentVerificationAssignments {
     private final UserRepository users;
     private final PropertyVerificationAccess policy;
     private final jakarta.persistence.EntityManager entityManager;
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Command». */
     public record Command(Integer registrationId, long expectedVersion, Integer expectedStaffId, Integer newStaffId) {}
 
+    /*
+     * Thao tác chính đi qua «command.registrationId», «command.expectedVersion», «operator.matches», «registrations.findOwnerId», «users.findForRegistrationUpdate».
+     * Đầu vào gồm «command» (Command), «operator» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(command.registrationId() == null || command.expectedVersion() < 0 || operator == null || !operator.matches(…)) → dừng bằng ngoại lệ», «(row.getAssignmentVersion() != command.expectedVersion() || !Objects.equals(old, command.expectedStaffId())) → dừng bằng ngoại lệ», «(Objects.equals(old, command.newStaffId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DevelopmentVerificationAssignmentRunner.run», «HostDashboardTests.assignFixture», «PropertyAssignmentSecurityTests.fixtures».
+     * H07955 · property_registrations, users, property_assignment_events.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void apply(Command command, String operator) {
         if (command.registrationId() == null || command.expectedVersion() < 0 || operator == null || !operator.matches("[a-zA-Z0-9_.@-]{1,65}"))

@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho phòng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «management-ui.tsx», «room-setup-sheets.tsx», «room-setup-type-modal.tsx».
+ * Điểm đọc đầu tiên gồm «SetupStep», «FloorGenMode», «savedTypeThumbSource», «formatSavedTime», «MultiFloorRoomSetupScreen», «savedTypes», «savedRooms».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-setup.tsx · F00980 · docs/modules/M05.md. Mở qua /host/room-setup. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -75,7 +83,9 @@ import {
   submitRoomSetupMultipart,
 } from '@/services/room-setup-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type SetupStep = 1 | 2 | 3;
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type FloorGenMode = 'RANGE' | 'EXISTING';
 
 const STEP_ITEMS: readonly { step: SetupStep; label: string }[] = [
@@ -84,6 +94,13 @@ const STEP_ITEMS: readonly { step: SetupStep; label: string }[] = [
   { step: 3, label: 'Gán loại phòng' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «firstImg?.imageId», «imageToken», «url».
+ * Nhận «item: HostRoomType», «imageToken: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «getApiBase», «resolveImageUrl».
+ * Điểm gọi trong mã gồm «MultiFloorRoomSetupScreen».
+ * H04084 được tham chiếu từ MultiFloorRoomSetupScreen.
+ */
 function savedTypeThumbSource(item: HostRoomType, imageToken: string | null) {
   const firstImg = item.images?.[0];
   if (firstImg?.imageId) {
@@ -97,12 +114,27 @@ function savedTypeThumbSource(item: HostRoomType, imageToken: string | null) {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isNaN(d.getTime())».
+ * Nhận «iso: string» từ bên gọi.
+ * Điểm gọi chính gồm «d.getTime», «d.toLocaleTimeString».
+ * Điểm gọi trong mã gồm «MultiFloorRoomSetupScreen», «handleSaveLocalDraft».
+ * H04085 được tham chiếu từ MultiFloorRoomSetupScreen, handleSaveLocalDraft.
+ */
 function formatSavedTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId == null», «userId == null || propertyId == null», «restoredForKeyRef.current === restoreKey».
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [allStoreRoomTypes, propertyId]», «useMemo [allStoreRooms, propertyId]», «useEffect []».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «useHost», «useReducedMotionPreference», «useManagedProperty», «filter».
+ * Các lời gọi cập nhật gồm «setStep», «setSelectedSavedIdsOverride», «setDraftTypes», «setBatches», «setDraftRooms», «setLastPersistedAt».
+ * Xử lý lỗi qua «catch», «HostError», «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MultiFloorRoomSetupScreen() {
   const params = useLocalSearchParams<{ propertyId?: string }>();
   const { user } = useAuth();
@@ -116,81 +148,139 @@ export default function MultiFloorRoomSetupScreen() {
   const allStoreRoomTypes = host.data.roomTypes?.roomTypes;
   const allStoreRooms = host.data.rooms?.rooms;
 
+  /* Tính lại «savedTypes» khi phụ thuộc thay đổi, gồm «allStoreRoomTypes», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const savedTypes = useMemo(() => {
     if (propertyId == null) return [];
     return (allStoreRoomTypes || []).filter(t => t.propertyId === propertyId);
   }, [allStoreRoomTypes, propertyId]);
 
+  /* Tính lại «savedRooms» khi phụ thuộc thay đổi, gồm «allStoreRooms», «propertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId == null».
+   * Điểm gọi chính gồm «filter».
+   */
   const savedRooms = useMemo(() => {
     if (propertyId == null) return [];
     return (allStoreRooms || []).filter(r => r.propertyId === propertyId);
   }, [allStoreRooms, propertyId]);
 
   // Persistent 3-step draft state
+  /* Trạng thái «step» được cập nhật qua «setStep» trong «MultiFloorRoomSetupScreen». K03783 · Nơi đặt lại gồm onPress, handleBack, handleJumpToRowFromReview. */
   const [step, setStep] = useState<SetupStep>(1);
   // null means "not customized yet -> default all saved types selected"
+  /* Trạng thái «selectedSavedIdsOverride» được cập nhật qua «setSelectedSavedIdsOverride» trong «MultiFloorRoomSetupScreen». K03784 · Nơi đặt lại gồm onPress, toggleSavedType, applyDeselect. */
   const [selectedSavedIdsOverride, setSelectedSavedIdsOverride] = useState<number[] | null>(null);
+  /* Trạng thái «draftTypes» được cập nhật qua «setDraftTypes» trong «MultiFloorRoomSetupScreen». K03785 · Nơi đặt lại gồm onPress, handleSaveDraftType, applyDelete. */
   const [draftTypes, setDraftTypes] = useState<DraftNewRoomType[]>([]);
+  /* Trạng thái «draftRooms» được cập nhật qua «setDraftRooms» trong «MultiFloorRoomSetupScreen». K03786 · Nơi đặt lại gồm onPress, applyDeselect, applyDelete. */
   const [draftRooms, setDraftRooms] = useState<DraftRoomRow[]>([]);
+  /* Trạng thái «batches» được cập nhật qua «setBatches» trong «MultiFloorRoomSetupScreen». K03787 · Nơi đặt lại gồm onPress, handleAddBatchToDraft, handleRemoveBatch. */
   const [batches, setBatches] = useState<DraftBatchSummary[]>([]);
+  /* Giữ «nextLocalTypeIdRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const nextLocalTypeIdRef = useRef(-1);
+  /* Giữ «nextBatchIndexRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const nextBatchIndexRef = useRef(1);
 
   // Local draft storage status (never claims saved unless writeRoomSetupDraft succeeded)
+  /* Trạng thái «savingDraft» được cập nhật qua «setSavingDraft». K03790 · Nơi đặt lại gồm handleSaveLocalDraft. */
   const [savingDraft, setSavingDraft] = useState(false);
+  /* Trạng thái «lastPersistedAt» được cập nhật qua «setLastPersistedAt» trong «MultiFloorRoomSetupScreen». K03791 · Nơi đặt lại gồm handleSaveLocalDraft, onPress. */
   const [lastPersistedAt, setLastPersistedAt] = useState<string | null>(null);
+  /* Trạng thái «hasUnsavedChanges» được cập nhật qua «setHasUnsavedChanges» trong «MultiFloorRoomSetupScreen». K03792 · Nơi đặt lại gồm markDirty, handleSaveLocalDraft, onPress. */
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  /* Trạng thái «draftStorageBanner» được cập nhật qua «setDraftStorageBanner» trong «MultiFloorRoomSetupScreen». K03793 · Nơi đặt lại gồm handleSaveLocalDraft, onPress. */
   const [draftStorageBanner, setDraftStorageBanner] = useState<string | null>(null);
+  /* Trạng thái «draftStorageError» được cập nhật qua «setDraftStorageError». K03794 · Nơi đặt lại gồm markDirty, handleSaveLocalDraft. */
   const [draftStorageError, setDraftStorageError] = useState<string | null>(null);
+  /* Giữ «restoredForKeyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const restoredForKeyRef = useRef<string | null>(null);
 
   // Step 1 modal state
+  /* Trạng thái «typeModalOpen» được cập nhật qua «setTypeModalOpen». K03796 · Nơi đặt lại gồm handleSaveDraftType. */
   const [typeModalOpen, setTypeModalOpen] = useState(false);
+  /* Trạng thái «editingDraftType» được cập nhật qua «setEditingDraftType». K03797 · Nơi đặt lại gồm handleSaveDraftType. */
   const [editingDraftType, setEditingDraftType] = useState<DraftNewRoomType | null>(null);
 
   // Step 2 generator form state
+  /* Trạng thái «genMode» được cập nhật qua «setGenMode». */
   const [genMode, setGenMode] = useState<FloorGenMode>('RANGE');
+  /* Trạng thái «fromFloorInput» được cập nhật qua «setFromFloorInput». */
   const [fromFloorInput, setFromFloorInput] = useState('1');
+  /* Trạng thái «floorCountInput» được cập nhật qua «setFloorCountInput». */
   const [floorCountInput, setFloorCountInput] = useState('3');
+  /* Trạng thái «roomsPerFloorInput» được cập nhật qua «setRoomsPerFloorInput». */
   const [roomsPerFloorInput, setRoomsPerFloorInput] = useState('4');
+  /* Trạng thái «startSeqInput» được cập nhật qua «setStartSeqInput». K03802 · Nơi đặt lại gồm handleAddBatchToDraft. */
   const [startSeqInput, setStartSeqInput] = useState(''); // empty = default 01 / auto-continue existing
+  /* Trạng thái «selectedExistingFloor» được cập nhật qua «setSelectedExistingFloor». */
   const [selectedExistingFloor, setSelectedExistingFloor] = useState<string>('');
+  /* Trạng thái «extraRoomsInput» được cập nhật qua «setExtraRoomsInput». */
   const [extraRoomsInput, setExtraRoomsInput] = useState('2');
+  /* Trạng thái «groupRoomTypeId» được cập nhật qua «setGroupRoomTypeId». K03805 · Nơi đặt lại gồm applyDeselect, applyDelete. */
   const [groupRoomTypeId, setGroupRoomTypeId] = useState<number | null>(null);
+  /* Trạng thái «numberingAccordionOpen» được cập nhật qua «setNumberingAccordionOpen». */
   const [numberingAccordionOpen, setNumberingAccordionOpen] = useState(false);
+  /* Trạng thái «prefixInput» được cập nhật qua «setPrefixInput». */
   const [prefixInput, setPrefixInput] = useState('');
+  /* Trạng thái «numberingStyle» được cập nhật qua «setNumberingStyle». */
   const [numberingStyle, setNumberingStyle] = useState<RoomNumberingStyle>('ALL');
+  /* Trạng thái «previewExpanded» được cập nhật qua «setPreviewExpanded». */
   const [previewExpanded, setPreviewExpanded] = useState(false);
+  /* Trạng thái «step2Notice» được cập nhật qua «setStep2Notice». K03810 · Nơi đặt lại gồm onPress, handleAddBatchToDraft, handleAddSingleRoom. */
   const [step2Notice, setStep2Notice] = useState<string | null>(null);
 
   // Step 3 assign & filter state
+  /* Trạng thái «activeFloorFilter» được cập nhật qua «setActiveFloorFilter». K03811 · Nơi đặt lại gồm handleJumpToFirstIssue, handleJumpToRowFromReview. */
   const [activeFloorFilter, setActiveFloorFilter] = useState<string>('ALL');
+  /* Trạng thái «searchCode» được cập nhật qua «setSearchCode». K03812 · Nơi đặt lại gồm handleJumpToFirstIssue, handleJumpToRowFromReview. */
   const [searchCode, setSearchCode] = useState('');
+  /* Trạng thái «onlyNeedsAttention» được cập nhật qua «setOnlyNeedsAttention». K03813 · Nơi đặt lại gồm handleJumpToFirstIssue, handleJumpToRowFromReview. */
   const [onlyNeedsAttention, setOnlyNeedsAttention] = useState(false);
+  /* Trạng thái «selectionMode» được cập nhật qua «setSelectionMode». K03814 · Nơi đặt lại gồm handleBack, handleApplyScopedAssign, handleJumpToRowFromReview. */
   const [selectionMode, setSelectionMode] = useState(false);
+  /* Trạng thái «selectedRowIds» được cập nhật qua «setSelectedRowIds». K03815 · Nơi đặt lại gồm handleBack, handleDeleteSingleRow, handleApplyScopedAssign. */
   const [selectedRowIds, setSelectedRowIds] = useState<Set<string>>(() => new Set());
+  /* Trạng thái «undoStack» được cập nhật qua «setUndoStack». K03816 · Nơi đặt lại gồm onPress, handleQuickAssignSingle, handleApplyScopedAssign. */
   const [undoStack, setUndoStack] = useState<AssignmentSnapshot[]>([]);
+  /* Trạng thái «step3Banner» được cập nhật qua «setStep3Banner». K03817 · Nơi đặt lại gồm onPress, handleAddSingleRoom, handleApplyScopedAssign. */
   const [step3Banner, setStep3Banner] = useState<string | null>(null);
 
   // Modals & sheets
+  /* Trạng thái «quickPickRow» được cập nhật qua «setQuickPickRow». K03818 · Nơi đặt lại gồm handleJumpToFirstIssue, handleJumpToRowFromReview. */
   const [quickPickRow, setQuickPickRow] = useState<DraftRoomRow | null>(null);
+  /* Trạng thái «editingRow» được cập nhật qua «setEditingRow». K03819 · Nơi đặt lại gồm handleJumpToFirstIssue, handleJumpToRowFromReview. */
   const [editingRow, setEditingRow] = useState<DraftRoomRow | null>(null);
+  /* Trạng thái «addSingleOpen» được cập nhật qua «setAddSingleOpen». */
   const [addSingleOpen, setAddSingleOpen] = useState(false);
+  /* Trạng thái «bulkModalMode» được cập nhật qua «setBulkModalMode». */
   const [bulkModalMode, setBulkModalMode] = useState<'SELECTED' | 'SCOPE' | null>(null);
+  /* Trạng thái «reviewOpen» được cập nhật qua «setReviewOpen». K03822 · Nơi đặt lại gồm handleJumpToRowFromReview, handleConfirmCreate, handlePrimaryFooterPress. */
   const [reviewOpen, setReviewOpen] = useState(false);
 
   // Final submit & reconciliation state
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K03823 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleConfirmCreate. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError» trong «MultiFloorRoomSetupScreen». K03824 · Nơi đặt lại gồm handleConfirmCreate, handlePrimaryFooterPress. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «ambiguousAttempt» được cập nhật qua «setAmbiguousAttempt» trong «MultiFloorRoomSetupScreen». K03825 · Nơi đặt lại gồm handleConfirmCreate. */
   const [ambiguousAttempt, setAmbiguousAttempt] = useState(false);
+  /* Trạng thái «reconciling» được cập nhật qua «setReconciling» trong «MultiFloorRoomSetupScreen». */
   const [reconciling, setReconciling] = useState(false);
+  /* Trạng thái «reconcileNote» được cập nhật qua «setReconcileNote» trong «MultiFloorRoomSetupScreen». K03827 · Nơi đặt lại gồm handleConfirmCreate. */
   const [reconcileNote, setReconcileNote] = useState<string | null>(null);
+  /* Trạng thái «completedSummary» được cập nhật qua «setCompletedSummary». K03828 · Nơi đặt lại gồm handleConfirmCreate. */
   const [completedSummary, setCompletedSummary] = useState<{
     createdTypeCount: number;
     createdRoomCount: number;
   } | null>(null);
 
+  /* Giữ «submitLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submitLockRef = useRef(false);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -201,6 +291,7 @@ export default function MultiFloorRoomSetupScreen() {
   }, []);
 
   // Restore saved local draft on mount for (userId, propertyId)
+  /* Hiệu ứng liên quan đến «readRoomSetupDraft», «parseRoomSetupDraft», «setStep» khi phụ thuộc thay đổi, gồm «propertyId», «userId». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (userId == null || propertyId == null) return;
     const restoreKey = `${userId}:${propertyId}`;
@@ -245,6 +336,11 @@ export default function MultiFloorRoomSetupScreen() {
   }, [propertyId, userId]);
 
   // Effective selected saved types
+  /* Tính lại «selectedSavedTypeIds» khi phụ thuộc thay đổi, gồm «savedTypes», «selectedSavedIdsOverride». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedSavedIdsOverride === null».
+   * Điểm gọi chính gồm «savedTypes.map», «selectedSavedIdsOverride.filter», «validSavedIds.has».
+   */
   const selectedSavedTypeIds = useMemo(() => {
     const validSavedIds = new Set(savedTypes.map(t => t.roomTypeId));
     if (selectedSavedIdsOverride === null) {
@@ -253,26 +349,36 @@ export default function MultiFloorRoomSetupScreen() {
     return selectedSavedIdsOverride.filter(id => validSavedIds.has(id));
   }, [savedTypes, selectedSavedIdsOverride]);
 
+  /* Tính lại «selectedSavedSet» khi phụ thuộc thay đổi, gồm «selectedSavedTypeIds». */
+  /* Đọc hoặc tra cứu «selectedSavedSet» trong phạm vi phòng. */
   const selectedSavedSet = useMemo(
     () => new Set(selectedSavedTypeIds),
     [selectedSavedTypeIds]
   );
 
+  /* Tính lại «selectedSavedTypes» khi phụ thuộc thay đổi, gồm «savedTypes», «selectedSavedSet». */
+  /* Điểm gọi chính gồm «savedTypes.filter», «selectedSavedSet.has». */
   const selectedSavedTypes = useMemo(
     () => savedTypes.filter(t => selectedSavedSet.has(t.roomTypeId)),
     [savedTypes, selectedSavedSet]
   );
 
+  /* Tính lại «selectableTypes» khi phụ thuộc thay đổi, gồm «selectedSavedTypes», «draftTypes». */
+  /* Điểm gọi chính gồm «combineSelectableRoomTypes». */
   const selectableTypes = useMemo(
     () => combineSelectableRoomTypes(selectedSavedTypes, draftTypes),
     [selectedSavedTypes, draftTypes]
   );
 
+  /* Tính lại «typeById» khi phụ thuộc thay đổi, gồm «selectableTypes». */
+  /* Điểm gọi chính gồm «selectableTypes.map». */
   const typeById = useMemo(
     () => new Map(selectableTypes.map(item => [item.id, item])),
     [selectableTypes]
   );
 
+  /* Tính lại «existingAndDraftRooms» khi phụ thuộc thay đổi, gồm «savedRooms», «draftRooms». */
+  /* Điểm gọi chính gồm «savedRooms.map», «draftRooms.map». */
   const existingAndDraftRooms = useMemo(
     () => [
       ...savedRooms.map(r => ({ floor: r.floor, roomNumber: r.roomNumber })),
@@ -281,22 +387,33 @@ export default function MultiFloorRoomSetupScreen() {
     [savedRooms, draftRooms]
   );
 
+  /* Tính lại «availableNumericFloors» khi phụ thuộc thay đổi, gồm «savedRooms», «draftRooms». */
+  /* Điểm gọi chính gồm «collectNumericFloors». */
   const availableNumericFloors = useMemo(
     () => collectNumericFloors(savedRooms, draftRooms),
     [savedRooms, draftRooms]
   );
 
+  /* Tính lại «effectiveExistingFloor» khi phụ thuộc thay đổi, gồm «availableNumericFloors», «selectedExistingFloor». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedExistingFloor.trim()», «availableNumericFloors.length > 0».
+   * Điểm gọi chính gồm «selectedExistingFloor.trim», «String».
+   */
   const effectiveExistingFloor = useMemo(() => {
     if (selectedExistingFloor.trim()) return selectedExistingFloor.trim();
     if (availableNumericFloors.length > 0) return String(availableNumericFloors[0]);
     return '1';
   }, [availableNumericFloors, selectedExistingFloor]);
 
+  /* Tính lại «validation» khi phụ thuộc thay đổi, gồm «draftRooms», «selectableTypes», «savedRooms». */
+  /* Điểm gọi chính gồm «validateDraftRooms». */
   const validation = useMemo(
     () => validateDraftRooms(draftRooms, selectableTypes, savedRooms),
     [draftRooms, selectableTypes, savedRooms]
   );
 
+  /* Tính lại «usedSavedTypesCount» khi phụ thuộc thay đổi, gồm «draftRooms», «savedTypes». */
+  /* Điểm gọi chính gồm «countUsedSavedTypes». */
   const usedSavedTypesCount = useMemo(
     () => countUsedSavedTypes(draftRooms, savedTypes),
     [draftRooms, savedTypes]
@@ -304,6 +421,8 @@ export default function MultiFloorRoomSetupScreen() {
 
   const assignedRoomsCount = draftRooms.length - validation.unassignedCount;
 
+  /* Tính lại «draftFloorLabels» khi phụ thuộc thay đổi, gồm «draftRooms». */
+  /* Điểm gọi chính gồm «extractDraftFloorLabels». */
   const draftFloorLabels = useMemo(
     () => extractDraftFloorLabels(draftRooms),
     [draftRooms]
@@ -314,6 +433,11 @@ export default function MultiFloorRoomSetupScreen() {
       ? 'ALL'
       : activeFloorFilter;
 
+  /* Tính lại «filteredStep3Rooms» khi phụ thuộc thay đổi, gồm «draftRooms», «effectiveActiveFloor», «onlyNeedsAttention», «searchCode», «validation.issueByRowId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «effectiveActiveFloor !== 'ALL' && row.floor !== effectiveActiveFloor», «onlyNeedsAttention && !validation.issueByRowId[row.rowId]», «query && !roomKey(row.roomNumber).includes(query)».
+   * Điểm gọi chính gồm «roomKey», «draftRooms.filter», «includes».
+   */
   const filteredStep3Rooms = useMemo(() => {
     const query = roomKey(searchCode);
     return draftRooms.filter(row => {
@@ -325,6 +449,11 @@ export default function MultiFloorRoomSetupScreen() {
   }, [draftRooms, effectiveActiveFloor, onlyNeedsAttention, searchCode, validation.issueByRowId]);
 
   // Step 2 live preview + floor-grouped chips
+  /* Tính lại «batchPreview» khi phụ thuộc thay đổi, gồm «effectiveExistingFloor», «existingAndDraftRooms», «extraRoomsInput», «floorCountInput», «fromFloorInput», «genMode», «groupRoomTypeId», «numberingStyle». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «startSeqInput.trim()», «genMode === 'RANGE'».
+   * Điểm gọi chính gồm «startSeqInput.trim», «Number», «generateFloorRangeBatch», «generateExistingFloorBatch».
+   */
   const batchPreview = useMemo(() => {
     const manualSeq = startSeqInput.trim() ? Number(startSeqInput.trim()) : null;
     if (genMode === 'RANGE') {
@@ -364,23 +493,44 @@ export default function MultiFloorRoomSetupScreen() {
     startSeqInput,
   ]);
 
+  /* Tính lại «previewFloorGroups» khi phụ thuộc thay đổi, gồm «batchPreview.rows». */
+  /* Điểm gọi chính gồm «groupPreviewByFloor». */
   const previewFloorGroups = useMemo(
     () => groupPreviewByFloor(batchPreview.rows),
     [batchPreview.rows]
   );
 
+  /* Tính lại «previewCollisionCount» khi phụ thuộc thay đổi, gồm «batchPreview.rows», «existingAndDraftRooms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!batchPreview.rows.length».
+   * Điểm gọi chính gồm «existingAndDraftRooms.map», «roomIdentityKey», «batchPreview.rows.filter», «existingKeys.has».
+   */
   const previewCollisionCount = useMemo(() => {
     if (!batchPreview.rows.length) return 0;
     const existingKeys = new Set(existingAndDraftRooms.map(r => roomIdentityKey(r.roomNumber)));
     return batchPreview.rows.filter(r => existingKeys.has(roomIdentityKey(r.roomNumber))).length;
   }, [batchPreview.rows, existingAndDraftRooms]);
 
+  /*
+   * Đồng bộ hoặc cập nhật «markDirty» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setHasUnsavedChanges», «setDraftStorageError».
+   * Điểm gọi trong mã gồm «toggleSavedType», «applyDeselect», «handleSaveDraftType».
+   * H04104 được tham chiếu từ toggleSavedType, applyDeselect.
+   */
   const markDirty = () => {
     setHasUnsavedChanges(true);
     setDraftStorageError(null);
   };
 
   /* ---- Local Draft Save / Clear ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «userId == null || propertyId == null || savingDraft», «!mountedRef.current», «err instanceof Error».
+   * Điểm gọi chính gồm «toISOString», «serializeRoomSetupDraft», «writeRoomSetupDraft», «formatSavedTime».
+   * Các lời gọi cập nhật gồm «setSavingDraft», «setDraftStorageError», «setLastPersistedAt», «setHasUnsavedChanges», «setDraftStorageBanner».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «onPress».
+   * H04105 nhận thao tác từ E04164.
+   */
   const handleSaveLocalDraft = async () => {
     if (userId == null || propertyId == null || savingDraft) return;
     setSavingDraft(true);
@@ -411,6 +561,7 @@ export default function MultiFloorRoomSetupScreen() {
     }
   };
 
+  /* Điểm gọi chính gồm «Alert.alert». H04106 nhận thao tác từ E04166. */
   const handleClearSavedDraft = () => {
     Alert.alert(
       'Xóa bản nháp đã lưu?',
@@ -420,6 +571,12 @@ export default function MultiFloorRoomSetupScreen() {
         {
           text: 'Xóa nháp',
           style: 'destructive',
+          /*
+           * Các điều kiện ảnh hưởng đến kết quả gồm «userId != null && propertyId != null», «!mountedRef.current».
+           * Điểm gọi chính gồm «clearRoomSetupDraft».
+           * Các lời gọi cập nhật gồm «setStep», «setSelectedSavedIdsOverride», «setDraftTypes», «setDraftRooms», «setBatches», «setUndoStack».
+           * Xử lý lỗi qua «catch».
+           */
           onPress: () => {
             void (async () => {
               if (userId != null && propertyId != null) {
@@ -448,6 +605,12 @@ export default function MultiFloorRoomSetupScreen() {
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «step > 1», «hasUnsavedChanges && (draftTypes.length > 0 || draftRooms.length > 0) && !completedSummary».
+   * Điểm gọi chính gồm «Alert.alert», «router.back».
+   * Các lời gọi cập nhật gồm «setStep», «setSelectionMode», «setSelectedRowIds».
+   * H04108 nhận thao tác từ E04163.
+   */
   const handleBack = () => {
     if (step > 1) {
       setStep((step - 1) as SetupStep);
@@ -464,10 +627,15 @@ export default function MultiFloorRoomSetupScreen() {
           {
             text: 'Thoát không lưu',
             style: 'destructive',
+            /* Điểm gọi chính gồm «router.back». */
             onPress: () => router.back(),
           },
           {
             text: 'Lưu nháp & thoát',
+            /*
+             * Các điều kiện ảnh hưởng đến kết quả gồm «mountedRef.current».
+             * Điểm gọi chính gồm «handleSaveLocalDraft», «router.back».
+             */
             onPress: () => {
               void (async () => {
                 await handleSaveLocalDraft();
@@ -483,6 +651,13 @@ export default function MultiFloorRoomSetupScreen() {
   };
 
   /* ---- Step 1 handlers ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!currentlySelected», «linkedCount > 0».
+   * Nhận «item: HostRoomType» từ bên gọi.
+   * Điểm gọi chính gồm «selectedSavedSet.has», «markDirty», «draftRooms.filter», «Alert.alert», «applyDeselect».
+   * Các lời gọi cập nhật gồm «setSelectedSavedIdsOverride».
+   * H04111 nhận thao tác từ E04168.
+   */
   const toggleSavedType = (item: HostRoomType) => {
     const currentlySelected = selectedSavedSet.has(item.roomTypeId);
     if (!currentlySelected) {
@@ -492,6 +667,13 @@ export default function MultiFloorRoomSetupScreen() {
     }
 
     const linkedCount = draftRooms.filter(r => r.roomTypeId === item.roomTypeId).length;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «groupRoomTypeId === item.roomTypeId», «linkedCount > 0», «r.roomTypeId === item.roomTypeId».
+     * Điểm gọi chính gồm «selectedSavedTypeIds.filter», «prev.map», «markDirty».
+     * Các lời gọi cập nhật gồm «setSelectedSavedIdsOverride», «setGroupRoomTypeId», «setDraftRooms».
+     * Điểm gọi trong mã gồm «toggleSavedType».
+     * H04112 được tham chiếu từ toggleSavedType.
+     */
     const applyDeselect = () => {
       setSelectedSavedIdsOverride(selectedSavedTypeIds.filter(id => id !== item.roomTypeId));
       if (groupRoomTypeId === item.roomTypeId) setGroupRoomTypeId(null);
@@ -517,6 +699,13 @@ export default function MultiFloorRoomSetupScreen() {
     applyDeselect();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «editingLocalId != null», «item.localId === editingLocalId».
+   * Nhận «form: RoomTypeFormDraft», «payload: RoomTypeRequestPayload», «editingLocalId?: number» từ bên gọi.
+   * Điểm gọi chính gồm «prev.map», «markDirty».
+   * Các lời gọi cập nhật gồm «setDraftTypes», «setTypeModalOpen», «setEditingDraftType».
+   * H04113 nhận thao tác từ E04212.
+   */
   const handleSaveDraftType = (
     form: RoomTypeFormDraft,
     payload: RoomTypeRequestPayload,
@@ -538,8 +727,21 @@ export default function MultiFloorRoomSetupScreen() {
     setEditingDraftType(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «linkedCount > 0».
+   * Nhận «target: DraftNewRoomType» từ bên gọi.
+   * Điểm gọi chính gồm «draftRooms.filter», «Alert.alert», «applyDelete».
+   * H04114 nhận thao tác từ E04170.
+   */
   const handleDeleteDraftType = (target: DraftNewRoomType) => {
     const linkedCount = draftRooms.filter(r => r.roomTypeId === target.localId).length;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «groupRoomTypeId === target.localId», «linkedCount > 0», «r.roomTypeId === target.localId».
+     * Điểm gọi chính gồm «prev.filter», «prev.map», «markDirty».
+     * Các lời gọi cập nhật gồm «setDraftTypes», «setGroupRoomTypeId», «setDraftRooms».
+     * Điểm gọi trong mã gồm «handleDeleteDraftType».
+     * H04115 được tham chiếu từ handleDeleteDraftType.
+     */
     const applyDelete = () => {
       setDraftTypes(prev => prev.filter(item => item.localId !== target.localId));
       if (groupRoomTypeId === target.localId) setGroupRoomTypeId(null);
@@ -566,6 +768,12 @@ export default function MultiFloorRoomSetupScreen() {
   };
 
   /* ---- Step 2 handlers ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «batchPreview.error», «!batchPreview.rows.length», «draftRooms.length + batchPreview.rows.length > SETUP_LIMITS.maxRooms».
+   * Điểm gọi chính gồm «Date.now», «batchPreview.rows.map», «Number», «markDirty», «formatBatchPreview», «startSeqInput.trim».
+   * Các lời gọi cập nhật gồm «setStep2Notice», «setDraftRooms», «setBatches», «setStartSeqInput».
+   * H04116 nhận thao tác từ E04188.
+   */
   const handleAddBatchToDraft = () => {
     setStep2Notice(null);
     if (batchPreview.error) {
@@ -618,6 +826,12 @@ export default function MultiFloorRoomSetupScreen() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «prev.filter», «markDirty».
+   * Nhận «batchId: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDraftRooms», «setBatches».
+   * H04117 nhận thao tác từ E04191.
+   */
   const handleRemoveBatch = (batchId: string) => {
     setDraftRooms(prev => prev.filter(r => r.batchId !== batchId));
     setBatches(prev => prev.filter(b => b.batchId !== batchId));
@@ -625,6 +839,13 @@ export default function MultiFloorRoomSetupScreen() {
   };
 
   /* ---- Step 3 handlers ---- */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!target || target.roomTypeId === nextTypeId», «nextTypeId != null», «typeName».
+   * Nhận «rowId: string», «nextTypeId: number | null» từ bên gọi.
+   * Điểm gọi chính gồm «draftRooms.find», «typeById.get», «prev.map», «slice», «markDirty».
+   * Các lời gọi cập nhật gồm «setDraftRooms», «setUndoStack».
+   * H04118 nhận thao tác từ E04214.
+   */
   const handleQuickAssignSingle = (rowId: string, nextTypeId: number | null) => {
     const target = draftRooms.find(r => r.rowId === rowId);
     if (!target || target.roomTypeId === nextTypeId) return;
@@ -642,6 +863,13 @@ export default function MultiFloorRoomSetupScreen() {
     markDirty();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «row.rowId === rowId».
+   * Nhận «rowId: string», «next: { roomNumber: string floor: string roomTypeId: number | null }» từ bên gọi.
+   * Điểm gọi chính gồm «prev.map», «markDirty».
+   * Các lời gọi cập nhật gồm «setDraftRooms».
+   * H04119 nhận thao tác từ E04216.
+   */
   const handleEditSingleRow = (
     rowId: string,
     next: { roomNumber: string; floor: string; roomTypeId: number | null }
@@ -652,6 +880,13 @@ export default function MultiFloorRoomSetupScreen() {
     markDirty();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!prev.has(rowId)».
+   * Nhận «rowId: string» từ bên gọi.
+   * Điểm gọi chính gồm «prev.filter», «prev.has», «next.delete», «markDirty».
+   * Các lời gọi cập nhật gồm «setDraftRooms», «setSelectedRowIds».
+   * H04120 nhận thao tác từ E04217.
+   */
   const handleDeleteSingleRow = (rowId: string) => {
     setDraftRooms(prev => prev.filter(row => row.rowId !== rowId));
     setSelectedRowIds(prev => {
@@ -663,6 +898,13 @@ export default function MultiFloorRoomSetupScreen() {
     markDirty();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «draftRooms.length >= SETUP_LIMITS.maxRooms», «step === 2».
+   * Nhận «next: { floor: string roomNumber: string roomTypeId: number | null }» từ bên gọi.
+   * Điểm gọi chính gồm «Date.now», «markDirty», «formatFloorDisplay».
+   * Các lời gọi cập nhật gồm «setStep3Banner», «setDraftRooms», «setStep2Notice».
+   * H04121 nhận thao tác từ E04219.
+   */
   const handleAddSingleRoom = (next: {
     floor: string;
     roomNumber: string;
@@ -687,6 +929,13 @@ export default function MultiFloorRoomSetupScreen() {
     else setStep3Banner(msg);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result.affectedCount === 0 || !result.snapshot», «selectionMode».
+   * Nhận «targetIds: Set<string>», «roomTypeId: number», «scopeLabel: string» từ bên gọi.
+   * Điểm gọi chính gồm «applyScopedTypeAssignment», «slice», «markDirty».
+   * Các lời gọi cập nhật gồm «setStep3Banner», «setDraftRooms», «setUndoStack», «setSelectionMode», «setSelectedRowIds».
+   * H04122 nhận thao tác từ E04221.
+   */
   const handleApplyScopedAssign = (
     targetIds: Set<string>,
     roomTypeId: number,
@@ -707,6 +956,12 @@ export default function MultiFloorRoomSetupScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «undoStack.length === 0».
+   * Điểm gọi chính gồm «undoTypeAssignment», «markDirty».
+   * Các lời gọi cập nhật gồm «setDraftRooms», «setUndoStack», «setStep3Banner».
+   * H04123 nhận thao tác từ E04202.
+   */
   const handleUndoLastAssign = () => {
     if (undoStack.length === 0) return;
     const [latest, ...rest] = undoStack;
@@ -716,6 +971,12 @@ export default function MultiFloorRoomSetupScreen() {
     markDirty();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!firstIssue», «!targetRow», «firstIssue.code === 'MISSING_TYPE'».
+   * Điểm gọi chính gồm «draftRooms.find».
+   * Các lời gọi cập nhật gồm «setActiveFloorFilter», «setSearchCode», «setOnlyNeedsAttention», «setQuickPickRow», «setEditingRow».
+   * H04124 nhận thao tác từ E04193.
+   */
   const handleJumpToFirstIssue = () => {
     const firstIssue = validation.issues[0];
     if (!firstIssue) return;
@@ -731,6 +992,13 @@ export default function MultiFloorRoomSetupScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(rowId)».
+   * Nhận «rowId: string» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedRowIds».
+   * H04125 nhận thao tác từ E04206.
+   */
   const toggleSelectRow = (rowId: string) => {
     setSelectedRowIds(prev => {
       const next = new Set(prev);
@@ -744,6 +1012,12 @@ export default function MultiFloorRoomSetupScreen() {
     filteredStep3Rooms.length > 0 &&
     filteredStep3Rooms.every(r => selectedRowIds.has(r.rowId));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allVisibleSelected».
+   * Điểm gọi chính gồm «filteredStep3Rooms.map».
+   * Các lời gọi cập nhật gồm «setSelectedRowIds».
+   * H04126 nhận thao tác từ E04204.
+   */
   const toggleSelectAllVisible = () => {
     if (allVisibleSelected) {
       setSelectedRowIds(new Set());
@@ -752,6 +1026,12 @@ export default function MultiFloorRoomSetupScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «rowIssue?.code === 'MISSING_TYPE'».
+   * Nhận «row: DraftRoomRow» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setReviewOpen», «setStep», «setActiveFloorFilter», «setSearchCode», «setOnlyNeedsAttention», «setSelectionMode».
+   * H04127 nhận thao tác từ E04223.
+   */
   const handleJumpToRowFromReview = (row: DraftRoomRow) => {
     setReviewOpen(false);
     setStep(3);
@@ -769,6 +1049,14 @@ export default function MultiFloorRoomSetupScreen() {
   };
 
   /* ---- Server Reconciliation & Final Confirmation ---- */
+  /* Giữ tham chiếu hàm «handleReconcileServer» khi phụ thuộc thay đổi, gồm «draftRooms», «draftTypes», «host.store», «propertyId», «reconciling», «submitting». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId == null || reconciling || submitting», «!token», «!mountedRef.current».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchLatestHostInventory», «latest.roomTypes.filter», «latest.rooms.filter», «reconcileDraftAgainstServer».
+   * Các lời gọi cập nhật gồm «setReconciling», «setReconcileNote», «setTimeout», «setAmbiguousAttempt», «setSubmitError».
+   * Xử lý lỗi qua «HostError», «err».
+   * K03848 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout.
+   */
   const handleReconcileServer = useCallback(async () => {
     if (propertyId == null || reconciling || submitting) return;
     setReconciling(true);
@@ -821,6 +1109,13 @@ export default function MultiFloorRoomSetupScreen() {
     }
   }, [draftRooms, draftTypes, host.store, propertyId, reconciling, submitting]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitLockRef.current || propertyId == null», «validation.issues.length > 0», «draftTypes.length === 0 && draftRooms.length === 0».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchLatestHostInventory», «latest.roomTypes.filter», «latest.rooms.filter», «latestPropTypes.map».
+   * Các lời gọi cập nhật gồm «setSubmitting», «setSubmitError», «setReconcileNote», «setTimeout», «setReviewOpen», «setAmbiguousAttempt».
+   * Xử lý lỗi qua «HostError», «catch», «err».
+   * H04129 nhận thao tác từ E04225.
+   */
   const handleConfirmCreate = async () => {
     if (submitLockRef.current || propertyId == null) return;
     if (validation.issues.length > 0) return;
@@ -955,7 +1250,7 @@ export default function MultiFloorRoomSetupScreen() {
           <View style={{ width: '100%', gap: 10, marginTop: 8 }}>
             <PrimaryButton
               title="Về danh sách phòng"
-              onPress={() => {
+              /* «Về danh sách phòng» · điểm xử lý router.canGoBack, router.back, router.replace, String. E04160. */ onPress={() => {
                 if (router.canGoBack()) {
                   router.back();
                 } else {
@@ -977,7 +1272,7 @@ export default function MultiFloorRoomSetupScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} onPress={() => router.back()}>
+          <AnimatedPressable accessibilityLabel="Quay lại" style={s.backBtn} /* onPress của AnimatedPressable chuyển tới router.back. E04161. */ onPress={() => router.back()}>
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
           <View style={{ flex: 1 }}>
@@ -990,7 +1285,7 @@ export default function MultiFloorRoomSetupScreen() {
           <Text style={s.emptyGuardDesc}>
             Chỉ nhà trọ đã được duyệt và đang hoạt động mới có thể thiết lập loại phòng và danh sách phòng.
           </Text>
-          <AnimatedPressable style={s.secondaryBtn} onPress={() => router.back()}>
+          <AnimatedPressable style={s.secondaryBtn} /* onPress của AnimatedPressable chuyển tới router.back. E04162. */ onPress={() => router.back()}>
             <Text style={s.secondaryBtnText}>Quay lại</Text>
           </AnimatedPressable>
         </View>
@@ -1011,6 +1306,11 @@ export default function MultiFloorRoomSetupScreen() {
   const primaryFooterDisabled =
     step === 1 ? !canProceedStep1 : step === 2 ? !canProceedStep2 : !canProceedStep2;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «step === 1», «!canProceedStep1», «step === 2».
+   * Các lời gọi cập nhật gồm «setStep», «setSubmitError», «setReviewOpen».
+   * H04130 nhận thao tác từ E04210.
+   */
   const handlePrimaryFooterPress = () => {
     if (step === 1) {
       if (!canProceedStep1) return;
@@ -1038,7 +1338,7 @@ export default function MultiFloorRoomSetupScreen() {
         <AnimatedPressable
           accessibilityLabel={step > 1 ? 'Quay lại bước trước' : 'Thoát thiết lập phòng'}
           style={s.backBtn}
-          onPress={handleBack}
+          /* xét step > 1 · cập nhật qua setStep, setSelectionMode, setSelectedRowIds. E04163 → H04108. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -1059,7 +1359,7 @@ export default function MultiFloorRoomSetupScreen() {
             lastPersistedAt && !hasUnsavedChanges && s.saveDraftBtnSaved,
             !canSaveDraftNow && !lastPersistedAt && { opacity: 0.45 },
           ]}
-          onPress={() => {
+          /* khóa khi !canSaveDraftNow · xét userId == null || propertyId == null || savingDraft · cập nhật qua setSavingDraft, setDraftStorageError, setLastPersistedAt. E04164 → H04105. */ onPress={() => {
             void handleSaveLocalDraft();
           }}
         >
@@ -1099,7 +1399,7 @@ export default function MultiFloorRoomSetupScreen() {
                   active && s.stepperTabActive,
                   !reachable && { opacity: 0.45 },
                 ]}
-                onPress={() => {
+                /* khóa khi !reachable · cập nhật qua setStep, setSelectionMode, setSelectedRowIds. E04165. */ onPress={() => {
                   if (!reachable) return;
                   setStep(item.step);
                   setSelectionMode(false);
@@ -1158,13 +1458,13 @@ export default function MultiFloorRoomSetupScreen() {
               <Feather name="bookmark" size={14} color={c.primary} />
               <Text style={s.draftStatusText}>{draftStorageBanner}</Text>
               {lastPersistedAt && (
-                <AnimatedPressable onPress={handleClearSavedDraft}>
+                <AnimatedPressable /* hiển thị phụ thuộc lastPersistedAt. E04166 → H04106. */ onPress={handleClearSavedDraft}>
                   <Text style={s.draftClearLink}>Xóa nháp</Text>
                 </AnimatedPressable>
               )}
               <AnimatedPressable
                 accessibilityLabel="Đóng thông báo bản nháp"
-                onPress={() => setDraftStorageBanner(null)}
+                /* hiển thị phụ thuộc draftStorageBanner · cập nhật qua setDraftStorageBanner. E04167. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraftStorageBanner(null)}
               >
                 <Feather name="x" size={14} color={c.textSecondary} />
               </AnimatedPressable>
@@ -1212,7 +1512,7 @@ export default function MultiFloorRoomSetupScreen() {
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: selected }}
                           style={[s.savedTypeCard, selected && s.savedTypeCardSelected]}
-                          onPress={() => toggleSavedType(item)}
+                          /* hiển thị phụ thuộc savedTypes.length > 0 · xét !currentlySelected · cập nhật qua setSelectedSavedIdsOverride. E04168 → H04111. */ onPress={() => toggleSavedType(item)}
                         >
                           {thumb ? (
                             <Image
@@ -1315,7 +1615,7 @@ export default function MultiFloorRoomSetupScreen() {
                             <AnimatedPressable
                               accessibilityLabel={`Sửa loại phòng nháp ${item.details.roomType}`}
                               style={s.iconBtn}
-                              onPress={() => {
+                              /* hiển thị phụ thuộc draftTypes.length > 0 · cập nhật qua setEditingDraftType, setTypeModalOpen. E04169. */ onPress={() => {
                                 setEditingDraftType(item);
                                 setTypeModalOpen(true);
                               }}
@@ -1325,7 +1625,7 @@ export default function MultiFloorRoomSetupScreen() {
                             <AnimatedPressable
                               accessibilityLabel={`Xóa loại phòng nháp ${item.details.roomType}`}
                               style={s.iconBtnDanger}
-                              onPress={() => handleDeleteDraftType(item)}
+                              /* hiển thị phụ thuộc draftTypes.length > 0 · xét linkedCount > 0. E04170 → H04114. */ onPress={() => handleDeleteDraftType(item)}
                             >
                               <Feather name="trash-2" size={15} color={c.error} />
                             </AnimatedPressable>
@@ -1344,7 +1644,7 @@ export default function MultiFloorRoomSetupScreen() {
                     draftTypes.length >= SETUP_LIMITS.maxNewTypes && { opacity: 0.45 },
                   ]}
                   accessibilityLabel="Thêm loại phòng mới vào bản nháp"
-                  onPress={() => {
+                  /* khóa khi draftTypes.length >= SETUP_LIMITS.maxNewTypes · hiển thị phụ thuộc step === 1 · cập nhật qua setEditingDraftType, setTypeModalOpen. E04171. */ onPress={() => {
                     setEditingDraftType(null);
                     setTypeModalOpen(true);
                   }}
@@ -1371,7 +1671,7 @@ export default function MultiFloorRoomSetupScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: genMode === 'RANGE' }}
                   style={[s.segmentBtn, genMode === 'RANGE' && s.segmentBtnActive]}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc step === 2 · cập nhật qua setGenMode, setStep2Notice. E04172. */ onPress={() => {
                     setGenMode('RANGE');
                     setStep2Notice(null);
                   }}
@@ -1385,7 +1685,7 @@ export default function MultiFloorRoomSetupScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: genMode === 'EXISTING' }}
                   style={[s.segmentBtn, genMode === 'EXISTING' && s.segmentBtnActive]}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc step === 2 · cập nhật qua setGenMode, setStep2Notice. E04173. */ onPress={() => {
                     setGenMode('EXISTING');
                     setStep2Notice(null);
                   }}
@@ -1405,7 +1705,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Tầng bắt đầu *"
                           value={fromFloorInput}
-                          onChangeText={v => {
+                          /* «Tầng bắt đầu *» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setFromFloorInput, setStep2Notice. E04174 → H05640. */ onChangeText={v => {
                             setFromFloorInput(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1418,7 +1718,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Số tầng *"
                           value={floorCountInput}
-                          onChangeText={v => {
+                          /* «Số tầng *» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setFloorCountInput, setStep2Notice. E04175 → H05640. */ onChangeText={v => {
                             setFloorCountInput(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1434,7 +1734,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Số phòng mỗi tầng *"
                           value={roomsPerFloorInput}
-                          onChangeText={v => {
+                          /* «Số phòng mỗi tầng *» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setRoomsPerFloorInput, setStep2Notice. E04176 → H05640. */ onChangeText={v => {
                             setRoomsPerFloorInput(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1447,7 +1747,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Phòng bắt đầu"
                           value={startSeqInput}
-                          onChangeText={v => {
+                          /* «Phòng bắt đầu» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setStartSeqInput, setStep2Notice. E04177 → H05640. */ onChangeText={v => {
                             setStartSeqInput(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1473,7 +1773,7 @@ export default function MultiFloorRoomSetupScreen() {
                               key={floorNo}
                               scaleTo={0.97}
                               style={[s.floorPickChip, active && s.floorPickChipActive]}
-                              onPress={() => {
+                              /* hiển thị phụ thuộc availableNumericFloors.length > 0 · cập nhật qua setSelectedExistingFloor, setStep2Notice. E04178. */ onPress={() => {
                                 setSelectedExistingFloor(String(floorNo));
                                 setStep2Notice(null);
                               }}
@@ -1497,7 +1797,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Số tầng *"
                           value={effectiveExistingFloor}
-                          onChangeText={v => {
+                          /* «Số tầng *» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setSelectedExistingFloor, setStep2Notice. E04179 → H05640. */ onChangeText={v => {
                             setSelectedExistingFloor(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1510,7 +1810,7 @@ export default function MultiFloorRoomSetupScreen() {
                         <AuthInput
                           label="Số phòng thêm *"
                           value={extraRoomsInput}
-                          onChangeText={v => {
+                          /* «Số phòng thêm *» · hiển thị phụ thuộc nhánh của genMode === 'RANGE' · cập nhật qua setExtraRoomsInput, setStep2Notice. E04180 → H05640. */ onChangeText={v => {
                             setExtraRoomsInput(sanitizeDigitsInput(v));
                             setStep2Notice(null);
                           }}
@@ -1534,7 +1834,7 @@ export default function MultiFloorRoomSetupScreen() {
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={[s.typeChip, groupRoomTypeId == null && s.typeChipActive]}
-                      onPress={() => setGroupRoomTypeId(null)}
+                      /* hiển thị phụ thuộc step === 2 · cập nhật qua setGroupRoomTypeId. E04181. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGroupRoomTypeId(null)}
                     >
                       <Text
                         style={[s.typeChipText, groupRoomTypeId == null && s.typeChipTextActive]}
@@ -1549,7 +1849,7 @@ export default function MultiFloorRoomSetupScreen() {
                           key={t.id}
                           scaleTo={0.97}
                           style={[s.typeChip, active && s.typeChipActive]}
-                          onPress={() => setGroupRoomTypeId(t.id)}
+                          /* hiển thị phụ thuộc step === 2 · cập nhật qua setGroupRoomTypeId. E04182. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGroupRoomTypeId(t.id)}
                         >
                           <Text
                             style={[s.typeChipText, active && s.typeChipTextActive]}
@@ -1571,7 +1871,7 @@ export default function MultiFloorRoomSetupScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ expanded: numberingAccordionOpen }}
                     style={s.advancedHeader}
-                    onPress={() => setNumberingAccordionOpen(prev => !prev)}
+                    /* hiển thị phụ thuộc step === 2 · cập nhật qua setNumberingAccordionOpen. E04183. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setNumberingAccordionOpen(prev => !prev)}
                   >
                     <Feather name="sliders" size={15} color={c.primary} />
                     <Text style={s.advancedTitle}>Tùy chỉnh cách đánh số (tiền tố, chẵn/lẻ)</Text>
@@ -1587,7 +1887,7 @@ export default function MultiFloorRoomSetupScreen() {
                       <AuthInput
                         label="Tiền tố mã phòng (không bắt buộc)"
                         value={prefixInput}
-                        onChangeText={setPrefixInput}
+                        /* «Tiền tố mã phòng (không bắt buộc)» · hiển thị phụ thuộc numberingAccordionOpen · cập nhật qua setPrefixInput. E04184. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setPrefixInput}
                         placeholder="VD: P. hoặc A-"
                         maxLength={SETUP_LIMITS.maxPrefixLength}
                       />
@@ -1608,7 +1908,7 @@ export default function MultiFloorRoomSetupScreen() {
                                 key={opt.key}
                                 scaleTo={0.97}
                                 style={[s.numChip, active && s.numChipActive]}
-                                onPress={() => setNumberingStyle(opt.key)}
+                                /* hiển thị phụ thuộc numberingAccordionOpen · cập nhật qua setNumberingStyle. E04185. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setNumberingStyle(opt.key)}
                               >
                                 <Text style={[s.numChipText, active && s.numChipTextActive]}>
                                   {opt.label}
@@ -1632,7 +1932,7 @@ export default function MultiFloorRoomSetupScreen() {
                       </Text>
                     </View>
                     {(previewFloorGroups.length > 2 || batchPreview.rows.length > 10) && (
-                      <AnimatedPressable onPress={() => setPreviewExpanded(prev => !prev)}>
+                      <AnimatedPressable /* hiển thị phụ thuộc previewFloorGroups.length > 2 || batchPreview.rows.length > 10 · cập nhật qua setPreviewExpanded. E04186. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPreviewExpanded(prev => !prev)}>
                         <Text style={s.previewToggleLink}>
                           {previewExpanded ? 'Thu gọn' : 'Xem tất cả'}
                         </Text>
@@ -1666,7 +1966,7 @@ export default function MultiFloorRoomSetupScreen() {
                               {hiddenCount > 0 && (
                                 <AnimatedPressable
                                   style={s.previewMoreChip}
-                                  onPress={() => setPreviewExpanded(true)}
+                                  /* hiển thị phụ thuộc hiddenCount > 0 · cập nhật qua setPreviewExpanded. E04187. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPreviewExpanded(true)}
                                 >
                                   <Text style={s.previewMoreChipText}>+{hiddenCount}</Text>
                                 </AnimatedPressable>
@@ -1708,7 +2008,7 @@ export default function MultiFloorRoomSetupScreen() {
                         opacity: 0.45,
                       },
                     ]}
-                    onPress={handleAddBatchToDraft}
+                    /* khóa khi Boolean(batchPreview.error) || batchPreview.rows.length === 0 · hiển thị phụ thuộc step === 2 · xét batchPreview.error · cập nhật qua setStep2Notice, setDraftRooms, setBatches. E04188 → H04116. */ onPress={handleAddBatchToDraft}
                   >
                     <Feather name="plus" size={17} color="#FFFFFF" />
                     <Text style={s.addBatchBtnText}>Thêm dãy vào bản nháp</Text>
@@ -1718,7 +2018,7 @@ export default function MultiFloorRoomSetupScreen() {
                     scaleTo={0.98}
                     style={s.addSingleOutlineBtn}
                     accessibilityLabel="Thêm một phòng lẻ vào bản nháp"
-                    onPress={() => setAddSingleOpen(true)}
+                    /* hiển thị phụ thuộc step === 2 · cập nhật qua setAddSingleOpen. E04189. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAddSingleOpen(true)}
                   >
                     <Feather name="plus-circle" size={16} color={c.primary} />
                     <Text style={s.addSingleOutlineText}>Thêm phòng lẻ</Text>
@@ -1755,7 +2055,7 @@ export default function MultiFloorRoomSetupScreen() {
                             <AnimatedPressable
                               accessibilityLabel={`Xem và sửa nhóm ${batch.label}`}
                               style={s.iconBtn}
-                              onPress={() => {
+                              /* hiển thị phụ thuộc nhánh của draftRooms.length === 0 · cập nhật qua setActiveFloorFilter, setStep. E04190. */ onPress={() => {
                                 setActiveFloorFilter(batchRows[0]?.floor || 'ALL');
                                 setStep(3);
                               }}
@@ -1765,7 +2065,7 @@ export default function MultiFloorRoomSetupScreen() {
                             <AnimatedPressable
                               accessibilityLabel={`Xóa nhóm ${batch.label}`}
                               style={s.iconBtnDanger}
-                              onPress={() => handleRemoveBatch(batch.batchId)}
+                              /* hiển thị phụ thuộc nhánh của draftRooms.length === 0 · cập nhật qua setDraftRooms, setBatches. E04191 → H04117. */ onPress={() => handleRemoveBatch(batch.batchId)}
                             >
                               <Feather name="trash-2" size={14} color={c.error} />
                             </AnimatedPressable>
@@ -1788,7 +2088,7 @@ export default function MultiFloorRoomSetupScreen() {
                           <AnimatedPressable
                             accessibilityLabel="Xem các phòng lẻ ở bước 3"
                             style={s.iconBtn}
-                            onPress={() => {
+                            /* hiển thị phụ thuộc nhánh của draftRooms.length === 0 · cập nhật qua setActiveFloorFilter, setStep. E04192. */ onPress={() => {
                               setActiveFloorFilter('ALL');
                               setStep(3);
                             }}
@@ -1849,7 +2149,7 @@ export default function MultiFloorRoomSetupScreen() {
                     <AnimatedPressable
                       scaleTo={0.96}
                       style={s.jumpIssueBtn}
-                      onPress={handleJumpToFirstIssue}
+                      /* hiển thị phụ thuộc nhánh của validation.issues.length > 0 · xét !firstIssue · cập nhật qua setActiveFloorFilter, setSearchCode, setOnlyNeedsAttention. E04193 → H04124. */ onPress={handleJumpToFirstIssue}
                     >
                       <Text style={s.jumpIssueText}>Đến phòng</Text>
                     </AnimatedPressable>
@@ -1877,7 +2177,7 @@ export default function MultiFloorRoomSetupScreen() {
                       s.floorTabChip,
                       effectiveActiveFloor === 'ALL' && s.floorTabChipActive,
                     ]}
-                    onPress={() => setActiveFloorFilter('ALL')}
+                    /* hiển thị phụ thuộc draftFloorLabels.length > 0 · cập nhật qua setActiveFloorFilter. E04194. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setActiveFloorFilter('ALL')}
                   >
                     <Text
                       style={[
@@ -1897,7 +2197,7 @@ export default function MultiFloorRoomSetupScreen() {
                         key={floorLabel}
                         scaleTo={0.97}
                         style={[s.floorTabChip, active && s.floorTabChipActive]}
-                        onPress={() => setActiveFloorFilter(floorLabel)}
+                        /* hiển thị phụ thuộc draftFloorLabels.length > 0 · cập nhật qua setActiveFloorFilter. E04195. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setActiveFloorFilter(floorLabel)}
                       >
                         <Text style={[s.floorTabText, active && s.floorTabTextActive]}>
                           {formatFloorDisplay(floorLabel)} ({count})
@@ -1922,7 +2222,7 @@ export default function MultiFloorRoomSetupScreen() {
                   <Feather name="search" size={16} color={c.textSecondary} />
                   <TextInput
                     value={searchCode}
-                    onChangeText={setSearchCode}
+                    /* «Tìm mã phòng…» · hiển thị phụ thuộc step === 3 · cập nhật qua setSearchCode. E04196. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearchCode}
                     placeholder="Tìm mã phòng…"
                     placeholderTextColor={c.placeholder}
                     accessibilityLabel="Tìm mã phòng trong bản nháp"
@@ -1931,7 +2231,7 @@ export default function MultiFloorRoomSetupScreen() {
                   {searchCode.length > 0 && (
                     <AnimatedPressable
                       accessibilityLabel="Xóa từ khóa tìm kiếm"
-                      onPress={() => setSearchCode('')}
+                      /* hiển thị phụ thuộc searchCode.length > 0 · cập nhật qua setSearchCode. E04197. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearchCode('')}
                     >
                       <Feather name="x" size={15} color={c.textSecondary} />
                     </AnimatedPressable>
@@ -1942,7 +2242,7 @@ export default function MultiFloorRoomSetupScreen() {
                   scaleTo={0.97}
                   style={s.addSingleBtn}
                   accessibilityLabel="Thêm phòng lẻ"
-                  onPress={() => setAddSingleOpen(true)}
+                  /* hiển thị phụ thuộc step === 3 · cập nhật qua setAddSingleOpen. E04198. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setAddSingleOpen(true)}
                 >
                   <Feather name="plus" size={15} color={c.primary} />
                   <Text style={s.addSingleBtnText}>Phòng lẻ</Text>
@@ -1960,7 +2260,7 @@ export default function MultiFloorRoomSetupScreen() {
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.quickAssignPill}
-                      onPress={() => setBulkModalMode('SCOPE')}
+                      /* hiển thị phụ thuộc draftRooms.length > 0 · cập nhật qua setBulkModalMode. E04199. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setBulkModalMode('SCOPE')}
                     >
                       <Feather name="zap" size={14} color="#FFFFFF" />
                       <Text style={s.quickAssignPillText}>Gán nhanh</Text>
@@ -1969,7 +2269,7 @@ export default function MultiFloorRoomSetupScreen() {
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={[s.toolChip, selectionMode && s.toolChipActive]}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc draftRooms.length > 0 · cập nhật qua setSelectionMode, setSelectedRowIds. E04200. */ onPress={() => {
                         setSelectionMode(prev => !prev);
                         setSelectedRowIds(new Set());
                       }}
@@ -1994,7 +2294,7 @@ export default function MultiFloorRoomSetupScreen() {
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={[s.toolChip, onlyNeedsAttention && s.toolChipWarnActive]}
-                  onPress={() => setOnlyNeedsAttention(prev => !prev)}
+                  /* hiển thị phụ thuộc step === 3 · cập nhật qua setOnlyNeedsAttention. E04201. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setOnlyNeedsAttention(prev => !prev)}
                 >
                   <Feather
                     name="filter"
@@ -2023,7 +2323,7 @@ export default function MultiFloorRoomSetupScreen() {
                     scaleTo={0.97}
                     style={s.undoChip}
                     accessibilityLabel="Hoàn tác lần gán gần nhất"
-                    onPress={handleUndoLastAssign}
+                    /* hiển thị phụ thuộc undoStack.length > 0 · xét undoStack.length === 0 · cập nhật qua setDraftRooms, setUndoStack, setStep3Banner. E04202 → H04123. */ onPress={handleUndoLastAssign}
                   >
                     <Feather name="rotate-ccw" size={13} color="#7A4D0D" />
                     <Text style={s.undoChipText}>Hoàn tác</Text>
@@ -2035,7 +2335,7 @@ export default function MultiFloorRoomSetupScreen() {
                 <View style={s.inlineBanner}>
                   <Feather name="check-circle" size={15} color={c.primary} />
                   <Text style={s.inlineBannerText}>{step3Banner}</Text>
-                  <AnimatedPressable onPress={() => setStep3Banner(null)}>
+                  <AnimatedPressable /* hiển thị phụ thuộc step3Banner · cập nhật qua setStep3Banner. E04203. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setStep3Banner(null)}>
                     <Feather name="x" size={14} color={c.primaryDark} />
                   </AnimatedPressable>
                 </View>
@@ -2046,7 +2346,7 @@ export default function MultiFloorRoomSetupScreen() {
                   <Text style={s.selectHelperText}>
                     Đã chọn {selectedRowIds.size} phòng
                   </Text>
-                  <AnimatedPressable onPress={toggleSelectAllVisible}>
+                  <AnimatedPressable /* hiển thị phụ thuộc selectionMode && filteredStep3Rooms.length > 0 · xét allVisibleSelected · cập nhật qua setSelectedRowIds. E04204 → H04126. */ onPress={toggleSelectAllVisible}>
                     <Text style={s.selectAllLink}>
                       {allVisibleSelected
                         ? 'Bỏ chọn tất cả'
@@ -2073,7 +2373,7 @@ export default function MultiFloorRoomSetupScreen() {
                   <Text style={s.emptyStep3Title}>Không có phòng khớp bộ lọc</Text>
                   <AnimatedPressable
                     style={s.secondaryBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của filteredStep3Rooms.length === 0 · cập nhật qua setSearchCode, setOnlyNeedsAttention, setActiveFloorFilter. E04205. */ onPress={() => {
                       setSearchCode('');
                       setOnlyNeedsAttention(false);
                       setActiveFloorFilter('ALL');
@@ -2099,7 +2399,7 @@ export default function MultiFloorRoomSetupScreen() {
                           selected && s.mobileRoomCardSelected,
                           issue && issue.code !== 'MISSING_TYPE' && s.mobileRoomCardError,
                         ]}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của filteredStep3Rooms.length === 0 · xét next.has(rowId) · cập nhật qua setQuickPickRow, setSelectedRowIds. E04206 → H04125. */ onPress={() => {
                           if (selectionMode) {
                             toggleSelectRow(row.rowId);
                           } else {
@@ -2125,7 +2425,7 @@ export default function MultiFloorRoomSetupScreen() {
                             <AnimatedPressable
                               accessibilityLabel={`Sửa mã hoặc xóa phòng ${row.roomNumber}`}
                               style={s.rowMoreBtn}
-                              onPress={() => setEditingRow(row)}
+                              /* hiển thị phụ thuộc !selectionMode · cập nhật qua setEditingRow. E04207. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setEditingRow(row)}
                             >
                               <Feather name="more-horizontal" size={18} color={c.textSecondary} />
                             </AnimatedPressable>
@@ -2154,7 +2454,7 @@ export default function MultiFloorRoomSetupScreen() {
                                 s.inlineActionChip,
                                 assigned ? s.inlineActionChipChange : s.inlineActionChipPick,
                               ]}
-                              onPress={() => setQuickPickRow(row)}
+                              /* hiển thị phụ thuộc !selectionMode · cập nhật qua setQuickPickRow. E04208. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setQuickPickRow(row)}
                             >
                               <Text
                                 style={[
@@ -2194,7 +2494,7 @@ export default function MultiFloorRoomSetupScreen() {
                 s.selectionAssignBtn,
                 selectedRowIds.size === 0 && { opacity: 0.45 },
               ]}
-              onPress={() => setBulkModalMode('SELECTED')}
+              /* khóa khi selectedRowIds.size === 0 · hiển thị phụ thuộc step === 3 && selectionMode · cập nhật qua setBulkModalMode. E04209. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setBulkModalMode('SELECTED')}
             >
               <Text style={s.selectionAssignText}>Gán loại</Text>
             </AnimatedPressable>
@@ -2229,7 +2529,7 @@ export default function MultiFloorRoomSetupScreen() {
           <PrimaryButton
             title={primaryFooterTitle}
             disabled={primaryFooterDisabled}
-            onPress={handlePrimaryFooterPress}
+            /* «primaryFooterTitle» · khóa khi primaryFooterDisabled · xét step === 1 · cập nhật qua setStep, setSubmitError, setReviewOpen. E04210 → H04130. */ onPress={handlePrimaryFooterPress}
           />
         </View>
       </KeyboardAvoidingView>
@@ -2242,11 +2542,11 @@ export default function MultiFloorRoomSetupScreen() {
         savedTypes={savedTypes}
         draftTypes={draftTypes}
         editing={editingDraftType}
-        onClose={() => {
+        /* cập nhật qua setTypeModalOpen, setEditingDraftType. E04211. */ onClose={() => {
           setTypeModalOpen(false);
           setEditingDraftType(null);
         }}
-        onSaveDraft={handleSaveDraftType}
+        /* xét editingLocalId != null · cập nhật qua setDraftTypes, setTypeModalOpen, setEditingDraftType. E04212 → H04113. */ onSaveDraft={handleSaveDraftType}
       />
 
       {/* Step 2 & 3 Bottom Sheets */}
@@ -2254,8 +2554,8 @@ export default function MultiFloorRoomSetupScreen() {
         visible={Boolean(quickPickRow)}
         row={quickPickRow}
         selectableTypes={selectableTypes}
-        onClose={() => setQuickPickRow(null)}
-        onSelectType={handleQuickAssignSingle}
+        /* cập nhật qua setQuickPickRow. E04213. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setQuickPickRow(null)}
+        /* xét !target || target.roomTypeId === nextTypeId · cập nhật qua setDraftRooms, setUndoStack. E04214 → H04118. */ onSelectType={handleQuickAssignSingle}
       />
 
       <DraftRoomEditSheet
@@ -2263,9 +2563,9 @@ export default function MultiFloorRoomSetupScreen() {
         row={editingRow}
         issue={editingRow ? validation.issueByRowId[editingRow.rowId] : undefined}
         selectableTypes={selectableTypes}
-        onClose={() => setEditingRow(null)}
-        onSave={handleEditSingleRow}
-        onDelete={handleDeleteSingleRow}
+        /* cập nhật qua setEditingRow. E04215. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setEditingRow(null)}
+        /* xét row.rowId === rowId · cập nhật qua setDraftRooms. E04216 → H04119. */ onSave={handleEditSingleRow}
+        /* xét !prev.has(rowId) · cập nhật qua setDraftRooms, setSelectedRowIds. E04217 → H04120. */ onDelete={handleDeleteSingleRow}
       />
 
       <AddSingleDraftRoomSheet
@@ -2273,8 +2573,8 @@ export default function MultiFloorRoomSetupScreen() {
         defaultFloorLabel={step === 3 ? effectiveActiveFloor : `Tầng ${fromFloorInput || '1'}`}
         existingAndDraftRooms={existingAndDraftRooms}
         selectableTypes={selectableTypes}
-        onClose={() => setAddSingleOpen(false)}
-        onAdd={handleAddSingleRoom}
+        /* cập nhật qua setAddSingleOpen. E04218. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setAddSingleOpen(false)}
+        /* xét draftRooms.length >= SETUP_LIMITS.maxRooms · cập nhật qua setStep3Banner, setDraftRooms, setStep2Notice. E04219 → H04121. */ onAdd={handleAddSingleRoom}
       />
 
       <BulkAssignTypeSheet
@@ -2284,8 +2584,8 @@ export default function MultiFloorRoomSetupScreen() {
         draftRooms={draftRooms}
         selectedRowIds={selectedRowIds}
         selectableTypes={selectableTypes}
-        onClose={() => setBulkModalMode(null)}
-        onApply={handleApplyScopedAssign}
+        /* cập nhật qua setBulkModalMode. E04220. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setBulkModalMode(null)}
+        /* xét result.affectedCount === 0 || !result.snapshot · cập nhật qua setStep3Banner, setDraftRooms, setUndoStack. E04221 → H04122. */ onApply={handleApplyScopedAssign}
       />
 
       {/* Review & Save Sheet inside Step 3 (NO 4th step) */}
@@ -2303,12 +2603,12 @@ export default function MultiFloorRoomSetupScreen() {
         ambiguousAttempt={ambiguousAttempt}
         reconciling={reconciling}
         reconcileNote={reconcileNote}
-        onClose={() => setReviewOpen(false)}
-        onJumpToRow={handleJumpToRowFromReview}
-        onReconcile={() => {
+        /* cập nhật qua setReviewOpen. E04222. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setReviewOpen(false)}
+        /* xét rowIssue?.code === 'MISSING_TYPE' · cập nhật qua setReviewOpen, setStep, setActiveFloorFilter. E04223 → H04127. */ onJumpToRow={handleJumpToRowFromReview}
+        /* xét propertyId == null || reconciling || submitting · cập nhật qua setReconciling, setReconcileNote, setTimeout. E04224 → H04128. */ onReconcile={() => {
           void handleReconcileServer();
         }}
-        onConfirmCreate={() => {
+        /* xét submitLockRef.current || propertyId == null · cập nhật qua setSubmitting, setSubmitError, setReconcileNote. E04225 → H04129. */ onConfirmCreate={() => {
           void handleConfirmCreate();
         }}
       />

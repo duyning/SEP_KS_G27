@@ -1,9 +1,24 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp các thao tác thuê phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.js», «room-types.js», «utilities-v2.js».
+ * Được tham chiếu từ «ExternalContractWizard.jsx», «RentalContractEditor.jsx», «RentalContractPreview.jsx», «RentalContractScanPanel.jsx», «RoomContractsPanel.jsx», «RoomStatusModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «roomTypeWaterUnit», «contractOccupants», «toDigitString», «isValidIsoDate», «validLeaseMonths», «leaseEndAfterMonths», «newContractLease».
+ * rental-contracts.js · F00600 · docs/modules/M03.md.
+ */
 import {ApiError,request} from './auth.js';
 import {ROOM_AMENITIES} from './room-types.js';
 import {waterMethodMeta} from './utilities-v2.js';
 
-const roomTypeWaterUnit = roomType => roomType?.waterCalculationMethod
-  ? waterMethodMeta(roomType.waterCalculationMethod).contractUnit : 'người';
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roomType?.waterCalculationMethod».
+ * Nhận «roomType» từ bên gọi.
+ * Điểm gọi chính gồm «waterMethodMeta».
+ * Điểm gọi trong mã gồm «newContract», «newExternalContract», «extractRoomUtilities».
+ * H03093 được tham chiếu từ newContract, newExternalContract.
+ */
+const roomTypeWaterUnit = (roomType, fallbackMethod) =>
+  waterMethodMeta(roomType?.waterCalculationMethod || fallbackMethod || 'PER_PERSON').contractUnit;
 
 const basePath='/api/host/rental-contracts';
 export const HOUSE_RENTAL_TEMPLATE='HOUSE_RENTAL';
@@ -11,6 +26,12 @@ export const LANDLORD_IDENTITY_FIELDS=[
   'landlordName','landlordIdentity','landlordAddress','landlordBirthDate','landlordIdentityDate','landlordIdentityPlace',
 ];
 export const MAX_ADDITIONAL_OCCUPANTS=199;
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.includeOccupants===false».
+ * Nhận «draft» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateContract», «contractPayload», «buildContractModel».
+ * H03094 được tham chiếu từ RentalContractEditor, validateContract.
+ */
 export const contractOccupants=draft=>draft.includeOccupants===false?[]:draft.additionalOccupants??[];
 
 export const CONTRACT_LABELS={
@@ -88,6 +109,13 @@ const OPTIONAL_MONEY_FIELDS=[
   'electricityPrice','waterPrice','internetPrice','servicePrice',
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined||value===''», «!Number.isFinite(num)||num<0».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «String».
+ * Điểm gọi trong mã gồm «newContract», «newExternalContract».
+ * H03095 được tham chiếu từ newContract, newExternalContract.
+ */
 const toDigitString=value=>{
   if(value===null||value===undefined||value==='')return '';
   const num=Number(value);
@@ -95,14 +123,34 @@ const toDigitString=value=>{
   return String(Math.round(num));
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||value.startsWith('0000')».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «test», «value.startsWith», «date.getTime», «slice», «date.toISOString».
+ * Điểm gọi trong mã gồm «newContractLease», «resolveContractLease», «parseLandlordIdentity».
+ * H03096 được tham chiếu từ newContractLease, resolveContractLease.
+ */
 const isValidIsoDate=value=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')||value.startsWith('0000'))return false;
   const date=new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 };
 
+/*
+ * Điểm gọi chính gồm «test», «String», «Number».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «resolveContractLease».
+ * H03097 được tham chiếu từ resolveContractLease.
+ */
 const validLeaseMonths=value=>/^\d+$/.test(String(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(end.getTime())||end.getUTCFullYear()>9999».
+ * Nhận «startDate» · ngày bắt đầu, «months» từ bên gọi.
+ * Điểm gọi chính gồm «end.getUTCDate», «end.setUTCMonth», «end.getUTCMonth», «end.getTime», «end.getUTCFullYear», «end.setUTCDate».
+ * Điểm gọi trong mã gồm «newContractLease», «resolveContractLease».
+ * H03098 được tham chiếu từ newContractLease, resolveContractLease.
+ */
 function leaseEndAfterMonths(startDate,months){
   const end=new Date(`${startDate}T00:00:00Z`);
   const startDay=end.getUTCDate();
@@ -113,6 +161,12 @@ function leaseEndAfterMonths(startDate,months){
   return end.toISOString().slice(0,10);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «months>0&&leaseEndAfterMonths(leaseStartDate,months)===recordedLeaseEndDate».
+ * Nhận «leaseStartDate=''», «recordedLeaseEndDate=''» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «end.getUTCFullYear», «start.getUTCFullYear», «end.getUTCMonth», «start.getUTCMonth», «leaseEndAfterMonths».
+ * H03099 được tham chiếu từ RoomStatusModal.
+ */
 export function newContractLease(leaseStartDate='',recordedLeaseEndDate=''){
   const dates={leaseStartDate,minimumLeaseMonths:'',recordedLeaseEndDate:''};
   if(!isValidIsoDate(leaseStartDate)||!isValidIsoDate(recordedLeaseEndDate)||recordedLeaseEndDate<leaseStartDate)return dates;
@@ -125,6 +179,12 @@ export function newContractLease(leaseStartDate='',recordedLeaseEndDate=''){
     :{...dates,recordedLeaseEndDate};
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!startValid», «!recordedLeaseEndDate», «!monthsValid».
+ * Nhận «lease» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «validLeaseMonths», «leaseEndAfterMonths», «Number».
+ * H03100 được tham chiếu từ RoomStatusModal.
+ */
 export function resolveContractLease(lease){
   const {leaseStartDate,minimumLeaseMonths,recordedLeaseEndDate}=lease;
   const errors={};
@@ -142,12 +202,32 @@ export function resolveContractLease(lease){
   return {dates:{...lease,leaseEndDate},errors};
 }
 
+/*
+ * Điểm gọi chính gồm «formatToParts», «parts.map».
+ * Nhận «now=new Date()» từ bên gọi.
+ * Điểm gọi trong mã gồm «contractPayload», «buildContractModel».
+ * H03101 được tham chiếu từ ExternalContractWizard, RentalContractEditor.
+ */
 export function contractToday(now=new Date()){
   const parts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
   const {year,month,day}=Object.fromEntries(parts.map(({type,value})=>[type,value]));
   return `${year}-${month}-${day}`;
 }
 
+export const contractUtilityRates=(roomType,propertyWaterMethod,draft={})=>({
+  electricityPrice:draft.electricityPrice === '' || draft.electricityPrice == null
+    ? toDigitString(roomType?.electricityPrice) : draft.electricityPrice,
+  waterPrice:draft.waterPrice === '' || draft.waterPrice == null
+    ? toDigitString(roomType?.waterPrice) : draft.waterPrice,
+  waterUnit:roomTypeWaterUnit(roomType,propertyWaterMethod),
+});
+
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «room.price==null», «room.deposit!=null», «room.price!=null».
+ * Nhận «room», «user={}», «roomType=null» từ bên gọi.
+ * Điểm gọi chính gồm «String», «toDigitString», «roomTypeWaterUnit», «format», «join», «map».
+ * H03102 được tham chiếu từ RoomStatusModal, valid.
+ */
 export const newContract=(room,user={},roomType=null)=>({
   roomId:room.roomId,
   template:'BASIC',
@@ -172,10 +252,8 @@ export const newContract=(room,user={},roomType=null)=>({
   deposit:room.deposit!=null?String(room.deposit):room.price!=null?String(room.price):'0',
   paymentDay:'5',
   paymentMethod:'',
-  electricityPrice:toDigitString(roomType?.electricityPrice),
+  ...contractUtilityRates(roomType),
   initialElectricityReading:'',
-  waterPrice:toDigitString(roomType?.waterPrice),
-  waterUnit:roomTypeWaterUnit(roomType),
   initialWaterReading:'',
   internetPrice:toDigitString(roomType?.internetPrice),
   servicePrice:toDigitString(roomType?.servicePrice),
@@ -193,12 +271,26 @@ export const newContract=(room,user={},roomType=null)=>({
   reviewed:false,
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!identity||draft.reviewed», «fields.length».
+ * Nhận «draft», «identity» từ bên gọi.
+ * Điểm gọi chính gồm «LANDLORD_IDENTITY_FIELDS.filter», «fields.map».
+ * H03103 được tham chiếu từ ExternalContractWizard, fillDrafts.
+ */
 export function prefillLandlordIdentity(draft,identity){
   if(!identity||draft.reviewed)return draft;
   const fields=LANDLORD_IDENTITY_FIELDS.filter(key=>identity[key]&&!draft.editedLandlordFields?.[key]);
   return fields.length?{...draft,...Object.fromEntries(fields.map(key=>[key,identity[key]]))}:draft;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value==null», «biểu thức tại chỗ», «LANDLORD_IDENTITY_FIELDS.some(key=>value[key]?.trim())».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «LANDLORD_IDENTITY_FIELDS.some», «test», «some», «isValidIsoDate», «value.key.trim».
+ * Xử lý lỗi qua «ApiError».
+ * Điểm gọi trong mã gồm «landlordIdentity», «scanLandlordIdentity».
+ * H03104 được tham chiếu từ rentalContractsApi.landlordIdentity, rentalContractsApi.scanLandlordIdentity.
+ */
 function parseLandlordIdentity(value){
   if(value==null)return null;
   if(typeof value!=='object'||Array.isArray(value)||
@@ -210,6 +302,13 @@ function parseLandlordIdentity(value){
   return LANDLORD_IDENTITY_FIELDS.some(key=>value[key]?.trim())?value:null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «fieldLabel.test(line)&&!matches.length», «matches.length».
+ * Nhận «terms» từ bên gọi.
+ * Điểm gọi chính gồm «flatMap», «split», «line.matchAll», «fieldLabel.test», «matches.push», «line.trimEnd».
+ * Điểm gọi trong mã gồm «fillContractBlanks».
+ * H03105 được tham chiếu từ RentalContractEditor, fillContractBlanks.
+ */
 export function contractBlanks(terms){
   const pattern=/\.(?:[ \t]*\.){2,}|[…‥]+|[_＿]{2,}/g;
   const fieldLabel=/(?:tên|ông\s*[\/]\s*bà|cccd|cmnd|điện thoại|địa chỉ|thường trú|nơi cấp|ngày cấp|ngày sinh|chỗ ở|tiền thuê|tiền cọc|đặt cọc|diện tích|thiết bị|số người|thanh toán)[^:\n]{0,50}:[ \t]*$/iu;
@@ -228,6 +327,13 @@ export function contractBlanks(terms){
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values||!Object.keys(values).length», «!value», «blank.token».
+ * Nhận «terms», «values» từ bên gọi.
+ * Điểm gọi chính gồm «split», «reverse», «contractBlanks», «values.blank.key.trim», «line.slice», «lines.join».
+ * Điểm gọi trong mã gồm «validateContract», «contractPayload», «buildContractModel».
+ * H03106 được tham chiếu từ validateContract, contractPayload.
+ */
 export function fillContractBlanks(terms,values){
   if(!values||!Object.keys(values).length)return terms||'';
   const lines=(terms||'').split('\n');
@@ -240,6 +346,13 @@ export function fillContractBlanks(terms,values){
   return lines.join('\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value&&(value.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))».
+ * Nhận «email» · địa chỉ thư điện tử, «errors» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «test».
+ * Điểm gọi trong mã gồm «validateContract», «validateExternalContract».
+ * H03107 được tham chiếu từ validateContract, validateExternalContract.
+ */
 function validateTenantEmail(email,errors){
   const value=(email||'').trim();
   if(value&&(value.length>255||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))){
@@ -247,6 +360,13 @@ function validateTenantEmail(email,errors){
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «(draft.sourceMode&&scanSelected!==scanned)||(!scanned&&!draft.terms?.trim())», «draft.sourceMode==='scan'», «!draft[field]?.trim()||draft[field].trim().length>150».
+ * Nhận «draft» từ bên gọi.
+ * Điểm gọi chính gồm «draft.terms.trim», «draft.field.trim», «test», «validateTenantEmail», «contractOccupants», «trim».
+ * Điểm gọi trong mã gồm «validateContractStep».
+ * H03108 được tham chiếu từ RoomStatusModal, validateContractStep.
+ */
 export function validateContract(draft){
   const errors={};
   const scanSelected=draft.sourceMode==='scan';
@@ -343,22 +463,45 @@ export function validateContract(draft){
   return errors;
 }
 
+/*
+ * Điểm gọi chính gồm «validateContract», «filter», «allowed.has».
+ * Nhận «step», «draft» từ bên gọi.
+ * H03109 được tham chiếu từ checkStep.
+ */
 export function validateContractStep(step,draft){
   const all=validateContract(draft);
   const allowed=new Set(STEP_CONTRACT_FIELDS[step]||[]);
   return Object.fromEntries(Object.entries(all).filter(([key])=>allowed.has(key)));
 }
 
+/*
+ * Điểm gọi chính gồm «CONTRACT_STEPS.find», «STEP_CONTRACT_FIELDS.id.some», «some».
+ * Nhận «contractErrors={}», «leaseErrors={}» từ bên gọi.
+ * H03110 được tham chiếu từ RoomStatusModal.
+ */
 export function firstErrorStep(contractErrors={},leaseErrors={}){
   return CONTRACT_STEPS.find(({id})=>STEP_CONTRACT_FIELDS[id].some(key=>contractErrors[key])
     ||(id===CONTRACT_STEP.LEASE&&Object.values(leaseErrors).some(Boolean)))?.id??null;
 }
 
+/*
+ * Điểm gọi chính gồm «trim».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «externalContractPayload», «contractPayload».
+ * H03111 được tham chiếu từ externalContractPayload, contractPayload.
+ */
 const optText=value=>{
   const trimmed=(value||'').trim();
   return trimmed||null;
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined||String(value).trim()===''».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «Number».
+ * Điểm gọi trong mã gồm «externalContractPayload», «contractPayload».
+ * H03112 được tham chiếu từ externalContractPayload, contractPayload.
+ */
 const optNumber=value=>{
   if(value===null||value===undefined||String(value).trim()==='')return null;
   return Number(value);
@@ -366,11 +509,25 @@ const optNumber=value=>{
 
 const METER_READING_PATTERN=/^\d{1,9}(?:\.\d{1,3})?$/;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «trim», «String».
+ * Điểm gọi trong mã gồm «validateInitialElectricityReading», «validateInitialWaterReading», «formatMeterReadingDisplay».
+ * H03113 được tham chiếu từ validateInitialElectricityReading, validateInitialWaterReading.
+ */
 export function normalizeMeterReadingInput(value){
   if(value===null||value===undefined)return '';
   return String(value).trim().replace(',','.');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «raw===''», «required», «!METER_READING_PATTERN.test(raw)».
+ * Nhận «value», «required=true» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeMeterReadingInput», «METER_READING_PATTERN.test».
+ * Điểm gọi trong mã gồm «validateContract», «validateExternalContract».
+ * H03114 được tham chiếu từ validateContract, validateExternalContract.
+ */
 export function validateInitialElectricityReading(value,required=true){
   const raw=normalizeMeterReadingInput(value);
   if(raw===''){
@@ -382,10 +539,23 @@ export function validateInitialElectricityReading(value,required=true){
   return '';
 }
 
+/*
+ * Điểm gọi chính gồm «test», «trim», «String».
+ * Nhận «unit» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateContract», «validateExternalContract», «externalContractPayload».
+ * H03115 nhận thao tác từ E00257, E00574.
+ */
 export function isMeteredWaterUnit(unit){
   return /^m[³3]$/i.test(String(unit||'').trim());
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «raw===''», «required», «!METER_READING_PATTERN.test(raw)».
+ * Nhận «value», «required=true» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeMeterReadingInput», «METER_READING_PATTERN.test».
+ * Điểm gọi trong mã gồm «validateContract», «validateExternalContract».
+ * H03116 được tham chiếu từ validateContract, validateExternalContract.
+ */
 export function validateInitialWaterReading(value,required=true){
   const raw=normalizeMeterReadingInput(value);
   if(raw===''){
@@ -397,6 +567,13 @@ export function validateInitialWaterReading(value,required=true){
   return '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw||!METER_READING_PATTERN.test(raw)», «fracPart», «cleanFrac».
+ * Nhận «value», «unit='kWh'» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeMeterReadingInput», «METER_READING_PATTERN.test», «raw.split», «format», «BigInt», «fracPart.replace».
+ * Điểm gọi trong mã gồm «formatWaterMeterReadingDisplay», «buildContractModel».
+ * H03117 được tham chiếu từ formatWaterMeterReadingDisplay, buildContractModel.
+ */
 export function formatMeterReadingDisplay(value,unit='kWh'){
   const raw=normalizeMeterReadingInput(value);
   if(!raw||!METER_READING_PATTERN.test(raw))return null;
@@ -406,10 +583,23 @@ export function formatMeterReadingDisplay(value,unit='kWh'){
   return cleanFrac?`${formattedInt},${cleanFrac} ${unit}`:`${formattedInt} ${unit}`;
 }
 
+/*
+ * Điểm gọi chính gồm «formatMeterReadingDisplay».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H03118 được tham chiếu từ buildContractModel.
+ */
 export function formatWaterMeterReadingDisplay(value){
   return formatMeterReadingDisplay(value,'m³');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw||!METER_READING_PATTERN.test(raw)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeMeterReadingInput», «METER_READING_PATTERN.test», «Number».
+ * Điểm gọi trong mã gồm «externalContractPayload», «contractPayload».
+ * H03119 được tham chiếu từ externalContractPayload, contractPayload.
+ */
 const optMeterNumber=value=>{
   const raw=normalizeMeterReadingInput(value);
   if(!raw||!METER_READING_PATTERN.test(raw))return null;
@@ -432,10 +622,21 @@ export const CONTRACT_STATUS_LABELS={
   CLOSED:'Đã kết thúc',
 };
 
+/*
+ * Xử lý «contractSourceLabel» trong phạm vi hợp đồng.
+ * Nhận «sourceType» từ bên gọi.
+ * H03120 được tham chiếu từ RoomContractReader.
+ */
 export function contractSourceLabel(sourceType){
   return CONTRACT_SOURCE_LABELS[sourceType]||CONTRACT_SOURCE_LABELS.SYSTEM_CREATED;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «initialTenancy?.monthlyRent!=null», «room.price==null», «initialTenancy?.deposit!=null».
+ * Nhận «room», «user={}», «roomType=null», «initialTenancy=null» từ bên gọi.
+ * Điểm gọi chính gồm «initialTenancy.occupants.find», «String», «Number», «toDigitString», «roomTypeWaterUnit».
+ * H03121 được tham chiếu từ ExternalContractWizard.
+ */
 export const newExternalContract=(room,user={},roomType=null,initialTenancy=null)=>{
   const primaryTenant=initialTenancy?.occupants?.find(p=>p.primaryTenant);
   return {
@@ -477,6 +678,12 @@ export const newExternalContract=(room,user={},roomType=null,initialTenancy=null
   };
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «fileError», «!draft[field]?.trim()||draft[field].trim().length>150», «!/^[+0-9 ()-]{8,20}$/.test(draft[field]?.trim()||'')».
+ * Nhận «draft», «files=[]» từ bên gọi.
+ * Điểm gọi chính gồm «validateContractFiles», «draft.field.trim», «test», «validateTenantEmail», «isValidIsoDate», «trim».
+ * H03122 được tham chiếu từ goFromStep3, handleFinalSubmit.
+ */
 export function validateExternalContract(draft,files=[]){
   const errors={};
   const fileError=validateContractFiles(files);
@@ -537,6 +744,12 @@ export function validateExternalContract(draft,files=[]){
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isMeteredWaterUnit(draft.waterUnit)».
+ * Nhận «draft» từ bên gọi.
+ * Điểm gọi chính gồm «optText», «trim», «Number», «optNumber», «optMeterNumber», «isMeteredWaterUnit».
+ * H03123 được tham chiếu từ handleFinalSubmit.
+ */
 export function externalContractPayload(draft){
   return {
     roomId:draft.roomId,
@@ -577,6 +790,12 @@ export function externalContractPayload(draft){
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.template==='OWNER_SCAN'», «draft.template===HOUSE_RENTAL_TEMPLATE», «isMeteredWaterUnit(draft.waterUnit)».
+ * Nhận «draft», «dates=null» từ bên gọi.
+ * Điểm gọi chính gồm «fillContractBlanks», «contractOccupants», «trim», «optText», «Number», «terms.trim».
+ * H03124 được tham chiếu từ submitSystemContract.
+ */
 export function contractPayload(draft,dates=null){
   const terms=fillContractBlanks(draft.terms,draft.blankValues);
   const occupants=contractOccupants(draft);
@@ -637,6 +856,10 @@ export function contractPayload(draft,dates=null){
   };
 }
 
+/*
+ * Điểm gọi chính gồm «filter», «includes», «map», «allowed.filter», «result.fields.key.trim», «slice».
+ * Nhận «draft», «result», «sourceName» từ bên gọi.
+ */
 export function applyScan(draft,result,sourceName){
   const allowed=Object.keys(CONTRACT_LABELS).filter(key=>!['startDate','endDate',...HOUSE_RENTAL_FIELDS].includes(key));
   return {
@@ -653,6 +876,13 @@ export function applyScan(draft,result,sourceName){
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!files.length||files.length>5», «biểu thức tại chỗ», «files.reduce((sum,f)=>sum+f.size,0)>10*1024*1024».
+ * Nhận «files» · các tệp từ bên gọi.
+ * Điểm gọi chính gồm «files.some», «includes», «files.reduce».
+ * Điểm gọi trong mã gồm «validateExternalContract».
+ * H03126 được tham chiếu từ validateExternalContract.
+ */
 export function validateContractFiles(files){
   if(!files.length||files.length>5)return 'Chọn từ 1 đến 5 ảnh JPG/PNG hoặc PDF, theo thứ tự trang.';
   if(files.some(f=>!['image/jpeg','image/png','application/pdf'].includes(f.type)||!f.size||f.size>5*1024*1024)){
@@ -662,7 +892,19 @@ export function validateContractFiles(files){
   return '';
 }
 
+/*
+ * Điểm gọi chính gồm «toAmount», «roomTypeWaterUnit».
+ * Nhận «roomType» từ bên gọi.
+ * H03127 được tham chiếu từ ExternalContractWizard, RoomStatusModal.
+ */
 export function extractRoomUtilities(roomType){
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined||value===''||!Number.isFinite(Number(value))».
+   * Nhận «value» từ bên gọi.
+   * Điểm gọi chính gồm «Number».
+   * Điểm gọi trong mã gồm «extractRoomUtilities», «pick».
+   * H03128 được tham chiếu từ extractRoomUtilities.
+   */
   const toAmount=value=>(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))?null:Number(value);
   return [
     {key:'electricityPrice',label:'Tiền điện',amount:toAmount(roomType?.electricityPrice),unit:'kWh',basis:'Tính theo chỉ số công tơ, thanh toán vào cuối các tháng'},
@@ -672,6 +914,13 @@ export function extractRoomUtilities(roomType){
   ];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof terms!=='string'||!terms.trim()», «blocks.length<2», «!match».
+ * Nhận «terms» từ bên gọi.
+ * Điểm gọi chính gồm «terms.trim», «split», «replace», «block.split», «lines.trim», «heading.match».
+ * Điểm gọi trong mã gồm «buildContractModel», «houseRentalSections».
+ * H03129 được tham chiếu từ RentalContractEditor, RentalContractPreview.
+ */
 export function parseSystemTermsSections(terms){
   if(typeof terms!=='string'||!terms.trim())return null;
   const blocks=terms.trim().replace(/\r\n/g,'\n').split(/\n{2,}(?=(?:\d+\.\s+|ĐIỀU\s+\d+:\s+))/i);
@@ -692,6 +941,12 @@ export function parseSystemTermsSections(terms){
   return sections;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «body».
+ * Nhận «sections» từ bên gọi.
+ * Điểm gọi chính gồm «join», «sections.map», «replace».
+ * H03130 được tham chiếu từ updateClauseBody.
+ */
 export function serializeSystemTermsSections(sections){
   return sections.map(section=>{
     const body=(section.body||'').replace(/^\n+/,'');
@@ -699,6 +954,13 @@ export function serializeSystemTermsSections(sections){
   }).join('\n\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined||value===''», «!/^\d+$/.test(raw)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «format», «Number».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H03131 được tham chiếu từ ExternalContractWizard, buildContractModel.
+ */
 export function formatContractMoney(value){
   if(value===null||value===undefined||value==='')return null;
   const raw=String(value).trim();
@@ -706,19 +968,53 @@ export function formatContractMoney(value){
   return `${new Intl.NumberFormat('vi-VN').format(Number(raw))} đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isValidIsoDate(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «join», «reverse», «value.split».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H03132 được tham chiếu từ ExternalContractWizard, RentalContractEditor.
+ */
 export function formatContractDate(value){
   return isValidIsoDate(value)?value.split('-').reverse().join('/'):null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidIsoDate(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «value.split».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H03133 được tham chiếu từ buildContractModel.
+ */
 export function formatVietnameseDateLong(value){
   if(!isValidIsoDate(value))return null;
   const [year,month,day]=value.split('-');
   return `ngày ${day} tháng ${month} năm ${year}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(utilities)», «typeof details.waterUnit==='string'&&details.waterUnit.trim()», «waterUnit==='m³'».
+ * Nhận «details», «utilities» từ bên gọi.
+ * Điểm gọi chính gồm «map», «details.waterUnit.trim», «byKey.get», «pick», «items.map», «format».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H03134 được tham chiếu từ buildContractModel.
+ */
 function resolveUtilities(details,utilities){
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value===null||value===undefined||value===''||!Number.isFinite(Number(value))».
+   * Nhận «value» từ bên gọi.
+   * Điểm gọi chính gồm «Number».
+   * Điểm gọi trong mã gồm «extractRoomUtilities», «pick».
+   */
   const toAmount=value=>(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))?null:Number(value);
   const byKey=new Map((Array.isArray(utilities)?utilities:[]).map(u=>[u.key,u]));
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.prototype.hasOwnProperty.call(details,key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «toAmount», «byKey.get».
+   * Điểm gọi trong mã gồm «resolveUtilities».
+   * H03136 được tham chiếu từ resolveUtilities.
+   */
   const pick=key=>Object.prototype.hasOwnProperty.call(details,key)?toAmount(details[key]):(byKey.get(key)?.amount??null);
   const waterUnit=(typeof details.waterUnit==='string'&&details.waterUnit.trim())?details.waterUnit.trim():(byKey.get('waterPrice')?.unit||'người');
 
@@ -758,6 +1054,13 @@ function resolveUtilities(details,utilities){
   }));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «biểu thức tại chỗ», «isMeteredWater||rawInitialWater!=null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «formatContractMoney», «test», «String», «resolveUtilities», «normalizedUtilities.find», «normalizedUtilities.filter».
+ * Điểm gọi trong mã gồm «contractText».
+ * H03137 được tham chiếu từ ExternalContractWizard, RentalContractPreview.
+ */
 export function buildContractModel({
   details={},
   initialElectricityReading=undefined,
@@ -773,6 +1076,13 @@ export function buildContractModel({
   ownerSignature=null,
   tenantSignature=null,
 }){
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value==='string'&&value.trim()».
+   * Nhận «value» từ bên gọi.
+   * Điểm gọi chính gồm «value.trim».
+   * Điểm gọi trong mã gồm «buildContractModel».
+   * H03138 được tham chiếu từ buildContractModel.
+   */
   const clean=value=>(typeof value==='string'&&value.trim())?value.trim():null;
   const rentText=formatContractMoney(details.rent);
   const depositText=formatContractMoney(details.deposit);
@@ -898,8 +1208,21 @@ export function buildContractModel({
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «model.tenant.email», «model.houseRental.currentAddress», «model.finance.rent».
+ * Nhận «model» từ bên gọi.
+ * Điểm gọi chính gồm «partyFields», «tenantFields.push», «tenantFields.splice», «map», «model.utilities.filter», «parseSystemTermsSections».
+ * Điểm gọi trong mã gồm «contractText».
+ * H03139 được tham chiếu từ HouseRentalDocument, contractText.
+ */
 export function houseRentalSections(model){
   const placeholder='……………………';
+  /*
+   * Xử lý «partyFields» trong phạm vi thuê phòng.
+   * Nhận «party» từ bên gọi.
+   * Điểm gọi trong mã gồm «houseRentalSections».
+   * H03140 được tham chiếu từ houseRentalSections.
+   */
   const partyFields=party=>[
     ['Ông/bà',party.name],['CMND/CCCD số',party.identity],['Nơi đăng ký thường trú',party.address],
     ['Điện thoại liên hệ',party.phone],
@@ -946,6 +1269,12 @@ export function houseRentalSections(model){
     {title:'ĐIỀU 1: NỘI DUNG HỢP ĐỒNG',groups},
     ...(model.terms?[{title:'Điều khoản thỏa thuận',body:model.terms}]:[]),
   ];
+  /*
+   * Điểm gọi chính gồm «map».
+   * Nhận «fields» từ bên gọi.
+   * Điểm gọi trong mã gồm «houseRentalSections».
+   * H03141 được tham chiếu từ houseRentalSections.
+   */
   const withPlaceholders=fields=>(fields||[]).map(([label,value])=>[label,value||placeholder]);
   return [
     {title:'I. BÊN CHO THUÊ NHÀ (BÊN A)',fields:partyFields(model.landlord)},
@@ -956,6 +1285,11 @@ export function houseRentalSections(model){
   }));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «m.additionalOccupants.length», «m.scanFullDocument», «occupants.length».
+ * Nhận «params» từ bên gọi.
+ * Điểm gọi chính gồm «buildContractModel», «m.additionalOccupants.map», «join», «filter», «flatMap», «houseRentalSections».
+ */
 export function contractText(params){
   const m=buildContractModel(params);
   const occupants=m.additionalOccupants.length?['','NGƯỜI Ở CÙNG',...m.additionalOccupants.map((person,index)=>
@@ -965,6 +1299,12 @@ export function contractText(params){
   )]:[];
   if(m.scanFullDocument)return occupants.length?[m.terms,...occupants].join('\n'):m.terms;
   if(m.template===HOUSE_RENTAL_TEMPLATE){
+    /*
+     * Điểm gọi chính gồm «fields.map».
+     * Nhận «fields» từ bên gọi.
+     * Điểm gọi trong mã gồm «contractText».
+     * H03143 được tham chiếu từ contractText.
+     */
     const fieldLines=fields=>fields.map(([label,value])=>`${label}: ${value}`);
     return [
       m.nationalHeader,m.nationalMotto,
@@ -1064,6 +1404,14 @@ export function contractText(params){
 
 const signingBasePath = '/api/rental-contract-signing';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value !== 'string'», «/^https:\/\//i.test(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «test», «includes».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «sendSigningLink».
+ * H03144 được tham chiếu từ rentalContractsApi.sendSigningLink.
+ */
 function validSigningShareUrl(value) {
   if (typeof value !== 'string') return false;
   if (/^https:\/\//i.test(value)) return true;
@@ -1077,6 +1425,15 @@ function validSigningShareUrl(value) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «path», «options» từ bên gọi.
+ * Điểm gọi chính gồm «request», «Date.parse».
+ * Xử lý lỗi qua «ApiError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «requestOwnerOtp», «requestTenantOtp».
+ * H03145 được tham chiếu từ rentalContractsApi.requestOwnerOtp, rentalContractsApi.requestTenantOtp.
+ */
 async function signingSms(path, options) {
   const receipt = await request(path, { method: 'POST', ...options });
   if (typeof receipt?.maskedPhone !== 'string' || !Number.isFinite(Date.parse(receipt.expiresAt))
@@ -1087,12 +1444,32 @@ async function signingSms(path, options) {
 }
 
 export const rentalContractsApi={
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/{id}/signature/otp → RentalContractController.sendOtp».
+   * Nhận «id» · định danh, «documentHash», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «signingSms».
+   * H03146 nhận thao tác từ E00743.
+   */
   requestOwnerOtp(id, documentHash, signal) {
     return signingSms(`/${id}/signature/otp`, { basePath, body: { documentHash }, signal });
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/{id}/signature → RentalContractController.sign».
+   * Nhận «id» · định danh, «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03147 nhận thao tác từ E00744.
+   */
   signOwner(id, body, signal) {
     return request(`/${id}/signature`, { basePath, method: 'POST', body, signal });
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «email», «biểu thức tại chỗ».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy, «email» · địa chỉ thư điện tử từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/{id}/signing-link → RentalContractController.signingLink».
+   * Điểm gọi chính gồm «request», «Date.parse», «validSigningShareUrl».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03148 được tham chiếu từ sendLink.
+   */
   async sendSigningLink(id, signal, email) {
     const receipt = await request(`/${id}/signing-link`, {
       basePath, method: 'POST', signal, body: email ? { email } : undefined,
@@ -1104,6 +1481,15 @@ export const rentalContractsApi={
     }
     return receipt;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!/^local\.[A-Za-z0-9_-]{43}$/.test(link?.token) || !Number.isFinite(Date.parse(link.expiresAt))».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/{id}/signing-link/local → RentalContractController.localSigningLink».
+   * Điểm gọi chính gồm «request», «test», «Date.parse».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03149 được tham chiếu từ sendLink.
+   */
   async createLocalSigningLink(id, signal) {
     const link = await request(`/${id}/signing-link/local`, { basePath, method: 'POST', signal });
     if (!/^local\.[A-Za-z0-9_-]{43}$/.test(link?.token) || !Number.isFinite(Date.parse(link.expiresAt))) {
@@ -1111,15 +1497,39 @@ export const rentalContractsApi={
     }
     return link;
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/rental-contract-signing/open → RentalContractSigningController.open».
+   * Nhận «token», «signal» · tín hiệu hủy từ bên gọi.
+   * H03150 được tham chiếu từ ContractSigningView.
+   */
   openSigningLink(token, signal) {
     return request('/open', { basePath: signingBasePath, method: 'POST', body: { token }, signal });
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/rental-contract-signing/signature/otp → RentalContractSigningController.sendOtp».
+   * Nhận «token», «documentHash», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «signingSms».
+   * H03151 nhận thao tác từ E02503.
+   */
   requestTenantOtp(token, documentHash, signal) {
     return signingSms('/signature/otp', { basePath: signingBasePath, body: { token, documentHash }, signal });
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/rental-contract-signing/signature → RentalContractSigningController.sign».
+   * Nhận «token», «signature», «signal» · tín hiệu hủy từ bên gọi.
+   * H03152 nhận thao tác từ E02504.
+   */
   signTenant(token, signature, signal) {
     return request('/signature', { basePath: signingBasePath, method: 'POST', body: { token, signature }, signal });
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/rental-contracts/templates → RentalContractController.templates».
+   * Điểm gọi chính gồm «request», «value.templates.every».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async templates(signal){
     const value=await request('/templates',{basePath,signal});
     if(!value||!Array.isArray(value.templates)||typeof value.scanAvailable!=='boolean'||!value.templates.every(t=>typeof t.id==='string'&&typeof t.name==='string'&&typeof t.terms==='string')){
@@ -1127,15 +1537,44 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/rental-contracts/rooms/{roomId}/landlord-identity → RentalContractController.landlordIdentity».
+   * Nhận «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «parseLandlordIdentity», «request».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03154 được tham chiếu từ ExternalContractWizard, prepareLandlordIdentity.
+   */
   async landlordIdentity(roomId,signal){
     return parseLandlordIdentity(await request(`/rooms/${roomId}/landlord-identity`,{basePath,signal}));
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/rooms/{roomId}/landlord-identity → RentalContractController.scanLandlordIdentity».
+   * Nhận «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «parseLandlordIdentity», «request».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03155 được tham chiếu từ prepareLandlordIdentity.
+   */
   async scanLandlordIdentity(roomId,signal){
     return parseLandlordIdentity(await request(`/rooms/${roomId}/landlord-identity?consent=true`,{basePath,method:'POST',signal}));
   },
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/rental-contracts/rooms/{roomId}/electricity-handover-hint → RentalContractController.electricityHandoverHint».
+   * Nhận «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03156 được tham chiếu từ ExternalContractWizard.
+   */
   async electricityHandoverHint(roomId,signal){
     return request(`/rooms/${roomId}/electricity-handover-hint`,{basePath,signal});
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||typeof value!=='object'||Array.isArray(value)».
+   * Nhận «roomId» · phòng cần xử lý, «images», «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/rooms/{roomId}/tenant-identity → RentalContractController.tenantIdentity».
+   * Điểm gọi chính gồm «body.append», «images.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03157 được tham chiếu từ scan.
+   */
   async scanTenantIdentity(roomId,images,signal){
     const body=new FormData();
     body.append('consent','true');
@@ -1146,6 +1585,15 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «roomId» · phòng cần xử lý, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/rental-contracts/rooms/{roomId} → RentalContractController.list».
+   * Điểm gọi chính gồm «request», «value.every», «includes».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03158 được tham chiếu từ RoomContractReader.
+   */
   async list(roomId,signal){
     const value=await request(`/rooms/${roomId}`,{basePath,signal});
     if(!Array.isArray(value)||!value.every(v=>Number.isInteger(v.id)&&v.details&&['ACTIVE','SCHEDULED','CLOSED'].includes(v.status)&&typeof v.details.terms==='string')){
@@ -1153,6 +1601,14 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||typeof value.fields!=='object'».
+   * Nhận «roomId» · phòng cần xử lý, «transcript», «signal» · tín hiệu hủy, «consent=false» từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan/extract → RentalContractController.extractFields».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03159 được tham chiếu từ runVlmScan, rescanSinglePage.
+   */
   async extractExternalFields(roomId,transcript,signal,consent=false){
     const value=await request('/scan/extract',{basePath,method:'POST',body:{roomId,transcript,consent},signal});
     if(!value||typeof value.fields!=='object'){
@@ -1160,6 +1616,15 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||!value.room||!value.contract||!Number.isInteger(value.contract.id)».
+   * Nhận «roomId» · phòng cần xử lý, «details», «files» · các tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/rooms/{roomId}/external → RentalContractController.createExternal».
+   * Điểm gọi chính gồm «body.append», «files.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03160 được tham chiếu từ handleFinalSubmit.
+   */
   async uploadExternalContract(roomId,details,files,signal){
     const body=new FormData();
     body.append('details',new Blob([JSON.stringify(details)],{type:'application/json'}));
@@ -1170,6 +1635,14 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!blob||!blob.size».
+   * Nhận «contractId» · hợp đồng, «documentId», «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/rental-contracts/{contractId}/documents/{documentId} → RentalContractController.downloadDocument».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03161 được tham chiếu từ ExternalContractArchive, openDocument.
+   */
   async downloadDocument(contractId,documentId,signal){
     const blob=await request(`/${contractId}/documents/${documentId}`,{basePath,signal,responseType:'blob'});
     if(!blob||!blob.size){
@@ -1177,6 +1650,15 @@ export const rentalContractsApi={
     }
     return blob;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||typeof value.fields!=='object'||!Array.isArray(value.pages)».
+   * Nhận «roomId» · phòng cần xử lý, «files» · các tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan/vlm → RentalContractController.scanWithVlm».
+   * Điểm gọi chính gồm «body.append», «String», «files.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03162 được tham chiếu từ runVlmScan.
+   */
   async scanVlm(roomId,files,signal){
     const body=new FormData();
     body.append('roomId',String(roomId));
@@ -1188,6 +1670,15 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!blob||!blob.size».
+   * Nhận «roomId» · phòng cần xử lý, «files» · các tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan/compile-pdf → RentalContractController.compilePdf».
+   * Điểm gọi chính gồm «body.append», «String», «files.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03163 được tham chiếu từ ensureCompiledPdf.
+   */
   async compilePdf(roomId,files,signal){
     const body=new FormData();
     body.append('roomId',String(roomId));
@@ -1198,6 +1689,15 @@ export const rentalContractsApi={
     }
     return blob;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||!Array.isArray(value.pages)||!value.pages.length||typeof value.totalPages!=='number'».
+   * Nhận «roomId» · phòng cần xử lý, «files» · các tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan/inspect → RentalContractController.inspectScan».
+   * Điểm gọi chính gồm «body.append», «files.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03164 được tham chiếu từ startScan, scanExternalContractPages.
+   */
   async inspectScan(roomId,files,signal){
     const body=new FormData();
     body.append('roomId',roomId);
@@ -1209,6 +1709,15 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «roomId» · phòng cần xử lý, «meta», «file» · tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan/page → RentalContractController.scanPage».
+   * Điểm gọi chính gồm «body.append», «String», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H03165 được tham chiếu từ rescanSinglePage, startScan.
+   */
   async scanPage(roomId,meta,file,signal){
     const body=new FormData();
     body.append('roomId',roomId);
@@ -1225,6 +1734,14 @@ export const rentalContractsApi={
     }
     return value;
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value||!Array.isArray(value.pages)||!value.pages.length».
+   * Nhận «roomId» · phòng cần xử lý, «files» · các tệp, «signal» · tín hiệu hủy từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/rental-contracts/scan → RentalContractController.scan».
+   * Điểm gọi chính gồm «body.append», «files.forEach», «request».
+   * Xử lý lỗi qua «ApiError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async scan(roomId,files,signal){
     const body=new FormData();
     body.append('roomId',roomId);

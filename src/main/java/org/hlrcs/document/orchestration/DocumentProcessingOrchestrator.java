@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu.
+ * Phụ thuộc nội bộ gồm «DocumentAiServiceClient.java», «DocumentAiProperties.java», «DocxContractReader.java», «ContractPdfExportService.java», «DocumentImageQualityChecker.java», «DocumentReconciliationEngine.java», «ContractDocumentVersionRepository.java».
+ * Được tham chiếu từ «ContractIntelligenceController.java», «DocumentIntelligenceController.java», «IdentityCardScanController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentProcessingOrchestrator», «uploadDocument», «startAsyncProcessing», «executeJobAsync», «getJobStatus», «getExtractionResult», «getValidationResult».
+ * DocumentProcessingOrchestrator.java · F01425 · docs/modules/M03.md. Bảng liên quan gồm document_records, document_processing_jobs, contract_template_assets, contract_template_versions. Điểm kích hoạt ngoài HTTP gồm DocumentProcessingOrchestrator.executeJobAsync.
+ */
 package org.hlrcs.document.orchestration;
 
 import lombok.RequiredArgsConstructor;
@@ -36,6 +44,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/* Cung cấp «DocumentProcessingOrchestrator» trong phạm vi tài liệu. */
 /**
  * End-to-end Document Intelligence Orchestrator.
  * Coordinates private storage, SHA-256 deduplication, quality gating, multi-pass ZXing QR,
@@ -72,6 +81,13 @@ public class DocumentProcessingOrchestrator {
     private final ContractPdfExportService pdfExportService;
     private final ObjectMapper json;
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «contractService.owned», «validateUpload», «LocalPrivateObjectStorage.sha256Hex», «validated.bytes».
+     * Đầu vào gồm «file» · tệp (MultipartFile), «category» (DocumentCategory), «roomId» · phòng cần xử lý (Integer), «contractId» · hợp đồng (Long).
+     * Trả về «DocumentUploadResponse».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.upload».
+     * H06555 · document_records.
+     */
     public DocumentUploadResponse uploadDocument(MultipartFile file, DocumentCategory category, Integer roomId, Long contractId) {
         Integer userId = auth.getCurrentUser().getUserId();
         if (roomId != null) {
@@ -117,6 +133,14 @@ public class DocumentProcessingOrchestrator {
         return toUploadResponse(rec, false);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «idempotencyKey.isBlank», «jobRepo.findFirstByOwnerUserIdAndIdempotencyKeyOrderByCreatedAtDesc», «idempotencyKey.strip».
+     * Đầu vào gồm «documentUuid» (String), «idempotencyKey» (String), «consent» (boolean).
+     * Trả về «DocumentJobStatusResponse».
+     * Điểm dừng trong thân hàm gồm «(dup.isPresent() && dup.get().getDocumentId().equals(doc.getId())) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.process».
+     * H06556 · document_processing_jobs.
+     */
     public DocumentJobStatusResponse startAsyncProcessing(String documentUuid, String idempotencyKey, boolean consent) {
         Integer userId = auth.getCurrentUser().getUserId();
         DocumentRecord doc = requireOwnedDocument(documentUuid, userId);
@@ -134,6 +158,13 @@ public class DocumentProcessingOrchestrator {
         return toJobStatus(doc.getDocumentUuid(), job);
     }
 
+    /*
+     * Thao tác chính đi qua «jobRepo.findById», «documentRepo.findById», «job.getStatus», «System.currentTimeMillis», «updateJobStatus».
+     * Đầu vào gồm «jobId» (Long), «documentId» (Long), «consent» (boolean).
+     * Điểm dừng trong thân hàm gồm «(job == null || doc == null || job.getStatus() == DocumentJobStatus.CANCELLED) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.startAsyncProcessing», «DocumentProcessingOrchestrator.reprocessDocument».
+     * H06557 · document_processing_jobs, document_records.
+     */
     @Async("documentAiExecutor")
     public void executeJobAsync(Long jobId, Long documentId, boolean consent) {
         DocumentProcessingJob job = jobRepo.findById(jobId).orElse(null);
@@ -166,6 +197,12 @@ public class DocumentProcessingOrchestrator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «requireLatestJob», «doc.getId», «toJobStatus».
+     * Đầu vào gồm «documentUuid» (String).
+     * Trả về «DocumentJobStatusResponse».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.status».
+     */
     public DocumentJobStatusResponse getJobStatus(String documentUuid) {
         Integer userId = auth.getCurrentUser().getUserId();
         DocumentRecord doc = requireOwnedDocument(documentUuid, userId);
@@ -173,6 +210,14 @@ public class DocumentProcessingOrchestrator {
         return toJobStatus(doc.getDocumentUuid(), job);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «requireLatestJob», «doc.getId», «job.getExtractionJson».
+     * Đầu vào gồm «documentUuid» (String).
+     * Trả về «JsonNode».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(job.getExtractionJson() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.extraction».
+     */
     public JsonNode getExtractionResult(String documentUuid) {
         Integer userId = auth.getCurrentUser().getUserId();
         DocumentRecord doc = requireOwnedDocument(documentUuid, userId);
@@ -183,6 +228,13 @@ public class DocumentProcessingOrchestrator {
         return json.readTree(job.getExtractionJson());
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «requireLatestJob», «doc.getId», «job.getValidationJson».
+     * Đầu vào gồm «documentUuid» (String).
+     * Trả về «ValidationReport».
+     * Điểm dừng trong thân hàm gồm «(job.getValidationJson() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.validation».
+     */
     public ValidationReport getValidationResult(String documentUuid) {
         Integer userId = auth.getCurrentUser().getUserId();
         DocumentRecord doc = requireOwnedDocument(documentUuid, userId);
@@ -194,6 +246,15 @@ public class DocumentProcessingOrchestrator {
         return json.readValue(job.getValidationJson(), ValidationReport.class);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «jobRepo.findFirstByDocumentIdOrderByCreatedAtDesc», «doc.getId», «latest.map».
+     * Đầu vào gồm «documentUuid» (String), «consent» (boolean).
+     * Trả về «DocumentJobStatusResponse».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(retries > Math.max(2, properties.getAi().getService().getMaxRetries() + 2)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.reprocess».
+     * H06561 · document_processing_jobs.
+     */
     public DocumentJobStatusResponse reprocessDocument(String documentUuid, boolean consent) {
         Integer userId = auth.getCurrentUser().getUserId();
         DocumentRecord doc = requireOwnedDocument(documentUuid, userId);
@@ -210,6 +271,15 @@ public class DocumentProcessingOrchestrator {
         return toJobStatus(doc.getDocumentUuid(), job);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedDocument», «requireLatestJob», «doc.getId», «confirmedFields.isEmpty».
+     * Đầu vào gồm «documentUuid» (String), «confirmedFields» (Map<String, Object>).
+     * Trả về «Map<String, Object>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(confirmedFields == null || confirmedFields.isEmpty()) → dừng bằng ngoại lệ», «(!report.canConfirm()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentIntelligenceController.confirm».
+     */
     @Transactional
     public Map<String, Object> confirmExtraction(String documentUuid, Map<String, Object> confirmedFields) {
         Integer userId = auth.getCurrentUser().getUserId();
@@ -257,6 +327,14 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «contractService.owned», «files.isEmpty», «files.size», «System.currentTimeMillis».
+     * Đầu vào gồm «roomId» · phòng cần xử lý (Integer), «consent» (boolean), «files» · các tệp (List<MultipartFile>).
+     * Trả về «IdentityScanResponse» với các giá trị trực tiếp như «response».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(files == null || files.isEmpty() || files.size() > 2) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «IdentityCardScanController.scan».
+     */
     /**
      * Synchronous structured Identity Card scan endpoint (/api/identity-cards/scan).
      * Room contract scans use ZXing first, with consented vision fallback.
@@ -315,6 +393,12 @@ public class DocumentProcessingOrchestrator {
         return response;
     }
 
+    /*
+     * Thao tác chính đi qua «flatFields.entrySet», «e.getValue», «wrapped.put», «e.getKey», «val.isEmpty».
+     * Đầu vào gồm «flatFields» (Map<String, String>).
+     * Trả về «ValidationReport».
+     * Điểm gọi trong mã gồm «IdentityCardScanController.verifyFields».
+     */
     /**
      * Verifies user-edited identity fields without modifying any database state.
      */
@@ -333,6 +417,14 @@ public class DocumentProcessingOrchestrator {
         return businessValidator.validateIdentityFields(wrapped);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «contractService.owned», «files.isEmpty», «files.size», «System.currentTimeMillis».
+     * Đầu vào gồm «roomId» · phòng cần xử lý (Integer), «consent» (boolean), «files» · các tệp (List<MultipartFile>).
+     * Trả về «ContractExtractResponse» với các giá trị trực tiếp như «response».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(files == null || files.isEmpty() || files.size() > 5) → dừng bằng ngoại lệ», «(totalPages > properties.getAi().getLimits().getMaxPages()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.extract».
+     */
     /**
      * Synchronous structured Rental Contract extraction endpoint (/api/contracts/extract).
      * Supports JPG, PNG, PDF, and DOCX!
@@ -385,6 +477,14 @@ public class DocumentProcessingOrchestrator {
         return response;
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «validateUpload», «templateEngine.inspectPlaceholders», «validated.bytes», «storage.putImmutable».
+     * Đầu vào gồm «templateCode» (String), «name» · tên (String), «description» · mô tả (String), «docxFile» (MultipartFile).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «created».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.uploadTemplate».
+     */
     /**
      * Upload a custom DOCX contract template (versioned per templateCode).
      */
@@ -441,6 +541,12 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «list.add», «templateAssetRepo.findByOwnerUserIdOrSystemDefaultTrueOrderByUpdatedAtDesc», «a.getTemplateCode», «a.getName».
+     * Trả về «List<Map<String, Object>>» với các giá trị trực tiếp như «list».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.listTemplates».
+     * H06567 · contract_template_assets.
+     */
     public List<Map<String, Object>> listTemplates() {
         Integer userId = auth.getCurrentUser().getUserId();
         List<Map<String, Object>> list = new ArrayList<>();
@@ -462,6 +568,12 @@ public class DocumentProcessingOrchestrator {
         return list;
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «resolveTemplateBytes», «templateEngine.render», «resolved.bytes», «variables.entrySet».
+     * Đầu vào gồm «templateCode» (String), «roomId» · phòng cần xử lý (Integer), «variables» (Map<String, Object>).
+     * Trả về «TemplatePreviewResponse».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.preview».
+     */
     public TemplatePreviewResponse previewContractTemplate(String templateCode, Integer roomId, Map<String, Object> variables) {
         Integer userId = auth.getCurrentUser().getUserId();
         ResolvedTemplate resolved = resolveTemplateBytes(templateCode, userId);
@@ -490,6 +602,14 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedContract», «contract.getStatus», «contract.getTenantSignatureJson», «variables.put».
+     * Đầu vào gồm «contractId» · hợp đồng (Long), «templateCode» (String), «overrideVariables» (Map<String, Object>).
+     * Trả về «GeneratedContractResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.generate».
+     * H06569 · contract_document_versions.
+     */
     @Transactional
     public GeneratedContractResponse generateContractDocument(Long contractId, String templateCode, Map<String, Object> overrideVariables) {
         Integer userId = auth.getCurrentUser().getUserId();
@@ -558,6 +678,13 @@ public class DocumentProcessingOrchestrator {
         return toGeneratedResponse(version);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedContract», «contractDocVersionRepo.findByContractIdOrderByVersionNumberDesc».
+     * Đầu vào gồm «contractId» · hợp đồng (Long).
+     * Trả về «List<GeneratedContractResponse>».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.versions».
+     * H06570 · contract_document_versions.
+     */
     public List<GeneratedContractResponse> listContractVersions(Long contractId) {
         Integer userId = auth.getCurrentUser().getUserId();
         requireOwnedContract(contractId, userId);
@@ -565,8 +692,18 @@ public class DocumentProcessingOrchestrator {
                 .stream().map(this::toGeneratedResponse).toList();
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DownloadFile». */
     public record DownloadFile(String filename, String contentType, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwnedContract», «contractDocVersionRepo.findByContractIdAndVersionNumber», «contractDocVersionRepo.findFirstByContractIdOrderByVersionNumberDesc», «version.getDocxStorageKey».
+     * Đầu vào gồm «contractId» · hợp đồng (Long), «format» (String), «versionNumber» (Integer).
+     * Trả về «DownloadFile».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(key == null || key.isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ContractIntelligenceController.download».
+     * H06571 · contract_document_versions.
+     */
     public DownloadFile downloadContractVersion(Long contractId, String format, Integer versionNumber) {
         Integer userId = auth.getCurrentUser().getUserId();
         RentalContract contract = requireOwnedContract(contractId, userId);
@@ -593,8 +730,16 @@ public class DocumentProcessingOrchestrator {
 
     // ==================== Internal Pipelines ====================
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «RawFile». */
     private record RawFile(String filename, String mimeType, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «updateJobStatus», «qualityChecker.evaluate», «files.get», «quality.warnings», «CitizenIdentityQr.decodeSides».
+     * Đầu vào gồm «doc» (DocumentRecord), «job» (DocumentProcessingJob), «files» · các tệp (List<RawFile>), «consent» (boolean), «startedMs» (long), «contractScan» (boolean).
+     * Trả về «IdentityScanResponse».
+     * Điểm dừng trong thân hàm gồm «(contractScan) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.executeJobAsync», «DocumentProcessingOrchestrator.scanIdentityCards».
+     */
     private IdentityScanResponse runIdentityPipeline(
             DocumentRecord doc, DocumentProcessingJob job, List<RawFile> files, boolean consent, long startedMs,
             boolean contractScan) {
@@ -725,6 +870,12 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «contractService.owned», «room.getRoomNumber», «room.getProperty», «updateJobStatus», «DocxContractReader.DOCX_MIME.equals».
+     * Đầu vào gồm «doc» (DocumentRecord), «job» (DocumentProcessingJob), «files» · các tệp (List<RawFile>), «roomId» · phòng cần xử lý (Integer), «consent» (boolean), «startedMs» (long).
+     * Trả về «ContractExtractResponse».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.executeJobAsync», «DocumentProcessingOrchestrator.extractContract».
+     */
     private ContractExtractResponse runContractPipeline(
             DocumentRecord doc, DocumentProcessingJob job, List<RawFile> files, Integer roomId, boolean consent, long startedMs) {
         String roomNum = null;
@@ -884,8 +1035,17 @@ public class DocumentProcessingOrchestrator {
 
     // ==================== Helpers ====================
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ValidatedUpload». */
     private record ValidatedUpload(String safeFilename, String mimeType, String extension, byte[] bytes, int pageCount) {}
 
+    /*
+     * Thao tác chính đi qua «file.isEmpty», «properties.getAi», «file.getSize», «file.getBytes», «sanitizeFilename».
+     * Đầu vào gồm «file» · tệp (MultipartFile), «category» (DocumentCategory).
+     * Trả về «ValidatedUpload».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(file == null || file.isEmpty()) → dừng bằng ngoại lệ», «(file.getSize() > maxBytes) → dừng bằng ngoại lệ», «(!allowed.contains(mime)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.uploadDocument», «DocumentProcessingOrchestrator.scanIdentityCards», «DocumentProcessingOrchestrator.extractContract».
+     */
     private ValidatedUpload validateUpload(MultipartFile file, DocumentCategory category) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Tệp tải lên không có nội dung.");
@@ -924,6 +1084,15 @@ public class DocumentProcessingOrchestrator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «documentRepo.findByDocumentUuid», «doc.getOwnerUserId».
+     * Đầu vào gồm «documentUuid» (String), «userId» · tài khoản (Integer).
+     * Trả về «DocumentRecord» với các giá trị trực tiếp như «doc».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!Objects.equals(doc.getOwnerUserId(), userId)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.startAsyncProcessing», «DocumentProcessingOrchestrator.getJobStatus», «DocumentProcessingOrchestrator.getExtractionResult».
+     * H06575 · document_records.
+     */
     private DocumentRecord requireOwnedDocument(String documentUuid, Integer userId) {
         DocumentRecord doc = documentRepo.findByDocumentUuid(documentUuid)
                 .orElseThrow(() -> new AppException("Không tìm thấy tài liệu.", HttpStatus.NOT_FOUND));
@@ -933,6 +1102,15 @@ public class DocumentProcessingOrchestrator {
         return doc;
     }
 
+    /*
+     * Thao tác chính đi qua «contractRepository.findById», «contract.getOwnerId».
+     * Đầu vào gồm «contractId» · hợp đồng (Long), «userId» · tài khoản (Integer).
+     * Trả về «RentalContract» với các giá trị trực tiếp như «contract».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!Objects.equals(contract.getOwnerId(), userId)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.generateContractDocument», «DocumentProcessingOrchestrator.listContractVersions», «DocumentProcessingOrchestrator.downloadContractVersion».
+     * H06576 · rental_contracts.
+     */
     private RentalContract requireOwnedContract(Long contractId, Integer userId) {
         RentalContract contract = contractRepository.findById(contractId)
                 .orElseThrow(() -> new AppException("Không tìm thấy hợp đồng #" + contractId, HttpStatus.NOT_FOUND));
@@ -942,11 +1120,25 @@ public class DocumentProcessingOrchestrator {
         return contract;
     }
 
+    /*
+     * Thao tác chính đi qua «jobRepo.findFirstByDocumentIdOrderByCreatedAtDesc».
+     * Đầu vào gồm «documentId» (Long).
+     * Trả về «DocumentProcessingJob».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.getJobStatus», «DocumentProcessingOrchestrator.getExtractionResult», «DocumentProcessingOrchestrator.getValidationResult».
+     * H06577 · document_processing_jobs.
+     */
     private DocumentProcessingJob requireLatestJob(Long documentId) {
         return jobRepo.findFirstByDocumentIdOrderByCreatedAtDesc(documentId)
                 .orElseThrow(() -> new AppException("Chưa có phiên xử lý nào cho tài liệu này.", HttpStatus.NOT_FOUND));
     }
 
+    /*
+     * Thao tác chính đi qua «job.setJobUuid», «UUID.randomUUID», «job.setDocumentId», «doc.getId», «job.setOwnerUserId».
+     * Đầu vào gồm «doc» (DocumentRecord), «userId» · tài khoản (Integer), «idempotencyKey» (String).
+     * Trả về «DocumentProcessingJob».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.startAsyncProcessing», «DocumentProcessingOrchestrator.reprocessDocument», «DocumentProcessingOrchestrator.scanIdentityCards».
+     * H06578 · document_processing_jobs.
+     */
     private DocumentProcessingJob createJob(DocumentRecord doc, Integer userId, String idempotencyKey) {
         DocumentProcessingJob job = new DocumentProcessingJob();
         job.setJobUuid(UUID.randomUUID().toString());
@@ -959,13 +1151,29 @@ public class DocumentProcessingOrchestrator {
         return jobRepo.save(job);
     }
 
+    /*
+     * Thao tác chính đi qua «job.setStatus», «jobRepo.save».
+     * Đầu vào gồm «job» (DocumentProcessingJob), «status» · trạng thái (DocumentJobStatus).
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.executeJobAsync», «DocumentProcessingOrchestrator.confirmExtraction», «DocumentProcessingOrchestrator.scanIdentityCards».
+     * H06579 · document_processing_jobs.
+     */
     private void updateJobStatus(DocumentProcessingJob job, DocumentJobStatus status) {
         job.setStatus(status);
         jobRepo.save(job);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ResolvedTemplate». */
     private record ResolvedTemplate(String code, int version, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «templateCode.isBlank», «templateCode.strip», «templateEngine.buildDefaultVietnameseTemplate», «templateAssetRepo.findByTemplateCode», «Boolean.TRUE.equals».
+     * Đầu vào gồm «templateCode» (String), «userId» · tài khoản (Integer).
+     * Trả về «ResolvedTemplate».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(templateCode == null || templateCode.isBlank() || ….equals(templateCode.strip())) → trả về sớm», «(!Boolean.TRUE.equals(asset.getSystemDefault()) && !Objects.equals(asset.getOwnerUserId(), userId)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.previewContractTemplate», «DocumentProcessingOrchestrator.generateContractDocument».
+     * H06580 · contract_template_assets, contract_template_versions.
+     */
     private ResolvedTemplate resolveTemplateBytes(String templateCode, Integer userId) {
         if (templateCode == null || templateCode.isBlank() || "nesthub-default-v1".equals(templateCode.strip())) {
             return new ResolvedTemplate("nesthub-default-v1", 1, templateEngine.buildDefaultVietnameseTemplate());
@@ -981,6 +1189,12 @@ public class DocumentProcessingOrchestrator {
         return new ResolvedTemplate(asset.getTemplateCode(), ver.getVersionNumber(), storage.get(ver.getStorageKey()));
     }
 
+    /*
+     * Thao tác chính đi qua «fieldsNode.isObject», «fieldsNode.propertyNames», «fieldsNode.get», «f.isObject», «f.get».
+     * Đầu vào gồm «fieldsNode» (JsonNode), «out» (Map<String, String>).
+     * Điểm dừng trong thân hàm gồm «(fieldsNode == null || !fieldsNode.isObject()) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline».
+     */
     private static void extractFieldsFromPythonNode(JsonNode fieldsNode, Map<String, String> out) {
         if (fieldsNode == null || !fieldsNode.isObject()) return;
         for (String key : fieldsNode.propertyNames()) {
@@ -993,10 +1207,20 @@ public class DocumentProcessingOrchestrator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «value.isBlank», «map.put», «value.strip».
+     * Đầu vào gồm «map» (Map<String, String>), «key» (String), «value» (String).
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline».
+     */
     private static void putIfText(Map<String, String> map, String key, String value) {
         if (value != null && !value.isBlank()) map.put(key, value.strip());
     }
 
+    /*
+     * Thao tác chính đi qua «field.normalizedValue», «s.isBlank», «map.put».
+     * Đầu vào gồm «map» (Map<String, String>), «key» (String), «field» (ExtractedField).
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline», «DocumentProcessingOrchestrator.runContractPipeline».
+     */
     private static void putFieldValue(Map<String, String> map, String key, ExtractedField field) {
         if (field != null && field.normalizedValue() != null) {
             String s = String.valueOf(field.normalizedValue()).strip();
@@ -1004,6 +1228,12 @@ public class DocumentProcessingOrchestrator {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «rec.getDocumentUuid», «rec.getDocumentType», «rec.getOriginalFilename», «rec.getMimeType», «rec.getFileSizeBytes».
+     * Đầu vào gồm «rec» (DocumentRecord), «deduplicated» (boolean).
+     * Trả về «DocumentUploadResponse».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.uploadDocument».
+     */
     private static DocumentUploadResponse toUploadResponse(DocumentRecord rec, boolean deduplicated) {
         return new DocumentUploadResponse(
                 rec.getDocumentUuid(), rec.getDocumentType(), rec.getOriginalFilename(),
@@ -1012,6 +1242,12 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «job.getJobUuid», «job.getStatus», «vietnameseStatusLabel», «job.getPipelineMode», «job.getRetryCount».
+     * Đầu vào gồm «documentUuid» (String), «job» (DocumentProcessingJob).
+     * Trả về «DocumentJobStatusResponse».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.startAsyncProcessing», «DocumentProcessingOrchestrator.getJobStatus», «DocumentProcessingOrchestrator.reprocessDocument».
+     */
     private static DocumentJobStatusResponse toJobStatus(String documentUuid, DocumentProcessingJob job) {
         return new DocumentJobStatusResponse(
                 documentUuid, job.getJobUuid(), job.getStatus(), vietnameseStatusLabel(job.getStatus()),
@@ -1020,6 +1256,12 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «v.getContractId», «v.getVersionNumber», «v.getTemplateCode», «v.getTemplateVersion», «v.getDocxSha256».
+     * Đầu vào gồm «v» (ContractDocumentVersion).
+     * Trả về «GeneratedContractResponse».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.generateContractDocument».
+     */
     private GeneratedContractResponse toGeneratedResponse(ContractDocumentVersion v) {
         return new GeneratedContractResponse(
                 v.getContractId(), v.getVersionNumber(), v.getTemplateCode(), v.getTemplateVersion(),
@@ -1030,6 +1272,12 @@ public class DocumentProcessingOrchestrator {
         );
     }
 
+    /*
+     * Xử lý «vietnameseStatusLabel» trong phạm vi tài liệu.
+     * Đầu vào gồm «status» · trạng thái (DocumentJobStatus).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.toJobStatus».
+     */
     public static String vietnameseStatusLabel(DocumentJobStatus status) {
         return switch (status) {
             case UPLOADED -> "Đã tải tệp lên";
@@ -1048,6 +1296,13 @@ public class DocumentProcessingOrchestrator {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «filename.toLowerCase», «lowerName.endsWith», «rawMime.strip».
+     * Đầu vào gồm «rawMime» (String), «filename» (String).
+     * Trả về «String» với các giá trị trực tiếp như «DocxContractReader.DOCX_MIME».
+     * Điểm dừng trong thân hàm gồm «(lowerName.endsWith(…)) → trả về sớm», «(lowerName.endsWith(…) || lowerName.endsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.validateUpload».
+     */
     private static String detectEffectiveMime(String rawMime, String filename) {
         String lowerName = filename.toLowerCase(Locale.ROOT);
         if (lowerName.endsWith(".docx")) return DocxContractReader.DOCX_MIME;
@@ -1057,6 +1312,12 @@ public class DocumentProcessingOrchestrator {
         return rawMime == null ? "application/octet-stream" : rawMime.strip().toLowerCase(Locale.ROOT);
     }
 
+    /*
+     * Xử lý «extensionForMime» trong phạm vi tài liệu.
+     * Đầu vào gồm «mime» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.scanIdentityCards», «DocumentProcessingOrchestrator.extractContract», «DocumentProcessingOrchestrator.validateUpload».
+     */
     private static String extensionForMime(String mime) {
         return switch (mime) {
             case "image/png" -> "png";
@@ -1067,6 +1328,13 @@ public class DocumentProcessingOrchestrator {
         };
     }
 
+    /*
+     * Thao tác chính đi qua «name.isBlank», «name.replace», «base.lastIndexOf», «base.substring», «trimmed.isEmpty».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(name == null || name.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.validateUpload».
+     */
     private static String sanitizeFilename(String name) {
         if (name == null || name.isBlank()) return "document";
         String base = name.replace('\\', '/');
@@ -1075,30 +1343,74 @@ public class DocumentProcessingOrchestrator {
         return trimmed.isEmpty() ? "document" : trimmed.substring(0, Math.min(trimmed.length(), 180));
     }
 
+    /*
+     * Thao tác chính đi qua «s.length», «s.substring».
+     * Đầu vào gồm «s» (String), «max» (int).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(s == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.executeJobAsync».
+     */
     private static String truncate(String s, int max) {
         if (s == null) return null;
         return s.length() <= max ? s : s.substring(0, max);
     }
 
+    /* Cung cấp «ByteArrayMultipartFile» trong phạm vi «ByteArrayMultipartFile». */
     /** Lightweight in-memory MultipartFile adapter for delegating already-validated bytes to existing VLM readers. */
     private static final class ByteArrayMultipartFile implements MultipartFile {
         private final String name;
         private final String contentType;
         private final byte[] bytes;
 
+        /*
+         * Khởi tạo «ByteArrayMultipartFile» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «name» · tên (String), «contentType» (String), «bytes» (byte[]).
+         */
         private ByteArrayMultipartFile(String name, String contentType, byte[] bytes) {
             this.name = name;
             this.contentType = contentType;
             this.bytes = bytes;
         }
 
+        /*
+         * Đọc hoặc tra cứu «getName» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «String».
+         */
         @Override public String getName() { return "files"; }
+        /*
+         * Đọc hoặc tra cứu «getOriginalFilename» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «String» với các giá trị trực tiếp như «name».
+         */
         @Override public String getOriginalFilename() { return name; }
+        /*
+         * Đọc hoặc tra cứu «getContentType» trong phạm vi loại.
+         * Trả về «String» với các giá trị trực tiếp như «contentType».
+         */
         @Override public String getContentType() { return contentType; }
+        /*
+         * Kiểm tra điều kiện «isEmpty» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «boolean».
+         */
         @Override public boolean isEmpty() { return bytes.length == 0; }
+        /*
+         * Đọc hoặc tra cứu «getSize» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «long» với các giá trị trực tiếp như «bytes.length».
+         */
         @Override public long getSize() { return bytes.length; }
+        /*
+         * Đọc hoặc tra cứu «getBytes» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «byte[]» với các giá trị trực tiếp như «bytes».
+         */
         @Override public byte[] getBytes() { return bytes; }
+        /*
+         * Đọc hoặc tra cứu «getInputStream» trong phạm vi «ByteArrayMultipartFile».
+         * Trả về «java.io.InputStream».
+         */
         @Override public java.io.InputStream getInputStream() { return new java.io.ByteArrayInputStream(bytes); }
+        /*
+         * Thao tác chính đi qua «java.nio.file.Files.write», «dest.toPath».
+         * Đầu vào gồm «dest» (java.io.File).
+         */
         @Override public void transferTo(java.io.File dest) throws IOException { java.nio.file.Files.write(dest.toPath(), bytes); }
     }
 }

@@ -1,8 +1,22 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-type-crud.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main», «row».
+ * check-room-type-crud.cjs · F00107 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII=','base64');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url==='/api/auth/me'», «url==='/api/host/property-registrations/eligibility'», «url==='/api/host/room-types'&&method==='GET'».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra. «GET /api/host/room-types/36/images/202».
+ * Điểm gọi chính gồm «chromium.launch», «path.resolve», «fs.mkdirSync», «browser.newPage», «page.on», «errors.push».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){
  const browser=await chromium.launch({channel:'msedge',headless:true});
  const output=process.env.CHECK_OUTPUT||path.resolve(__dirname,'../migration/room-type-crud-check');fs.mkdirSync(output,{recursive:true});
@@ -68,6 +82,11 @@ async function main(){
   await page.getByRole('button',{name:'Tiếp theo: Thiết lập danh sách phòng',exact:true}).click();await page.getByRole('button',{name:'Nhập danh sách thủ công',exact:true}).click();await page.getByRole('button',{name:'Thêm 1 dòng',exact:true}).click();
   await page.getByLabel('Số phòng dòng 1',{exact:true}).fill('P.101');await page.getByLabel('Tầng / khu dòng 1',{exact:true}).fill('Tầng 1');
   await page.getByRole('button',{name:'Tạo loại phòng và 1 phòng',exact:true}).click();await page.getByText('Đã tạo loại phòng và 1 phòng thành công.',{exact:true}).waitFor();
+  /*
+   * Điểm gọi chính gồm «filter», «page.locator», «page.getByText».
+   * Điểm gọi trong mã gồm «main».
+   * H00283 được tham chiếu từ main.
+   */
   const row=()=>page.locator('.rt-table tbody tr').filter({has:page.getByText('New type',{exact:true})});
   await row().getByRole('button',{name:'Chi tiết',exact:true}).click();let dialog=page.getByRole('dialog',{name:'New type',exact:true});await dialog.waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('.rtd-thumbnails img').length===2&&[...document.querySelectorAll('.rtd-thumbnails img')].every(image=>image.naturalWidth>0));

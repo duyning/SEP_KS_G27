@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «InvoiceCreateConfirmModal», «totalBatchAmount», «missingEmailRows», «handleSaveInlineEmail».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * InvoiceCreateConfirmModal.jsx · F00299 · docs/modules/M02.md. Các thao tác có thể đi qua A00326, A00313, A00314.
+ */
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -22,8 +31,21 @@ import {
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «InvoiceCreateConfirmModal».
+ * H01298 được tham chiếu từ InvoiceCreateConfirmModal.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isUtilities», «busy», «billingConfig?.bankConfigured».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [rows, isUtilities]», «useMemo [rows]».
+ * Điểm gọi chính gồm «useState», «useRef», «paymentKey», «rows.reduce», «vndValue», «rows.filter».
+ * Trả về cây giao diện cho React render.
+ */
 export default function InvoiceCreateConfirmModal({
   invoiceType = 'RENT_AND_SERVICE',
   rows = [],
@@ -38,11 +60,20 @@ export default function InvoiceCreateConfirmModal({
   onUpdateEmail,
 }) {
   const isUtilities = invoiceType === 'UTILITIES';
+  /* Trạng thái «editingEmails» được cập nhật qua «setEditingEmails». K01403 · Nơi đặt lại gồm handleSaveInlineEmail. */
   const [editingEmails, setEditingEmails] = useState({});
+  /* Trạng thái «savingEmailId» được cập nhật qua «setSavingEmailId». K01404 · Nơi đặt lại gồm handleSaveInlineEmail. */
   const [savingEmailId, setSavingEmailId] = useState(null);
+  /* Trạng thái «emailError» được cập nhật qua «setEmailError». K01405 · Nơi đặt lại gồm handleSaveInlineEmail. */
   const [emailError, setEmailError] = useState('');
+  /* Giữ «requestKeyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestKeyRef = useRef(paymentKey());
 
+  /* Tính lại «totalBatchAmount» khi phụ thuộc thay đổi, gồm «rows», «isUtilities». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isUtilities».
+   * Điểm gọi chính gồm «rows.reduce», «vndValue».
+   */
   const totalBatchAmount = useMemo(
     () =>
       rows.reduce(
@@ -58,11 +89,22 @@ export default function InvoiceCreateConfirmModal({
     [rows, isUtilities]
   );
 
+  /* Tính lại «missingEmailRows» khi phụ thuộc thay đổi, gồm «rows». */
+  /* Điểm gọi chính gồm «rows.filter», «test». */
   const missingEmailRows = useMemo(
     () => rows.filter(r => !r.tenantEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.tenantEmail)),
     [rows]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!val || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)», «!row.tenancyId».
+   * Nhận «row» từ bên gọi.
+   * Điểm gọi chính gồm «trim», «test», «formatRoomCode», «onUpdateEmail».
+   * Các lời gọi cập nhật gồm «setEmailError», «setSavingEmailId», «setEditingEmails».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H01302 nhận thao tác từ E01498.
+   */
   const handleSaveInlineEmail = async row => {
     const val = (editingEmails[row.rowKey] || '').trim();
     if (!val || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
@@ -94,7 +136,7 @@ export default function InvoiceCreateConfirmModal({
   return (
     <Modal
       title={`Xác nhận tạo hóa đơn ${isUtilities ? 'điện & nước' : 'tiền phòng & dịch vụ'} (${rows.length} phòng) · Tháng ${formatBillingMonth(month)}`}
-      onClose={busy ? undefined : onClose}
+      /* onClose của Modal chuyển tới busy ? undefined : onClose. E01494. */ onClose={busy ? undefined : onClose}
       className="hb-send-modal"
     >
       <div className="hb-send-shell">
@@ -127,7 +169,7 @@ export default function InvoiceCreateConfirmModal({
                 </span>
               </div>
             </div>
-            <Link to={billingSettingsPath(propertyId)} className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onClose}>
+            <Link /* Đích theo to. E01495 → H03189. */ to={billingSettingsPath(propertyId)} className="hb-btn hb-btn-secondary hb-btn-sm" /* onClick của Link chuyển tới onClose. E01496. Tra nơi truyền E00701. */ onClick={onClose}>
               <Settings size={13} aria-hidden="true" />
               <span>Thiết lập</span>
             </Link>
@@ -204,7 +246,7 @@ export default function InvoiceCreateConfirmModal({
                               type="email"
                               placeholder="Nhập email người thuê..."
                               value={editingEmails[row.rowKey] ?? ''}
-                              onChange={e => setEditingEmails(prev => ({ ...prev, [row.rowKey]: e.target.value }))}
+                              /* «Nhập email người thuê...» · hiển thị phụ thuộc nhánh của hasEmail · cập nhật qua setEditingEmails. E01497. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setEditingEmails(prev => ({ ...prev, [row.rowKey]: e.target.value }))}
                               style={{
                                 fontSize: '0.78rem',
                                 padding: '4px 8px',
@@ -219,7 +261,7 @@ export default function InvoiceCreateConfirmModal({
                                 className="hb-btn hb-btn-secondary hb-btn-sm"
                                 style={{ padding: '4px 8px', minHeight: 28, fontSize: '0.76rem' }}
                                 disabled={savingEmailId === row.tenancyId}
-                                onClick={() => void handleSaveInlineEmail(row)}
+                                /* khóa khi savingEmailId === row.tenancyId · hiển thị phụ thuộc row.tenancyId · xét !val || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) · cập nhật qua setEmailError, setSavingEmailId, setEditingEmails. E01498 → H01302. Tra nơi truyền E00702. Đích có thể có A00326. */ onClick={() => void handleSaveInlineEmail(row)}
                               >
                                 {savingEmailId === row.tenancyId ? (
                                   <LoaderCircle size={12} className="spin" />
@@ -293,14 +335,14 @@ export default function InvoiceCreateConfirmModal({
             Tự động chống tạo trùng và lưu snapshot thông tin nhận tiền tại thời điểm phát hành.
           </span>
           <div className="hb-send-footer-actions">
-            <button type="button" className="hb-btn hb-btn-secondary hb-btn-lg" disabled={busy} onClick={onClose}>
+            <button type="button" className="hb-btn hb-btn-secondary hb-btn-lg" disabled={busy} /* «Hủy» · khóa khi busy. E01499. Tra nơi truyền E00701. */ onClick={onClose}>
               Hủy
             </button>
             <MotionButton
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-lg"
               disabled={busy || rows.length === 0}
-              onClick={() =>
+              /* khóa khi busy || rows.length === 0. E01500. Tra nơi truyền E00703. Đích có thể có A00313. */ onClick={() =>
                 onSaveDrafts?.({
                   propertyId,
                   month,
@@ -321,7 +363,7 @@ export default function InvoiceCreateConfirmModal({
               type="button"
               className="hb-btn hb-btn-primary hb-btn-lg"
               disabled={busy || rows.length === 0}
-              onClick={() =>
+              /* khóa khi busy || rows.length === 0. E01501. Tra nơi truyền E00704. Đích có thể có A00314. */ onClick={() =>
                 onConfirmCreateAndSend?.({
                   propertyId,
                   month,

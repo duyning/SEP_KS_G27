@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho tìm phòng.
+ * Phụ thuộc nội bộ gồm «AccommodationRecommendationService.java».
+ * Điểm đọc đầu tiên gồm «SimpleAccommodationQuery», «parse», «amountInVnd».
+ * SimpleAccommodationQuery.java · F01861 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.service.AccommodationRecommendationService.Criteria;
@@ -9,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+/* Cung cấp «SimpleAccommodationQuery» trong phạm vi tìm phòng. */
 final class SimpleAccommodationQuery {
     private static final Pattern INTRO = Pattern.compile(
             "^(?:(?:toi|minh|em) (?:muon|can) )?(?:tim )?phong(?: tro)?(?: |$)");
@@ -32,8 +40,15 @@ final class SimpleAccommodationQuery {
             Map.entry("nha ve sinh rieng", "privateBathroom"), Map.entry("cua so", "window"),
             Map.entry("thang may", "elevator"));
 
+    /* Khởi tạo «SimpleAccommodationQuery» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private SimpleAccommodationQuery() {}
 
+    /*
+     * Thao tác chính đi qua «AccommodationService.normalized», «INTRO.matcher», «SEPARATOR.split», «clause.strip», «PRICE_CAP.matcher».
+     * Đầu vào gồm «description» · mô tả (String).
+     * Trả về «Optional<Criteria>».
+     * Điểm dừng trong thân hàm gồm «(maxBudget != null) → trả về sớm», «(maxBudget == null || maxBudget.signum() <= 0 || maxBudget.compareTo(MAX_BUDGET) > 0) → trả về sớm», «(amenity == null) → trả về sớm».
+     */
     static Optional<Criteria> parse(String description) {
         var normalized = AccommodationService.normalized(description).replaceAll("[\\s\\p{Zs}]+", " ").strip();
         var text = INTRO.matcher(normalized).replaceFirst("").strip().replaceFirst("[.!]+$", "");
@@ -60,6 +75,13 @@ final class SimpleAccommodationQuery {
         return Optional.of(new Criteria(null, maxBudget, "all", "all", null, null, List.copyOf(amenities)));
     }
 
+    /*
+     * Thao tác chính đi qua «WHOLE_VND.matcher», «amount.replace», «SCALED_AMOUNT.matcher».
+     * Đầu vào gồm «amount» · số tiền (String), «unit» (String).
+     * Trả về «BigDecimal».
+     * Điểm dừng trong thân hàm gồm «(places == 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «SimpleAccommodationQuery.parse».
+     */
     private static BigDecimal amountInVnd(String amount, String unit) {
         int places = unit == null ? 0 : switch (unit) {
             case "trieu", "tr" -> 6;

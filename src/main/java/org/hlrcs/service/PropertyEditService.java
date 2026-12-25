@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationResponse.java», «Service.java», «RegistrationStatus.java», «PropertyRegistrationRepository.java», «PropertyRepository.java», «UserRepository.java», «AuthService.java».
+ * Được tham chiếu từ «HostOnboardingController.java», «PropertyRegistrationController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyEditService», «Edit», «owned», «target», «assertEditable», «token», «edit».
+ * PropertyEditService.java · F01809 · docs/modules/M05.md. Bảng liên quan gồm property_registrations, properties, users, property_submission_events.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -19,6 +27,7 @@ import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/* Cung cấp «PropertyEditService» trong phạm vi nhà trọ · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class PropertyEditService {
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
@@ -31,18 +40,43 @@ public class PropertyEditService {
     private final PropertyRegistrationService validation;
     private final ObjectMapper json;
     private final org.springframework.context.ApplicationEventPublisher publisher;
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Edit». */
     public record Edit(Integer registrationId,Integer propertyId,String mode,String status,String reasonNote,
         List<String> requestedFields,Map<String,String> fieldNotes,Set<String> editableFields,boolean legacyScope,PropertyRegistrationRequest details,
         List<Attachment> photos,List<Attachment> documents,String versionToken,boolean reverificationRequired,List<String> reverificationReasons) {}
+    /*
+     * Thao tác chính đi qua «registrations.findById», «registration.getUser», «auth.getCurrentUser».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «PropertyRegistration» với các giá trị trực tiếp như «registration».
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(!registration.getUser().getUserId().equals(auth.getCurrentUser().getUserId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyEditService.edit».
+     * H08345 · property_registrations.
+     */
     private PropertyRegistration owned(Integer id) {
         var registration=registrations.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy hồ sơ."));
         if(!registration.getUser().getUserId().equals(auth.getCurrentUser().getUserId()))throw new ResourceNotFoundException("Không tìm thấy hồ sơ.");
         return registration;
     }
+    /*
+     * Thao tác chính đi qua «properties.findByOwner_UserIdOrderByPropertyIdAsc», «row.getUser», «candidates.stream», «row.getTargetPropertyId», «p.getPropertyId».
+     * Đầu vào gồm «row» (PropertyRegistration).
+     * Trả về «Property».
+     * Điểm gọi trong mã gồm «PropertyEditService.edit», «PropertyEditService.submit».
+     * H08346 · properties.
+     */
     private Property target(PropertyRegistration row) {
         var candidates=properties.findByOwner_UserIdOrderByPropertyIdAsc(row.getUser().getUserId());
         return candidates.stream().filter(p->row.getTargetPropertyId()!=null?row.getTargetPropertyId().equals(p.getPropertyId()):p.getRegistration()!=null&&row.getRegistrationId().equals(p.getRegistration().getRegistrationId())).findFirst().orElse(null);
     }
+    /*
+     * Thao tác chính đi qua «row.getStatus», «property.isReverificationRequired», «property.getRegistration», «row.getRegistrationId», «row.getTargetPropertyId».
+     * Đầu vào gồm «row» (PropertyRegistration), «property» (Property).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(row.getStatus() == RegistrationStatus.APPROVED && property != null && property.isReverificationRequired()) → dừng bằng ngoại lệ», «(row.getStatus() == RegistrationStatus.PENDING) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyEditService.edit», «PropertyEditService.submit».
+     * H08347 · property_registrations.
+     */
     private void assertEditable(PropertyRegistration row,Property property) {
         if(row.getStatus()==RegistrationStatus.APPROVED && property!=null && property.isReverificationRequired())
             throw new AppException("Nhà trọ đang chờ tái xác minh. Vui lòng mở hồ sơ thay đổi cần bổ sung hoặc bị từ chối để gửi lại.",HttpStatus.CONFLICT);
@@ -51,12 +85,28 @@ public class PropertyEditService {
         if(row.getTargetPropertyId()!=null&&row.getStatus()!=RegistrationStatus.APPROVED && (property==null||property.getRegistration()==null||!Objects.equals(row.getBaseRegistrationId(),property.getRegistration().getRegistrationId())))throw new AppException("Nhà trọ đã có phiên bản mới hơn. Vui lòng tải lại.",HttpStatus.CONFLICT);
         if(property!=null && row.getStatus()==RegistrationStatus.APPROVED && registrations.findByUser_UserIdOrderByCreatedAtDesc(row.getUser().getUserId()).stream().anyMatch(r->property.getPropertyId().equals(r.getTargetPropertyId())&&(r.getStatus()==RegistrationStatus.PENDING||r.getStatus()==RegistrationStatus.NEEDS_SUPPLEMENT)))throw new AppException("Nhà trọ đã có đề nghị thay đổi đang xử lý. Vui lòng mở đề nghị đó.",HttpStatus.CONFLICT);
     }
+    /*
+     * Thao tác chính đi qua «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «row.getRegistrationId», «file.getDocumentId», «HexFormat.of», «MessageDigest.getInstance».
+     * Đầu vào gồm «row» (PropertyRegistration).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PropertyEditService.edit», «PropertyEditService.submit».
+     */
     private String token(PropertyRegistration row) {
         try {
             String ids=documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(row.getRegistrationId()).stream().map(file->file.getDocumentId().toString()).reduce("",(a,b)->a+","+b);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((row.getRegistrationId()+"|"+row.getStatus()+"|"+row.getReviewedAt()+"|"+row.getSubmittedAt()+"|"+row.getRegistrationDetails()+"|"+row.getRequestedFieldsJson()+"|"+Objects.toString(row.getFieldNotesJson(),"")+"|"+ids).getBytes(StandardCharsets.UTF_8)));
         }catch(java.security.NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
     }
+    /*
+     * Thao tác chính đi qua «owned», «target», «assertEditable», «row.getRegistrationDetails», «json.readValue».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Edit».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(row.getRegistrationDetails() == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostOnboardingController.edit», «PropertyRegistrationController.edit».
+     */
     @Transactional(readOnly=true)
     public Edit edit(Integer id) {
         var row=owned(id);var property=target(row);assertEditable(row,property);
@@ -71,10 +121,27 @@ public class PropertyEditService {
         return new Edit(id,property==null?null:property.getPropertyId(),row.getStatus()==RegistrationStatus.APPROVED?"CHANGE_REQUEST":"RESUBMIT",row.getStatus().name(),row.getReasonNote(),requested,RegistrationEditPolicy.fieldNotes(row,json),
             RegistrationEditPolicy.allowed(row,json),row.getStatus()==RegistrationStatus.NEEDS_SUPPLEMENT&&requested.isEmpty(),form,photos,files,token(row),property!=null&&property.isReverificationRequired(),PropertyReverification.reasons(row.getReverificationReasonsJson(),json));
     }
+    /*
+     * Thao tác chính đi qua «submit».
+     * Đầu vào gồm «id» · định danh (Integer), «edit» (PropertyResubmissionRequest), «photos» (List<MultipartFile>), «ownership» (MultipartFile), «idCard» (MultipartFile), «fireSafety» (MultipartFile).
+     * Trả về «PropertyRegistrationResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostOnboardingController.resubmit», «PropertyRegistrationController.resubmit», «PropertyEditService.submit».
+     */
     @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PropertyRegistrationResponse submit(Integer id,PropertyResubmissionRequest edit,List<MultipartFile> photos,MultipartFile ownership,MultipartFile idCard,MultipartFile fireSafety) throws IOException {
         return submit(id,edit,photos,ownership,idCard,fireSafety,null);
     }
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate», «auth.getCurrentUser», «registrations.findForReview», «row.getUser», «owner.getUserId».
+     * Đầu vào gồm «id» · định danh (Integer), «edit» (PropertyResubmissionRequest), «photos» (List<MultipartFile>), «ownership» (MultipartFile), «idCard» (MultipartFile), «fireSafety» (MultipartFile), «idCardBack» (MultipartFile).
+     * Trả về «PropertyRegistrationResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «ResourceNotFoundException», «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!row.getUser().getUserId().equals(owner.getUserId())) → dừng bằng ngoại lệ», «(!token(row).equals(edit.versionToken())) → dừng bằng ngoại lệ», «(key.equals(…)) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «HostOnboardingController.resubmit», «PropertyRegistrationController.resubmit», «PropertyEditService.submit».
+     * H08351 · users, property_registrations, properties.
+     */
     @Transactional(rollbackFor=Exception.class,isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public PropertyRegistrationResponse submit(Integer id,PropertyResubmissionRequest edit,List<MultipartFile> photos,MultipartFile ownership,MultipartFile idCard,MultipartFile fireSafety,MultipartFile idCardBack) throws IOException {
         var owner=users.findForRegistrationUpdate(auth.getCurrentUser().getUserId()).orElseThrow();
@@ -154,6 +221,13 @@ public class PropertyEditService {
         publisher.publishEvent(new AutomaticVerificationAssignment.Submitted(destination.getRegistrationId()));
         return PropertyRegistrationResponse.from(destination);
     }
+    /*
+     * Thao tác chính đi qua «current.stream», «kind.equals», «file.getDocumentType», «Arrays.equals», «previous.getFileContent».
+     * Đầu vào gồm «current» (List<PropertyDocument>), «replacement» (MultipartFile), «kind» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(replacement == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyEditService.submit».
+     */
     private boolean changedDocument(List<PropertyDocument> current, MultipartFile replacement, String kind) throws IOException {
         if(replacement==null)return false;
         var previous=current.stream().filter(file->kind.equals(file.getDocumentType())).findFirst().orElse(null);

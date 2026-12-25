@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý thuê phòng · hợp đồng.
+ * Phụ thuộc nội bộ gồm «RentalContractScanPanel.jsx», «TenantIdentityUpload.jsx», «VndMoneyInput.jsx», «ContractGroupStatusCard.jsx», «MotionUI.jsx», «rental-contracts.js».
+ * Được tham chiếu từ «RoomStatusModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RentalContractEditor», «blanks», «handleScanWorking», «updateScanSession», «systemSections», «update», «updateOccupants».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RentalContractEditor.jsx · F00216 · docs/modules/M03.md.
+ */
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {
   AlertTriangle,
@@ -35,6 +44,14 @@ import {
   serializeSystemTermsSections,
 } from '../services/rental-contracts.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «landlordIdentityStatus==='scanning'», «mode!=='scan'||step!==CONTRACT_STEP.SOURCE», «draft.template==='OWNER_SCAN'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft.terms]», «useEffect [selected]», «useEffect [mode,step,onScanVerifyWideChange]».
+ * Điểm gọi chính gồm «useState», «useRef», «contractOccupants», «contractBlanks», «rooms.find», «onScanVerifyWideChange».
+ * Các lời gọi cập nhật gồm «setScanAppliedNote», «setPendingTemplate», «setConfirmCommon», «setOpenClauses».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RentalContractEditor({
   step,
   rooms,
@@ -63,28 +80,39 @@ export default function RentalContractEditor({
   setScanSessions,
   onScanVerifyWideChange,
 }){
+  /* Trạng thái «landlordExpanded» được cập nhật qua «setLandlordExpanded». */
   const [landlordExpanded,setLandlordExpanded]=useState(false);
+  /* Trạng thái «tenantExtraOpen» được cập nhật qua «setTenantExtraOpen». K00632 · Nơi đặt lại gồm applyIdentity. */
   const [tenantExtraOpen,setTenantExtraOpen]=useState(false);
+  /* Trạng thái «openClauses» được cập nhật qua «setOpenClauses» trong «RentalContractEditor». K00633 · Nơi đặt lại gồm applyTemplateChoice, toggleClause, toggleAllClauses. */
   const [openClauses,setOpenClauses]=useState(()=>new Set(['1']));
+  /* Trạng thái «pendingTemplate» được cập nhật qua «setPendingTemplate» trong «RentalContractEditor». K00634 · Nơi đặt lại gồm changeMode, applyTemplateChoice, requestTemplateChange. */
   const [pendingTemplate,setPendingTemplate]=useState(null);
+  /* Trạng thái «confirmCommon» được cập nhật qua «setConfirmCommon» trong «RentalContractEditor». K00635 · Nơi đặt lại gồm executeApplyCommon. */
   const [confirmCommon,setConfirmCommon]=useState(false);
+  /* Trạng thái «scanBusy» được cập nhật qua «setScanBusy». K00636 · Nơi đặt lại gồm handleScanWorking. */
   const [scanBusy,setScanBusy]=useState(false);
+  /* Trạng thái «scanAppliedNote» được cập nhật qua «setScanAppliedNote» trong «RentalContractEditor». K00637 · Nơi đặt lại gồm applyTemplateChoice, handleApplyScannedTranscript. */
   const [scanAppliedNote,setScanAppliedNote]=useState('');
+  /* Giữ «nextOccupant» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const nextOccupant=useRef(1);
 
   const draft=drafts[selected];
   const landlordPreparing=landlordIdentityStatus==='loading'||landlordIdentityStatus==='scanning';
   const landlordProgress=landlordIdentityStatus==='scanning'
-    ? 'AI đang đọc ảnh CCCD Bên A để bổ sung thông tin…'
-    : 'Đang đọc mã QR trên CCCD Bên A bằng ZXing…';
+    ? 'Đang lấy thông tin CCCD Bên A. Bạn có thể tiếp tục nhập thông tin.'
+    : 'Đang kiểm tra thông tin CCCD Bên A…';
   const occupants=contractOccupants(draft);
   const mode=draft.sourceMode;
   const isHouse=draft.template===HOUSE_RENTAL_TEMPLATE;
+  /* Tính lại «blanks» khi phụ thuộc thay đổi, gồm «draft.terms». */
+  /* Điểm gọi chính gồm «contractBlanks». */
   const blanks=useMemo(()=>contractBlanks(draft.terms),[draft.terms]);
   const room=rooms.find(r=>r.roomId===selected)||rooms[0];
   const roomErrors=errors[selected]||{};
   const currentScanSession=scanSessions[selected]||{step:1,files:[],consent:false,pages:[],activePageId:null};
 
+  /* Hiệu ứng liên quan đến «setScanAppliedNote», «setPendingTemplate», «setConfirmCommon» khi phụ thuộc thay đổi, gồm «selected». */
   useEffect(()=>{
     setScanAppliedNote('');
     setPendingTemplate(null);
@@ -98,11 +126,24 @@ export default function RentalContractEditor({
     }
   },[mode,step,onScanVerifyWideChange]);
 
+  /*
+   * Điểm gọi chính gồm «onWorkingChange».
+   * Nhận «working» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setScanBusy».
+   * H00741 nhận thao tác từ E00552.
+   */
   const handleScanWorking=working=>{
     setScanBusy(working);
     onWorkingChange?.(working);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof updater==='function'».
+   * Nhận «updater» từ bên gọi.
+   * Điểm gọi chính gồm «updater».
+   * Các lời gọi cập nhật gồm «setScanSessions».
+   * H00742 nhận thao tác từ E00550.
+   */
   const updateScanSession=updater=>{
     setScanSessions?.(prev=>{
       const base=prev[selected]||{step:1,files:[],consent:false,pages:[],activePageId:null};
@@ -125,12 +166,26 @@ export default function RentalContractEditor({
   );
   const showTenantExtra=tenantExtraOpen||tenantExtraHasDataOrError;
 
+  /* Tính lại «systemSections» khi phụ thuộc thay đổi, gồm «draft.template», «draft.terms». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «draft.template==='OWNER_SCAN'».
+   * Điểm gọi chính gồm «parseSystemTermsSections».
+   */
   const systemSections=useMemo(()=>{
     if(draft.template==='OWNER_SCAN')return null;
     return parseSystemTermsSections(draft.terms);
   },[draft.template,draft.terms]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «LANDLORD_IDENTITY_FIELDS.includes(key)», «key==='reviewed'», «key!=='reviewed'».
+   * Nhận «key», «value» từ bên gọi.
+   * Điểm gọi chính gồm «LANDLORD_IDENTITY_FIELDS.includes», «clearError».
+   * Các lời gọi cập nhật gồm «setDrafts».
+   * Điểm gọi trong mã gồm «changeMode», «updateClauseBody».
+   * H00744 nhận thao tác từ E00566, E00569, E00570.
+   */
   const update=(key,value)=>{
+    if(key.startsWith('landlord'))setLandlordExpanded(true);
     setDrafts(previous=>({
       ...previous,
       [selected]:{
@@ -146,6 +201,13 @@ export default function RentalContractEditor({
     if(key!=='reviewed')clearError?.(selected,'reviewed');
   };
 
+  /*
+   * Điểm gọi chính gồm «change», «clearError».
+   * Nhận «change», «include» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDrafts».
+   * Điểm gọi trong mã gồm «addOccupant», «chooseOccupants», «applyIdentity».
+   * H00745 nhận thao tác từ E00563.
+   */
   const updateOccupants=(change,include)=>{
     setDrafts(previous=>({
       ...previous,
@@ -160,17 +222,35 @@ export default function RentalContractEditor({
     clearError?.(selected,'reviewed');
   };
 
+  /*
+   * Điểm gọi chính gồm «updateOccupants».
+   * Điểm gọi trong mã gồm «chooseOccupants».
+   * H00746 nhận thao tác từ E00565.
+   */
   const addOccupant=()=>{
     const key=`new-${nextOccupant.current++}`;
     updateOccupants(people=>[...people,{key,name:'',identity:''}],true);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «include&&!draft.additionalOccupants.length».
+   * Nhận «include» từ bên gọi.
+   * Điểm gọi chính gồm «addOccupant», «updateOccupants», «clearError».
+   * H00747 nhận thao tác từ E00561.
+   */
   const chooseOccupants=include=>{
     if(include&&!draft.additionalOccupants.length)addOccupant();
     else updateOccupants(people=>people,include);
     clearError?.(selected,'tenantIdentity');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «occupant», «person.key!==occupant.key», «birthDate||identityDate||identityPlace».
+   * Nhận «{name,identity,address,birthDate,identityDate,identityPlace}», «occupant=null» từ bên gọi.
+   * Điểm gọi chính gồm «updateOccupants», «people.map», «filter», «Boolean», «trim», «String».
+   * Các lời gọi cập nhật gồm «setDrafts», «setTenantExtraOpen».
+   * H00748 nhận thao tác từ E00560, E00564.
+   */
   const applyIdentity=({name,identity,address,birthDate,identityDate,identityPlace},occupant=null)=>{
     const fields={name,identity,address,birthDate,identityDate};
     if(occupant){
@@ -195,6 +275,12 @@ export default function RentalContractEditor({
     clearError?.(selected,'reviewed');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!draft.terms?.trim()», «draft.template==='OWNER_SCAN'», «!baseTemplate».
+   * Điểm gọi chính gồm «draft.terms.trim», «catalog.templates.find», «baseTemplate.terms.trim».
+   * Điểm gọi trong mã gồm «RentalContractEditor», «requestTemplateChange».
+   * H00749 được tham chiếu từ RentalContractEditor, requestTemplateChange.
+   */
   const isTermsCustomized=()=>{
     if(!draft.terms?.trim())return false;
     if(draft.template==='OWNER_SCAN')return true;
@@ -203,12 +289,26 @@ export default function RentalContractEditor({
     return draft.terms.trim()!==baseTemplate.terms.trim();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next!==mode».
+   * Nhận «next» từ bên gọi.
+   * Điểm gọi chính gồm «update», «clearError».
+   * Các lời gọi cập nhật gồm «setPendingTemplate».
+   * H00750 nhận thao tác từ E00545, E00546.
+   */
   const changeMode=next=>{
     setPendingTemplate(null);
     if(next!==mode)update('sourceMode',next);
     clearError?.(selected,'source');
   };
 
+  /*
+   * Điểm gọi chính gồm «clearError».
+   * Nhận «template» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDrafts», «setPendingTemplate», «setScanAppliedNote», «setOpenClauses».
+   * Điểm gọi trong mã gồm «requestTemplateChange».
+   * H00751 nhận thao tác từ E00555.
+   */
   const applyTemplateChoice=template=>{
     setDrafts(previous=>({
       ...previous,
@@ -232,6 +332,13 @@ export default function RentalContractEditor({
     setOpenClauses(new Set(['1']));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «id===draft.template», «!template», «isTermsCustomized()».
+   * Nhận «id» · định danh từ bên gọi.
+   * Điểm gọi chính gồm «catalog.templates.find», «isTermsCustomized», «applyTemplateChoice».
+   * Các lời gọi cập nhật gồm «setPendingTemplate».
+   * H00752 nhận thao tác từ E00548.
+   */
   const requestTemplateChange=id=>{
     if(id===draft.template)return;
     const template=catalog?.templates.find(t=>t.id===id);
@@ -243,12 +350,25 @@ export default function RentalContractEditor({
     applyTemplateChoice(template);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!systemSections», «idx===index».
+   * Nhận «index», «newBody» từ bên gọi.
+   * Điểm gọi chính gồm «systemSections.map», «update», «serializeSystemTermsSections».
+   * H00753 nhận thao tác từ E00580.
+   */
   const updateClauseBody=(index,newBody)=>{
     if(!systemSections)return;
     const next=systemSections.map((sec,idx)=>idx===index?{...sec,body:newBody}:sec);
     update('terms',serializeSystemTermsSections(next));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(clauseIndex)».
+   * Nhận «clauseIndex» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setOpenClauses».
+   * H00754 nhận thao tác từ E00579.
+   */
   const toggleClause=clauseIndex=>{
     setOpenClauses(previous=>{
       const next=new Set(previous);
@@ -259,11 +379,24 @@ export default function RentalContractEditor({
   };
 
   const allClausesOpen=Boolean(systemSections&&systemSections.every(sec=>openClauses.has(sec.index)));
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!systemSections», «allClausesOpen».
+   * Điểm gọi chính gồm «systemSections.map».
+   * Các lời gọi cập nhật gồm «setOpenClauses».
+   * H00755 nhận thao tác từ E00578.
+   */
   const toggleAllClauses=()=>{
     if(!systemSections)return;
     setOpenClauses(allClausesOpen?new Set():new Set(systemSections.map(sec=>sec.index)));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «previous[selected].terms===terms».
+   * Nhận «{terms,fullScannedTranscript,sourceName,scanFullDocument}» từ bên gọi.
+   * Điểm gọi chính gồm «clearError».
+   * Các lời gọi cập nhật gồm «setDrafts», «setPendingTemplate», «setScanAppliedNote».
+   * H00756 nhận thao tác từ E00551.
+   */
   const handleApplyScannedTranscript=({terms,fullScannedTranscript,sourceName,scanFullDocument})=>{
     setDrafts(previous=>({
       ...previous,
@@ -294,6 +427,12 @@ export default function RentalContractEditor({
     return other.template==='OWNER_SCAN'||!base||other.terms.trim()!==base.terms.trim();
   });
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «d.template===draft.template&&d.terms===draft.terms».
+   * Điểm gọi chính gồm «map».
+   * Các lời gọi cập nhật gồm «setDrafts», «setConfirmCommon».
+   * H00757 nhận thao tác từ E00582, E00584.
+   */
   const executeApplyCommon=()=>{
     setDrafts(previous=>Object.fromEntries(Object.entries(previous).map(([id,d])=>[
       id,
@@ -316,9 +455,6 @@ export default function RentalContractEditor({
         landlordIdentityPlace:draft.landlordIdentityPlace,
         editedLandlordFields:draft.editedLandlordFields,
         paymentMethod:draft.paymentMethod,
-        electricityPrice:draft.electricityPrice,
-        waterPrice:draft.waterPrice,
-        waterUnit:draft.waterUnit,
         internetPrice:draft.internetPrice,
         servicePrice:draft.servicePrice,
         reviewed:false,
@@ -327,6 +463,14 @@ export default function RentalContractEditor({
     setConfirmCommon(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «multiline», «fullWidth», «error».
+   * Nhận «key», «giá trị theo khai báo» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «RentalContractEditor», «field».
+   * H00758 được tham chiếu từ RentalContractEditor, field.
+   */
   const renderField=(key,{required=false,maxLength=150,type='text',placeholder='',autoComplete='off',fullWidth=false,labelText,multiline=false,
     id=`contract-${selected}-${key}`,error=roomErrors[key],value=draft[key],onChange=value=>update(key,value),...props}={})=>{
     const Control=multiline?'textarea':'input';
@@ -339,7 +483,7 @@ export default function RentalContractEditor({
         <Control
           id={id}
           value={value||''}
-          onChange={e=>onChange(e.target.value)}
+          /* «placeholder» · xét item.key===person.key. E00544 → H00760. */ onChange={e=>onChange(e.target.value)}
           type={multiline?undefined:type}
           maxLength={maxLength}
           placeholder={placeholder}
@@ -371,18 +515,18 @@ export default function RentalContractEditor({
             </div>
 
             <div className="rc-modes" role="group" aria-label="Cách tạo hợp đồng">
-              <MotionButton type="button" aria-pressed={mode==='template'} onClick={()=>changeMode('template')}>
+              <MotionButton type="button" aria-pressed={mode==='template'} /* «Mẫu hệ thống» · hiển thị phụ thuộc step===CONTRACT_STEP.SOURCE · xét next!==mode · cập nhật qua setPendingTemplate. E00545 → H00750. */ onClick={()=>changeMode('template')}>
                 <FileText size={16}/> Mẫu hệ thống
               </MotionButton>
-              <MotionButton type="button" aria-pressed={mode==='scan'} onClick={()=>changeMode('scan')}>
+              <MotionButton type="button" aria-pressed={mode==='scan'} /* «Quét mẫu của tôi» · hiển thị phụ thuộc step===CONTRACT_STEP.SOURCE · xét next!==mode · cập nhật qua setPendingTemplate. E00546 → H00750. */ onClick={()=>changeMode('scan')}>
                 <ScanLine size={16}/> Quét mẫu của tôi
               </MotionButton>
             </div>
 
             {landlordPreparing&&(
               <div className="rc-consent-box">
-                <p className="rc-consent-sub" role="status">{landlordProgress} Bạn có thể chọn mẫu trong lúc chờ.</p>
-                <MotionButton type="button" className="p-button rc-btn-compact" onClick={onSkipLandlordPreparation}>
+                <p className="rc-consent-sub" role="status">{landlordProgress}</p>
+                <MotionButton type="button" className="p-button rc-btn-compact" /* «Bỏ qua bước đọc CCCD» · hiển thị phụ thuộc landlordPreparing. E00547. Tra nơi truyền E00807. */ onClick={onSkipLandlordPreparation}>
                   Bỏ qua bước đọc CCCD
                 </MotionButton>
               </div>
@@ -404,7 +548,7 @@ export default function RentalContractEditor({
                     return <label className="rc-template-option" key={template.id}>
                       <input type="radio" name={`contract-template-${selected}`} value={template.id}
                         aria-labelledby={titleId} checked={draft.template===template.id}
-                        onChange={()=>requestTemplateChange(template.id)}/>
+                        /* hiển thị phụ thuộc nhánh của catalog · xét id===draft.template · cập nhật qua setPendingTemplate. E00548 → H00752. */ onChange={()=>requestTemplateChange(template.id)}/>
                       <span className={'rc-template-thumbnail'+(isHouseCard?' is-house':'')} aria-hidden="true">
                         <span className="rc-template-paper-title"/>
                         {Array.from({length:isHouseCard?4:3},(_,index)=><span key={index}/>)}
@@ -419,7 +563,7 @@ export default function RentalContractEditor({
                 {catalogError&&(
                   <div className="rc-inline-alert is-error" role="alert">
                     <span>{catalogError}</span>
-                    <MotionButton className="p-button rc-btn-compact" type="button" onClick={onRetryCatalog}>Tải lại mẫu</MotionButton>
+                    <MotionButton className="p-button rc-btn-compact" type="button" /* «Tải lại mẫu» · hiển thị phụ thuộc catalogError. E00549. Tra nơi truyền E00808. */ onClick={onRetryCatalog}>Tải lại mẫu</MotionButton>
                   </div>
                 )}
               </fieldset>
@@ -431,10 +575,10 @@ export default function RentalContractEditor({
                 scanAvailable={Boolean(catalog?.scanAvailable)}
                 scanProvider={catalog?.scanProvider}
                 session={currentScanSession}
-                onSessionChange={updateScanSession}
-                onApply={handleApplyScannedTranscript}
-                onWorkingChange={handleScanWorking}
-                onVerifyActiveChange={onScanVerifyWideChange}
+                /* hiển thị phụ thuộc nhánh của mode==='template' · xét typeof updater==='function' · cập nhật qua setScanSessions. E00550 → H00742. */ onSessionChange={updateScanSession}
+                /* hiển thị phụ thuộc nhánh của mode==='template' · xét previous[selected].terms===terms · cập nhật qua setDrafts, setPendingTemplate, setScanAppliedNote. E00551 → H00756. */ onApply={handleApplyScannedTranscript}
+                /* hiển thị phụ thuộc nhánh của mode==='template' · cập nhật qua setScanBusy. E00552 → H00741. Tra nơi truyền E00809. */ onWorkingChange={handleScanWorking}
+                /* hiển thị phụ thuộc nhánh của mode==='template'. E00553. Tra nơi truyền E00810. */ onVerifyActiveChange={onScanVerifyWideChange}
               />
             )}
 
@@ -445,10 +589,10 @@ export default function RentalContractEditor({
                   <span>Đổi sang mẫu <strong>{pendingTemplate.name}</strong> sẽ ghi đè nội dung điều khoản hiện tại của phòng {room.roomNumber}.</span>
                 </div>
                 <div className="rc-inline-actions">
-                  <MotionButton type="button" className="p-button rc-btn-compact" onClick={()=>setPendingTemplate(null)}>
+                  <MotionButton type="button" className="p-button rc-btn-compact" /* «Hủy» · hiển thị phụ thuộc pendingTemplate · cập nhật qua setPendingTemplate. E00554. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setPendingTemplate(null)}>
                     Hủy
                   </MotionButton>
-                  <MotionButton type="button" className="p-button primary rc-btn-compact" onClick={()=>applyTemplateChoice(pendingTemplate)}>
+                  <MotionButton type="button" className="p-button primary rc-btn-compact" /* «Xác nhận đổi mẫu» · hiển thị phụ thuộc pendingTemplate · cập nhật qua setDrafts, setPendingTemplate, setScanAppliedNote. E00555 → H00751. */ onClick={()=>applyTemplateChoice(pendingTemplate)}>
                     Xác nhận đổi mẫu
                   </MotionButton>
                 </div>
@@ -486,7 +630,7 @@ export default function RentalContractEditor({
                   type="button"
                   className="p-button rc-btn-compact"
                   aria-expanded={showLandlordFields}
-                  onClick={()=>setLandlordExpanded(v=>!v)}
+                  /* hiển thị phụ thuộc !landlordNeedsInput&&!isHouse · cập nhật qua setLandlordExpanded. E00556. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setLandlordExpanded(v=>!v)}
                 >
                   {showLandlordFields?<><ChevronUp size={14}/> Thu gọn</>:<><Pencil size={14}/> Chỉnh sửa</>}
                 </MotionButton>
@@ -494,7 +638,7 @@ export default function RentalContractEditor({
             </div>
 
             {landlordPreparing&&(
-              <MotionButton type="button" className="p-button rc-btn-compact" onClick={onSkipLandlordPreparation}>
+              <MotionButton type="button" className="p-button rc-btn-compact" /* «Bỏ qua bước đọc CCCD» · hiển thị phụ thuộc landlordPreparing. E00557. Tra nơi truyền E00807. */ onClick={onSkipLandlordPreparation}>
                 Bỏ qua bước đọc CCCD
               </MotionButton>
             )}
@@ -502,13 +646,13 @@ export default function RentalContractEditor({
               (!draft.landlordIdentity||!draft.landlordAddress)&&(
                 <div className="rc-consent-box">
                   <p id={`rc-landlord-scan-help-${selected}`} className="rc-consent-sub">
-                    Nếu mã QR thiếu thông tin, NestHub sẽ gửi ảnh đã nộp tới {catalog.tenantIdentityScanProvider||'dịch vụ đọc ảnh'} để AI đọc.
+                    Nếu mã QR thiếu thông tin, NestHub chỉ gửi ảnh mặt trước CCCD đã nộp tới {catalog.tenantIdentityScanProvider||'dịch vụ đọc ảnh'} để AI đọc.
                   </p>
                   <MotionButton
                     type="button"
                     className="p-button rc-btn-compact"
                     aria-describedby={`rc-landlord-scan-help-${selected}`}
-                    onClick={onScanLandlordIdentity}
+                    /* hiển thị phụ thuộc biểu thức tại chỗ. E00558. Tra nơi truyền E00805. */ onClick={onScanLandlordIdentity}
                   >
                     <ScanLine size={14} aria-hidden="true"/>
                     {landlordScanError?'Quét lại ảnh đã nộp':'Quét ảnh đã nộp'}
@@ -519,8 +663,8 @@ export default function RentalContractEditor({
             {!landlordPreparing&&(!draft.landlordIdentity||!draft.landlordAddress)&&(
               <TenantIdentityUpload key={`landlord-${selected}`} roomId={selected}
                 available={catalog?.tenantIdentityScanAvailable===true}
-                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD bên cho thuê"
-                onRead={onLandlordCardRead}/>
+                scanProvider={catalog?.tenantIdentityScanProvider} label="Mặt trước CCCD bên cho thuê" frontOnly
+                /* «Ảnh CCCD bên cho thuê» · hiển thị phụ thuộc !landlordPreparing&&(!draft.landlordIdentity||!draft.landlordAddress). E00559. Tra nơi truyền E00806. */ onRead={onLandlordCardRead}/>
             )}
 
             {!showLandlordFields?(
@@ -583,7 +727,7 @@ export default function RentalContractEditor({
             </div>
             <div className="rc-grid">
               <TenantIdentityUpload key={selected} roomId={selected} available={catalog?.tenantIdentityScanAvailable===true}
-                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD người thuê chính" onRead={details=>applyIdentity(details)}/>
+                scanProvider={catalog?.tenantIdentityScanProvider} label="Ảnh CCCD người thuê chính" /* «Ảnh CCCD người thuê chính» · hiển thị phụ thuộc step===CONTRACT_STEP.PARTIES · xét occupant · cập nhật qua setDrafts, setTenantExtraOpen. E00560 → H00748. */ onRead={details=>applyIdentity(details)}/>
               {renderField('tenantName',{required:true,labelText:'Ông / Bà (Họ tên Bên B)',placeholder:'Nhập họ và tên người thuê'})}
               {renderField('tenantPhone',{required:true,maxLength:20,type:'tel',labelText:'Số điện thoại',placeholder:'Nhập số điện thoại liên hệ'})}
               {renderField('tenantEmail',{maxLength:255,type:'email',labelText:'Email người thuê',placeholder:'Nhập email để nhận hóa đơn'})}
@@ -592,7 +736,7 @@ export default function RentalContractEditor({
               <div className="rc-field">
                 <label htmlFor={`contract-${selected}-occupants`}>Số người ở</label>
                 <select id={`contract-${selected}-occupants`} value={draft.includeOccupants?'multiple':'single'}
-                  onChange={event=>chooseOccupants(event.target.value==='multiple')}>
+                  /* hiển thị phụ thuộc step===CONTRACT_STEP.PARTIES · xét include&&!draft.additionalOccupants.length. E00561 → H00747. */ onChange={event=>chooseOccupants(event.target.value==='multiple')}>
                   <option value="single">1 người · Chỉ người thuê chính</option>
                   <option value="multiple">{occupants.length ? `${occupants.length+1} người · Có người ở cùng` : 'Có người ở cùng'}</option>
                 </select>
@@ -612,7 +756,7 @@ export default function RentalContractEditor({
                 type="button"
                 className="rc-subtoggle-btn"
                 aria-expanded={showTenantExtra}
-                onClick={()=>setTenantExtraOpen(v=>!v)}
+                /* hiển thị phụ thuộc !isHouse · cập nhật qua setTenantExtraOpen. E00562. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setTenantExtraOpen(v=>!v)}
               >
                 {showTenantExtra?<ChevronUp size={14} aria-hidden="true"/>:<ChevronDown size={14} aria-hidden="true"/>}
                 <span>Thông tin bổ sung theo mẫu hợp đồng (Ngày sinh, ngày cấp &amp; nơi cấp CMND)</span>
@@ -629,9 +773,21 @@ export default function RentalContractEditor({
 
           {occupants.map((person,index)=>{
             const personId=`contract-${selected}-${person.key}`;
+            /*
+             * Điểm gọi chính gồm «renderField».
+             * Nhận «key», «labelText», «options» từ bên gọi.
+             * Điểm gọi trong mã gồm «RentalContractEditor».
+             * H00759 được tham chiếu từ RentalContractEditor.
+             */
             const field=(key,labelText,options)=>renderField(key,{
               id:`${personId}-${key}`,labelText,value:person[key]??'',
               error:roomErrors.additionalOccupants?.[index]?.[key]??null,
+              /*
+               * Các điều kiện ảnh hưởng đến kết quả gồm «item.key===person.key».
+               * Nhận «value» từ bên gọi.
+               * Điểm gọi chính gồm «updateOccupants», «people.map».
+               * H00760 nhận thao tác từ E00544.
+               */
               onChange:value=>updateOccupants(people=>people.map(item=>item.key===person.key?{...item,[key]:value}:item)),
               ...options,
             });
@@ -641,12 +797,12 @@ export default function RentalContractEditor({
                   <h3 id={personId}>Người ở cùng {index+1}</h3>
                   {occupants.length>1&&<MotionButton type="button" className="p-button rc-btn-compact"
                     aria-label={`Bỏ người ở cùng ${index+1}`}
-                    onClick={()=>updateOccupants(people=>people.filter(item=>item.key!==person.key))}>Bỏ</MotionButton>}
+                    /* hiển thị phụ thuộc occupants.length>1 · cập nhật qua setDrafts. E00563 → H00745. */ onClick={()=>updateOccupants(people=>people.filter(item=>item.key!==person.key))}>Bỏ</MotionButton>}
                 </div>
                 <div className="rc-grid">
                   <TenantIdentityUpload roomId={selected} available={catalog?.tenantIdentityScanAvailable===true}
                     scanProvider={catalog?.tenantIdentityScanProvider} label={`Ảnh CCCD người ở cùng ${index+1}`}
-                    onRead={details=>applyIdentity(details,person)}/>
+                    /* hiển thị phụ thuộc step===CONTRACT_STEP.PARTIES · xét occupant · cập nhật qua setDrafts, setTenantExtraOpen. E00564 → H00748. */ onRead={details=>applyIdentity(details,person)}/>
                   {field('name','Họ và tên',{required:true})}
                   {field('identity','Số CMND / CCCD',{required:true,maxLength:12,inputMode:'numeric'})}
                   {field('phone','Số điện thoại',{type:'tel',maxLength:20})}
@@ -658,7 +814,7 @@ export default function RentalContractEditor({
             );
           })}
           {occupants.length>0&&occupants.length<MAX_ADDITIONAL_OCCUPANTS&&
-            <MotionButton type="button" className="p-button" onClick={addOccupant}>Thêm người ở cùng</MotionButton>}
+            <MotionButton type="button" className="p-button" /* «Thêm người ở cùng» · hiển thị phụ thuộc occupants.length>0&&occupants.length<MAX_ADDITIONAL_OCCUPANTS. E00565 → H00746. */ onClick={addOccupant}>Thêm người ở cùng</MotionButton>}
 
           {blanks.length>0&&<section className="rc-card" aria-labelledby={`rc-blanks-${selected}`}>
             <div className="rc-card-head"><div className="rc-card-title-row"><div>
@@ -675,7 +831,7 @@ export default function RentalContractEditor({
                   </small>
                   <input id={id} value={draft.blankValues?.[blank.key]||''} maxLength={2000}
                     aria-invalid={Boolean(roomErrors.blankValues)} aria-describedby={`${id}-context${roomErrors.blankValues?` rc-blanks-error-${selected}`:''}`}
-                    onChange={e=>update('blankValues',{...draft.blankValues,[blank.key]:e.target.value})}/>
+                    /* hiển thị phụ thuộc blanks.length>0 · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00566 → H00744. */ onChange={e=>update('blankValues',{...draft.blankValues,[blank.key]:e.target.value})}/>
                 </div>;
               })}
             </div>
@@ -716,7 +872,7 @@ export default function RentalContractEditor({
                   min="0001-01-01"
                   max="9999-12-31"
                   value={dates.leaseStartDate||''}
-                  onChange={e=>onDateChange('leaseStartDate',e.target.value)}
+                  /* hiển thị phụ thuộc step===CONTRACT_STEP.LEASE. E00567. Tra nơi truyền E00804. */ onChange={e=>onDateChange('leaseStartDate',e.target.value)}
                   aria-required="true"
                   aria-invalid={Boolean(leaseErrors.leaseStartDate)}
                   aria-describedby={leaseErrors.leaseStartDate?'bulk-leaseStartDate-error':undefined}
@@ -734,7 +890,7 @@ export default function RentalContractEditor({
                   step="1"
                   required={!dates.recordedLeaseEndDate}
                   value={dates.minimumLeaseMonths}
-                  onChange={e=>onDateChange('minimumLeaseMonths',e.target.value)}
+                  /* hiển thị phụ thuộc step===CONTRACT_STEP.LEASE. E00568. Tra nơi truyền E00804. */ onChange={e=>onDateChange('minimumLeaseMonths',e.target.value)}
                   aria-invalid={Boolean(leaseErrors.minimumLeaseMonths)}
                   aria-describedby={leaseErrors.minimumLeaseMonths?'bulk-minimumLeaseMonths-error':'bulk-lease-end-summary'}
                 />
@@ -772,7 +928,7 @@ export default function RentalContractEditor({
                     <VndMoneyInput
                       id={id}
                       value={draft[key]}
-                      onChange={e=>update(key,e.target.value)}
+                      /* hiển thị phụ thuộc step===CONTRACT_STEP.LEASE · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00569 → H00744. */ onChange={e=>update(key,e.target.value)}
                       maxLength={13}
                       aria-required="true"
                       aria-invalid={Boolean(error)}
@@ -793,7 +949,7 @@ export default function RentalContractEditor({
                   max={28}
                   maxLength={2}
                   value={draft.paymentDay||''}
-                  onChange={e=>update('paymentDay',e.target.value)}
+                  /* hiển thị phụ thuộc step===CONTRACT_STEP.LEASE · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00570 → H00744. */ onChange={e=>update('paymentDay',e.target.value)}
                   aria-required="true"
                   aria-invalid={Boolean(roomErrors.paymentDay)}
                   aria-describedby={roomErrors.paymentDay?`contract-${selected}-paymentDay-error`:`contract-${selected}-paymentDay-hint`}
@@ -813,7 +969,7 @@ export default function RentalContractEditor({
                 <Zap size={17} aria-hidden="true"/>
                 <div>
                   <h3 id={`rc-utilities-heading-${selected}`}>Điện, nước &amp; dịch vụ</h3>
-                  <p>Điền sẵn từ cấu hình loại phòng nếu có. Bỏ trống để hiển thị <strong>Chưa thiết lập</strong> trên hợp đồng.</p>
+                  <p>Đơn giá sửa ở đây chỉ áp dụng cho hợp đồng này. Để trống để dùng giá của loại phòng.</p>
                 </div>
               </div>
             </div>
@@ -825,7 +981,7 @@ export default function RentalContractEditor({
                   value={draft.electricityPrice}
                   onChange={e=>update('electricityPrice',e.target.value)}
                   maxLength={11}
-                  placeholder="Chưa thiết lập"
+                  placeholder="Theo loại phòng"
                   aria-invalid={Boolean(roomErrors.electricityPrice)}
                 />
                 <small>Tính theo chỉ số công tơ, thanh toán vào cuối các tháng.</small>
@@ -844,7 +1000,7 @@ export default function RentalContractEditor({
                     maxLength={13}
                     placeholder="Nhập chỉ số công tơ điện hiện tại"
                     value={draft.initialElectricityReading ?? ''}
-                    onChange={e=>update('initialElectricityReading', e.target.value.replace(',', '.'))}
+                    /* «Nhập chỉ số công tơ điện hiện tại» · hiển thị phụ thuộc step===CONTRACT_STEP.LEASE · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00572 → H00744. */ onChange={e=>update('initialElectricityReading', e.target.value.replace(',', '.'))}
                     aria-required="true"
                     aria-invalid={Boolean(roomErrors.initialElectricityReading)}
                     aria-describedby={roomErrors.initialElectricityReading
@@ -871,32 +1027,15 @@ export default function RentalContractEditor({
               </div>
 
               <div className="rc-field">
-                <label htmlFor={`contract-${selected}-waterPrice`}>Tiền nước</label>
-                <div className="rc-input-group">
-                  <VndMoneyInput
-                    id={`contract-${selected}-waterPrice`}
-                    value={draft.waterPrice}
-                    onChange={e=>update('waterPrice',e.target.value)}
-                    maxLength={11}
-                    placeholder="Chưa thiết lập"
-                    aria-invalid={Boolean(roomErrors.waterPrice)}
-                  />
-                  <select
-                    aria-label="Đơn vị tính tiền nước"
-                    value={draft.waterUnit||'người'}
-                    onChange={e=>{
-                      const nextUnit=e.target.value;
-                      update('waterUnit',nextUnit);
-                      if(!isMeteredWaterUnit(nextUnit)){
-                        clearError?.(selected,'initialWaterReading');
-                      }
-                    }}
-                  >
-                    <option value="người">đ/người</option>
-                    <option value="m³">đ/m³</option>
-                    <option value="phòng">đ/phòng</option>
-                  </select>
-                </div>
+                <label htmlFor={`contract-${selected}-waterPrice`}>Tiền nước (đ/{draft.waterUnit})</label>
+                <VndMoneyInput
+                  id={`contract-${selected}-waterPrice`}
+                  value={draft.waterPrice}
+                  onChange={e=>update('waterPrice',e.target.value)}
+                  maxLength={11}
+                  placeholder="Theo loại phòng"
+                  aria-invalid={Boolean(roomErrors.waterPrice)}
+                />
                 <small>{isMeteredWaterUnit(draft.waterUnit)?'Tính theo chỉ số đồng hồ nước, thanh toán vào cuối các tháng.':(draft.waterUnit==='phòng'?'Thu cố định theo phòng hằng tháng.':'Thanh toán vào đầu các tháng.')}</small>
                 {roomErrors.waterPrice&&<small className="rc-error" role="alert">{roomErrors.waterPrice}</small>}
               </div>
@@ -914,7 +1053,7 @@ export default function RentalContractEditor({
                       maxLength={13}
                       placeholder="Nhập chỉ số đồng hồ nước hiện tại"
                       value={draft.initialWaterReading ?? ''}
-                      onChange={e=>update('initialWaterReading', e.target.value.replace(',', '.'))}
+                      /* «Nhập chỉ số đồng hồ nước hiện tại» · hiển thị phụ thuộc isMeteredWaterUnit(draft.waterUnit) · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00575 → H00744. */ onChange={e=>update('initialWaterReading', e.target.value.replace(',', '.'))}
                       aria-required="true"
                       aria-invalid={Boolean(roomErrors.initialWaterReading)}
                       aria-describedby={roomErrors.initialWaterReading
@@ -946,7 +1085,7 @@ export default function RentalContractEditor({
                 <VndMoneyInput
                   id={`contract-${selected}-internetPrice`}
                   value={draft.internetPrice}
-                  onChange={e=>update('internetPrice',e.target.value)}
+                  /* «Chưa thiết lập» · hiển thị phụ thuộc step===CONTRACT_STEP.LEASE · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00576 → H00744. */ onChange={e=>update('internetPrice',e.target.value)}
                   maxLength={11}
                   placeholder="Chưa thiết lập"
                   aria-invalid={Boolean(roomErrors.internetPrice)}
@@ -959,7 +1098,7 @@ export default function RentalContractEditor({
                 <VndMoneyInput
                   id={`contract-${selected}-servicePrice`}
                   value={draft.servicePrice}
-                  onChange={e=>update('servicePrice',e.target.value)}
+                  /* «Chưa thiết lập» · hiển thị phụ thuộc step===CONTRACT_STEP.LEASE · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00577 → H00744. */ onChange={e=>update('servicePrice',e.target.value)}
                   maxLength={11}
                   placeholder="Chưa thiết lập"
                   aria-invalid={Boolean(roomErrors.servicePrice)}
@@ -1001,7 +1140,7 @@ export default function RentalContractEditor({
                 </div>
               </div>
               {systemSections&&(
-                <MotionButton type="button" className="p-button rc-btn-compact" onClick={toggleAllClauses}>
+                <MotionButton type="button" className="p-button rc-btn-compact" /* hiển thị phụ thuộc systemSections · xét !systemSections · cập nhật qua setOpenClauses. E00578 → H00755. */ onClick={toggleAllClauses}>
                   {allClausesOpen?'Thu gọn tất cả':'Mở tất cả'}
                 </MotionButton>
               )}
@@ -1020,7 +1159,7 @@ export default function RentalContractEditor({
                         className="rc-clause-head"
                         aria-expanded={expanded}
                         aria-controls={clauseId}
-                        onClick={()=>toggleClause(sec.index)}
+                        /* hiển thị phụ thuộc nhánh của systemSections · xét next.has(clauseIndex) · cập nhật qua setOpenClauses. E00579 → H00754. */ onClick={()=>toggleClause(sec.index)}
                       >
                         <div className="rc-clause-meta">
                           <strong>{sec.heading}</strong>
@@ -1035,7 +1174,7 @@ export default function RentalContractEditor({
                             id={`${clauseId}-input`}
                             rows={Math.min(8,Math.max(3,sec.body.split('\n').length+1))}
                             value={sec.body}
-                            onChange={e=>updateClauseBody(idx,e.target.value)}
+                            /* hiển thị phụ thuộc expanded · xét !systemSections. E00580 → H00753. */ onChange={e=>updateClauseBody(idx,e.target.value)}
                             aria-invalid={Boolean(roomErrors.terms)}
                           />
                         </div>
@@ -1053,7 +1192,7 @@ export default function RentalContractEditor({
                   maxLength={30000}
                   spellCheck={draft.template!=='OWNER_SCAN'}
                   value={draft.terms||''}
-                  onChange={e=>update('terms',e.target.value)}
+                  /* hiển thị phụ thuộc nhánh của systemSections · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00581 → H00744. */ onChange={e=>update('terms',e.target.value)}
                   aria-required="true"
                   aria-invalid={Boolean(roomErrors.terms)}
                   aria-describedby={roomErrors.terms?`contract-${selected}-terms-error`:undefined}
@@ -1076,7 +1215,7 @@ export default function RentalContractEditor({
                   <MotionButton
                     type="button"
                     className="p-button"
-                    onClick={()=>otherRoomsHaveCustomTerms?setConfirmCommon(true):executeApplyCommon()}
+                    /* hiển thị phụ thuộc nhánh của !confirmCommon · xét d.template===draft.template&&d.terms===draft.terms · cập nhật qua setConfirmCommon, setDrafts. E00582 → H00757. */ onClick={()=>otherRoomsHaveCustomTerms?setConfirmCommon(true):executeApplyCommon()}
                   >
                     {draft.scanFullDocument?'Dùng mẫu quét và bên cho thuê cho tất cả phòng':'Dùng điều khoản và bên cho thuê cho tất cả phòng'}
                   </MotionButton>
@@ -1084,11 +1223,11 @@ export default function RentalContractEditor({
                   <div className="rc-inline-alert is-warning" role="alertdialog" aria-label="Xác nhận áp dụng chung điều khoản">
                     <div className="rc-inline-alert-copy">
                       <AlertTriangle size={16} aria-hidden="true"/>
-                      <span>Thao tác này sẽ ghi đè điều khoản, chi phí điện nước và thông tin Bên A ở các phòng khác trong nhóm (không thay đổi người thuê, tiền thuê, tiền cọc).</span>
+                <span>Thao tác này sẽ ghi đè điều khoản, phí Internet, phí dịch vụ và thông tin Bên A ở các phòng khác trong nhóm. Đơn giá điện, nước của từng hợp đồng được giữ nguyên.</span>
                     </div>
                     <div className="rc-inline-actions">
-                      <MotionButton type="button" className="p-button rc-btn-compact" onClick={()=>setConfirmCommon(false)}>Hủy</MotionButton>
-                      <MotionButton type="button" className="p-button primary rc-btn-compact" onClick={executeApplyCommon}>Xác nhận áp dụng</MotionButton>
+                      <MotionButton type="button" className="p-button rc-btn-compact" /* «Hủy» · hiển thị phụ thuộc nhánh của !confirmCommon · cập nhật qua setConfirmCommon. E00583. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setConfirmCommon(false)}>Hủy</MotionButton>
+                      <MotionButton type="button" className="p-button primary rc-btn-compact" /* «Xác nhận áp dụng» · hiển thị phụ thuộc nhánh của !confirmCommon · xét d.template===draft.template&&d.terms===draft.terms · cập nhật qua setDrafts, setConfirmCommon. E00584 → H00757. */ onClick={executeApplyCommon}>Xác nhận áp dụng</MotionButton>
                     </div>
                   </div>
                 )}
@@ -1102,7 +1241,7 @@ export default function RentalContractEditor({
                 id={`contract-${selected}-reviewed`}
                 type="checkbox"
                 checked={Boolean(draft.reviewed)}
-                onChange={e=>update('reviewed',e.target.checked)}
+                /* hiển thị phụ thuộc step===CONTRACT_STEP.REVIEW · xét LANDLORD_IDENTITY_FIELDS.includes(key) · cập nhật qua setDrafts. E00585 → H00744. */ onChange={e=>update('reviewed',e.target.checked)}
                 aria-invalid={Boolean(roomErrors.reviewed)}
                 aria-describedby={roomErrors.reviewed?`contract-${selected}-reviewed-error`:undefined}
               />

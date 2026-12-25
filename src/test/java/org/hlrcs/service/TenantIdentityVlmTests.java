@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của người thuê · định danh · VLM qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «BadRequestException.java», «TenantIdentityVlm.java».
+ * Điểm đọc đầu tiên gồm «TenantIdentityVlmTests», «readsTextFromAlreadyStoredImagesThroughTheSameScanner», «configuredGatewayTakesPriorityAndReadsBothSides», «gatewayRetriesAConnectTimeoutWithinTheIdentityBudget», «gatewayCancelsAnUnfinishedResponseAtTheTimeout», «gatewayReportedTimeoutIsDistinctFromOurConnectionAndIsNotRetried», «retriesClaudeOverloadAndReadsTwoImagesThroughAnthropicOnly».
+ * TenantIdentityVlmTests.java · F01995 · docs/modules/M03.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.exception.AppException;
@@ -28,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,12 +46,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của người thuê · định danh · VLM. */
 class TenantIdentityVlmTests {
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = mock(HttpClient.class);
     private final TenantIdentityVlm scanner = new TenantIdentityVlm(
             json, TenantIdentityVlm.Provider.GEMINI, "test-key", "gemini-3.1-flash-lite", "", http);
 
+    /* Thao tác chính đi qua «image», «response», «json.writeValueAsString», «when», «http.send». T01316 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void readsTextFromAlreadyStoredImagesThroughTheSameScanner() throws Exception {
         var front = new TenantIdentityVlm.StoredImage("image/png", image(20, 40).getBytes());
@@ -60,6 +70,29 @@ class TenantIdentityVlmTests {
         assertEquals("000000001", scanned.landlordIdentity());
         assertEquals("Địa chỉ kiểm thử", scanned.landlordAddress());
         assertEquals("Cơ quan cấp", scanned.landlordIdentityPlace());
+    }
+
+    /* Thao tác chính đi qua «json.writeValueAsBytes», «json.writeValueAsString», «mock», «when», «ready.statusCode». T01317 đối chiếu qua assertEquals, verify, assertTrue. Thiết lập phụ thuộc qua mock, when. */
+    @Test
+    void resizesOnlyTheVisionPayloadForALargeApprovedFront() throws Exception {
+        var bitmap = new BufferedImage(2000, 480, BufferedImage.TYPE_INT_RGB);
+        bitmap.setRGB(0, 0, 2000, 480, new Random(31).ints(960_000).toArray(), 0, 2000);
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(bitmap, "png", png);
+        var front = new TenantIdentityVlm.StoredImage("image/png", png.toByteArray());
+        var output = Map.of("cards", List.of(Map.of("name", "Nguyễn Văn Mẫu", "identity", "000000001")));
+        var ready = response(200, json.writeValueAsString(Map.of("stop_reason", "end_turn", "content",
+                List.of(Map.of("type", "text", "text", json.writeValueAsString(output))))));
+        when(http.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(ready);
+        assertEquals("000000001", claudeScanner().readApprovedFront(front).get("identity"));
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http).send(requests.capture(), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        var source = requestJson(requests.getValue()).path("messages").path(1).path("content").path(0).path("source");
+        var sent = Base64.getDecoder().decode(source.path("data").asText());
+        assertEquals("image/jpeg", source.path("media_type").asText());
+        assertTrue(sent.length < front.bytes().length);
+        assertEquals(1600, ImageIO.read(new java.io.ByteArrayInputStream(sent)).getWidth());
+        assertArrayEquals(png.toByteArray(), front.bytes());
     }
 
     @Test
@@ -112,6 +145,7 @@ class TenantIdentityVlmTests {
         assertEquals("image/png", blocks.path(1).path("source").path("media_type").asText());
     }
 
+    /* Thao tác chính đi qua «json.writeValueAsBytes», «mock», «when», «ready.statusCode», «ready.body». T01318 đối chiếu qua assertEquals, verify, assertTrue. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void gatewayRetriesAConnectTimeoutWithinTheIdentityBudget() throws Exception {
         var gateway = new ContractVisionGateway(json, "gateway-test-key", "https://hhtechapi.com/v1",
@@ -138,6 +172,7 @@ class TenantIdentityVlmTests {
         assertTrue(requests.getValue().timeout().orElseThrow().compareTo(Duration.ofSeconds(5)) < 0);
     }
 
+    /* Thao tác chính đi qua «when», «http.sendAsync», «any», «ArgumentMatchers.any», «assertThrows». T01319 đối chiếu qua assertThrows, assertEquals, failure.getStatus. Thiết lập phụ thuộc qua when. */
     @Test
     void gatewayCancelsAnUnfinishedResponseAtTheTimeout() throws Exception {
         var gateway = new ContractVisionGateway(json, "gateway-test-key", "https://hhtechapi.com/v1",
@@ -155,6 +190,7 @@ class TenantIdentityVlmTests {
         verify(http).sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
     }
 
+    /* Thao tác chính đi qua «mock», «when», «timedOut.statusCode», «http.sendAsync», «any». T01320 đối chiếu qua assertThrows, assertEquals, failure.getStatus. Thiết lập phụ thuộc qua mock, when. */
     @Test
     void gatewayReportedTimeoutIsDistinctFromOurConnectionAndIsNotRetried() throws Exception {
         var gateway = new ContractVisionGateway(json, "gateway-test-key", "https://hhtechapi.com/v1",
@@ -173,6 +209,7 @@ class TenantIdentityVlmTests {
         verify(http).sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
     }
 
+    /* Thao tác chính đi qua «claudeScanner», «response», «json.writeValueAsString», «when», «http.send». T01321 đối chiếu qua assertEquals, verify, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void retriesClaudeOverloadAndReadsTwoImagesThroughAnthropicOnly() throws Exception {
         var claude = claudeScanner();
@@ -205,6 +242,7 @@ class TenantIdentityVlmTests {
         assertEquals("image/png", images.path(1).path("source").path("media_type").asText());
     }
 
+    /* Thao tác chính đi qua «response», «when», «http.send», «any», «ArgumentMatchers.any». T01322 đối chiếu qua assertThrows, assertEquals, failure.getStatus. Thiết lập phụ thuộc qua when. */
     @Test
     void aClaudeRefusalDoesNotRetryOrSwitchProviders() throws Exception {
         var blocked = response(200, "{\"stop_reason\":\"refusal\",\"content\":[]}");
@@ -215,6 +253,7 @@ class TenantIdentityVlmTests {
         verify(http).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
+    /* Thao tác chính đi qua «assertThrows», «scanner.read», «image», «assertEquals», «failure.getStatus». T01323 đối chiếu qua assertThrows, assertEquals, failure.getStatus. */
     @Test
     void aKeyFromAnotherPlatformDoesNotTransmitIdentityImages() throws Exception {
         var scanner = new TenantIdentityVlm(json, TenantIdentityVlm.Provider.CLAUDE, "other-platform-key",
@@ -224,6 +263,7 @@ class TenantIdentityVlmTests {
         verifyNoInteractions(http);
     }
 
+    /* Thao tác chính đi qua «reply», «assertEquals», «scanner.read», «image», «ArgumentCaptor.forClass». T01324 đối chiếu qua assertEquals, verify. */
     @Test
     void combinesTwoSidesInOneRequestAndPreservesLeadingZeros() throws Exception {
         reply(200, List.of(
@@ -241,6 +281,7 @@ class TenantIdentityVlmTests {
         assertEquals("test-key", request.getValue().headers().firstValue("x-goog-api-key").orElseThrow());
     }
 
+    /* Thao tác chính đi qua «reply», «assertThrows», «scanner.read», «image», «assertEquals». T01325 đối chiếu qua assertThrows, assertEquals. */
     @Test
     void rejectsMismatchedCardsAndDropsInvalidValues() throws Exception {
         reply(200, List.of(Map.of("identity", "000000000012"), Map.of("identity", "000000000013")));
@@ -250,6 +291,7 @@ class TenantIdentityVlmTests {
         assertEquals(Map.of("name", "Nguyễn Văn Mẫu"), scanner.read(List.of(image(20, 40))));
     }
 
+    /* Thao tác chính đi qua «image», «assertThrows», «scanner.read», «verifyNoInteractions». T01326 đối chiếu qua assertThrows, verifyNoInteractions. */
     @Test
     void rejectsAFileWithAFalseMimeTypeWithoutCallingGemini() throws Exception {
         var fake = new MockMultipartFile("files", "card.jpg", "image/jpeg", image(20, 40).getBytes());
@@ -257,6 +299,7 @@ class TenantIdentityVlmTests {
         verifyNoInteractions(http);
     }
 
+    /* Thao tác chính đi qua «when», «http.send», «any», «ArgumentMatchers.any», «assertThrows». T01327 đối chiếu qua assertThrows, assertEquals, failure.getStatus. Thiết lập phụ thuộc qua when. */
     @Test
     void retriesAtMostOnceWhenTheProviderTimesOut() throws Exception {
         when(http.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
@@ -269,6 +312,7 @@ class TenantIdentityVlmTests {
                 requests.getAllValues().stream().map(request -> request.timeout().orElseThrow()).toList());
     }
 
+    /* Thao tác chính đi qua «response», «cards», «when», «http.send», «any». T01328 đối chiếu qua assertEquals, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void retriesProviderOverloadAndIncompleteResponses() throws Exception {
         var unavailable = response(503, "");
@@ -282,6 +326,7 @@ class TenantIdentityVlmTests {
         verify(http, times(4)).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
+    /* Thao tác chính đi qua «response», «cards», «when», «http.send», «any». T01329 đối chiếu qua assertEquals, assertThrows, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void distinguishesQuotaConfigurationAndSafetyFailuresWithoutRetrying() throws Exception {
         var quota = response(429, "");
@@ -302,12 +347,23 @@ class TenantIdentityVlmTests {
         verify(http, times(4)).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
+    /*
+     * Thao tác chính đi qua «response», «cards», «when», «http.send», «any».
+     * Đầu vào gồm «status» · trạng thái (int), «cards» (List<Map<String, String>>).
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.combinesTwoSidesInOneRequestAndPreservesLeadingZeros», «TenantIdentityVlmTests.rejectsMismatchedCardsAndDropsInvalidValues».
+     */
     private void reply(int status, List<Map<String, String>> cards) throws Exception {
         var response = response(status, cards(cards));
         when(http.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
                 .thenReturn(response);
     }
 
+    /*
+     * Thao tác chính đi qua «mock», «when», «response.statusCode», «response.body».
+     * Đầu vào gồm «status» · trạng thái (int), «body» · nội dung gửi (String).
+     * Trả về «HttpResponse<String>» với các giá trị trực tiếp như «response».
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.readsTextFromAlreadyStoredImagesThroughTheSameScanner», «TenantIdentityVlmTests.retriesClaudeOverloadAndReadsTwoImagesThroughAnthropicOnly», «TenantIdentityVlmTests.aClaudeRefusalDoesNotRetryOrSwitchProviders».
+     */
     private static HttpResponse<String> response(int status, String body) {
         HttpResponse<String> response = mock();
         when(response.statusCode()).thenReturn(status);
@@ -315,34 +371,70 @@ class TenantIdentityVlmTests {
         return response;
     }
 
+    /*
+     * Thao tác chính đi qua «json.writeValueAsString».
+     * Đầu vào gồm «cards» (List<Map<String, String>>).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.retriesProviderOverloadAndIncompleteResponses», «TenantIdentityVlmTests.distinguishesQuotaConfigurationAndSafetyFailuresWithoutRetrying», «TenantIdentityVlmTests.reply».
+     */
     private String cards(List<Map<String, String>> cards) {
         String data = json.writeValueAsString(Map.of("cards", cards));
         return json.writeValueAsString(Map.of("candidates",
                 List.of(Map.of("finishReason", "STOP", "content", Map.of("parts", List.of(Map.of("text", data)))))));
     }
 
+    /*
+     * Xử lý «claudeScanner» trong phạm vi người thuê · định danh · VLM.
+     * Trả về «TenantIdentityVlm».
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.readsTextFromAlreadyStoredImagesThroughTheSameScanner», «TenantIdentityVlmTests.retriesClaudeOverloadAndReadsTwoImagesThroughAnthropicOnly», «TenantIdentityVlmTests.aClaudeRefusalDoesNotRetryOrSwitchProviders».
+     */
     private TenantIdentityVlm claudeScanner() {
         return new TenantIdentityVlm(json, TenantIdentityVlm.Provider.CLAUDE, "sk-ant-test-key",
                 "claude-haiku-5-5", "workspace-test", http);
     }
 
+    /*
+     * Thao tác chính đi qua «request.bodyPublisher», «sub.request», «chunk.remaining», «chunk.get», «bytes.writeBytes».
+     * Đầu vào gồm «request» · yêu cầu (HttpRequest).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.configuredGatewayTakesPriorityAndReadsBothSides», «TenantIdentityVlmTests.retriesClaudeOverloadAndReadsTwoImagesThroughAnthropicOnly».
+     */
     private JsonNode requestJson(HttpRequest request) throws Exception {
         var bytes = new ByteArrayOutputStream();
         var done = new CompletableFuture<Void>();
         request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<ByteBuffer>() {
+            /*
+             * Thao tác chính đi qua «sub.request».
+             * Đầu vào gồm «sub» (Flow.Subscription).
+             */
             @Override public void onSubscribe(Flow.Subscription sub) { sub.request(Long.MAX_VALUE); }
+            /*
+             * Thao tác chính đi qua «chunk.remaining», «chunk.get», «bytes.writeBytes».
+             * Đầu vào gồm «chunk» (ByteBuffer).
+             */
             @Override public void onNext(ByteBuffer chunk) {
                 var data = new byte[chunk.remaining()];
                 chunk.get(data);
                 bytes.writeBytes(data);
             }
+            /*
+             * Thao tác chính đi qua «done.completeExceptionally».
+             * Đầu vào gồm «error» (Throwable).
+             */
             @Override public void onError(Throwable error) { done.completeExceptionally(error); }
+            /* Thao tác chính đi qua «done.complete». */
             @Override public void onComplete() { done.complete(null); }
         });
         done.get(2, TimeUnit.SECONDS);
         return json.readTree(bytes.toByteArray());
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.write», «content.toByteArray».
+     * Đầu vào gồm «width» (int), «height» (int).
+     * Trả về «MockMultipartFile».
+     * Điểm gọi trong mã gồm «TenantIdentityVlmTests.readsTextFromAlreadyStoredImagesThroughTheSameScanner», «TenantIdentityVlmTests.configuredGatewayTakesPriorityAndReadsBothSides», «TenantIdentityVlmTests.gatewayRetriesAConnectTimeoutWithinTheIdentityBudget».
+     */
     private static MockMultipartFile image(int width, int height) throws Exception {
         var content = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", content);

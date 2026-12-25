@@ -1,8 +1,16 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của «rooms» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host.js», «rooms.js».
+ * Điểm đọc đầu tiên gồm «valid», «getItem».
+ * rooms.test.js · F00894 · docs/modules/M05.md.
+ */
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyRoom,editRoom,roomPayload,validateRoom,validateLeaseDates } from '../src/services/rooms.js';
 import {hostApi} from '../src/services/host.js';
 const types=[{roomTypeId:12,price:2400000}];
+/* Điểm gọi chính gồm «emptyRoom». */
 const valid=()=>({...emptyRoom('12'),roomNumber:' p.101 '});
 test('room creation must select an existing linked type and has no sample room number',()=>{
   assert.equal(emptyRoom().roomNumber,'');assert.ok(validateRoom(emptyRoom(),types).roomTypeId);assert.deepEqual(validateRoom(valid(),types),{});
@@ -15,7 +23,7 @@ test('room fields and optional integer custom prices are validated',()=>{
   assert.equal(editRoom({roomTypeId:12,roomNumber:'P.102',floor:'Tầng 1',status:'OCCUPIED',customPrice:2500000}).overridePrice,true);
 });
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage};
-globalThis.sessionStorage={getItem:()=> 'room-token'};globalThis.localStorage={getItem:()=>null};after(()=>Object.assign(globalThis,original));
+globalThis.sessionStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «rooms.test.js». */ getItem:()=> 'room-token'};globalThis.localStorage={/* Đọc hoặc tra cứu «getItem» trong phạm vi «rooms.test.js». */ getItem:()=>null};after(()=>Object.assign(globalThis,original));
 const room={roomId:34,propertyId:1,roomTypeId:12,roomNumber:'P.101',floor:'Tầng 1',status:'VACANT',amenities:[]};
 test('occupied status requires real chronological lease dates and vacancy clears them',()=>{
  assert.deepEqual(validateLeaseDates({status:'VACANT'}),{});

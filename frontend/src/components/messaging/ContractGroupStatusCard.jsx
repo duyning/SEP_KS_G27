@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý hợp đồng · nhóm.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «RentalContractEditor.jsx», «RoomContractsPanel.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractGroupStatusCard», «handleResend», «handleCopyInvite».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ContractGroupStatusCard.jsx · F00343 · docs/modules/M13.md. Các thao tác có thể đi qua A00246.
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -28,6 +37,14 @@ const MEMBERSHIP_STATUS_LABEL = {
   REVOKED: { label: 'Đã thu hồi quyền nhóm', tone: 'neutral' },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!contractId», «!c.signal.aborted», «!contractId && preview».
+ * Nhận «{ contractId = null, preview = null, // { propertyName, roomNumber, tenantEmail } }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [contractId]».
+ * Điểm gọi chính gồm «useState», «Boolean», «finally», «catch», «then», «messagingHubApi.contractGroupStatus».
+ * Các lời gọi cập nhật gồm «setLoading», «setStatus», «setError», «setMessage».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Contract "Nhóm nhà trọ" section displayed in both Rental Contract detail (live API status)
  * and Rental Contract creation (live preview based on entered tenantEmail + property/room).
@@ -36,13 +53,20 @@ export default function ContractGroupStatusCard({
   contractId = null,
   preview = null, // { propertyName, roomNumber, tenantEmail }
 }) {
+  /* Trạng thái «status» · trạng thái được cập nhật qua «setStatus» trong «ContractGroupStatusCard». K01502 · Nơi đặt lại gồm handleResend. */
   const [status, setStatus] = useState(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «ContractGroupStatusCard». */
   const [loading, setLoading] = useState(Boolean(contractId));
+  /* Trạng thái «error» được cập nhật qua «setError» trong «ContractGroupStatusCard». K01504 · Nơi đặt lại gồm handleResend, handleCopyInvite. */
   const [error, setError] = useState('');
+  /* Trạng thái «resending» được cập nhật qua «setResending». K01505 · Nơi đặt lại gồm handleResend. */
   const [resending, setResending] = useState(false);
+  /* Trạng thái «message» được cập nhật qua «setMessage» trong «ContractGroupStatusCard». K01506 · Nơi đặt lại gồm handleResend. */
   const [message, setMessage] = useState('');
+  /* Trạng thái «copied» được cập nhật qua «setCopied». K01507 · Nơi đặt lại gồm handleCopyInvite. */
   const [copied, setCopied] = useState(false);
 
+  /* Hiệu ứng liên quan đến «setLoading», «setStatus», «setError» khi phụ thuộc thay đổi, gồm «contractId». Hàm trả về phụ trách dọn dẹp. K01508 · Có nhánh dọn tài nguyên qua c.abort. */
   useEffect(() => {
     if (!contractId) {
       setLoading(false);
@@ -67,6 +91,13 @@ export default function ContractGroupStatusCard({
     return () => c.abort();
   }, [contractId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!contractId || resending», «updated.membershipStatus === 'JOINED'», «updated.deliveryError».
+   * Điểm gọi chính gồm «messagingHubApi.resendContractInvite».
+   * Các lời gọi cập nhật gồm «setResending», «setError», «setMessage», «setStatus».
+   * Xử lý lỗi qua «err».
+   * H01423 nhận thao tác từ E01717.
+   */
   async function handleResend() {
     if (!contractId || resending) return;
     setResending(true);
@@ -89,6 +120,13 @@ export default function ContractGroupStatusCard({
     }
   }
 
+  /*
+   * Điểm gọi chính gồm «navigator.clipboard.writeText».
+   * Nhận «url» · địa chỉ từ bên gọi.
+   * Các lời gọi cập nhật gồm «setCopied», «setTimeout», «setError».
+   * Xử lý lỗi qua «catch».
+   * H01424 nhận thao tác từ E01716.
+   */
   async function handleCopyInvite(url) {
     try {
       await navigator.clipboard.writeText(url);
@@ -234,7 +272,7 @@ export default function ContractGroupStatusCard({
           <button
             type="button"
             className="msg-btn msg-btn-sm"
-            onClick={() => handleCopyInvite(status.inviteUrl)}
+            /* hiển thị phụ thuộc status.inviteUrl · cập nhật qua setCopied, setTimeout, setError. E01716 → H01424. */ onClick={() => handleCopyInvite(status.inviteUrl)}
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
             <span>{copied ? 'Đã sao chép' : 'Sao chép link mời'}</span>
@@ -248,14 +286,14 @@ export default function ContractGroupStatusCard({
             type="button"
             className="msg-btn msg-btn-sm"
             disabled={resending}
-            onClick={handleResend}
+            /* khóa khi resending · hiển thị phụ thuộc canResend · xét !contractId || resending · có thể gọi POST /api/messaging/contracts/{}/resend-invite · cập nhật qua setResending, setError, setMessage. E01717 → H01423. Đích có thể có A00246. */ onClick={handleResend}
           >
             {resending ? <Loader2 size={14} className="msg-spin" /> : <Send size={14} />}
             <span>{resending ? 'Đang gửi…' : 'Gửi lại lời mời'}</span>
           </button>
         )}
         {status.groupId && (
-          <Link to={`/host/messages?group=${status.groupId}`} className="msg-btn msg-btn-primary msg-btn-sm">
+          <Link /* Đích theo to · hiển thị phụ thuộc status.groupId. E01718. */ to={`/host/messages?group=${status.groupId}`} className="msg-btn msg-btn-primary msg-btn-sm">
             <span>Xem nhóm nhà trọ</span>
             <ExternalLink size={14} aria-hidden="true" />
           </Link>

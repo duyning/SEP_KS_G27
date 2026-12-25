@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-load.js».
+ * community-load.test.js · F00833 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

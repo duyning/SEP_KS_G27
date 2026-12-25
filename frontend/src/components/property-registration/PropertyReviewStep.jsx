@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «AccommodationMap.jsx», «HostTermsModal.jsx», «MotionUI.jsx», «brand.js», «property-registration.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «MiniThumb», «AccordionCard», «PropertyReviewStep».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyReviewStep.jsx · F00380 · docs/modules/M05.md.
+ */
 import { useEffect, useState } from 'react';
 import { Marker } from 'react-leaflet';
 import {
@@ -29,8 +38,17 @@ import {
   validatePropertyStep
 } from '../../services/property-registration.js';
 
+/*
+ * Điểm gọi chính gồm «useState», «URL.createObjectURL».
+ * Nhận «{ file, cover }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [file]».
+ * Các lời gọi cập nhật gồm «setUrl».
+ * Trả về cây giao diện cho React render.
+ */
 function MiniThumb({ file, cover }) {
+  /* Trạng thái «url» · địa chỉ được cập nhật qua «setUrl» trong «MiniThumb». */
   const [url, setUrl] = useState('');
+  /* Hiệu ứng liên quan đến «URL.createObjectURL», «setUrl», «URL.revokeObjectURL» khi phụ thuộc thay đổi, gồm «file». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
@@ -49,7 +67,14 @@ function MiniThumb({ file, cover }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasIssue», «open».
+ * Nhận «{ title, Icon, badge, hasIssue = false, defaultOpen = true, onEdit, children }» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function AccordionCard({ title, Icon, badge, hasIssue = false, defaultOpen = true, onEdit, children }) {
+  /* Trạng thái «open» được cập nhật qua «setOpen». */
   const [open, setOpen] = useState(defaultOpen);
 
   return (
@@ -59,7 +84,7 @@ function AccordionCard({ title, Icon, badge, hasIssue = false, defaultOpen = tru
           type="button"
           className="prw-review-toggle"
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          /* cập nhật qua setOpen. E01999. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpen((v) => !v)}
         >
           <span className="prw-review-card-icon" aria-hidden="true">
             <Icon size={17} />
@@ -79,7 +104,7 @@ function AccordionCard({ title, Icon, badge, hasIssue = false, defaultOpen = tru
           type="button"
           className="prw-edit-btn"
           aria-label={`Chỉnh sửa ${title}`}
-          onClick={onEdit}
+          /* onClick của MotionButton chuyển tới onEdit. E02000. */ onClick={onEdit}
         >
           <Pencil size={13} aria-hidden="true" />
           <span>Chỉnh sửa</span>
@@ -91,6 +116,12 @@ function AccordionCard({ title, Icon, badge, hasIssue = false, defaultOpen = tru
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allReady», «data.commune», «propertyPoint».
+ * Nhận «{ data, errors, disabled, onEditStep, onUpdate }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «filter», «map», «validatePropertyStep», «REQUIRED_DOCUMENTS.filter», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyReviewStep({
   data,
   errors,
@@ -98,6 +129,7 @@ export default function PropertyReviewStep({
   onEditStep,
   onUpdate
 }) {
+  /* Trạng thái «termsOpen» được cập nhật qua «setTermsOpen». */
   const [termsOpen, setTermsOpen] = useState(false);
 
   // Inspect readiness across Steps 0..4
@@ -138,7 +170,7 @@ export default function PropertyReviewStep({
                   <span>
                     <strong>Bước {entry.index + 1} ({entry.label}):</strong> {entry.issues[0]}
                   </span>
-                  <button type="button" onClick={() => onEditStep(entry.index)}>
+                  <button type="button" /* «Sửa ngay» · hiển thị phụ thuộc !allReady. E02001. Tra nơi truyền E02033. */ onClick={() => onEditStep(entry.index)}>
                     Sửa ngay
                   </button>
                 </li>
@@ -161,7 +193,7 @@ export default function PropertyReviewStep({
           Icon={Building2}
           badge={data.name || 'Chưa nhập tên nhà trọ'}
           hasIssue={stepIssues.some((s) => s.index === 0)}
-          onEdit={() => onEditStep(0)}
+          /* «1. Thông tin cơ bản» · điểm xử lý onEditStep. E02002. Tra nơi truyền E02033. */ onEdit={() => onEditStep(0)}
         >
           <dl className="prw-summary-dl">
             <div>
@@ -194,7 +226,7 @@ export default function PropertyReviewStep({
           Icon={MapPin}
           badge={data.commune || 'Chưa chọn khu vực'}
           hasIssue={stepIssues.some((s) => s.index === 1)}
-          onEdit={() => onEditStep(1)}
+          /* «2. Vị trí & Bản đồ» · điểm xử lý onEditStep. E02003. Tra nơi truyền E02033. */ onEdit={() => onEditStep(1)}
         >
           <dl className="prw-summary-dl">
             <div>
@@ -241,7 +273,7 @@ export default function PropertyReviewStep({
           badge={`${data.amenities.length} tiện ích · ${data.selectedRules.length} quy định`}
           hasIssue={stepIssues.some((s) => s.index === 2)}
           defaultOpen={false}
-          onEdit={() => onEditStep(2)}
+          /* «3. Tiện ích & Quy định» · điểm xử lý onEditStep. E02004. Tra nơi truyền E02033. */ onEdit={() => onEditStep(2)}
         >
           <div className="prw-summary-tags-block">
             <span className="prw-summary-sub">Tiện ích chung:</span>
@@ -281,7 +313,7 @@ export default function PropertyReviewStep({
           Icon={Camera}
           badge={`${data.photos.length} ảnh đã tải`}
           hasIssue={stepIssues.some((s) => s.index === 3)}
-          onEdit={() => onEditStep(3)}
+          /* «4. Hình ảnh nhà trọ» · điểm xử lý onEditStep. E02005. Tra nơi truyền E02033. */ onEdit={() => onEditStep(3)}
         >
           {data.photos.length > 0 ? (
             <div className="prw-review-thumbs">
@@ -303,7 +335,7 @@ export default function PropertyReviewStep({
           Icon={FileCheck2}
           badge={`${attachedRequiredDocs}/${REQUIRED_DOCUMENTS.length} giấy tờ bắt buộc`}
           hasIssue={stepIssues.some((s) => s.index === 4)}
-          onEdit={() => onEditStep(4)}
+          /* «5. Hồ sơ xác minh» · điểm xử lý onEditStep. E02006. Tra nơi truyền E02033. */ onEdit={() => onEditStep(4)}
         >
           <ul className="prw-review-docs">
             {DOCUMENTS.map(([key, label]) => {
@@ -340,14 +372,15 @@ export default function PropertyReviewStep({
             disabled={disabled}
             aria-invalid={Boolean(errors.termsAccepted)}
             aria-describedby={errors.termsAccepted ? 'termsAccepted-error' : undefined}
-            onChange={(event) => onUpdate('termsAccepted', event.target.checked)}
+            /* khóa khi disabled. E02007. Tra nơi truyền E02034. */ onChange={(event) => onUpdate('termsAccepted', event.target.checked)}
           />
           <span>
             Tôi xác nhận thông tin đã cung cấp là chính xác và đồng ý với{' '}
             <button
               type="button"
               className="prw-terms-link"
-              onClick={(e) => {
+              /* «Quy chế hoạt động đối tác» · cập nhật qua setTermsOpen. E02008. */ onClick={(e) => {
+                /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
                 e.preventDefault();
                 setTermsOpen(true);
               }}
@@ -374,8 +407,8 @@ export default function PropertyReviewStep({
 
       {termsOpen && (
         <HostTermsModal
-          onClose={() => setTermsOpen(false)}
-          onAccept={() => onUpdate('termsAccepted', true)}
+          /* hiển thị phụ thuộc termsOpen · cập nhật qua setTermsOpen. E02009. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setTermsOpen(false)}
+          /* hiển thị phụ thuộc termsOpen. E02010. Tra nơi truyền E02034. */ onAccept={() => onUpdate('termsAccepted', true)}
         />
       )}
     </div>

@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Web React.
+ * Định nghĩa kiểu hiển thị cho tài khoản và xác thực với nhóm bộ chọn như «.flip-viewport».
+ * Được tham chiếu từ «AuthPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * auth-mobile.css · F00645 · docs/modules/M06.md.
+ */
 /* Single-column authentication for phones and tablets. */
 @media (max-width:960px) {
   .flip-viewport{--am-action:#0f766e;--am-ink:#102f36;--am-muted:#526774;width:100%;min-height:100svh;perspective:none;background:#edf6f4}

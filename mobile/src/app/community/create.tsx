@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Mobile Expo.
+ * Màn hình hoặc route cho «create».
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «community-media.tsx», «community-rich-text.tsx», «community-sheets.tsx», «animated-pressable.tsx», «motion.ts».
+ * Điểm đọc đầu tiên gồm «ComposerStage», «CreateCommunityPostScreen», «isDirty», «handleSaveDraft», «onPress», «init», «updateField».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * create.tsx · F00964 · docs/modules/M08.md. Mở qua /community/create. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -71,8 +79,15 @@ import {
   saveCommunityDraft,
 } from '@/services/community-draft';
 
+/* Khai báo cấu trúc dữ liệu dùng cho cộng đồng và kiểm duyệt. */
 type ComposerStage = 1 | 2 | 'preview' | 'submitted';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.editPostId && /^\d+$/.test(params.editPostId)», «stage === 'submitted'», «authToken».
+ * Hook và phụ thuộc trực tiếp gồm «useMemo biểu thức tại chỗ», «useEffect [editPostId, user]», «useMemo [authToken, editPostId, localPhotos, values.retainedImages]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «test», «Number», «useAuth», «useState», «user.fullName.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export default function CreateCommunityPostScreen() {
   const params = useLocalSearchParams<{ editPostId?: string }>();
   const editPostId =
@@ -82,12 +97,18 @@ export default function CreateCommunityPostScreen() {
   const isEditing = editPostId !== null;
   const { user } = useAuth();
 
+  /* Trạng thái «stage» được cập nhật qua «setStage». K03471 · Nơi đặt lại gồm handleNextToStep2, handleOpenPreview, handleFinalSubmit. */
   const [stage, setStage] = useState<ComposerStage>(1);
+  /* Trạng thái «loadingInit» được cập nhật qua «setLoadingInit». K03472 · Nơi đặt lại gồm init. */
   const [loadingInit, setLoadingInit] = useState(isEditing);
+  /* Trạng thái «initError» được cập nhật qua «setInitError». K03473 · Nơi đặt lại gồm init. */
   const [initError, setInitError] = useState<string | null>(null);
+  /* Trạng thái «staffNote» được cập nhật qua «setStaffNote». K03474 · Nơi đặt lại gồm init. */
   const [staffNote, setStaffNote] = useState<string | null>(null);
+  /* Trạng thái «authToken» được cập nhật qua «setAuthToken». K03475 · Nơi đặt lại gồm init. */
   const [authToken, setAuthToken] = useState<string | null>(null);
 
+  /* Trạng thái «values» được cập nhật qua «setValues». K03476 · Nơi đặt lại gồm init, updateField, handleToolbarChange. */
   const [values, setValues] = useState<CommunityFormValues>(() => ({
     type: 'ROOM_TRANSFER',
     title: '',
@@ -103,23 +124,41 @@ export default function CreateCommunityPostScreen() {
     retainedVideos: [],
   }));
 
+  /* Trạng thái «toolbar» được cập nhật qua «setToolbar». K03477 · Nơi đặt lại gồm init, handleToolbarChange. */
   const [toolbar, setToolbar] = useState<ToolbarFormatState>({
     ...DEFAULT_TOOLBAR_FORMAT,
   });
+  /* Trạng thái «localPhotos» được cập nhật qua «setLocalPhotos». K03478 · Nơi đặt lại gồm addValidatedPhotos, moveLocalPhoto. */
   const [localPhotos, setLocalPhotos] = useState<CommunityLocalPhoto[]>([]);
+  /* Trạng thái «localVideo» được cập nhật qua «setLocalVideo». K03479 · Nơi đặt lại gồm handlePickVideo, handlePickVideoFromGallery. */
   const [localVideo, setLocalVideo] = useState<CommunityLocalVideo | null>(null);
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K03480 · Nơi đặt lại gồm updateField, handleNextToStep2, handleOpenPreview. */
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /* Trạng thái «mediaError» được cập nhật qua «setMediaError». K03481 · Nơi đặt lại gồm addValidatedPhotos, handlePickPhotosFromLibrary, handleCapturePhoto. */
   const [mediaError, setMediaError] = useState<string | null>(null);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K03482 · Nơi đặt lại gồm handleOpenPreview, handleFinalSubmit. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K03483 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleFinalSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «uploadStatusText» được cập nhật qua «setUploadStatusText». K03484 · Nơi đặt lại gồm handleFinalSubmit. */
   const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
+  /* Trạng thái «draftNotice» được cập nhật qua «setDraftNotice». K03485 · Nơi đặt lại gồm handleSaveDraft, init. */
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  /* Trạng thái «guidelinesOpen» được cập nhật qua «setGuidelinesOpen». */
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
+  /* Trạng thái «submittedPost» được cập nhật qua «setSubmittedPost». K03487 · Nơi đặt lại gồm handleFinalSubmit. */
   const [submittedPost, setSubmittedPost] = useState<CommunityPost | null>(null);
 
+  /* Trạng thái «allowLeave» được cập nhật qua «setAllowLeave». K03488 · Nơi đặt lại gồm onPress, handleFinalSubmit. */
   const [allowLeave, setAllowLeave] = useState(false);
+  /* Giữ «submittingRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submittingRef = useRef(false);
 
+  /* Tính lại «isDirty» khi phụ thuộc thay đổi, gồm «localPhotos.length», «localVideo», «stage», «values.content», «values.location», «values.priceText», «values.title». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «stage === 'submitted'».
+   * Điểm gọi chính gồm «Boolean», «values.title.trim», «values.content.trim», «values.priceText.trim», «values.location.trim».
+   */
   const isDirty = useMemo(() => {
     if (stage === 'submitted') return false;
     return Boolean(
@@ -132,6 +171,14 @@ export default function CreateCommunityPostScreen() {
     );
   }, [localPhotos.length, localVideo, stage, values.content, values.location, values.priceText, values.title]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user || isEditing».
+   * Điểm gọi chính gồm «saveCommunityDraft», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setDraftNotice».
+   * Xử lý lỗi qua «catch».
+   * Điểm gọi trong mã gồm «onPress».
+   * H03951 nhận thao tác từ E03851.
+   */
   const handleSaveDraft = async () => {
     if (!user || isEditing) return;
     try {
@@ -151,6 +198,10 @@ export default function CreateCommunityPostScreen() {
         { text: 'Ở lại soạn tiếp', style: 'cancel' },
         {
           text: 'Lưu nháp & thoát',
+          /*
+           * Điểm gọi chính gồm «finally», «handleSaveDraft», «router.back».
+           * Các lời gọi cập nhật gồm «setAllowLeave», «setTimeout».
+           */
           onPress: () => {
             void handleSaveDraft().finally(() => {
               setAllowLeave(true);
@@ -161,6 +212,11 @@ export default function CreateCommunityPostScreen() {
         {
           text: 'Thoát không lưu',
           style: 'destructive',
+          /*
+           * Các điều kiện ảnh hưởng đến kết quả gồm «data.action».
+           * Điểm gọi chính gồm «router.back».
+           * Các lời gọi cập nhật gồm «setAllowLeave», «setTimeout».
+           */
           onPress: () => {
             setAllowLeave(true);
             if (data.action) setTimeout(() => router.back(), 0);
@@ -171,10 +227,19 @@ export default function CreateCommunityPostScreen() {
   });
 
   // Load auth token + either existing post (edit mode) or local draft (create mode)
+  /* Hiệu ứng liên quan đến «tokenStore.get», «setAuthToken», «setInitError» khi phụ thuộc thay đổi, gồm «editPostId», «user». Hàm trả về phụ trách dọn dẹp. K03492 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «cancelled», «!user || !token», «editPostId».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchCommunityPostDetail», «formatPriceDigitsInput», «String», «extractToolbarFromDocument», «loadCommunityDraft».
+     * Các lời gọi cập nhật gồm «setAuthToken», «setInitError», «setLoadingInit», «setStaffNote», «setValues», «setToolbar».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «CreateCommunityPostScreen».
+     * H03954 được tham chiếu từ CreateCommunityPostScreen.
+     */
     async function init() {
       const token = await tokenStore.get();
       if (cancelled) return;
@@ -250,6 +315,13 @@ export default function CreateCommunityPostScreen() {
     };
   }, [editPostId, user]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «key === 'content' && typeof val === 'string'», «!prev[key]».
+   * Nhận «key: K», «val: CommunityFormValues[K]» từ bên gọi.
+   * Điểm gọi chính gồm «buildFormatFromToolbar».
+   * Các lời gọi cập nhật gồm «setValues», «setErrors».
+   * H03955 nhận thao tác từ E03852, E03853, E03855.
+   */
   const updateField = <K extends keyof CommunityFormValues>(
     key: K,
     val: CommunityFormValues[K]
@@ -269,6 +341,12 @@ export default function CreateCommunityPostScreen() {
     });
   };
 
+  /*
+   * Điểm gọi chính gồm «buildFormatFromToolbar».
+   * Nhận «nextToolbar: ToolbarFormatState» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setToolbar», «setValues».
+   * H03956 nhận thao tác từ E03854.
+   */
   const handleToolbarChange = (nextToolbar: ToolbarFormatState) => {
     setToolbar(nextToolbar);
     setValues(prev => ({
@@ -280,6 +358,14 @@ export default function CreateCommunityPostScreen() {
   const totalPhotoCount = values.retainedImages.length + localPhotos.length;
   const hasAnyVideo = values.retainedVideos.length > 0 || localVideo !== null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «remaining <= 0», «check.error || !check.normalizedMime || !check.normalizedName», «assets.length > remaining».
+   * Nhận «assets: ImagePicker.ImagePickerAsset[]» từ bên gọi.
+   * Điểm gọi chính gồm «assets.slice», «validatePhotoCandidate», «rejectedMessages.push», «accepted.push», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setMediaError», «setLocalPhotos».
+   * Điểm gọi trong mã gồm «handlePickPhotosFromLibrary», «handleCapturePhoto».
+   * H03957 được tham chiếu từ handlePickPhotosFromLibrary, handleCapturePhoto.
+   */
   const addValidatedPhotos = (assets: ImagePicker.ImagePickerAsset[]) => {
     setMediaError(null);
     const remaining = COMMUNITY_LIMITS.maxImages - totalPhotoCount;
@@ -320,6 +406,12 @@ export default function CreateCommunityPostScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «remaining <= 0», «!perm.granted», «!res.canceled && res.assets?.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchImageLibraryAsync», «addValidatedPhotos».
+   * Các lời gọi cập nhật gồm «setMediaError».
+   * H03958 nhận thao tác từ E03856.
+   */
   const handlePickPhotosFromLibrary = async () => {
     setMediaError(null);
     const remaining = COMMUNITY_LIMITS.maxImages - totalPhotoCount;
@@ -343,6 +435,12 @@ export default function CreateCommunityPostScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «totalPhotoCount >= COMMUNITY_LIMITS.maxImages», «!perm.granted», «!res.canceled && res.assets?.length».
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.launchCameraAsync», «addValidatedPhotos».
+   * Các lời gọi cập nhật gồm «setMediaError».
+   * H03959 nhận thao tác từ E03857.
+   */
   const handleCapturePhoto = async () => {
     setMediaError(null);
     if (totalPhotoCount >= COMMUNITY_LIMITS.maxImages) {
@@ -363,6 +461,13 @@ export default function CreateCommunityPostScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «hasAnyVideo», «res.canceled || !res.assets?.[0]», «check.error || !check.normalizedName».
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «validateVideoCandidate», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setMediaError», «setLocalVideo».
+   * Xử lý lỗi qua «catch».
+   * H03960 nhận thao tác từ E03865.
+   */
   const handlePickVideo = async () => {
     setMediaError(null);
     if (hasAnyVideo) {
@@ -398,6 +503,12 @@ export default function CreateCommunityPostScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «hasAnyVideo», «!perm.granted», «res.canceled || !res.assets?.[0]».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchImageLibraryAsync», «validateVideoCandidate», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setMediaError», «setLocalVideo».
+   * H03961 nhận thao tác từ E03864.
+   */
   const handlePickVideoFromGallery = async () => {
     setMediaError(null);
     if (hasAnyVideo) {
@@ -442,6 +553,13 @@ export default function CreateCommunityPostScreen() {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextIdx < 0 || nextIdx >= localPhotos.length».
+   * Nhận «index: number», «delta: -1 | 1» từ bên gọi.
+   * Điểm gọi chính gồm «copy.splice».
+   * Các lời gọi cập nhật gồm «setLocalPhotos».
+   * H03962 nhận thao tác từ E03860, E03861.
+   */
   const moveLocalPhoto = (index: number, delta: -1 | 1) => {
     const nextIdx = index + delta;
     if (nextIdx < 0 || nextIdx >= localPhotos.length) return;
@@ -453,6 +571,12 @@ export default function CreateCommunityPostScreen() {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(step1Errors).length > 0».
+   * Điểm gọi chính gồm «validateStep1», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setErrors», «setStage».
+   * H03963 nhận thao tác từ E03874.
+   */
   const handleNextToStep2 = () => {
     const step1Errors = validateStep1(values);
     if (Object.keys(step1Errors).length > 0) {
@@ -464,6 +588,12 @@ export default function CreateCommunityPostScreen() {
     setStage(2);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(step2Errors).length > 0».
+   * Điểm gọi chính gồm «validateStep2», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setErrors», «setSubmitError», «setStage».
+   * H03964 nhận thao tác từ E03876.
+   */
   const handleOpenPreview = () => {
     const step2Errors = validateStep2(values);
     if (Object.keys(step2Errors).length > 0) {
@@ -476,6 +606,13 @@ export default function CreateCommunityPostScreen() {
     setStage('preview');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submittingRef.current», «Object.keys(allErrors).length > 0», «!token».
+   * Điểm gọi chính gồm «validateCommunityPost», «tokenStore.get», «buildFormatFromToolbar», «buildCommunityPostPayload», «submitOrResubmitCommunityPost», «clearCommunityDraft».
+   * Các lời gọi cập nhật gồm «setErrors», «setSubmitError», «setSubmitting», «setUploadStatusText», «setAllowLeave», «setSubmittedPost».
+   * Xử lý lỗi qua «err».
+   * H03965 nhận thao tác từ E03878.
+   */
   const handleFinalSubmit = async () => {
     if (submittingRef.current) return;
     const allErrors = validateCommunityPost(values);
@@ -536,6 +673,11 @@ export default function CreateCommunityPostScreen() {
     }
   };
 
+  /* Tính lại «previewPhotos» khi phụ thuộc thay đổi, gồm «authToken», «editPostId», «localPhotos», «values.retainedImages». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «authToken», «editPostId».
+   * Điểm gọi chính gồm «values.retainedImages.map», «getCommunityImageUrl», «localPhotos.map».
+   */
   const previewPhotos: DisplayPhoto[] = useMemo(() => {
     const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined;
     const srv: DisplayPhoto[] = editPostId
@@ -552,6 +694,11 @@ export default function CreateCommunityPostScreen() {
     return [...srv, ...loc];
   }, [authToken, editPostId, localPhotos, values.retainedImages]);
 
+  /* Tính lại «previewVideo» khi phụ thuộc thay đổi, gồm «authToken», «editPostId», «localVideo», «values.retainedVideos». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «localVideo», «editPostId && values.retainedVideos[0]», «authToken».
+   * Điểm gọi chính gồm «formatDurationMmSs», «formatFileSizeMb», «getCommunityVideoUrl».
+   */
   const previewVideo: DisplayVideo | null = useMemo(() => {
     if (localVideo) {
       return {
@@ -590,7 +737,7 @@ export default function CreateCommunityPostScreen() {
     return (
       <SafeAreaView style={s.screen}>
         <View style={s.header}>
-          <AnimatedPressable style={s.iconBtn} onPress={() => router.back()}>
+          <AnimatedPressable style={s.iconBtn} /* onPress của AnimatedPressable chuyển tới router.back. E03846. */ onPress={() => router.back()}>
             <Feather name="arrow-left" size={20} color={c.forestInk} />
           </AnimatedPressable>
           <Text style={s.headerTitle}>Đăng bài cộng đồng</Text>
@@ -601,7 +748,7 @@ export default function CreateCommunityPostScreen() {
           <Text style={s.errorHeading}>{initError}</Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => {
+            /* onPress của AnimatedPressable chuyển tới router.push, router.back. E03847. */ onPress={() => {
               if (!user) router.push('/login');
               else router.back();
             }}
@@ -634,13 +781,13 @@ export default function CreateCommunityPostScreen() {
           <View style={s.successActions}>
             <AnimatedPressable
               style={[s.primaryBtn, { width: '100%' }]}
-              onPress={() => router.replace('/community/mine')}
+              /* onPress của AnimatedPressable chuyển tới router.replace. E03848. */ onPress={() => router.replace('/community/mine')}
             >
               <Text style={s.primaryBtnText}>Xem bài viết của tôi</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={[s.secondaryBtn, { width: '100%' }]}
-              onPress={() => router.replace('/community')}
+              /* onPress của AnimatedPressable chuyển tới router.replace. E03849. */ onPress={() => router.replace('/community')}
             >
               <Text style={s.secondaryBtnText}>Về cộng đồng</Text>
             </AnimatedPressable>
@@ -657,7 +804,7 @@ export default function CreateCommunityPostScreen() {
         <AnimatedPressable
           style={s.iconBtn}
           accessibilityLabel="Quay lại"
-          onPress={() => {
+          /* cập nhật qua setStage. E03850. */ onPress={() => {
             if (stage === 'preview') setStage(2);
             else if (stage === 2) setStage(1);
             else router.back();
@@ -684,7 +831,7 @@ export default function CreateCommunityPostScreen() {
         </View>
 
         {!isEditing && stage !== 'preview' && (
-          <AnimatedPressable style={s.draftBtn} onPress={handleSaveDraft}>
+          <AnimatedPressable style={s.draftBtn} /* hiển thị phụ thuộc !isEditing && stage !== 'preview' · xét !user || isEditing · cập nhật qua setDraftNotice. E03851 → H03951. */ onPress={handleSaveDraft}>
             <Text style={s.draftBtnText}>Lưu nháp</Text>
           </AnimatedPressable>
         )}
@@ -742,7 +889,7 @@ export default function CreateCommunityPostScreen() {
                         accessibilityRole="radio"
                         accessibilityState={{ selected: active }}
                         style={[s.catRadioCard, active && s.catRadioCardActive]}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc stage === 1 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03852 → H04970, H03955. */ onPress={() => {
                           void triggerHaptic('selection');
                           updateField('type', cat.id);
                         }}
@@ -784,7 +931,7 @@ export default function CreateCommunityPostScreen() {
                 </View>
                 <TextInput
                   value={values.title}
-                  onChangeText={t => updateField('title', t)}
+                  /* «VD: Nhượng gấp phòng khép kín có ban công gần cổng ĐH FPT» · hiển thị phụ thuộc stage === 1 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03853 → H03955. */ onChangeText={t => updateField('title', t)}
                   placeholder="VD: Nhượng gấp phòng khép kín có ban công gần cổng ĐH FPT"
                   placeholderTextColor={c.placeholder}
                   maxLength={COMMUNITY_LIMITS.titleMax}
@@ -804,11 +951,11 @@ export default function CreateCommunityPostScreen() {
                   </Text>
                 </View>
 
-                <CommunityFormatToolbar value={toolbar} onChange={handleToolbarChange} />
+                <CommunityFormatToolbar value={toolbar} /* hiển thị phụ thuộc stage === 1 · cập nhật qua setToolbar, setValues. E03854 → H03956. */ onChange={handleToolbarChange} />
 
                 <TextInput
                   value={values.content}
-                  onChangeText={t => updateField('content', t)}
+                  /* «Mô tả chi tiết tình trạng phòng/đồ dùng, diện tích, tiện ích, thời gian nhận phòng hoặc điều kiện ở ghép...» · hiển thị phụ thuộc stage === 1 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03855 → H03955. */ onChangeText={t => updateField('content', t)}
                   placeholder="Mô tả chi tiết tình trạng phòng/đồ dùng, diện tích, tiện ích, thời gian nhận phòng hoặc điều kiện ở ghép..."
                   placeholderTextColor={c.placeholder}
                   multiline
@@ -832,11 +979,11 @@ export default function CreateCommunityPostScreen() {
                 </Text>
 
                 <View style={s.mediaBtnRow}>
-                  <AnimatedPressable style={s.mediaOutlineBtn} onPress={handlePickPhotosFromLibrary}>
+                  <AnimatedPressable style={s.mediaOutlineBtn} /* hiển thị phụ thuộc stage === 1 · xét remaining <= 0 · cập nhật qua setMediaError. E03856 → H03958. */ onPress={handlePickPhotosFromLibrary}>
                     <Feather name="image" size={16} color={c.primary} />
                     <Text style={s.mediaOutlineText}>Thư viện ảnh</Text>
                   </AnimatedPressable>
-                  <AnimatedPressable style={s.mediaOutlineBtn} onPress={handleCapturePhoto}>
+                  <AnimatedPressable style={s.mediaOutlineBtn} /* hiển thị phụ thuộc stage === 1 · xét totalPhotoCount >= COMMUNITY_LIMITS.maxImages · cập nhật qua setMediaError. E03857 → H03959. */ onPress={handleCapturePhoto}>
                     <Feather name="camera" size={16} color={c.primary} />
                     <Text style={s.mediaOutlineText}>Chụp ảnh</Text>
                   </AnimatedPressable>
@@ -858,7 +1005,7 @@ export default function CreateCommunityPostScreen() {
                         <AnimatedPressable
                           style={s.thumbRemove}
                           accessibilityLabel="Xóa ảnh đã lưu"
-                          onPress={() =>
+                          /* hiển thị phụ thuộc editPostId && values.retainedImages.length > 0 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03858 → H03955. */ onPress={() =>
                             updateField(
                               'retainedImages',
                               values.retainedImages.filter(x => x.id !== img.id)
@@ -881,7 +1028,7 @@ export default function CreateCommunityPostScreen() {
                         <AnimatedPressable
                           style={s.thumbRemove}
                           accessibilityLabel="Xóa ảnh này"
-                          onPress={() =>
+                          /* hiển thị phụ thuộc localPhotos.length > 0 · cập nhật qua setLocalPhotos. E03859. */ onPress={() =>
                             setLocalPhotos(prev => prev.filter((_, i) => i !== idx))
                           }
                         >
@@ -892,7 +1039,7 @@ export default function CreateCommunityPostScreen() {
                             {idx > 0 && (
                               <AnimatedPressable
                                 style={s.reorderBtn}
-                                onPress={() => moveLocalPhoto(idx, -1)}
+                                /* hiển thị phụ thuộc idx > 0 · xét nextIdx < 0 || nextIdx >= localPhotos.length · cập nhật qua setLocalPhotos. E03860 → H03962. */ onPress={() => moveLocalPhoto(idx, -1)}
                               >
                                 <Feather name="chevron-left" size={12} color="#FFFFFF" />
                               </AnimatedPressable>
@@ -900,7 +1047,7 @@ export default function CreateCommunityPostScreen() {
                             {idx < localPhotos.length - 1 && (
                               <AnimatedPressable
                                 style={s.reorderBtn}
-                                onPress={() => moveLocalPhoto(idx, 1)}
+                                /* hiển thị phụ thuộc idx < localPhotos.length - 1 · xét nextIdx < 0 || nextIdx >= localPhotos.length · cập nhật qua setLocalPhotos. E03861 → H03962. */ onPress={() => moveLocalPhoto(idx, 1)}
                               >
                                 <Feather name="chevron-right" size={12} color="#FFFFFF" />
                               </AnimatedPressable>
@@ -944,7 +1091,7 @@ export default function CreateCommunityPostScreen() {
                     <AnimatedPressable
                       style={s.iconBtn}
                       accessibilityLabel="Xóa video"
-                      onPress={() => setLocalVideo(null)}
+                      /* hiển thị phụ thuộc nhánh của localVideo · cập nhật qua setLocalVideo. E03862. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setLocalVideo(null)}
                     >
                       <Feather name="trash-2" size={16} color={c.error} />
                     </AnimatedPressable>
@@ -963,18 +1110,18 @@ export default function CreateCommunityPostScreen() {
                     <AnimatedPressable
                       style={s.iconBtn}
                       accessibilityLabel="Xóa video hiện có"
-                      onPress={() => updateField('retainedVideos', [])}
+                      /* hiển thị phụ thuộc nhánh của values.retainedVideos[0] · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03863 → H03955. */ onPress={() => updateField('retainedVideos', [])}
                     >
                       <Feather name="trash-2" size={16} color={c.error} />
                     </AnimatedPressable>
                   </View>
                 ) : (
                   <View style={s.mediaBtnRow}>
-                    <AnimatedPressable style={s.mediaOutlineBtn} onPress={handlePickVideoFromGallery}>
+                    <AnimatedPressable style={s.mediaOutlineBtn} /* hiển thị phụ thuộc nhánh của values.retainedVideos[0] · xét hasAnyVideo · cập nhật qua setMediaError, setLocalVideo. E03864 → H03961. */ onPress={handlePickVideoFromGallery}>
                       <Feather name="video" size={16} color={c.primary} />
                       <Text style={s.mediaOutlineText}>Thư viện video</Text>
                     </AnimatedPressable>
-                    <AnimatedPressable style={s.mediaOutlineBtn} onPress={handlePickVideo}>
+                    <AnimatedPressable style={s.mediaOutlineBtn} /* hiển thị phụ thuộc nhánh của values.retainedVideos[0] · xét hasAnyVideo · cập nhật qua setMediaError, setLocalVideo. E03865 → H03960. */ onPress={handlePickVideo}>
                       <Feather name="file" size={16} color={c.primary} />
                       <Text style={s.mediaOutlineText}>Chọn tệp MP4</Text>
                     </AnimatedPressable>
@@ -995,7 +1142,7 @@ export default function CreateCommunityPostScreen() {
                 </Text>
                 <TextInput
                   value={values.priceText}
-                  onChangeText={t => updateField('priceText', formatPriceDigitsInput(t))}
+                  /* «selectedCategory.pricePlaceholder» · hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03866 → H03955, H05135. */ onChangeText={t => updateField('priceText', formatPriceDigitsInput(t))}
                   placeholder={selectedCategory.pricePlaceholder}
                   placeholderTextColor={c.placeholder}
                   keyboardType="number-pad"
@@ -1022,7 +1169,7 @@ export default function CreateCommunityPostScreen() {
                       <AnimatedPressable
                         key={zone.id}
                         style={[s.zoneChip, active && s.zoneChipActive]}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03867 → H04970, H03955. */ onPress={() => {
                           void triggerHaptic('selection');
                           updateField('location', zone.presetAddress!);
                         }}
@@ -1037,7 +1184,7 @@ export default function CreateCommunityPostScreen() {
 
                 <TextInput
                   value={values.location}
-                  onChangeText={t => updateField('location', t)}
+                  /* «VD: Thôn 3, Xã Tân Xã, Thạch Thất, Hà Nội» · hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03868 → H03955. */ onChangeText={t => updateField('location', t)}
                   placeholder="VD: Thôn 3, Xã Tân Xã, Thạch Thất, Hà Nội"
                   placeholderTextColor={c.placeholder}
                   maxLength={COMMUNITY_LIMITS.locationMax}
@@ -1059,7 +1206,7 @@ export default function CreateCommunityPostScreen() {
                   <Text style={s.label}>Tên liên hệ *</Text>
                   <TextInput
                     value={values.authorName}
-                    onChangeText={t => updateField('authorName', t)}
+                    /* «Họ và tên người liên hệ» · hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03869 → H03955. */ onChangeText={t => updateField('authorName', t)}
                     placeholder="Họ và tên người liên hệ"
                     placeholderTextColor={c.placeholder}
                     maxLength={COMMUNITY_LIMITS.authorNameMax}
@@ -1072,7 +1219,7 @@ export default function CreateCommunityPostScreen() {
                   <Text style={s.label}>Số điện thoại liên hệ *</Text>
                   <TextInput
                     value={values.authorPhone}
-                    onChangeText={t => updateField('authorPhone', t)}
+                    /* «VD: …» · hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03870 → H03955. */ onChangeText={t => updateField('authorPhone', t)}
                     placeholder="VD: 0912345678"
                     placeholderTextColor={c.placeholder}
                     keyboardType="phone-pad"
@@ -1085,7 +1232,7 @@ export default function CreateCommunityPostScreen() {
                   <Text style={s.label}>Số Zalo hoặc link Zalo (tùy chọn)</Text>
                   <TextInput
                     value={values.zaloInput}
-                    onChangeText={t => updateField('zaloInput', t)}
+                    /* hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03871 → H03955. */ onChangeText={t => updateField('zaloInput', t)}
                     placeholder="VD: 0912345678 hoặc https://zalo.me/0912345678"
                     placeholderTextColor={c.placeholder}
                     autoCapitalize="none"
@@ -1098,7 +1245,7 @@ export default function CreateCommunityPostScreen() {
                   <Text style={s.label}>Link Facebook (tùy chọn)</Text>
                   <TextInput
                     value={values.facebookUrl}
-                    onChangeText={t => updateField('facebookUrl', t)}
+                    /* hiển thị phụ thuộc stage === 2 · xét key === 'content' && typeof val === 'string' · cập nhật qua setValues, setErrors. E03872 → H03955. */ onChangeText={t => updateField('facebookUrl', t)}
                     placeholder="https://www.facebook.com/tennguoidung"
                     placeholderTextColor={c.placeholder}
                     autoCapitalize="none"
@@ -1164,7 +1311,7 @@ export default function CreateCommunityPostScreen() {
 
               <AnimatedPressable
                 style={s.guidelinesLink}
-                onPress={() => setGuidelinesOpen(true)}
+                /* hiển thị phụ thuộc stage === 'preview' · cập nhật qua setGuidelinesOpen. E03873. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuidelinesOpen(true)}
               >
                 <Feather name="shield" size={14} color={c.primary} />
                 <Text style={s.guidelinesLinkText}>Xem quy tắc cộng đồng NestHub</Text>
@@ -1185,7 +1332,7 @@ export default function CreateCommunityPostScreen() {
         {/* Bottom Action Footer */}
         <View style={s.footer}>
           {stage === 1 && (
-            <AnimatedPressable style={s.primaryBtn} onPress={handleNextToStep2}>
+            <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc stage === 1 · xét Object.keys(step1Errors).length > 0 · cập nhật qua setErrors, setStage. E03874 → H03963. */ onPress={handleNextToStep2}>
               <Text style={s.primaryBtnText}>Tiếp tục · Giá &amp; Liên hệ</Text>
               <Feather name="arrow-right" size={16} color="#FFFFFF" />
             </AnimatedPressable>
@@ -1193,10 +1340,10 @@ export default function CreateCommunityPostScreen() {
 
           {stage === 2 && (
             <>
-              <AnimatedPressable style={s.secondaryBtn} onPress={() => setStage(1)}>
+              <AnimatedPressable style={s.secondaryBtn} /* hiển thị phụ thuộc stage === 2 · cập nhật qua setStage. E03875. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setStage(1)}>
                 <Text style={s.secondaryBtnText}>Quay lại</Text>
               </AnimatedPressable>
-              <AnimatedPressable style={s.primaryBtn} onPress={handleOpenPreview}>
+              <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc stage === 2 · xét Object.keys(step2Errors).length > 0 · cập nhật qua setErrors, setSubmitError, setStage. E03876 → H03964. */ onPress={handleOpenPreview}>
                 <Text style={s.primaryBtnText}>Xem trước bài viết</Text>
                 <Feather name="eye" size={16} color="#FFFFFF" />
               </AnimatedPressable>
@@ -1208,14 +1355,14 @@ export default function CreateCommunityPostScreen() {
               <AnimatedPressable
                 disabled={submitting}
                 style={s.secondaryBtn}
-                onPress={() => setStage(2)}
+                /* khóa khi submitting · hiển thị phụ thuộc stage === 'preview' · cập nhật qua setStage. E03877. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setStage(2)}
               >
                 <Text style={s.secondaryBtnText}>Quay lại sửa</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 disabled={submitting}
                 style={s.primaryBtn}
-                onPress={handleFinalSubmit}
+                /* khóa khi submitting · hiển thị phụ thuộc stage === 'preview' · xét submittingRef.current · cập nhật qua setErrors, setSubmitError, setSubmitting. E03878 → H03965. */ onPress={handleFinalSubmit}
               >
                 {submitting ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1235,7 +1382,7 @@ export default function CreateCommunityPostScreen() {
 
       <CommunityGuidelinesSheet
         visible={guidelinesOpen}
-        onClose={() => setGuidelinesOpen(false)}
+        /* cập nhật qua setGuidelinesOpen. E03879. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setGuidelinesOpen(false)}
       />
     </SafeAreaView>
   );

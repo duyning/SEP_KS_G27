@@ -66,6 +66,14 @@ Email mời ký dùng cấu hình SMTP chung `SPRING_MAIL_HOST`, `SPRING_MAIL_PO
 Khi SMTP chưa xác nhận gửi thành công, **Sao chép link ký** cho phép chia sẻ
 riêng với người thuê. SMS OTP tiếp tục dùng cấu hình eSMS hoặc Twilio hiện có.
 
+## Mặt trước CCCD của chủ trọ khi lập hợp đồng
+
+Khi đăng ký chủ trọ, người dùng vẫn nộp đủ hai mặt CCCD. Khi tạo hợp đồng,
+NestHub chỉ lấy mặt trước từ hồ sơ đã duyệt để đọc mã QR của Bên A. Nếu
+chủ trọ đồng ý dùng AI và mã QR thiếu thông tin, hệ thống chỉ gửi ảnh mặt
+trước cho dịch vụ đọc ảnh. Chủ trọ có thể chọn lại một ảnh mặt trước
+hoặc tự điền các ô còn thiếu. Người thuê vẫn có thể chọn một hoặc hai ảnh.
+
 ## Quét CCCD và hợp đồng qua HH Tech
 
 Khai báo trong `config/ai-local.properties` của backend và khởi động lại:

@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-registration-wizard.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «assert», «apiOk», «run».
+ * check-property-registration-wizard.cjs · F00092 · docs/modules/M05.md.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -10,14 +16,34 @@ const TINY_PNG = Buffer.from(
   'base64'
 );
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cond».
+ * Nhận «cond», «msg» từ bên gọi.
+ * Xử lý lỗi qua «Error».
+ * Điểm gọi trong mã gồm «run».
+ * H00247 được tham chiếu từ run.
+ */
 function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
+/*
+ * Xử lý «apiOk» trong phạm vi nhà trọ · đăng ký.
+ * Nhận «data» từ bên gọi.
+ * Điểm gọi trong mã gồm «run».
+ * H00248 được tham chiếu từ run.
+ */
 function apiOk(data) {
   return { status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url.includes('/api/auth/me')», «url.includes('/api/host-onboarding/current')», «url.includes('/api/host-onboarding') && method === 'POST'».
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra. «GET /api/host-onboarding/current → HostOnboardingController.current», «GET /api/host-onboarding», «GET /api/locations/status», «GET /api/favorites → FavoriteController.list», «GET /api/public».
+ * Điểm gọi chính gồm «fs.mkdirSync», «chromium.launch», «browser.newContext», «context.addInitScript», «window.sessionStorage.setItem», «context.newPage».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function run() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true });

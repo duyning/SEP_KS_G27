@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · hóa đơn và công nợ với nhóm bộ chọn như «.hb-page», «.hb-drawer-detail», «.hb-drawer-draft», «.hb-drawer-schedule».
+ * Được tham chiếu từ «RoomBillingPage.jsx», «HostBillingPage.jsx», «TenantBillsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-billing.css · F00759 · docs/modules/M02.md.
+ */
 /* NestHub Host Portal — Phiếu thu & Công nợ (Modern Property Management SaaS Dashboard) */
 .hb-page,
 .hb-drawer-detail,

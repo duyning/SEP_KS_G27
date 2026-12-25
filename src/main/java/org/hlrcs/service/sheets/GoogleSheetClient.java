@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho Google · bảng tính.
+ * Phụ thuộc nội bộ gồm «MediaType.java», «AppException.java».
+ * Được tham chiếu từ «BillingNotificationService.java», «RoomSheetData.java», «RoomSheetManagementData.java», «RoomSheetSyncService.java», «RoomSheetSyncTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «GoogleSheetClient», «Tab», «Cell», «Channel», «Credential», «AccessToken», «timedClient».
+ * GoogleSheetClient.java · F01879 · docs/modules/M04.md.
+ */
 package org.hlrcs.service.sheets;
 
 import io.jsonwebtoken.Jwts;
@@ -26,6 +34,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
+/* Cung cấp «GoogleSheetClient» trong phạm vi Google · bảng tính. */
 @Component
 public class GoogleSheetClient {
     private static final String TOKEN = "https://oauth2.googleapis.com/token";
@@ -35,10 +44,15 @@ public class GoogleSheetClient {
     public static final int MAX_COLUMNS = 60;
     public static final int MAX_DATA_ROWS = 2000;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Tab». */
     public record Tab(int id, String title, int rows, int columns) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Cell». */
     public record Cell(int row, int column, String value) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Channel». */
     public record Channel(String resourceId, Instant expiresAt) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Credential». */
     private record Credential(String email, String keyId, PrivateKey key) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý token. */
     private record AccessToken(String value, Instant validUntil) {}
 
     private final ObjectMapper json;
@@ -47,31 +61,62 @@ public class GoogleSheetClient {
     private Credential credential;
     private AccessToken accessToken;
 
+    /*
+     * Khởi tạo «GoogleSheetClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «credentialsFile» (String @Value(…)).
+     * Thao tác chính đi qua «this», «timedClient».
+     */
     @Autowired
     public GoogleSheetClient(ObjectMapper json, @Value("${app.room-sheet.credentials-file:}") String credentialsFile) {
         this(json, credentialsFile, timedClient());
     }
 
+    /*
+     * Khởi tạo «GoogleSheetClient» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «credentialsFile» (String), «http» (RestClient).
+     */
     GoogleSheetClient(ObjectMapper json, String credentialsFile, RestClient http) {
         this.json = json;
         this.credentialsFile = credentialsFile;
         this.http = http;
     }
 
+    /*
+     * Thao tác chính đi qua «HttpClient.newBuilder», «Duration.ofSeconds», «factory.setReadTimeout», «RestClient.builder».
+     * Trả về «RestClient».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.GoogleSheetClient».
+     */
     private static RestClient timedClient() {
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build());
         factory.setReadTimeout(Duration.ofSeconds(8));
         return RestClient.builder().requestFactory(factory).build();
     }
 
+    /*
+     * Thao tác chính đi qua «credentialsFile.isBlank».
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.due», «RoomSheetSyncService.state», «GoogleSheetClient.loadCredential».
+     */
     public boolean configured() {
         return !credentialsFile.isBlank();
     }
 
+    /*
+     * Thao tác chính đi qua «loadCredential».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.prepare», «RoomSheetSyncService.state», «RoomSheetSyncTests.setup».
+     */
     public String email() {
         return loadCredential().email();
     }
 
+    /*
+     * Thao tác chính đi qua «google», «http.get», «headers.setBearerAuth», «token», «result.path».
+     * Đầu vào gồm «spreadsheetId» (String).
+     * Trả về «List<Tab>» với các giá trị trực tiếp như «tabs».
+     * Điểm dừng trong thân hàm gồm «(!….equals(property.path(…).asString())) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.synchronize», «RoomSheetSyncService.verifiedTabs», «RoomSheetSyncTests.setup».
+     */
     public List<Tab> tabs(String spreadsheetId) {
         var result = google(() -> http.get().uri(SHEETS + "?fields=sheets(properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount)))",
                 spreadsheetId).headers(headers -> headers.setBearerAuth(token())).retrieve().body(JsonNode.class));
@@ -86,6 +131,13 @@ public class GoogleSheetClient {
         return tabs;
     }
 
+    /*
+     * Thao tác chính đi qua «google», «http.get», «headers.setBearerAuth», «token», «file.path».
+     * Đầu vào gồm «spreadsheetId» (String).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!….equals(file.path(…).asString()) || file.path(…).asBoolean()) → dừng bằng ngoại lệ», «(!file.path(…).path(…).asBoolean()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.synchronize», «RoomSheetSyncService.verifiedTabs».
+     */
     public void requireEditor(String spreadsheetId) {
         var file = google(() -> http.get().uri(DRIVE + "?fields=mimeType,trashed,capabilities(canEdit)&supportsAllDrives=true",
                 spreadsheetId).headers(headers -> headers.setBearerAuth(token())).retrieve().body(JsonNode.class));
@@ -97,6 +149,12 @@ public class GoogleSheetClient {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «range», «tab.id», «tab.columns», «read», «response.path».
+     * Đầu vào gồm «spreadsheetId» (String), «tab» (Tab), «headerRow» (int).
+     * Trả về «List<String>» với các giá trị trực tiếp như «result».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.saveHeaders», «RoomSheetSyncService.headerColumns», «RoomSheetSyncTests.setup».
+     */
     public List<String> headers(String spreadsheetId, Tab tab, int headerRow) {
         var ranges = List.of(range(tab.id(), headerRow - 1, headerRow, 0, Math.min(tab.columns(), MAX_COLUMNS)));
         var response = read(spreadsheetId, ranges, "ROWS", "FORMATTED_VALUE");
@@ -107,6 +165,13 @@ public class GoogleSheetClient {
     }
 
     // Column keys are zero based. Index zero in every returned column is the header row.
+    /*
+     * Thao tác chính đi qua «tab.rows», «columns.stream», «range», «tab.id», «read».
+     * Đầu vào gồm «spreadsheetId» (String), «tab» (Tab), «headerRow» (int), «columns» (Set<Integer>), «formulas» (boolean).
+     * Trả về «Map<Integer, List<String>>» với các giá trị trực tiếp như «result».
+     * Điểm dừng trong thân hàm gồm «(!columns.contains(column) || grid.path(…).asInt() != tab.id()) → bỏ qua lượt này», «(!result.keySet().equals(columns)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.synchronize», «RoomSheetSyncService.read», «RoomSheetSyncTests.setup».
+     */
     public Map<Integer, List<String>> columns(String spreadsheetId, Tab tab, int headerRow, Set<Integer> columns, boolean formulas) {
         int last = tab.rows();
         var ranges = columns.stream().sorted().map(column -> range(tab.id(), headerRow - 1, last, column, column + 1)).toList();
@@ -126,6 +191,12 @@ public class GoogleSheetClient {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «cells.isEmpty», «cells.stream», «range», «cell.row», «cell.column».
+     * Đầu vào gồm «spreadsheetId» (String), «tabId» (int), «cells» (List<Cell>).
+     * Điểm dừng trong thân hàm gồm «(cells.isEmpty()) → trả về sớm», «(result.path(…).asInt() != cells.size()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.synchronize».
+     */
     public void write(String spreadsheetId, int tabId, List<Cell> cells) {
         if (cells.isEmpty()) return;
         var data = cells.stream().map(cell -> new DataValue(
@@ -137,6 +208,13 @@ public class GoogleSheetClient {
         if (result.path("totalUpdatedCells").asInt() != cells.size()) throw unavailable();
     }
 
+    /*
+     * Thao tác chính đi qua «google», «http.post», «headers.setBearerAuth», «token», «Long.toString».
+     * Đầu vào gồm «spreadsheetId» (String), «url» · địa chỉ (String), «channelId» (String), «channelToken» (String), «expiresAt» (Instant).
+     * Trả về «Channel».
+     * Điểm dừng trong thân hàm gồm «(resource.isBlank() || expiry <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.renewWatch», «RoomSheetSyncTests.setup».
+     */
     public Channel watch(String spreadsheetId, String url, String channelId, String channelToken, Instant expiresAt) {
         var result = google(() -> http.post().uri(DRIVE + "/watch?supportsAllDrives=true", spreadsheetId)
                 .headers(headers -> headers.setBearerAuth(token()))
@@ -149,6 +227,12 @@ public class GoogleSheetClient {
         return new Channel(resource, Instant.ofEpochMilli(expiry));
     }
 
+    /*
+     * Thao tác chính đi qua «google», «http.post», «headers.setBearerAuth», «token», «ranges.stream».
+     * Đầu vào gồm «id» · định danh (String), «ranges» (List<GridRange>), «orientation» (String), «render» (String).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.headers», «GoogleSheetClient.columns».
+     */
     private JsonNode read(String id, List<GridRange> ranges, String orientation, String render) {
         return google(() -> http.post().uri(SHEETS + "/values:batchGetByDataFilter", id)
                 .headers(headers -> headers.setBearerAuth(token()))
@@ -157,14 +241,30 @@ public class GoogleSheetClient {
                 .retrieve().body(JsonNode.class));
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «GridRange». */
     private record GridRange(int sheetId, int startRowIndex, int endRowIndex, int startColumnIndex, int endColumnIndex) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DataFilter». */
     private record DataFilter(GridRange gridRange) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DataValue». */
     private record DataValue(DataFilter dataFilter, List<List<String>> values) {}
 
+    /*
+     * Xử lý «range» trong phạm vi Google · bảng tính.
+     * Đầu vào gồm «tab» (int), «firstRow» (int), «lastRow» (int), «firstColumn» (int), «lastColumn» (int).
+     * Trả về «GridRange».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.headers», «GoogleSheetClient.columns», «GoogleSheetClient.write».
+     */
     private GridRange range(int tab, int firstRow, int lastRow, int firstColumn, int lastColumn) {
         return new GridRange(tab, firstRow, lastRow, firstColumn, lastColumn);
     }
 
+    /*
+     * Thao tác chính đi qua «configured», «Files.newInputStream», «Path.of», «json.readTree», «key.path».
+     * Trả về «Credential» với các giá trị trực tiếp như «credential».
+     * Có nhánh phát sinh «AppException», «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(credential != null) → trả về sớm», «(!configured()) → dừng bằng ngoại lệ», «(!….equals(key.path(…).asString()) || !email.endsWith(…)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.email», «GoogleSheetClient.token».
+     */
     private synchronized Credential loadCredential() {
         if (credential != null) return credential;
         if (!configured()) throw new AppException("Máy chủ chưa cấu hình email kết nối Google Sheets.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -182,6 +282,13 @@ public class GoogleSheetClient {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «accessToken.validUntil», «accessToken.value», «loadCredential», «Jwts.builder».
+     * Trả về «String».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(accessToken != null && accessToken.validUntil().isAfter(now)) → trả về sớm», «(result == null || result.path(…).asString().isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.tabs», «GoogleSheetClient.requireEditor», «GoogleSheetClient.write».
+     */
     private synchronized String token() {
         var now = Instant.now();
         if (accessToken != null && accessToken.validUntil().isAfter(now)) return accessToken.value();
@@ -203,6 +310,14 @@ public class GoogleSheetClient {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «action.get», «result.isObject», «unavailable», «ex.getStatusCode».
+     * Đầu vào gồm «action» (java.util.function.Supplier<JsonNode>).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «result».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(result == null || !result.isObject()) → dừng bằng ngoại lệ», «(status == 403 || status == 404) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.tabs», «GoogleSheetClient.requireEditor», «GoogleSheetClient.write».
+     */
     private JsonNode google(java.util.function.Supplier<JsonNode> action) {
         try {
             var result = action.get();
@@ -220,6 +335,11 @@ public class GoogleSheetClient {
         }
     }
 
+    /*
+     * Xử lý «unavailable» trong phạm vi Google · bảng tính.
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «GoogleSheetClient.columns», «GoogleSheetClient.write», «GoogleSheetClient.watch».
+     */
     private AppException unavailable() {
         return new AppException("Google Sheets chưa phản hồi hợp lệ. Vui lòng thử lại sau.", HttpStatus.BAD_GATEWAY);
     }

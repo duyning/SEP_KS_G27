@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng.
+ * Phụ thuộc nội bộ gồm «CommunityPostResponse.java», «PostMedia.java», «MediaType.java».
+ * Được tham chiếu từ «CommunityAutoModeration.java», «CommunityCommentReportAssistant.java», «CommunityReportAssistant.java», «CommunityAutoBacklogTests.java», «CommunityCommentReportAiTests.java», «CommunityReportAiTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «GeminiCommunityScanner», «configured», «modelName», «assessReport», «assessCommentReport», «scan», «generate».
+ * GeminiCommunityScanner.java · F01771 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.response.CommunityPostResponse.ScanFinding;
@@ -15,6 +23,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
+/* Cung cấp «GeminiCommunityScanner» trong phạm vi cộng đồng. */
 @Component
 public class GeminiCommunityScanner {
     private static final String BASE = "https://generativelanguage.googleapis.com";
@@ -37,6 +46,13 @@ public class GeminiCommunityScanner {
     private final String key;
     private final String model;
 
+    /*
+     * Khởi tạo «GeminiCommunityScanner» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «json» (ObjectMapper), «key» (String @Value(…)), «model» (String @Value(…)).
+     * Thao tác chính đi qua «key.strip», «model.matches».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(!model.matches(…)) → dừng bằng ngoại lệ».
+     */
     public GeminiCommunityScanner(ObjectMapper json,
                                    @Value("${community.ai.key:}") String key,
                                    @Value("${community.ai.model:gemini-3.1-flash-lite}") String model) {
@@ -46,21 +62,51 @@ public class GeminiCommunityScanner {
         this.model = model;
     }
 
+    /*
+     * Thao tác chính đi qua «key.isBlank».
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.settings», «CommunityAutoModeration.changeMode», «CommunityAutoModeration.enqueue».
+     */
     public boolean configured() {
         return !key.isBlank();
     }
 
+    /*
+     * Xử lý «modelName» trong phạm vi cộng đồng.
+     * Trả về «String» với các giá trị trực tiếp như «model».
+     * Điểm gọi trong mã gồm «CommunityCommentReportAssistant.claim», «CommunityReportAssistant.submitted», «CommunityReportAssistant.request».
+     */
     public String modelName() { return model; }
 
+    /*
+     * Thao tác chính đi qua «withMedia», «CommunityReportAiPolicy.system», «CommunityReportAiPolicy.schema».
+     * Đầu vào gồm «context» · ngữ cảnh (String), «media» (PostMedia).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityReportAssistant.check», «CommunityReportAiTests.actors», «CommunityReportAiTests.aggregatesAllOpenReportsAndEvidenceOnlyFlagsCannotBecomePostViolations».
+     */
     /** Same authenticated transport/key/model as post moderation, separate task instructions. */
     public JsonNode assessReport(String context, PostMedia media) throws IOException, InterruptedException {
         return withMedia(context, media, CommunityReportAiPolicy.system(), CommunityReportAiPolicy.schema());
     }
 
+    /*
+     * Thao tác chính đi qua «withMedia», «CommunityCommentReportAiPolicy.system», «CommunityCommentReportAiPolicy.schema».
+     * Đầu vào gồm «context» · ngữ cảnh (String).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityCommentReportAssistant.runNext», «CommunityCommentReportAiTests.setup», «CommunityCommentReportAiTests.onlyExactTargetQuotesCanSuggestRemovalAndClaimsAreNotFacts».
+     */
     public JsonNode assessCommentReport(String context) throws IOException, InterruptedException {
         return withMedia(context, null, CommunityCommentReportAiPolicy.system(), CommunityCommentReportAiPolicy.schema());
     }
 
+    /*
+     * Thao tác chính đi qua «media.getMediaType», «media.getFileContent», «media.getContentType», «upload», «file.path».
+     * Đầu vào gồm «context» · ngữ cảnh (String), «media» (PostMedia).
+     * Trả về «ScanFinding» với các giá trị trực tiếp như «null».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(media.getFileContent() == null || media.getContentType() == null) → dừng bằng ngoại lệ», «(!uploaded.matches(…)) → dừng bằng ngoại lệ», «(uri.isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.processNext», «CommunityAutoBacklogTests.assistClearIsRescannedAndOnlyFreshResultCanDecide», «CommunityAutoBacklogTests.staffDecisionDuringBacklogScanCannotBeOverwritten».
+     */
     public ScanFinding scan(String context, PostMedia media) throws IOException, InterruptedException {
         boolean video = media != null && media.getMediaType() == MediaType.VIDEO;
         Map<String, Object> prompt = Map.of("text", context);
@@ -103,6 +149,12 @@ public class GeminiCommunityScanner {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «generateStructured».
+     * Đầu vào gồm «parts» (List<Map<String, Object>>).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.scan».
+     */
     private JsonNode generate(List<Map<String, Object>> parts) throws IOException, InterruptedException {
         var schema = Map.of("type", "object", "properties", Map.of(
                 "code", Map.of("type", "string", "enum", List.of("CLEAR", "SEXUAL", "FLAGGED", "OFF_TOPIC", "UNSURE")),
@@ -110,6 +162,14 @@ public class GeminiCommunityScanner {
         return generateStructured(SYSTEM, parts, schema);
     }
 
+    /*
+     * Thao tác chính đi qua «parts.add», «media.getFileContent», «media.getContentType», «media.getMediaType», «upload».
+     * Đầu vào gồm «context» · ngữ cảnh (String), «media» (PostMedia), «system» (String), «schema» (Map<String, Object>).
+     * Trả về «JsonNode».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(media.getFileContent() == null || media.getContentType() == null) → dừng bằng ngoại lệ», «(!uploaded.matches(…)) → dừng bằng ngoại lệ», «(file.path(…).asText().isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.assessReport», «GeminiCommunityScanner.assessCommentReport».
+     */
     private JsonNode withMedia(String context, PostMedia media, String system, Map<String, Object> schema) throws IOException, InterruptedException {
         var parts = new java.util.ArrayList<Map<String, Object>>();
         parts.add(Map.of("text", context));
@@ -134,6 +194,14 @@ public class GeminiCommunityScanner {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «api», «response.path», «candidate.path», «json.createObjectNode».
+     * Đầu vào gồm «system» (String), «parts» (List<Map<String, Object>>), «schema» (Map<String, Object>).
+     * Trả về «JsonNode».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(response.path(…).hasNonNull(…) || List.of(…, …, …).contains(finish)) → trả về sớm», «(!….equals(finish)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.generate», «GeminiCommunityScanner.withMedia».
+     */
     private JsonNode generateStructured(String system, List<Map<String, Object>> parts, Map<String, Object> schema) throws IOException, InterruptedException {
         var payload = Map.of("systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
                 "contents", List.of(Map.of("parts", parts)),
@@ -154,6 +222,14 @@ public class GeminiCommunityScanner {
         return json.readTree(answer.toString());
     }
 
+    /*
+     * Thao tác chính đi qua «api», «Integer.toString», «started.uploadUrl», «URI.create», «url.getScheme».
+     * Đầu vào gồm «video» (byte[]).
+     * Trả về «JsonNode».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(started.uploadUrl() == null) → dừng bằng ngoại lệ», «(!….equals(url.getScheme()) || !….equals(url.getHost())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.scan», «GeminiCommunityScanner.withMedia».
+     */
     private JsonNode upload(byte[] video) throws IOException, InterruptedException {
         var started = api("POST", "/upload/v1beta/files", 15,
                 Map.of("X-Goog-Upload-Protocol", "resumable", "X-Goog-Upload-Command", "start",
@@ -170,6 +246,14 @@ public class GeminiCommunityScanner {
         return json.readTree(response.body()).path("file");
     }
 
+    /*
+     * Thao tác chính đi qua «file.path», «waitForVideoPoll», «json.readTree», «api».
+     * Đầu vào gồm «file» · tệp (JsonNode), «name» · tên (String).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «file».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(!….equals(file.path(…).asText())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.scan», «GeminiCommunityScanner.withMedia».
+     */
     private JsonNode awaitVideo(JsonNode file, String name) throws IOException, InterruptedException {
         for (int attempt = 0; attempt < 20 && "PROCESSING".equals(file.path("state").asText()); attempt++) {
             waitForVideoPoll();
@@ -179,14 +263,30 @@ public class GeminiCommunityScanner {
         return file;
     }
 
+    /*
+     * Thao tác chính đi qua «Thread.sleep».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.awaitVideo».
+     */
     void waitForVideoPoll() throws InterruptedException {
         Thread.sleep(3000);
     }
 
+    /*
+     * Thao tác chính đi qua «uri.toURL».
+     * Đầu vào gồm «uri» (URI).
+     * Trả về «HttpURLConnection».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.send».
+     */
     HttpURLConnection openConnection(URI uri) throws IOException {
         return (HttpURLConnection) uri.toURL().openConnection();
     }
 
+    /*
+     * Thao tác chính đi qua «authenticated.put», «send», «URI.create», «json.writeValueAsBytes».
+     * Đầu vào gồm «method» (String), «path» (String), «seconds» (int), «headers» (Map<String, String>), «payload» (Object).
+     * Trả về «Response».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.scan», «GeminiCommunityScanner.withMedia», «GeminiCommunityScanner.generateStructured».
+     */
     private Response api(String method, String path, int seconds, Map<String, String> headers, Object payload)
             throws IOException {
         var authenticated = new java.util.HashMap<>(headers);
@@ -196,6 +296,14 @@ public class GeminiCommunityScanner {
                 payload == null ? null : json.writeValueAsBytes(payload));
     }
 
+    /*
+     * Thao tác chính đi qua «openConnection», «connection.setConnectTimeout», «connection.setReadTimeout», «connection.setInstanceFollowRedirects», «connection.setRequestMethod».
+     * Đầu vào gồm «method» (String), «uri» (URI), «seconds» (int), «headers» (Map<String, String>), «payload» (byte[]).
+     * Trả về «Response».
+     * Có nhánh phát sinh «IOException».
+     * Điểm dừng trong thân hàm gồm «(status < 200 || status >= 300) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «GeminiCommunityScanner.upload», «GeminiCommunityScanner.api».
+     */
     private Response send(String method, URI uri, int seconds, Map<String, String> headers, byte[] payload)
             throws IOException {
         var connection = openConnection(uri);
@@ -222,5 +330,6 @@ public class GeminiCommunityScanner {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Response». */
     private record Response(byte[] body, String uploadUrl) {}
 }

@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «home-welcome».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «auth-context.tsx».
+ * Được tham chiếu từ «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HomeWelcomeSection».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * home-welcome.tsx · F01038 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -6,6 +15,11 @@ import { useAuth } from '@/context/auth-context';
 import { authColors, authRadius, authSpacing } from '@/components/auth/tokens';
 import { AnimatedPressable } from './animated-pressable';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «displayName», «!user».
+ * Điểm gọi chính gồm «useAuth», «user.fullName.trim», «delay», «FadeInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function HomeWelcomeSection() {
   const { user } = useAuth();
   const displayName = user?.fullName?.trim();
@@ -39,7 +53,7 @@ export function HomeWelcomeSection() {
       {!user ? (
         <Animated.View entering={FadeInDown.duration(280).delay(90)} style={styles.guestBannerWrapper}>
           <AnimatedPressable
-            onPress={() => router.push('/login')}
+            /* hiển thị phụ thuộc nhánh của !user. E04757. */ onPress={() => router.push('/login')}
             style={styles.guestBanner}
             accessibilityLabel="Đăng nhập tài khoản NestHub"
           >

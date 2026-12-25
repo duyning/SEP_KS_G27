@@ -1,3 +1,10 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của lịch xem phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «MediaType.java», «JwtTokenProvider.java», «ViewingService.java».
+ * Điểm đọc đầu tiên gồm «ViewingFlowTests», «setup», «streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms», «rejectsInvalidTimesAndListingsAndSupportsHostsAsRequesters», «concurrentRetriesAndConflictingDecisionsCreateExactlyOneEventEach».
+ * ViewingFlowTests.java · F01941 · docs/modules/M11.md. Bảng liên quan gồm viewing_sms_reminders, property_registrations, properties, room_types.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -30,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/* Kiểm thử các trường hợp của lịch xem phòng. */
 @SpringBootTest(properties = "app.viewing.sms-initial-delay-ms=3600000")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -56,6 +64,7 @@ class ViewingFlowTests {
     private RoomType type;
     private LocalDateTime appointment;
 
+    /* Thao tác chính đi qua «reminders.deleteAll», «account», «registrations.save», «PropertyRegistration.builder», «properties.save». H10123 · viewing_sms_reminders, property_registrations, properties. */
     @BeforeEach
     void setup() {
         reminders.deleteAll();
@@ -71,6 +80,7 @@ class ViewingFlowTests {
         appointment = LocalDateTime.now(ZONE).plusDays(1).withSecond(0).withNano(0);
     }
 
+    /* Thao tác chính đi qua «mvc.perform», «get», «status», «getAs», «request». T01141 đối chiếu qua assertEquals. */
     @Test
     void streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner() throws Exception {
         String updates = VIEWINGS + "/updates";
@@ -87,6 +97,7 @@ class ViewingFlowTests {
         assertEquals(1, otherStream.getResponse().getContentAsString().split("data:refresh", -1).length - 1);
     }
 
+    /* Thao tác chính đi qua «rooms.save», «Room.builder», «type.getProperty», «data», «create». H10125 · rooms. */
     @Test
     void memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters() throws Exception {
         rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
@@ -113,6 +124,7 @@ class ViewingFlowTests {
         getAs(VIEWINGS + "?sort=invalid", renter).andExpect(status().isBadRequest());
     }
 
+    /* Thao tác chính đi qua «rooms.save», «Room.builder», «type.getProperty», «data», «create». H10126 · rooms. T01143 đối chiếu qua assertEquals. */
     @Test
     void viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms() throws Exception {
         var room = rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
@@ -165,6 +177,7 @@ class ViewingFlowTests {
         getAs(INBOX, renter).andExpect(jsonPath("$.data.items[0].event").value("APPROVED"));
     }
 
+    /* Thao tác chính đi qua «create», «payload», «status», «account», «appointment.minusDays». H10127 · properties, bookings. */
     @Test
     void rejectsInvalidTimesAndListingsAndSupportsHostsAsRequesters() throws Exception {
         create(null, payload(appointment)).andExpect(status().isUnauthorized());
@@ -191,6 +204,7 @@ class ViewingFlowTests {
         decide(host, expiredId, "REJECTED", "Giờ hẹn đã qua.").andExpect(status().isConflict());
     }
 
+    /* Thao tác chính đi qua «rooms.save», «Room.builder», «type.getProperty», «race», «create». H10128 · rooms. T01145 đối chiếu qua assertEquals, assertArrayEquals. */
     @Test
     void concurrentRetriesAndConflictingDecisionsCreateExactlyOneEventEach() throws Exception {
         rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
@@ -207,6 +221,7 @@ class ViewingFlowTests {
         getAs(INBOX, renter).andExpect(jsonPath("$.data.items.length()").value(1));
     }
 
+    /* Thao tác chính đi qua «LocalDateTime.now», «create», «payload», «lastDay.plusMinutes», «status». H10129 · rooms. T01146 đối chiếu qua assertEquals. */
     @Test
     void limitsDatesUpdatesOnlyOwnPendingRequestAndChecksCurrentVacancy() throws Exception {
         var lastDay = LocalDateTime.now(ZONE).toLocalDate().plusDays(30).atTime(23, 59);
@@ -238,11 +253,18 @@ class ViewingFlowTests {
         assertEquals("VACANT", rooms.findById(room.getRoomId()).orElseThrow().getStatus());
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «put», «token», «json.writeValueAsString».
+     * Đầu vào gồm «user» (User), «id» · định danh (int), «payload» (Map<String, Object>).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.limitsDatesUpdatesOnlyOwnPendingRequestAndChecksCurrentVacancy», «ViewingFlowTests.enforcesLeadTimeAndCancelsOnlyPendingRequestsAtTheDeadline».
+     */
     private ResultActions update(User user, int id, Map<String, Object> payload) throws Exception {
         return mvc.perform(put(VIEWINGS + "/" + id).header("Authorization", token(user))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)));
     }
 
+    /* Thao tác chính đi qua «data», «create», «payload», «status», «cancel». */
     @Test
     void onlyRequesterCancelsPendingAndNotifiesThePropertyOwnerOnce() throws Exception {
         int id = data(create(renter, payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
@@ -262,6 +284,7 @@ class ViewingFlowTests {
         getAs(INBOX, renter).andExpect(jsonPath("$.data.items.length()").value(0));
     }
 
+    /* Thao tác chính đi qua «data», «create», «payload», «status», «race». T01148 đối chiếu qua assertArrayEquals, assertEquals. */
     @Test
     void cancellationAndHostDecisionShareOneFinalTransition() throws Exception {
         int id = data(create(renter, payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
@@ -275,11 +298,18 @@ class ViewingFlowTests {
         cancel(renter, id).andExpect(status().isConflict());
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString».
+     * Đầu vào gồm «user» (User), «id» · định danh (int).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.onlyRequesterCancelsPendingAndNotifiesThePropertyOwnerOnce», «ViewingFlowTests.cancellationAndHostDecisionShareOneFinalTransition».
+     */
     private ResultActions cancel(User user, int id) throws Exception {
         return mvc.perform(post(VIEWINGS + "/" + id + "/cancel").header("Authorization", token(user))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("reason", "Đã đổi kế hoạch"))));
     }
 
+    /* Thao tác chính đi qua «LocalDateTime.now», «create», «payload», «now.plusMinutes», «status». H10134 · bookings. T01149 đối chiếu qua assertEquals. */
     @Test
     void enforcesLeadTimeAndCancelsOnlyPendingRequestsAtTheDeadline() throws Exception {
         var now = LocalDateTime.now(ZONE);
@@ -308,6 +338,7 @@ class ViewingFlowTests {
         assertEquals(BookingStatus.PENDING, bookings.findById(pending.getBookingId()).orElseThrow().getStatus());
     }
 
+    /* Thao tác chính đi qua «rooms.save», «Room.builder», «type.getProperty», «appointment.toLocalDate», «data». H10135 · rooms, bookings. T01150 đối chiếu qua assertEquals. */
     @Test
     void approvesSelectedViewingsAtomicallyWithinHostWindow() throws Exception {
         rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
@@ -345,6 +376,7 @@ class ViewingFlowTests {
         getAs(INBOX, otherRenter).andExpect(jsonPath("$.data.items[0].event").value("APPROVED"));
     }
 
+    /* Thao tác chính đi qua «vacancy», «appointment.toLocalDate», «data», «create», «payload». H10136 · bookings, viewing_sms_reminders. T01151 đối chiếu qua assertEquals, result.andExpect. */
     @Test
     void hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce() throws Exception {
         vacancy();
@@ -367,6 +399,7 @@ class ViewingFlowTests {
         assertEquals(1,reminders.findAll().stream().filter(r->r.getBookingId().equals(outside)).count());
     }
 
+    /* Thao tác chính đi qua «vacancy», «appointment.toLocalDate», «data», «create», «payload». */
     @Test
     void proposalVersionsPreventOldAcceptanceAndRepeatedNotificationsAreRetained() throws Exception {
         vacancy(); var slot=appointment.toLocalDate().atTime(15,0);
@@ -382,6 +415,7 @@ class ViewingFlowTests {
         getAs(INBOX,host).andExpect(jsonPath("$.data.items[1].event").value("OFFER_DECLINED"));
     }
 
+    /* Thao tác chính đi qua «vacancy», «appointment.toLocalDate», «data», «create», «payload». H10138 · rooms, bookings. T01153 đối chiếu qua assertEquals. */
     @Test
     void offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically() throws Exception {
         var room=vacancy(); var slot=appointment.toLocalDate().atTime(15,0);
@@ -399,6 +433,7 @@ class ViewingFlowTests {
         getAs(INBOX,renter).andExpect(jsonPath("$.data.items.length()").value(1));
     }
 
+    /* Thao tác chính đi qua «vacancy», «appointment.toLocalDate», «data», «create», «payload». H10139 · bookings. T01154 đối chiếu qua assertEquals. */
     @Test
     void proposalDeadlineOverridesOriginalExpiryAndUpdateInvalidatesOffer() throws Exception {
         vacancy(); var slot=appointment.toLocalDate().atTime(9,0);
@@ -414,6 +449,7 @@ class ViewingFlowTests {
         viewingService.expirePending();assertEquals(BookingStatus.CANCELLED,bookings.findById(id).orElseThrow().getStatus());
     }
 
+    /* Thao tác chính đi qua «host.setPhoneNumber», «users.saveAndFlush», «data», «create», «payload». H10140 · users, viewing_sms_reminders, bookings. T01155 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua org.mockito.Mockito.mock, org.mockito.Mockito.when. */
     @Test
     void newRequestsEnqueueOneSmsToHostWithBothLinksAndFailureNeverCancelsBooking() throws Exception {
         host.setPhoneNumber("0987654321");users.saveAndFlush(host);
@@ -435,6 +471,7 @@ class ViewingFlowTests {
         org.mockito.Mockito.verify(sms,org.mockito.Mockito.times(2)).send(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString());
     }
 
+    /* Thao tác chính đi qua «data», «create», «payload», «status», «org.mockito.Mockito.mock». H10141 · viewing_sms_reminders. T01156 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua org.mockito.Mockito.mock, org.mockito.Mockito.verifyNoInteractions. */
     @Test
     void reminderSkipsMissingConfigurationPhoneAndAlreadyProcessedRequests() throws Exception {
         int id=data(create(renter,payload(appointment)).andExpect(status().isOk())).path("bookingId").asInt();
@@ -450,12 +487,48 @@ class ViewingFlowTests {
         org.mockito.Mockito.verifyNoInteractions(sms);
     }
 
+    /*
+     * Thao tác chính đi qua «rooms.saveAndFlush», «Room.builder», «type.getProperty».
+     * Trả về «Room».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce», «ViewingFlowTests.proposalVersionsPreventOldAcceptanceAndRepeatedNotificationsAreRetained», «ViewingFlowTests.offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically».
+     * H10142 · rooms.
+     */
     private Room vacancy() {return rooms.saveAndFlush(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type).roomNumber("offer-vacant").floor("1").status("VACANT").build());}
+    /*
+     * Thao tác chính đi qua «bookings.findById», «b.getScheduledDate», «b.getOfferRevision».
+     * Đầu vào gồm «id» · định danh (int).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce», «ViewingFlowTests.offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically», «ViewingFlowTests.offer».
+     * H10143 · bookings.
+     */
     private Map<String,Object> snapshot(int id){var b=bookings.findById(id).orElseThrow();return Map.of("bookingId",id,"expectedScheduledDate",b.getScheduledDate().toString(),"expectedOfferRevision",b.getOfferRevision());}
+    /*
+     * Thao tác chính đi qua «from.toString», «to.toString».
+     * Đầu vào gồm «from» (LocalDateTime), «to» (LocalDateTime), «approvals» (java.util.List<?>), «offers» (java.util.List<?>).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce», «ViewingFlowTests.offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically», «ViewingFlowTests.offer».
+     */
     private Map<String,Object> availability(LocalDateTime from,LocalDateTime to,java.util.List<?> approvals,java.util.List<?> offers){return Map.of("from",from.toString(),"to",to.toString(),"approvals",approvals,"offers",offers,"vacanciesConfirmed",true);}
+    /*
+     * Thao tác chính đi qua «asPost», «availability», «java.util.List.of», «snapshot», «status».
+     * Đầu vào gồm «id» · định danh (int), «from» (LocalDateTime), «to» (LocalDateTime).
+     * Điểm gọi trong mã gồm «ViewingFlowTests.proposalVersionsPreventOldAcceptanceAndRepeatedNotificationsAreRetained», «ViewingFlowTests.offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically», «ViewingFlowTests.proposalDeadlineOverridesOriginalExpiryAndUpdateInvalidatesOffer».
+     */
     private void offer(int id,LocalDateTime from,LocalDateTime to)throws Exception{asPost("/api/host/viewings/availability",host,availability(from,to,java.util.List.of(),java.util.List.of(snapshot(id)))).andExpect(status().isOk());}
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString».
+     * Đầu vào gồm «path» (String), «user» (User), «body» · nội dung gửi (Object).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce», «ViewingFlowTests.proposalVersionsPreventOldAcceptanceAndRepeatedNotificationsAreRetained», «ViewingFlowTests.offerChecksStaleSnapshotOwnershipAvailabilityAndActualRoomStateAtomically».
+     */
     private ResultActions asPost(String path,User user,Object body)throws Exception{return mvc.perform(post(path).header("Authorization",token(user)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));}
 
+    /*
+     * Thao tác chính đi qua «Executors.newFixedThreadPool», «executor.submit», «ready.countDown», «ready.await», «first.call».
+     * Đầu vào gồm «first» (Callable<ResultActions>), «second» (Callable<ResultActions>).
+     * Trả về «ResultActions[]».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.concurrentRetriesAndConflictingDecisionsCreateExactlyOneEventEach», «ViewingFlowTests.cancellationAndHostDecisionShareOneFinalTransition», «ViewingFlowTests.hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce».
+     */
     private ResultActions[] race(Callable<ResultActions> first, Callable<ResultActions> second) throws Exception {
         var executor = Executors.newFixedThreadPool(2);
         var ready = new CountDownLatch(2);
@@ -468,40 +541,89 @@ class ViewingFlowTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «payload».
+     * Đầu vào gồm «date» · ngày (LocalDateTime).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private Map<String, Object> payload(LocalDateTime date) {
         return payload(date, "Xem phòng vào buổi sáng");
     }
 
+    /*
+     * Thao tác chính đi qua «type.getProperty», «type.getRoomTypeId», «date.toString».
+     * Đầu vào gồm «date» · ngày (LocalDateTime), «note» (String).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private Map<String, Object> payload(LocalDateTime date, String note) {
         return Map.of("propertyId", type.getProperty().getPropertyId(), "roomTypeId", type.getRoomTypeId(),
                 "scheduledDate", date.toString(), "contactName", "Tên liên hệ",
                 "contactPhone", "+84 912 345 678", "note", note);
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.setup», «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters».
+     * H10150 · users.
+     */
     private User account(UserRole role) {
         return users.save(User.builder().email(UUID.randomUUID() + "@test.local").fullName("Tên tài khoản")
                 .passwordHash("unused").role(role).status(UserStatus.ACTIVE).build());
     }
 
+    /*
+     * Thao tác chính đi qua «jwt.generateTokenFromUser».
+     * Đầu vào gồm «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms», «ViewingFlowTests.limitsDatesUpdatesOnlyOwnPendingRequestAndChecksCurrentVacancy», «ViewingFlowTests.update».
+     */
     private String token(User user) {
         return "Bearer " + jwt.generateTokenFromUser(user);
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «get», «token».
+     * Đầu vào gồm «path» (String), «user» (User).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private ResultActions getAs(String path, User user) throws Exception {
         return mvc.perform(get(path).header("Authorization", token(user)));
     }
 
+    /*
+     * Thao tác chính đi qua «post», «json.writeValueAsString», «request.header», «token», «mvc.perform».
+     * Đầu vào gồm «user» (User), «payload» (Map<String, Object>).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private ResultActions create(User user, Map<String, Object> payload) throws Exception {
         var request = post(VIEWINGS).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload));
         if (user != null) request.header("Authorization", token(user));
         return mvc.perform(request);
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString».
+     * Đầu vào gồm «user» (User), «id» · định danh (int), «status» · trạng thái (String), «reason» · lý do (String).
+     * Trả về «ResultActions».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private ResultActions decide(User user, int id, String status, String reason) throws Exception {
         return mvc.perform(post("/api/host/viewings/" + id + "/decision").header("Authorization", token(user))
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", status, "reason", reason))));
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «response.andReturn».
+     * Đầu vào gồm «response» · phản hồi (ResultActions).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «ViewingFlowTests.streamsCommittedChangesOnlyToTheRequesterAndPropertyOwner», «ViewingFlowTests.memberSearchSortAndSummaryStayScopedToTheRequesterAcrossFilters», «ViewingFlowTests.viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms».
+     */
     private JsonNode data(ResultActions response) throws Exception {
         return json.readTree(response.andReturn().getResponse().getContentAsString()).path("data");
     }

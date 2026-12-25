@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho nhà trọ với nhóm bộ chọn như «.property-photo-guide», «.property-photo-guide-angles», «.property-photo-guide-tips», «.property-photo-guide-cover».
+ * Được tham chiếu từ «PropertyPhotoGuide.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * property-photo-guide.css · F00749 · docs/modules/M05.md.
+ */
 .property-photo-guide{--photo-guide-border:#d5e5df;--photo-guide-muted:#475569;--photo-guide-accent:#0f766e;margin:0 0 20px;padding:20px;border:1px solid var(--photo-guide-border);border-radius:12px;background:#f7fbf9;color:#0f172a;min-width:0}
 .property-photo-guide>header{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px}.property-photo-guide>header>svg{color:var(--photo-guide-accent);flex:none;margin-top:3px}.property-photo-guide h4{font-size:.9375rem;font-weight:700;line-height:1.5;margin:0 0 5px}.property-photo-guide p{font-size:.8125rem;line-height:1.65;margin:0;color:var(--photo-guide-muted)}
 .property-photo-guide .property-photo-guide-angles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:0}.property-photo-guide-angles li{display:flex;align-items:flex-start;gap:9px;min-width:0}.property-photo-guide-angles li>svg{flex:none;margin-top:2px;color:var(--photo-guide-accent)}.property-photo-guide-angles strong{display:block;font-size:.8125rem;margin-bottom:3px;font-weight:650}

@@ -1,9 +1,24 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · bản đồ.
+ * Phụ thuộc nội bộ gồm «AccommodationMap.jsx», «map-provider.js», «property-registration.js».
+ * Được tham chiếu từ «PropertyLocationMap.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «OpenStreetPropertyMap», «locateCurrentPosition».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * OpenStreetPropertyMap.jsx · F00203 · docs/modules/M05.md.
+ */
 import { useState } from 'react';
 import { MAP_PROVIDER } from '../services/map-provider.js';
 import { AlertCircle, Check, Crosshair, LoaderCircle, MapPin, RefreshCw } from 'lucide-react';
 import { AREA_CENTERS, parsePropertyCoordinates } from '../services/property-registration.js';
 import { MapCanvas, LocationMarker } from './AccommodationMap.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «error», «MAP_PROVIDER === 'osm'», «locating».
+ * Nhận «{ commune, latitude, longitude, address, error, onSelect, hideCoordinates = false, showHint = true }» từ bên gọi.
+ * Điểm gọi chính gồm «parsePropertyCoordinates», «useState», «point.toFixed».
+ * Trả về cây giao diện cho React render.
+ */
 export default function OpenStreetPropertyMap({
   commune,
   latitude,
@@ -15,10 +30,19 @@ export default function OpenStreetPropertyMap({
   showHint = true
 }) {
   const point = parsePropertyCoordinates(latitude, longitude);
+  /* Trạng thái «locating» được cập nhật qua «setLocating». K00555 · Nơi đặt lại gồm locateCurrentPosition. */
   const [locating, setLocating] = useState(false);
+  /* Trạng thái «geoError» được cập nhật qua «setGeoError». K00556 · Nơi đặt lại gồm locateCurrentPosition. */
   const [geoError, setGeoError] = useState('');
+  /* Trạng thái «mapKey» được cập nhật qua «setMapKey». */
   const [mapKey, setMapKey] = useState(0);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «locating», «typeof navigator === 'undefined' || !navigator.geolocation», «Number.isFinite(lat) && Number.isFinite(lng)».
+   * Điểm gọi chính gồm «navigator.geolocation.getCurrentPosition», «onSelect».
+   * Các lời gọi cập nhật gồm «setGeoError», «setLocating».
+   * H00690 nhận thao tác từ E00486.
+   */
   function locateCurrentPosition() {
     if (locating) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -62,7 +86,7 @@ export default function OpenStreetPropertyMap({
             type="button"
             className="prw-map-tool-btn"
             disabled={locating}
-            onClick={locateCurrentPosition}
+            /* khóa khi locating · xét locating · cập nhật qua setGeoError, setLocating. E00486 → H00690. */ onClick={locateCurrentPosition}
           >
             {locating ? (
               <LoaderCircle size={14} className="spin" aria-hidden="true" />
@@ -75,7 +99,7 @@ export default function OpenStreetPropertyMap({
             type="button"
             className="prw-map-tool-btn subtle"
             title="Tải lại khung bản đồ"
-            onClick={() => {
+            /* «Tải lại khung bản đồ» · cập nhật qua setGeoError, setMapKey. E00487. */ onClick={() => {
               setGeoError('');
               setMapKey((k) => k + 1);
             }}
@@ -87,13 +111,13 @@ export default function OpenStreetPropertyMap({
 
       <MapCanvas
         key={mapKey}
-        onSelect={onSelect}
+        /* «Bản đồ chọn vị trí nhà trọ» · điểm xử lý onSelect. E00488. */ onSelect={onSelect}
         markers={point ? [{ id: 'property', point, title: 'Vị trí nhà trọ' }] : []}
         nearbyPoint={point}
         points={[point || AREA_CENTERS[commune] || AREA_CENTERS['Tân Xã']]}
         label="Bản đồ chọn vị trí nhà trọ"
       >
-        <LocationMarker point={point} onSelect={onSelect} />
+        <LocationMarker point={point} /* onSelect của LocationMarker chuyển tới onSelect. E00489. */ onSelect={onSelect} />
       </MapCanvas>
 
       <footer>

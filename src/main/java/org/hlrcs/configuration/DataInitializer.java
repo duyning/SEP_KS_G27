@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho «DataInitializer».
+ * Phụ thuộc nội bộ gồm «Capability.java», «User.java», «UserCapability.java», «UserRole.java», «UserStatus.java», «CapabilityRepository.java», «UserCapabilityRepository.java».
+ * Điểm đọc đầu tiên gồm «DataInitializer», «initData».
+ * DataInitializer.java · F01328 · docs/modules/M04.md.
+ */
 package org.hlrcs.configuration;
 
 import org.hlrcs.entity.Capability;
@@ -17,9 +24,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/*
+ * Cung cấp «DataInitializer» trong phạm vi «DataInitializer».
+ * Spring đọc cấu hình này khi dựng application context.
+ */
 @Configuration
 public class DataInitializer {
 
+    /*
+     * Thao tác chính đi qua «capabilityRepository.existsByCode», «Capability.builder», «capabilityRepository.save», «userRepository.existsByEmail», «User.builder».
+     * Đầu vào gồm «userRepository» (UserRepository), «capabilityRepository» (CapabilityRepository), «userCapabilityRepository» (UserCapabilityRepository), «passwordEncoder» (PasswordEncoder), «seedDemoAccounts» (boolean @Value(…)).
+     * Trả về «CommandLineRunner».
+     * Điểm dừng trong thân hàm gồm «(!seedDemoAccounts) → trả về sớm».
+     */
     @Bean
     public CommandLineRunner initData(UserRepository userRepository,
                                       CapabilityRepository capabilityRepository,

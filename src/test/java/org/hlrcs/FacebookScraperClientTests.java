@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của thu thập nội dung qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «FacebookScraperClient.java».
+ * Điểm đọc đầu tiên gồm «FacebookScraperClientTests», «missingConfigurationFailsBeforeNetworkAccess», «facebookSessionFailureDoesNotBecomePlatformUnauthorized».
+ * FacebookScraperClientTests.java · F01909 · docs/modules/M08.md.
+ */
 package org.hlrcs;
 
 import com.sun.net.httpserver.HttpServer;
@@ -9,13 +16,16 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của thu thập nội dung. */
 class FacebookScraperClientTests {
+    /* Thao tác chính đi qua «assertEquals», «assertThrows», «client.scrape». T00869 đối chiếu qua assertEquals, assertThrows. */
     @Test void missingConfigurationFailsBeforeNetworkAccess() {
         var client = new FacebookScraperClient("http://127.0.0.1:1", "");
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
                 assertThrows(AppException.class, () -> client.scrape("https://www.facebook.com/groups/a")).getStatus());
     }
 
+    /* Thao tác chính đi qua «HttpServer.create», «server.createContext», «assertEquals», «exchange.getRequestHeaders», «exchange.getResponseHeaders». T00870 đối chiếu qua assertEquals, assertThrows, assertTrue. */
     @Test void facebookSessionFailureDoesNotBecomePlatformUnauthorized() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/scrape", exchange -> {

@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hóa đơn · dịch vụ.
+ * Phụ thuộc nội bộ gồm «InvoicePaymentSnapshot.java», «Property.java», «PropertyBillingConfig.java», «Room.java», «RoomBill.java», «Service.java», «BankAccountRepository.java».
+ * Được tham chiếu từ «BillingNotificationService.java», «InvoicePaymentService.java», «InvoicePaymentSnapshotService.java», «PropertyBillingConfigService.java», «DynamicVietQrAndEmailRedesignTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «InvoiceTransferContentService», «Input», «TransferContentResult», «paymentMemo», «usesSepay», «generateForBill», «generateForDraftPreview».
+ * InvoiceTransferContentService.java · F01789 · docs/modules/M02.md. Bảng liên quan gồm property_billing_configs, sepay_connections, bank_accounts, properties.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+/* Cung cấp «InvoiceTransferContentService» trong phạm vi hóa đơn · dịch vụ. */
 /**
  * Shared deterministic generator for human-readable, VietQR-compatible bank transfer descriptions.
  *
@@ -48,6 +57,7 @@ public class InvoiceTransferContentService {
     private final org.hlrcs.repository.SepayConnectionRepository sepayConnections;
     private final BankAccountRepository bankAccounts;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Input». */
     public record Input(
             Long invoiceId,
             String invoiceCode,
@@ -68,18 +78,33 @@ public class InvoiceTransferContentService {
             boolean multipleSameTypeInPeriod
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «TransferContentResult». */
     public record TransferContentResult(
             String displayTransferDescription,
             String vietQrTransferContent,
             String billingPeriodLabel
     ) {}
 
+    /*
+     * Thao tác chính đi qua «bill.getPropertyId», «billingConfigs.findByPropertyId», «config.getReconciliationMode», «paymentMemo», «usesSepay».
+     * Đầu vào gồm «bill» (RoomBill), «snapshot» (InvoicePaymentSnapshot).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BillingNotificationService.buildQrView», «InvoicePaymentService.resolveTransferContent», «InvoicePaymentSnapshotService.createSnapshotIfAbsent».
+     * H08184 · property_billing_configs.
+     */
     public String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot) {
         boolean webhook = bill.getPropertyId() != null && billingConfigs.findByPropertyId(bill.getPropertyId())
                 .map(config -> config.getReconciliationMode() == ReconciliationMode.WEBHOOK).orElse(false);
         return paymentMemo(bill, snapshot, webhook || usesSepay(bill, snapshot));
     }
 
+    /*
+     * Thao tác chính đi qua «usesSepay», «bill.getPaymentCode», «code.isBlank», «snapshot.getPaymentCode», «snapshot.getTransferContent».
+     * Đầu vào gồm «bill» (RoomBill), «snapshot» (InvoicePaymentSnapshot), «webhook» (boolean).
+     * Trả về «String» với các giá trị trực tiếp như «memo».
+     * Điểm dừng trong thân hàm gồm «(memo.isBlank()) → trả về sớm», «(!webhook || code == null || code.isBlank()) → trả về sớm», «(token.isBlank() || token.equals(stableCode)) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «BillingNotificationService.buildQrView», «InvoicePaymentService.resolveTransferContent», «InvoicePaymentSnapshotService.createSnapshotIfAbsent».
+     */
     String paymentMemo(RoomBill bill, InvoicePaymentSnapshot snapshot, boolean webhook) {
         webhook = webhook || usesSepay(bill, snapshot);
         String code = bill.getPaymentCode();
@@ -103,11 +128,26 @@ public class InvoiceTransferContentService {
         return result.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «sepayConnections.findById», «bill.getOwnerId», «bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull», «SepayLinkService.matchesAny», «snapshot.getBankBin».
+     * Đầu vào gồm «bill» (RoomBill), «snapshot» (InvoicePaymentSnapshot).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.paymentMemo».
+     * H08186 · sepay_connections, bank_accounts.
+     */
     private boolean usesSepay(RoomBill bill, InvoicePaymentSnapshot snapshot) {
         var c=sepayConnections.findById(bill.getOwnerId()).orElse(null);
         var linkedBanks=bankAccounts.findByLandlordIdAndSepayAccountIdIsNotNull(bill.getOwnerId());
         return snapshot != null && SepayLinkService.matchesAny(c, linkedBanks, snapshot.getBankBin(), snapshot.getBankCode(), snapshot.getAccountNumber());
     }
+    /*
+     * Thao tác chính đi qua «bill.getPropertyId», «properties.findById», «bill.getRentAmount», «bill.getChargesJson», «bill.effectiveIncludesElectricity».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «TransferContentResult».
+     * Điểm dừng trong thân hàm gồm «(bill == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoicePaymentSnapshotService.createSnapshotIfAbsent», «InvoiceTransferContentService.paymentMemo».
+     * H08187 · properties.
+     */
     public TransferContentResult generateForBill(RoomBill bill) {
         if (bill == null) {
             return new TransferContentResult("", "", "");
@@ -144,6 +184,12 @@ public class InvoiceTransferContentService {
         ));
     }
 
+    /*
+     * Thao tác chính đi qua «hasDuplicateRoomName», «generate», «billingMonth.atDay», «LocalDate.now».
+     * Đầu vào gồm «ownerId» · chủ sở hữu (Integer), «propertyId» · nhà trọ (Integer), «propertyName» (String), «roomId» · phòng cần xử lý (Integer), «roomName» (String), «invoiceType» (InvoiceType), «billingMonth» (YearMonth), «periodStart» (LocalDate), «periodEnd» (LocalDate), «hasRent» (boolean), «hasServices» (boolean).
+     * Trả về «TransferContentResult».
+     * Điểm gọi trong mã gồm «InvoicePaymentService.previewDraftPayment».
+     */
     public TransferContentResult generateForDraftPreview(
             Integer ownerId,
             Integer propertyId,
@@ -179,6 +225,13 @@ public class InvoiceTransferContentService {
         ));
     }
 
+    /*
+     * Thao tác chính đi qua «in.invoiceType», «in.billingMonth», «in.billingPeriodStart», «LocalDate.now», «YearMonth.from».
+     * Đầu vào gồm «in» (Input).
+     * Trả về «TransferContentResult».
+     * Điểm dừng trong thân hàm gồm «(in == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generateForBill», «InvoiceTransferContentService.generateForDraftPreview», «DynamicVietQrAndEmailRedesignTests.transferContentGeneratorCoversAllInvoiceTypesMultiMonthSpecialCharsAndDuplicates».
+     */
     /**
      * Pure deterministic generator (testable without database state).
      */
@@ -254,6 +307,13 @@ public class InvoiceTransferContentService {
         return new TransferContentResult(qrSafe, qrSafe, billingPeriodLabel);
     }
 
+    /*
+     * Thao tác chính đi qua «normalizeAscii», «normalized.isBlank», «normalized.length», «joinTokens», «tail.length».
+     * Đầu vào gồm «candidates» (List<String>), «roomRaw» (String), «propPrefix» (String), «typeShort» (String), «periodToken» (String), «invoiceSuffix» (String).
+     * Trả về «String» với các giá trị trực tiếp như «normalized».
+     * Điểm dừng trong thân hàm gồm «(!normalized.isBlank() && normalized.length() <= MAX_VIETQR_CONTENT_LENGTH) → trả về sớm», «(budget <= 2) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     private static String fitWithinLimit(
             List<String> candidates,
             String roomRaw,
@@ -291,12 +351,26 @@ public class InvoiceTransferContentService {
         return normalizeAscii(compressedRoom + " " + tail);
     }
 
+    /*
+     * Thao tác chính đi qua «roomRaw.replace», «propPrefix.isBlank».
+     * Đầu vào gồm «propPrefix» (String), «roomRaw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «roomNoSpace».
+     * Điểm dừng trong thân hàm gồm «(propPrefix.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     private static String compactRoomToken(String propPrefix, String roomRaw) {
         String roomNoSpace = roomRaw.replace(" ", "");
         if (propPrefix.isBlank()) return roomNoSpace;
         return propPrefix + roomNoSpace;
     }
 
+    /*
+     * Thao tác chính đi qua «p.isBlank», «sb.isEmpty», «sb.append», «p.trim», «sb.toString».
+     * Đầu vào gồm «parts» (String[]).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(p == null || p.isBlank()) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate», «InvoiceTransferContentService.fitWithinLimit».
+     */
     private static String joinTokens(String... parts) {
         StringBuilder sb = new StringBuilder();
         for (String p : parts) {
@@ -307,6 +381,13 @@ public class InvoiceTransferContentService {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «rawRoomName.isBlank», «normalizeAscii», «norm.isBlank», «norm.startsWith», «norm.substring».
+     * Đầu vào gồm «rawRoomName» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(rawRoomName == null || rawRoomName.isBlank()) → trả về sớm», «(norm.isBlank()) → trả về sớm», «(norm.matches(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate», «InvoiceTransferContentService.hasDuplicateRoomName».
+     */
     public static String formatRoomToken(String rawRoomName) {
         if (rawRoomName == null || rawRoomName.isBlank()) return "PHONG";
         String norm = normalizeAscii(rawRoomName);
@@ -326,6 +407,13 @@ public class InvoiceTransferContentService {
         return norm.replace(" ", "");
     }
 
+    /*
+     * Thao tác chính đi qua «normalizeAscii», «norm.isBlank», «norm.replaceFirst», «meaningful.isBlank», «meaningful.split».
+     * Đầu vào gồm «propertyName» (String), «propertyId» · nhà trọ (Integer).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(initials.length() >= 3) → thoát khối», «(initials.length() >= 2) → trả về sớm», «(meaningful.length() >= 2) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     public static String abbreviatePropertyCode(String propertyName, Integer propertyId) {
         String norm = normalizeAscii(propertyName);
         if (!norm.isBlank()) {
@@ -350,6 +438,13 @@ public class InvoiceTransferContentService {
         return propertyId != null ? "NT" + propertyId : "NT";
     }
 
+    /*
+     * Thao tác chính đi qua «primaryYm.format», «start.format», «end.format».
+     * Đầu vào gồm «type» · loại (InvoiceType), «primaryYm» (YearMonth), «start» (LocalDate), «end» (LocalDate), «multiMonth» (boolean).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(type == InvoiceType.UTILITIES || !multiMonth) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     public static String formatHumanBillingPeriod(
             InvoiceType type,
             YearMonth primaryYm,
@@ -362,16 +457,36 @@ public class InvoiceTransferContentService {
         return start.format(VN_DATE) + " - " + end.format(VN_DATE);
     }
 
+    /*
+     * Thao tác chính đi qua «end.isBefore», «java.time.temporal.ChronoUnit.DAYS.between».
+     * Đầu vào gồm «start» (LocalDate), «end» (LocalDate).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(start == null || end == null || end.isBefore(start)) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     public static boolean isMultiMonthSpan(LocalDate start, LocalDate end) {
         if (start == null || end == null || end.isBefore(start)) return false;
         long days = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
         return days > 45;
     }
 
+    /*
+     * Thao tác chính đi qua «ym.getMonthValue», «ym.getYear».
+     * Đầu vào gồm «ym» (YearMonth).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generate».
+     */
     private static String formatMmYy(YearMonth ym) {
         return String.format("%02d%02d", ym.getMonthValue(), ym.getYear() % 100);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «Normalizer.normalize».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «cleaned».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.paymentMemo», «InvoiceTransferContentService.generate», «InvoiceTransferContentService.fitWithinLimit».
+     */
     /**
      * Converts Vietnamese text to clean uppercase ASCII alphanumeric + single spaces.
      * Strips accents, đ/Đ -> D, emoji, control chars, newlines, and punctuation.
@@ -389,6 +504,14 @@ public class InvoiceTransferContentService {
         return cleaned;
     }
 
+    /*
+     * Thao tác chính đi qua «roomNumber.isBlank», «formatRoomToken», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «ownerProps.size», «rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc».
+     * Đầu vào gồm «ownerId» · chủ sở hữu (Integer), «propertyId» · nhà trọ (Integer), «roomNumber» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(ownerId == null || roomNumber == null || roomNumber.isBlank()) → trả về sớm», «(ownerProps.size() <= 1) → trả về sớm», «(matchedProps > 1) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generateForBill», «InvoiceTransferContentService.generateForDraftPreview».
+     * H08199 · properties, rooms.
+     */
     private boolean hasDuplicateRoomName(Integer ownerId, Integer propertyId, String roomNumber) {
         if (ownerId == null || roomNumber == null || roomNumber.isBlank()) return false;
         String targetToken = formatRoomToken(roomNumber);
@@ -408,6 +531,14 @@ public class InvoiceTransferContentService {
         return false;
     }
 
+    /*
+     * Thao tác chính đi qua «bill.getTenancyId», «bill.getBillingMonth», «bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc», «bill.getOwnerId», «bill.getPropertyId».
+     * Đầu vào gồm «bill» (RoomBill).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(bill.getTenancyId() == null || bill.getBillingMonth() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «InvoiceTransferContentService.generateForBill».
+     * H08200 · room_bills.
+     */
     private boolean hasMultipleSameTypeInPeriod(RoomBill bill) {
         if (bill.getTenancyId() == null || bill.getBillingMonth() == null) return false;
         List<RoomBill> monthBills = bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(

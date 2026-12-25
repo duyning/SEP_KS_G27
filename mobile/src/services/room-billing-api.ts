@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Mobile Expo.
+ * Cung cấp các thao tác phòng · hóa đơn và công nợ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts», «room-billing.ts».
+ * Được tham chiếu từ «bill-detail.tsx», «billing.tsx», «room-tenancy-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «validateLedger», «fetchBillingLedger», «fetchBillingDetail», «saveBillingSchedule», «saveBillingDraft», «issueBillingBill», «recordBillingPayment».
+ * room-billing-api.ts · F01188 · docs/modules/M02.md.
+ */
 import { HostError, hostRequest } from './host';
 import type {
   BillingBill,
@@ -8,6 +16,13 @@ import type {
   BillingSchedulePayload,
 } from './room-billing';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «data: unknown» từ bên gọi.
+ * Xử lý lỗi qua «HostError».
+ * Điểm gọi trong mã gồm «fetchBillingLedger», «saveBillingSchedule».
+ * H05555 được tham chiếu từ fetchBillingLedger, saveBillingSchedule.
+ */
 function validateLedger(data: unknown): BillingLedger {
   const c = data as Partial<BillingLedger> | null;
   if (
@@ -22,6 +37,12 @@ function validateLedger(data: unknown): BillingLedger {
   return c as BillingLedger;
 }
 
+/*
+ * Điểm gọi chính gồm «toString», «String», «hostRequest», «validateLedger».
+ * Nhận «propertyId: number», «month: string», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05556 được tham chiếu từ HostBillingScreen, TenancyCloseContent.
+ */
 export async function fetchBillingLedger(
   propertyId: number,
   month: string,
@@ -39,6 +60,14 @@ export async function fetchBillingLedger(
   return validateLedger(data);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data?.bill || !Array.isArray(data.payments)».
+ * Nhận «billId: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05557 được tham chiếu từ fetchDetail.
+ */
 export async function fetchBillingDetail(
   billId: number,
   token: string,
@@ -57,6 +86,12 @@ export async function fetchBillingDetail(
   return data;
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «validateLedger».
+ * Nhận «body: BillingSchedulePayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05558 được tham chiếu từ handleSaveSchedule.
+ */
 export async function saveBillingSchedule(
   body: BillingSchedulePayload,
   token: string,
@@ -72,6 +107,14 @@ export async function saveBillingSchedule(
   return validateLedger(data);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || !Number.isSafeInteger(data.id)».
+ * Nhận «body: BillingDraftPayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05559 được tham chiếu từ handleSaveDraft, handleSaveAndIssue.
+ */
 export async function saveBillingDraft(
   body: BillingDraftPayload,
   token: string,
@@ -90,6 +133,14 @@ export async function saveBillingDraft(
   return data;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || !Number.isSafeInteger(data.id)».
+ * Nhận «billId: number», «revision: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05560 được tham chiếu từ handleConfirmIssue, handleSaveAndIssue.
+ */
 export async function issueBillingBill(
   billId: number,
   revision: number,
@@ -109,6 +160,14 @@ export async function issueBillingBill(
   return data;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data?.bill || !Array.isArray(data.payments)».
+ * Nhận «billId: number», «body: BillingPaymentPayload», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05561 được tham chiếu từ handleRecordPayment.
+ */
 export async function recordBillingPayment(
   billId: number,
   body: BillingPaymentPayload,
@@ -128,12 +187,19 @@ export async function recordBillingPayment(
   return data;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ · email. */
 export interface BillingEmailSendResult {
   billId: number;
   success: boolean;
   message?: string | null;
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest».
+ * Nhận «billId: number», «requestKey: string», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05562 được tham chiếu từ handleSendEmail.
+ */
 export async function sendBillingEmail(
   billId: number,
   requestKey: string,
@@ -149,6 +215,12 @@ export async function sendBillingEmail(
   );
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest».
+ * Nhận «billId: number», «requestKey: string», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05563 được tham chiếu từ handleSendEmail.
+ */
 export async function remindBillingEmail(
   billId: number,
   requestKey: string,
@@ -164,6 +236,11 @@ export async function remindBillingEmail(
   );
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest».
+ * Nhận «billId: number», «reason: string | null», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 export async function cancelBillingBill(
   billId: number,
   reason: string | null,

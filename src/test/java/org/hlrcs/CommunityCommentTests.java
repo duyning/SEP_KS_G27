@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bình luận qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «CommunityCommentTests», «actors», «data», «register», «post», «editedCommentHistoryIsPublicOnlyWhileCommentAndPostRemainVisible», «replyHistoryPaginatesAndDoesNotInventMissingLegacyOriginal».
+ * CommunityCommentTests.java · F01895 · docs/modules/M08.md.
+ */
 package org.hlrcs;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +21,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · bình luận.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:community-comments;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -26,6 +36,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
     private String commenter;
     private String staff;
 
+    /* Thao tác chính đi qua «register», «data». */
     @BeforeEach
     void actors() throws Exception {
         author = register("Post owner");
@@ -34,6 +45,12 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
                 .path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «request.header», «request.contentType», «json.writeValueAsString».
+     * Đầu vào gồm «method» (String), «path» (String), «body» · nội dung gửi (Object), «token» (String), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityCommentTests.actors», «CommunityCommentTests.register», «CommunityCommentTests.post».
+     */
     private JsonNode data(String method, String path, Object body, String token, int expected) throws Exception {
         var request = MockMvcRequestBuilders.request(method, java.net.URI.create(path));
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -42,12 +59,24 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         return json.readTree(result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «data», «verifyContact».
+     * Đầu vào gồm «name» · tên (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentTests.actors», «CommunityCommentTests.postAuthorCanHideAndUnhideCommentsWhileAdminStillSeesAndCommentAuthorCannot».
+     */
     private String register(String name) throws Exception {
         String email = "comment-" + UUID.randomUUID() + "@hlrcs.test";
         return data("POST", "/api/auth/register", Map.of("email", email,
                 "password", "Password@123", "fullName", name, "verificationToken", verifyContact(email)), null, 201).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «data».
+     * Đầu vào gồm «approve» (boolean).
+     * Trả về «int» với các giá trị trực tiếp như «id».
+     * Điểm gọi trong mã gồm «CommunityCommentTests.editedCommentHistoryIsPublicOnlyWhileCommentAndPostRemainVisible», «CommunityCommentTests.replyHistoryPaginatesAndDoesNotInventMissingLegacyOriginal», «CommunityCommentTests.authorCanCreateEditDeleteAndPublicCanReadPaginatedComments».
+     */
     private int post(boolean approve) throws Exception {
         int id = data("POST", "/api/community/posts", Map.of("type", "SECOND_HAND", "title", "Bài viết kiểm thử bình luận",
                 "content", "Nội dung bài viết đủ dài để kiểm tra chức năng bình luận cộng đồng.",
@@ -56,6 +85,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         return id;
     }
 
+    /* Thao tác chính đi qua «post», «path», «data», «created.path», «assertEquals». T00790 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void editedCommentHistoryIsPublicOnlyWhileCommentAndPostRemainVisible() throws Exception {
         int post=post(true);String base=path(post);
@@ -84,6 +114,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("DELETE",url,null,commenter,200);data("GET",url+"/history",null,null,404);
     }
 
+    /* Thao tác chính đi qua «post», «path», «data», «jdbc.update», «assertTrue». T00791 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void replyHistoryPaginatesAndDoesNotInventMissingLegacyOriginal() throws Exception {
         int post=post(true);String base=path(post);
@@ -102,8 +133,21 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("DELETE",base+"/"+root,null,author,200);data("GET",url+"/history",null,null,404);
     }
 
+    /*
+     * Xử lý «path» trong phạm vi cộng đồng · bình luận.
+     * Đầu vào gồm «postId» (int).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentTests.editedCommentHistoryIsPublicOnlyWhileCommentAndPostRemainVisible», «CommunityCommentTests.replyHistoryPaginatesAndDoesNotInventMissingLegacyOriginal», «CommunityCommentTests.authorCanCreateEditDeleteAndPublicCanReadPaginatedComments».
+     */
     private String path(int postId) { return "/api/community/posts/" + postId + "/comments"; }
 
+    /*
+     * Thao tác chính đi qua «data», «post.path», «fail».
+     * Đầu vào gồm «postId» (int).
+     * Trả về «int».
+     * Điểm dừng trong thân hàm gồm «(post.path(…).asInt() == postId) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityCommentTests.authorCanCreateEditDeleteAndPublicCanReadPaginatedComments», «CommunityCommentTests.repliesStayInTheirThreadAndEditingKeepsOwnershipAndTimestamps», «CommunityCommentTests.postAuthorCanHideAndUnhideCommentsWhileAdminStillSeesAndCommentAuthorCannot».
+     */
     private int feedCount(int postId) throws Exception {
         for (var post : data("GET", "/api/community/posts", null, null, 200)) {
             if (post.path("id").asInt() == postId) return post.path("commentCount").asInt(-1);
@@ -112,6 +156,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         return -1;
     }
 
+    /* Thao tác chính đi qua «post», «path», «assertEquals», «feedCount», «data». T00792 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void authorCanCreateEditDeleteAndPublicCanReadPaginatedComments() throws Exception {
         int post = post(true);
@@ -142,6 +187,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("DELETE", path + "/" + id, null, commenter, 404);
     }
 
+    /* Thao tác chính đi qua «post», «path», «data». */
     @Test
     void authenticationOwnershipAndPostScopeAreEnforced() throws Exception {
         int post = post(true);
@@ -159,6 +205,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("DELETE", path + "/" + id, null, staff, 200);
     }
 
+    /* Thao tác chính đi qua «post», «decision.equals», «data», «path». */
     @Test
     void unpublishedPostsAndInvalidContentAreRejected() throws Exception {
         for (String decision : new String[]{"PENDING", "REJECT", "REQUEST_CHANGES"}) {
@@ -180,6 +227,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «post», «path», «data», «root.path», «assertTrue». T00795 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void repliesStayInTheirThreadAndEditingKeepsOwnershipAndTimestamps() throws Exception {
         int post = post(true);
@@ -221,6 +269,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("POST", path + "/" + rootId + "/replies", Map.of("content", "Bình luận đã xóa"), author, 404);
     }
 
+    /* Thao tác chính đi qua «post», «data», «path». */
     @Test
     void deletingPostAlsoDeletesCommentsAndPreventsFurtherAccess() throws Exception {
         int post = post(true);
@@ -233,6 +282,7 @@ class CommunityCommentTests extends RegistrationOtpTestSupport {
         data("DELETE", path(post) + "/" + id, null, commenter, 404);
     }
 
+    /* Thao tác chính đi qua «data», «register», «post», «path», «assertTrue». T00797 đối chiếu qua assertTrue, assertFalse, assertEquals. */
     @Test
     void postAuthorCanHideAndUnhideCommentsWhileAdminStillSeesAndCommentAuthorCannot() throws Exception {
         String admin = data("POST", "/api/auth/login", Map.of("email", "admin@hlrcs.com", "password", "admin123"), null, 200)

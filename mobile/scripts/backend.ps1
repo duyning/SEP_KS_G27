@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. backend.ps1 · F00930 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «backend».
 param(
     [ValidateSet('web', 'mobile')][string]$Target = 'mobile',
     [ValidatePattern('^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$')][string]$GoogleBrowserOrigin,

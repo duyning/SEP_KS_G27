@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng · bảng tính qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRole.java», «UserStatus.java», «RentalContractRepository.java», «RoomSheetConnectionRepository.java», «RoomTenancyRepository.java», «JwtTokenProvider.java», «RoomSheetData.java».
+ * Điểm đọc đầu tiên gồm «RoomSheetSyncTests», «setup», «inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets», «uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster», «notifyGoogle».
+ * RoomSheetSyncTests.java · F01933 · docs/modules/M05.md. Bảng liên quan gồm properties, room_types, room_sheet_connections, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -34,6 +41,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/* Kiểm thử các trường hợp của phòng · bảng tính. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:room-sheet-sync;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "app.room-sheet.worker-delay=PT1H",
@@ -65,6 +73,7 @@ class RoomSheetSyncTests {
     private RoomType type;
     private String base;
 
+    /* Thao tác chính đi qua «host», «properties.save», «Property.builder», «types.save», «RoomType.builder». H09991 · properties, room_types, room_sheet_connections. */
     @BeforeEach
     void setup() {
         host = host();
@@ -98,6 +107,7 @@ class RoomSheetSyncTests {
         when(google.watch(eq(file), anyString(), anyString(), anyString(), any())).thenReturn(new Channel("resource", Instant.now().plusSeconds(10000)));
     }
 
+    /* Thao tác chính đi qua «room», «addTenancy», «values», «prepare», «requestPreview». H09992 · rooms, room_types. T01080 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport() throws Exception {
         var first = room("101", "VACANT");
@@ -145,6 +155,7 @@ class RoomSheetSyncTests {
         assertEquals("Người thử C", sheet.get(1).get(1));
     }
 
+    /* Thao tác chính đi qua «room», «values», «mvc.perform», «get», «status». H09993 · room_sheet_connections. T01081 đối chiếu qua assertTrue, assertEquals, assertFalse. Thiết lập phụ thuộc qua when. */
     @Test
     void explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped() throws Exception {
         var room = room("201", "VACANT");
@@ -193,6 +204,7 @@ class RoomSheetSyncTests {
         assertFalse(connections.existsById(property.getPropertyId()));
     }
 
+    /* Thao tác chính đi qua «room», «values», «prepare», «enable», «runNext». H09994 · room_sheet_connections. T01082 đối chiếu qua assertEquals. */
     @Test @org.springframework.transaction.annotation.Transactional
     void numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets() throws Exception {
         room("numbered-1","VACANT");values(0,"Mã phòng","numbered-1");values(2,"Trạng thái","Còn trống");
@@ -205,6 +217,7 @@ class RoomSheetSyncTests {
         assertEquals(1,connections.wakeNumbered(source.getChannelId(),source.getChannelToken(),"resource",java.math.BigInteger.TEN,now));
     }
 
+    /* Thao tác chính đi qua «room», «values», «prepare», «enable», «runNext». T01083 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster() throws Exception {
         var room = room("301", "OCCUPIED");
@@ -237,6 +250,11 @@ class RoomSheetSyncTests {
         assertTrue(connection().getSummaryJson().contains("đã thay đổi"));
     }
 
+    /*
+     * Thao tác chính đi qua «connection», «mvc.perform», «post», «connection.getChannelId», «status».
+     * Đầu vào gồm «token» (String).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped».
+     */
     private void notifyGoogle(String token) throws Exception {
         var connection = connection();
         mvc.perform(post(RoomSheetSyncService.WEBHOOK_PATH)
@@ -245,6 +263,7 @@ class RoomSheetSyncTests {
                 .andExpect(status().isNoContent());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «today.withDayOfMonth», «java.time.YearMonth.from». H09997 · rental_contracts, room_tenancies. T01084 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test
     void createsOnePrivateManagementContractAndUsesMetersInTheBillingWorkflow() throws Exception {
         var room = room("401", "VACANT");
@@ -341,6 +360,7 @@ class RoomSheetSyncTests {
         assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «values», «start.toString». H09998 · rental_contracts. T01085 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void importsIncompleteIdentityAndFillsItOnceForTheSameTenant() throws Exception {
         var room = room("501", "VACANT");
@@ -390,6 +410,7 @@ class RoomSheetSyncTests {
         assertEquals("012345678901", json.readTree(afterCorrection.get(0).getDetailsJson()).path("tenantIdentity").asString());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «today.minusMonths», «oldStart.plusMonths». H09999 · rental_contracts. T01086 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void importsSeparatePeriodsAndRequiresFreshOwnerConfirmationForUnusedOverlappingSheetHistory() throws Exception {
         var separate = room("601", "VACANT");
@@ -456,6 +477,7 @@ class RoomSheetSyncTests {
         assertEquals(0, json.readTree(connection().getSummaryJson()).path("leaseReviews").size());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «start.plusYears», «values». H10000 · rental_contracts. T01087 đối chiếu qua assertEquals, assertNull, assertTrue. */
     @Test
     void exportsMappedContractFieldsOnWebOccupancyAndDoesNotImportItsOwnWrites() throws Exception {
         var room = room("701", "VACANT");
@@ -507,6 +529,7 @@ class RoomSheetSyncTests {
         assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «values», «when». H10001 · rental_contracts. T01088 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void exportsStatusWhilePreservingConflictingResidentDataAndFormulas() throws Exception {
         var existing = room("702", "VACANT");
@@ -551,6 +574,7 @@ class RoomSheetSyncTests {
         assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(formula.getRoomId(), host.getUserId()).size());
     }
 
+    /* Thao tác chính đi qua «room», «LocalDate.now», «java.time.ZoneId.of», «rentOnWeb», «start.plusYears». H10002 · rental_contracts. T01089 đối chiếu qua assertEquals. */
     @Test
     void retriesUnexportedContractWhenTheHostClearsAnOldTenantRow() throws Exception {
         var room = room("704", "VACANT");
@@ -573,6 +597,11 @@ class RoomSheetSyncTests {
         assertEquals(1, contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), host.getUserId()).size());
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «start.toString», «end.toString», «property.getPropertyId», «mvc.perform».
+     * Đầu vào gồm «room» (Room), «start» (LocalDate), «end» (LocalDate).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.exportsMappedContractFieldsOnWebOccupancyAndDoesNotImportItsOwnWrites», «RoomSheetSyncTests.exportsStatusWhilePreservingConflictingResidentDataAndFormulas», «RoomSheetSyncTests.retriesUnexportedContractWhenTheHostClearsAnOldTenantRow».
+     */
     private void rentOnWeb(Room room, LocalDate start, LocalDate end) throws Exception {
         var contract = Map.ofEntries(Map.entry("roomId", room.getRoomId()), Map.entry("template", "BASIC"),
                 Map.entry("landlordName", "Chủ nhà mẫu"), Map.entry("landlordPhone", "0901234567"),
@@ -589,12 +618,23 @@ class RoomSheetSyncTests {
                 .content(json.writeValueAsString(body))).andExpect(status().isOk());
     }
 
+    /*
+     * Thao tác chính đi qua «property.getPropertyId», «room.getRoomId», «mvc.perform», «patch», «token».
+     * Đầu vào gồm «room» (Room).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster».
+     */
     private void markVacant(Room room) throws Exception {
         var body = Map.of("propertyId", property.getPropertyId(), "roomIds", List.of(room.getRoomId()), "status", "VACANT");
         mvc.perform(patch("/api/host/rooms/status").header("Authorization", token(host)).contentType("application/json")
                 .content(json.writeValueAsString(body))).andExpect(status().isOk());
     }
 
+    /*
+     * Thao tác chính đi qua «rooms.findById», «room.getRoomId», «stored.setStatus», «rooms.saveAndFlush».
+     * Đầu vào gồm «room» (Room).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster».
+     * H10005 · rooms.
+     */
     private void seedLegacyOccupancy(Room room) {
         // An older roster can contain occupancy without a contract. The room status API
         // still requires a contract for a new occupancy, so seed this legacy state directly.
@@ -603,22 +643,42 @@ class RoomSheetSyncTests {
         rooms.saveAndFlush(stored);
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString», «status».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets».
+     */
     private void prepare() throws Exception {
         mvc.perform(post(base + "/prepare").header("Authorization", token(host)).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("spreadsheetUrl", spreadsheetUrl)))).andExpect(status().isOk());
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «post», «token», «json.writeValueAsString», «status».
+     * Đầu vào gồm «mapping» (Mapping).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.createsOnePrivateManagementContractAndUsesMetersInTheBillingWorkflow», «RoomSheetSyncTests.importsIncompleteIdentityAndFillsItOnceForTheSameTenant».
+     */
     private JsonNode requestPreview(Mapping mapping) throws Exception {
         var result = mvc.perform(post(base + "/preview").header("Authorization", token(host)).contentType("application/json")
                 .content(json.writeValueAsString(mapping))).andExpect(status().isOk()).andReturn();
         return json.readTree(result.getResponse().getContentAsByteArray()).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «mvc.perform», «put», «token», «json.writeValueAsString», «status».
+     * Đầu vào gồm «mapping» (Mapping).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets».
+     */
     private void enable(Mapping mapping) throws Exception {
         mvc.perform(put(base).header("Authorization", token(host)).contentType("application/json")
                 .content(json.writeValueAsString(mapping))).andExpect(status().isOk());
     }
 
+    /*
+     * Thao tác chính đi qua «connection», «connection.setNextSyncAt», «Instant.now», «connections.save», «service.poll».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets».
+     * H10009 · room_sheet_connections.
+     */
     private void runNext() {
         var connection = connection();
         connection.setNextSyncAt(Instant.now().minusSeconds(1));
@@ -626,18 +686,42 @@ class RoomSheetSyncTests {
         service.poll(property.getPropertyId());
     }
 
+    /*
+     * Thao tác chính đi qua «connections.findById», «property.getPropertyId».
+     * Trả về «RoomSheetConnection».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets», «RoomSheetSyncTests.uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster».
+     * H10010 · room_sheet_connections.
+     */
     private RoomSheetConnection connection() {
         return connections.findById(property.getPropertyId()).orElseThrow();
     }
 
+    /*
+     * Thao tác chính đi qua «sheet.put».
+     * Đầu vào gồm «column» (int), «cells» (String[]).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets».
+     */
     private void values(int column, String... cells) {
         sheet.put(column, new ArrayList<>(List.of(cells)));
     }
 
+    /*
+     * Thao tác chính đi qua «rooms.save», «Room.builder».
+     * Đầu vào gồm «number» (String), «status» · trạng thái (String).
+     * Trả về «Room».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.numberedDriveCallbacksRejectDuplicatesOlderMessagesAndWrongSecrets».
+     * H10012 · rooms.
+     */
     private Room room(String number, String status) {
         return rooms.save(Room.builder().property(property).roomType(type).roomNumber(number).floor("1").status(status).build());
     }
 
+    /*
+     * Thao tác chính đi qua «lease.setRoomId», «room.getRoomId», «lease.setOwnerId», «host.getUserId», «lease.setActiveRoomId».
+     * Đầu vào gồm «room» (Room).
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport».
+     * H10013 · room_tenancies.
+     */
     private void addTenancy(Room room) {
         var lease = new RoomTenancy();
         lease.setRoomId(room.getRoomId());
@@ -648,15 +732,34 @@ class RoomSheetSyncTests {
         tenancies.save(lease);
     }
 
+    /*
+     * Thao tác chính đi qua «rooms.findById», «room.getRoomId».
+     * Đầu vào gồm «room» (Room).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.inferredRosterAggregatesOccupantsAndPreventsTheAppWriteFromBecomingAnImport», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster».
+     * H10014 · rooms.
+     */
     private String statusOf(Room room) {
         return rooms.findById(room.getRoomId()).orElseThrow().getStatus();
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.setup», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.createsOnePrivateManagementContractAndUsesMetersInTheBillingWorkflow».
+     * H10015 · users.
+     */
     private User host() {
         return users.save(User.builder().email(UUID.randomUUID() + "@test.invalid").fullName("Chủ trọ")
                 .passwordHash("unused-test-only").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
     }
 
+    /*
+     * Thao tác chính đi qua «jwt.generateTokenFromUser».
+     * Đầu vào gồm «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.uncertainBlankNamesAndSimultaneousEditsNeverOverwriteTheRoster», «RoomSheetSyncTests.createsOnePrivateManagementContractAndUsesMetersInTheBillingWorkflow».
+     */
     private String token(User user) {
         return "Bearer " + jwt.generateTokenFromUser(user);
     }

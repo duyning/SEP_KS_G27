@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ · xác minh qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «DocumentAiServiceClient.java», «DocumentAiProperties.java».
+ * Điểm đọc đầu tiên gồm «PropertyVerificationPrecheckTests», «extractsIdentifiersOnlyWhenOcrAndIdentityQrAgreeWithTheSubmittedFields», «skipsUncertainOrNonLocalOcr», «page», «identity», «dummy».
+ * PropertyVerificationPrecheckTests.java · F01982 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import com.google.zxing.BarcodeFormat;
@@ -21,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của nhà trọ · xác minh. */
 class PropertyVerificationPrecheckTests {
     private static final String OWNER = "Nguyễn Văn An";
     private static final String NAME = "Nhà trọ Kiểm thử";
@@ -30,6 +38,7 @@ class PropertyVerificationPrecheckTests {
     private final ObjectMapper json = new ObjectMapper();
     private final DocumentAiProperties settings = new DocumentAiProperties();
 
+    /* Thao tác chính đi qua «when», «ocr.isHybridEnabled», «ocr.analyzeContract», «anyList», «eq». T01238 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void extractsIdentifiersOnlyWhenOcrAndIdentityQrAgreeWithTheSubmittedFields() throws Exception {
         when(ocr.isHybridEnabled()).thenReturn(true);
@@ -42,6 +51,7 @@ class PropertyVerificationPrecheckTests {
                 new PropertyVerificationPrecheck(ocr, settings).check(OWNER, NAME, ADDRESS, identity(), null, dummy(), dummy()).orElseThrow());
     }
 
+    /* Thao tác chính đi qua «when», «ocr.isHybridEnabled», «ocr.analyzeContract», «anyList», «eq». T01239 đối chiếu qua assertTrue, check.check, verify. Thiết lập phụ thuộc qua when. */
     @Test
     void skipsUncertainOrNonLocalOcr() throws Exception {
         when(ocr.isHybridEnabled()).thenReturn(true);
@@ -54,12 +64,23 @@ class PropertyVerificationPrecheckTests {
         verify(ocr, times(1)).analyzeContract(anyList(), eq(false));
     }
 
+    /*
+     * Thao tác chính đi qua «Optional.of», «json.valueToTree», «Arrays.stream».
+     * Đầu vào gồm «confidence» (double), «lines» (String[]).
+     * Trả về «Optional<JsonNode>».
+     * Điểm gọi trong mã gồm «PropertyVerificationPrecheckTests.extractsIdentifiersOnlyWhenOcrAndIdentityQrAgreeWithTheSubmittedFields», «PropertyVerificationPrecheckTests.skipsUncertainOrNonLocalOcr».
+     */
     private Optional<JsonNode> page(double confidence, String... lines) {
         return Optional.of(json.valueToTree(Map.of("pages", List.of(Map.of(
                 "quality", Map.of("usableForOcr", true),
                 "lines", Arrays.stream(lines).map(text -> Map.of("text", text, "confidence", confidence)).toList())))));
     }
 
+    /*
+     * Thao tác chính đi qua «StandardCharsets.UTF_8.name», «MatrixToImageWriter.writeToStream», «png.toByteArray».
+     * Trả về «PropertyVerificationPrecheck.File».
+     * Điểm gọi trong mã gồm «PropertyVerificationPrecheckTests.extractsIdentifiersOnlyWhenOcrAndIdentityQrAgreeWithTheSubmittedFields», «PropertyVerificationPrecheckTests.skipsUncertainOrNonLocalOcr».
+     */
     private static PropertyVerificationPrecheck.File identity() throws Exception {
         String payload = ID + "|012345678|" + OWNER + "|15082002|Nam|Thôn 3, Thạch Hòa, Thạch Thất, Hà Nội|20062021";
         var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320,
@@ -69,6 +90,11 @@ class PropertyVerificationPrecheckTests {
         return new PropertyVerificationPrecheck.File("image/png", png.toByteArray());
     }
 
+    /*
+     * Xử lý «dummy» trong phạm vi nhà trọ · xác minh.
+     * Trả về «PropertyVerificationPrecheck.File».
+     * Điểm gọi trong mã gồm «PropertyVerificationPrecheckTests.extractsIdentifiersOnlyWhenOcrAndIdentityQrAgreeWithTheSubmittedFields», «PropertyVerificationPrecheckTests.skipsUncertainOrNonLocalOcr».
+     */
     private static PropertyVerificationPrecheck.File dummy() {
         return new PropertyVerificationPrecheck.File("application/pdf", new byte[]{1});
     }

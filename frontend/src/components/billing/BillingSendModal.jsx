@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «InvoicePreview.jsx», «MotionUI.jsx», «room-billing.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «initialsOf», «BillingSendModal», «toggleChannel», «handleConfirmSend», «handleRetryNewKey».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingSendModal.jsx · F00294 · docs/modules/M02.md. Khi effect chạy, đối chiếu A00321, A00320. Các thao tác có thể đi qua A00325, A00322, A00315.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -31,6 +40,13 @@ const CHANNEL_ICONS = {
   EMAIL: Mail,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length === 0», «parts.length === 1».
+ * Nhận «name» · tên từ bên gọi.
+ * Điểm gọi chính gồm «filter», «split», «trim», «String», «toUpperCase», «parts.slice».
+ * Điểm gọi trong mã gồm «BillingSendModal».
+ * H01277 được tham chiếu từ BillingSendModal.
+ */
 function initialsOf(name) {
   const parts = String(name || '')
     .trim()
@@ -41,6 +57,14 @@ function initialsOf(name) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isBatch», «controller.signal.aborted», «defaults.length === 0».
+ * Nhận «{ billId = null, // single mode billIds = null, // batch mode propertyId = null, onClose, onSent, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [billId, isBatch, billIds]».
+ * Điểm gọi chính gồm «useState», «useRef», «paymentKey», «roomBillingApi.batchDispatchPreview», «roomBillingApi.dispatchPreview», «catch».
+ * Các lời gọi cập nhật gồm «setLoading», «setLoadError», «setPreview», «setSelectedChannels».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingSendModal({
   billId = null, // single mode
   billIds = null, // batch mode
@@ -49,15 +73,24 @@ export default function BillingSendModal({
   onSent,
 }) {
   const isBatch = Array.isArray(billIds) && billIds.length > 0 && billId == null;
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «BillingSendModal». K01391 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «preview» được cập nhật qua «setPreview» trong «BillingSendModal». */
   const [preview, setPreview] = useState(null);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «BillingSendModal». */
   const [loadError, setLoadError] = useState('');
+  /* Trạng thái «selectedChannels» được cập nhật qua «setSelectedChannels» trong «BillingSendModal». K01394 · Nơi đặt lại gồm toggleChannel. */
   const [selectedChannels, setSelectedChannels] = useState(() => new Set(['IN_APP']));
+  /* Trạng thái «sending» được cập nhật qua «setSending». K01395 · Ban đầu false. true là đang gửi, false là không có lượt gửi đang chạy. Nơi đặt lại gồm handleConfirmSend. */
   const [sending, setSending] = useState(false);
+  /* Trạng thái «sendError» được cập nhật qua «setSendError». K01396 · Nơi đặt lại gồm toggleChannel, handleConfirmSend, handleRetryNewKey. */
   const [sendError, setSendError] = useState('');
+  /* Trạng thái «result» được cập nhật qua «setResult». K01397 · Nơi đặt lại gồm handleConfirmSend, handleRetryNewKey. */
   const [result, setResult] = useState(null);
+  /* Giữ «requestKeyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestKeyRef = useRef(paymentKey());
 
+  /* Hiệu ứng liên quan đến «setLoading», «setLoadError», «roomBillingApi.batchDispatchPreview» khi phụ thuộc thay đổi, gồm «billId», «isBatch», «billIds». Hàm trả về phụ trách dọn dẹp. K01399 · Có nhánh dọn tài nguyên qua controller.abort. Đường gọi có thể tới A00321, A00320. */
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -86,6 +119,13 @@ export default function BillingSendModal({
     return () => controller.abort();
   }, [billId, isBatch, billIds]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!available || sending», «next.has(channel)».
+   * Nhận «channel», «available» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedChannels», «setSendError».
+   * H01279 nhận thao tác từ E01431, E01434.
+   */
   const toggleChannel = (channel, available) => {
     if (!available || sending) return;
     setSelectedChannels(prev => {
@@ -97,6 +137,13 @@ export default function BillingSendModal({
     setSendError('');
   };
 
+  /*
+   * Chỉ gửi khi đã chọn kênh. Một phiếu và cả lô có API khác nhau nhưng cùng giữ mã yêu cầu trong lần gửi. Giao kết quả cho màn cha và luôn mở khóa khi kết thúc. Các điều kiện ảnh hưởng đến kết quả gồm «sending», «channels.length === 0», «isBatch».
+   * Điểm gọi chính gồm «roomBillingApi.sendBatch», «roomBillingApi.send», «onSent».
+   * Các lời gọi cập nhật gồm «setSendError», «setSending», «setResult».
+   * Xử lý lỗi qua «err».
+   * H01280 nhận thao tác từ E01438.
+   */
   const handleConfirmSend = async () => {
     if (sending) return;
     const channels = [...selectedChannels];
@@ -119,6 +166,11 @@ export default function BillingSendModal({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «paymentKey».
+   * Các lời gọi cập nhật gồm «setResult», «setSendError».
+   * H01281 nhận thao tác từ E01435.
+   */
   const handleRetryNewKey = () => {
     requestKeyRef.current = paymentKey();
     setResult(null);
@@ -167,7 +219,7 @@ export default function BillingSendModal({
     (!isBatch || (preview?.validRecipientCount || 0) > 0);
 
   return (
-    <Modal title={title} onClose={sending ? undefined : onClose} className="hb-send-modal">
+    <Modal title={title} /* «title» · điểm xử lý sending ? undefined : onClose. E01428. */ onClose={sending ? undefined : onClose} className="hb-send-modal">
       <div className="hb-send-shell">
         <div className="hb-send-scroll">
           {loading ? (
@@ -302,7 +354,7 @@ export default function BillingSendModal({
                       <strong>Chính sách nhà trọ yêu cầu mã VietQR trước khi gửi</strong>
                       <p>
                         Vui lòng thiết lập tài khoản ngân hàng nhận tiền để hệ thống gắn mã VietQR tự động vào hóa đơn.{' '}
-                        <Link to={billingSettingsPath(propertyId)} onClick={onClose}>
+                        <Link /* «Mở Thiết lập hóa đơn» · Đích theo to · hiển thị phụ thuộc qrBlockedSingle. E01429 → H03189. */ to={billingSettingsPath(propertyId)} /* «Mở Thiết lập hóa đơn» · hiển thị phụ thuộc qrBlockedSingle. E01430. Tra nơi truyền E00728. */ onClick={onClose}>
                           Mở Thiết lập hóa đơn
                         </Link>
                       </p>
@@ -325,7 +377,7 @@ export default function BillingSendModal({
                           type="checkbox"
                           checked={checked}
                           disabled={!ch.available}
-                          onChange={() => toggleChannel(ch.channel, ch.available)}
+                          /* khóa khi !ch.available · hiển thị phụ thuộc nhánh của !isBatch · xét !available || sending · cập nhật qua setSelectedChannels, setSendError. E01431 → H01279. */ onChange={() => toggleChannel(ch.channel, ch.available)}
                         />
                         <Icon size={16} aria-hidden="true" />
                         <div className="hb-channel-copy">
@@ -401,7 +453,7 @@ export default function BillingSendModal({
                       {preview.requireQrBeforeSend
                         ? 'Bạn đã bật tùy chọn bắt buộc có mã QR trước khi gửi. '
                         : 'Hóa đơn vẫn có thể gửi, nhưng chưa có mã VietQR tự động điền số tiền. '}
-                      <Link to={billingSettingsPath(propertyId)} onClick={onClose}>
+                      <Link /* «Thiết lập tài khoản nhận tiền» · Đích theo to · hiển thị phụ thuộc !preview.bankConfigured. E01432 → H03189. */ to={billingSettingsPath(propertyId)} /* «Thiết lập tài khoản nhận tiền» · hiển thị phụ thuộc !preview.bankConfigured. E01433. Tra nơi truyền E00728. */ onClick={onClose}>
                         <Settings size={12} aria-hidden="true" /> Thiết lập tài khoản nhận tiền
                       </Link>
                     </p>
@@ -438,7 +490,7 @@ export default function BillingSendModal({
                         type="checkbox"
                         checked={checked}
                         disabled={!ch.available}
-                        onChange={() => toggleChannel(ch.channel, ch.available)}
+                        /* khóa khi !ch.available · hiển thị phụ thuộc nhánh của !isBatch · xét !available || sending · cập nhật qua setSelectedChannels, setSendError. E01434 → H01279. */ onChange={() => toggleChannel(ch.channel, ch.available)}
                       />
                       <Icon size={16} aria-hidden="true" />
                       <div className="hb-channel-copy">
@@ -464,11 +516,11 @@ export default function BillingSendModal({
           {result ? (
             <div className="hb-send-footer-actions">
               {!isBatch && !result.success && (
-                <button type="button" className="hb-btn hb-btn-secondary hb-btn-lg" onClick={handleRetryNewKey}>
+                <button type="button" className="hb-btn hb-btn-secondary hb-btn-lg" /* «Thử gửi lại» · hiển thị phụ thuộc !isBatch && !result.success · cập nhật qua setResult, setSendError. E01435 → H01281. */ onClick={handleRetryNewKey}>
                   Thử gửi lại
                 </button>
               )}
-              <MotionButton type="button" className="hb-btn hb-btn-primary hb-btn-lg" onClick={onClose}>
+              <MotionButton type="button" className="hb-btn hb-btn-primary hb-btn-lg" /* «Hoàn tất» · hiển thị phụ thuộc nhánh của result. E01436. Tra nơi truyền E00728. */ onClick={onClose}>
                 Hoàn tất
               </MotionButton>
             </div>
@@ -488,7 +540,7 @@ export default function BillingSendModal({
                   type="button"
                   className="hb-btn hb-btn-secondary hb-btn-lg"
                   disabled={sending}
-                  onClick={onClose}
+                  /* «Hủy» · khóa khi sending · hiển thị phụ thuộc nhánh của result. E01437. Tra nơi truyền E00728. */ onClick={onClose}
                 >
                   Hủy
                 </button>
@@ -496,7 +548,7 @@ export default function BillingSendModal({
                   type="button"
                   className="hb-btn hb-btn-primary hb-btn-lg"
                   disabled={!canSend}
-                  onClick={handleConfirmSend}
+                  /* khóa khi !canSend · hiển thị phụ thuộc nhánh của result · xét sending · có thể gọi POST /api/host/room-billing/send-batch, POST /api/host/room-billing/{}/send · cập nhật qua setSendError, setSending, setResult. E01438 → H01280. Tra nơi truyền E00729. Đích có thể có A00325, A00322, A00315. */ onClick={handleConfirmSend}
                 >
                   {sending ? (
                     <LoaderCircle size={16} className="spin" aria-hidden="true" />

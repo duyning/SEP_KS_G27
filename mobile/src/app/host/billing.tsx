@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Mobile Expo.
+ * Màn hình hoặc route cho hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «billing-sheets.tsx», «management-ui.tsx», «room-types-sheets.tsx».
+ * Điểm đọc đầu tiên gồm «statusBadgeStyle», «HostBillingScreen», «loadLedger», «bills», «earlierDebt», «candidates», «roomOptions».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * billing.tsx · F00968 · docs/modules/M02.md. Mở qua /host/billing. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import {useRealtimeResource} from '@/hooks/use-realtime-resource';
@@ -65,6 +73,12 @@ import {
   utilityCurrentMonth,
 } from '@/services/room-utilities';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status».
+ * Nhận «status: BillStatus» từ bên gọi.
+ * Điểm gọi trong mã gồm «renderBillCard».
+ * H03991 được tham chiếu từ renderBillCard.
+ */
 function statusBadgeStyle(status: BillStatus) {
   switch (status) {
     case 'PAID':
@@ -78,6 +92,14 @@ function statusBadgeStyle(status: BillStatus) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.roomId && /^\d+$/.test(params.roomId)», «params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)», «params.tab === 'candidates'».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback [host.allowed, propertyId, month]», «useFocusEffect», «useCallback [loadLedger]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «test», «Number», «utilityCurrentMonth», «useHost», «useReducedMotionPreference».
+ * Các lời gọi cập nhật gồm «setRefreshing», «setLoading», «setLoadError», «setLedger».
+ * Xử lý lỗi qua «Error», «cause».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostBillingScreen() {
   const params = useLocalSearchParams<{
     propertyId?: string;
@@ -96,40 +118,68 @@ export default function HostBillingScreen() {
   const { properties, property, select } = useManagedProperty(params.propertyId);
   const propertyId = property?.propertyId ?? null;
 
+  /* Trạng thái «month» · kỳ tháng được cập nhật qua «setMonth». */
   const [month, setMonth] = useState(initialMonth);
+  /* Trạng thái «invoiceTypeScope» được cập nhật qua «setInvoiceTypeScope». */
   const [invoiceTypeScope, setInvoiceTypeScope] = useState<'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL'>('RENT_AND_SERVICE');
+  /* Trạng thái «tab» được cập nhật qua «setTab». K03560 · Nơi đặt lại gồm handleSaveAndIssue. */
   const [tab, setTab] = useState<'bills' | 'candidates'>(
     params.tab === 'candidates' ? 'candidates' : 'bills'
   );
+  /* Trạng thái «ledger» được cập nhật qua «setLedger» trong «HostBillingScreen». K03561 · Nơi đặt lại gồm handleSaveSchedule. */
   const [ledger, setLedger] = useState<BillingLedger | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «HostBillingScreen». K03562 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «HostBillingScreen». K03563 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «HostBillingScreen». */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «notice» được cập nhật qua «setNotice». K03565 · Nơi đặt lại gồm handleSaveDraft, handleSaveAndIssue, handleSaveSchedule. */
   const [notice, setNotice] = useState<string | null>(null);
 
+  /* Trạng thái «search» được cập nhật qua «setSearch». */
   const [search, setSearch] = useState('');
+  /* Trạng thái «filters» được cập nhật qua «setFilters». */
   const [filters, setFilters] = useState<BillingFilterValue>({
     status: 'ALL',
     roomId: initialRoomId,
   });
 
   // Sheets
+  /* Trạng thái «monthPickerOpen» được cập nhật qua «setMonthPickerOpen». */
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  /* Trạng thái «filterSheetOpen» được cập nhật qua «setFilterSheetOpen». */
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
 
+  /* Trạng thái «draftModal» được cập nhật qua «setDraftModal». K03571 · Nơi đặt lại gồm handleSaveDraft, handleSaveAndIssue, renderCandidateCard. */
   const [draftModal, setDraftModal] = useState<{
     candidate: BillingCandidate;
     kind: BillKind;
     bill: BillingBill | null;
   } | null>(null);
+  /* Trạng thái «scheduleCandidate» được cập nhật qua «setScheduleCandidate». K03572 · Nơi đặt lại gồm handleSaveSchedule, renderCandidateCard. */
   const [scheduleCandidate, setScheduleCandidate] = useState<BillingCandidate | null>(null);
+  /* Trạng thái «sheetBusy» được cập nhật qua «setSheetBusy». K03573 · Nơi đặt lại gồm handleSaveDraft, handleSaveAndIssue, handleSaveSchedule. */
   const [sheetBusy, setSheetBusy] = useState(false);
+  /* Trạng thái «sheetError» được cập nhật qua «setSheetError». K03574 · Nơi đặt lại gồm handleSaveDraft, handleSaveAndIssue, handleSaveSchedule. */
   const [sheetError, setSheetError] = useState<string | null>(null);
 
+  /* Giữ «fetchGenRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fetchGenRef = useRef(0);
+  /* Giữ «actionLockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const actionLockRef = useRef(false);
 
+  /* Giữ tham chiếu hàm «loadLedger» khi phụ thuộc thay đổi, gồm «host.allowed», «propertyId», «month». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!host.allowed || !propertyId», «isRefresh», «!token».
+   * Nhận «isRefresh = false» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «fetchBillingLedger».
+   * Các lời gọi cập nhật gồm «setRefreshing», «setLoading», «setLoadError», «setLedger».
+   * Xử lý lỗi qua «Error», «cause».
+   * Điểm gọi trong mã gồm «HostBillingScreen», «handleSaveDraft», «handleSaveAndIssue».
+   */
   const loadLedger = useCallback(
     async (isRefresh = false) => {
       if (!host.allowed || !propertyId) return;
@@ -171,10 +221,18 @@ export default function HostBillingScreen() {
     }, [loadLedger])
   );
 
+  /* Tính lại «bills» khi phụ thuộc thay đổi, gồm «ledger». */
+  /* Xử lý «bills» trong phạm vi hóa đơn và công nợ. */
   const bills = useMemo(() => ledger?.bills || [], [ledger]);
+  /* Tính lại «earlierDebt» khi phụ thuộc thay đổi, gồm «ledger». */
+  /* Xử lý «earlierDebt» trong phạm vi hóa đơn và công nợ. */
   const earlierDebt = useMemo(() => ledger?.earlierDebt || [], [ledger]);
+  /* Tính lại «candidates» khi phụ thuộc thay đổi, gồm «ledger». */
+  /* Kiểm tra điều kiện «candidates» trong phạm vi hóa đơn và công nợ. */
   const candidates = useMemo(() => ledger?.candidates || [], [ledger]);
 
+  /* Tính lại «roomOptions» khi phụ thuộc thay đổi, gồm «candidates», «bills», «earlierDebt». */
+  /* Điểm gọi chính gồm «map.set», «map», «map.entries». */
   const roomOptions = useMemo(() => {
     const map = new Map<number, string>();
     for (const item of [...candidates, ...bills, ...earlierDebt]) {
@@ -183,6 +241,11 @@ export default function HostBillingScreen() {
     return Array.from(map.entries()).map(([roomId, roomNumber]) => ({ roomId, roomNumber }));
   }, [candidates, bills, earlierDebt]);
 
+  /* Tính lại «scopedBills» khi phụ thuộc thay đổi, gồm «bills», «invoiceTypeScope». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «invoiceTypeScope === 'ALL'», «b.kind === 'UTILITIES'», «invoiceTypeScope === 'UTILITIES'».
+   * Điểm gọi chính gồm «bills.filter».
+   */
   const scopedBills = useMemo(() => {
     if (invoiceTypeScope === 'ALL') return bills;
     return bills.filter(b => {
@@ -191,6 +254,11 @@ export default function HostBillingScreen() {
     });
   }, [bills, invoiceTypeScope]);
 
+  /* Tính lại «scopedEarlierDebt» khi phụ thuộc thay đổi, gồm «earlierDebt», «invoiceTypeScope». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «invoiceTypeScope === 'ALL'», «b.kind === 'UTILITIES'», «invoiceTypeScope === 'UTILITIES'».
+   * Điểm gọi chính gồm «earlierDebt.filter».
+   */
   const scopedEarlierDebt = useMemo(() => {
     if (invoiceTypeScope === 'ALL') return earlierDebt;
     return earlierDebt.filter(b => {
@@ -199,6 +267,8 @@ export default function HostBillingScreen() {
     });
   }, [earlierDebt, invoiceTypeScope]);
 
+  /* Tính lại «filteredBills» khi phụ thuộc thay đổi, gồm «scopedBills», «scopedEarlierDebt», «filters», «search». */
+  /* Điểm gọi chính gồm «filterBills». */
   const filteredBills = useMemo(
     () =>
       filterBills(scopedBills, scopedEarlierDebt, {
@@ -209,18 +279,29 @@ export default function HostBillingScreen() {
     [scopedBills, scopedEarlierDebt, filters, search]
   );
 
+  /* Tính lại «filteredCandidates» khi phụ thuộc thay đổi, gồm «candidates», «filters.roomId», «search». */
+  /* Điểm gọi chính gồm «filterCandidates». */
   const filteredCandidates = useMemo(
     () => filterCandidates(candidates, { roomId: filters.roomId, query: search }),
     [candidates, filters.roomId, search]
   );
 
+  /* Tính lại «pendingCandidateCount» khi phụ thuộc thay đổi, gồm «candidates». */
+  /* Điểm gọi chính gồm «candidates.filter». */
   const pendingCandidateCount = useMemo(
     () => candidates.filter(candidateNeedsBilling).length,
     [candidates]
   );
 
   // Totals computed from complete filtered bill set (excludes DRAFT) & authoritative backend monthly stats
+  /* Tính lại «totals» khi phụ thuộc thay đổi, gồm «filteredBills». */
+  /* Điểm gọi chính gồm «billTotals». */
   const totals = useMemo(() => billTotals(filteredBills), [filteredBills]);
+  /* Tính lại «activeStats» khi phụ thuộc thay đổi, gồm «ledger», «invoiceTypeScope», «filters», «search». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «filters.status !== 'ALL' || filters.roomId != null || search.trim()», «invoiceTypeScope === 'RENT_AND_SERVICE'», «invoiceTypeScope === 'UTILITIES'».
+   * Điểm gọi chính gồm «search.trim».
+   */
   const activeStats = useMemo(() => {
     if (filters.status !== 'ALL' || filters.roomId != null || search.trim()) return null;
     if (invoiceTypeScope === 'RENT_AND_SERVICE') return ledger?.rentServiceStats ?? null;
@@ -228,6 +309,14 @@ export default function HostBillingScreen() {
     return null;
   }, [ledger, invoiceTypeScope, filters, search]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current», «!token», «cause instanceof Error».
+   * Nhận «payload: BillingDraftPayload» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «saveBillingDraft», «formatBillCode», «loadLedger».
+   * Các lời gọi cập nhật gồm «setSheetBusy», «setSheetError», «setDraftModal», «setNotice».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04005 nhận thao tác từ E03964.
+   */
   const handleSaveDraft = async (payload: BillingDraftPayload) => {
     if (actionLockRef.current) return;
     actionLockRef.current = true;
@@ -249,6 +338,14 @@ export default function HostBillingScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current», «!token», «cause instanceof Error».
+   * Nhận «payload: BillingDraftPayload» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «saveBillingDraft», «issueBillingBill», «formatBillCode», «loadLedger».
+   * Các lời gọi cập nhật gồm «setSheetBusy», «setSheetError», «setDraftModal», «setNotice», «setTab».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04006 nhận thao tác từ E03965.
+   */
   const handleSaveAndIssue = async (payload: BillingDraftPayload) => {
     if (actionLockRef.current) return;
     actionLockRef.current = true;
@@ -272,6 +369,14 @@ export default function HostBillingScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «actionLockRef.current», «!token», «cause instanceof Error».
+   * Nhận «payload: BillingSchedulePayload» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «saveBillingSchedule».
+   * Các lời gọi cập nhật gồm «setSheetBusy», «setSheetError», «setLedger», «setScheduleCandidate», «setNotice».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04007 nhận thao tác từ E03967.
+   */
   const handleSaveSchedule = async (payload: BillingSchedulePayload) => {
     if (actionLockRef.current) return;
     actionLockRef.current = true;
@@ -293,6 +398,12 @@ export default function HostBillingScreen() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «exportBillsCsvReport».
+   * Các lời gọi cập nhật gồm «setNotice».
+   * Xử lý lỗi qua «catch».
+   * H04008 nhận thao tác từ E03970.
+   */
   const handleExportCsv = async () => {
     try {
       await exportBillsCsvReport(filteredBills, {
@@ -314,7 +425,7 @@ export default function HostBillingScreen() {
         <CompactPropertyPicker
           properties={properties}
           property={property}
-          onSelect={nextId => {
+          /* cập nhật qua setLedger, setFilters, setSearch. E03935. */ onSelect={nextId => {
             if (nextId !== propertyId) {
               setLedger(null);
               setFilters({ status: 'ALL', roomId: null });
@@ -328,7 +439,7 @@ export default function HostBillingScreen() {
           <AnimatedPressable
             accessibilityLabel="Kỳ trước"
             style={s.monthArrowBtn}
-            onPress={() => {
+            /* cập nhật qua setLedger, setMonth. E03936 → H05695. */ onPress={() => {
               setLedger(null);
               setMonth(prev => shiftUtilityMonth(prev, -1));
             }}
@@ -339,7 +450,7 @@ export default function HostBillingScreen() {
           <AnimatedPressable
             scaleTo={0.98}
             style={s.monthCenterBtn}
-            onPress={() => setMonthPickerOpen(true)}
+            /* cập nhật qua setMonthPickerOpen. E03937. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMonthPickerOpen(true)}
           >
             <Feather name="calendar" size={15} color={c.primary} />
             <Text style={s.monthCenterText}>Kỳ {formatBillingMonthShort(month)}</Text>
@@ -349,7 +460,7 @@ export default function HostBillingScreen() {
           <AnimatedPressable
             accessibilityLabel="Kỳ sau"
             style={s.monthArrowBtn}
-            onPress={() => {
+            /* cập nhật qua setLedger, setMonth. E03938 → H05695. */ onPress={() => {
               setLedger(null);
               setMonth(prev => shiftUtilityMonth(prev, 1));
             }}
@@ -367,7 +478,7 @@ export default function HostBillingScreen() {
           ['ALL', 'Tất cả'],
         ]}
         value={invoiceTypeScope}
-        onChange={next => setInvoiceTypeScope(next as 'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL')}
+        /* cập nhật qua setInvoiceTypeScope. E03939. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={next => setInvoiceTypeScope(next as 'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL')}
       />
 
       {/* Financial Overview Hero Card */}
@@ -418,7 +529,7 @@ export default function HostBillingScreen() {
           ['candidates', `Cần lập hóa đơn (${pendingCandidateCount})`],
         ]}
         value={tab}
-        onChange={next => setTab(next as 'bills' | 'candidates')}
+        /* cập nhật qua setTab. E03940. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={next => setTab(next as 'bills' | 'candidates')}
       />
 
       {/* Search & Filter Row */}
@@ -428,13 +539,13 @@ export default function HostBillingScreen() {
           <TextInput
             style={s.searchInput}
             value={search}
-            onChangeText={setSearch}
+            /* «Tìm mã hóa đơn, phòng, người thuê...» · cập nhật qua setSearch. E03941. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearch}
             placeholder="Tìm mã hóa đơn, phòng, người thuê..."
             placeholderTextColor={c.textMuted}
             returnKeyType="search"
           />
           {search.length > 0 ? (
-            <AnimatedPressable onPress={() => setSearch('')}>
+            <AnimatedPressable /* hiển thị phụ thuộc nhánh của search.length > 0 · cập nhật qua setSearch. E03942. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')}>
               <Feather name="x-circle" size={16} color={c.textMuted} />
             </AnimatedPressable>
           ) : null}
@@ -444,7 +555,7 @@ export default function HostBillingScreen() {
           scaleTo={0.97}
           accessibilityLabel="Mở bộ lọc hóa đơn"
           style={[s.filterBtn, activeFilterCount > 0 && s.filterBtnActive]}
-          onPress={() => setFilterSheetOpen(true)}
+          /* cập nhật qua setFilterSheetOpen. E03943. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setFilterSheetOpen(true)}
         >
           <Feather
             name="sliders"
@@ -466,6 +577,12 @@ export default function HostBillingScreen() {
     </View>
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «item.overdue», «item.kind === 'UTILITIES'», «isDraft».
+   * Nhận «{ item }: { item: BillingBill }» từ bên gọi.
+   * Điểm gọi chính gồm «statusBadgeStyle», «formatBillCode», «formatBillingMonthShort», «formatIsoDateShort», «formatBillMoney», «vndValue».
+   * Trả về cây giao diện cho React render.
+   */
   const renderBillCard = ({ item }: { item: BillingBill }) => {
     const pill = statusBadgeStyle(item.status);
     const isDraft = item.status === 'DRAFT';
@@ -476,7 +593,7 @@ export default function HostBillingScreen() {
         accessibilityRole="button"
         accessibilityLabel={`Phiếu ${formatBillCode(item.id)}, phòng ${item.roomNumber}`}
         style={[s.billCard, item.overdue && s.billCardOverdue]}
-        onPress={() =>
+        /* onPress của AnimatedPressable chuyển tới router.push, String. E03944. */ onPress={() =>
           router.push({
             pathname: '/host/bill-detail',
             params: { id: String(item.id) },
@@ -545,6 +662,12 @@ export default function HostBillingScreen() {
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «item.mainBillId», «item.utilityBillId», «!mainBill».
+   * Nhận «{ item }: { item: BillingCandidate }» từ bên gọi.
+   * Điểm gọi chính gồm «candidateUtilitiesTotal», «candidateNeedsSupplementalUtilities», «bills.find», «Boolean», «describeCycle», «formatIsoDateShort».
+   * Trả về cây giao diện cho React render.
+   */
   const renderCandidateCard = ({ item }: { item: BillingCandidate }) => {
     const utilSum = candidateUtilitiesTotal(item);
     const canCreateSupplemental = candidateNeedsSupplementalUtilities(item);
@@ -638,7 +761,7 @@ export default function HostBillingScreen() {
             <AnimatedPressable
               scaleTo={0.97}
               style={s.candGhostBtn}
-              onPress={() => {
+              /* hiển thị phụ thuộc nhánh của !item.issue · cập nhật qua setSheetError, setScheduleCandidate. E03945. */ onPress={() => {
                 setSheetError(null);
                 setScheduleCandidate(item);
               }}
@@ -651,7 +774,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candGhostBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của item.mainBillId && mainBill · cập nhật qua setSheetError, setDraftModal. E03946. */ onPress={() => {
                   if (mainBill.status === 'DRAFT') {
                     setSheetError(null);
                     setDraftModal({ candidate: item, kind: 'MAIN', bill: mainBill });
@@ -671,7 +794,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candGhostBtn}
-                onPress={() =>
+                /* hiển thị phụ thuộc nhánh của cov && !isServiceOnlyPrepaid. E03947. */ onPress={() =>
                   router.push({
                     pathname: '/host/bill-detail',
                     params: { id: String(cov.id) },
@@ -684,7 +807,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candPrimaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của cov && !isServiceOnlyPrepaid · cập nhật qua setSheetError, setDraftModal. E03948. */ onPress={() => {
                   setSheetError(null);
                   setDraftModal({ candidate: item, kind: 'MAIN', bill: null });
                 }}
@@ -699,7 +822,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candPrimaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của canCreateSupplemental · cập nhật qua setSheetError, setDraftModal. E03949. */ onPress={() => {
                   setSheetError(null);
                   setDraftModal({ candidate: item, kind: 'UTILITIES', bill: null });
                 }}
@@ -710,7 +833,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candGhostBtn}
-                onPress={() =>
+                /* hiển thị phụ thuộc nhánh của utilBill. E03950. */ onPress={() =>
                   router.push({
                     pathname: '/host/bill-detail',
                     params: { id: String(utilBill.id) },
@@ -733,7 +856,7 @@ export default function HostBillingScreen() {
         <AnimatedPressable
           accessibilityLabel="Quay lại"
           style={s.iconBtn}
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới router.canGoBack, router.back, router.replace. E03951. */ onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace('/home');
           }}
@@ -754,7 +877,7 @@ export default function HostBillingScreen() {
         <AnimatedPressable
           accessibilityLabel="Mở menu thao tác hóa đơn"
           style={s.iconBtn}
-          onPress={() => setMenuOpen(true)}
+          /* cập nhật qua setMenuOpen. E03952. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
         >
           <Feather name="more-horizontal" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -765,7 +888,7 @@ export default function HostBillingScreen() {
           <View style={s.emptyCard}>
             <Feather name="lock" size={28} color={c.textSecondary} />
             <Text style={s.emptyTitle}>Bạn không có quyền truy cập</Text>
-            <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+            <PrimaryButton title="Quay lại" /* «Quay lại» · hiển thị phụ thuộc nhánh của !host.allowed. E03953. */ onPress={() => router.back()} />
           </View>
         </View>
       ) : !propertyId ? (
@@ -773,7 +896,7 @@ export default function HostBillingScreen() {
           <View style={s.emptyCard}>
             <Feather name="home" size={28} color={c.primary} />
             <Text style={s.emptyTitle}>Chưa có nhà trọ để quản lý công nợ</Text>
-            <PrimaryButton title="Về danh sách nhà trọ" onPress={() => router.replace('/home')} />
+            <PrimaryButton title="Về danh sách nhà trọ" /* «Về danh sách nhà trọ» · hiển thị phụ thuộc nhánh của !propertyId. E03954. */ onPress={() => router.replace('/home')} />
           </View>
         </View>
       ) : loading && !ledger ? (
@@ -782,7 +905,7 @@ export default function HostBillingScreen() {
         <View style={s.centerWrap}>
           <View style={s.emptyCard}>
             <InlineError message={loadError} />
-            <PrimaryButton title="Thử tải lại" onPress={() => void loadLedger(false)} />
+            <PrimaryButton title="Thử tải lại" /* «Thử tải lại» · hiển thị phụ thuộc nhánh của loadError && !ledger · xét !host.allowed || !propertyId · cập nhật qua setRefreshing, setLoading, setLoadError. E03955 → H03993. */ onPress={() => void loadLedger(false)} />
           </View>
         </View>
       ) : tab === 'bills' ? (
@@ -797,7 +920,7 @@ export default function HostBillingScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void loadLedger(true)}
+              /* hiển thị phụ thuộc nhánh của tab === 'bills' · xét !host.allowed || !propertyId · cập nhật qua setRefreshing, setLoading, setLoadError. E03956 → H03993. */ onRefresh={() => void loadLedger(true)}
               tintColor={c.primary}
               colors={[c.primary]}
             />
@@ -812,7 +935,7 @@ export default function HostBillingScreen() {
               {activeFilterCount > 0 || search ? (
                 <PrimaryButton
                   title="Đặt lại bộ lọc"
-                  onPress={() => {
+                  /* «Đặt lại bộ lọc» · hiển thị phụ thuộc nhánh của activeFilterCount > 0 || search · cập nhật qua setSearch, setFilters. E03957. */ onPress={() => {
                     setSearch('');
                     setFilters({ status: 'ALL', roomId: null });
                   }}
@@ -833,7 +956,7 @@ export default function HostBillingScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void loadLedger(true)}
+              /* hiển thị phụ thuộc nhánh của tab === 'bills' · xét !host.allowed || !propertyId · cập nhật qua setRefreshing, setLoading, setLoadError. E03958 → H03993. */ onRefresh={() => void loadLedger(true)}
               tintColor={c.primary}
               colors={[c.primary]}
             />
@@ -854,8 +977,8 @@ export default function HostBillingScreen() {
       <UtilityMonthPickerSheet
         visible={monthPickerOpen}
         selectedMonth={month}
-        onClose={() => setMonthPickerOpen(false)}
-        onSelect={next => {
+        /* cập nhật qua setMonthPickerOpen. E03959. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMonthPickerOpen(false)}
+        /* cập nhật qua setLedger, setMonth. E03960. */ onSelect={next => {
           if (next !== month) {
             setLedger(null);
             setMonth(next);
@@ -868,8 +991,8 @@ export default function HostBillingScreen() {
         value={filters}
         rooms={roomOptions}
         earlierCount={earlierDebt.length}
-        onClose={() => setFilterSheetOpen(false)}
-        onApply={setFilters}
+        /* cập nhật qua setFilterSheetOpen. E03961. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFilterSheetOpen(false)}
+        /* cập nhật qua setFilters. E03962. Setter cục bộ, xem effect khi giá trị đổi. */ onApply={setFilters}
       />
 
       {propertyId ? (
@@ -884,11 +1007,11 @@ export default function HostBillingScreen() {
             bill={draftModal?.bill || null}
             busy={sheetBusy}
             error={sheetError}
-            onClose={() => setDraftModal(null)}
-            onSaveDraft={payload => {
+            /* hiển thị phụ thuộc nhánh của propertyId · cập nhật qua setDraftModal. E03963. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDraftModal(null)}
+            /* hiển thị phụ thuộc nhánh của propertyId · xét actionLockRef.current · cập nhật qua setSheetBusy, setSheetError, setDraftModal. E03964 → H04005. */ onSaveDraft={payload => {
               void handleSaveDraft(payload);
             }}
-            onSaveAndIssue={payload => {
+            /* hiển thị phụ thuộc nhánh của propertyId · xét actionLockRef.current · cập nhật qua setSheetBusy, setSheetError, setDraftModal. E03965 → H04006. */ onSaveAndIssue={payload => {
               void handleSaveAndIssue(payload);
             }}
           />
@@ -900,8 +1023,8 @@ export default function HostBillingScreen() {
             candidate={scheduleCandidate}
             busy={sheetBusy}
             error={sheetError}
-            onClose={() => setScheduleCandidate(null)}
-            onSave={payload => {
+            /* hiển thị phụ thuộc nhánh của propertyId · cập nhật qua setScheduleCandidate. E03966. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setScheduleCandidate(null)}
+            /* hiển thị phụ thuộc nhánh của propertyId · xét actionLockRef.current · cập nhật qua setSheetBusy, setSheetError, setLedger. E03967 → H04007. */ onSave={payload => {
               void handleSaveSchedule(payload);
             }}
           />
@@ -913,10 +1036,10 @@ export default function HostBillingScreen() {
         <Modal
           transparent
           animationType={reducedMotion ? 'none' : 'fade'}
-          onRequestClose={() => setMenuOpen(false)}
+          /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen. E03968. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setMenuOpen(false)}
         >
           <View style={s.menuBackdrop}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} />
+            <Pressable style={StyleSheet.absoluteFill} /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen. E03969. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(false)} />
             <SafeAreaView edges={['bottom', 'left', 'right']} style={s.menuSheet}>
               <View style={s.handle} />
               <Text style={s.menuHeading}>Thao tác quản lý thu tiền</Text>
@@ -924,7 +1047,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.menuItem}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen, setNotice. E03970 → H04008. */ onPress={() => {
                   setMenuOpen(false);
                   void handleExportCsv();
                 }}
@@ -941,7 +1064,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.menuItem}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen, setTab, setFilters. E03971. */ onPress={() => {
                   setMenuOpen(false);
                   setTab('bills');
                   setFilters(prev => ({ ...prev, status: 'EARLIER' }));
@@ -959,7 +1082,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.menuItem}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen. E03972. */ onPress={() => {
                   setMenuOpen(false);
                   router.push('/host/payment-settings' as Href);
                 }}
@@ -974,7 +1097,7 @@ export default function HostBillingScreen() {
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.menuItem}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của menuOpen · cập nhật qua setMenuOpen. E03973. */ onPress={() => {
                   setMenuOpen(false);
                   if (propertyId) {
                     router.push({

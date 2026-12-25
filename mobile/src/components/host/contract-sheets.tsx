@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý hợp đồng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «rental-contracts.ts».
+ * Được tham chiếu từ «contract-create.tsx», «contract-sign.tsx», «contract.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractInviteSheet», «ContractInviteSheetContent», «handleShareLink», «ContractOwnerSignSheet», «ContractOwnerSignSheetContent», «ContractTocSheet», «ContractMenuSheet».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * contract-sheets.tsx · F01046 · docs/modules/M03.md.
+ */
 import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { useEffect, useState } from 'react';
 import {
@@ -34,6 +43,11 @@ import {
 /* 1. Invite Tenant to Sign Confirmation Sheet (POST /{id}/signing-link)      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !contract».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractInviteSheet({
   visible,
   contract,
@@ -59,12 +73,20 @@ export function ContractInviteSheet({
       invitation={invitation}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onCreateInvite={onCreateInvite}
+      /* onClose của ContractInviteSheetContent chuyển tới onClose. E04871. Tra nơi truyền E04011, E04029. */ onClose={onClose}
+      /* onCreateInvite của ContractInviteSheetContent chuyển tới onCreateInvite. E04872. Tra nơi truyền E04012, E04030. */ onCreateInvite={onCreateInvite}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «invitation», «!invitation», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [invitation]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «evaluateSignatureProgress», «isInvitationExpired», «Boolean», «contract.details.tenantEmail.trim».
+ * Các lời gọi cập nhật gồm «setNow».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractInviteSheetContent({
   contract,
   invitation,
@@ -81,8 +103,11 @@ function ContractInviteSheetContent({
   onCreateInvite: (email?: string) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «shareNote» được cập nhật qua «setShareNote». K04376 · Nơi đặt lại gồm handleShareLink. */
   const [shareNote, setShareNote] = useState<string | null>(null);
+  /* Trạng thái «recipientEmail» được cập nhật qua «setRecipientEmail». */
   const [recipientEmail, setRecipientEmail] = useState('');
+  /* Trạng thái «now» được cập nhật qua «setNow» trong «ContractInviteSheetContent». */
   const [now, setNow] = useState(Date.now);
 
   const sig = evaluateSignatureProgress(contract);
@@ -93,12 +118,20 @@ function ContractInviteSheetContent({
   const seconds = invitation ? Math.max(0, Math.ceil((Date.parse(invitation.resendAt) - now) / 1000)) : 0;
   const title = contractTitle(contract);
 
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNow», «Date.now» khi phụ thuộc thay đổi, gồm «invitation». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!invitation) return;
     const timer = subscribeUiClock(() => setNow(Date.now()), 1000);
     return () => stopUiClock(timer);
   }, [invitation]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!invitation?.shareUrl || expired».
+   * Điểm gọi chính gồm «Share.share», «formatSigningTimestamp».
+   * Các lời gọi cập nhật gồm «setShareNote».
+   * Xử lý lỗi qua «catch».
+   * H04462 nhận thao tác từ E04877.
+   */
   const handleShareLink = async () => {
     if (!invitation?.shareUrl || expired) return;
     setShareNote(null);
@@ -118,14 +151,14 @@ function ContractInviteSheetContent({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E04873. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
       <View style={s.backdrop}>
         <Pressable
           style={s.backdropTap}
-          onPress={() => {
+          /* onPress của Pressable chuyển tới onClose. E04874. */ onPress={() => {
             if (!busy) onClose();
           }}
         />
@@ -144,7 +177,7 @@ function ContractInviteSheetContent({
               disabled={busy}
               accessibilityLabel="Đóng hộp thoại mời ký"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={onClose}
+              /* khóa khi busy. E04875. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -179,7 +212,7 @@ function ContractInviteSheetContent({
             {canEmail && !contractEmail && (
               <AuthInput label="Email người thuê" keyboardType="email-address" autoCapitalize="none"
                 autoComplete="email" autoCorrect={false} maxLength={255} value={recipientEmail}
-                editable={!busy} onChangeText={setRecipientEmail}
+                editable={!busy} /* «Email người thuê» · hiển thị phụ thuộc canEmail && !contractEmail · cập nhật qua setRecipientEmail. E04876. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setRecipientEmail}
                 hint="Địa chỉ này chỉ dùng để gửi lời mời ký." />
             )}
             {!canEmail && <InlineError message="Máy chủ cần địa chỉ HTTPS của NestHub để gửi email mời ký." />}
@@ -199,7 +232,7 @@ function ContractInviteSheetContent({
                 <Text selectable style={s.linkUrlText}>
                   {invitation.shareUrl}
                 </Text>
-                <PrimaryButton title="Chia sẻ liên kết ký" icon="share-2" onPress={() => { void handleShareLink(); }} />
+                <PrimaryButton title="Chia sẻ liên kết ký" icon="share-2" /* «Chia sẻ liên kết ký» · hiển thị phụ thuộc nhánh của hasActiveLink && invitation?.shareUrl · xét !invitation?.shareUrl || expired · cập nhật qua setShareNote. E04877 → H04462. */ onPress={() => { void handleShareLink(); }} />
                 {shareNote && <Text style={s.shareNoteText}>{shareNote}</Text>}
               </View>
             ) : hasActiveLink && invitation ? (
@@ -219,7 +252,7 @@ function ContractInviteSheetContent({
               scaleTo={0.98}
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-              onPress={onClose}
+              /* khóa khi busy. E04878. */ onPress={onClose}
             >
               <Text style={s.secondaryBtnText}>Đóng</Text>
             </AnimatedPressable>
@@ -229,7 +262,7 @@ function ContractInviteSheetContent({
                   : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
                 loading={busy}
                 disabled={busy || !canEmail || !sig.canInviteTenant || seconds > 0 || !(contractEmail || recipientEmail.trim())}
-                onPress={() => onCreateInvite(contractEmail ? undefined : recipientEmail.trim())}
+                /* khóa khi biểu thức tại chỗ. E04879. */ onPress={() => onCreateInvite(contractEmail ? undefined : recipientEmail.trim())}
               />
             </View>
           </View>
@@ -243,6 +276,11 @@ function ContractInviteSheetContent({
 /* 2. Owner Typed Signature Confirmation Sheet (POST /{id}/signature)         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !contract».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractOwnerSignSheet({
   visible,
   contract,
@@ -265,12 +303,18 @@ export function ContractOwnerSignSheet({
       contract={contract}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onConfirmSign={onConfirmSign}
+      /* onClose của ContractOwnerSignSheetContent chuyển tới onClose. E04880. Tra nơi truyền E04031. */ onClose={onClose}
+      /* onConfirmSign của ContractOwnerSignSheetContent chuyển tới onConfirmSign. E04881. Tra nơi truyền E04032. */ onConfirmSign={onConfirmSign}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «busy».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «contract.details.landlordName.trim».
+ * Trả về cây giao diện cho React render.
+ */
 function ContractOwnerSignSheetContent({
   contract,
   busy,
@@ -285,6 +329,7 @@ function ContractOwnerSignSheetContent({
   onConfirmSign: () => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «confirmed» được cập nhật qua «setConfirmed». */
   const [confirmed, setConfirmed] = useState(false);
   const landlordName = contract.details.landlordName?.trim() || 'Bên cho thuê';
 
@@ -292,14 +337,14 @@ function ContractOwnerSignSheetContent({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E04882. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
       <View style={s.backdrop}>
         <Pressable
           style={s.backdropTap}
-          onPress={() => {
+          /* onPress của Pressable chuyển tới onClose. E04883. */ onPress={() => {
             if (!busy) onClose();
           }}
         />
@@ -314,7 +359,7 @@ function ContractOwnerSignSheetContent({
               disabled={busy}
               accessibilityLabel="Đóng hộp thoại ký hợp đồng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* khóa khi busy. E04884. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -332,7 +377,7 @@ function ContractOwnerSignSheetContent({
               accessibilityRole="checkbox"
               accessibilityState={{ checked: confirmed }}
               style={s.consentRow}
-              onPress={() => setConfirmed(prev => !prev)}
+              /* khóa khi busy · cập nhật qua setConfirmed. E04885. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConfirmed(prev => !prev)}
             >
               <View style={[s.checkbox, confirmed && s.checkboxActive]}>
                 {confirmed && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -350,7 +395,7 @@ function ContractOwnerSignSheetContent({
               scaleTo={0.98}
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={onClose}
+              /* khóa khi busy. E04886. */ onPress={onClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -359,7 +404,7 @@ function ContractOwnerSignSheetContent({
                 title={busy ? 'Đang lưu chữ ký…' : 'Xác nhận ký'}
                 loading={busy}
                 disabled={busy || !confirmed}
-                onPress={onConfirmSign}
+                /* «busy ? 'Đang lưu chữ ký…' : 'Xác nhận ký'» · khóa khi busy || !confirmed. E04887. */ onPress={onConfirmSign}
               />
             </View>
           </View>
@@ -373,6 +418,12 @@ function ContractOwnerSignSheetContent({
 /* 3. Table of Contents Bottom Sheet (Tab 2)                                  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «items.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractTocSheet({
   visible,
   items,
@@ -388,9 +439,9 @@ export function ContractTocSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E04888. Tra nơi truyền E03994, E04033. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E04889. Tra nơi truyền E03994, E04033. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -398,7 +449,7 @@ export function ContractTocSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng mục lục"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E04890. Tra nơi truyền E03994, E04033. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -414,7 +465,7 @@ export function ContractTocSheet({
                 key={item.id}
                 scaleTo={0.99}
                 style={s.tocRow}
-                onPress={() => {
+                /* onPress của AnimatedPressable chuyển tới onSelect, onClose. E04891. Tra nơi truyền E03995, E04034. */ onPress={() => {
                   onSelect(item.id);
                   onClose();
                 }}
@@ -439,6 +490,12 @@ export function ContractTocSheet({
 /* 4. Header Overflow Menu Sheet (PDF Export, Refresh, Contract History)      */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «exportingPdf».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «contracts.map», «contractManagementMeta», «join», «filter», «formatContractIsoDate».
+ * Trả về cây giao diện cho React render.
+ */
 export function ContractMenuSheet({
   visible,
   contracts,
@@ -462,9 +519,9 @@ export function ContractMenuSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E04892. Tra nơi truyền E04035. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E04893. Tra nơi truyền E04035. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -472,7 +529,7 @@ export function ContractMenuSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng menu tùy chọn"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E04894. Tra nơi truyền E04035. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -487,7 +544,7 @@ export function ContractMenuSheet({
               scaleTo={0.98}
               disabled={exportingPdf}
               style={[s.menuOption, exportingPdf && { opacity: 0.6 }]}
-              onPress={() => {
+              /* khóa khi exportingPdf. E04895. Tra nơi truyền E04035, E04036. */ onPress={() => {
                 onClose();
                 onExportPdf();
               }}
@@ -511,7 +568,7 @@ export function ContractMenuSheet({
             <AnimatedPressable
               scaleTo={0.98}
               style={s.menuOption}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onClose, onRefresh. E04896. Tra nơi truyền E04035, E04037. */ onPress={() => {
                 onClose();
                 onRefresh();
               }}
@@ -547,7 +604,7 @@ export function ContractMenuSheet({
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
                       style={[s.historyRow, active && s.historyRowActive]}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc contracts.length > 1. E04897. Tra nơi truyền E04038, E04035. */ onPress={() => {
                         onSelectContract(record.id);
                         onClose();
                       }}
@@ -574,6 +631,10 @@ export function ContractMenuSheet({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ label, value, last, }: { label: string value: string last?: boolean }» từ bên gọi.
+ */
 function KvRow({
   label,
   value,

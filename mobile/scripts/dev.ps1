@@ -1,3 +1,6 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. dev.ps1 · F00945 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «dev».
+# Điểm đọc đầu tiên gồm «Test-Api», «Update-MobileBackend», «Test-WebMap».
 param([string]$LanIp, [switch]$CheckOnly, [string]$GoogleBrowserOrigin, [switch]$DevClient)
 $ErrorActionPreference = 'Stop'
 $mobileRoot = Split-Path -Parent $PSScriptRoot
@@ -29,6 +32,7 @@ if ($GoogleBrowserOrigin) {
     $GoogleBrowserOrigin = $parsedOrigin.GetLeftPart([UriPartial]::Authority)
 }
 
+# Thao tác «Test-Api» của dev.ps1 dùng «Invoke-RestMethod».
 function Test-Api([string]$BaseUrl) {
     try {
         $result = Invoke-RestMethod "$BaseUrl/api/properties/search?page=0&size=1" -TimeoutSec 4
@@ -37,6 +41,7 @@ function Test-Api([string]$BaseUrl) {
 }
 
 # A healthy search endpoint alone does not mean the running JVM has the current routes.
+# Thao tác «Update-MobileBackend» của dev.ps1 dùng «Get-NetTCPConnection», «Select-Object», «Get-CimInstance», «Get-ChildItem».
 function Update-MobileBackend {
     $owners = @(Get-NetTCPConnection -State Listen -LocalPort 8081 | Select-Object -ExpandProperty OwningProcess -Unique)
     if ($owners.Count -ne 1) { throw 'Could not identify the mobile API process on port 8081.' }
@@ -68,6 +73,7 @@ function Update-MobileBackend {
     if (-not $process.WaitForExit(12000)) { throw 'The old mobile API did not stop within 12 seconds.' }
 }
 
+# Thao tác «Test-WebMap» của dev.ps1 dùng «Invoke-WebRequest».
 function Test-WebMap([string]$BaseUrl) {
     try {
         $map = Invoke-WebRequest "$BaseUrl/mobile-property-map.html" -UseBasicParsing -TimeoutSec 4

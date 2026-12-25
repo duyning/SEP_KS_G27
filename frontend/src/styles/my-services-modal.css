@@ -1,0 +1,938 @@
+/*
+ * Module Dịch vụ và xét duyệt · Web React.
+ * Stylesheet dành riêng cho Modal "Dịch vụ của tôi" (1100px, Horizontal Service Card 30/70, 2 Tabs).
+ *
+ * Hệ màu chuẩn NestHub:
+ *   - Primary: #0F766E | Hover: #115E59 | Light: #E6F5F1
+ *   - Boost Amber: bg #FFFBEB, border #F59E0B, text #B45309, hover #FEF3C7
+ *   - Surface: #FFFFFF | Subtle: #F8FAFC | Border: #E2E8F0
+ *   - Text Primary: #0F172A | Secondary: #64748B
+ */
+
+/* ===== Modal Shell (1100px · max-height 90dvh) ===== */
+.modal-overlay.mysvc-modal .modal-container {
+  max-width: min(1100px, calc(100vw - 48px)) !important;
+  max-height: 90dvh !important;
+}
+
+.modal-overlay.mysvc-modal .modal-header {
+  padding: 18px 24px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  gap: 16px;
+}
+
+.modal-overlay.mysvc-modal .modal-header h3 {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.modal-overlay.mysvc-modal .modal-body {
+  padding: 24px !important;
+}
+
+.mysvc-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #e6f5f1;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.mysvc-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mysvc-btn-outline-teal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid #0f766e;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f766e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mysvc-btn-outline-teal:hover {
+  background: #f0fdfa;
+}
+
+.mysvc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #0f766e;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mysvc-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+}
+
+.mysvc-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mysvc-retry-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Main Body ===== */
+.mysvc-body {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* ===== Horizontal Service Card (30% Image / 70% Info) ===== */
+.mysvc-list {
+  display: grid;
+  gap: 16px;
+}
+
+.mysvc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+  gap: 20px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+
+.mysvc-card-media {
+  min-width: 0;
+}
+
+.mysvc-media-link,
+.mysvc-media-box {
+  display: block;
+  width: 100%;
+  height: 176px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.mysvc-card-media .svc-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: 0;
+  border-radius: 0;
+}
+
+.mysvc-card-media .svc-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.mysvc-card-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 2px 4px 2px 0;
+}
+
+.mysvc-card-top {
+  display: grid;
+  gap: 7px;
+}
+
+.mysvc-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.mysvc-name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.mysvc-subtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.mysvc-dot-sep {
+  color: #cbd5e1;
+}
+
+.mysvc-rating-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #334155;
+  font-weight: 500;
+}
+
+.mysvc-rating-inline svg {
+  color: #f59e0b;
+  fill: #f59e0b;
+}
+
+.mysvc-price {
+  font-size: 21px;
+  font-weight: 700;
+  color: #0f766e;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.mysvc-price .svc-price-unit {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+/* Status Pills */
+.mysvc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.mysvc-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mysvc-status-pill.is-approved {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.mysvc-status-pill.is-pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.mysvc-status-pill.is-supplement {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.mysvc-status-pill.is-rejected {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.mysvc-status-pill.is-muted {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.mysvc-ad-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Single-Row Action Bar */
+.mysvc-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mysvc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mysvc-action-btn:hover:not(:disabled) {
+  border-color: #0f766e;
+  background: #f8fafc;
+}
+
+.mysvc-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mysvc-action-btn svg {
+  color: #0f766e;
+}
+
+.mysvc-action-boost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #b45309;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mysvc-action-boost:hover {
+  background: #fef3c7;
+  border-color: #d97706;
+}
+
+/* Menu Ba Chấm & Dropdown */
+.mysvc-menu-wrap {
+  position: relative;
+}
+
+.mysvc-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mysvc-more-btn:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.mysvc-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.14);
+  display: grid;
+  gap: 2px;
+}
+
+.mysvc-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mysvc-dropdown-item:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mysvc-dropdown-item.is-danger {
+  color: #dc2626;
+}
+
+.mysvc-dropdown-item.is-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.mysvc-dropdown-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Inline Review Notice */
+.mysvc-inline-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.mysvc-inline-note svg {
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+/* Empty & Pending Initial States */
+.mysvc-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.mysvc-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #e6f5f1;
+  color: #0f766e;
+}
+
+.mysvc-empty-box h3 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.mysvc-empty-box p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.mysvc-pending-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+}
+
+.mysvc-pending-empty-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mysvc-pending-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.mysvc-pending-empty strong {
+  display: block;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.mysvc-pending-empty p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+/* Skeleton Card */
+.mysvc-skeleton-card {
+  display: grid;
+  grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+  gap: 20px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.mysvc-skeleton-img {
+  height: 170px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: svc-shimmer 1.3s infinite linear;
+}
+
+.mysvc-skeleton-content {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+}
+
+/* ===== Bottom Two-Tab System ===== */
+.mysvc-tabs-section {
+  display: grid;
+  gap: 14px;
+}
+
+.mysvc-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mysvc-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.mysvc-tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 13px;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.mysvc-tab-btn:hover {
+  color: #0f172a;
+}
+
+.mysvc-tab-btn.is-active {
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.mysvc-tab-btn.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #0f766e;
+}
+
+.mysvc-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mysvc-tab-btn.is-active .mysvc-tab-badge {
+  background: #e6f5f1;
+  color: #0f766e;
+}
+
+.mysvc-tab-panel {
+  min-width: 0;
+}
+
+.mysvc-tab-loading {
+  margin: 8px 0;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.mysvc-tab-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.mysvc-tab-empty svg {
+  color: #0f766e;
+}
+
+/* Sub-filter pills in Complaints Tab */
+.mysvc-complaints-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.mysvc-complaint-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mysvc-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mysvc-filter-pill.is-active {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.mysvc-filter-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mysvc-filter-pill.is-active .mysvc-filter-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Horizontal Compact Item Rows (Tab Hồ sơ & Tab Báo cáo) */
+.mysvc-compact-list {
+  display: grid;
+  gap: 10px;
+}
+
+.mysvc-compact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.mysvc-compact-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mysvc-compact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #e6f5f1;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.mysvc-compact-icon.is-warning {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.mysvc-compact-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mysvc-compact-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mysvc-compact-sub {
+  font-size: 13px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mysvc-compact-mid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: center;
+}
+
+.mysvc-compact-date {
+  font-size: 12.5px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.mysvc-compact-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mysvc-result-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #0f766e;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f766e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.mysvc-result-btn:hover {
+  background: #f0fdfa;
+}
+
+.mysvc-cancel-inline-btn {
+  height: 40px !important;
+  padding: 0 14px !important;
+  border: 1px solid #dc2626 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #dc2626 !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+}
+
+.mysvc-cancel-inline-btn:hover:not(:disabled) {
+  background: #fef2f2 !important;
+}
+
+/* ===== Responsive: Tablet (<= 960px) ===== */
+@media (max-width: 960px) {
+  .mysvc-card {
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  }
+
+  .mysvc-compact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mysvc-compact-mid {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* ===== Responsive: Mobile (< 768px) Full-Screen Modal ===== */
+@media (max-width: 767px) {
+  .modal-overlay.mysvc-modal .modal-header {
+    padding: 14px 16px !important;
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .modal-overlay.mysvc-modal .modal-header h3 {
+    font-size: 18px !important;
+  }
+
+  .mysvc-header-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mysvc-header-actions {
+    gap: 6px;
+  }
+
+  .mysvc-btn-outline-teal,
+  .mysvc-btn-primary {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .modal-overlay.mysvc-modal .modal-body {
+    padding: 16px !important;
+  }
+
+  .mysvc-card,
+  .mysvc-skeleton-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .mysvc-media-link,
+  .mysvc-media-box {
+    height: 180px;
+  }
+
+  .mysvc-actions-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mysvc-action-boost {
+    grid-column: 1 / -1;
+  }
+
+  .mysvc-menu-wrap {
+    justify-self: end;
+  }
+
+  .mysvc-compact-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .mysvc-compact-mid {
+    justify-content: flex-start;
+  }
+
+  .mysvc-compact-right {
+    justify-content: stretch;
+  }
+
+  .mysvc-result-btn {
+    width: 100%;
+  }
+}

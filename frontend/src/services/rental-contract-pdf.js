@@ -1,10 +1,36 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp các thao tác thuê phòng · hợp đồng cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «RoomContractsPanel.jsx», «ContractSigningPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «textOf», «inlineText», «signatureBlock», «documentBlocks», «loadPdfEngine», «downloadContractPdf», «footer».
+ */
+/*
+ * Điểm gọi chính gồm «normalize».
+ * Nhận «node» từ bên gọi.
+ * Điểm gọi trong mã gồm «inlineText», «signatureBlock», «documentBlocks».
+ * rental-contract-pdf.js · F00598 · docs/modules/M03.md.
+ */
 const textOf = node => (node?.textContent || '').normalize('NFC');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «node.nodeType === Node.TEXT_NODE», «bold».
+ * Nhận «node», «bold = false» từ bên gọi.
+ * Điểm gọi chính gồm «textOf», «flatMap», «inlineText».
+ * Điểm gọi trong mã gồm «documentBlocks».
+ * H03066 được tham chiếu từ documentBlocks.
+ */
 function inlineText(node, bold = false) {
   if (node.nodeType === Node.TEXT_NODE) return [bold ? { text: textOf(node), bold: true } : textOf(node)];
   return [...node.childNodes].flatMap(child => inlineText(child, bold || node.nodeName === 'STRONG'));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «drawing», «typed», «signedAt».
+ * Nhận «section» từ bên gọi.
+ * Điểm gọi chính gồm «map», «side.querySelector», «textOf».
+ * Điểm gọi trong mã gồm «documentBlocks».
+ * H03067 được tham chiếu từ documentBlocks.
+ */
 function signatureBlock(section) {
   return {
     columns: [...section.children].map(side => {
@@ -30,6 +56,13 @@ function signatureBlock(section) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «element.classList.contains('rc-paper-signatures')», «element.tagName === 'HEADER'», «date».
+ * Nhận «element» từ bên gọi.
+ * Điểm gọi chính gồm «element.classList.contains», «signatureBlock», «map», «filter», «trim», «textOf».
+ * Điểm gọi trong mã gồm «downloadContractPdf».
+ * H03068 được tham chiếu từ downloadContractPdf.
+ */
 function documentBlocks(element) {
   if (element.classList.contains('rc-paper-signatures')) return [signatureBlock(element)];
   if (element.tagName === 'HEADER') {
@@ -70,6 +103,12 @@ function documentBlocks(element) {
 }
 
 let pdfEngine;
+/*
+ * Điểm gọi chính gồm «catch», «then», «Promise.all», «pdfMake.addVirtualFileSystem».
+ * Xử lý lỗi qua «throw».
+ * Điểm gọi trong mã gồm «downloadContractPdf».
+ * H03069 được tham chiếu từ downloadContractPdf.
+ */
 function loadPdfEngine() {
   pdfEngine ??= Promise.all([
     import('pdfmake/build/pdfmake.js'),
@@ -84,6 +123,13 @@ function loadPdfEngine() {
   return pdfEngine;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!article».
+ * Nhận «article», «roomNumber» từ bên gọi.
+ * Điểm gọi chính gồm «documentBlocks», «textOf», «article.querySelector», «replace», «loadPdfEngine», «download».
+ * Xử lý lỗi qua «Error».
+ * H03070 được tham chiếu từ downloadPdf, download.
+ */
 export async function downloadContractPdf(article, roomNumber) {
   if (!article) throw new Error('Chưa có nội dung hợp đồng.');
   const content = documentBlocks(article);
@@ -96,9 +142,17 @@ export async function downloadContractPdf(article, roomNumber) {
     pageSize: 'A4',
     pageMargins: [50, 48, 50, 48],
     defaultStyle: { font: 'Roboto', fontSize: 11, lineHeight: 1.2, color: '#111827' },
+    /*
+     * Xử lý «footer» trong phạm vi thuê phòng · hợp đồng.
+     * Nhận «page» · trang kết quả, «total» từ bên gọi.
+     */
     footer: (page, total) => ({
       text: `Trang ${page}/${total}`, alignment: 'center', fontSize: 9, color: '#475569', margin: [0, 12, 0, 0],
     }),
+    /*
+     * Điểm gọi chính gồm «layout.getFollowingNodesOnPage».
+     * Nhận «node», «layout» từ bên gọi.
+     */
     pageBreakBefore: (node, layout) => node.headlineLevel === 1 && !layout.getFollowingNodesOnPage().length,
   }).download(filename);
 }

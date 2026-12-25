@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · thông báo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PostRepository.java», «CommunityNotificationEvent.java».
+ * Điểm đọc đầu tiên gồm «CommunityNotificationTests», «reviewCommentsOwnershipAndUnavailableDestinations», «revisionOutcomesAndEventRollbackAreConsistent», «hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters», «inboxPagesAndUnreadFilterRemainScopedToRecipient», «deletingReadNotificationsPreservesUnreadAndOtherAccounts», «review».
+ * CommunityNotificationTests.java · F01899 · docs/modules/M10.md. Bảng liên quan gồm posts.
+ */
 package org.hlrcs;
 
 import org.hlrcs.service.CommunityNotificationEvent;
@@ -18,6 +25,10 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · thông báo.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:community-notification-test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc @ActiveProfiles("test")
 class CommunityNotificationTests extends RegistrationOtpTestSupport {
@@ -28,6 +39,7 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
     @Autowired PlatformTransactionManager transactions;
     private static final String INBOX = "/api/community/notifications";
 
+    /* Thao tác chính đi qua «register», «api», «create», «review», «inbox». T00806 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void reviewCommentsOwnershipAndUnavailableDestinations() throws Exception {
         String author = register(), member = register(), third = register();
@@ -66,6 +78,7 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
         api("GET",INBOX+"/"+approvedId+"/destination",author,null,404);
     }
 
+    /* Thao tác chính đi qua «register», «api», «create», «review», «assertEquals». H09443 · posts. T00807 đối chiếu qua assertEquals. */
     @Test
     void revisionOutcomesAndEventRollbackAreConsistent() throws Exception {
         String author=register();
@@ -95,6 +108,7 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
         assertEquals("HIDDEN",inbox(author).path("items").get(0).path("kind").asString());
     }
 
+    /* Thao tác chính đi qua «register», «api», «create», «review», «json.writeValueAsBytes». T00808 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua MockMvcRequestBuilders.multipart. */
     @Test
     void hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters() throws Exception {
         String author = register(), reporter = register(), other = register();
@@ -121,6 +135,7 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
         api("GET", "/api/community/posts/feed/" + post, reporter, null, 404);
     }
 
+    /* Thao tác chính đi qua «register», «create», «posts.findById», «events.publishEvent», «p.getAuthor». H09445 · posts. T00809 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void inboxPagesAndUnreadFilterRemainScopedToRecipient() throws Exception {
         String author = register(), other = register();
@@ -142,6 +157,7 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
         assertEquals(0, inbox(other).path("items").size());
     }
 
+    /* Thao tác chính đi qua «register», «api», «review», «create», «inbox». T00810 đối chiếu qua assertEquals. */
     @Test
     void deletingReadNotificationsPreservesUnreadAndOtherAccounts() throws Exception {
         String author = register(), other = register();
@@ -161,18 +177,46 @@ class CommunityNotificationTests extends RegistrationOtpTestSupport {
         api("GET", INBOX + "/" + readId + "/destination", author, null, 404);
     }
 
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «staff» (String), «post» (int), «decision» (String).
+     * Điểm gọi trong mã gồm «CommunityNotificationTests.reviewCommentsOwnershipAndUnavailableDestinations», «CommunityNotificationTests.revisionOutcomesAndEventRollbackAreConsistent», «CommunityNotificationTests.hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters».
+     */
     private void review(String staff,int post,String decision) throws Exception {
         api("POST","/api/staff/community/posts/"+post+"/review",staff,Map.of("decision",decision,"note","Nội dung cần được kiểm tra lại."),200);
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «token» (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityNotificationTests.reviewCommentsOwnershipAndUnavailableDestinations», «CommunityNotificationTests.revisionOutcomesAndEventRollbackAreConsistent», «CommunityNotificationTests.hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters».
+     */
     private int create(String token) throws Exception {
         return api("POST","/api/community/posts",token,Map.of("type","SECOND_HAND","title","Bàn học gỗ còn sử dụng tốt","content","Mình nhượng bàn học tại Tân Xã, có thể kiểm tra trực tiếp.","location","Tân Xã, Hòa Lạc","authorName","Người đăng","authorPhone","0912345678"),201).path("id").asInt();
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «token» (String).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityNotificationTests.reviewCommentsOwnershipAndUnavailableDestinations», «CommunityNotificationTests.revisionOutcomesAndEventRollbackAreConsistent», «CommunityNotificationTests.hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters».
+     */
     private JsonNode inbox(String token) throws Exception { return api("GET",INBOX,token,null,200); }
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «api», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityNotificationTests.reviewCommentsOwnershipAndUnavailableDestinations», «CommunityNotificationTests.revisionOutcomesAndEventRollbackAreConsistent», «CommunityNotificationTests.hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters».
+     */
     private String register() throws Exception {
         String email = "notif-" + UUID.randomUUID() + "@hlrcs.test";
         return api("POST", "/api/auth/register", null, Map.of("email", email, "fullName", "Thành viên",
                 "password", "Password@123", "verificationToken", verifyContact(email)), 201).path("accessToken").asString();
     }
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «req.header», «req.contentType», «json.writeValueAsString».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityNotificationTests.reviewCommentsOwnershipAndUnavailableDestinations», «CommunityNotificationTests.revisionOutcomesAndEventRollbackAreConsistent», «CommunityNotificationTests.hidingAReportedPostNotifiesAuthorOnceWithoutNotifyingReporters».
+     */
     private JsonNode api(String method,String path,String token,Object body,int expected) throws Exception {
         var req=MockMvcRequestBuilders.request(method,java.net.URI.create(path));
         if(token!=null) req.header("Authorization","Bearer "+token);

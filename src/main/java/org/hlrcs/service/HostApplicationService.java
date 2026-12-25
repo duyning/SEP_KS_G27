@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho chủ trọ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «HostApplicationIdentityRepository.java», «HostApplicationRepository.java», «ModerationLogRepository.java», «UserRepository.java», «AuthService.java», «NoticeService.java».
+ * Được tham chiếu từ «HostApplicationController.java», «HostViewingController.java», «HostOnboardingService.java», «ViewingService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostApplicationService», «Submission», «Decision», «View», «view», «current», «submit».
+ * HostApplicationService.java · F01773 · docs/modules/M04.md. Bảng liên quan gồm host_application_identity, host_applications, users, moderation_logs.
+ */
 package org.hlrcs.service;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.*;
 import java.time.LocalDateTime;
 import java.util.*;
+/* Cung cấp «HostApplicationService» trong phạm vi chủ trọ · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class HostApplicationService {
  private final RealtimeOutbox realtime;
@@ -20,15 +29,55 @@ public class HostApplicationService {
  private final HostApplicationRepository applications;
  private final ModerationLogRepository logs;
  private final HostApplicationIdentityRepository identities;
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Submission». */
  public record Submission(@Size(max=100) String targetCommune,@Size(max=100) String expectedScale,@Size(max=1000) String introduction,@NotNull @AssertTrue Boolean agreementAccepted,Long version,@Size(max=40) String applicantCapacity,@Size(max=30) String rentalExperience,@Size(max=7_000_000) String identityImage,@Size(max=7_000_000) String identityBackImage) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Decision». */
  public record Decision(@NotBlank @Pattern(regexp="APPROVED|NEEDS_CHANGES|REJECTED") String decision,@Size(max=2000) String note,Boolean allowResubmit,@NotNull Long version,@Size(max=8) List<@NotBlank String> requestedFields) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «View». */
  public record View(Integer id,Integer userId,String userName,String userPhone,String userEmail,String targetCommune,String expectedScale,String introduction,String status,boolean allowResubmit,String reviewerNote,String reviewedBy,LocalDateTime submittedAt,LocalDateTime reviewedAt,LocalDateTime updatedAt,Long version,List<String> requestedFields,String applicantCapacity,String rentalExperience,boolean hasIdentityImage,boolean userPhoneVerified,boolean hasIdentityBackImage) {}
+ /*
+  * Thao tác chính đi qua «a.getUser», «a.getId», «u.getUserId», «u.getFullName», «u.getPhoneNumber».
+  * Đầu vào gồm «a» (HostApplication).
+  * Trả về «View».
+  * Điểm gọi trong mã gồm «HostApplicationService.submit», «HostApplicationService.detail», «HostApplicationService.review».
+  * H08027 · host_application_identity.
+  */
  private View view(HostApplication a){var u=a.getUser();return new View(a.getId(),u.getUserId(),u.getFullName(),u.getPhoneNumber(),u.getEmail(),a.getTargetCommune(),a.getExpectedScale(),a.getIntroduction(),a.getStatus(),a.isAllowResubmit(),a.getReviewerNote(),a.getReviewedBy()==null?null:a.getReviewedBy().getFullName(),a.getSubmittedAt(),a.getReviewedAt(),a.getUpdatedAt(),a.getVersion(),a.getRequestedFields()==null||a.getRequestedFields().isBlank()?List.of():List.of(a.getRequestedFields().split(",")),a.getApplicantCapacity(),a.getRentalExperience(),identities.existsById(a.getId()),u.getPhoneVerifiedAt()!=null,identities.existsByApplicationIdAndBackContentIsNotNull(a.getId()));}
+ /*
+  * Thao tác chính đi qua «applications.findByUser_UserId», «auth.getCurrentUser».
+  * Trả về «View».
+  * Thực thi trong transaction chỉ đọc.
+  * Điểm gọi trong mã gồm «HostApplicationController.current», «HostOnboardingService.current».
+  * H08028 · host_applications.
+  */
  @Transactional(readOnly=true) public View current(){return applications.findByUser_UserId(auth.getCurrentUser().getUserId()).map(this::view).orElse(null);}
+ /*
+  * Thao tác chính đi qua «submit».
+  * Đầu vào gồm «input» (Submission).
+  * Trả về «View».
+  * Thực thi trong transaction do Spring quản lý.
+  * Điểm gọi trong mã gồm «HostApplicationController.submit», «HostApplicationService.submit», «HostApplicationService.submitCombined».
+  */
  @Transactional public View submit(Submission input){
   return submit(input,false);
  }
+ /*
+  * Thao tác chính đi qua «submit».
+  * Đầu vào gồm «input» (Submission).
+  * Trả về «View».
+  * Thực thi trong transaction do Spring quản lý.
+  * Điểm gọi trong mã gồm «HostOnboardingService.submit».
+  */
  @Transactional public View submitCombined(Submission input){return submit(input,true);}
+ /*
+  * Thao tác chính đi qua «auth.getCurrentUser», «users.findForRegistrationUpdate», «me.getUserId», «user.getRole», «user.getStatus».
+  * Đầu vào gồm «input» (Submission), «combined» (boolean).
+  * Trả về «View».
+  * Có nhánh phát sinh «AppException», «BadRequestException».
+  * Điểm dừng trong thân hàm gồm «(user.getRole() != UserRole.USER || user.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ», «(!Boolean.TRUE.equals(input.agreementAccepted())) → dừng bằng ngoại lệ», «(!(combined ? Set.of(…, …, …, …) : Set.of(…, …)).contains(a.getStatus()) || !a.isAllowResubmit()) → dừng bằng ngoại lệ».
+  * Điểm gọi trong mã gồm «HostApplicationController.submit», «HostApplicationService.submit», «HostApplicationService.submitCombined».
+  * H08031 · users, host_applications, host_application_identity.
+  */
  private View submit(Submission input,boolean combined){
   var me=auth.getCurrentUser();var user=users.findForRegistrationUpdate(me.getUserId()).orElseThrow();
   if(user.getRole()!=UserRole.USER||user.getStatus()!=UserStatus.ACTIVE)throw new AppException("Chỉ người dùng đang hoạt động mới có thể đăng ký làm chủ trọ.",HttpStatus.FORBIDDEN);
@@ -52,7 +101,24 @@ public class HostApplicationService {
   if(image!=null||backImage!=null){var document=savedIdentity==null?new HostApplicationIdentity():savedIdentity;document.setApplication(a);if(image!=null){document.setContentType(image.contentType());document.setContent(image.bytes());}if(backImage!=null){document.setBackContentType(backImage.contentType());document.setBackContent(backImage.bytes());}document.setUploadedAt(LocalDateTime.now());identities.saveAndFlush(document);}
   return view(a);
  }
+ /*
+  * Thao tác chính đi qua «identity».
+  * Đầu vào gồm «id» · định danh (Integer).
+  * Trả về «IdentityContent».
+  * Thực thi trong transaction chỉ đọc.
+  * Điểm gọi trong mã gồm «HostApplicationController.identity», «HostApplicationService.identity».
+  */
  @Transactional(readOnly=true) public IdentityContent identity(Integer id){return identity(id,"front");}
+ /*
+  * Thao tác chính đi qua «auth.getCurrentUser», «applications.findById», «me.getStatus», «me.getUserId», «a.getUser».
+  * Đầu vào gồm «id» · định danh (Integer), «side» (String).
+  * Trả về «IdentityContent».
+  * Thực thi trong transaction chỉ đọc.
+  * Có nhánh phát sinh «AppException», «BadRequestException», «ResourceNotFoundException».
+  * Điểm dừng trong thân hàm gồm «(!Set.of(…, …).contains(side)) → dừng bằng ngoại lệ», «(image.getBackContent() == null) → dừng bằng ngoại lệ».
+  * Điểm gọi trong mã gồm «HostApplicationController.identity», «HostApplicationService.identity».
+  * H08033 · host_applications, host_application_identity.
+  */
  @Transactional(readOnly=true) public IdentityContent identity(Integer id,String side){
   var me=auth.getCurrentUser();var a=applications.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy hồ sơ."));
   if(me.getStatus()!=UserStatus.ACTIVE||(!me.getUserId().equals(a.getUser().getUserId())&&!Set.of(UserRole.STAFF,UserRole.ADMIN).contains(me.getRole())))throw new AppException("Bạn không có quyền xem ảnh định danh này.",HttpStatus.FORBIDDEN);
@@ -64,16 +130,39 @@ public class HostApplicationService {
   }
   return new IdentityContent(image.getContentType(),image.getContent());
  }
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý định danh. */
  public record IdentityContent(String contentType,byte[] content) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Stats». */
  public record Stats(long total,long pending,long needsChanges,long approved,long rejected) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Queue». */
  public record Queue(List<View> content,long totalElements,int totalPages,int number,int size,Stats stats) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Event». */
  public record Event(String action,String note,String reviewer,LocalDateTime createdAt) {}
+ /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Detail». */
  public record Detail(View application,List<Event> history) {}
+ /*
+  * Thao tác chính đi qua «applications.findById», «logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc», «view».
+  * Đầu vào gồm «id» · định danh (Integer).
+  * Trả về «Detail».
+  * Thực thi trong transaction chỉ đọc.
+  * Điểm gọi trong mã gồm «HostApplicationController.detail».
+  * H08034 · host_applications, moderation_logs.
+  */
  @Transactional(readOnly=true) public Detail detail(Integer id){
   var a=applications.findById(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy hồ sơ đăng ký chủ trọ"));
   var history=logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("HOST_APPLICATION",id).stream().map(log->new Event(log.getAction(),log.getNote(),log.getStaff().getFullName(),log.getCreatedAt())).toList();
   return new Detail(view(a),history);
  }
+ /*
+  * Thao tác chính đi qua «predicates.add», «cb.notEqual», «root.get», «status.equals», «cb.equal».
+  * Đầu vào gồm «status» · trạng thái (String), «search» (String), «sort» (String), «page» · trang kết quả (int), «size» · kích thước (int).
+  * Trả về «Queue».
+  * Thực thi trong transaction chỉ đọc.
+  * Có nhánh phát sinh «BadRequestException».
+  * Điểm dừng trong thân hàm gồm «(status != null && !Set.of(…, …, …, …, …, …).contains(status)) → dừng bằng ngoại lệ».
+  * Điểm gọi trong mã gồm «HostApplicationController.queue».
+  * H08035 · host_applications.
+  */
  @Transactional(readOnly=true) public Queue queue(String status,String search,String sort,int page,int size){
   if(status!=null&&!Set.of("ALL","PENDING_REVIEW","NEEDS_CHANGES","APPROVED","REJECTED","PROCESSED").contains(status))throw new BadRequestException("Trạng thái bộ lọc không hợp lệ");
   org.springframework.data.jpa.domain.Specification<HostApplication> spec=(root,query,cb)->{
@@ -98,6 +187,16 @@ public class HostApplicationService {
   var stats=new Stats(applications.count()-applications.countByStatus("MERGED"),applications.countByStatus("PENDING_REVIEW"),applications.countByStatus("NEEDS_CHANGES"),applications.countByStatus("APPROVED"),applications.countByStatus("REJECTED"));
   return new Queue(result.map(this::view).getContent(),result.getTotalElements(),result.getTotalPages(),result.getNumber(),result.getSize(),stats);
  }
+ /*
+  * Thao tác chính đi qua «auth.getCurrentUser», «applications.findForReview», «a.getUser», «reviewer.getUserId», «a.getStatus».
+  * Đầu vào gồm «id» · định danh (Integer), «input» (Decision).
+  * Trả về «View».
+  * Thực thi trong transaction do Spring quản lý.
+  * Có nhánh phát sinh «AppException», «BadRequestException».
+  * Điểm dừng trong thân hàm gồm «(a.getUser().getUserId().equals(reviewer.getUserId())) → dừng bằng ngoại lệ», «(!a.getStatus().equals(…) || !Objects.equals(a.getVersion(), input.version())) → dừng bằng ngoại lệ», «(owner.getRole() != UserRole.USER || owner.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+  * Điểm gọi trong mã gồm «HostApplicationController.review».
+  * H08036 · host_applications, users, moderation_logs.
+  */
  @Transactional public View review(Integer id,Decision input){
   var reviewer=auth.getCurrentUser();
   var a=applications.findForReview(id).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy đơn đăng ký chủ trọ"));

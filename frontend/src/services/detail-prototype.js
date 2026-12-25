@@ -1,10 +1,37 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác «detail-prototype» cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodation-detail.js», «property-registration.js», «room-types.js», «utilities-v2.js».
+ * Được tham chiếu từ «AccommodationRecommendations.jsx», «ComparisonBar.jsx», «SearchPrototypeCard.jsx», «MonthlyCostEstimator.jsx», «DetailPrototypeParts.jsx», «PropertyRoomTypes.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «detailMoney», «labels», «toDetailPrototype».
+ * detail-prototype.js · F00564 · docs/modules/M04.md.
+ */
 import { detailDate, detailPhone, moveInEstimate, zaloLink } from './accommodation-detail.js';
 import { ROOM_AMENITIES } from './room-types.js';
 import { waterMethodMeta } from './utilities-v2.js';
 import { AMENITIES, formatRuleLabel } from './property-registration.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isFinite(value)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * Điểm gọi trong mã gồm «toDetailPrototype».
+ * H02773 được tham chiếu từ RecommendationCard, criterionLabel.
+ */
 export const detailMoney = value => Number.isFinite(value) ? `${new Intl.NumberFormat('vi-VN').format(value)} đ` : 'Chưa cập nhật';
+/*
+ * Điểm gọi chính gồm «keys.map», «options.find».
+ * Nhận «keys», «options» từ bên gọi.
+ * Điểm gọi trong mã gồm «toDetailPrototype».
+ * H02774 được tham chiếu từ toDetailPrototype.
+ */
 const labels = (keys, options) => keys.map(key => options.find(([id]) => id === key)?.[1] || key);
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.reviews.totalReviews > 0 && Number.isFinite(item.reviews.averageRating)», «/tân xã/i.test(area)», «/thạch hòa/i.test(area)».
+ * Nhận «item» từ bên gọi.
+ * Điểm gọi chính gồm «labels», «item.reviews.averageRating.toFixed», «moveInEstimate», «detailPhone», «test», «waterMethodMeta».
+ * H02775 được tham chiếu từ DetailContent.
+ */
 export function toDetailPrototype(item) {
   const amenities = labels(item.amenities, ROOM_AMENITIES), common = labels(item.propertyAmenities, AMENITIES);
   const rating = item.reviews.totalReviews > 0 && Number.isFinite(item.reviews.averageRating) ? item.reviews.averageRating.toFixed(1) : '—';

@@ -1,6 +1,15 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp các thao tác phòng · đợt thuê cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts», «room-billing.ts».
+ * Được tham chiếu từ «contract-create.tsx», «room.tsx», «contract-wizard-steps.tsx», «date-picker-sheet.tsx», «room-tenancy-panel.tsx», «room-tenancy-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomOccupant», «RoomTenancy», «RoomTenancyProfile», «RoomTenancyMutationResult», «RoomTenancyDebtSummary», «isValidIsoDate», «normalizePhoneDigits».
+ * room-tenancy.ts · F01199 · docs/modules/M03.md.
+ */
 import { HostError, hostRequest, type HostRoom } from './host';
 import type { BillingLedger } from './room-billing';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · người ở. */
 export interface RoomOccupant {
   id: number | null;
   name: string;
@@ -10,6 +19,7 @@ export interface RoomOccupant {
   primaryTenant: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · đợt thuê. */
 export interface RoomTenancy {
   key: string;
   startDate: string;
@@ -23,17 +33,20 @@ export interface RoomTenancy {
   occupants: RoomOccupant[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · đợt thuê. */
 export interface RoomTenancyProfile {
   today: string;
   current: RoomTenancy | null;
   history: RoomTenancy[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · đợt thuê. */
 export interface RoomTenancyMutationResult {
   room?: HostRoom;
   profile: RoomTenancyProfile;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · đợt thuê. */
 export interface RoomTenancyDebtSummary {
   unpaidBillCount: number;
   totalOutstandingVnd: number;
@@ -44,6 +57,13 @@ export interface RoomTenancyDebtSummary {
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PHONE_RE = /^[+0-9 ().-]{8,20}$/;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!ISO_DATE_RE.test(raw)».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «ISO_DATE_RE.test», «map», «raw.split», «Date.UTC».
+ * Điểm gọi trong mã gồm «defaultOccupantJoinDate», «validateStartTenancyInput», «validateAddOccupantInput».
+ * H05664 được tham chiếu từ IsoDatePickerContent, isDisabled.
+ */
 export function isValidIsoDate(value?: string | null): boolean {
   const raw = String(value ?? '').trim();
   if (!ISO_DATE_RE.test(raw)) return false;
@@ -52,6 +72,13 @@ export function isValidIsoDate(value?: string | null): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «digits.startsWith('84') && digits.length === 11».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «String», «digits.startsWith», «digits.slice».
+ * Điểm gọi trong mã gồm «validateStartTenancyInput», «validateAddOccupantInput».
+ * H05665 được tham chiếu từ validateContractWizardDraft, validateStartTenancyInput.
+ */
 export function normalizePhoneDigits(value?: string | null): string {
   const digits = String(value ?? '').replace(/\D/g, '');
   if (digits.startsWith('84') && digits.length === 11) {
@@ -60,6 +87,12 @@ export function normalizePhoneDigits(value?: string | null): string {
   return digits;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length === 0», «parts.length === 1».
+ * Nhận «name?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «split», «trim», «String», «toUpperCase», «parts.slice».
+ * H05666 được tham chiếu từ OccupantRow.
+ */
 export function occupantInitials(name?: string | null): string {
   const parts = String(name ?? '')
     .trim()
@@ -70,6 +103,11 @@ export function occupantInitials(name?: string | null): string {
   return `${parts[parts.length - 2][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!tenancy.contractId», «tenancy.landlordSigned && tenancy.tenantSigned», «tenancy.landlordSigned».
+ * Nhận «tenancy: Pick< RoomTenancy, 'contractId' | 'landlordSigned' | 'tenantSigned' >» từ bên gọi.
+ * H05667 được tham chiếu từ RoomCurrentTenancyPanel.
+ */
 export function tenancyContractStatusMeta(tenancy: Pick<
   RoomTenancy,
   'contractId' | 'landlordSigned' | 'tenantSigned'
@@ -93,6 +131,12 @@ export function tenancyContractStatusMeta(tenancy: Pick<
   return { hasContract: true, label: 'Chưa ký (0/2)', tone: 'warning' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(tenancy.occupants)».
+ * Nhận «tenancy: Pick<RoomTenancy, 'occupants'>» từ bên gọi.
+ * Điểm gọi chính gồm «list.filter», «Boolean», «list.find».
+ * H05668 được tham chiếu từ RoomCurrentTenancyPanel, RoomTenancyHistoryPanel.
+ */
 export function splitTenancyOccupants(tenancy: Pick<RoomTenancy, 'occupants'>): {
   primary: RoomOccupant | null;
   active: RoomOccupant[];
@@ -105,6 +149,12 @@ export function splitTenancyOccupants(tenancy: Pick<RoomTenancy, 'occupants'>): 
   return { primary, active, former };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidIsoDate(today)», «today < lease.startDate», «today > lease.endDate».
+ * Nhận «today: string», «lease: Pick<RoomTenancy, 'startDate' | 'endDate'>» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate».
+ * H05669 được tham chiếu từ TenancyAddOccupantContent.
+ */
 export function defaultOccupantJoinDate(
   today: string,
   lease: Pick<RoomTenancy, 'startDate' | 'endDate'>
@@ -115,6 +165,12 @@ export function defaultOccupantJoinDate(
   return today;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «lease.startDate <= today», «person.leftOn && person.leftOn > min && person.leftOn <= today».
+ * Nhận «today: string», «lease: Pick<RoomTenancy, 'startDate' | 'occupants'>» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateCloseTenancyDate».
+ * H05670 được tham chiếu từ TenancyCloseContent, validateCloseTenancyDate.
+ */
 export function earliestTenancyCloseDate(
   today: string,
   lease: Pick<RoomTenancy, 'startDate' | 'occupants'>
@@ -128,6 +184,12 @@ export function earliestTenancyCloseDate(
   return min;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «name.length < 2 || name.length > 150», «!PHONE_RE.test(phone) || normalizePhoneDigits(phone).length < 8», «!isValidIsoDate(input.startDate)».
+ * Nhận «input: { name: string phone: string startDate: string endDate: string }» từ bên gọi.
+ * Điểm gọi chính gồm «input.name.trim», «input.phone.trim», «PHONE_RE.test», «normalizePhoneDigits», «isValidIsoDate».
+ * H05671 được tham chiếu từ handleSubmit.
+ */
 export function validateStartTenancyInput(input: {
   name: string;
   phone: string;
@@ -155,6 +217,12 @@ export function validateStartTenancyInput(input: {
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «name.length < 2 || name.length > 150», «phone && (!PHONE_RE.test(phone) || normalizePhoneDigits(phone).length < 8)», «!isValidIsoDate(input.joinedOn)».
+ * Nhận «input: { name: string phone: string joinedOn: string }», «lease: Pick<RoomTenancy, 'startDate' | 'endDate' | 'occupants'>» từ bên gọi.
+ * Điểm gọi chính gồm «input.name.trim», «input.phone.trim», «PHONE_RE.test», «normalizePhoneDigits», «isValidIsoDate», «some».
+ * H05672 được tham chiếu từ handleSubmit.
+ */
 export function validateAddOccupantInput(
   input: { name: string; phone: string; joinedOn: string },
   lease: Pick<RoomTenancy, 'startDate' | 'endDate' | 'occupants'>
@@ -190,6 +258,12 @@ export function validateAddOccupantInput(
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidIsoDate(date)», «date < person.joinedOn || date > today».
+ * Nhận «date: string», «person: Pick<RoomOccupant, 'joinedOn'>», «today: string» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate».
+ * H05673 được tham chiếu từ handleConfirm.
+ */
 export function validateOccupantLeaveDate(
   date: string,
   person: Pick<RoomOccupant, 'joinedOn'>,
@@ -202,6 +276,12 @@ export function validateOccupantLeaveDate(
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidIsoDate(date)», «date > today», «date < earliest».
+ * Nhận «date: string», «lease: Pick<RoomTenancy, 'startDate' | 'occupants'>», «today: string» từ bên gọi.
+ * Điểm gọi chính gồm «isValidIsoDate», «earliestTenancyCloseDate».
+ * H05674 được tham chiếu từ handleSubmit.
+ */
 export function validateCloseTenancyDate(
   date: string,
   lease: Pick<RoomTenancy, 'startDate' | 'occupants'>,
@@ -216,6 +296,11 @@ export function validateCloseTenancyDate(
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!ledger», «bill.roomId !== roomId || seen.has(bill.id)», «bill.status === 'DRAFT' || bill.status === 'PAID'».
+ * Nhận «ledger: Pick<BillingLedger, 'month' | 'bills' | 'earlierDebt'> | null | undefined», «roomId: number» từ bên gọi.
+ * Điểm gọi chính gồm «seen.has», «seen.add», «Number».
+ */
 /**
  * Summarizes unpaid/partial bills for a specific room from the billing ledger
  * so the End Tenancy confirmation sheet displays accurate debt obligations.
@@ -251,6 +336,13 @@ export function summarizeRoomOutstandingDebt(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «value: unknown» từ bên gọi.
+ * Xử lý lỗi qua «HostError».
+ * Điểm gọi trong mã gồm «fetchRoomTenancyProfile», «startRoomTenancy», «addRoomOccupant».
+ * H05676 được tham chiếu từ fetchRoomTenancyProfile, startRoomTenancy.
+ */
 function validateTenancyProfile(value: unknown): RoomTenancyProfile {
   const obj = value as Partial<RoomTenancyProfile> | null | undefined;
   if (
@@ -264,6 +356,14 @@ function validateTenancyProfile(value: unknown): RoomTenancyProfile {
   return obj as RoomTenancyProfile;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(roomId) || roomId < 1».
+ * Nhận «roomId: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «validateTenancyProfile».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05677 được tham chiếu từ ContractCreateContent, RoomDetailView.
+ */
 export async function fetchRoomTenancyProfile(
   roomId: number,
   token: string,
@@ -280,6 +380,12 @@ export async function fetchRoomTenancyProfile(
   return validateTenancyProfile(data);
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «validateTenancyProfile».
+ * Nhận «roomId: number», «payload: { name: string phone: string startDate: string endDate: string }», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05678 được tham chiếu từ handleStartTenancy.
+ */
 export async function startRoomTenancy(
   roomId: number,
   payload: { name: string; phone: string; startDate: string; endDate: string },
@@ -297,6 +403,12 @@ export async function startRoomTenancy(
   return { room: data?.room, profile };
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «encodeURIComponent», «validateTenancyProfile».
+ * Nhận «roomId: number», «tenancyKey: string», «payload: { name: string phone: string | null joinedOn: string }», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05679 được tham chiếu từ handleAddOccupant.
+ */
 export async function addRoomOccupant(
   roomId: number,
   tenancyKey: string,
@@ -314,6 +426,12 @@ export async function addRoomOccupant(
   return validateTenancyProfile(data);
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «encodeURIComponent», «validateTenancyProfile».
+ * Nhận «roomId: number», «tenancyKey: string», «occupantId: number», «date: string», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05680 được tham chiếu từ handleMarkOccupantLeft.
+ */
 export async function markRoomOccupantLeft(
   roomId: number,
   tenancyKey: string,
@@ -332,6 +450,12 @@ export async function markRoomOccupantLeft(
   return validateTenancyProfile(data);
 }
 
+/*
+ * Điểm gọi chính gồm «hostRequest», «encodeURIComponent», «validateTenancyProfile».
+ * Nhận «roomId: number», «tenancyKey: string», «date: string», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05681 được tham chiếu từ handleCloseTenancy.
+ */
 export async function closeRoomTenancy(
   roomId: number,
   tenancyKey: string,

@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-motion-portals.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-motion-portals.cjs · F00073 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const widths=[1920,1440,1366,1280,1024,768,390];

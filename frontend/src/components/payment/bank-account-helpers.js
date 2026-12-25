@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý ngân hàng · tài khoản.
+ * Được tham chiếu từ «BankAccountDialog.jsx», «BankAccountPreview.jsx», «BankCombobox.jsx», «PropertyAssignmentSection.jsx», «PropertyPaymentTab.jsx», «ReceivingAccountsSection.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalizeVietnamese», «filterBanks», «splitPopularBanks», «sanitizeAccountNumber», «formatAccountNumberPreview», «normalizeAccountHolderForSubmit», «validateQrImageFile».
+ * bank-account-helpers.js · F00365 · docs/modules/M02.md.
+ */
 export const POPULAR_BANK_BINS = [
   '970436', // Vietcombank
   '970422', // MB Bank
@@ -10,6 +17,11 @@ export const POPULAR_BANK_BINS = [
 export const MAX_QR_IMAGE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_QR_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 
+/*
+ * Điểm gọi chính gồm «trim», «replace», «toLowerCase», «normalize», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterBanks».
+ */
 /**
  * Normalizes Vietnamese text (diacritics + đ/Đ -> ASCII lowercase) for accent-insensitive search.
  */
@@ -24,6 +36,11 @@ export function normalizeVietnamese(value) {
     .trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(banks)», «!q».
+ * Nhận «banks», «query» · truy vấn từ bên gọi.
+ * Điểm gọi chính gồm «normalizeVietnamese», «list.filter», «haystack.includes».
+ */
 /**
  * Filters bank list by full name, short name, bank code, or BIN (Vietnamese accent & non-accent).
  */
@@ -39,6 +56,11 @@ export function filterBanks(banks, query) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(banks)», «found».
+ * Nhận «banks» từ bên gọi.
+ * Điểm gọi chính gồm «list.map», «String», «byBin.get», «popular.push», «popularSet.add», «list.filter».
+ */
 /**
  * Splits real API bank list into Popular Banks (preserving canonical order) and Remaining Banks.
  */
@@ -59,6 +81,11 @@ export function splitPopularBanks(banks) {
   return { popular, others };
 }
 
+/*
+ * Điểm gọi chính gồm «slice», «replace», «String».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatAccountNumberPreview», «validateBankAccountForm», «getMissingFormItems».
+ */
 /**
  * Sanitizes account number input while strictly preserving leading zeros as String.
  */
@@ -66,6 +93,11 @@ export function sanitizeAccountNumber(raw) {
   return String(raw ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!clean».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi chính gồm «sanitizeAccountNumber», «clean.replace».
+ */
 /**
  * Visual spacing for the Preview Card ONLY (never persisted to backend/database).
  */
@@ -75,6 +107,11 @@ export function formatAccountNumberPreview(raw) {
   return clean.replace(/(.{4})(?=.)/g, '$1 ');
 }
 
+/*
+ * Điểm gọi chính gồm «toUpperCase», «replace», «trim», «String».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateBankAccountForm», «getMissingFormItems».
+ */
 /**
  * Uppercases and trims redundant spaces on blur without altering Vietnamese legal characters.
  */
@@ -85,6 +122,11 @@ export function normalizeAccountHolderForSubmit(raw) {
     .toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!file», «type && !ALLOWED_QR_MIME_TYPES.has(type)», «typeof file.size === 'number' && file.size > MAX_QR_IMAGE_BYTES».
+ * Nhận «file» · tệp từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «String», «ALLOWED_QR_MIME_TYPES.has».
+ */
 /**
  * Validates an uploaded QR image File before sending to the backend.
  */
@@ -103,6 +145,10 @@ export function validateQrImageFile(file) {
   return '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!acc», «acc.setupMethod === 'UPLOADED_QR'», «acc.nickname».
+ * Nhận «acc» từ bên gọi.
+ */
 /**
  * Human-readable title for either a MANUAL_ACCOUNT or UPLOADED_QR payment account.
  */
@@ -116,6 +162,11 @@ export function formatPaymentAccountTitle(acc) {
   return `${acc.bankShortName || acc.bankName || 'Ngân hàng'}${acc.nickname ? ` · ${acc.nickname}` : ''}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «cleanNick.length > 100», «setupMethod === 'UPLOADED_QR'», «!qrImageId || !String(qrImageId).trim()».
+ * Nhận «{ setupMethod = 'MANUAL_ACCOUNT', bankBin, accountNumber, accountHolder, nickname, qrImageId, }» từ bên gọi.
+ * Điểm gọi chính gồm «sanitizeAccountNumber», «normalizeAccountHolderForSubmit», «trim», «String», «test».
+ */
 /**
  * Validates Payment Account Dialog form values matching backend BankAccountService constraints.
  * Supports both MANUAL_ACCOUNT and UPLOADED_QR methods.
@@ -166,6 +217,11 @@ export function validateBankAccountForm({
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedSet.has(prop.propertyId)», «prop.useDefaultAccount», «!prop.customBankAccountId».
+ * Nhận «selectedPropertyIds», «properties», «editingAccountId = null» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «selectedSet.has», «Number».
+ */
 /**
  * Returns selected properties that currently use a DIFFERENT custom bank account
  * so the UI can warn the landlord clearly before replacing.
@@ -183,6 +239,11 @@ export function detectReplacedProperties(selectedPropertyIds, properties, editin
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «setupMethod === 'UPLOADED_QR'», «!qrImageId || !String(qrImageId).trim()», «!bankBin».
+ * Nhận «{ setupMethod = 'MANUAL_ACCOUNT', bankBin, accountNumber, accountHolder, qrImageId, }» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «missing.push», «sanitizeAccountNumber», «normalizeAccountHolderForSubmit».
+ */
 /**
  * Lists human-readable missing required fields for the live configuration summary.
  */

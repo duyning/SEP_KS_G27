@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · gói sử dụng với nhóm bộ chọn như «.hs-page», «.hs-sr-only», «.hs-spin», «.hs-badge».
+ * Được tham chiếu từ «HostPlans.jsx», «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-subscription.css · F00716 · docs/modules/M07.md.
+ */
 /* ==========================================================================
    NestHub Room Host Portal — Subscription Screen (/host/plan)
    Scoped under .hs-page to keep AdminHostPlansPage & other screens untouched.
@@ -1760,6 +1766,38 @@
   font-size: 13px;
   line-height: 1.5;
   color: var(--hs-muted);
+}
+
+/* Nhãn trạng thái tự động cập nhật ngay dưới mã VietQR (dùng chung Gói chủ trọ & Quảng cáo) */
+.hs-qr-auto-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--hs-primary-tint);
+  border: 1px solid var(--hs-primary-border);
+  color: var(--hs-primary-hover);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hs-qr-auto-status--inline {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.hs-spin-slow {
+  flex-shrink: 0;
+  animation: hs-spin-rotate 2.4s linear infinite;
+}
+
+@keyframes hs-spin-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* Bank Transfer Details Tab */

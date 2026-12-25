@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho chủ trọ · nhà trọ.
+ * Phụ thuộc nội bộ gồm «AccommodationMap.jsx», «HostActionMenu.jsx», «HostEmptyState.jsx», «HostManagementShell.jsx», «HostPlans.jsx», «PortalUI.jsx», «ReverificationNotice.jsx».
+ * Được tham chiếu từ «HostManagementWorkspace.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostPropertyEmpty», «date», «resolveEditableRegistration», «InlineSupplementNote», «PropertyDetail», «edit», «renderImage».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostPropertyPage.jsx · F00488 · docs/modules/M05.md.
+ */
 import ReverificationNotice from '../../components/ReverificationNotice.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -20,6 +29,7 @@ import {
   List,
   LockKeyhole,
   MapPin,
+  Megaphone,
   MessagesSquare,
   Pencil,
   Plus,
@@ -49,6 +59,7 @@ import {
 import { RoomLocationMap } from '../../components/AccommodationMap.jsx';
 import HostEmptyState from '../../components/HostEmptyState.jsx';
 import HostActionMenu from '../../components/HostActionMenu.jsx';
+import PropertyAdvertisingCheckoutModal from '../../components/host/ads/PropertyAdvertisingCheckoutModal.jsx';
 import { useHostPlan } from '../../components/HostPlans.jsx';
 import HostManagementShell, {
   HostManagementSkeleton,
@@ -59,13 +70,14 @@ import '../../styles/host-property-page.css';
 import '../../styles/host-property-detail.css';
 import '../../styles/host-management-saas.css';
 
+/* Trả về cây giao diện cho React render. */
 export function HostPropertyEmpty() {
   return (
     <HostEmptyState
       id="stateNoProperty"
       title="Bạn chưa có nhà trọ nào"
       description="Đăng ký nhà trọ để bắt đầu quản lý thông tin, loại phòng và phòng thực tế."
-      action={{ to: '/host/property/new', label: 'Đăng ký nhà trọ' }}
+      /* «Bạn chưa có nhà trọ nào» · Đích theo action. E02768. */ action={{ to: '/host/property/new', label: 'Đăng ký nhà trọ' }}
     >
       <details>
         <summary>Cần chuẩn bị gì để đăng ký?</summary>
@@ -88,6 +100,13 @@ const stateLabels = {
   APPROVED: 'Đã duyệt · Chưa hiển thị',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value && !Number.isNaN(new Date(value).getTime())».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «getTime», «toLocaleDateString».
+ * Điểm gọi trong mã gồm «PropertyDetail», «HostPropertyContent».
+ * H02165 được tham chiếu từ PropertyDetail, HostPropertyContent.
+ */
 const date = value =>
   value && !Number.isNaN(new Date(value).getTime())
     ? new Date(value).toLocaleDateString('vi-VN')
@@ -99,6 +118,13 @@ const documentLabels = [
   ['FIRE_SAFETY', 'Chứng nhận an toàn PCCC'],
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «changeEditable», «change.status === 'NEEDS_SUPPLEMENT'», «record.displayStatus === 'NEEDS_SUPPLEMENT'».
+ * Nhận «record» từ bên gọi.
+ * Điểm gọi chính gồm «includes», «Boolean».
+ * Điểm gọi trong mã gồm «PropertyDetail», «renderRecordActions».
+ * H02166 được tham chiếu từ PropertyDetail, renderRecordActions.
+ */
 function resolveEditableRegistration(record) {
   const visible = record.displayStatus === 'VISIBLE';
   const change = record.changeRequest;
@@ -123,6 +149,12 @@ function resolveEditableRegistration(record) {
   return { canEdit, editId, editLabel, changePending };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «items?.length», «!note», «compact».
+ * Nhận «{ note, items, compact = false }» từ bên gọi.
+ * Điểm gọi chính gồm «items.map».
+ * Trả về cây giao diện cho React render.
+ */
 function InlineSupplementNote({ note, items, compact = false }) {
   if (items?.length) {
     return (
@@ -152,10 +184,21 @@ function InlineSupplementNote({ note, items, compact = false }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «controller.signal.aborted», «!controller.signal.aborted», «pending».
+ * Nhận «{ property }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [property.photos]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «hostApi.propertyPhoto», «URL.createObjectURL», «urls.push».
+ * Các lời gọi cập nhật gồm «setImages».
+ * Trả về cây giao diện cho React render.
+ */
 function PropertyDetail({ property }) {
+  /* Trạng thái «images» được cập nhật qua «setImages» trong «PropertyDetail». K02553 · Nơi đặt lại gồm renderImage. */
   const [images, setImages] = useState({});
+  /* Trạng thái «preview» được cập nhật qua «setPreview». */
   const [preview, setPreview] = useState(null);
 
+  /* Hiệu ứng liên quan đến «setImages», «catch», «then» khi phụ thuộc thay đổi, gồm «property.photos». Hàm trả về phụ trách dọn dẹp. K02555 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     const urls = [];
@@ -197,9 +240,14 @@ function PropertyDetail({ property }) {
   const change = property.changeRequest;
   const { canEdit, editId, editLabel, changePending } = resolveEditableRegistration(property);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «canEdit», «changePending», «pending».
+   * Điểm gọi trong mã gồm «PropertyDetail».
+   * H02169 được tham chiếu từ PropertyDetail.
+   */
   const edit = () =>
     canEdit ? (
-      <Link className="hp-button primary" to={`/host/property/edit?registrationId=${editId}`}>
+      <Link className="hp-button primary" /* Đích theo to · hiển thị phụ thuộc nhánh của canEdit. E02769. */ to={`/host/property/edit?registrationId=${editId}`}>
         <Pencil size={15} />
         {editLabel}
       </Link>
@@ -251,13 +299,19 @@ function PropertyDetail({ property }) {
       : []),
   ];
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images[photo.documentId]», «images[photo.documentId] === null».
+   * Nhận «photo», «className» từ bên gọi.
+   * Điểm gọi trong mã gồm «PropertyDetail».
+   * H02170 được tham chiếu từ PropertyDetail.
+   */
   const renderImage = (photo, className) =>
     images[photo.documentId] ? (
       <img
         className={className}
         src={images[photo.documentId]}
         alt={`Ảnh nhà trọ ${property.name}`}
-        onError={() => setImages(previous => ({ ...previous, [photo.documentId]: null }))}
+        /* hiển thị phụ thuộc nhánh của images[photo.documentId] · cập nhật qua setImages. E02770. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImages(previous => ({ ...previous, [photo.documentId]: null }))}
       />
     ) : (
       <span className="hp-image-placeholder">
@@ -278,7 +332,7 @@ function PropertyDetail({ property }) {
                 disabled={!images[cover.documentId]}
                 title="Xem ảnh nhà trọ"
                 aria-label="Xem ảnh đại diện nhà trọ"
-                onClick={() => setPreview(cover)}
+                /* «Xem ảnh đại diện nhà trọ» · khóa khi !images[cover.documentId] · hiển thị phụ thuộc nhánh của cover · cập nhật qua setPreview. E02771. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreview(cover)}
               >
                 {renderImage(cover)}
               </MotionButton>
@@ -319,7 +373,7 @@ function PropertyDetail({ property }) {
                   <dt>{label}</dt>
                   <dd>
                     {label === 'Điện thoại' && value ? (
-                      <a href={`tel:${value.replace(/[^+0-9]/g, '')}`}>{value}</a>
+                      <a /* Đích theo href · hiển thị phụ thuộc nhánh của label === 'Điện thoại' && value. E02772. */ href={`tel:${value.replace(/[^+0-9]/g, '')}`}>{value}</a>
                     ) : (
                       value || 'Chưa cập nhật'
                     )}
@@ -486,7 +540,7 @@ function PropertyDetail({ property }) {
                   key={photo.documentId}
                   title="Xem ảnh nhà trọ"
                   aria-label={`Xem ảnh ${photo.fileName || photo.documentId}`}
-                  onClick={() => setPreview(photo)}
+                  /* khóa khi !images[photo.documentId] · cập nhật qua setPreview. E02773. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreview(photo)}
                   disabled={!images[photo.documentId]}
                 >
                   {renderImage(photo)}
@@ -574,7 +628,7 @@ function PropertyDetail({ property }) {
 
       <AnimatePresence>
         {preview && images[preview.documentId] && (
-          <Modal title="Hình ảnh nhà trọ" onClose={() => setPreview(null)}>
+          <Modal title="Hình ảnh nhà trọ" /* «Hình ảnh nhà trọ» · hiển thị phụ thuộc preview && images[preview.documentId] · cập nhật qua setPreview. E02774. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPreview(null)}>
             <img
               className="hp-lightbox"
               src={images[preview.documentId]}
@@ -587,10 +641,20 @@ function PropertyDetail({ property }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!id», «!controller.signal.aborted», «compact».
+ * Nhận «{ property, compact = false }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [id]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «hostApi.propertyPhoto», «URL.createObjectURL».
+ * Các lời gọi cập nhật gồm «setImage».
+ * Trả về cây giao diện cho React render.
+ */
 function PropertyThumb({ property, compact = false }) {
   const id = property.photos?.[0]?.documentId;
+  /* Trạng thái «image» được cập nhật qua «setImage» trong «PropertyThumb». */
   const [image, setImage] = useState('');
 
+  /* Hiệu ứng liên quan đến «setImage», «catch», «then» khi phụ thuộc thay đổi, gồm «id». Hàm trả về phụ trách dọn dẹp. K02557 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     setImage('');
     if (!id) return;
@@ -617,7 +681,7 @@ function PropertyThumb({ property, compact = false }) {
         <img
           src={image}
           alt={`Ảnh nhà trọ ${property.name}`}
-          onError={() => setImage('')}
+          /* hiển thị phụ thuộc nhánh của image · cập nhật qua setImage. E02775. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImage('')}
         />
       ) : (
         <div className="hm-prop-placeholder">
@@ -635,24 +699,37 @@ function PropertyThumb({ property, compact = false }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «selectedId», «selectedRegistrationId», «selected?.propertyId != null».
+ * Nhận «{ data, selectedId, selectedRegistrationId, onRefresh }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [data.records]», «useMemo [data.records, search, status, sort]», «useEffect [selectedId, selectedRegistrationId]».
+ * Điểm gọi chính gồm «useAuth», «useHostPlan», «hostPlan.remaining», «useSearchParams», «getHostWorkspaceMemory», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostPropertyContent({ data, selectedId, selectedRegistrationId, onRefresh }) {
   const { user } = useAuth();
   const hostPlan = useHostPlan();
   const propertyQuotaReached = hostPlan?.remaining('properties') === 0;
   const [params, setParams] = useSearchParams();
   const memory = getHostWorkspaceMemory(user?.userId);
+  /* Trạng thái «viewMode» được cập nhật qua «setViewMode». K02561 · Nơi đặt lại gồm changeView. */
   const [viewMode, setViewMode] = useState(memory.propertyView || 'grid');
 
   // Keep hooks unconditional when switching between the portfolio and a detail URL.
   const search = params.get('search') || '';
   const status = params.get('status') || 'ALL';
   const sort = params.get('sort') || 'NEWEST';
+  /* Tính lại «portfolio» khi phụ thuộc thay đổi, gồm «data.records». */
+  /* Điểm gọi chính gồm «computePortfolioSummary». */
   const portfolio = useMemo(() => computePortfolioSummary(data.records), [data.records]);
+  /* Tính lại «filtered» khi phụ thuộc thay đổi, gồm «data.records», «search», «status», «sort». */
+  /* Điểm gọi chính gồm «filterPropertyRecords». */
   const filtered = useMemo(
     () => filterPropertyRecords(data.records, { search, status, sort }),
     [data.records, search, status, sort]
   );
 
+  /* Hiệu ứng liên quan đến «window.scrollTo» khi phụ thuộc thay đổi, gồm «selectedId», «selectedRegistrationId». */
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [selectedId, selectedRegistrationId]);
@@ -663,17 +740,31 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     ? data.records.find(record => String(record.registrationId) === selectedRegistrationId)
     : null;
 
+  /* Hiệu ứng liên quan đến «updateHostWorkspaceMemory», «String» khi phụ thuộc thay đổi, gồm «selected.propertyId», «user.userId». */
   useEffect(() => {
     if (selected?.propertyId != null) {
       updateHostWorkspaceMemory(user?.userId, { selectedPropertyId: String(selected.propertyId) });
     }
   }, [selected?.propertyId, user?.userId]);
 
+  /*
+   * Điểm gọi chính gồm «updateHostWorkspaceMemory».
+   * Nhận «nextView» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setViewMode».
+   * H02175 nhận thao tác từ E02788.
+   */
   const changeView = nextView => {
     setViewMode(nextView);
     updateHostWorkspaceMemory(user?.userId, { propertyView: nextView });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST')», «key !== 'page'».
+   * Nhận «key», «value» từ bên gọi.
+   * Điểm gọi chính gồm «next.delete», «next.set».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02176 nhận thao tác từ E02784, E02785, E02786.
+   */
   const change = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST')) {
@@ -685,6 +776,11 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     setParams(next, { replace: key === 'search' });
   };
 
+  /*
+   * Điểm gọi chính gồm «next.delete».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02177 nhận thao tác từ E02787, E02789.
+   */
   const reset = () => {
     const next = new URLSearchParams(params);
     for (const key of ['search', 'status', 'sort', 'page']) next.delete(key);
@@ -692,12 +788,12 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
   };
 
   const headerActions = propertyQuotaReached ? (
-    <button type="button" className="hm-btn hm-btn-primary" disabled>
+    <button /* Nút luôn bị khóa trong nhánh này và chỉ biểu thị trạng thái. */ type="button" className="hm-btn hm-btn-primary" disabled>
       <LockKeyhole size={16} aria-hidden="true" />
       <span>Đã đủ {hostPlan.access.maxProperties} nhà trọ</span>
     </button>
   ) : (
-    <Link className="hm-btn hm-btn-primary" to="/host/property/new">
+    <Link className="hm-btn hm-btn-primary" /* Đích «/host/property/new» · hiển thị phụ thuộc nhánh của propertyQuotaReached. E02776. */ to="/host/property/new">
       <Plus size={16} aria-hidden="true" />
       <span>Đăng ký nhà trọ</span>
     </Link>
@@ -711,23 +807,23 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     return (
       <HostManagementShell activePath="/host/property" actions={headerActions}>
         <div className="hm-detail-subbar">
-          <Link className="hm-back-btn" to={`/host/property${back.size ? `?${back}` : ''}`}>
+          <Link className="hm-back-btn" /* Đích theo to. E02777. */ to={`/host/property${back.size ? `?${back}` : ''}`}>
             <ArrowLeft size={15} />
             <span>Quay lại danh sách nhà trọ</span>
           </Link>
           {selected?.propertyId != null && ['VISIBLE', 'APPROVED', 'INACTIVE'].includes(selected.displayStatus) && (
             <div className="hm-detail-quick-links">
-              <Link className="hm-btn hm-btn-tonal" to={`/host/rooms?propertyId=${selected.propertyId}&publication=1`}>Chọn phòng công khai</Link>
+              <Link className="hm-btn hm-btn-tonal" /* «Chọn phòng công khai» · Đích theo to · hiển thị phụ thuộc selected?.propertyId != null && ['VISIBLE', 'APPROVED', 'INACTIVE'].includes(selected.displayStatus). E02778. */ to={`/host/rooms?propertyId=${selected.propertyId}&publication=1`}>Chọn phòng công khai</Link>
               <Link
                 className="hm-btn hm-btn-subtle"
-                to={`/host/room-types?propertyId=${selected.propertyId}`}
+                /* Đích theo to · hiển thị phụ thuộc selected?.propertyId != null && ['VISIBLE', 'APPROVED', 'INACTIVE'].includes(selected.displayStatus). E02779. */ to={`/host/room-types?propertyId=${selected.propertyId}`}
               >
                 <Layers size={14} />
                 <span>Loại phòng</span>
               </Link>
               <Link
                 className="hm-btn hm-btn-subtle"
-                to={`/host/rooms?propertyId=${selected.propertyId}`}
+                /* Đích theo to · hiển thị phụ thuộc selected?.propertyId != null && ['VISIBLE', 'APPROVED', 'INACTIVE'].includes(selected.displayStatus). E02780. */ to={`/host/rooms?propertyId=${selected.propertyId}`}
               >
                 <DoorOpen size={14} />
                 <span>Danh sách phòng</span>
@@ -750,13 +846,20 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
   if (!data.records.length) {
     return (
       <HostManagementShell activePath="/host/property" actions={headerActions}>
-        <HostPropertyEmpty onRefresh={onRefresh} />
+        <HostPropertyEmpty /* onRefresh của HostPropertyEmpty chuyển tới onRefresh. E02781. */ onRefresh={onRefresh} />
       </HostManagementShell>
     );
   }
 
   const current = propertyPage(filtered, params.get('page') || 1);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «record.propertyId != null».
+   * Nhận «record» từ bên gọi.
+   * Điểm gọi chính gồm «next.delete», «next.set».
+   * Điểm gọi trong mã gồm «HostPropertyContent», «renderRecordActions».
+   * H02178 nhận thao tác từ E02790, E02792, E02794.
+   */
   const detailLink = record => {
     const next = new URLSearchParams(params);
     next.delete('propertyId');
@@ -766,11 +869,20 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     return `/host/property?${next}`;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «record.propertyId != null».
+   * Nhận «record» từ bên gọi.
+   * Điểm gọi chính gồm «updateHostWorkspaceMemory», «String».
+   * Điểm gọi trong mã gồm «onSelect».
+   * H02179 nhận thao tác từ E02783, E02791, E02793.
+   */
   const rememberProperty = record => {
     if (record.propertyId != null) {
       updateHostWorkspaceMemory(user?.userId, { selectedPropertyId: String(record.propertyId) });
     }
   };
+  // Trạng thái mở modal mua quảng cáo nhà trọ trực tiếp từ danh sách nhà trọ của chủ trọ
+  const [adTargetRecord, setAdTargetRecord] = useState(null);
 
   const summaryMetrics = [
     { key: 'props', label: 'Tổng nhà trọ', value: portfolio.totalProperties, icon: Building2 },
@@ -797,6 +909,14 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
     },
   ];
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «stats.canManageRooms», «stats.needsSupplement && canEdit».
+   * Nhận «record» từ bên gọi.
+   * Điểm gọi chính gồm «computePropertyCardStats», «resolveEditableRegistration», «detailLink».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «HostPropertyContent».
+   * H02180 được tham chiếu từ HostPropertyContent.
+   */
   const renderRecordActions = record => {
     const stats = computePropertyCardStats(record);
     const { canEdit, editId, editLabel } = resolveEditableRegistration(record);
@@ -818,6 +938,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
         label: 'Xem chi tiết & hồ sơ',
         icon: Eye,
         to: detailLink(record),
+        /* Điểm gọi chính gồm «rememberProperty». */
         onSelect: () => rememberProperty(record),
       },
       stats.canManageRooms && {
@@ -825,6 +946,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
         label: 'Quản lý loại phòng',
         icon: Layers,
         to: `/host/room-types?propertyId=${record.propertyId}`,
+        /* Điểm gọi chính gồm «rememberProperty». */
         onSelect: () => rememberProperty(record),
       },
       stats.canManageRooms && {
@@ -832,6 +954,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
         label: 'Danh sách phòng',
         icon: DoorOpen,
         to: `/host/rooms?propertyId=${record.propertyId}`,
+        /* Điểm gọi chính gồm «rememberProperty». */
         onSelect: () => rememberProperty(record),
       },
       canEdit && { divider: true },
@@ -845,10 +968,20 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
 
     return (
       <div className="hm-card-action-group">
+        {stats.canManageRooms && record.propertyId && (
+          <button
+            type="button"
+            className="nh-ad-boost-btn"
+            onClick={() => setAdTargetRecord(record)}
+          >
+            <Megaphone size={13} aria-hidden="true" />
+            <span>Quảng cáo</span>
+          </button>
+        )}
         <Link
           className={`hm-btn ${stats.canManageRooms ? 'hm-btn-tonal' : 'hm-btn-subtle'} hm-btn-sm`}
-          to={primaryHref}
-          onClick={() => rememberProperty(record)}
+          /* Đích theo to. E02782. */ to={primaryHref}
+          /* xét record.propertyId != null. E02783 → H02179. */ onClick={() => rememberProperty(record)}
         >
           <span>{primaryLabel}</span>
         </Link>
@@ -872,7 +1005,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
               aria-label="Tìm nhà trọ"
               placeholder="Tìm tên nhà trọ, địa chỉ, người quản lý..."
               value={search}
-              onChange={event => change('search', event.target.value)}
+              /* «Tìm nhà trọ» · xét value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST') · cập nhật qua setParams. E02784 → H02176. */ onChange={event => change('search', event.target.value)}
             />
           </label>
 
@@ -881,7 +1014,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
               className="hm-select"
               aria-label="Lọc trạng thái nhà trọ"
               value={status}
-              onChange={event => change('status', event.target.value)}
+              /* «Lọc trạng thái nhà trọ» · xét value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST') · cập nhật qua setParams. E02785 → H02176. */ onChange={event => change('status', event.target.value)}
             >
               <option value="ALL">Tất cả trạng thái ({data.records.length})</option>
               {Object.entries(stateLabels).map(([key, label]) => {
@@ -898,7 +1031,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
               className="hm-select"
               aria-label="Sắp xếp nhà trọ"
               value={sort}
-              onChange={event => change('sort', event.target.value)}
+              /* «Sắp xếp nhà trọ» · xét value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST') · cập nhật qua setParams. E02786 → H02176. */ onChange={event => change('sort', event.target.value)}
             >
               <option value="NEWEST">Mới đăng ký</option>
               <option value="NAME">Tên A–Z</option>
@@ -906,7 +1039,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
             </select>
 
             {(search || status !== 'ALL' || sort !== 'NEWEST') && (
-              <MotionButton type="button" className="hm-btn hm-btn-ghost hm-btn-sm hm-filter-reset" onClick={reset}>
+              <MotionButton type="button" className="hm-btn hm-btn-ghost hm-btn-sm hm-filter-reset" /* hiển thị phụ thuộc search || status !== 'ALL' || sort !== 'NEWEST' · cập nhật qua setParams. E02787 → H02177. */ onClick={reset}>
                 <RotateCcw size={14} />
                 <span>Đặt lại</span>
               </MotionButton>
@@ -914,7 +1047,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
 
             <HostSegmentedToggle
               value={viewMode}
-              onChange={changeView}
+              /* cập nhật qua setViewMode. E02788 → H02175. */ onChange={changeView}
               ariaLabel="Kiểu hiển thị nhà trọ"
               options={[
                 { value: 'grid', icon: Grid2X2, title: 'Dạng lưới', ariaLabel: 'Dạng lưới' },
@@ -930,7 +1063,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
             <Search size={28} aria-hidden="true" />
             <h3>Không tìm thấy nhà trọ phù hợp</h3>
             <p>Thử điều chỉnh từ khóa tìm kiếm hoặc bộ lọc trạng thái.</p>
-            <MotionButton type="button" className="hm-btn" onClick={reset}>
+            <MotionButton type="button" className="hm-btn" /* «Đặt lại bộ lọc» · hiển thị phụ thuộc nhánh của !current.items.length · cập nhật qua setParams. E02789 → H02177. */ onClick={reset}>
               Đặt lại bộ lọc
             </MotionButton>
           </div>
@@ -945,9 +1078,9 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
                   data-status={record.displayStatus}
                 >
                   <Link
-                    to={detailLink(record)}
+                    /* Đích theo to · hiển thị phụ thuộc nhánh của viewMode === 'grid'. E02790 → H02178. */ to={detailLink(record)}
                     className="hm-prop-cover-link"
-                    onClick={() => rememberProperty(record)}
+                    /* hiển thị phụ thuộc nhánh của viewMode === 'grid' · xét record.propertyId != null. E02791 → H02179. */ onClick={() => rememberProperty(record)}
                     tabIndex={-1}
                     aria-hidden="true"
                   >
@@ -958,7 +1091,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
                   <div className="hm-prop-body">
                     <div className="hm-prop-head">
                       <h2 className="hm-prop-name">
-                        <Link to={detailLink(record)} title={record.name} onClick={() => rememberProperty(record)}>
+                        <Link /* «record.name» · Đích theo to · hiển thị phụ thuộc nhánh của viewMode === 'grid'. E02792 → H02178. */ to={detailLink(record)} title={record.name} /* «record.name» · hiển thị phụ thuộc nhánh của viewMode === 'grid' · xét record.propertyId != null. E02793 → H02179. */ onClick={() => rememberProperty(record)}>
                           {record.name}
                         </Link>
                       </h2>
@@ -1048,9 +1181,9 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
                           <PropertyThumb property={record} compact />
                           <div className="hm-entity-copy">
                             <Link
-                              to={detailLink(record)}
+                              /* Đích theo to · hiển thị phụ thuộc nhánh của viewMode === 'grid'. E02794 → H02178. */ to={detailLink(record)}
                               className="hm-entity-title"
-                              onClick={() => rememberProperty(record)}
+                              /* hiển thị phụ thuộc nhánh của viewMode === 'grid' · xét record.propertyId != null. E02795 → H02179. */ onClick={() => rememberProperty(record)}
                             >
                               {record.name}
                             </Link>
@@ -1106,7 +1239,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
                 type="button"
                 className="hm-btn hm-btn-sm"
                 disabled={current.page <= 1}
-                onClick={() => change('page', current.page - 1)}
+                /* khóa khi current.page <= 1 · hiển thị phụ thuộc filtered.length > PROPERTY_PAGE_SIZE · xét value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST') · cập nhật qua setParams. E02796 → H02176. */ onClick={() => change('page', current.page - 1)}
               >
                 <ChevronLeft size={15} />
                 <span>Trước</span>
@@ -1118,7 +1251,7 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
                 type="button"
                 className="hm-btn hm-btn-sm"
                 disabled={current.page >= current.pages}
-                onClick={() => change('page', current.page + 1)}
+                /* khóa khi current.page >= current.pages · hiển thị phụ thuộc filtered.length > PROPERTY_PAGE_SIZE · xét value === '' || value === 'ALL' || (key === 'sort' && value === 'NEWEST') · cập nhật qua setParams. E02797 → H02176. */ onClick={() => change('page', current.page + 1)}
               >
                 <span>Sau</span>
                 <ChevronRight size={15} />
@@ -1127,18 +1260,36 @@ export function HostPropertyContent({ data, selectedId, selectedRegistrationId, 
           </footer>
         )}
       </section>
+      {adTargetRecord && (
+        <PropertyAdvertisingCheckoutModal
+          open={Boolean(adTargetRecord)}
+          onClose={() => setAdTargetRecord(null)}
+          initialTargetId={adTargetRecord.propertyId}
+          initialTargetSubId={null}
+        />
+      )}
     </HostManagementShell>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted», «state.loading», «state.error».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [user?.userId, revision, selectedId]».
+ * Điểm gọi chính gồm «useAuth», «useSearchParams», «useState», «params.get», «catch», «then».
+ * Các lời gọi cập nhật gồm «setState».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostPropertyPage() {
   const { user } = useAuth();
   const [params] = useSearchParams();
+  /* Trạng thái «state» được cập nhật qua «setState» trong «HostPropertyPage». */
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  /* Trạng thái «revision» được cập nhật qua «setRevision». */
   const [revision, setRevision] = useState(0);
   const selectedId = params.get('id') || params.get('propertyId');
   const selectedRegistrationId = params.get('registrationId');
 
+  /* Hiệu ứng liên quan đến «setState», «catch», «then» khi phụ thuộc thay đổi, gồm «user.userId», «revision», «selectedId». Hàm trả về phụ trách dọn dẹp. K02570 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setState({ loading: true, data: null, error: '' });
@@ -1164,7 +1315,7 @@ export default function HostPropertyPage() {
           <StateView kind="error" message={state.error}>
             <MotionButton
               className="hm-btn hm-btn-primary"
-              onClick={() => setRevision(value => value + 1)}
+              /* «Thử lại» · hiển thị phụ thuộc nhánh của state.error · cập nhật qua setRevision. E02798. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision(value => value + 1)}
             >
               Thử lại
             </MotionButton>
@@ -1175,7 +1326,7 @@ export default function HostPropertyPage() {
           data={state.data}
           selectedId={selectedId}
           selectedRegistrationId={selectedRegistrationId}
-          onRefresh={() => setRevision(value => value + 1)}
+          /* hiển thị phụ thuộc nhánh của state.error · cập nhật qua setRevision. E02799. Setter cục bộ, xem effect khi giá trị đổi. */ onRefresh={() => setRevision(value => value + 1)}
         />
       )}
     </div>

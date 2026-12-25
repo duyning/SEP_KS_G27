@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · gói sử dụng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «HostApplication.java», «HostSubscription.java», «User.java», «UserRole.java», «UserStatus.java», «HostApplicationRepository.java», «HostPlanRepository.java».
+ * Điểm đọc đầu tiên gồm «HostPlanTransitionTests», «setUp», «existingHostKeepsExactlyTheThreePreviousFeatures», «anOldAccountApprovedAfterTheCutoffStartsOnFree», «effectiveSubscriptionReplacesTransitionRights», «previousSubscriptionOrTransitionEndBringsHostBackToFree», «adminCanRevokeTransitionAccessWithoutAnExistingSubscription».
+ * HostPlanTransitionTests.java · F01976 · docs/modules/M07.md. Bảng liên quan gồm users, host_applications.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.HostApplication;
@@ -31,6 +38,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của chủ trọ · gói sử dụng. */
 class HostPlanTransitionTests {
     private final UserRepository users = mock(UserRepository.class);
     private final HostApplicationRepository applications = mock(HostApplicationRepository.class);
@@ -42,12 +50,14 @@ class HostPlanTransitionTests {
     private final User host = User.builder().userId(42).role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE)
             .createdAt(LocalDateTime.parse("2026-12-01T10:00:00")).build();
 
+    /* Thao tác chính đi qua «service.configureLegacyAccess», «when», «users.findById», «Optional.of». H10288 · users. */
     @BeforeEach
     void setUp() {
         service.configureLegacyAccess("2026-12-08T00:00:00", "");
         when(users.findById(42)).thenReturn(Optional.of(host));
     }
 
+    /* Thao tác chính đi qua «service.access», «assertEquals», «access.type», «access.features». T01209 đối chiếu qua assertEquals. */
     @Test
     void existingHostKeepsExactlyTheThreePreviousFeatures() {
         var access = service.access(42);
@@ -55,6 +65,7 @@ class HostPlanTransitionTests {
         assertEquals(Set.of(SHEET_SYNC, UTILITY_BILLING, E_INVOICE), access.features());
     }
 
+    /* Thao tác chính đi qua «application.setStatus», «application.setReviewedAt», «LocalDateTime.parse», «when», «applications.findByUser_UserId». H10290 · host_applications. T01210 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void anOldAccountApprovedAfterTheCutoffStartsOnFree() {
         var application = new HostApplication();
@@ -65,6 +76,7 @@ class HostPlanTransitionTests {
         assertEquals("FREE", service.access(42).type());
     }
 
+    /* Thao tác chính đi qua «paid.setPlanType», «paid.setRoomDeposit», «when», «subscriptions.effective», «eq». T01211 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void effectiveSubscriptionReplacesTransitionRights() {
         var paid = new HostSubscription();
@@ -75,6 +87,7 @@ class HostPlanTransitionTests {
         assertEquals(Set.of(ROOM_DEPOSIT), service.access(42).features());
     }
 
+    /* Thao tác chính đi qua «when», «subscriptions.existsByHostIdAndStartsAtLessThanEqual», «eq», «any», «assertEquals». T01212 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void previousSubscriptionOrTransitionEndBringsHostBackToFree() {
         when(subscriptions.existsByHostIdAndStartsAtLessThanEqual(eq(42), any())).thenReturn(true);
@@ -85,6 +98,7 @@ class HostPlanTransitionTests {
         assertEquals("FREE", service.access(42).type());
     }
 
+    /* Thao tác chính đi qua «when», «users.findForRegistrationUpdate», «Optional.of», «auth.getCurrentUser», «User.builder». H10293 · users. T01213 đối chiếu qua assertEquals. Thiết lập phụ thuộc qua when. */
     @Test
     void adminCanRevokeTransitionAccessWithoutAnExistingSubscription() {
         when(users.findForRegistrationUpdate(42)).thenReturn(Optional.of(host));

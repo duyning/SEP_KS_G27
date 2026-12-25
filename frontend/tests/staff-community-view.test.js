@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của vận hành · cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «staff-community-view.js».
+ * staff-community-view.test.js · F00915 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readModerationFilters,moderationSummary,filterModerationPosts} from '../src/services/staff-community-view.js';

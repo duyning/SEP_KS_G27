@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · kiểm duyệt qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostResponse.java», «MediaType.java», «CommunityScanRepository.java», «PostRepository.java», «GeminiCommunityScanner.java», «ServiceRegistrationService.java».
+ * Điểm đọc đầu tiên gồm «CommunityAutoModerationUnitTest», «F», «autoCases».
+ * CommunityAutoModerationUnitTest.java · F01949 · docs/modules/M08.md. Bảng liên quan gồm community_scans, posts.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -12,12 +19,28 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · kiểm duyệt.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityAutoModerationUnitTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         CommunityScanRepository jobs=mock(CommunityScanRepository.class);PostRepository posts=mock(PostRepository.class);PostMediaRepository media=mock(PostMediaRepository.class);GeminiCommunityScanner scanner=mock(GeminiCommunityScanner.class);
         PlatformTransactionManager tx=mock(PlatformTransactionManager.class);CommunityAutoModeration s;Post p=post();CommunityScan j=CommunityScan.builder().id(1).postId(10).revision(0).state(State.QUEUED).autoEligible(true).build();
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «mode» (CommunityAutoModeration.Mode), «configured» (boolean).
+         * Thao tác chính đi qua «when», «scanner.configured», «tx.getTransaction», «any», «mock».
+         * H10196 · community_scans, posts.
+         */
         F(CommunityAutoModeration.Mode mode,boolean configured){when(scanner.configured()).thenReturn(configured);when(tx.getTransaction(any())).thenReturn(mock(TransactionStatus.class));s=new CommunityAutoModeration(jobs,posts,media,scanner,JSON,tx,mode);var entry=mock(CommunityScanRepository.QueueEntry.class);when(entry.getId()).thenReturn(1);when(entry.getPostId()).thenReturn(10);when(jobs.findFirstByStateOrderByIdAsc(State.QUEUED)).thenReturn(Optional.of(entry));when(jobs.lockById(1)).thenReturn(Optional.of(j));when(posts.findForReview(10)).thenReturn(Optional.of(p));}
     }
+    /*
+     * Thao tác chính đi qua «CommunityAutoModeration.Mode.values», «add», «assertEquals», «f.s.settings», «f.s.enqueue».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «null», «cases».
+     * T01178 đối chiếu qua assertEquals, verify, assertNotNull. Thiết lập phụ thuộc qua when.
+     */
     @TestFactory List<DynamicTest> autoCases(){
         for(var mode:CommunityAutoModeration.Mode.values())for(boolean configured:List.of(false,true)){
             add("CommunityAutoModeration.settings","Normal","mode="+mode+", configured="+configured,"Return configured flag and mode",()->{F f=new F(mode,configured);assertEquals(mode,f.s.settings().mode());assertEquals(configured,f.s.settings().configured());});

@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «register».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «service-category-grid.tsx», «service-registration-sheets.tsx», «motion.ts», «auth-context.tsx», «services-api.ts».
+ * Điểm đọc đầu tiên gồm «ServiceRegistrationScreen», «load», «leaveScreen», «handleBack», «buildFormInput», «handleNextStep», «handleStepperPress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * register.tsx · F00992 · docs/modules/M04.md. Mở qua /services/register. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -70,52 +78,97 @@ const WIZARD_STEPS: { step: 1 | 2 | 3; label: string }[] = [
   { step: 3, label: 'Xác minh' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «allAreas», «chosenAreaChips.length».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [revision, user]».
+ * Điểm gọi chính gồm «useAuth», «useSafeAreaInsets», «useState», «Boolean», «useRef», «load».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ServiceRegistrationScreen() {
   const { user, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
 
+  /* Trạng thái «categories» được cập nhật qua «setCategories». K04093 · Nơi đặt lại gồm load. */
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  /* Trạng thái «regState» được cập nhật qua «setRegState». K04094 · Nơi đặt lại gồm load. */
   const [regState, setRegState] = useState<ServiceRegistrationState | null>(null);
+  /* Trạng thái «mine» được cập nhật qua «setMine». K04095 · Nơi đặt lại gồm load. */
   const [mine, setMine] = useState<ServiceRegistrationInfo[]>([]);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04096 · Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(Boolean(user));
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». K04097 · Nơi đặt lại gồm load. */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision». K04098 · Nơi đặt lại gồm handleFinalSubmit, onPress. */
   const [revision, setRevision] = useState(0);
 
   // Unified form state across all 3 wizard steps
+  /* Trạng thái «step» được cập nhật qua «setStep». K04099 · Nơi đặt lại gồm handleNextStep, handleStepperPress. */
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  /* Trạng thái «applicantName» được cập nhật qua «setApplicantName». */
   const [applicantName, setApplicantName] = useState(user?.fullName || '');
+  /* Trạng thái «serviceName» được cập nhật qua «setServiceName». */
   const [serviceName, setServiceName] = useState('');
+  /* Trạng thái «categoryId» được cập nhật qua «setCategoryId». */
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  /* Trạng thái «description» · mô tả được cập nhật qua «setDescription». */
   const [description, setDescription] = useState('');
 
+  /* Trạng thái «pricingType» được cập nhật qua «setPricingType». */
   const [pricingType, setPricingType] = useState<ServicePricingType>('FIXED');
+  /* Trạng thái «priceText» được cập nhật qua «setPriceText». */
   const [priceText, setPriceText] = useState('');
+  /* Trạng thái «priceUnit» được cập nhật qua «setPriceUnit». */
   const [priceUnit, setPriceUnit] = useState('');
+  /* Trạng thái «allAreas» được cập nhật qua «setAllAreas». */
   const [allAreas, setAllAreas] = useState(false);
+  /* Trạng thái «selectedAreas» được cập nhật qua «setSelectedAreas». */
   const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
+  /* Trạng thái «customAreasText» được cập nhật qua «setCustomAreasText». */
   const [customAreasText, setCustomAreasText] = useState('');
+  /* Trạng thái «images» được cập nhật qua «setImages». K04110 · Nơi đặt lại gồm pickServiceImages. */
   const [images, setImages] = useState<LocalMediaFile[]>([]);
 
+  /* Trạng thái «contactPhone» được cập nhật qua «setContactPhone». */
   const [contactPhone, setContactPhone] = useState(user?.phoneNumber || '');
+  /* Trạng thái «contactEmail» được cập nhật qua «setContactEmail». */
   const [contactEmail, setContactEmail] = useState(user?.email || '');
+  /* Trạng thái «documents» được cập nhật qua «setDocuments». K04113 · Nơi đặt lại gồm appendDocuments. */
   const [documents, setDocuments] = useState<LocalMediaFile[]>([]);
+  /* Trạng thái «identity» được cập nhật qua «setIdentity». K04114 · Nơi đặt lại gồm pickIdentity, handleFinalSubmit. */
   const [identity, setIdentity] = useState<ServiceIdentityFiles>({});
 
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K04115 · Nơi đặt lại gồm handleNextStep, handleStepperPress, pickServiceImages. */
   const [errors, setErrors] = useState<RegistrationWizardStepErrors>({});
+  /* Trạng thái «categorySheetOpen» được cập nhật qua «setCategorySheetOpen». */
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+  /* Trạng thái «areaSheetOpen» được cập nhật qua «setAreaSheetOpen». */
   const [areaSheetOpen, setAreaSheetOpen] = useState(false);
+  /* Trạng thái «reviewOpen» được cập nhật qua «setReviewOpen». K04118 · Nơi đặt lại gồm handleNextStep, handleFinalSubmit. */
   const [reviewOpen, setReviewOpen] = useState(false);
 
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K04119 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleFinalSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K04120 · Nơi đặt lại gồm handleNextStep, handleFinalSubmit. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «submittedInfo» được cập nhật qua «setSubmittedInfo». K04121 · Nơi đặt lại gồm handleFinalSubmit. */
   const [submittedInfo, setSubmittedInfo] = useState<ServiceRegistrationInfo | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
+  /* Hiệu ứng liên quan đến «Promise.all», «serviceApi.categories», «serviceApi.currentRegistration» khi phụ thuộc thay đổi, gồm «revision», «user». Hàm trả về phụ trách dọn dẹp. K04123 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «!ignore && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «Promise.all», «serviceApi.categories», «serviceApi.currentRegistration», «serviceApi.myRegistrations».
+     * Các lời gọi cập nhật gồm «setCategories», «setRegState», «setMine», «setLoadError», «setLoading».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «ServiceRegistrationScreen».
+     * H04256 được tham chiếu từ ServiceRegistrationScreen.
+     */
     async function load() {
       try {
         const [cats, current, history] = await Promise.all([
@@ -156,11 +209,22 @@ export default function ServiceRegistrationScreen() {
     Object.values(identity).some(Boolean) ||
     documents.length > 0;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * Điểm gọi trong mã gồm «handleBack».
+   * H04257 nhận thao tác từ E04484.
+   */
   const leaveScreen = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/services' as Href);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submittedInfo || !isDirty».
+   * Điểm gọi chính gồm «leaveScreen», «Alert.alert».
+   * H04258 nhận thao tác từ E04488.
+   */
   const handleBack = () => {
     if (submittedInfo || !isDirty) {
       leaveScreen();
@@ -176,6 +240,11 @@ export default function ServiceRegistrationScreen() {
     );
   };
 
+  /*
+   * Chuẩn hóa hoặc chuyển đổi «buildFormInput» trong phạm vi «register.tsx».
+   * Điểm gọi trong mã gồm «handleNextStep», «handleStepperPress», «handleFinalSubmit».
+   * H04259 được tham chiếu từ handleNextStep, handleStepperPress.
+   */
   const buildFormInput = () => ({
     applicantName,
     categoryId,
@@ -195,6 +264,12 @@ export default function ServiceRegistrationScreen() {
     identity,
   });
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(stepErrors).length > 0», «step === 1», «step === 2».
+   * Điểm gọi chính gồm «Keyboard.dismiss», «validateRegistrationWizardStep», «buildFormInput», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setErrors», «setStep», «setSubmitError», «setReviewOpen».
+   * H04260 nhận thao tác từ E04513.
+   */
   const handleNextStep = () => {
     Keyboard.dismiss();
     const stepErrors = validateRegistrationWizardStep(step, buildFormInput());
@@ -213,6 +288,13 @@ export default function ServiceRegistrationScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «target < step», «target === step», «Object.keys(check).length > 0».
+   * Nhận «target: 1 | 2 | 3» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «validateRegistrationWizardStep», «buildFormInput».
+   * Các lời gọi cập nhật gồm «setErrors», «setStep».
+   * H04261 nhận thao tác từ E04489.
+   */
   const handleStepperPress = (target: 1 | 2 | 3) => {
     // Allow freely going back; never allow skipping forward past invalid steps
     if (target < step) {
@@ -237,6 +319,12 @@ export default function ServiceRegistrationScreen() {
   };
 
   // Service photos (Step 2)
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images.length >= 5 || submitting», «!perm.granted», «picked.canceled || !picked.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «Alert.alert», «ImagePicker.launchImageLibraryAsync», «Date.now», «validateServiceMediaFile», «valid.push».
+   * Các lời gọi cập nhật gồm «setErrors», «setImages».
+   * H04262 nhận thao tác từ E04502.
+   */
   const pickServiceImages = async () => {
     if (images.length >= 5 || submitting) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -274,6 +362,14 @@ export default function ServiceRegistrationScreen() {
   };
 
   // Verification documents (Step 3: Camera, Image Library, or Device File Picker including PDF)
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «err», «valid.length».
+   * Nhận «candidates: LocalMediaFile[]» từ bên gọi.
+   * Điểm gọi chính gồm «validateServiceMediaFile», «valid.push», «slice».
+   * Các lời gọi cập nhật gồm «setErrors», «setDocuments».
+   * Điểm gọi trong mã gồm «handleCaptureDocument», «handlePickDocumentImage», «handlePickDeviceFile».
+   * H04263 được tham chiếu từ handleCaptureDocument, handlePickDocumentImage.
+   */
   const appendDocuments = (candidates: LocalMediaFile[]) => {
     const valid: LocalMediaFile[] = [];
     for (const doc of candidates) {
@@ -290,6 +386,11 @@ export default function ServiceRegistrationScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «documents.length >= 5 || submitting», «!perm.granted», «res.canceled || !res.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «Alert.alert», «ImagePicker.launchCameraAsync», «appendDocuments», «Date.now».
+   * H04264 nhận thao tác từ E04508.
+   */
   const handleCaptureDocument = async () => {
     if (documents.length >= 5 || submitting) return;
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -310,6 +411,11 @@ export default function ServiceRegistrationScreen() {
     ]);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «documents.length >= 5 || submitting», «!perm.granted», «res.canceled || !res.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «Alert.alert», «ImagePicker.launchImageLibraryAsync», «appendDocuments», «res.assets.map», «Date.now».
+   * H04265 nhận thao tác từ E04509.
+   */
   const handlePickDocumentImage = async () => {
     if (documents.length >= 5 || submitting) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -334,6 +440,11 @@ export default function ServiceRegistrationScreen() {
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «documents.length >= 5 || submitting», «res.canceled || !res.assets?.length».
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «appendDocuments», «res.assets.map», «Date.now».
+   * H04266 nhận thao tác từ E04510.
+   */
   const handlePickDeviceFile = async () => {
     if (documents.length >= 5 || submitting) return;
     const res = await DocumentPicker.getDocumentAsync({
@@ -352,6 +463,14 @@ export default function ServiceRegistrationScreen() {
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «submitting», «result.canceled», «/\.png$/i.test(image.name)».
+   * Nhận «side: ServiceIdentitySide» từ bên gọi.
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «test», «validateServiceIdentityFile».
+   * Các lời gọi cập nhật gồm «setErrors», «setIdentity».
+   * Xử lý lỗi qua «catch».
+   * H04267 nhận thao tác từ E04506.
+   */
   const pickIdentity = async (side: ServiceIdentitySide) => {
     if (submitting) return;
     try {
@@ -375,6 +494,13 @@ export default function ServiceRegistrationScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || submitting», «Object.keys(s1).length || Object.keys(s2).length || Object.keys(s3).length», «!validated.ok».
+   * Điểm gọi chính gồm «buildFormInput», «validateRegistrationWizardStep», «validateServiceRegistrationForm», «serviceApi.submitRegistration», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setErrors», «setSubmitError», «setSubmitting», «setReviewOpen», «setIdentity», «setSubmittedInfo».
+   * Xử lý lỗi qua «err».
+   * H04268 nhận thao tác từ E04520.
+   */
   const handleFinalSubmit = async () => {
     if (lockRef.current || submitting) return;
     const formInput = buildFormInput();
@@ -416,6 +542,11 @@ export default function ServiceRegistrationScreen() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «Alert.alert».
+   * Nhận «item: ServiceRegistrationInfo» từ bên gọi.
+   * H04269 nhận thao tác từ E04491.
+   */
   const handleCancelPending = (item: ServiceRegistrationInfo) => {
     Alert.alert(
       'Hủy hồ sơ đang chờ duyệt?',
@@ -425,6 +556,12 @@ export default function ServiceRegistrationScreen() {
         {
           text: 'Xác nhận hủy',
           style: 'destructive',
+          /*
+           * Các điều kiện ảnh hưởng đến kết quả gồm «err instanceof Error».
+           * Điểm gọi chính gồm «serviceApi.cancelRegistration», «triggerHaptic», «Alert.alert».
+           * Các lời gọi cập nhật gồm «setRevision».
+           * Xử lý lỗi qua «err».
+           */
           onPress: async () => {
             try {
               await serviceApi.cancelRegistration(item.registrationId, item.revision);
@@ -454,7 +591,7 @@ export default function ServiceRegistrationScreen() {
     return (
       <SafeAreaView style={s.screen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.header}>
-          <AnimatedPressable style={s.backBtn} onPress={leaveScreen} accessibilityLabel="Quay lại">
+          <AnimatedPressable style={s.backBtn} /* xét router.canGoBack(). E04484 → H04257. */ onPress={leaveScreen} accessibilityLabel="Quay lại">
             <Feather name="arrow-left" size={20} color={SVC_INK} />
           </AnimatedPressable>
           <View style={{ flex: 1 }}>
@@ -472,7 +609,7 @@ export default function ServiceRegistrationScreen() {
           </Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => router.push('/login?redirect=%2Fservices%2Fregister')}
+            /* onPress của AnimatedPressable chuyển tới router.push. E04485. */ onPress={() => router.push('/login?redirect=%2Fservices%2Fregister')}
           >
             <Text style={s.primaryBtnText}>Đăng nhập ngay</Text>
           </AnimatedPressable>
@@ -527,7 +664,7 @@ export default function ServiceRegistrationScreen() {
           <View style={{ width: '100%', gap: 10 }}>
             <AnimatedPressable
               style={s.primaryBtn}
-              onPress={() => {
+              /* cập nhật qua setSubmittedInfo, setStep, setServiceName. E04486. */ onPress={() => {
                 setSubmittedInfo(null);
                 setStep(1);
                 setServiceName('');
@@ -542,7 +679,7 @@ export default function ServiceRegistrationScreen() {
             </AnimatedPressable>
             <AnimatedPressable
               style={s.secondaryCta}
-              onPress={() => router.replace('/services' as Href)}
+              /* onPress của AnimatedPressable chuyển tới router.replace. E04487. */ onPress={() => router.replace('/services' as Href)}
             >
               <Text style={s.secondaryCtaText}>Quay lại Dịch vụ</Text>
             </AnimatedPressable>
@@ -564,7 +701,7 @@ export default function ServiceRegistrationScreen() {
           style={s.backBtn}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
-          onPress={handleBack}
+          /* xét submittedInfo || !isDirty. E04488 → H04258. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={SVC_INK} />
         </AnimatedPressable>
@@ -587,7 +724,7 @@ export default function ServiceRegistrationScreen() {
                 style={s.stepItem}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                onPress={() => handleStepperPress(item.step)}
+                /* hiển thị phụ thuộc !loading && !loadError && !inReviewLocked · xét target < step · cập nhật qua setErrors, setStep. E04489 → H04261. */ onPress={() => handleStepperPress(item.step)}
               >
                 <View
                   style={[
@@ -628,7 +765,7 @@ export default function ServiceRegistrationScreen() {
           <Text style={s.centerSub}>{loadError}</Text>
           <AnimatedPressable
             style={s.primaryBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setLoading, setLoadError, setRevision. E04490. */ onPress={() => {
               setLoading(true);
               setLoadError(null);
               setRevision(r => r + 1);
@@ -672,7 +809,7 @@ export default function ServiceRegistrationScreen() {
                         <Text style={s.regNote}>Phản hồi Staff: {item.reviewNote}</Text>
                       )}
                       {item.status === 'PENDING' && (
-                        <AnimatedPressable onPress={() => handleCancelPending(item)}>
+                        <AnimatedPressable /* hiển thị phụ thuộc item.status === 'PENDING'. E04491 → H04269. */ onPress={() => handleCancelPending(item)}>
                           <Text style={s.cancelLink}>Hủy hồ sơ này</Text>
                         </AnimatedPressable>
                       )}
@@ -706,7 +843,7 @@ export default function ServiceRegistrationScreen() {
                     </Text>
                     <TextInput
                       value={applicantName}
-                      onChangeText={v => {
+                      /* «Họ tên người đại diện hoặc tên cơ sở» · hiển thị phụ thuộc nhánh của step === 1 · cập nhật qua setApplicantName, setErrors. E04492. */ onChangeText={v => {
                         setApplicantName(v);
                         setErrors(prev => ({ ...prev, applicantName: undefined }));
                       }}
@@ -726,7 +863,7 @@ export default function ServiceRegistrationScreen() {
                     </Text>
                     <TextInput
                       value={serviceName}
-                      onChangeText={v => {
+                      /* «VD: Giặt sấy An Tâm Hòa Lạc» · hiển thị phụ thuộc nhánh của step === 1 · cập nhật qua setServiceName, setErrors. E04493. */ onChangeText={v => {
                         setServiceName(v);
                         setErrors(prev => ({ ...prev, serviceName: undefined }));
                       }}
@@ -747,7 +884,7 @@ export default function ServiceRegistrationScreen() {
                     <AnimatedPressable
                       scaleTo={0.99}
                       style={[s.selectTrigger, errors.categoryId && s.inputErr]}
-                      onPress={() => {
+                      /* hiển thị phụ thuộc nhánh của step === 1 · cập nhật qua setCategorySheetOpen. E04494. */ onPress={() => {
                         Keyboard.dismiss();
                         setCategorySheetOpen(true);
                       }}
@@ -797,7 +934,7 @@ export default function ServiceRegistrationScreen() {
                     <TextInput
                       multiline
                       value={description}
-                      onChangeText={v => {
+                      /* «Mô tả dịch vụ, cách phục vụ và những ưu điểm của bạn...» · hiển thị phụ thuộc nhánh của step === 1 · cập nhật qua setDescription, setErrors. E04495. */ onChangeText={v => {
                         setDescription(v);
                         setErrors(prev => ({ ...prev, description: undefined }));
                       }}
@@ -844,7 +981,7 @@ export default function ServiceRegistrationScreen() {
                             key={id}
                             scaleTo={0.96}
                             style={[s.chip, active && s.chipActive]}
-                            onPress={() => {
+                            /* hiển thị phụ thuộc nhánh của step === 2 · cập nhật qua setPricingType, setPriceText, setPriceUnit. E04496 → H04970. */ onPress={() => {
                               void triggerHaptic('selection');
                               setPricingType(id);
                               if (id === 'NEGOTIABLE') {
@@ -874,7 +1011,7 @@ export default function ServiceRegistrationScreen() {
                         <View style={[s.moneyWrap, errors.priceText && s.inputErr]}>
                           <TextInput
                             value={priceText}
-                            onChangeText={v => {
+                            /* «VD: 200.000» · hiển thị phụ thuộc pricingType !== 'NEGOTIABLE' · cập nhật qua setPriceText, setErrors. E04497 → H05770. */ onChangeText={v => {
                               setPriceText(formatVndDigits(v));
                               setErrors(prev => ({ ...prev, priceText: undefined }));
                             }}
@@ -901,7 +1038,7 @@ export default function ServiceRegistrationScreen() {
                                 key={u}
                                 scaleTo={0.96}
                                 style={[s.chip, active && s.chipActive]}
-                                onPress={() => {
+                                /* hiển thị phụ thuộc pricingType !== 'NEGOTIABLE' · cập nhật qua setPriceUnit, setErrors. E04498 → H04970. */ onPress={() => {
                                   void triggerHaptic('selection');
                                   setPriceUnit(active ? '' : u);
                                   setErrors(prev => ({ ...prev, priceUnit: undefined }));
@@ -914,7 +1051,7 @@ export default function ServiceRegistrationScreen() {
                         </View>
                         <TextInput
                           value={priceUnit}
-                          onChangeText={v => {
+                          /* «Hoặc nhập đơn vị khác (2–20 ký tự)» · hiển thị phụ thuộc pricingType !== 'NEGOTIABLE' · cập nhật qua setPriceUnit, setErrors. E04499. */ onChangeText={v => {
                             setPriceUnit(v);
                             setErrors(prev => ({ ...prev, priceUnit: undefined }));
                           }}
@@ -951,7 +1088,7 @@ export default function ServiceRegistrationScreen() {
                           <Text style={s.selectedAreaText}>{area}</Text>
                           <Pressable
                             accessibilityLabel={`Bỏ khu vực ${area}`}
-                            onPress={() => {
+                            /* hiển thị phụ thuộc chosenAreaChips.length > 0 · cập nhật qua setAllAreas, setSelectedAreas, setCustomAreasText. E04500. */ onPress={() => {
                               if (allAreas) setAllAreas(false);
                               else if (selectedAreas.includes(area)) {
                                 setSelectedAreas(prev => prev.filter(a => a !== area));
@@ -972,7 +1109,7 @@ export default function ServiceRegistrationScreen() {
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={[s.areaPickerBtn, errors.serviceArea && s.inputErr]}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc nhánh của step === 2 · cập nhật qua setAreaSheetOpen. E04501. */ onPress={() => {
                       Keyboard.dismiss();
                       setAreaSheetOpen(true);
                     }}
@@ -994,7 +1131,7 @@ export default function ServiceRegistrationScreen() {
                   <View style={s.labelRow}>
                     <Text style={s.cardHeading}>Ảnh dịch vụ ({images.length}/5)</Text>
                     {images.length < 5 && (
-                      <AnimatedPressable style={s.smallMintBtn} onPress={pickServiceImages}>
+                      <AnimatedPressable style={s.smallMintBtn} /* hiển thị phụ thuộc images.length < 5 · xét images.length >= 5 || submitting · cập nhật qua setErrors, setImages. E04502 → H04262. */ onPress={pickServiceImages}>
                         <Feather name="image" size={14} color={SVC_TEAL} />
                         <Text style={s.smallMintText}>Chọn ảnh</Text>
                       </AnimatedPressable>
@@ -1010,7 +1147,7 @@ export default function ServiceRegistrationScreen() {
                           <Image source={{ uri: img.uri }} style={s.photoImg} contentFit="cover" />
                           <Pressable
                             style={s.removePhoto}
-                            onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
+                            /* hiển thị phụ thuộc images.length > 0 · cập nhật qua setImages. E04503. */ onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
                           >
                             <Feather name="x" size={12} color="#FFFFFF" />
                           </Pressable>
@@ -1038,7 +1175,7 @@ export default function ServiceRegistrationScreen() {
                     </Text>
                     <TextInput
                       value={contactPhone}
-                      onChangeText={v => {
+                      /* «VD: … hoặc +84912345678» · hiển thị phụ thuộc nhánh của step === 2 · cập nhật qua setContactPhone, setErrors. E04504. */ onChangeText={v => {
                         setContactPhone(v);
                         setErrors(prev => ({ ...prev, contactPhone: undefined }));
                       }}
@@ -1057,7 +1194,7 @@ export default function ServiceRegistrationScreen() {
                     <Text style={s.label}>Email liên hệ (không bắt buộc)</Text>
                     <TextInput
                       value={contactEmail}
-                      onChangeText={v => {
+                      /* hiển thị phụ thuộc nhánh của step === 2 · cập nhật qua setContactEmail, setErrors. E04505. */ onChangeText={v => {
                         setContactEmail(v);
                         setErrors(prev => ({ ...prev, contactEmail: undefined }));
                       }}
@@ -1090,7 +1227,7 @@ export default function ServiceRegistrationScreen() {
                             style={s.docActionBtn}
                             accessibilityRole="button"
                             accessibilityLabel={`${file ? 'Thay' : 'Chọn'} ảnh ${label}`}
-                            onPress={() => void pickIdentity(side)}
+                            /* hiển thị phụ thuộc nhánh của step === 2 · xét submitting · cập nhật qua setErrors, setIdentity. E04506 → H04267. */ onPress={() => void pickIdentity(side)}
                           >
                             <Feather name="image" size={15} color={SVC_TEAL} />
                             <Text style={s.docActionText}>{file ? 'Thay ảnh' : 'Chọn ảnh'}</Text>
@@ -1100,7 +1237,7 @@ export default function ServiceRegistrationScreen() {
                               style={s.docActionBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Bỏ ảnh ${label}`}
-                              onPress={() => setIdentity(previous => ({ ...previous, [side]: undefined }))}
+                              /* hiển thị phụ thuộc file · cập nhật qua setIdentity. E04507. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setIdentity(previous => ({ ...previous, [side]: undefined }))}
                             >
                               <Feather name="x" size={15} color={SVC_TEAL} />
                               <Text style={s.docActionText}>Bỏ ảnh</Text>
@@ -1126,15 +1263,15 @@ export default function ServiceRegistrationScreen() {
 
                   {documents.length < 5 && (
                     <View style={s.docUploadBtns}>
-                      <AnimatedPressable style={s.docActionBtn} onPress={handleCaptureDocument}>
+                      <AnimatedPressable style={s.docActionBtn} /* hiển thị phụ thuộc documents.length < 5 · xét documents.length >= 5 || submitting. E04508 → H04264. */ onPress={handleCaptureDocument}>
                         <Feather name="camera" size={15} color={SVC_TEAL} />
                         <Text style={s.docActionText}>Chụp ảnh</Text>
                       </AnimatedPressable>
-                      <AnimatedPressable style={s.docActionBtn} onPress={handlePickDocumentImage}>
+                      <AnimatedPressable style={s.docActionBtn} /* hiển thị phụ thuộc documents.length < 5 · xét documents.length >= 5 || submitting. E04509 → H04265. */ onPress={handlePickDocumentImage}>
                         <Feather name="image" size={15} color={SVC_TEAL} />
                         <Text style={s.docActionText}>Thư viện</Text>
                       </AnimatedPressable>
-                      <AnimatedPressable style={s.docActionBtn} onPress={handlePickDeviceFile}>
+                      <AnimatedPressable style={s.docActionBtn} /* hiển thị phụ thuộc documents.length < 5 · xét documents.length >= 5 || submitting. E04510 → H04266. */ onPress={handlePickDeviceFile}>
                         <Feather name="file-plus" size={15} color={SVC_TEAL} />
                         <Text style={s.docActionText}>Chọn tệp</Text>
                       </AnimatedPressable>
@@ -1166,7 +1303,7 @@ export default function ServiceRegistrationScreen() {
                             <AnimatedPressable
                               style={s.docDeleteBtn}
                               accessibilityLabel={`Xóa tài liệu ${doc.fileName}`}
-                              onPress={() =>
+                              /* hiển thị phụ thuộc documents.length > 0 · cập nhật qua setDocuments. E04511. */ onPress={() =>
                                 setDocuments(prev => prev.filter((_, i) => i !== idx))
                               }
                             >
@@ -1191,7 +1328,7 @@ export default function ServiceRegistrationScreen() {
                 <AnimatedPressable
                   scaleTo={0.97}
                   style={s.backStepBtn}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc step > 1 · cập nhật qua setErrors, setStep. E04512 → H04970. */ onPress={() => {
                     void triggerHaptic('selection');
                     setErrors({});
                     setStep(prev => (prev === 3 ? 2 : 1));
@@ -1205,7 +1342,7 @@ export default function ServiceRegistrationScreen() {
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.primaryBtn}
-                onPress={handleNextStep}
+                /* hiển thị phụ thuộc !inReviewLocked · xét Object.keys(stepErrors).length > 0 · cập nhật qua setErrors, setStep, setSubmitError. E04513 → H04260. */ onPress={handleNextStep}
               >
                 <Text style={s.primaryBtnText}>
                   {step === 3 ? 'Kiểm tra hồ sơ' : 'Tiếp tục'}
@@ -1224,11 +1361,11 @@ export default function ServiceRegistrationScreen() {
             visible={categorySheetOpen}
             categories={categories}
             selectedId={categoryId}
-            onSelect={id => {
+            /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setCategoryId, setErrors. E04514. */ onSelect={id => {
               setCategoryId(id);
               setErrors(prev => ({ ...prev, categoryId: undefined }));
             }}
-            onClose={() => setCategorySheetOpen(false)}
+            /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setCategorySheetOpen. E04515. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setCategorySheetOpen(false)}
           />
 
           {areaSheetOpen && (
@@ -1237,8 +1374,8 @@ export default function ServiceRegistrationScreen() {
               initialAllAreas={allAreas}
               initialSelected={selectedAreas}
               initialCustomText={customAreasText}
-              onClose={() => setAreaSheetOpen(false)}
-              onApply={next => {
+              /* hiển thị phụ thuộc areaSheetOpen · cập nhật qua setAreaSheetOpen. E04516. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setAreaSheetOpen(false)}
+              /* hiển thị phụ thuộc areaSheetOpen · cập nhật qua setAllAreas, setSelectedAreas, setCustomAreasText. E04517. */ onApply={next => {
                 setAllAreas(next.allAreas);
                 setSelectedAreas(next.selectedAreas);
                 setCustomAreasText(next.customAreasText);
@@ -1267,16 +1404,16 @@ export default function ServiceRegistrationScreen() {
             contactEmail={contactEmail}
             imageCount={images.length}
             documentCount={documents.length}
-            onEditStep={target => {
+            /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setReviewOpen, setSubmitError, setStep. E04518. */ onEditStep={target => {
               setReviewOpen(false);
               setSubmitError(null);
               setStep(target);
             }}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của loadError · cập nhật qua setReviewOpen, setSubmitError. E04519. */ onClose={() => {
               setReviewOpen(false);
               setSubmitError(null);
             }}
-            onSubmit={handleFinalSubmit}
+            /* hiển thị phụ thuộc nhánh của loadError · xét lockRef.current || submitting · cập nhật qua setErrors, setSubmitError, setSubmitting. E04520 → H04268. */ onSubmit={handleFinalSubmit}
           />
         </KeyboardAvoidingView>
       )}

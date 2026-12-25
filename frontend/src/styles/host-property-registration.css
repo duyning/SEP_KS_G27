@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · nhà trọ · đăng ký với nhóm bộ chọn như «.property-registration», «.registration-breadcrumb», «.registration-header», «.registration-badge».
+ * host-property-registration.css · F00700 · docs/modules/M05.md.
+ */
 .property-registration { max-width: 1440px; margin: 0 auto; color: #0f172a; font-size: 14px; line-height: 1.6; }
 .property-registration *, .property-registration *::before, .property-registration *::after { box-sizing: border-box; letter-spacing: 0; }
 .registration-breadcrumb { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 13px; color: #64748b; }

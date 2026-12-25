@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho tìm phòng với nhóm bộ chọn như «.acc-search», «.acc-header», «.acc-search-layout», «.acc-filters».
+ * Được tham chiếu từ «AccommodationCard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * accommodations.css · F00642 · docs/modules/M05.md.
+ */
 .acc-search,.acc-detail{max-width:1240px;margin:0 auto;padding:28px 20px 48px;color:#0f172a}
 .acc-header{margin-bottom:24px}.acc-header h1{font-size:26px;font-weight:800;margin:0 0 8px}.acc-header p,.acc-count{color:#64748b;font-size:14px}
 .acc-search-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px}

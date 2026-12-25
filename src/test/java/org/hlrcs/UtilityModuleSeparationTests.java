@@ -1,3 +1,10 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Kiểm thử.
+ * Bao phủ các hành vi của điện nước qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRole.java», «UserStatus.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «UtilityModuleSeparationTests», «host», «call», «electricityUsesContractRateAndHandoverForEachRoomWithoutPropertySettings», «waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts», «fullSeparatedElectricityWaterConfigAndIndependentBillingLifecycle», «independentElectricityAndWaterSettingsPlusMinimumWaterCubicMeters».
+ * UtilityModuleSeparationTests.java · F01940 · docs/modules/M01.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -29,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của điện nước. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false"})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -44,6 +52,12 @@ class UtilityModuleSeparationTests {
     @Autowired Environment env;
     final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «UtilityModuleSeparationTests.electricityUsesContractRateAndHandoverForEachRoomWithoutPropertySettings», «UtilityModuleSeparationTests.waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts», «UtilityModuleSeparationTests.fullSeparatedElectricityWaterConfigAndIndependentBillingLifecycle».
+     * H10117 · users.
+     */
     private User host() {
         return users.save(User.builder()
                 .email("utilv2-" + UUID.randomUUID() + "@test.invalid")
@@ -54,6 +68,12 @@ class UtilityModuleSeparationTests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «UtilityModuleSeparationTests.electricityUsesContractRateAndHandoverForEachRoomWithoutPropertySettings», «UtilityModuleSeparationTests.waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts», «UtilityModuleSeparationTests.fullSeparatedElectricityWaterConfigAndIndependentBillingLifecycle».
+     */
     private HttpResponse<String> call(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -63,6 +83,7 @@ class UtilityModuleSeparationTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «month.atDay». H10119 · properties, room_types, rooms. T01137 đối chiếu qua assertEquals, assertTrue, checkout.statusCode. */
     @Test
     void electricityUsesContractRateAndHandoverForEachRoomWithoutPropertySettings() throws Exception {
         var owner = host();
@@ -148,6 +169,7 @@ class UtilityModuleSeparationTests {
         assertEquals(5000, finalRows.get(2).path("unitPrice").asInt());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «month.atDay». H10120 · properties, room_types, rooms. T01138 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts() throws Exception {
         var owner = host();
@@ -229,6 +251,7 @@ class UtilityModuleSeparationTests {
         assertEquals("24000", after.path("amount").asText());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «currentMonth.toString». H10121 · properties, room_types, rooms. T01139 đối chiếu qua assertEquals, assertFalse, failNoBase.statusCode. */
     @Test
     void fullSeparatedElectricityWaterConfigAndIndependentBillingLifecycle() throws Exception {
         var owner = host();
@@ -394,6 +417,7 @@ class UtilityModuleSeparationTests {
         assertEquals("3500", json.readTree(elecCheckAgain.body()).path("data").path("rows").get(0).path("unitPrice").asText());
     }
 
+    /* Thao tác chính đi qua «host», «tokens.generateTokenFromUser», «YearMonth.now», «ZoneId.of», «currentMonth.toString». H10122 · properties, room_types, rooms. T01140 đối chiếu qua assertEquals. */
     @Test
     void independentElectricityAndWaterSettingsPlusMinimumWaterCubicMeters() throws Exception {
         var owner = host();

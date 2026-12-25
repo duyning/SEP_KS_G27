@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác phòng · loại cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «utilities-v2.js».
+ * Được tham chiếu từ «AccommodationRecommendations.jsx», «MultiFloorRoomSetup.jsx», «PublicPropertyCard.jsx», «RoomBatchSetup.jsx», «RoomBillingPage.jsx», «RoomDetailModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «money», «emptyRoomType», «editRoomType», «validateRoomPhotos», «validateRoomType», «roomTypePayload».
+ * room-types.js · F00611 · docs/modules/M05.md.
+ */
 import { WATER_METHOD_META, waterMethodMeta } from './utilities-v2.js';
 
 export const ROOM_AMENITIES = [
@@ -15,14 +23,38 @@ export const ROOM_AMENITY_GROUPS = [
   ['Bếp & Vệ sinh', ['kitchen','refrigerator','inductionCooker','microwave','kitchenHood','washingMachine','privateBathroom','privateDrying']],
 ];
 const SERVICE_COSTS = ['electricityPrice', 'waterPrice', 'internetPrice', 'servicePrice'];
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * H03331 được tham chiếu từ MultiFloorRoomSetup, PublicPropertyDetail.
+ */
 export const money = value => value == null ? 'Chưa có dữ liệu' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
+/*
+ * Xử lý «emptyRoomType» trong phạm vi phòng · loại.
+ * Điểm gọi trong mã gồm «editRoomType».
+ * H03332 được tham chiếu từ readDraft, RoomTypeCreateModal.
+ */
 export const emptyRoomType = () => ({ roomType:'', areaSqm:'', capacity:'2', price:'', deposit:'', imageUrl:'', description:'', amenities:[], electricityPrice:'', waterPrice:'', waterCalculationMethod:'METER_BASED', internetPrice:'', servicePrice:'', photos:[], retainedImages:[] });
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «type[key]==null».
+ * Nhận «type» · loại từ bên gọi.
+ * Điểm gọi chính gồm «emptyRoomType», «String», «waterMethodMeta».
+ * H03333 được tham chiếu từ RoomTypeCreateModal.
+ */
 export function editRoomType(type) {
   const data=emptyRoomType();
   for(const key of ['roomType','areaSqm','capacity','price','deposit','imageUrl','description','electricityPrice','waterPrice','internetPrice','servicePrice']) data[key]=type[key]==null?'':String(type[key]);
   data.waterCalculationMethod = waterMethodMeta(type.waterCalculationMethod).id;
   data.amenities=[...(type.amenities||[])];data.retainedImages=[...(type.images||[])];return data;
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «total>10», «maxImages!=null&&total>existingCount&&total>maxImages», «biểu thức tại chỗ».
+ * Nhận «photos», «retained=[]», «{ maxImages = null, existingCount = 0 } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «photos.some», «includes».
+ * Điểm gọi trong mã gồm «validateRoomType».
+ * H03334 được tham chiếu từ addPhotos, validateRoomType.
+ */
 export function validateRoomPhotos(photos, retained=[], { maxImages = null, existingCount = 0 } = {}) {
   const total = photos.length + retained.length;
   if(total>10)return 'Mỗi loại phòng tối đa 10 ảnh.';
@@ -30,6 +62,13 @@ export function validateRoomPhotos(photos, retained=[], { maxImages = null, exis
   if(photos.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024))return 'Chọn ảnh JPG, PNG hoặc WEBP, mỗi ảnh không rỗng và tối đa 5 MB.';
   return '';
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «photoError», «requireDetails && !photoError && !data.photos?.length && !data.retainedImages?.length», «data.roomType.trim().length < 3 || data.roomType.trim().length > 100».
+ * Nhận «data», «{ requireDetails = false, maxImages = null, existingCount = 0 } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «validateRoomPhotos», «data.roomType.trim», «test», «SERVICE_COSTS.includes», «data.imageUrl.trim», «data.amenities.some».
+ * Xử lý lỗi qua «Error», «catch».
+ * H03335 được tham chiếu từ MultiFloorRoomSetup, generateDescription.
+ */
 export function validateRoomType(data, { requireDetails = false, maxImages = null, existingCount = 0 } = {}) {
   const errors = {};
   const photoError=validateRoomPhotos(data.photos||[],data.retainedImages||[],{ maxImages, existingCount });if(photoError)errors.photos=photoError;
@@ -54,6 +93,12 @@ export function validateRoomType(data, { requireDetails = false, maxImages = nul
   else if (requireDetails && !data.amenities.length) errors.amenities = 'Chọn ít nhất 1 tiện nghi có sẵn.';
   return errors;
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data[key] === ''».
+ * Nhận «data», «propertyId» · nhà trọ từ bên gọi.
+ * Điểm gọi chính gồm «waterMethodMeta», «map», «data.roomType.trim», «data.imageUrl.trim», «data.description.trim», «Number».
+ * H03336 được tham chiếu từ save, submit.
+ */
 export function roomTypePayload(data, propertyId) {
   const {photos,retainedImages,...fields}=data;
   const value = { ...fields, waterCalculationMethod: waterMethodMeta(data.waterCalculationMethod).id, retainedImageIds:(retainedImages||[]).map(image=>image.imageId), propertyId, roomType:data.roomType.trim(), imageUrl:data.imageUrl.trim(), description:data.description.trim(), areaSqm:Number(data.areaSqm), capacity:Number(data.capacity) };

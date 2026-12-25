@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý chủ trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-viewings.ts».
+ * Được tham chiếu từ «viewings-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostAppointmentCalendarProps», «CalendarDots», «WeeklyStrip», «panResponder», «onMoveShouldSetPanResponder», «onPanResponderRelease», «MonthlyGrid».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * host-appointment-calendar.tsx · F01049 · docs/modules/M11.md.
+ */
 import { memo, useMemo } from 'react';
 import { PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -23,6 +32,7 @@ import {
   type HostPropertySummary,
 } from '@/services/host-viewings';
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ. */
 export interface HostAppointmentCalendarProps {
   selectedDay: string;
   todayKey: string;
@@ -38,6 +48,12 @@ export interface HostAppointmentCalendarProps {
 
 const layoutTransition = LinearTransition.duration(210).reduceMotion(ReduceMotion.System);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!propertyIds.length», «isSelected».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «propertyIds.slice», «visible.map», «propertyColors.get».
+ * Trả về cây giao diện cho React render.
+ */
 function CalendarDots({
   propertyIds,
   propertyColors,
@@ -75,7 +91,7 @@ function CalendarDots({
   );
 }
 
-const WeeklyStrip = memo(function WeeklyStrip({
+const WeeklyStrip = memo(/* Các điều kiện ảnh hưởng đến kết quả gồm «isSelected», «count > 99». Nhận «giá trị theo khai báo» từ bên gọi. Hook và phụ thuộc trực tiếp gồm «useMemo [onSwipeWeek]». Điểm gọi chính gồm «PanResponder.create», «reduceMotion», «FadeIn.duration», «weekDays.map», «dayMarkers.get», «formatDateKeyVi». Trả về cây giao diện cho React render. */ function WeeklyStrip({
   weekDays,
   selectedDay,
   todayKey,
@@ -92,11 +108,22 @@ const WeeklyStrip = memo(function WeeklyStrip({
   onSelectDay(dateKey: string): void;
   onSwipeWeek(deltaWeeks: -1 | 1): void;
 }) {
+  /* Tính lại «panResponder» khi phụ thuộc thay đổi, gồm «onSwipeWeek». */
+  /* Điểm gọi chính gồm «PanResponder.create». */
   const panResponder = useMemo(
     () =>
       PanResponder.create({
+        /*
+         * Xử lý thao tác «onMoveShouldSetPanResponder» trong phạm vi chủ trọ.
+         * Nhận «_evt», «gesture» từ bên gọi.
+         */
         onMoveShouldSetPanResponder: (_evt, gesture) =>
           Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «gesture.dx <= -36», «gesture.dx >= 36».
+         * Nhận «_evt», «gesture» từ bên gọi.
+         * Điểm gọi chính gồm «triggerHaptic», «onSwipeWeek».
+         */
         onPanResponderRelease: (_evt, gesture) => {
           if (gesture.dx <= -36) {
             triggerHaptic('selection');
@@ -129,7 +156,7 @@ const WeeklyStrip = memo(function WeeklyStrip({
             <AnimatedPressable
               key={cell.dateKey}
               scaleTo={0.95}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelectDay. E04964 → H04970. */ onPress={() => {
                 triggerHaptic('selection');
                 onSelectDay(cell.dateKey);
               }}
@@ -190,7 +217,7 @@ const WeeklyStrip = memo(function WeeklyStrip({
   );
 });
 
-const MonthlyGrid = memo(function MonthlyGrid({
+const MonthlyGrid = memo(/* Điểm gọi chính gồm «buildMonthGrid», «out.push», «cells.slice», «reduceMotion», «FadeIn.duration», «FadeOut.duration». Nhận «giá trị theo khai báo» từ bên gọi. Hook và phụ thuộc trực tiếp gồm «useMemo [monthKey]», «useMemo [cells]». Trả về cây giao diện cho React render. */ function MonthlyGrid({
   monthKey,
   selectedDay,
   todayKey,
@@ -205,7 +232,11 @@ const MonthlyGrid = memo(function MonthlyGrid({
   propertyColors: Map<number, string>;
   onSelectDay(dateKey: string, collapseAfter?: boolean): void;
 }) {
+  /* Tính lại «cells» khi phụ thuộc thay đổi, gồm «monthKey». */
+  /* Điểm gọi chính gồm «buildMonthGrid». */
   const cells = useMemo(() => buildMonthGrid(monthKey), [monthKey]);
+  /* Tính lại «rows» khi phụ thuộc thay đổi, gồm «cells». */
+  /* Điểm gọi chính gồm «out.push», «cells.slice». */
   const rows = useMemo(() => {
     const out: CalendarCell[][] = [];
     for (let i = 0; i < cells.length; i += 7) {
@@ -240,7 +271,7 @@ const MonthlyGrid = memo(function MonthlyGrid({
               <AnimatedPressable
                 key={cell.dateKey}
                 scaleTo={0.94}
-                onPress={() => {
+                /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelectDay. E04965 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   onSelectDay(cell.dateKey, true);
                 }}
@@ -277,6 +308,13 @@ const MonthlyGrid = memo(function MonthlyGrid({
   );
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «expanded».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [selectedDay]».
+ * Điểm gọi chính gồm «selectedDay.slice», «buildWeekDays», «formatMonthTitleVi», «legendProperties.map», «propertyColors.get».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostAppointmentCalendar({
   selectedDay,
   todayKey,
@@ -290,9 +328,17 @@ export function HostAppointmentCalendar({
   onQuickSelectProperty,
 }: HostAppointmentCalendarProps) {
   const activeMonth = selectedDay.slice(0, 7);
+  /* Tính lại «weekDays» khi phụ thuộc thay đổi, gồm «selectedDay». */
+  /* Điểm gọi chính gồm «buildWeekDays». */
   const weekDays = useMemo(() => buildWeekDays(selectedDay), [selectedDay]);
   const showTodayBtn = selectedDay !== todayKey;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «expanded».
+   * Nhận «delta: -1 | 1» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «shiftMonthKey», «onSelectDay», «shiftDateKey».
+   * H04496 nhận thao tác từ E04968, E04969.
+   */
   const handleStep = (delta: -1 | 1) => {
     triggerHaptic('selection');
     if (expanded) {
@@ -303,6 +349,11 @@ export function HostAppointmentCalendar({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «onSelectDay», «shiftDateKey».
+   * Nhận «deltaWeeks: -1 | 1» từ bên gọi.
+   * H04497 nhận thao tác từ E04972.
+   */
   const handleSwipeWeek = (deltaWeeks: -1 | 1) => {
     onSelectDay(shiftDateKey(selectedDay, deltaWeeks * 7), false);
   };
@@ -312,7 +363,7 @@ export function HostAppointmentCalendar({
       {/* Calendar Header Row */}
       <View style={styles.headerRow}>
         <AnimatedPressable
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới triggerHaptic, onToggleExpand. E04966 → H04970. Tra nơi truyền E05738. */ onPress={() => {
             triggerHaptic('selection');
             onToggleExpand();
           }}
@@ -334,7 +385,7 @@ export function HostAppointmentCalendar({
         <View style={styles.navGroup}>
           {showTodayBtn && (
             <AnimatedPressable
-              onPress={() => {
+              /* hiển thị phụ thuộc showTodayBtn. E04967 → H04970. Tra nơi truyền E05739. */ onPress={() => {
                 triggerHaptic('selection');
                 onSelectDay(todayKey, false);
               }}
@@ -346,7 +397,7 @@ export function HostAppointmentCalendar({
             </AnimatedPressable>
           )}
           <AnimatedPressable
-            onPress={() => handleStep(-1)}
+            /* xét expanded. E04968 → H04496. Tra nơi truyền E05739. */ onPress={() => handleStep(-1)}
             accessibilityRole="button"
             accessibilityLabel={expanded ? 'Tháng trước' : 'Tuần trước'}
             style={styles.navIconBtn}
@@ -354,7 +405,7 @@ export function HostAppointmentCalendar({
             <Feather name="chevron-left" size={18} color={c.forestInk} />
           </AnimatedPressable>
           <AnimatedPressable
-            onPress={() => handleStep(1)}
+            /* xét expanded. E04969 → H04496. Tra nơi truyền E05739. */ onPress={() => handleStep(1)}
             accessibilityRole="button"
             accessibilityLabel={expanded ? 'Tháng sau' : 'Tuần sau'}
             style={styles.navIconBtn}
@@ -372,7 +423,7 @@ export function HostAppointmentCalendar({
           todayKey={todayKey}
           dayMarkers={dayMarkers}
           propertyColors={propertyColors}
-          onSelectDay={onSelectDay}
+          /* hiển thị phụ thuộc nhánh của expanded. E04970. Tra nơi truyền E05739. */ onSelectDay={onSelectDay}
         />
       ) : (
         <WeeklyStrip
@@ -381,8 +432,8 @@ export function HostAppointmentCalendar({
           todayKey={todayKey}
           dayMarkers={dayMarkers}
           propertyColors={propertyColors}
-          onSelectDay={key => onSelectDay(key, false)}
-          onSwipeWeek={handleSwipeWeek}
+          /* hiển thị phụ thuộc nhánh của expanded. E04971. Tra nơi truyền E05739. */ onSelectDay={key => onSelectDay(key, false)}
+          /* hiển thị phụ thuộc nhánh của expanded. E04972 → H04497. Tra nơi truyền E05739. */ onSwipeWeek={handleSwipeWeek}
         />
       )}
 
@@ -400,7 +451,7 @@ export function HostAppointmentCalendar({
               <AnimatedPressable
                 key={prop.propertyId}
                 disabled={!onQuickSelectProperty}
-                onPress={() => {
+                /* khóa khi !onQuickSelectProperty · hiển thị phụ thuộc legendProperties.length > 1. E04973 → H04970. Tra nơi truyền E05740. */ onPress={() => {
                   if (!onQuickSelectProperty) return;
                   triggerHaptic('selection');
                   onQuickSelectProperty(selected ? null : prop.propertyId);

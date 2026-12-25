@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu · đối soát.
+ * Phụ thuộc nội bộ gồm «DocumentDtos.java».
+ * Được tham chiếu từ «DocumentProcessingOrchestrator.java», «DocumentIntelligenceBenchmarkTest.java», «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentReconciliationEngine», «SourceCandidate», «reconcileField», «reconcileIdentity», «reconcileContract», «addCandidate», «pickPreferred».
+ * DocumentReconciliationEngine.java · F01427 · docs/modules/M02.md.
+ */
 package org.hlrcs.document.reconciliation;
 
 import org.hlrcs.document.dto.DocumentDtos.ExtractedField;
@@ -8,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.text.Normalizer;
 import java.util.*;
 
+/* Cung cấp «DocumentReconciliationEngine» trong phạm vi tài liệu · đối soát. */
 /**
  * Multi-source reconciliation engine for Identity Cards and Rental Contracts.
  * Compares ZXing QR, PaddleOCR, VLM, DOCX/PDF text, and Regex outputs.
@@ -20,6 +29,7 @@ import java.util.*;
 @Component
 public class DocumentReconciliationEngine {
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SourceCandidate». */
     public record SourceCandidate(String source, String rawValue, String normalizedValue, Double confidence, Integer page) {}
 
     private static final Set<String> CRITICAL_FIELDS = Set.of(
@@ -29,6 +39,13 @@ public class DocumentReconciliationEngine {
             "electricityPrice", "waterPrice", "initialElectricityReading", "initialWaterReading"
     );
 
+    /*
+     * Thao tác chính đi qua «candidates.stream», «c.rawValue», «nonBlank.isEmpty», «effectiveVal», «sourceValues.put».
+     * Đầu vào gồm «fieldName» (String), «candidates» (List<SourceCandidate>).
+     * Trả về «ExtractedField».
+     * Điểm dừng trong thân hàm gồm «(nonBlank.isEmpty()) → trả về sớm», «(canonicalValues.size() == 1) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileIdentity», «DocumentReconciliationEngine.reconcileContract».
+     */
     public ExtractedField reconcileField(String fieldName, List<SourceCandidate> candidates) {
         List<SourceCandidate> nonBlank = candidates == null ? List.of() : candidates.stream()
                 .filter(c -> c != null && c.rawValue() != null && !c.rawValue().isBlank())
@@ -119,6 +136,12 @@ public class DocumentReconciliationEngine {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «addCandidate», «out.put», «reconcileField».
+     * Đầu vào gồm «qrFields» (Map<String, String>), «paddleOcrFields» (Map<String, String>), «vlmFields» (Map<String, String>).
+     * Trả về «Map<String, ExtractedField>» với các giá trị trực tiếp như «out».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runIdentityPipeline».
+     */
     public Map<String, ExtractedField> reconcileIdentity(
             Map<String, String> qrFields,
             Map<String, String> paddleOcrFields,
@@ -140,6 +163,12 @@ public class DocumentReconciliationEngine {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «allKeys.addAll», «primaryFields.keySet», «secondaryFields.keySet», «addCandidate», «out.put».
+     * Đầu vào gồm «primaryFields» (Map<String, String>), «primarySource» (String), «secondaryFields» (Map<String, String>), «secondarySource» (String).
+     * Trả về «Map<String, ExtractedField>» với các giá trị trực tiếp như «out».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.runContractPipeline».
+     */
     public Map<String, ExtractedField> reconcileContract(
             Map<String, String> primaryFields,
             String primarySource,
@@ -170,6 +199,12 @@ public class DocumentReconciliationEngine {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «map.get», «val.isBlank», «list.add», «val.strip».
+     * Đầu vào gồm «list» (List<SourceCandidate>), «source» (String), «map» (Map<String, String>), «key» (String), «conf» (Double).
+     * Điểm dừng trong thân hàm gồm «(map == null || source == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileIdentity», «DocumentReconciliationEngine.reconcileContract».
+     */
     private static void addCandidate(List<SourceCandidate> list, String source, Map<String, String> map, String key, Double conf) {
         if (map == null || source == null) return;
         String val = map.get(key);
@@ -178,6 +213,12 @@ public class DocumentReconciliationEngine {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «candidates.stream», «Comparator.comparingInt», «priority.indexOf», «c.source», «candidates.get».
+     * Đầu vào gồm «candidates» (List<SourceCandidate>).
+     * Trả về «SourceCandidate».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileField».
+     */
     private static SourceCandidate pickPreferred(List<SourceCandidate> candidates) {
         List<String> priority = List.of("ZXING_QR", "DOCX_TEXT", "PDF_TEXT", "PADDLE_OCR", "VLM", "REGEX");
         return candidates.stream()
@@ -188,12 +229,25 @@ public class DocumentReconciliationEngine {
                 .orElse(candidates.get(0));
     }
 
+    /*
+     * Thao tác chính đi qua «c.normalizedValue», «c.rawValue».
+     * Đầu vào gồm «c» (SourceCandidate).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileField».
+     */
     private static String effectiveVal(SourceCandidate c) {
         return (c.normalizedValue() != null && !c.normalizedValue().isBlank())
                 ? c.normalizedValue().strip()
                 : c.rawValue().strip();
     }
 
+    /*
+     * Thao tác chính đi qua «fieldName.toLowerCase», «lowerField.contains», «value.replaceAll», «Normalizer.normalize», «decomposed.toUpperCase».
+     * Đầu vào gồm «fieldName» (String), «value» (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(value == null) → trả về sớm», «(lowerField.contains(…) || lowerField.contains(…) || lowerField.contains(…) || lowerField.contains(…)) → trả về sớm», «(lowerField.contains(…) || lowerField.contains(…) || lowerField.contains(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileField».
+     */
     private static String canonicalize(String fieldName, String value) {
         if (value == null) return "";
         String lowerField = fieldName.toLowerCase();
@@ -210,6 +264,12 @@ public class DocumentReconciliationEngine {
         return decomposed.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", " ").trim();
     }
 
+    /*
+     * Thao tác chính đi qua «raw.strip», «s.length», «s.substring».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «DocumentReconciliationEngine.reconcileField».
+     */
     private static String snippet(String raw) {
         String s = raw.strip();
         return s.length() <= 120 ? s : s.substring(0, 120);

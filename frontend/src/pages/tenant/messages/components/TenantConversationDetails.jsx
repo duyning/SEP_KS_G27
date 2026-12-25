@@ -1,5 +1,15 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho người thuê · hội thoại.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «MessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AccordionSection», «TenantConversationDetails», «toggleSection», «handleDownloadFile».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantConversationDetails.jsx · F00535 · docs/modules/M13.md. Các thao tác có thể đi qua A00242, A00226.
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTenantBillingAccess } from '../../../../context/TenantBillingAccess.jsx';
 import {
   Building2,
   ChevronDown,
@@ -21,6 +31,11 @@ import {
   messagingHubApi,
 } from '../../../../services/messaging.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «open».
+ * Nhận «{ id, icon: Icon, title, count = null, open, onToggle, children }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle, children }) {
   return (
     <section className={`tm-acc ${open ? 'is-open' : ''}`}>
@@ -29,7 +44,7 @@ function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle,
         className="tm-acc-trigger"
         aria-expanded={open}
         aria-controls={`tm-acc-body-${id}`}
-        onClick={onToggle}
+        /* onClick của button chuyển tới onToggle. E03615. */ onClick={onToggle}
       >
         <span className="tm-acc-title">
           <Icon size={14} aria-hidden="true" />
@@ -47,6 +62,12 @@ function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle,
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'GROUP'», «matchedLandlord», «groupDetail.summary.myRoomNumber».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «groupDetail.members.map», «toUpperCase», «m.name.charAt», «groupDetail.pinnedMessages.map», «map».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Tenant-only right conversation details panel (V2 §18 & §19).
  * Strictly enforces tenant permissions: NO group rename, NO member removal,
@@ -64,20 +85,37 @@ export default function TenantConversationDetails({
   onOpenMyReports,
   onClose,
 }) {
+  const canViewBills = useTenantBillingAccess();
   // Collapse accordions by default to keep panel clean and compact (per V2 §18)
+  /* Trạng thái «openSections» được cập nhật qua «setOpenSections». K03285 · Nơi đặt lại gồm toggleSection. */
   const [openSections, setOpenSections] = useState({
     members: false,
     pinned: false,
     incidents: false,
     files: false,
   });
+  /* Trạng thái «error» được cập nhật qua «setError». K03286 · Nơi đặt lại gồm handleDownloadFile. */
   const [error, setError] = useState('');
 
+  /*
+   * Đồng bộ hoặc cập nhật «toggleSection» trong phạm vi người thuê · hội thoại.
+   * Nhận «key» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setOpenSections».
+   * H02598 nhận thao tác từ E03622, E03623, E03624.
+   */
   const toggleSection = key =>
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
 
   const sharedFiles = mode === 'GROUP' ? groupDetail?.sharedAttachments || [] : directAttachments;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'GROUP'».
+   * Nhận «file» · tệp từ bên gọi.
+   * Điểm gọi chính gồm «messagingHubApi.groupAttachment», «messagingApi.attachment», «URL.createObjectURL», «document.createElement», «a.click», «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setError», «setTimeout».
+   * Xử lý lỗi qua «err».
+   * H02599 nhận thao tác từ E03627, E03632.
+   */
   async function handleDownloadFile(file) {
     setError('');
     try {
@@ -100,7 +138,7 @@ export default function TenantConversationDetails({
     <aside className="tm-info-panel" aria-label="Thông tin hội thoại">
       <header className="tm-info-header">
         <h3>{mode === 'GROUP' ? 'Thông tin nhóm' : matchedLandlord ? 'Thông tin chủ trọ' : 'Thông tin hội thoại'}</h3>
-        <button type="button" className="msg-icon-btn sm" aria-label="Đóng bảng thông tin" onClick={onClose}>
+        <button type="button" className="msg-icon-btn sm" aria-label="Đóng bảng thông tin" /* «Đóng bảng thông tin» · điểm xử lý onClose. E03616. Tra nơi truyền E02565. */ onClick={onClose}>
           <X size={17} />
         </button>
       </header>
@@ -147,10 +185,12 @@ export default function TenantConversationDetails({
                   <dd>{groupDetail.summary.propertyName}</dd>
                 </div>
               </dl>
-              <Link to="/my-bills" className="msg-btn msg-btn-sm tm-full-btn">
-                <span>Xem thông tin thuê phòng</span>
-                <ExternalLink size={13} aria-hidden="true" />
-              </Link>
+              {canViewBills && (
+                <Link to="/my-bills" className="msg-btn msg-btn-sm tm-full-btn">
+                  <span>Xem thông tin thuê phòng</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </Link>
+              )}
             </section>
 
             {/* Summary: Báo cáo của tôi */}
@@ -159,20 +199,20 @@ export default function TenantConversationDetails({
                 <span>
                   <ShieldAlert size={14} aria-hidden="true" /> Báo cáo của tôi
                 </span>
-                <button type="button" className="tm-link-btn" onClick={onOpenMyReports}>
+                <button type="button" className="tm-link-btn" /* «Xem tất cả» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail. E03618. Tra nơi truyền E02564. */ onClick={onOpenMyReports}>
                   Xem tất cả
                 </button>
               </div>
               <div className="tm-mini-stats">
-                <button type="button" onClick={onOpenMyReports}>
+                <button type="button" /* hiển thị phụ thuộc mode === 'GROUP' && groupDetail. E03619. Tra nơi truyền E02564. */ onClick={onOpenMyReports}>
                   <strong className="is-warn">{myReportsStats.pending}</strong>
                   <span>Chờ tiếp nhận</span>
                 </button>
-                <button type="button" onClick={onOpenMyReports}>
+                <button type="button" /* hiển thị phụ thuộc mode === 'GROUP' && groupDetail. E03620. Tra nơi truyền E02564. */ onClick={onOpenMyReports}>
                   <strong className="is-teal">{myReportsStats.inProgress}</strong>
                   <span>Đang xử lý</span>
                 </button>
-                <button type="button" onClick={onOpenMyReports}>
+                <button type="button" /* hiển thị phụ thuộc mode === 'GROUP' && groupDetail. E03621. Tra nơi truyền E02564. */ onClick={onOpenMyReports}>
                   <strong className="is-ok">{myReportsStats.resolved}</strong>
                   <span>Hoàn thành</span>
                 </button>
@@ -186,7 +226,7 @@ export default function TenantConversationDetails({
               title="Thành viên"
               count={groupDetail.members.length}
               open={openSections.members}
-              onToggle={() => toggleSection('members')}
+              /* «Thành viên» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03622 → H02598. */ onToggle={() => toggleSection('members')}
             >
               <ul className="tm-member-list">
                 {groupDetail.members.map(m => (
@@ -215,7 +255,7 @@ export default function TenantConversationDetails({
               title="Thông báo được ghim"
               count={groupDetail.pinnedMessages.length}
               open={openSections.pinned}
-              onToggle={() => toggleSection('pinned')}
+              /* «Thông báo được ghim» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03623 → H02598. */ onToggle={() => toggleSection('pinned')}
             >
               {groupDetail.pinnedMessages.length === 0 ? (
                 <p className="tm-empty-line">Chưa có thông báo được ghim.</p>
@@ -237,7 +277,7 @@ export default function TenantConversationDetails({
               title="Lịch sử báo cáo"
               count={incidents.length}
               open={openSections.incidents}
-              onToggle={() => toggleSection('incidents')}
+              /* «Lịch sử báo cáo» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03624 → H02598. */ onToggle={() => toggleSection('incidents')}
             >
               {incidents.length === 0 ? (
                 <p className="tm-empty-line">Chưa có báo cáo sự cố nào.</p>
@@ -247,7 +287,7 @@ export default function TenantConversationDetails({
                     const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                     return (
                       <li key={item.id}>
-                        <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                        <button type="button" /* hiển thị phụ thuộc nhánh của incidents.length === 0. E03625. Tra nơi truyền E02563. */ onClick={() => onOpenIncident?.(item.id)}>
                           <div className="msg-info-inc-top">
                             <span>{INCIDENT_CATEGORY_META[item.category]?.label || 'Sự cố'}</span>
                             <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
@@ -267,7 +307,7 @@ export default function TenantConversationDetails({
               title="Ảnh và tệp chia sẻ"
               count={sharedFiles.length}
               open={openSections.files}
-              onToggle={() => toggleSection('files')}
+              /* «Ảnh và tệp chia sẻ» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03626 → H02598. */ onToggle={() => toggleSection('files')}
             >
               {sharedFiles.length === 0 ? (
                 <p className="tm-empty-line">Chưa có ảnh hoặc tệp chia sẻ.</p>
@@ -275,7 +315,7 @@ export default function TenantConversationDetails({
                 <ul className="msg-shared-file-list">
                   {sharedFiles.slice(0, 10).map(file => (
                     <li key={file.id}>
-                      <button type="button" onClick={() => handleDownloadFile(file)}>
+                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setError, setTimeout. E03627 → H02599. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
                         <FileText size={14} aria-hidden="true" />
                         <span>{file.fileName}</span>
                         <Download size={13} aria-hidden="true" />
@@ -319,10 +359,12 @@ export default function TenantConversationDetails({
                     <dd>{matchedLandlord.roomNumber ? `Phòng ${matchedLandlord.roomNumber}` : '—'}</dd>
                   </div>
                 </dl>
-                <Link to="/my-bills" className="msg-btn msg-btn-sm tm-full-btn">
-                  <span>Xem thông tin thuê phòng</span>
-                  <ExternalLink size={13} aria-hidden="true" />
-                </Link>
+                {canViewBills && (
+                  <Link to="/my-bills" className="msg-btn msg-btn-sm tm-full-btn">
+                    <span>Xem thông tin thuê phòng</span>
+                    <ExternalLink size={13} aria-hidden="true" />
+                  </Link>
+                )}
               </section>
             )}
 
@@ -332,7 +374,7 @@ export default function TenantConversationDetails({
               title="Báo cáo sự cố liên quan"
               count={incidents.length}
               open={openSections.incidents}
-              onToggle={() => toggleSection('incidents')}
+              /* «Báo cáo sự cố liên quan» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03629 → H02598. */ onToggle={() => toggleSection('incidents')}
             >
               {incidents.length === 0 ? (
                 <p className="tm-empty-line">Chưa có báo cáo sự cố liên quan.</p>
@@ -342,7 +384,7 @@ export default function TenantConversationDetails({
                     const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                     return (
                       <li key={item.id}>
-                        <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                        <button type="button" /* hiển thị phụ thuộc nhánh của incidents.length === 0. E03630. Tra nơi truyền E02563. */ onClick={() => onOpenIncident?.(item.id)}>
                           <div className="msg-info-inc-top">
                             <span>{INCIDENT_CATEGORY_META[item.category]?.label || 'Sự cố'}</span>
                             <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
@@ -362,7 +404,7 @@ export default function TenantConversationDetails({
               title="Ảnh và tệp đã chia sẻ"
               count={sharedFiles.length}
               open={openSections.files}
-              onToggle={() => toggleSection('files')}
+              /* «Ảnh và tệp đã chia sẻ» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03631 → H02598. */ onToggle={() => toggleSection('files')}
             >
               {sharedFiles.length === 0 ? (
                 <p className="tm-empty-line">Chưa có ảnh hoặc tệp chia sẻ.</p>
@@ -370,7 +412,7 @@ export default function TenantConversationDetails({
                 <ul className="msg-shared-file-list">
                   {sharedFiles.slice(0, 10).map(file => (
                     <li key={file.id}>
-                      <button type="button" onClick={() => handleDownloadFile(file)}>
+                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setError, setTimeout. E03632 → H02599. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
                         <FileText size={14} aria-hidden="true" />
                         <span>{file.fileName}</span>
                         <Download size={13} aria-hidden="true" />

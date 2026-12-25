@@ -1,8 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «conditional-read» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «auth.js».
+ * Điểm đọc đầu tiên gồm «storage», «getItem», «setItem», «removeItem».
+ * conditional-read.test.js · F00838 · docs/modules/M04.md.
+ */
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {request,saveToken} from '../src/services/auth.js';
 const original={fetch:globalThis.fetch,sessionStorage:globalThis.sessionStorage,localStorage:globalThis.localStorage};
-const storage=()=>{const values=new Map();return{getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};};
+/* Xử lý «storage» trong phạm vi «conditional-read.test.js». */
+const storage=()=>{const values=new Map();return{/* Điểm gọi chính gồm «values.get». Nhận «key» từ bên gọi. */ getItem:key=>values.get(key)||null,/* Điểm gọi chính gồm «values.set». Nhận «key», «value» từ bên gọi. */ setItem:(key,value)=>values.set(key,value),/* Điểm gọi chính gồm «values.delete». Nhận «key» từ bên gọi. */ removeItem:key=>values.delete(key)};};
 globalThis.sessionStorage=storage();globalThis.localStorage=storage();
 after(()=>Object.assign(globalThis,original));
 test('304 reuses a separate snapshot and a token change discards private validators',async()=>{

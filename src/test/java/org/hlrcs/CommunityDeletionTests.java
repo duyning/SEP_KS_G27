@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «ModerationLogRepository.java», «PostRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityDeletionTests», «actors», «data», «register», «create», «contains», «authorsCanDeleteEveryReviewStatusAndPostsDisappearFromAllLists».
+ * CommunityDeletionTests.java · F01897 · docs/modules/M08.md. Bảng liên quan gồm posts, moderation_logs.
+ */
 package org.hlrcs;
 
 import org.hlrcs.repository.ModerationLogRepository;
@@ -20,6 +27,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:community-delete-test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -32,6 +43,7 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
     private String author;
     private String staff;
 
+    /* Thao tác chính đi qua «register», «data». */
     @BeforeEach
     void actors() throws Exception {
         author = register();
@@ -39,6 +51,12 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
                 .path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «request.header», «request.contentType», «json.writeValueAsString».
+     * Đầu vào gồm «method» (String), «path» (String), «body» · nội dung gửi (Object), «token» (String), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityDeletionTests.actors», «CommunityDeletionTests.register», «CommunityDeletionTests.create».
+     */
     private JsonNode data(String method, String path, Object body, String token, int expected) throws Exception {
         var request = MockMvcRequestBuilders.request(method, java.net.URI.create(path));
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -47,12 +65,23 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
         return json.readTree(result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «data», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityDeletionTests.actors», «CommunityDeletionTests.deletionRequiresAuthenticationAndOwnershipEvenForStaff».
+     */
     private String register() throws Exception {
         String email = "delete-" + UUID.randomUUID() + "@hlrcs.test";
         return data("POST", "/api/auth/register", Map.of("email", email,
                 "password", "Password@123", "fullName", "Post Author", "verificationToken", verifyContact(email)), null, 201).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «data».
+     * Đầu vào gồm «type» · loại (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityDeletionTests.authorsCanDeleteEveryReviewStatusAndPostsDisappearFromAllLists», «CommunityDeletionTests.deletionRequiresAuthenticationAndOwnershipEvenForStaff», «CommunityDeletionTests.deletionRemovesRelatedRowsWithoutRelyingOnDatabaseCascade».
+     */
     private int create(String type) throws Exception {
         return data("POST", "/api/community/posts", Map.of("type", type, "title", "Bài viết dùng để kiểm thử xóa",
                 "content", "Nội dung bài viết kiểm thử đủ dài để gửi tới hệ thống kiểm duyệt.",
@@ -60,11 +89,19 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
                 .path("id").asInt();
     }
 
+    /*
+     * Thao tác chính đi qua «post.path».
+     * Đầu vào gồm «list» (JsonNode), «id» · định danh (int).
+     * Trả về «boolean» với các giá trị trực tiếp như «true», «false».
+     * Điểm dừng trong thân hàm gồm «(post.path(…).asInt() == id) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityDeletionTests.authorsCanDeleteEveryReviewStatusAndPostsDisappearFromAllLists».
+     */
     private boolean contains(JsonNode list, int id) {
         for (var post : list) if (post.path("id").asInt() == id) return true;
         return false;
     }
 
+    /* Thao tác chính đi qua «create», «decision.equals», «data», «assertTrue», «contains». H09427 · posts, moderation_logs. T00799 đối chiếu qua assertTrue, assertFalse, assertEquals. */
     @Test
     void authorsCanDeleteEveryReviewStatusAndPostsDisappearFromAllLists() throws Exception {
         int retained = create("SECOND_HAND");
@@ -89,6 +126,7 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
         assertTrue(posts.existsById(retained));
     }
 
+    /* Thao tác chính đi qua «create», «data», «register», «assertTrue», «posts.existsById». H09428 · posts. T00800 đối chiếu qua assertTrue. */
     @Test
     void deletionRequiresAuthenticationAndOwnershipEvenForStaff() throws Exception {
         int id = create("ROOMMATE");
@@ -100,6 +138,7 @@ class CommunityDeletionTests extends RegistrationOtpTestSupport {
         data("DELETE", "/api/community/posts/" + id, null, author, 200);
     }
 
+    /* Thao tác chính đi qua «create», «jdbc.queryForObject», «jdbc.update», «data», «assertEquals». T00801 đối chiếu qua assertEquals. */
     @Test
     void deletionRemovesRelatedRowsWithoutRelyingOnDatabaseCascade() throws Exception {
         String[][] categories = {{"ROOM_TRANSFER", "pass_room_post_details"}, {"ROOMMATE", "roommate_post_details"}, {"SECOND_HAND", "pass_item_post_details"}};

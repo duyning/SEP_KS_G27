@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «home-header».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «auth-context.tsx».
+ * Được tham chiếu từ «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HomeHeaderProps», «HomeHeader», «handleNavigateLogin», «handleNotificationPress».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * home-header.tsx · F01035 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -10,6 +19,7 @@ import { AnimatedPressable } from './animated-pressable';
 
 const NESTHUB_LOGO = require('@/assets/images/nesthub-icon.png');
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface HomeHeaderProps {
   onLocationPress?: () => void;
   onNotificationPress?: () => void;
@@ -17,6 +27,12 @@ interface HomeHeaderProps {
   unreadNotifications?: number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «user», «unreadNotifications > 9».
+ * Nhận «{ onLocationPress, onNotificationPress, onLoginPress, unreadNotifications = 0, }: HomeHeaderProps» từ bên gọi.
+ * Điểm gọi chính gồm «useAuth», «FadeInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function HomeHeader({
   onLocationPress,
   onNotificationPress,
@@ -25,6 +41,11 @@ export function HomeHeader({
 }: HomeHeaderProps) {
   const { user } = useAuth();
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «onLoginPress».
+   * Điểm gọi chính gồm «onLoginPress», «router.push».
+   * H04405 nhận thao tác từ E04745.
+   */
   const handleNavigateLogin = () => {
     if (onLoginPress) {
       onLoginPress();
@@ -34,6 +55,11 @@ export function HomeHeader({
   };
 
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «onNotificationPress».
+   * Điểm gọi chính gồm «Alert.alert», «onNotificationPress».
+   * H04406 nhận thao tác từ E04744.
+   */
   const handleNotificationPress = () => {
     if (!user) {
       Alert.alert(
@@ -58,7 +84,7 @@ export function HomeHeader({
     <Animated.View entering={FadeInDown.duration(260)} style={styles.container}>
       {/* Left side: NestHub brand logo + active area */}
       <AnimatedPressable
-        onPress={onLocationPress}
+        /* onPress của AnimatedPressable chuyển tới onLocationPress. E04743. Tra nơi truyền E04769. */ onPress={onLocationPress}
         style={styles.locationGroup}
         accessibilityLabel="NestHub — Khu vực tìm kiếm: Hòa Lạc, Hà Nội"
       >
@@ -82,7 +108,7 @@ export function HomeHeader({
         <FavoriteHeaderButton />
         {user ? (
           <AnimatedPressable
-            onPress={handleNotificationPress}
+            /* hiển thị phụ thuộc nhánh của user · xét !user. E04744 → H04406. Tra nơi truyền E04770. */ onPress={handleNotificationPress}
             style={styles.iconButton}
             accessibilityLabel="Thông báo"
           >
@@ -97,7 +123,7 @@ export function HomeHeader({
           </AnimatedPressable>
         ) : (
           <AnimatedPressable
-            onPress={handleNavigateLogin}
+            /* hiển thị phụ thuộc nhánh của user · xét onLoginPress. E04745 → H04405. */ onPress={handleNavigateLogin}
             style={styles.loginButton}
             accessibilityLabel="Đăng nhập tài khoản"
           >

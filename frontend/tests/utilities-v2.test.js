@@ -1,3 +1,10 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Kiểm thử.
+ * Bao phủ các hành vi của điện nước qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-utilities.js», «utilities-v2.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * utilities-v2.test.js · F00923 · docs/modules/M01.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +20,10 @@ import {
 import { roomUtilitiesPath } from '../src/services/room-utilities.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('evaluateMeterRow calculates electricity/water accurately and supports water minimum cubic meters', () => {

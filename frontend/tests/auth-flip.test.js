@@ -1,3 +1,8 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của tài khoản và xác thực qua các ca kiểm thử trong tệp.
+ * auth-flip.test.js · F00823 · docs/modules/M06.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

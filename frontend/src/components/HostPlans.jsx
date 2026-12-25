@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ.
+ * Phụ thuộc nội bộ gồm «FeatureUpgradeGate.jsx», «HostPlanCheckout.jsx», «PlanPaymentModal.jsx», «SubscriptionInfoNotice.jsx», «SubscriptionPlanCard.jsx», «SubscriptionSkeleton.jsx», «UpgradeConsultationCard.jsx».
+ * Được tham chiếu từ «HostPlanCard.jsx», «MultiFloorRoomSetup.jsx», «RoomDepositTools.jsx», «RoomTypeCreateModal.jsx», «SepaySettings.jsx», «AssignPlanDrawer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «catalog», «overview», «mine», «list», «save», «hosts», «status».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostPlans.jsx · F00193 · docs/modules/M07.md. Mở qua /host/plan. ROOM_HOST, ADMIN. Các thao tác có thể đi qua A00148.
+ */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CheckCircle2, Layers, RefreshCw, Sparkles, X } from 'lucide-react';
@@ -41,29 +50,79 @@ export const featureNames = {
 };
 
 export const planApi = {
+  /* Đường dẫn gửi yêu cầu gồm «GET /api/host/plans → HostPlanController.catalog». H00605 · A00148. */
   catalog: () => request('/plans', { basePath: '/api/host' }),
+  /* Đường dẫn gửi yêu cầu gồm «GET /api/admin/host-plans/overview → HostPlanController.overview». H00606 được tham chiếu từ AdminHostPlansPage · A00150. */
   overview: () => request('/host-plans/overview', { basePath: '/api/admin' }),
+  /* Đường dẫn gửi yêu cầu gồm «GET /api/host/plan → HostPlanController.mine». H00607 được tham chiếu từ HostPlanProvider · A00149. */
   mine: () => request('/plan', { basePath: '/api/host' }),
+  /* Đường dẫn gửi yêu cầu gồm «GET /api/admin/host-plans → HostPlanController.list». H00608 được tham chiếu từ AdminHostPlansPage · A00151. */
   list: () => request('/host-plans', { basePath: '/api/admin' }),
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «id».
+   * Nhận «id» · định danh, «body» · nội dung gửi từ bên gọi.
+   * Điểm gọi chính gồm «request».
+   * H00609 được tham chiếu từ handleSavePlan, handleConfirmToggle.
+   */
   save: (id, body) =>
     request('/host-plans' + (id ? `/${id}` : ''), {
       basePath: '/api/admin',
       method: id ? 'PUT' : 'POST',
       body,
     }),
+  /*
+   * Điểm gọi chính gồm «request», «encodeURIComponent».
+   * Nhận «q» từ bên gọi.
+   */
   hosts: q => request('/host-plan-hosts?q=' + encodeURIComponent(q), { basePath: '/api/admin' }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/admin/hosts/{id}/plan → HostPlanController.status».
+   * Nhận «id» · định danh từ bên gọi.
+   * H00611 · A00155.
+   */
   status: id => request(`/hosts/${id}/plan`, { basePath: '/api/admin' }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/admin/hosts/{id}/plan → HostPlanController.grant».
+   * Nhận «id» · định danh, «body» · nội dung gửi từ bên gọi.
+   * H00612 được tham chiếu từ handleConfirmGrant.
+   */
   grant: (id, body) =>
     request(`/hosts/${id}/plan`, { basePath: '/api/admin', method: 'POST', body }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «DELETE /api/admin/hosts/{id}/plan → HostPlanController.revoke».
+   * Nhận «id» · định danh từ bên gọi.
+   * H00613 được tham chiếu từ handleConfirmRevoke · A00157.
+   */
   revoke: id => request(`/hosts/${id}/plan`, { basePath: '/api/admin', method: 'DELETE' }),
 };
 
 const Context = createContext(null);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «version === requestVersion.current».
+ * Nhận «{ children }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useCallback []», «useEffect [load]».
+ * Điểm gọi chính gồm «useAuth», «useState», «useRef», «planApi.mine», «load», «window.addEventListener».
+ * Các lời gọi cập nhật gồm «setState».
+ * Xử lý lỗi qua «e».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostPlanProvider({ children }) {
   const { user } = useAuth();
+  /* Trạng thái «state» được cập nhật qua «setState» trong «HostPlanProvider». */
   const [state, setState] = useState({ loading: true, access: null, error: '' });
+  /* Giữ «requestVersion» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestVersion = useRef(0);
+  /* Giữ tham chiếu hàm «load» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «version === requestVersion.current».
+   * Điểm gọi chính gồm «planApi.mine».
+   * Các lời gọi cập nhật gồm «setState».
+   * Xử lý lỗi qua «e».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «HostPlanProvider».
+   * K00458 · Đường gọi có thể tới A00149.
+   */
   const load = useCallback(
     async () => {
       const version = ++requestVersion.current;
@@ -77,6 +136,7 @@ export function HostPlanProvider({ children }) {
     },
     []
   );
+  /* Hiệu ứng liên quan đến «load», «window.addEventListener», «window.removeEventListener» khi phụ thuộc thay đổi, gồm «load». Hàm trả về phụ trách dọn dẹp. K00459 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     load();
     window.addEventListener('focus', load);
@@ -92,7 +152,15 @@ export function HostPlanProvider({ children }) {
       value={{
         ...state,
         reload: load,
+        /*
+         * Điểm gọi chính gồm «remainingHostQuota».
+         * Nhận «resource» từ bên gọi.
+         */
         remaining: resource => remainingHostQuota(state.access, resource),
+        /*
+         * Điểm gọi chính gồm «hasHostPlanFeature».
+         * Nhận «feature» từ bên gọi.
+         */
         has: feature => hasHostPlanFeature(state.access, feature),
       }}
     >
@@ -101,13 +169,24 @@ export function HostPlanProvider({ children }) {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «useContext».
+ * Điểm gọi trong mã gồm «HostFeatureGate», «HostPlanPage».
+ * H00618 được tham chiếu từ HostFeatureGate, HostPlanPage.
+ */
 export const useHostPlan = () => useContext(Context);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!plan», «plan.loading», «plan.error».
+ * Nhận «{ feature, path = '', children }» từ bên gọi.
+ * Điểm gọi chính gồm «useHostPlan», «plan.has», «resolveFeatureGateConfig».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostFeatureGate({ feature, path = '', children }) {
   const plan = useHostPlan();
   if (!plan) return null;
   if (plan.loading) return <FeatureGateSkeleton />;
-  if (plan.error) return <FeatureGateError error={plan.error} onRetry={plan.reload} />;
+  if (plan.error) return <FeatureGateError error={plan.error} /* onRetry của FeatureGateError chuyển tới plan.reload. E00371. */ onRetry={plan.reload} />;
   if (plan.has(feature)) return children;
 
   const config = resolveFeatureGateConfig({ path, feature });
@@ -124,6 +203,11 @@ export function HostFeatureGate({ feature, path = '', children }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «feature».
+ * Nhận «{ path, children }» từ bên gọi.
+ * Điểm gọi chính gồm «hostFeatureForPath».
+ */
 export function HostPlanRouteGate({ path, children }) {
   const feature = hostFeatureForPath(path);
   return feature ? (
@@ -135,14 +219,26 @@ export function HostPlanRouteGate({ path, children }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Object.hasOwn(SUBSCRIPTION_FEATURE_META, rawUnlock)», «biểu thức tại chỗ», «unlockFeature».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback [setSearchParams]», «useCallback []», «useEffect [loadCatalog]».
+ * Điểm gọi chính gồm «useHostPlan», «useAuth», «useSearchParams», «useState», «useRef», «searchParams.get».
+ * Các lời gọi cập nhật gồm «setSearchParams», «setCatalog», «setError», «setCatalogLoaded», «setRefreshing».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostPlanPage() {
   const plan = useHostPlan();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  /* Trạng thái «catalog» được cập nhật qua «setCatalog» trong «HostPlanPage». */
   const [catalog, setCatalog] = useState([]);
+  /* Trạng thái «catalogLoaded» được cập nhật qua «setCatalogLoaded» trong «HostPlanPage». */
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «HostPlanPage». */
   const [error, setError] = useState('');
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «HostPlanPage». K00470 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Giữ «inFlightRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inFlightRef = useRef(false);
 
   const rawUnlock = searchParams.get('unlock') || '';
@@ -155,6 +251,11 @@ export function HostPlanPage() {
       ? resolveFeatureGateConfig({ feature: unlockFeature })
       : null;
 
+  /* Giữ tham chiếu hàm «dismissUnlockContext» khi phụ thuộc thay đổi, gồm «setSearchParams». */
+  /*
+   * Điểm gọi chính gồm «next.delete».
+   * Các lời gọi cập nhật gồm «setSearchParams».
+   */
   const dismissUnlockContext = useCallback(() => {
     setSearchParams(previous => {
       const next = new URLSearchParams(previous);
@@ -164,6 +265,13 @@ export function HostPlanPage() {
     }, { replace: true });
   }, [setSearchParams]);
 
+  /* Giữ tham chiếu hàm «loadCatalog» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(rows)».
+   * Điểm gọi chính gồm «catch», «then», «planApi.catalog».
+   * Các lời gọi cập nhật gồm «setCatalog», «setError», «setCatalogLoaded».
+   * Điểm gọi trong mã gồm «HostPlanPage», «onFocus», «handleRefresh».
+   */
   const loadCatalog = useCallback(() => {
     return planApi
       .catalog()
@@ -185,8 +293,13 @@ export function HostPlanPage() {
     loadCatalog
   );
 
+  /* Hiệu ứng liên quan đến «loadCatalog», «window.addEventListener», «window.removeEventListener» khi phụ thuộc thay đổi, gồm «loadCatalog». Hàm trả về phụ trách dọn dẹp. K00475 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
     loadCatalog();
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!inFlightRef.current».
+     * Điểm gọi chính gồm «loadCatalog».
+     */
     const onFocus = () => {
       if (!inFlightRef.current) loadCatalog();
     };
@@ -197,6 +310,12 @@ export function HostPlanPage() {
   }, [loadCatalog]);
   useRealtime(()=>{if(!inFlightRef.current)loadCatalog();},{types:['host.plan.catalog.changed']});
 
+  /* Giữ tham chiếu hàm «handleRefresh» khi phụ thuộc thay đổi, gồm «loadCatalog», «plan». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «inFlightRef.current».
+   * Điểm gọi chính gồm «Promise.allSettled», «loadCatalog», «plan.reload».
+   * Các lời gọi cập nhật gồm «setRefreshing».
+   */
   const handleRefresh = useCallback(async () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
@@ -249,7 +368,7 @@ export function HostPlanPage() {
           <button
             type="button"
             className="hs-btn hs-btn-secondary"
-            onClick={handleRefresh}
+            /* khóa khi refreshing · hiển thị phụ thuộc error || plan?.error · xét inFlightRef.current · có thể gọi GET /api/host/plans · cập nhật qua setRefreshing. E00372 → H00625. Đích có thể có A00148. */ onClick={handleRefresh}
             disabled={refreshing}
           >
             <RefreshCw size={15} aria-hidden="true" />
@@ -267,11 +386,11 @@ export function HostPlanPage() {
             checking={checkout.checking}
             modalOpen={checkout.modalOpen}
             canResumeFromPlanCard={canResumeFromPlanCard}
-            onResume={() => {
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00373. */ onResume={() => {
               const matched = catalog.find(item => checkout.isPlanPending(item)) || null;
               checkout.resumePending(matched);
             }}
-            onDismiss={checkout.dismiss}
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00374. */ onDismiss={checkout.dismiss}
           />
 
           {unlockFeature && unlockFeatureLabel && (
@@ -306,13 +425,13 @@ export function HostPlanPage() {
 
               <div className="hs-unlock-banner-actions">
                 {unlockAlreadyActive && unlockScreenConfig?.returnPath && unlockScreenConfig.returnPath !== '/host/plan' && (
-                  <Link to={unlockScreenConfig.returnPath} className="hs-btn hs-btn-primary hs-btn-sm">
+                  <Link /* Đích theo to · hiển thị phụ thuộc biểu thức tại chỗ. E00375. */ to={unlockScreenConfig.returnPath} className="hs-btn hs-btn-primary hs-btn-sm">
                     <span>Mở {unlockFeatureLabel}</span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 )}
                 {!unlockAlreadyActive && catalogLoaded && supportingPlans.length === 0 && (
-                  <Link to="/host/support" className="hs-btn hs-btn-secondary hs-btn-sm">
+                  <Link /* Đích «/host/support» · hiển thị phụ thuộc !unlockAlreadyActive && catalogLoaded && supportingPlans.length === 0. E00376. */ to="/host/support" className="hs-btn hs-btn-secondary hs-btn-sm">
                     <span>Liên hệ hỗ trợ</span>
                   </Link>
                 )}
@@ -321,7 +440,7 @@ export function HostPlanPage() {
                   className="hs-pending-close"
                   aria-label="Đóng gợi ý mở khóa tính năng"
                   title="Đóng"
-                  onClick={dismissUnlockContext}
+                  /* «Đóng gợi ý mở khóa tính năng» · hiển thị phụ thuộc unlockFeature && unlockFeatureLabel · cập nhật qua setSearchParams. E00377 → H00622. */ onClick={dismissUnlockContext}
                 >
                   <X size={15} aria-hidden="true" />
                 </button>
@@ -341,7 +460,7 @@ export function HostPlanPage() {
                     key={item.id}
                     plan={item}
                     current={isPlanCurrentForAccess(item, plan?.access)}
-                    onBuy={checkout.enabled ? checkout.openForPlan : undefined}
+                    /* hiển thị phụ thuộc nhánh của visiblePlans.length > 0. E00378. */ onBuy={checkout.enabled ? checkout.openForPlan : undefined}
                     loadingPlanId={checkout.loadingPlanId}
                     hasPendingOrder={checkout.isPlanPending(item)}
                     highlightedFeatureLabel={
@@ -369,13 +488,13 @@ export function HostPlanPage() {
                   <button
                     type="button"
                     className="hs-btn hs-btn-secondary"
-                    onClick={handleRefresh}
+                    /* khóa khi refreshing · hiển thị phụ thuộc nhánh của !error · xét inFlightRef.current · có thể gọi GET /api/host/plans · cập nhật qua setRefreshing. E00379 → H00625. Đích có thể có A00148. */ onClick={handleRefresh}
                     disabled={refreshing}
                   >
                     <RefreshCw size={15} aria-hidden="true" />
                     <span>Tải lại danh mục</span>
                   </button>
-                  <Link to="/host/support" className="hs-btn hs-btn-primary">
+                  <Link /* «Liên hệ hỗ trợ» · Đích «/host/support» · hiển thị phụ thuộc nhánh của !error. E00380. */ to="/host/support" className="hs-btn hs-btn-primary">
                     Liên hệ hỗ trợ
                   </Link>
                 </div>
@@ -396,18 +515,17 @@ export function HostPlanPage() {
             pendingOtherOrder={checkout.pendingOtherOrder}
             checking={checkout.checking}
             creating={checkout.creating}
-            manualChecking={checkout.manualChecking}
-            checkFeedback={checkout.checkFeedback}
+            networkWarning={checkout.networkWarning}
             error={checkout.error}
-            onConfirmPay={checkout.confirmAndPay}
-            onResumePendingOther={() => {
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00381. */ onConfirmPay={checkout.confirmAndPay}
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00382. */ onResumePendingOther={() => {
               const matched = catalog.find(item => checkout.isPlanPending(item)) || null;
               checkout.resumePending(matched);
             }}
-            onCheckStatus={checkout.checkStatusNow}
-            onRetryNewOrder={checkout.retryNewOrder}
-            onFinishSuccess={checkout.finishSuccess}
-            onClose={checkout.closeModal}
+            onVerifyExpiry={checkout.verifyStatusOnce}
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00384. */ onRetryNewOrder={checkout.retryNewOrder}
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00385. */ onFinishSuccess={checkout.finishSuccess}
+            /* hiển thị phụ thuộc nhánh của initialLoading. E00386. */ onClose={checkout.closeModal}
           />
         </>
       )}

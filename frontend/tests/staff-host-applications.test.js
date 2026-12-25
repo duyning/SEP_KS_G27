@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của vận hành · chủ trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host-applications.js», «staff-host-applications.js».
+ * Điểm đọc đầu tiên gồm «createStorage», «getItem», «setItem», «removeItem», «clear», «dispatchEvent».
+ * staff-host-applications.test.js · F00916 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -17,12 +24,27 @@ import {
   hostApplicationFieldLabels
 } from '../src/services/host-applications.js';
 
+/* Tạo hoặc ghi nhận «createStorage» trong phạm vi vận hành · chủ trọ. */
 function createStorage() {
   const store = new Map();
   return {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «store.has(key)».
+     * Nhận «key» từ bên gọi.
+     * Điểm gọi chính gồm «store.has», «store.get».
+     */
     getItem: (key) => (store.has(key) ? store.get(key) : null),
+    /*
+     * Điểm gọi chính gồm «store.set», «String».
+     * Nhận «key», «value» từ bên gọi.
+     */
     setItem: (key, value) => store.set(key, String(value)),
+    /*
+     * Điểm gọi chính gồm «store.delete».
+     * Nhận «key» từ bên gọi.
+     */
     removeItem: (key) => store.delete(key),
+    /* Điểm gọi chính gồm «store.clear». */
     clear: () => store.clear()
   };
 }
@@ -78,7 +100,7 @@ test('status labels, badge tones, and registration field labels cover all backen
 });
 
 test('staffHostApi.list, detail, and review communicate with /api/host-applications', async () => {
-  globalThis.window = { dispatchEvent() {} };
+  globalThis.window = { /* Phát thông tin «dispatchEvent» trong phạm vi vận hành · chủ trọ. */ dispatchEvent() {} };
   globalThis.localStorage = createStorage();
   globalThis.sessionStorage = createStorage();
   globalThis.sessionStorage.setItem('hlrcs_access_token', 'staff-jwt-token');

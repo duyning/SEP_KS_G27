@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-become-host.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-become-host.cjs · F00041 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');const fs=require('node:fs');const pathModule=require('node:path');const output=pathModule.resolve(__dirname,'../../target/become-host-layout');fs.mkdirSync(output,{recursive:true});const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const b=await chromium.launch({channel:'msedge',headless:true});try{
  let user={userId:45,fullName:'Người đăng ký từ database',email:'applicant@example.test',phoneNumber:'0981234098',role:'USER',status:'ACTIVE',capabilities:[]},application=null,mode='ok',posts=0;

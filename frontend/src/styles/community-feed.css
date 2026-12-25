@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng với nhóm bộ chọn như «.community-feed-page», «.public-content», «.community-feed-heading», «.community-feed-views».
+ * Được tham chiếu từ «CommunityCommentReportsPage.jsx», «CommunityReportsPage.jsx», «CommunityPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-feed.css · F00658 · docs/modules/M08.md.
+ */
 .community-feed-page {
   max-width: 1200px;
   margin: 0 auto;
@@ -17,12 +23,140 @@
 .community-feed-filters { display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .community-feed-posts { display: grid; gap: 26px; }
 .community-feed-card {
+  position: relative;
   min-width: 0;
   padding: 20px;
   background: #fff;
   border: 1px solid #d5dfe9;
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: 0 4px 14px #0f172a09;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+/* ── Phân cấp nổi bật bài viết cộng đồng theo từng loại gói (GOLD / PURPLE / TEAL) ── */
+.community-feed-card.community-feed-card--ad-gold,
+.prototype-community .community-feed-card.community-feed-card--ad-gold {
+  border: 2px solid #f59e0b;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+  box-shadow: 0 10px 28px -8px rgba(245, 158, 11, 0.3), 0 2px 8px rgba(245, 158, 11, 0.14);
+  overflow: hidden;
+}
+.community-feed-card.community-feed-card--ad-gold::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #f59e0b 100%);
+}
+.community-feed-card.community-feed-card--ad-gold:hover,
+.prototype-community .community-feed-card.community-feed-card--ad-gold:hover {
+  transform: translateY(-3px);
+  border-color: #d97706;
+  box-shadow: 0 16px 34px -8px rgba(245, 158, 11, 0.38), 0 4px 12px rgba(245, 158, 11, 0.18);
+}
+
+.community-feed-card.community-feed-card--ad-purple,
+.prototype-community .community-feed-card.community-feed-card--ad-purple {
+  border: 1.5px solid #9333ea;
+  background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);
+  box-shadow: 0 8px 22px -8px rgba(147, 51, 234, 0.24), 0 2px 6px rgba(147, 51, 234, 0.1);
+  overflow: hidden;
+}
+.community-feed-card.community-feed-card--ad-purple::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #9333ea 0%, #c084fc 50%, #9333ea 100%);
+}
+.community-feed-card.community-feed-card--ad-purple:hover,
+.prototype-community .community-feed-card.community-feed-card--ad-purple:hover {
+  transform: translateY(-2px);
+  border-color: #7e22ce;
+  box-shadow: 0 14px 28px -8px rgba(147, 51, 234, 0.32), 0 4px 10px rgba(147, 51, 234, 0.14);
+}
+
+.community-feed-card.community-feed-card--ad-teal,
+.prototype-community .community-feed-card.community-feed-card--ad-teal {
+  border: 1.5px solid #0d9488;
+  background: linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%);
+  box-shadow: 0 6px 18px -8px rgba(13, 148, 136, 0.2);
+  overflow: hidden;
+}
+.community-feed-card.community-feed-card--ad-teal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #0d9488;
+}
+.community-feed-card.community-feed-card--ad-teal:hover,
+.prototype-community .community-feed-card.community-feed-card--ad-teal:hover {
+  transform: translateY(-2px);
+  border-color: #0f766e;
+  box-shadow: 0 10px 24px -8px rgba(13, 148, 136, 0.26);
+}
+
+/* Huy hiệu cấp độ tài trợ trên thẻ bài viết cộng đồng */
+.community-ad-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.community-ad-badge svg {
+  flex-shrink: 0;
+}
+.community-ad-badge--gold {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  color: #451a03;
+  border: 1px solid rgba(254, 243, 199, 0.9);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
+}
+.community-ad-badge--gold::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0) 100%);
+  animation: community-gold-sweep 5.5s ease-in-out infinite;
+}
+@keyframes community-gold-sweep {
+  0%, 72% { left: -120%; }
+  100% { left: 150%; }
+}
+.community-ad-badge--purple {
+  background: #9333ea;
+  color: #ffffff;
+  border: 1px solid rgba(243, 232, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(147, 51, 234, 0.25);
+}
+.community-ad-badge--teal {
+  background: #ffffff;
+  color: #0f766e;
+  border: 1px solid #5eead4;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-ad-badge--gold::after {
+    animation: none;
+    display: none;
+  }
 }
 .community-feed-card-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .community-feed-card-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -65,8 +199,55 @@
 .community-comment-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #475569; }
 .community-comment-toggle[aria-expanded=true] { color: #0f766e; background: #f0fdfa; }
 .community-feed-card-footer button:disabled { opacity: .55; cursor: not-allowed; }
-.community-post-footer-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.community-post-footer-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.community-feed-card-footer .community-post-promote-btn,
+.prototype-community .community-feed-card-footer .community-post-promote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+.community-feed-card-footer .community-post-promote-btn:hover,
+.prototype-community .community-feed-card-footer .community-post-promote-btn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+  transform: translateY(-1px);
+}
 .community-post-delete { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid #fecaca; color: #b91c1c; }
+.community-feed-card-footer .community-post-promote-btn.is-renew {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: white;
+}
+.community-feed-card-footer .community-post-promote-btn.is-renew:hover {
+  background: #115e59;
+  border-color: #115e59;
+  color: white;
+}
+@media (max-width: 480px) {
+  .community-post-footer-actions:has(.is-renew) {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .prototype-community .community-feed-card-footer .community-post-footer-actions:has(.is-renew) .community-post-promote-btn {
+    padding: 6px;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .community-post-footer-actions:has(.is-renew) .community-post-promote-btn svg { display: none; }
+}
 .community-post-options { position: relative; }
 .community-post-options-trigger { display: grid; place-items: center; width: 40px; border: 0; color: #475569; background: transparent; }
 .community-post-options-panel { position: absolute; bottom: calc(100% + 8px); right: 0; width: 260px; max-width: calc(100vw - 64px); padding: 6px; z-index: 20; border: 1px solid #e2e8f0; border-radius: 10px; background: white; box-shadow: 0 8px 24px #0f172a1f; }

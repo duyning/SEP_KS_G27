@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «User.java», «UserStatus.java», «AppException.java».
+ * Điểm đọc đầu tiên gồm «PropertyDescriptionTests», «providerFailuresRemainSpecificAndDoNotExposeProviderPayload», «retriesTemporaryOutageAndCachesRecoveredSuggestion», «timeoutsAndTruncatedResponsesDoNotBecomeGenericProviderErrors», «response», «acceptsOnlyCompleteBoundedPlainTextAndExcludesThinking», «missingConfigurationFailsWithoutPretendingToGenerate».
+ * PropertyDescriptionTests.java · F01978 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.User;
 import org.hlrcs.entity.enums.UserStatus;
@@ -7,7 +14,9 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+/* Kiểm thử các trường hợp của nhà trọ. */
 class PropertyDescriptionTests {
+ /* Thao tác chính đi qua «mock», «user.setUserId», «user.setStatus», «when», «auth.getCurrentUser». T01216 đối chiếu qua assertThrows, assertFalse, assertTrue. Thiết lập phụ thuộc qua mock, when. */
  @Test void providerFailuresRemainSpecificAndDoNotExposeProviderPayload() throws Exception {
   for(int status:List.of(400,401,403,404,429,500,502,503,504)){
    var auth=mock(AuthService.class);var user=new User();user.setUserId(1);user.setStatus(UserStatus.ACTIVE);when(auth.getCurrentUser()).thenReturn(user);
@@ -23,6 +32,7 @@ class PropertyDescriptionTests {
   }
  }
 
+ /* Thao tác chính đi qua «mock», «user.setUserId», «user.setStatus», «when», «auth.getCurrentUser». T01217 đối chiếu qua assertEquals, verify, assertTrue. Thiết lập phụ thuộc qua mock, when. */
  @Test void retriesTemporaryOutageAndCachesRecoveredSuggestion() throws Exception {
   var auth = mock(AuthService.class);
   var user = new User();
@@ -53,6 +63,7 @@ class PropertyDescriptionTests {
   assertEquals(first.uri(), retry.uri());
   assertTrue(retry.timeout().orElseThrow().compareTo(first.timeout().orElseThrow()) < 0);
  }
+ /* Thao tác chính đi qua «mock», «user.setUserId», «user.setStatus», «when», «auth.getCurrentUser». T01218 đối chiếu qua assertThrows, assertEquals, assertTrue. Thiết lập phụ thuộc qua mock, when. */
  @Test void timeoutsAndTruncatedResponsesDoNotBecomeGenericProviderErrors() throws Exception {
   var auth=mock(AuthService.class);var user=new User();user.setUserId(1);user.setStatus(UserStatus.ACTIVE);when(auth.getCurrentUser()).thenReturn(user);
   var http=mock(java.net.http.HttpClient.class);when(http.send(any(java.net.http.HttpRequest.class),org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<byte[]>>any())).thenThrow(new java.net.http.HttpTimeoutException("timeout"));
@@ -65,8 +76,16 @@ class PropertyDescriptionTests {
   assertTrue(assertThrows(AppException.class,()->second.generate(facts)).getMessage().contains("chưa hoàn chỉnh"));
  }
  private final ObjectMapper json=new ObjectMapper();
+ /*
+  * Thao tác chính đi qua «json.writeValueAsBytes».
+  * Đầu vào gồm «reason» · lý do (String), «text» (String).
+  * Trả về «byte[]».
+  * Điểm gọi trong mã gồm «PropertyDescriptionTests.retriesTemporaryOutageAndCachesRecoveredSuggestion», «PropertyDescriptionTests.timeoutsAndTruncatedResponsesDoNotBecomeGenericProviderErrors», «PropertyDescriptionTests.acceptsOnlyCompleteBoundedPlainTextAndExcludesThinking».
+  */
  byte[] response(String reason,String text){var parts=List.of(Map.of("thought",true,"text","hidden reasoning"),Map.of("text",text));var content=Map.of("parts",parts);return json.writeValueAsBytes(Map.of("candidates",List.of(Map.of("finishReason",reason,"content",content))));}
+ /* Thao tác chính đi qua «assertEquals», «PropertyDescriptionService.parse», «response», «assertThrows». T01219 đối chiếu qua assertEquals, assertThrows. */
  @Test void acceptsOnlyCompleteBoundedPlainTextAndExcludesThinking(){String text="Nhà trọ thử nghiệm tại Tân Xã, thông tin được chủ trọ cung cấp để giới thiệu nơi ở.";assertEquals(text,PropertyDescriptionService.parse(response("STOP",text),json).description());for(String bad:List.of("short","a".repeat(2001),"<script>Unexpected content should never be accepted</script>"))assertThrows(IllegalArgumentException.class,()->PropertyDescriptionService.parse(response("STOP",bad),json));assertThrows(IllegalArgumentException.class,()->PropertyDescriptionService.parse(response("MAX_TOKENS",text),json));assertThrows(IllegalArgumentException.class,()->PropertyDescriptionService.parse(new byte[65537],json));}
+ /* Thao tác chính đi qua «mock», «user.setUserId», «user.setStatus», «when», «auth.getCurrentUser». T01220 đối chiếu qua assertThrows, assertTrue, verifyNoInteractions. Thiết lập phụ thuộc qua mock, when. */
  @Test void missingConfigurationFailsWithoutPretendingToGenerate() {
   var auth = mock(AuthService.class);
   var user = new User();
@@ -80,7 +99,9 @@ class PropertyDescriptionTests {
   assertTrue(error.getMessage().contains("AI chưa được cấu hình"));
   verifyNoInteractions(http);
  }
+ /* Thao tác chính đi qua «assertTrue», «PropertyRegistrationService.validPropertyType», «assertFalse». T01221 đối chiếu qua assertTrue, assertFalse. */
  @Test void acceptsCustomTypeButNotBlankOversizedOrControlCharacters(){assertTrue(PropertyRegistrationService.validPropertyType("Ký túc xá tư nhân"));for(var value:List.of(""," ","a","a".repeat(101),"Loại\nkhác"))assertFalse(PropertyRegistrationService.validPropertyType(value));}
+ /* Thao tác chính đi qua «mock», «user.setUserId», «user.setStatus», «when», «auth.getCurrentUser». T01222 đối chiếu qua assertEquals, assertThrows, verify. Thiết lập phụ thuộc qua mock, when. */
  @Test void reusesIdenticalSuggestionsPerAccountAndLimitsNewGeminiCalls() throws Exception {
   var auth=mock(AuthService.class);var user=new User();user.setUserId(1);user.setStatus(UserStatus.ACTIVE);when(auth.getCurrentUser()).thenReturn(user);
   var http=mock(java.net.http.HttpClient.class);java.net.http.HttpResponse<byte[]> reply=mock(java.net.http.HttpResponse.class);

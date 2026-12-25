@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · lịch xem phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-viewings.ts», «host.ts».
+ * Được tham chiếu từ «viewing.tsx», «viewings-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SheetShell», «PropertyPickerSheet», «HostViewingFilterDraft», «ViewingRequestFilterSheet», «ViewingRequestFilterSheetBody», «TimePickerSheet», «TimePickerSheetBody».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * host-viewing-sheets.tsx · F01053 · docs/modules/M11.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -49,6 +58,12 @@ const sheetExit = SlideOutDown.duration(170).reduceMotion(ReduceMotion.System);
 const fadeEnter = FadeIn.duration(170).reduceMotion(ReduceMotion.System);
 const fadeExit = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function SheetShell({
   visible,
   onClose,
@@ -73,7 +88,7 @@ function SheetShell({
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E04991. */ onRequestClose={() => {
         if (!disableClose) onClose();
       }}
     >
@@ -84,7 +99,7 @@ function SheetShell({
         <Animated.View entering={fadeEnter} exiting={fadeExit} style={styles.backdrop}>
           <Pressable
             style={styles.backdropPress}
-            onPress={() => {
+            /* onPress của Pressable chuyển tới onClose. E04992. */ onPress={() => {
               if (!disableClose) onClose();
             }}
             accessibilityLabel="Đóng hộp thoại"
@@ -104,7 +119,7 @@ function SheetShell({
             </View>
             <AnimatedPressable
               disabled={disableClose}
-              onPress={onClose}
+              /* khóa khi disableClose. E04993. */ onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Đóng"
               style={styles.closeBtn}
@@ -122,6 +137,12 @@ function SheetShell({
 /* ========================================================================== */
 /* 1. PropertyPickerSheet                                                     */
 /* ========================================================================== */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «pending > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «properties.map», «propertyColors.get», «pendingByProperty.get».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyPickerSheet({
   visible,
   properties,
@@ -144,7 +165,7 @@ export function PropertyPickerSheet({
   return (
     <SheetShell
       visible={visible}
-      onClose={onClose}
+      /* «Chọn nhà trọ» · điểm xử lý onClose. E04994. Tra nơi truyền E05766. */ onClose={onClose}
       title="Chọn nhà trọ"
       subtitle="Lọc lịch xem phòng theo nhà trọ bạn quản lý"
     >
@@ -154,7 +175,7 @@ export function PropertyPickerSheet({
         showsVerticalScrollIndicator={false}
       >
         <AnimatedPressable
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelect, onClose. E04995 → H04970. Tra nơi truyền E05765, E05766. */ onPress={() => {
             triggerHaptic('selection');
             onSelect(null);
             onClose();
@@ -186,7 +207,7 @@ export function PropertyPickerSheet({
           return (
             <AnimatedPressable
               key={prop.propertyId}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelect, onClose. E04996 → H04970. Tra nơi truyền E05765, E05766. */ onPress={() => {
                 triggerHaptic('selection');
                 onSelect(prop.propertyId);
                 onClose();
@@ -216,12 +237,18 @@ export function PropertyPickerSheet({
 /* ========================================================================== */
 /* 2. ViewingRequestFilterSheet                                               */
 /* ========================================================================== */
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export interface HostViewingFilterDraft {
   propertyId: number | null;
   status: HostViewingStatusFilter;
   sort: HostViewingSort;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function ViewingRequestFilterSheet(props: {
   visible: boolean;
   current: HostViewingFilterDraft;
@@ -235,6 +262,11 @@ export function ViewingRequestFilterSheet(props: {
   return <ViewingRequestFilterSheetBody {...props} />;
 }
 
+/*
+ * Điểm gọi chính gồm «useState», «HOST_VIEWING_STATUS_FILTERS.map», «properties.map», «propertyColors.get», «HOST_VIEWING_SORT_OPTIONS.map».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function ViewingRequestFilterSheetBody({
   visible,
   current,
@@ -252,12 +284,13 @@ function ViewingRequestFilterSheetBody({
   onApply(next: HostViewingFilterDraft): void;
   onClose(): void;
 }) {
+  /* Trạng thái «draft» được cập nhật qua «setDraft». */
   const [draft, setDraft] = useState<HostViewingFilterDraft>(current);
 
   return (
     <SheetShell
       visible={visible}
-      onClose={onClose}
+      /* «Bộ lọc yêu cầu» · điểm xử lý onClose. E04997. */ onClose={onClose}
       title="Bộ lọc yêu cầu"
       subtitle="Lọc theo trạng thái, nhà trọ và thứ tự hiển thị"
     >
@@ -275,7 +308,7 @@ function ViewingRequestFilterSheetBody({
               return (
                 <AnimatedPressable
                   key={opt.id}
-                  onPress={() => {
+                  /* cập nhật qua setDraft. E04998 → H04970. */ onPress={() => {
                     triggerHaptic('selection');
                     setDraft(prev => ({ ...prev, status: opt.id }));
                   }}
@@ -296,7 +329,7 @@ function ViewingRequestFilterSheetBody({
             <Text style={styles.filterLabel}>Nhà trọ</Text>
             <View style={styles.chipWrap}>
               <AnimatedPressable
-                onPress={() => {
+                /* hiển thị phụ thuộc !lockProperty && properties.length > 1 · cập nhật qua setDraft. E04999 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   setDraft(prev => ({ ...prev, propertyId: null }));
                 }}
@@ -317,7 +350,7 @@ function ViewingRequestFilterSheetBody({
                 return (
                   <AnimatedPressable
                     key={prop.propertyId}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc !lockProperty && properties.length > 1 · cập nhật qua setDraft. E05000 → H04970. */ onPress={() => {
                       triggerHaptic('selection');
                       setDraft(prev => ({ ...prev, propertyId: prop.propertyId }));
                     }}
@@ -346,7 +379,7 @@ function ViewingRequestFilterSheetBody({
               return (
                 <AnimatedPressable
                   key={opt.id}
-                  onPress={() => {
+                  /* cập nhật qua setDraft. E05001 → H04970. */ onPress={() => {
                     triggerHaptic('selection');
                     setDraft(prev => ({ ...prev, sort: opt.id }));
                   }}
@@ -364,7 +397,7 @@ function ViewingRequestFilterSheetBody({
 
       <View style={styles.sheetFooter}>
         <AnimatedPressable
-          onPress={() => {
+          /* cập nhật qua setDraft. E05002 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             setDraft({
               propertyId: lockProperty ? current.propertyId : null,
@@ -377,7 +410,7 @@ function ViewingRequestFilterSheetBody({
           <Text style={styles.secondaryFooterText}>Đặt lại</Text>
         </AnimatedPressable>
         <AnimatedPressable
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới triggerHaptic, onApply, onClose. E05003 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             onApply(draft);
             onClose();
@@ -412,6 +445,11 @@ const QUICK_TIME_PRESETS = [
   '21:00',
 ] as const;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function TimePickerSheet(props: {
   visible: boolean;
   title: string;
@@ -423,6 +461,12 @@ export function TimePickerSheet(props: {
   return <TimePickerSheetBody {...props} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parsed».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «exec», «useState», «Number», «padStart», «String», «QUICK_TIME_PRESETS.map».
+ * Trả về cây giao diện cho React render.
+ */
 function TimePickerSheetBody({
   visible,
   title,
@@ -437,7 +481,9 @@ function TimePickerSheetBody({
   onClose(): void;
 }) {
   const parsed = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  /* Trạng thái «hour» được cập nhật qua «setHour». */
   const [hour, setHour] = useState(parsed ? Number(parsed[1]) : 8);
+  /* Trạng thái «minute» được cập nhật qua «setMinute». */
   const [minute, setMinute] = useState(parsed ? Number(parsed[2]) : 0);
 
   const formatted = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
@@ -445,7 +491,7 @@ function TimePickerSheetBody({
   return (
     <SheetShell
       visible={visible}
-      onClose={onClose}
+      /* «title» · điểm xử lý onClose. E05004. */ onClose={onClose}
       title={title}
       subtitle="Chọn nhanh khung giờ hoặc điều chỉnh chính xác từng phút"
     >
@@ -454,7 +500,7 @@ function TimePickerSheetBody({
           <Text style={styles.timeStepperLabel}>Giờ</Text>
           <View style={styles.timeStepperControls}>
             <AnimatedPressable
-              onPress={() => setHour(h => (h + 23) % 24)}
+              /* cập nhật qua setHour. E05005. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setHour(h => (h + 23) % 24)}
               style={styles.stepBtn}
               accessibilityLabel="Giảm giờ"
             >
@@ -462,7 +508,7 @@ function TimePickerSheetBody({
             </AnimatedPressable>
             <Text style={styles.timeDigit}>{String(hour).padStart(2, '0')}</Text>
             <AnimatedPressable
-              onPress={() => setHour(h => (h + 1) % 24)}
+              /* cập nhật qua setHour. E05006. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setHour(h => (h + 1) % 24)}
               style={styles.stepBtn}
               accessibilityLabel="Tăng giờ"
             >
@@ -477,7 +523,7 @@ function TimePickerSheetBody({
           <Text style={styles.timeStepperLabel}>Phút</Text>
           <View style={styles.timeStepperControls}>
             <AnimatedPressable
-              onPress={() => setMinute(m => (m + 55) % 60)}
+              /* cập nhật qua setMinute. E05007. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMinute(m => (m + 55) % 60)}
               style={styles.stepBtn}
               accessibilityLabel="Giảm 5 phút"
             >
@@ -485,7 +531,7 @@ function TimePickerSheetBody({
             </AnimatedPressable>
             <Text style={styles.timeDigit}>{String(minute).padStart(2, '0')}</Text>
             <AnimatedPressable
-              onPress={() => setMinute(m => (m + 5) % 60)}
+              /* cập nhật qua setMinute. E05008. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMinute(m => (m + 5) % 60)}
               style={styles.stepBtn}
               accessibilityLabel="Tăng 5 phút"
             >
@@ -502,7 +548,7 @@ function TimePickerSheetBody({
           return (
             <AnimatedPressable
               key={preset}
-              onPress={() => {
+              /* cập nhật qua setHour, setMinute. E05009 → H04970. */ onPress={() => {
                 triggerHaptic('selection');
                 const [h, m] = preset.split(':').map(Number);
                 setHour(h);
@@ -519,11 +565,11 @@ function TimePickerSheetBody({
       </View>
 
       <View style={styles.sheetFooter}>
-        <AnimatedPressable onPress={onClose} style={styles.secondaryFooterBtn}>
+        <AnimatedPressable /* onPress của AnimatedPressable chuyển tới onClose. E05010. */ onPress={onClose} style={styles.secondaryFooterBtn}>
           <Text style={styles.secondaryFooterText}>Hủy</Text>
         </AnimatedPressable>
         <AnimatedPressable
-          onPress={() => {
+          /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelect, onClose. E05011 → H04970. */ onPress={() => {
             triggerHaptic('selection');
             onSelect(formatted);
             onClose();
@@ -540,6 +586,11 @@ function TimePickerSheetBody({
 /* ========================================================================== */
 /* 4. SingleConfirmViewingSheet                                               */
 /* ========================================================================== */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.item».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function SingleConfirmViewingSheet(props: {
   item: HostViewing | null;
   propertyColor: string;
@@ -553,13 +604,21 @@ export function SingleConfirmViewingSheet(props: {
       key={props.item.bookingId}
       item={props.item}
       propertyColor={props.propertyColor}
-      onClose={props.onClose}
-      onConfirmed={props.onConfirmed}
-      onReloadRequested={props.onReloadRequested}
+      /* onClose của SingleConfirmViewingSheetBody chuyển tới props.onClose. E05012. */ onClose={props.onClose}
+      /* onConfirmed của SingleConfirmViewingSheetBody chuyển tới props.onConfirmed. E05013. */ onConfirmed={props.onConfirmed}
+      /* onReloadRequested của SingleConfirmViewingSheetBody chuyển tới props.onReloadRequested. E05014. */ onReloadRequested={props.onReloadRequested}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!active», «!active || controller.signal.aborted», «err instanceof Error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [bookingId]».
+ * Điểm gọi chính gồm «useState», «useRef», «catch», «then», «hostViewingApi.availability», «isViewingEligibleForDecision».
+ * Các lời gọi cập nhật gồm «setAvailability», «setAvailLoading», «setAvailError».
+ * Trả về cây giao diện cho React render.
+ */
 function SingleConfirmViewingSheetBody({
   item,
   propertyColor,
@@ -573,16 +632,24 @@ function SingleConfirmViewingSheetBody({
   onConfirmed(updated: HostViewing): void;
   onReloadRequested(): void;
 }) {
+  /* Trạng thái «availability» được cập nhật qua «setAvailability» trong «SingleConfirmViewingSheetBody». */
   const [availability, setAvailability] = useState<number | null>(null);
+  /* Trạng thái «availLoading» được cập nhật qua «setAvailLoading» trong «SingleConfirmViewingSheetBody». */
   const [availLoading, setAvailLoading] = useState(true);
+  /* Trạng thái «availError» được cập nhật qua «setAvailError» trong «SingleConfirmViewingSheetBody». */
   const [availError, setAvailError] = useState<string | null>(null);
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting». K04415 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleConfirm, handleReject, handleBatchSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «submitError» được cập nhật qua «setSubmitError». K04416 · Nơi đặt lại gồm handleConfirm. */
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Trạng thái «conflict» được cập nhật qua «setConflict». K04417 · Nơi đặt lại gồm handleConfirm. */
   const [conflict, setConflict] = useState(false);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   const bookingId = item.bookingId;
 
+  /* Hiệu ứng liên quan đến «catch», «then», «hostViewingApi.availability» khi phụ thuộc thay đổi, gồm «bookingId». Hàm trả về phụ trách dọn dẹp. K04419 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -608,6 +675,13 @@ function SingleConfirmViewingSheetBody({
   const eligible = isViewingEligibleForDecision(item);
   const canConfirm = eligible && !submitting && (availability === null || availability > 0);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || !canConfirm», «err instanceof HostError», «err instanceof Error».
+   * Điểm gọi chính gồm «hostViewingApi.decide», «triggerHaptic», «onConfirmed», «onClose», «onReloadRequested».
+   * Các lời gọi cập nhật gồm «setSubmitting», «setSubmitError», «setConflict».
+   * Xử lý lỗi qua «err».
+   * H04518 nhận thao tác từ E05017.
+   */
   const handleConfirm = async () => {
     if (lockRef.current || !canConfirm) return;
     lockRef.current = true;
@@ -638,7 +712,7 @@ function SingleConfirmViewingSheetBody({
   return (
     <SheetShell
       visible={Boolean(item)}
-      onClose={onClose}
+      /* «Xác nhận lịch xem phòng?» · điểm xử lý onClose. E05015. */ onClose={onClose}
       disableClose={submitting}
       title="Xác nhận lịch xem phòng?"
       subtitle="Khách thuê sẽ nhận thông báo ngay khi bạn xác nhận"
@@ -726,7 +800,7 @@ function SingleConfirmViewingSheetBody({
       <View style={styles.sheetFooter}>
         <AnimatedPressable
           disabled={submitting}
-          onPress={onClose}
+          /* khóa khi submitting. E05016. */ onPress={onClose}
           style={styles.secondaryFooterBtn}
         >
           <Text style={styles.secondaryFooterText}>
@@ -735,7 +809,7 @@ function SingleConfirmViewingSheetBody({
         </AnimatedPressable>
         <AnimatedPressable
           disabled={!canConfirm}
-          onPress={() => {
+          /* khóa khi !canConfirm · xét lockRef.current || !canConfirm · cập nhật qua setSubmitting, setSubmitError, setConflict. E05017 → H04518. */ onPress={() => {
             void handleConfirm();
           }}
           style={[
@@ -757,6 +831,11 @@ function SingleConfirmViewingSheetBody({
 /* ========================================================================== */
 /* 5. RejectViewingRequestSheet                                               */
 /* ========================================================================== */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.item».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RejectViewingRequestSheet(props: {
   item: HostViewing | null;
   onClose(): void;
@@ -768,13 +847,19 @@ export function RejectViewingRequestSheet(props: {
     <RejectViewingRequestSheetBody
       key={props.item.bookingId}
       item={props.item}
-      onClose={props.onClose}
-      onRejected={props.onRejected}
-      onReloadRequested={props.onReloadRequested}
+      /* onClose của RejectViewingRequestSheetBody chuyển tới props.onClose. E05018. */ onClose={props.onClose}
+      /* onRejected của RejectViewingRequestSheetBody chuyển tới props.onRejected. E05019. */ onRejected={props.onRejected}
+      /* onReloadRequested của RejectViewingRequestSheetBody chuyển tới props.onReloadRequested. E05020. */ onReloadRequested={props.onReloadRequested}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «submitting».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useRef», «reason.trim», «Boolean», «extractTimeHHmm», «formatDateKeyVi».
+ * Trả về cây giao diện cho React render.
+ */
 function RejectViewingRequestSheetBody({
   item,
   onClose,
@@ -786,15 +871,27 @@ function RejectViewingRequestSheetBody({
   onRejected(updated: HostViewing): void;
   onReloadRequested(): void;
 }) {
+  /* Trạng thái «preset» được cập nhật qua «setPreset». */
   const [preset, setPreset] = useState<string>('');
+  /* Trạng thái «reason» · lý do được cập nhật qua «setReason». */
   const [reason, setReason] = useState('');
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting» trong «handleConfirm». K04422 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleConfirm, handleReject, handleBatchSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04423 · Nơi đặt lại gồm handleReject. */
   const [error, setError] = useState<string | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   const trimmed = reason.trim();
   const canSubmit = !submitting && trimmed.length > 0 && trimmed.length <= 500;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current», «!trimmed», «err instanceof HostError».
+   * Điểm gọi chính gồm «hostViewingApi.decide», «triggerHaptic», «onRejected», «onClose», «onReloadRequested».
+   * Các lời gọi cập nhật gồm «setError», «setSubmitting».
+   * Xử lý lỗi qua «err».
+   * H04521 nhận thao tác từ E05025.
+   */
   const handleReject = async () => {
     if (lockRef.current) return;
     if (!trimmed) {
@@ -826,7 +923,7 @@ function RejectViewingRequestSheetBody({
   return (
     <SheetShell
       visible={Boolean(item)}
-      onClose={onClose}
+      /* «Từ chối yêu cầu xem phòng» · điểm xử lý onClose. E05021. */ onClose={onClose}
       disableClose={submitting}
       title="Từ chối yêu cầu xem phòng"
       subtitle={`${item.renterName || 'Khách thuê'} · ${extractTimeHHmm(item.scheduledDate)} ${formatDateKeyVi(extractDateKey(item.scheduledDate))}`}
@@ -844,7 +941,7 @@ function RejectViewingRequestSheetBody({
             return (
               <AnimatedPressable
                 key={p}
-                onPress={() => {
+                /* cập nhật qua setPreset, setError, setReason. E05022 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   setPreset(p);
                   setError(null);
@@ -871,7 +968,7 @@ function RejectViewingRequestSheetBody({
           </View>
           <TextInput
             value={reason}
-            onChangeText={val => {
+            /* «Nhập lý do cụ thể để khách nắm rõ...» · cập nhật qua setReason, setError. E05023. */ onChangeText={val => {
               setReason(val);
               setError(null);
             }}
@@ -895,14 +992,14 @@ function RejectViewingRequestSheetBody({
       <View style={styles.sheetFooter}>
         <AnimatedPressable
           disabled={submitting}
-          onPress={onClose}
+          /* khóa khi submitting. E05024. */ onPress={onClose}
           style={styles.secondaryFooterBtn}
         >
           <Text style={styles.secondaryFooterText}>Quay lại</Text>
         </AnimatedPressable>
         <AnimatedPressable
           disabled={!canSubmit}
-          onPress={() => {
+          /* khóa khi !canSubmit · xét lockRef.current · cập nhật qua setError, setSubmitting. E05025 → H04521. */ onPress={() => {
             void handleReject();
           }}
           style={[styles.dangerFooterBtn, !canSubmit && styles.btnDisabled]}
@@ -921,6 +1018,11 @@ function RejectViewingRequestSheetBody({
 /* ========================================================================== */
 /* 6. BulkConfirmationSheet (atomic batch API + partial-success recovery)     */
 /* ========================================================================== */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!props.visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BulkConfirmationSheet(props: {
   visible: boolean;
   dayKey: string;
@@ -935,6 +1037,12 @@ export function BulkConfirmationSheet(props: {
   return <BulkConfirmationSheetBody {...props} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «partial», «allSucceededCount !== null», «submitting».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useRef», «formatDateKeyVi», «reduceMotion», «ZoomIn.duration», «partial.failed.map».
+ * Trả về cây giao diện cho React render.
+ */
 function BulkConfirmationSheetBody({
   visible,
   dayKey,
@@ -954,13 +1062,26 @@ function BulkConfirmationSheetBody({
   onItemsConfirmed(updated: HostViewing[], remainingFailedIds: number[]): void;
   onReloadRequested(): void;
 }) {
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting» trong «handleConfirm», «handleReject». K04425 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleConfirm, handleReject, handleBatchSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Trạng thái «batchError» được cập nhật qua «setBatchError». K04426 · Nơi đặt lại gồm handleBatchSubmit, handleProcessIndividually. */
   const [batchError, setBatchError] = useState<string | null>(null);
+  /* Trạng thái «batchConflict» được cập nhật qua «setBatchConflict». K04427 · Nơi đặt lại gồm handleBatchSubmit, handleProcessIndividually. */
   const [batchConflict, setBatchConflict] = useState(false);
+  /* Trạng thái «partial» được cập nhật qua «setPartial». K04428 · Nơi đặt lại gồm handleBatchSubmit, handleProcessIndividually. */
   const [partial, setPartial] = useState<PartialApprovalOutcome | null>(null);
+  /* Trạng thái «allSucceededCount» được cập nhật qua «setAllSucceededCount». K04429 · Nơi đặt lại gồm handleBatchSubmit, handleProcessIndividually. */
   const [allSucceededCount, setAllSucceededCount] = useState<number | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || !items.length», «!payload», «err instanceof HostError».
+   * Điểm gọi chính gồm «buildBatchApprovalPayload», «hostViewingApi.approveBatch», «triggerHaptic», «onItemsConfirmed», «onReloadRequested».
+   * Các lời gọi cập nhật gồm «setBatchError», «setSubmitting», «setBatchConflict», «setPartial», «setAllSucceededCount».
+   * Xử lý lỗi qua «err».
+   * H04524 nhận thao tác từ E05033.
+   */
   const handleBatchSubmit = async () => {
     if (lockRef.current || !items.length) return;
     const payload = buildBatchApprovalPayload(dayKey, items, freeWindow);
@@ -995,6 +1116,12 @@ function BulkConfirmationSheetBody({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || !targetItems.length», «outcome.succeeded.length > 0», «outcome.failed.length === 0».
+   * Nhận «targetItems: readonly HostViewing[]» từ bên gọi.
+   * Điểm gọi chính gồm «hostViewingApi.approveIndividually», «outcome.failed.map», «onItemsConfirmed», «triggerHaptic», «onReloadRequested».
+   * Các lời gọi cập nhật gồm «setSubmitting», «setBatchError», «setBatchConflict», «setPartial», «setAllSucceededCount».
+   */
   /**
    * Partial-success recovery: processes remaining items individually via /decision
    * so valid appointments succeed while conflicted ones are clearly itemized.
@@ -1038,7 +1165,7 @@ function BulkConfirmationSheetBody({
   return (
     <SheetShell
       visible={visible}
-      onClose={onClose}
+      /* onClose của SheetShell chuyển tới onClose. E05026. */ onClose={onClose}
       disableClose={submitting}
       title={
         allSucceededCount !== null
@@ -1067,7 +1194,7 @@ function BulkConfirmationSheetBody({
           <Text style={styles.successSub}>
             Thông báo xác nhận đã được gửi đồng bộ tới các khách thuê tương ứng.
           </Text>
-          <AnimatedPressable onPress={onClose} style={styles.primaryFullBtn}>
+          <AnimatedPressable /* hiển thị phụ thuộc nhánh của allSucceededCount !== null. E05027. */ onPress={onClose} style={styles.primaryFullBtn}>
             <Text style={styles.primaryFooterText}>Hoàn tất</Text>
           </AnimatedPressable>
         </View>
@@ -1105,14 +1232,14 @@ function BulkConfirmationSheetBody({
           <View style={styles.sheetFooter}>
             <AnimatedPressable
               disabled={submitting}
-              onPress={onClose}
+              /* khóa khi submitting · hiển thị phụ thuộc nhánh của partial. E05028. */ onPress={onClose}
               style={styles.secondaryFooterBtn}
             >
               <Text style={styles.secondaryFooterText}>Đóng</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={submitting}
-              onPress={() => {
+              /* khóa khi submitting · hiển thị phụ thuộc nhánh của partial · xét lockRef.current || !targetItems.length · cập nhật qua setSubmitting, setBatchError, setBatchConflict. E05029 → H04525. */ onPress={() => {
                 void handleProcessIndividually(partial.failed.map(f => f.item));
               }}
               style={[styles.primaryFooterBtn, submitting && styles.btnDisabled]}
@@ -1171,7 +1298,7 @@ function BulkConfirmationSheetBody({
             <View style={styles.conflictActions}>
               <AnimatedPressable
                 disabled={submitting}
-                onPress={() => {
+                /* khóa khi submitting · hiển thị phụ thuộc nhánh của batchConflict && items.length > 1 · xét lockRef.current || !targetItems.length · cập nhật qua setSubmitting, setBatchError, setBatchConflict. E05030 → H04525. */ onPress={() => {
                   void handleProcessIndividually(items);
                 }}
                 style={[styles.primaryFullBtn, submitting && styles.btnDisabled]}
@@ -1186,7 +1313,7 @@ function BulkConfirmationSheetBody({
               </AnimatedPressable>
               <AnimatedPressable
                 disabled={submitting}
-                onPress={onClose}
+                /* khóa khi submitting · hiển thị phụ thuộc nhánh của batchConflict && items.length > 1. E05031. */ onPress={onClose}
                 style={styles.secondaryFullBtn}
               >
                 <Text style={styles.secondaryFooterText}>Quay lại kiểm tra</Text>
@@ -1196,14 +1323,14 @@ function BulkConfirmationSheetBody({
             <View style={styles.sheetFooter}>
               <AnimatedPressable
                 disabled={submitting}
-                onPress={onClose}
+                /* khóa khi submitting · hiển thị phụ thuộc nhánh của batchConflict && items.length > 1. E05032. */ onPress={onClose}
                 style={styles.secondaryFooterBtn}
               >
                 <Text style={styles.secondaryFooterText}>Kiểm tra lại</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 disabled={submitting || !items.length}
-                onPress={() => {
+                /* khóa khi submitting || !items.length · hiển thị phụ thuộc nhánh của batchConflict && items.length > 1 · xét lockRef.current || !items.length · cập nhật qua setBatchError, setSubmitting, setBatchConflict. E05033 → H04524. */ onPress={() => {
                   void handleBatchSubmit();
                 }}
                 style={[

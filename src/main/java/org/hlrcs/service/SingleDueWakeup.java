@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho «SingleDueWakeup».
+ * Được tham chiếu từ «DepositEmailNotifications.java», «RealtimeDeadlines.java», «RealtimeDispatcher.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SingleDueWakeup», «request», «recalculate», «close».
+ * SingleDueWakeup.java · F01862 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 
 import java.time.Duration;
@@ -6,6 +13,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
+/* Cung cấp «SingleDueWakeup» trong phạm vi «SingleDueWakeup». */
 /** One cancellable alarm, recalculated after committed changes or completed work. */
 @lombok.extern.slf4j.Slf4j
 final class SingleDueWakeup implements AutoCloseable {
@@ -15,6 +23,11 @@ final class SingleDueWakeup implements AutoCloseable {
     private ScheduledFuture<?> alarm;
     private long generation;
 
+    /*
+     * Khởi tạo «SingleDueWakeup» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «name» · tên (String), «drainAndFindNext» (Supplier<Instant>).
+     * Thao tác chính đi qua «thread.setDaemon», «executor.setRemoveOnCancelPolicy», «executor.setExecuteExistingDelayedTasksAfterShutdownPolicy».
+     */
     SingleDueWakeup(String name, Supplier<Instant> drainAndFindNext) {
         this.drainAndFindNext = drainAndFindNext;
         executor = new ScheduledThreadPoolExecutor(1, task -> {
@@ -26,6 +39,11 @@ final class SingleDueWakeup implements AutoCloseable {
         executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
     }
 
+    /*
+     * Thao tác chính đi qua «executor.isShutdown», «requested.compareAndSet», «executor.execute», «requested.set», «recalculate».
+     * Điểm dừng trong thân hàm gồm «(executor.isShutdown() || !requested.compareAndSet(false, true)) → trả về sớm».
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.dispatch», «RealtimeDeadlines.committed», «RealtimeDeadlines.initializeFutureTransitions».
+     */
     void request() {
         if (executor.isShutdown() || !requested.compareAndSet(false, true)) return;
         try {
@@ -38,6 +56,11 @@ final class SingleDueWakeup implements AutoCloseable {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «executor.isShutdown», «alarm.cancel», «drainAndFindNext.get», «failure.getClass», «Instant.now».
+     * Điểm dừng trong thân hàm gồm «(executor.isShutdown()) → trả về sớm», «(next == null || executor.isShutdown()) → trả về sớm».
+     * Điểm gọi trong mã gồm «SingleDueWakeup.request», «SingleDueWakeup.recalculate».
+     */
     private void recalculate() {
         if (executor.isShutdown()) return;
         long current = ++generation;
@@ -63,5 +86,9 @@ final class SingleDueWakeup implements AutoCloseable {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «executor.shutdownNow».
+     * Điểm gọi trong mã gồm «DepositEmailNotifications.stop», «RealtimeDeadlines.stop», «RealtimeDispatcher.stop».
+     */
     @Override public void close() { executor.shutdownNow(); }
 }

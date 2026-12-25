@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý hỗ trợ.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «support-helpers.js».
+ * Được tham chiếu từ «HostSupportPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CreateSupportTicketModal», «updateField», «handleSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * CreateSupportTicketModal.jsx · F00411 · docs/modules/M13.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Headset, Loader2, ShieldAlert } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
@@ -13,17 +22,30 @@ const EMPTY_FORM = {
   content: '',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «errors.category», «errors.subject».
+ * Nhận «{ isOpen, onClose, onSubmit, properties = [], }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen]».
+ * Điểm gọi chính gồm «useState», «useRef», «Boolean», «SUPPORT_CATEGORIES.map», «properties.map».
+ * Các lời gọi cập nhật gồm «setForm», «setErrors», «setSubmitting».
+ * Trả về cây giao diện cho React render.
+ */
 export default function CreateSupportTicketModal({
   isOpen,
   onClose,
   onSubmit,
   properties = [],
 }) {
+  /* Trạng thái «form» được cập nhật qua «setForm» trong «CreateSupportTicketModal». K01995 · Nơi đặt lại gồm updateField, handleSubmit. */
   const [form, setForm] = useState(EMPTY_FORM);
+  /* Trạng thái «errors» được cập nhật qua «setErrors» trong «CreateSupportTicketModal». K01996 · Nơi đặt lại gồm updateField, handleSubmit. */
   const [errors, setErrors] = useState({});
+  /* Trạng thái «submitting» được cập nhật qua «setSubmitting» trong «CreateSupportTicketModal». K01997 · Ban đầu false. true là đang gửi biểu mẫu, false là biểu mẫu không trong lượt gửi. Nơi đặt lại gồm handleSubmit. */
   const [submitting, setSubmitting] = useState(false);
+  /* Giữ «inFlightRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const inFlightRef = useRef(false);
 
+  /* Hiệu ứng liên quan đến «setForm», «setErrors», «setSubmitting» khi phụ thuộc thay đổi, gồm «isOpen». */
   useEffect(() => {
     if (!isOpen) {
       setForm(EMPTY_FORM);
@@ -33,6 +55,12 @@ export default function CreateSupportTicketModal({
     }
   }, [isOpen]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «errors[field]».
+   * Nhận «field», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setForm», «setErrors».
+   * H01789 nhận thao tác từ E02195, E02196, E02197.
+   */
   const updateField = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
@@ -44,7 +72,15 @@ export default function CreateSupportTicketModal({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «inFlightRef.current || submitting», «Object.keys(validationErrors).length > 0», «selectedProperty».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «validateSupportTicketForm», «properties.find», «String», «onSubmit», «form.subject.trim».
+   * Các lời gọi cập nhật gồm «setErrors», «setSubmitting», «setForm».
+   * H01790 nhận thao tác từ E02194.
+   */
   const handleSubmit = async event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (inFlightRef.current || submitting) return;
 
@@ -78,7 +114,7 @@ export default function CreateSupportTicketModal({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      /* «Gửi yêu cầu hỗ trợ» · điểm xử lý onClose. E02193. Tra nơi truyền E02961. */ onClose={onClose}
       closeDisabled={submitting}
       maxWidth="560px"
       title="Gửi yêu cầu hỗ trợ"
@@ -86,7 +122,7 @@ export default function CreateSupportTicketModal({
       icon={<Headset size={20} color="#0f766e" />}
       initialFocus="#hsc-ticket-category"
     >
-      <form className="hsc-form" onSubmit={handleSubmit} noValidate>
+      <form className="hsc-form" /* xét inFlightRef.current || submitting · cập nhật qua setErrors, setSubmitting, setForm. E02194 → H01790. Tra nơi truyền E02962. */ onSubmit={handleSubmit} noValidate>
         <div className="hsc-form-notice" role="note">
           <ShieldAlert size={16} aria-hidden="true" />
           <span>
@@ -102,7 +138,7 @@ export default function CreateSupportTicketModal({
             id="hsc-ticket-category"
             className={`hsc-modal-select${errors.category ? ' is-error' : ''}`}
             value={form.category}
-            onChange={e => updateField('category', e.target.value)}
+            /* khóa khi submitting · xét errors[field] · cập nhật qua setForm, setErrors. E02195 → H01789. */ onChange={e => updateField('category', e.target.value)}
             disabled={submitting}
             aria-invalid={Boolean(errors.category)}
           >
@@ -129,7 +165,7 @@ export default function CreateSupportTicketModal({
               id="hsc-ticket-property"
               className="hsc-modal-select"
               value={form.propertyId}
-              onChange={e => updateField('propertyId', e.target.value)}
+              /* khóa khi submitting · hiển thị phụ thuộc properties.length > 0 · xét errors[field] · cập nhật qua setForm, setErrors. E02196 → H01789. */ onChange={e => updateField('propertyId', e.target.value)}
               disabled={submitting}
             >
               <option value="">Không gắn nhà trọ cụ thể</option>
@@ -159,7 +195,7 @@ export default function CreateSupportTicketModal({
             className={`hsc-input${errors.subject ? ' is-error' : ''}`}
             placeholder="Ví dụ: Cần kiểm tra lại hồ sơ PCCC của nhà trọ"
             value={form.subject}
-            onChange={e => updateField('subject', e.target.value)}
+            /* «Ví dụ: Cần kiểm tra lại hồ sơ PCCC của nhà trọ» · khóa khi submitting · xét errors[field] · cập nhật qua setForm, setErrors. E02197 → H01789. */ onChange={e => updateField('subject', e.target.value)}
             disabled={submitting}
             aria-invalid={Boolean(errors.subject)}
           />
@@ -184,7 +220,7 @@ export default function CreateSupportTicketModal({
             className={`hsc-textarea${errors.content ? ' is-error' : ''}`}
             placeholder="Mô tả cụ thể vấn đề bạn đang gặp phải để Staff hỗ trợ nhanh nhất..."
             value={form.content}
-            onChange={e => updateField('content', e.target.value)}
+            /* «Mô tả cụ thể vấn đề bạn đang gặp phải để Staff hỗ trợ nhanh nhất...» · khóa khi submitting · xét errors[field] · cập nhật qua setForm, setErrors. E02198 → H01789. */ onChange={e => updateField('content', e.target.value)}
             disabled={submitting}
             aria-invalid={Boolean(errors.content)}
           />
@@ -199,12 +235,12 @@ export default function CreateSupportTicketModal({
           <button
             type="button"
             className="hsc-btn"
-            onClick={onClose}
+            /* «Hủy bỏ» · khóa khi submitting. E02199. Tra nơi truyền E02961. */ onClick={onClose}
             disabled={submitting}
           >
             Hủy bỏ
           </button>
-          <button
+          <button /* Gửi biểu mẫu bao ngoài qua handleSubmit. Nút bị khóa khi submitting. Tra E02194 tại biểu mẫu. */
             type="submit"
             className="hsc-btn hsc-btn-primary"
             disabled={submitting}

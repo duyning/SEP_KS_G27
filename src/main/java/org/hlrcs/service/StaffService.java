@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho vận hành · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationRequest.java», «Service.java», «ModerationLogRepository.java», «PostRepository.java», «PropertyDocumentRepository.java», «PropertyRegistrationRepository.java», «PropertyRepository.java».
+ * Được tham chiếu từ «ServiceRatingController.java», «StaffController.java», «AutomaticPropertyVerification.java», «PropertyAssignmentSecurityTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffService», «submission», «summary», «activity», «verifications», «detail», «FileContent».
+ * StaffService.java · F01865 · docs/modules/M04.md. Bảng liên quan gồm property_documents, properties, property_registrations, moderation_logs.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -14,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/* Cung cấp «StaffService» trong phạm vi vận hành · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class StaffService {
@@ -38,11 +47,25 @@ public class StaffService {
     private final HostOnboardingService onboarding;
     private final HostPlanService hostPlans;
 
+    /*
+     * Thao tác chính đi qua «registration.getRegistrationDetails», «json.readValue».
+     * Đầu vào gồm «registration» (PropertyRegistration).
+     * Trả về «PropertyRegistrationRequest» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(registration.getRegistrationDetails() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «StaffService.summary», «StaffService.detail», «StaffService.publishApprovedProperty».
+     */
     private PropertyRegistrationRequest submission(PropertyRegistration registration) {
         if (registration.getRegistrationDetails() == null) return null;
         try { return json.readValue(registration.getRegistrationDetails(), PropertyRegistrationRequest.class); }
         catch (tools.jackson.core.JacksonException exception) { return null; }
     }
+    /*
+     * Thao tác chính đi qua «submission», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «registration.getRegistrationId», «files.stream», «file.getDocumentType».
+     * Đầu vào gồm «registration» (PropertyRegistration).
+     * Trả về «Verification».
+     * Điểm gọi trong mã gồm «StaffService.detail».
+     * H09066 · property_documents, properties.
+     */
     private Verification summary(PropertyRegistration registration) {
         var details = submission(registration);
         var files = documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(registration.getRegistrationId());
@@ -68,12 +91,31 @@ public class StaffService {
                 assignedStaffName, registration.getAssignmentVersion(), verificationAccess.canReview(registration),
                 readyForApproval, photoCount, publishedPropertyId, registration.getReasonNote(), !PropertyReverification.reasons(registration.getReverificationReasonsJson(),json).isEmpty(), PropertyReverification.reasons(registration.getReverificationReasonsJson(),json),registration.isHostOnboarding());
     }
+    /*
+     * Xử lý «activity» trong phạm vi vận hành · dịch vụ.
+     * Đầu vào gồm «log» (ModerationLog).
+     * Trả về «Activity».
+     */
     private Activity activity(ModerationLog log) {
         return new Activity(log.getLogId(), log.getStaff().getFullName(), log.getTargetType(), log.getTargetId(), log.getAction(), log.getNote(), log.getCreatedAt());
     }
+    /*
+     * Thao tác chính đi qua «verificationAccess.list».
+     * Trả về «List<Verification>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «StaffController.verifications».
+     */
     @Transactional(readOnly = true)
     public List<Verification> verifications() { return verificationAccess.list().stream().map(this::summary).toList(); }
 
+    /*
+     * Thao tác chính đi qua «verificationAccess.read», «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «file.getDocumentId», «file.getDocumentType», «file.getFileName».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Detail».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «StaffController.detail», «StaffService.review».
+     * H09069 · property_documents, properties, property_registrations.
+     */
     @Transactional(readOnly = true)
     public Detail detail(Integer id) {
         var registration = verificationAccess.read(id);
@@ -95,7 +137,17 @@ public class StaffService {
                 registration.getAssignedStaff()==null?null:registration.getAssignedStaff().getUserId(), registration.getAssignedStaff()==null?null:registration.getAssignedStaff().getFullName(), registration.getAssignmentVersion(),
                 verificationAccess.canReview(registration),onboarding.applicantNote(registration),onboarding.accountApplication(registration));
     }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «FileContent». */
     public record FileContent(byte[] bytes, String contentType) {}
+    /*
+     * Thao tác chính đi qua «verificationAccess.read», «documents.findById», «file.getArchivedAt», «file.getRegistration», «file.getFileContent».
+     * Đầu vào gồm «registrationId» (Integer), «documentId» (Integer).
+     * Trả về «FileContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm gọi trong mã gồm «StaffController.file».
+     * H09070 · property_documents.
+     */
     @Transactional(readOnly = true)
     public FileContent file(Integer registrationId, Integer documentId) {
         verificationAccess.read(registrationId);
@@ -104,10 +156,27 @@ public class StaffService {
                 || !Set.of("image/jpeg", "image/png", "image/webp", "application/pdf").contains(Objects.toString(file.getContentType(), ""))) throw new ResourceNotFoundException("Không tìm thấy tài liệu.");
         return new FileContent(file.getFileContent(), file.getContentType());
     }
+    /*
+     * Thao tác chính đi qua «review».
+     * Đầu vào gồm «id» · định danh (Integer), «decision» (String), «note» (String), «requestedFields» (List<String>), «assignmentVersion» (Long).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «StaffController.review», «StaffService.review», «PropertyAssignmentSecurityTests.assignmentAndReviewTransactionsRollbackStateAndAuditTogether».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail review(Integer id, String decision, String note, List<String> requestedFields, Long assignmentVersion) {
         return review(id, decision, note, requestedFields, null, assignmentVersion);
     }
+    /*
+     * Thao tác chính đi qua «verificationAccess.reviewActor», «verificationAccess.read», «note.trim», «reason.length», «decision.equals».
+     * Đầu vào gồm «id» · định danh (Integer), «decision» (String), «note» (String), «requestedFields» (List<String>), «fieldNotes» (Map<String, String>), «assignmentVersion» (Long).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(decision == null || !Set.of(…, …, …).contains(decision)) → dừng bằng ngoại lệ», «(reason.length() > 2000 || (!decision.equals(…) && reason.length() < 10)) → dừng bằng ngoại lệ», «(owner.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «StaffController.review», «StaffService.review», «PropertyAssignmentSecurityTests.assignmentAndReviewTransactionsRollbackStateAndAuditTogether».
+     * H09072 · property_registrations, users, moderation_logs.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Detail review(Integer id, String decision, String note, List<String> requestedFields, Map<String, String> fieldNotes, Long assignmentVersion) {
         verificationAccess.reviewActor();
@@ -149,6 +218,11 @@ public class StaffService {
         return detail(id);
     }
 
+    /*
+     * Thao tác chính đi qua «publishApprovedProperty», «registration.setRequestedFieldsJson», «registration.setFieldNotesJson», «registration.setStatus», «registration.setReviewedAt».
+     * Đầu vào gồm «registration» (PropertyRegistration), «owner» (User), «reference» (String).
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerification.verify».
+     */
     /** Called within the automatic verifier's transaction after locking and rechecking the submitted evidence. */
     void approveVerifiedRegistration(PropertyRegistration registration, User owner, String reference) {
         publishApprovedProperty(registration, owner, null);
@@ -162,6 +236,14 @@ public class StaffService {
         saveReviewAndNotify(registration);
     }
 
+    /*
+     * Thao tác chính đi qua «registration.getRegistrationId», «submission», «Boolean.TRUE.equals», «data.termsAccepted», «documents.existsByRegistration_RegistrationIdAndDocumentTypeAndFileContentIsNotNull».
+     * Đầu vào gồm «registration» (PropertyRegistration), «owner» (User), «reviewer» (User).
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(properties.existsByRegistration_RegistrationId(id)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «StaffService.review», «StaffService.approveVerifiedRegistration».
+     * H09074 · property_documents, properties.
+     */
     private void publishApprovedProperty(PropertyRegistration registration, User owner, User reviewer) {
         Integer id = registration.getRegistrationId();
         var data = submission(registration);
@@ -206,6 +288,12 @@ public class StaffService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «registration.getRegistrationId», «registrations.saveAndFlush», «audience.add», «registration.getUser», «registration.getAssignedStaff».
+     * Đầu vào gồm «registration» (PropertyRegistration).
+     * Điểm gọi trong mã gồm «StaffService.review», «StaffService.approveVerifiedRegistration».
+     * H09075 · property_registrations.
+     */
     private void saveReviewAndNotify(PropertyRegistration registration) {
         Integer id = registration.getRegistrationId();
         registrations.saveAndFlush(registration);
@@ -216,6 +304,13 @@ public class StaffService {
         String noticeTarget = registration.isHostOnboarding() ? "/become-host" : "/host/property/edit?registrationId="+id;
         notices.send(registration.getUser(),"APPLICATION",registration.getStatus().name(),registration.getName(),registration.getReasonNote(),null,noticeTarget,id,null,null);
     }
+    /*
+     * Thao tác chính đi qua «verificationAccess.actor», «verificationAccess.list», «reports.findByTargetTypeNotOrderByCreatedAtAsc», «support.findAllByOrderByCreatedAtAsc», «posts.findAllByOrderByCreatedAtAsc».
+     * Trả về «Dashboard».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «StaffController.dashboard».
+     * H09076 · reports, support_requests, posts.
+     */
     @Transactional(readOnly = true)
     public Dashboard dashboard() {
         var actor = verificationAccess.actor();
@@ -238,7 +333,7 @@ public class StaffService {
             var details = submission(row);
             queue.add(new QueueItem("PROPERTY-" + row.getRegistrationId(), "PROPERTY", (row.getTargetPropertyId()!=null?"Đề nghị cập nhật: ":"")+row.getName(), row.getUser().getFullName(), details == null ? row.getAddress() : details.description(), "PENDING", row.getSubmittedAt()!=null?row.getSubmittedAt():row.getCreatedAt(), "/staff/verifications/detail?id=" + row.getRegistrationId()));
         }
-        for (var row : reportRows) if (row.getStatus() == ReportStatus.PENDING) queue.add(new QueueItem("REPORT-" + row.getReportId(), "REPORT", "Báo cáo #" + row.getReportId(), row.getReporter().getFullName(), row.getReason(), row.getStatus().name(), row.getCreatedAt(), null));
+        for (var row : reportRows) if (row.getStatus() == ReportStatus.PENDING) queue.add(new QueueItem("REPORT-" + row.getReportId(), "REPORT", row.getPostTitle() != null && !row.getPostTitle().isBlank() ? row.getPostTitle() : "Báo cáo #" + row.getReportId(), row.getReporter().getFullName(), row.getReason(), row.getStatus().name(), row.getCreatedAt(), row.getTargetType() == ReportTargetType.PROPERTY ? "/staff?view=content-moderation&reportId=" + row.getReportId() : null));
         for (var row : supportRows) if (row.getStatus() != SupportStatus.COMPLETED) queue.add(new QueueItem("SUPPORT-" + row.getRequestId(), "SUPPORT", row.getRequestType(), row.getRequester().getFullName(), row.getDescription(), row.getStatus().name(), row.getCreatedAt(), null));
         for (var row : postRows) if (row.getStatus() == PostStatus.PENDING) queue.add(new QueueItem("COMMUNITY-" + row.getPostId(), "COMMUNITY", row.getTitle(), row.getAuthor().getFullName(), row.getDescription(), row.getStatus().name(), row.getCreatedAt(), "/staff/community/detail?id=" + row.getPostId()));
         queue.sort(Comparator.comparing(QueueItem::createdAt, Comparator.nullsLast(Comparator.naturalOrder())));

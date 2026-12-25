@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho xác minh · chủ trọ với nhóm bộ chọn như «.svd-host-application-badge», «.svd-host-application-intro», «.svd-host-application», «.svd-host-identity».
+ * Được tham chiếu từ «VerificationHostApplication.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * verification-host-application.css · F00812 · docs/modules/M04.md.
+ */
 .svd-host-application-badge{display:inline-flex;flex-shrink:0;padding:5px 9px;border:1px solid #a7dbce;border-radius:20px;background:#effbf7;color:#0f766e;font-size:.6875rem;line-height:1.5;font-weight:600}.svd-host-application-intro{display:flex;align-items:flex-start;gap:9px;margin:0 0 18px;padding:13px;background:#f0fdfa;border:1px solid #bce3da;border-radius:10px;color:#115e59;font-size:.8125rem;line-height:1.65}.svd-host-application-intro svg{flex:none;margin-top:2px}.svd-host-application .svd-fields{margin:0}
 .svd-host-identity{margin-top:20px;padding:16px;border:1px solid #d5e2de;border-radius:10px;background:#f8fafc}.svd-host-identity h4,.svd-host-contact-title{font-size:.875rem;font-weight:650;margin:0 0 8px}.svd-host-identity p,.svd-host-app-note p{font-size:.8125rem;line-height:1.65;color:#475569;margin:0 0 12px}.svd-host-identity>div{display:flex;flex-wrap:wrap;gap:10px}.svd-host-identity button{min-height:40px}.svd-host-app-note{padding:14px 16px;margin-top:16px;border-left:3px solid #0f766e;background:#f8fafc;border-radius:8px}.svd-host-app-note>strong{display:block;font-size:.8125rem;margin-bottom:8px}.svd-host-app-note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.svd-host-contact-title{margin-top:20px}
 @media(max-width:600px){.svd-host-application-badge{white-space:normal;flex-shrink:1;max-width:130px}.svd-host-identity>div{flex-direction:column}.svd-host-identity button{width:100%;justify-content:center}}

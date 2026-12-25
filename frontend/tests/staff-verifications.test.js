@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của vận hành qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «staff-verifications.js».
+ * staff-verifications.test.js · F00919 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

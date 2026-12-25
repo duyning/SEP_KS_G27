@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · gói sử dụng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «payment-helpers.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * host-plan-payment.test.js · F00851 · docs/modules/M02.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,6 +21,10 @@ import {
 } from '../src/components/subscription/payment-helpers.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 const plusPlan = {
@@ -160,50 +171,52 @@ test('Unified PlanPaymentModal renders two-column card layout, underline VietQR 
   assert.match(modal, /Kỳ mới bắt đầu sau các kỳ trả phí đã có/);
   assert.doesNotMatch(modal, /\b(VAT|Thuế|Giảm giá|Mã giảm giá|Khuyến mãi)\b/i);
 
-  // Pending payment has a status banner and only shows check feedback after a manual check.
+  // Pending payment has a status banner, automatic confirmation notice, and ZERO manual check buttons
   assert.match(modal, /hs-pay-status-banner/);
   assert.match(modal, /hs-pay-countdown-pill/);
   assert.match(modal, /<PlanBankTransfer[\s\S]*transfer=\{order\.bankTransfer\}/);
-  assert.match(modal, /<span aria-live="polite">\s*\{checkFeedback \|\|/);
+  assert.doesNotMatch(modal, /Đã thanh toán, kiểm tra ngay|Đã chuyển khoản, kiểm tra ngay|Kiểm tra trạng thái thanh toán/);
   assert.doesNotMatch(modal, /Đang chờ xác nhận thanh toán|Mã đơn hàng|Sao chép mã đơn hàng|#\{(?:order|pendingOtherOrder)\.orderCode\}/);
   assert.doesNotMatch(transfer, /verificationNotice/);
   assert.match(modal, /Bạn đang có đơn chờ thanh toán cho gói/);
   assert.match(modal, /Tiếp tục thanh toán đơn gói/);
   assert.match(modal, /Không chia sẻ thông tin đăng nhập ngân hàng/);
-  assert.match(modal, /Đã thanh toán, kiểm tra ngay/);
   assert.match(modal, /Thanh toán thành công/);
   assert.match(modal, /Hoàn tất/);
 
-  // PlanBankTransfer provides underline QR and Transfer tabs, crisp 232px VietQR, and copy buttons without external/fake logos
+  // PlanBankTransfer provides underline QR and Transfer tabs, crisp 232px VietQR, live auto-update badge, and copy buttons
   assert.match(transfer, /hs-pay-tabs--underline/);
   assert.match(transfer, /Quét mã QR/);
   assert.match(transfer, /Chuyển khoản/);
   assert.match(transfer, /QRCode\.toDataURL\(qrPayload,/);
   assert.match(transfer, /Quét mã bằng ứng dụng ngân hàng hoặc ví điện tử được payOS hỗ trợ\./);
+  assert.match(transfer, /Hệ thống tự cập nhật khi nhận được thanh toán\./);
   assert.match(transfer, /copy: accountNumber/);
-  assert.match(transfer, /copy: String\(amount\)/);
+  assert.match(transfer, /copy: String\(Math\.round\(Number\(amount \|\| 0\)\)\)/);
   assert.match(transfer, /copy: description/);
   assert.doesNotMatch(transfer, /api\.qrserver|chart\.googleapis|https?:\/\/|zalopay/i);
 });
 
-test('HostPlanCheckout, HostPlans, and CSS preserve polling, pending sync, and responsive layouts', () => {
+test('HostPlanCheckout, HostPlans, and CSS preserve automatic polling, pending sync, and responsive layouts', () => {
   const checkout = read('src/components/subscription/HostPlanCheckout.jsx');
   const hostPlans = read('src/components/HostPlans.jsx');
   const css = read('src/styles/host-subscription.css');
 
-  // Hook guards double submit, stale poll/check responses, and never cancels OPEN orders on close
+  // Hook guards double submit, stale poll/check responses, uses automatic polling + realtime, and never cancels OPEN orders on close
   assert.match(checkout, /creatingRef\.current/);
   assert.match(checkout, /activeCodeRef\.current/);
-  assert.match(checkout, /checkStatusNow/);
-  assert.match(checkout, /MANUAL_CHECK_COOLDOWN_MS/);
+  assert.match(checkout, /useAutoPaymentStatus/);
+  assert.match(checkout, /verifyStatusOnce/);
+  assert.doesNotMatch(checkout, /checkStatusNow|MANUAL_CHECK_COOLDOWN_MS/);
   assert.match(checkout, /setModalMode\('conflict'\)/);
   assert.match(checkout, /if \(!isOrderPendingAndValid\(currentOrder\)\)/);
   assert.match(checkout, /result\.status === 'PAID'/);
   assert.doesNotMatch(checkout, /#\$?\{order\.orderCode\}/);
 
-  // HostPlans synchronizes Left Column plan with active modalOrder
+  // HostPlans synchronizes Left Column plan with active modalOrder and wires auto expiry check without manual button
   assert.match(hostPlans, /checkout\.modalOrder[\s\S]*catalog\.find/);
-  assert.match(hostPlans, /onCheckStatus=\{checkout\.checkStatusNow\}/);
+  assert.match(hostPlans, /onVerifyExpiry=\{checkout\.verifyStatusOnce\}/);
+  assert.doesNotMatch(hostPlans, /onCheckStatus=\{checkout\.checkStatusNow\}/);
 
   // The desktop grid leaves space for the gap, and the dialog fits smaller screens.
   assert.match(css, /width:\s*min\(1120px,\s*94vw\)/);

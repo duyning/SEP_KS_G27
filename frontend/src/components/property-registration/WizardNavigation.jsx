@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «WizardNavigation».
+ * Phụ thuộc nội bộ gồm «index.js», «MotionUI.jsx».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «WizardNavigation».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * WizardNavigation.jsx · F00385 · docs/modules/M05.md.
+ */
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,6 +19,11 @@ import {
 import { MotionButton } from '../motion/MotionUI.jsx';
 import { ButtonLoading } from '../loading/index.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isFirst && hasOnboardingBack», «draftState === 'saving'», «draftState === 'saved'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Unified sticky-friendly action footer across all 6 steps.
  * Left: Back + Save Draft (with live saved/saving/failed badge).
@@ -68,7 +82,7 @@ export default function WizardNavigation({
             type="button"
             className="prw-btn prw-btn-secondary"
             disabled={backDisabled}
-            onClick={onBack}
+            /* khóa khi backDisabled. E02037. Tra nơi truyền E02035. */ onClick={onBack}
           >
             <ArrowLeft size={16} aria-hidden="true" />
             <span>{backLabel}</span>
@@ -79,7 +93,7 @@ export default function WizardNavigation({
               type="button"
               className="prw-btn prw-btn-ghost"
               disabled={submitting || accessBlocked}
-              onClick={onSaveDraft}
+              /* khóa khi submitting || accessBlocked · hiển thị phụ thuộc !isLast. E02038. Tra nơi truyền E02036. */ onClick={onSaveDraft}
             >
               <Save size={15} aria-hidden="true" />
               <span>Lưu bản nháp</span>

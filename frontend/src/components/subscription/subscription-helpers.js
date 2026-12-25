@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Được tham chiếu từ «HostPlans.jsx», «AdminPlanCatalogCard.jsx», «AssignPlanDrawer.jsx», «PlanFormDialog.jsx», «RevokeSubscriptionDialog.jsx», «SubscriptionHistoryTable.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «hostFeatureForPath», «hasHostPlanFeature», «isFreePlan», «extractPlanFeatures», «formatVndPrice», «formatPlanCycle», «formatDateVi».
+ * subscription-helpers.js · F00410 · docs/modules/M07.md.
+ */
 export const HOST_CORE_FEATURES = [
   {
     key: 'HOST_DASHBOARD',
@@ -63,11 +70,23 @@ const HOST_FEATURE_ROUTES = {
   '/host/billing': 'E_INVOICE',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «path === '/host/billing/settings' || path === '/host/billing/settings/'».
+ * Nhận «path» từ bên gọi.
+ * Điểm gọi chính gồm «find», «path.startsWith».
+ * H01776 được tham chiếu từ HostPlanRouteGate, isFeatureLocked.
+ */
 export function hostFeatureForPath(path) {
   if (path === '/host/billing/settings' || path === '/host/billing/settings/') return undefined;
   return Object.entries(HOST_FEATURE_ROUTES).find(([base]) => path === base || path.startsWith(`${base}/`))?.[1];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!access?.features?.includes(feature)».
+ * Nhận «access», «feature», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «access.features.includes», «Date.parse».
+ * H01777 được tham chiếu từ has.
+ */
 export function hasHostPlanFeature(access, feature, nowMs = Date.now()) {
   if (!access?.features?.includes(feature)) return false;
   return access.type === 'ADMIN' || !access.expiresAt || Date.parse(access.expiresAt) > nowMs;
@@ -80,11 +99,23 @@ const PLAN_FEATURE_FIELD_MAP = {
   ROOM_DEPOSIT: 'roomDeposit',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!plan».
+ * Nhận «plan» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatPlanCycle», «shouldShowConsultationCard».
+ * H01778 được tham chiếu từ HostPlanPage, AdminPlanCatalogCard.
+ */
 export function isFreePlan(plan) {
   if (!plan) return false;
   return plan.code === 'FREE_DEFAULT' || plan.type === 'FREE';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!plan».
+ * Nhận «plan» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «Boolean».
+ * H01779 được tham chiếu từ AdminPlanCatalogCard, AssignPlanDrawer.
+ */
 export function extractPlanFeatures(plan) {
   if (!plan) return [];
   return Object.keys(SUBSCRIPTION_FEATURE_META).filter(key => {
@@ -93,12 +124,24 @@ export function extractPlanFeatures(plan) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(numeric)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «numeric.toLocaleString».
+ * H01780 được tham chiếu từ HostPlanPage, AdminPlanCatalogCard.
+ */
 export function formatVndPrice(value) {
   const numeric = Number(value ?? 0);
   if (!Number.isFinite(numeric)) return '0';
   return numeric.toLocaleString('vi-VN');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!plan || isFreePlan(plan) || !plan.durationDays».
+ * Nhận «plan» từ bên gọi.
+ * Điểm gọi chính gồm «isFreePlan».
+ * H01781 được tham chiếu từ AdminPlanCatalogCard, SubscriptionPlanCard.
+ */
 export function formatPlanCycle(plan) {
   if (!plan || isFreePlan(plan) || !plan.durationDays) {
     return 'Miễn phí · Không thời hạn';
@@ -106,6 +149,13 @@ export function formatPlanCycle(plan) {
   return `/ ${plan.durationDays} ngày`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isoString», «!Number.isFinite(parsed)».
+ * Nhận «isoString» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «toLocaleDateString».
+ * Điểm gọi trong mã gồm «resolveAccessSummary».
+ * H01782 được tham chiếu từ AssignPlanDrawer, SubscriptionHistoryTable.
+ */
 export function formatDateVi(isoString) {
   if (!isoString) return null;
   const parsed = Date.parse(isoString);
@@ -117,6 +167,11 @@ export function formatDateVi(isoString) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «resource === 'properties'», «limit == null || !Number.isSafeInteger(used) || used < 0».
+ * Nhận «access», «resource» từ bên gọi.
+ * H01783 được tham chiếu từ remaining.
+ */
 export function remainingHostQuota(access, resource) {
   const limit = resource === 'properties' ? access?.maxProperties : access?.maxRooms;
   const used = access?.usage?.[resource];
@@ -124,6 +179,12 @@ export function remainingHostQuota(access, resource) {
   return Math.max(0, limit - used);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!source», «source.maxProperties == null», «source.maxRooms == null».
+ * Nhận «source» từ bên gọi.
+ * Điểm gọi chính gồm «toLocaleString», «Number».
+ * H01784 được tham chiếu từ AdminPlanCatalogCard, SubscriptionPlanCard.
+ */
 export function buildPlanQuotas(source) {
   if (!source) return [];
   return [
@@ -148,6 +209,11 @@ export function buildPlanQuotas(source) {
   ];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!plan || !access», «access.planId != null && plan.id === access.planId», «plan.code === 'FREE_DEFAULT' && access.type === 'FREE'».
+ * Nhận «plan», «access» từ bên gọi.
+ * H01785 được tham chiếu từ HostPlanPage.
+ */
 export function isPlanCurrentForAccess(plan, access) {
   if (!plan || !access) return false;
   if (access.planId != null && plan.id === access.planId) return true;
@@ -155,6 +221,12 @@ export function isPlanCurrentForAccess(plan, access) {
   return false;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!access», «access.expiresAt», «hasExpiry && !expired».
+ * Nhận «access», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «formatDateVi».
+ * H01786 được tham chiếu từ AssignPlanDrawer, formatCurrentAccessBadge.
+ */
 export function resolveAccessSummary(access, nowMs = Date.now()) {
   if (!access) return null;
 
@@ -236,6 +308,11 @@ export function resolveAccessSummary(access, nowMs = Date.now()) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «isFreePlan».
+ * Nhận «visiblePlans = []» từ bên gọi.
+ * H01787 được tham chiếu từ HostPlanPage.
+ */
 export function shouldShowConsultationCard(visiblePlans = []) {
   return visiblePlans.length === 1 && isFreePlan(visiblePlans[0]);
 }

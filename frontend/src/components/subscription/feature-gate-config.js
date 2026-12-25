@@ -1,3 +1,11 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý «feature-gate-config».
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js».
+ * Được tham chiếu từ «HostPlans.jsx», «FeatureUpgradeGate.jsx», «feature-upgrade-gate.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «resolveFeatureGateConfig», «buildUpgradePlanUrl», «formatCurrentAccessBadge», «findPlansSupportingFeature».
+ * feature-gate-config.js · F00408 · docs/modules/M07.md.
+ */
 import {
   extractPlanFeatures,
   isFreePlan,
@@ -179,6 +187,12 @@ const FEATURE_FALLBACK_SCREEN = {
   SHEET_SYNC: 'roomSheet',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «normalized === '/host/utilities/water' || normalized.startsWith('/host/utilities/water/')», «normalized === '/host/utilities' || normalized.startsWith('/host/utilities/')».
+ * Nhận «{ path = '', feature = null } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «split», «String», «normalized.startsWith», «meta.label.toLowerCase».
+ * H01765 được tham chiếu từ HostFeatureGate, HostPlanPage.
+ */
 export function resolveFeatureGateConfig({ path = '', feature = null } = {}) {
   const normalized = String(path || '').split('?')[0];
 
@@ -220,6 +234,12 @@ export function resolveFeatureGateConfig({ path = '', feature = null } = {}) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «featureKey && Object.hasOwn(SUBSCRIPTION_FEATURE_META, featureKey)», «screenKey && Object.hasOwn(FEATURE_GATE_CONFIGS, screenKey)», «query».
+ * Nhận «featureKey», «screenKey = null» từ bên gọi.
+ * Điểm gọi chính gồm «params.set», «params.toString».
+ * H01766 được tham chiếu từ FeatureUpgradeGate.
+ */
 export function buildUpgradePlanUrl(featureKey, screenKey = null) {
   const params = new URLSearchParams();
   if (featureKey && Object.hasOwn(SUBSCRIPTION_FEATURE_META, featureKey)) {
@@ -232,6 +252,12 @@ export function buildUpgradePlanUrl(featureKey, screenKey = null) {
   return query ? `${HOST_PLAN_ROUTE}?${query}` : HOST_PLAN_ROUTE;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!access || typeof access !== 'object'», «!summary», «typeof access.name === 'string' && access.name.trim()».
+ * Nhận «access», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «resolveAccessSummary», «access.name.trim».
+ * H01767 được tham chiếu từ FeatureUpgradeGate.
+ */
 export function formatCurrentAccessBadge(access, nowMs = Date.now()) {
   if (!access || typeof access !== 'object') return null;
   const summary = resolveAccessSummary(access, nowMs);
@@ -278,6 +304,12 @@ export function formatCurrentAccessBadge(access, nowMs = Date.now()) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Array.isArray(plans) || !featureKey || !Object.hasOwn(SUBSCRIPTION_FEATURE_META, featureKey)».
+ * Nhận «plans = []», «featureKey» từ bên gọi.
+ * Điểm gọi chính gồm «plans.filter», «isFreePlan», «includes», «extractPlanFeatures».
+ * H01768 được tham chiếu từ HostPlanPage.
+ */
 export function findPlansSupportingFeature(plans = [], featureKey) {
   if (!Array.isArray(plans) || !featureKey || !Object.hasOwn(SUBSCRIPTION_FEATURE_META, featureKey)) {
     return [];

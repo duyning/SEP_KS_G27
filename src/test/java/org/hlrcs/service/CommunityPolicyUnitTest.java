@@ -1,11 +1,31 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «CommunityPolicyUnitTest», «input», «policyCases».
+ * CommunityPolicyUnitTest.java · F01961 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import java.io.IOException;
 import static org.junit.jupiter.api.Assertions.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityPolicyUnitTest extends CommunityUnitSupport {
+    /*
+     * Xử lý «input» trong phạm vi cộng đồng.
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «CommunityPolicyUnitTest.policyCases».
+     */
     static Map<String,Object> input(){return new LinkedHashMap<>(Map.of("assessment","VIOLATION","rule","EXPLICIT_SCAM","explanation","Direct quote observed","postQuote","quote one","postQuote2","","reportQuote",""));}
+    /*
+     * Thao tác chính đi qua «add», «assertFalse», «CommunityReportAiPolicy.system», «assertNotNull», «CommunityReportAiPolicy.schema».
+     * Trả về «List<org.junit.jupiter.api.DynamicTest>» với các giá trị trực tiếp như «cases».
+     * T01191 đối chiếu qua assertFalse, assertNotNull, assertEquals. Thiết lập phụ thuộc qua org.mockito.Mockito.mock, org.mockito.Mockito.when.
+     */
     @TestFactory List<org.junit.jupiter.api.DynamicTest> policyCases(){
         add("CommunityReportAiPolicy.system","Normal","no input","Return nonempty policy prompt and structured schema",()->{assertFalse(CommunityReportAiPolicy.system().isBlank());assertNotNull(CommunityReportAiPolicy.schema());});
         add("CommunityReportAiPolicy.validate","Abnormal","code=UNSURE","Return NEEDS_REVIEW with INSUFFICIENT_EVIDENCE",()->{var f=CommunityReportAiPolicy.validate(JSON.readTree("{\"code\":\"UNSURE\"}"),"POST_TEXT",null,"","",false);assertEquals("NEEDS_REVIEW",f.assessment());});

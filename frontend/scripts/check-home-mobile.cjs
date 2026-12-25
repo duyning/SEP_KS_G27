@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-home-mobile.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-home-mobile.cjs · F00053 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));const output=path.resolve(__dirname,'../../target/home-mobile');fs.mkdirSync(output,{recursive:true});let mode='data';const rows=Array.from({length:8},(_,i)=>({propertyId:i+1,name:i===0?'Nhà trọ An Khang – Studio khép kín ban công tại Tân Xã':`Nhà trọ ${i+1}`,address:i%2?'Thạch Hòa, Thạch Thất, Hà Nội':'Thôn 2, Tân Xã, Thạch Thất, Hà Nội',commune:i%2?'Thạch Hòa':'Tân Xã',propertyType:'Chung cư mini',photos:i===1?[]:['/api/home-test-photo'],amenities:['wifi'],minPrice:2200000,totalRooms:5,vacantRooms:3,roomTypes:[{roomTypeId:i+10,name:'Studio khép kín',price:2200000,area:25,capacity:2,electricityPrice:3500,waterPrice:30000,amenities:['airConditioner','balcony','privateBathroom'],vacantRooms:3}]}));
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#e6e5da"/><rect x="480" y="40" width="270" height="300" fill="#9abbb1"/><rect x="50" y="300" width="400" height="160" rx="16" fill="#b9a98b"/><path d="M480 40v300M615 40v300M480 190h270" stroke="#fafbf7" stroke-width="16"/></svg>';

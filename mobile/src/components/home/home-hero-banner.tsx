@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «home-hero-banner».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-onboarding.ts», «ui-clock.ts».
+ * Được tham chiếu từ «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HomeHeroBannerProps», «HomeHeroBanner», «handleMomentumEnd», «renderDiscoveryCard», «renderHostPartnerCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * home-hero-banner.tsx · F01036 · docs/modules/M04.md.
+ */
 import {subscribeUiClock,stopUiClock} from '@/services/ui-clock';
 import { Feather } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
@@ -17,6 +26,7 @@ import { useReducedMotionPreference } from '@/constants/motion';
 import type { OnboardingBannerPresentation } from '@/services/host-onboarding';
 import { AnimatedPressable } from './animated-pressable';
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 interface HomeHeroBannerProps {
   onExplorePress: () => void;
   hostBanner?: OnboardingBannerPresentation | null;
@@ -25,6 +35,14 @@ interface HomeHeroBannerProps {
 
 const AUTO_ADVANCE_MS = 6500;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «showHostSlide», «activeIndex >= slideCount», «slideCount <= 1 || reducedMotion».
+ * Nhận «{ onExplorePress, hostBanner, onHostBannerPress, }: HomeHeroBannerProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [slideCount, reducedMotion, pageWidth]».
+ * Điểm gọi chính gồm «useWindowDimensions», «useReducedMotionPreference», «useRef», «useState», «Boolean», «subscribeUiClock».
+ * Các lời gọi cập nhật gồm «setActiveIndex».
+ * Trả về cây giao diện cho React render.
+ */
 export function HomeHeroBanner({
   onExplorePress,
   hostBanner,
@@ -32,8 +50,11 @@ export function HomeHeroBanner({
 }: HomeHeroBannerProps) {
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotionPreference();
+  /* Giữ «scrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  /* Giữ «userInteractedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const userInteractedRef = useRef(false);
+  /* Trạng thái «activeIndex» được cập nhật qua «setActiveIndex» trong «HomeHeroBanner». K04299 · Nơi đặt lại gồm handleMomentumEnd. */
   const [activeIndex, setActiveIndex] = useState(0);
 
   const showHostSlide = Boolean(hostBanner?.visible && onHostBannerPress);
@@ -41,6 +62,7 @@ export function HomeHeroBanner({
   const pageWidth = Math.max(280, windowWidth);
   const currentIndex = activeIndex >= slideCount ? 0 : activeIndex;
 
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setActiveIndex», «stopUiClock» khi phụ thuộc thay đổi, gồm «slideCount», «reducedMotion», «pageWidth». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (slideCount <= 1 || reducedMotion) return;
 
@@ -56,12 +78,23 @@ export function HomeHeroBanner({
     return () => stopUiClock(timer);
   }, [slideCount, reducedMotion, pageWidth]);
 
+  /*
+   * Xử lý thao tác «handleMomentumEnd» trong phạm vi «home-hero-banner.tsx».
+   * Nhận «event: NativeSyntheticEvent<NativeScrollEvent>» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setActiveIndex».
+   * H04408 nhận thao tác từ E04749.
+   */
   const handleMomentumEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = event.nativeEvent.contentOffset.x;
     const nextIdx = Math.round(offsetX / pageWidth);
     setActiveIndex(Math.max(0, Math.min(slideCount - 1, nextIdx)));
   };
 
+  /*
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «HomeHeroBanner».
+   * H04409 được tham chiếu từ HomeHeroBanner.
+   */
   const renderDiscoveryCard = () => (
     <View style={styles.card}>
       <View style={styles.bgCircleLarge} />
@@ -80,7 +113,7 @@ export function HomeHeroBanner({
           </Text>
 
           <AnimatedPressable
-            onPress={onExplorePress}
+            /* onPress của AnimatedPressable chuyển tới onExplorePress. E04746. */ onPress={onExplorePress}
             style={styles.ctaButton}
             accessibilityLabel="Khám phá ngay"
           >
@@ -101,6 +134,12 @@ export function HomeHeroBanner({
     </View>
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!hostBanner || !onHostBannerPress», «isWarningState».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «HomeHeroBanner».
+   * H04410 được tham chiếu từ HomeHeroBanner.
+   */
   const renderHostPartnerCard = () => {
     if (!hostBanner || !onHostBannerPress) return null;
     const isWarningState = hostBanner.state === 'needs_supplement';
@@ -134,7 +173,7 @@ export function HomeHeroBanner({
             </Text>
 
             <AnimatedPressable
-              onPress={onHostBannerPress}
+              /* onPress của AnimatedPressable chuyển tới onHostBannerPress. E04747. */ onPress={onHostBannerPress}
               style={styles.ctaButton}
               accessibilityLabel={hostBanner.ctaLabel}
             >
@@ -178,10 +217,10 @@ export function HomeHeroBanner({
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
-        onScrollBeginDrag={() => {
+        /* onScrollBeginDrag của ScrollView chuyển tới xử lý nội tuyến. E04748. */ onScrollBeginDrag={() => {
           userInteractedRef.current = true;
         }}
-        onMomentumScrollEnd={handleMomentumEnd}
+        /* cập nhật qua setActiveIndex. E04749 → H04408. */ onMomentumScrollEnd={handleMomentumEnd}
       >
         <View style={[styles.slidePage, { width: pageWidth }]}>
           {renderHostPartnerCard()}
@@ -198,7 +237,7 @@ export function HomeHeroBanner({
             <AnimatedPressable
               key={dotIdx}
               accessibilityLabel={`Chuyển đến banner ${dotIdx + 1}`}
-              onPress={() => {
+              /* cập nhật qua setActiveIndex. E04750. */ onPress={() => {
                 userInteractedRef.current = true;
                 setActiveIndex(dotIdx);
                 scrollRef.current?.scrollTo({ x: dotIdx * pageWidth, animated: !reducedMotion });

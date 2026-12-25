@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Cung cấp các định danh và thao tác dùng cho «audit-prototype».
+ * Phụ thuộc nội bộ gồm «screens.js».
+ * Điểm đọc đầu tiên gồm «matches», «unique», «plain».
+ * audit-prototype.mjs · F00035 · docs/modules/M04.md.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -6,8 +13,20 @@ import { screens } from '../src/routing/screens.js';
 
 const frontend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.resolve(frontend, '../../..');
+/*
+ * Điểm gọi chính gồm «map», «text.matchAll».
+ * Nhận «text», «expression», «group = 1» từ bên gọi.
+ */
 const matches = (text, expression, group = 1) => [...text.matchAll(expression)].map(match => match[group]);
+/*
+ * Xử lý «unique» trong phạm vi «audit-prototype.mjs».
+ * Nhận «values» từ bên gọi.
+ */
 const unique = values => [...new Set(values)];
+/*
+ * Điểm gọi chính gồm «trim», «replace», «value.replace».
+ * Nhận «value» từ bên gọi.
+ */
 const plain = value => value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const inventory = { sourceRoot: 'Code', html: [], css: [], js: [], brokenLocalReferences: [] };
 for (const type of ['html', 'css', 'js']) {

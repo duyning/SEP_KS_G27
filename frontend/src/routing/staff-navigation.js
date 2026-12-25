@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho vận hành.
+ * Được tham chiếu từ «StaffSidebar.jsx», «PortalLayout.jsx», «staff-sidebar-redesign.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «isStaffNavItemActive», «formatStaffSidebarBadge», «readInitialStaffSidebarCollapsed», «persistStaffSidebarCollapsed».
+ * staff-navigation.js · F00543 · docs/modules/M04.md.
+ */
 import {
   BriefcaseBusiness,
   FileCheck,
@@ -8,15 +15,14 @@ import {
   Newspaper,
   ShieldCheck,
   Star,
+  Users,
 } from 'lucide-react';
 
 export const STAFF_SIDEBAR_STORAGE_KEY = 'nesthub.staff.sidebar.collapsed';
 
 /**
  * Centralized Staff Portal sidebar navigation configuration.
- * Exact 4 groups, 9 items focused on verification, moderation, services, and support.
- * Account / messaging / community moderation items are excluded from Staff sidebar
- * without altering any underlying routes, APIs, or permissions.
+ * Group verification, moderation, services and support separately from account actions.
  */
 export const STAFF_NAV_GROUPS = [
   {
@@ -50,6 +56,13 @@ export const STAFF_NAV_GROUPS = [
         to: '/staff?view=content-moderation',
         icon: FileCheck,
         badgeKey: 'reports',
+      },
+      {
+        id: 'community',
+        label: 'Kiểm duyệt cộng đồng',
+        to: '/staff/community',
+        icon: Users,
+        badgeKey: 'community',
       },
       {
         id: 'feedback-verification',
@@ -106,6 +119,12 @@ export const STAFF_NAV_GROUPS = [
   },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item || !pathname», «item.to && item.to.includes('?')», «item.exactView !== undefined».
+ * Nhận «item», «pathname», «search = ''» từ bên gọi.
+ * Điểm gọi chính gồm «get», «item.to.includes», «item.to.split», «item.matchPaths.some», «pathname.startsWith».
+ * H02617 được tham chiếu từ StaffSidebarItem.
+ */
 export function isStaffNavItemActive(item, pathname, search = '') {
   if (!item || !pathname) return false;
   const currentView = new URLSearchParams(search || '').get('view') || '';
@@ -130,6 +149,12 @@ export function isStaffNavItemActive(item, pathname, search = '') {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(numeric) || numeric <= 0», «normalized <= 0», «normalized > 99».
+ * Nhận «count» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «String».
+ * H02618 được tham chiếu từ StaffSidebarItem.
+ */
 export function formatStaffSidebarBadge(count) {
   const numeric = Number(count);
   if (!Number.isFinite(numeric) || numeric <= 0) return null;
@@ -138,6 +163,12 @@ export function formatStaffSidebarBadge(count) {
   return normalized > 99 ? '99+' : String(normalized);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof window === 'undefined'», «stored === '1' || stored === 'true'», «stored === '0' || stored === 'false'».
+ * Điểm gọi chính gồm «window.localStorage.getItem».
+ * Xử lý lỗi qua «catch».
+ * H02619 được tham chiếu từ OperationsLayout.
+ */
 export function readInitialStaffSidebarCollapsed() {
   if (typeof window === 'undefined') return false;
   try {
@@ -151,6 +182,13 @@ export function readInitialStaffSidebarCollapsed() {
   return window.innerWidth >= 901 && window.innerWidth <= 1199;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof window === 'undefined'», «collapsed».
+ * Nhận «collapsed» từ bên gọi.
+ * Điểm gọi chính gồm «window.localStorage.setItem».
+ * Xử lý lỗi qua «catch».
+ * H02620 được tham chiếu từ toggleStaffSidebarCollapsed.
+ */
 export function persistStaffSidebarCollapsed(collapsed) {
   if (typeof window === 'undefined') return;
   try {

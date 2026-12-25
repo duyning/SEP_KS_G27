@@ -1,3 +1,6 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. start-local-mysql.ps1 · F01255 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «start-local-mysql».
+# Điểm đọc đầu tiên gồm «Test-MySqlReady».
 param([switch]$ServerOnly, [switch]$IfInstalled)
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +35,7 @@ if (-not (Test-Path -LiteralPath $mysqlClient) -or
     throw 'Local MySQL is not installed on this machine. See README.md.'
 }
 
+# Thao tác «Test-MySqlReady» của start-local-mysql.ps1.
 function Test-MySqlReady {
     $previousPreference = $ErrorActionPreference
     try {

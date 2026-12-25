@@ -1,3 +1,8 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Cung cấp các định danh và thao tác dùng cho cộng đồng.
+ * mockCommunityData.js · F00445 · docs/modules/M08.md.
+ */
 // Prototype Demo Fixtures for Community (HL_RCS)
 export const MOCK_COMMUNITY_POSTS = [
   {

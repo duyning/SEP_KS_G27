@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý bảng tính.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «accommodations.ts», «room-search.ts».
+ * Được tham chiếu từ «explore.tsx», «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FilterBottomSheetProps», «parseDigits», «formatInputVnd», «FilterBottomSheet», «amenities», «draftServerKey», «handleReset».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * filter-bottom-sheet.tsx · F01032 · docs/modules/M04.md.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,6 +52,7 @@ import {
 } from '@/services/room-search';
 import { AnimatedPressable } from './animated-pressable';
 
+/* Khai báo cấu trúc dữ liệu dùng cho bảng tính. */
 export interface FilterBottomSheetProps {
   visible: boolean;
   onClose(): void;
@@ -52,6 +62,13 @@ export interface FilterBottomSheetProps {
   mode?: 'filters' | 'sort';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits», «Number.isSafeInteger(num) && num > 0».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.replace», «Number».
+ * Điểm gọi trong mã gồm «handleMinPriceChange», «handleMaxPriceChange».
+ * H04387 được tham chiếu từ handleMinPriceChange, handleMaxPriceChange.
+ */
 function parseDigits(raw: string): number | undefined {
   const digits = raw.replace(/[^\d]/g, '');
   if (!digits) return undefined;
@@ -59,11 +76,26 @@ function parseDigits(raw: string): number | undefined {
   return Number.isSafeInteger(num) && num > 0 ? num : undefined;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || !Number.isFinite(value) || value <= 0».
+ * Nhận «value?: number» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * Điểm gọi trong mã gồm «FilterBottomSheet», «handleMinPriceChange», «handleMaxPriceChange».
+ * H04388 được tham chiếu từ FilterBottomSheet, handleMinPriceChange.
+ */
 function formatInputVnd(value?: number): string {
   if (value == null || !Number.isFinite(value) || value <= 0) return '';
   return new Intl.NumberFormat('vi-VN').format(Math.round(value));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «previewState.key === draftServerKey», «!visible || mode !== 'filters'», «!controller.signal.aborted».
+ * Nhận «{ visible, onClose, filters, query = '', onApplyFilters, mode = 'filters', }: FilterBottomSheetProps» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft.amenities]», «useMemo [draft, query]», «useEffect [draftServerKey, mode, visible]».
+ * Điểm gọi chính gồm «useState», «normalizeFilters», «formatInputVnd», «useSafeAreaInsets», «useWindowDimensions», «useReducedMotionPreference».
+ * Các lời gọi cập nhật gồm «setTimeout», «setPreviewState».
+ * Trả về cây giao diện cho React render.
+ */
 export function FilterBottomSheet({
   visible,
   onClose,
@@ -72,9 +104,13 @@ export function FilterBottomSheet({
   onApplyFilters,
   mode = 'filters',
 }: FilterBottomSheetProps) {
+  /* Trạng thái «draft» được cập nhật qua «setDraft». K04279 · Nơi đặt lại gồm handleReset, handleSelectPricePreset, handleMinPriceChange. */
   const [draft, setDraft] = useState<SearchFilters>(() => normalizeFilters({ ...filters }));
+  /* Trạng thái «minPriceText» được cập nhật qua «setMinPriceText». K04280 · Nơi đặt lại gồm handleReset, handleSelectPricePreset, handleMinPriceChange. */
   const [minPriceText, setMinPriceText] = useState(() => formatInputVnd(filters.minPrice));
+  /* Trạng thái «maxPriceText» được cập nhật qua «setMaxPriceText». K04281 · Nơi đặt lại gồm handleReset, handleSelectPricePreset, handleMaxPriceChange. */
   const [maxPriceText, setMaxPriceText] = useState(() => formatInputVnd(filters.maxPrice));
+  /* Trạng thái «previewState» được cập nhật qua «setPreviewState» trong «FilterBottomSheet». */
   const [previewState, setPreviewState] = useState<{ key: string; count: number | null }>({
     key: '',
     count: null,
@@ -84,6 +120,8 @@ export function FilterBottomSheet({
   const { height } = useWindowDimensions();
   const reduced = useReducedMotionPreference();
 
+  /* Tính lại «amenities» khi phụ thuộc thay đổi, gồm «draft.amenities». */
+  /* Điểm gọi chính gồm «filter», «draft.amenities.split». */
   const amenities = useMemo(
     () => draft.amenities?.split(',').filter(Boolean) || [],
     [draft.amenities]
@@ -91,6 +129,8 @@ export function FilterBottomSheet({
 
   const hasOrigin = draft.originLat != null && draft.originLng != null;
   const localRefined = hasLocalRefinements(draft);
+  /* Tính lại «draftServerKey» khi phụ thuộc thay đổi, gồm «draft», «query». */
+  /* Điểm gọi chính gồm «toServerSearchFilters». */
   const draftServerKey = useMemo(
     () => JSON.stringify(toServerSearchFilters({ ...draft, q: query })),
     [draft, query]
@@ -100,6 +140,7 @@ export function FilterBottomSheet({
   const previewCount = previewState.key === draftServerKey ? previewState.count : null;
 
   // Live debounced preview count from backend when editing filters
+  /* Hiệu ứng liên quan đến «setTimeout», «catch», «then» khi phụ thuộc thay đổi, gồm «draftServerKey», «mode», «visible». Hàm trả về phụ trách dọn dẹp. K04288 · Có nhánh dọn tài nguyên qua clearTimeout, controller.abort. */
   useEffect(() => {
     if (!visible || mode !== 'filters') return;
     const controller = new AbortController();
@@ -125,6 +166,12 @@ export function FilterBottomSheet({
     };
   }, [draftServerKey, mode, visible]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'sort'», «filters.sort === 'nearest'».
+   * Điểm gọi chính gồm «triggerHaptic», «normalizeFilters», «defaultFilters».
+   * Các lời gọi cập nhật gồm «setDraft», «setMinPriceText», «setMaxPriceText».
+   * H04392 nhận thao tác từ E04737.
+   */
   const handleReset = () => {
     void triggerHaptic('selection');
     if (mode === 'sort') {
@@ -137,6 +184,12 @@ export function FilterBottomSheet({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «normalizeFilters».
+   * Nhận «presetId: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setMinPriceText», «setMaxPriceText», «setDraft».
+   * H04393 nhận thao tác từ E04727.
+   */
   const handleSelectPricePreset = (presetId: string) => {
     void triggerHaptic('selection');
     setMinPriceText('');
@@ -151,6 +204,13 @@ export function FilterBottomSheet({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «val».
+   * Nhận «text: string» từ bên gọi.
+   * Điểm gọi chính gồm «parseDigits», «formatInputVnd», «normalizeFilters».
+   * Các lời gọi cập nhật gồm «setMinPriceText», «setDraft».
+   * H04394 nhận thao tác từ E04728.
+   */
   const handleMinPriceChange = (text: string) => {
     const val = parseDigits(text);
     setMinPriceText(val ? formatInputVnd(val) : '');
@@ -163,6 +223,13 @@ export function FilterBottomSheet({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «val».
+   * Nhận «text: string» từ bên gọi.
+   * Điểm gọi chính gồm «parseDigits», «formatInputVnd», «normalizeFilters».
+   * Các lời gọi cập nhật gồm «setMaxPriceText», «setDraft».
+   * H04395 nhận thao tác từ E04729.
+   */
   const handleMaxPriceChange = (text: string) => {
     const val = parseDigits(text);
     setMaxPriceText(val ? formatInputVnd(val) : '');
@@ -175,6 +242,13 @@ export function FilterBottomSheet({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «same», «prev.sort === 'nearest'».
+   * Nhận «landmark: (typeof HOA_LAC_LANDMARKS)[number]» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «normalizeFilters».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H04396 nhận thao tác từ E04725.
+   */
   const handleSelectLandmark = (landmark: (typeof HOA_LAC_LANDMARKS)[number]) => {
     void triggerHaptic('selection');
     const same =
@@ -208,6 +282,13 @@ export function FilterBottomSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «amenities.includes(key)».
+   * Nhận «key: string» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «amenities.includes», «amenities.filter», «normalizeFilters», «nextList.join».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H04397 nhận thao tác từ E04733, E04734.
+   */
   const handleToggleAmenity = (key: string) => {
     void triggerHaptic('selection');
     const nextList = amenities.includes(key)
@@ -221,6 +302,8 @@ export function FilterBottomSheet({
     );
   };
 
+  /* Tính lại «visibleSortOptions» khi phụ thuộc thay đổi, gồm «hasOrigin». */
+  /* Điểm gọi chính gồm «SORT_OPTIONS.filter». */
   const visibleSortOptions = useMemo(
     () => SORT_OPTIONS.filter(opt => opt.id !== 'nearest' || hasOrigin),
     [hasOrigin]
@@ -240,7 +323,7 @@ export function FilterBottomSheet({
       transparent
       visible={visible}
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={onClose}
+      /* onRequestClose của Modal chuyển tới onClose. E04719. Tra nơi truyền E03734, E04789. */ onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         style={s.overlay}
@@ -250,7 +333,7 @@ export function FilterBottomSheet({
           accessibilityLabel="Đóng bộ lọc"
           accessibilityRole="button"
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          /* onPress của Pressable chuyển tới onClose. E04720. Tra nơi truyền E03734, E04789. */ onPress={onClose}
         />
 
         <Animated.View
@@ -283,7 +366,7 @@ export function FilterBottomSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng"
               style={s.close}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E04721. Tra nơi truyền E03734, E04789. */ onPress={onClose}
             >
               <Feather name="x" size={22} color={c.forestInk} />
             </AnimatedPressable>
@@ -308,7 +391,7 @@ export function FilterBottomSheet({
                         scaleTo={0.985}
                         accessibilityState={{ selected }}
                         style={[s.sortRow, selected && s.sortRowSelected]}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04722 → H04970, H05604. */ onPress={() => {
                           void triggerHaptic('selection');
                           setDraft(prev =>
                             normalizeFilters({ ...prev, sort: option.id as SearchSortOption })
@@ -337,7 +420,7 @@ export function FilterBottomSheet({
                         key={option.id}
                         label={option.label}
                         selected={draft.location === option.id}
-                        onPress={() => {
+                        /* «option.label» · hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04723 → H04970, H05604. */ onPress={() => {
                           void triggerHaptic('selection');
                           setDraft(prev => normalizeFilters({ ...prev, location: option.id }));
                         }}
@@ -352,7 +435,7 @@ export function FilterBottomSheet({
                     <Text style={s.heading}>Tìm quanh địa điểm</Text>
                     {hasOrigin && (
                       <AnimatedPressable
-                        onPress={() =>
+                        /* hiển thị phụ thuộc hasOrigin · cập nhật qua setDraft. E04724 → H05604. */ onPress={() =>
                           setDraft(prev =>
                             normalizeFilters({
                               ...prev,
@@ -384,7 +467,7 @@ export function FilterBottomSheet({
                           key={landmark.id}
                           label={landmark.shortLabel}
                           selected={active}
-                          onPress={() => handleSelectLandmark(landmark)}
+                          /* «landmark.shortLabel» · hiển thị phụ thuộc nhánh của mode === 'sort' · xét same · cập nhật qua setDraft. E04725 → H04396. */ onPress={() => handleSelectLandmark(landmark)}
                         />
                       );
                     })}
@@ -399,7 +482,7 @@ export function FilterBottomSheet({
                             key={km}
                             label={`≤ ${km} km`}
                             selected={draft.radiusKm === km}
-                            onPress={() => {
+                            /* hiển thị phụ thuộc hasOrigin · cập nhật qua setDraft. E04726 → H04970, H05604. */ onPress={() => {
                               void triggerHaptic('selection');
                               setDraft(prev => normalizeFilters({ ...prev, radiusKm: km }));
                             }}
@@ -423,7 +506,7 @@ export function FilterBottomSheet({
                           draft.minPrice == null &&
                           draft.maxPrice == null
                         }
-                        onPress={() => handleSelectPricePreset(option.id)}
+                        /* «option.label» · hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setMinPriceText, setMaxPriceText, setDraft. E04727 → H04393. */ onPress={() => handleSelectPricePreset(option.id)}
                       />
                     ))}
                   </View>
@@ -433,7 +516,7 @@ export function FilterBottomSheet({
                       <Text style={s.inputLabel}>Giá tối thiểu (đ)</Text>
                       <TextInput
                         value={minPriceText}
-                        onChangeText={handleMinPriceChange}
+                        /* «VD: 1.500.000» · hiển thị phụ thuộc nhánh của mode === 'sort' · xét val · cập nhật qua setMinPriceText, setDraft. E04728 → H04394. */ onChangeText={handleMinPriceChange}
                         placeholder="VD: 1.500.000"
                         placeholderTextColor={c.placeholder}
                         keyboardType="number-pad"
@@ -446,7 +529,7 @@ export function FilterBottomSheet({
                       <Text style={s.inputLabel}>Giá tối đa (đ)</Text>
                       <TextInput
                         value={maxPriceText}
-                        onChangeText={handleMaxPriceChange}
+                        /* «VD: 3.500.000» · hiển thị phụ thuộc nhánh của mode === 'sort' · xét val · cập nhật qua setMaxPriceText, setDraft. E04729 → H04395. */ onChangeText={handleMaxPriceChange}
                         placeholder="VD: 3.500.000"
                         placeholderTextColor={c.placeholder}
                         keyboardType="number-pad"
@@ -466,7 +549,7 @@ export function FilterBottomSheet({
                         key={option.id}
                         label={option.label}
                         selected={draft.type === option.id}
-                        onPress={() => {
+                        /* «option.label» · hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04730 → H04970, H05604. */ onPress={() => {
                           void triggerHaptic('selection');
                           setDraft(prev => normalizeFilters({ ...prev, type: option.id }));
                         }}
@@ -484,7 +567,7 @@ export function FilterBottomSheet({
                         key={opt.label}
                         label={opt.label}
                         selected={draft.minArea === opt.value}
-                        onPress={() => {
+                        /* «opt.label» · hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04731 → H04970, H05604. */ onPress={() => {
                           void triggerHaptic('selection');
                           setDraft(prev => normalizeFilters({ ...prev, minArea: opt.value }));
                         }}
@@ -499,7 +582,7 @@ export function FilterBottomSheet({
                         key={opt.label}
                         label={opt.label}
                         selected={draft.minCapacity === opt.value}
-                        onPress={() => {
+                        /* «opt.label» · hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04732 → H04970, H05604. */ onPress={() => {
                           void triggerHaptic('selection');
                           setDraft(prev => normalizeFilters({ ...prev, minCapacity: opt.value }));
                         }}
@@ -520,7 +603,7 @@ export function FilterBottomSheet({
                         key={key}
                         label={AMENITY_LABELS[key] || key}
                         selected={amenities.includes(key)}
-                        onPress={() => handleToggleAmenity(key)}
+                        /* «AMENITY_LABELS[key] || key» · hiển thị phụ thuộc nhánh của mode === 'sort' · xét amenities.includes(key) · cập nhật qua setDraft. E04733 → H04397. */ onPress={() => handleToggleAmenity(key)}
                       />
                     ))}
                   </View>
@@ -532,7 +615,7 @@ export function FilterBottomSheet({
                         key={key}
                         label={AMENITY_LABELS[key] || key}
                         selected={amenities.includes(key)}
-                        onPress={() => handleToggleAmenity(key)}
+                        /* «AMENITY_LABELS[key] || key» · hiển thị phụ thuộc nhánh của mode === 'sort' · xét amenities.includes(key) · cập nhật qua setDraft. E04734 → H04397. */ onPress={() => handleToggleAmenity(key)}
                       />
                     ))}
                   </View>
@@ -552,7 +635,7 @@ export function FilterBottomSheet({
                     <Switch
                       accessibilityLabel="Chỉ loại phòng còn trống"
                       value={Boolean(draft.availableOnly)}
-                      onValueChange={value =>
+                      /* hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04735 → H05604. */ onValueChange={value =>
                         setDraft(prev => normalizeFilters({ ...prev, availableOnly: value }))
                       }
                       trackColor={{ false: c.border, true: c.primary }}
@@ -570,7 +653,7 @@ export function FilterBottomSheet({
                     <Switch
                       accessibilityLabel="Nhà trọ đã xác minh"
                       value={Boolean(draft.verifiedOnly)}
-                      onValueChange={value =>
+                      /* hiển thị phụ thuộc nhánh của mode === 'sort' · cập nhật qua setDraft. E04736 → H05604. */ onValueChange={value =>
                         setDraft(prev => normalizeFilters({ ...prev, verifiedOnly: value }))
                       }
                       trackColor={{ false: c.border, true: c.primary }}
@@ -586,7 +669,7 @@ export function FilterBottomSheet({
           <View style={s.footer}>
             <AnimatedPressable
               style={s.reset}
-              onPress={handleReset}
+              /* xét mode === 'sort' · cập nhật qua setDraft, setMinPriceText, setMaxPriceText. E04737 → H04392. */ onPress={handleReset}
               accessibilityLabel="Đặt lại bộ lọc"
             >
               <Text style={s.link}>Đặt lại</Text>
@@ -594,7 +677,7 @@ export function FilterBottomSheet({
             <AnimatedPressable
               style={s.apply}
               accessibilityLabel={applyLabel}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onApplyFilters, normalizeFilters, onClose. E04738 → H04970, H05604. Tra nơi truyền E03735, E04790. */ onPress={() => {
                 void triggerHaptic('light');
                 onApplyFilters(normalizeFilters(draft));
                 onClose();
@@ -613,6 +696,10 @@ export function FilterBottomSheet({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 export function Choice({
   label,
   selected,
@@ -630,7 +717,7 @@ export function Choice({
       accessibilityLabel={accessibilityLabel || label}
       accessibilityState={{ selected }}
       style={[s.chip, selected && s.selected]}
-      onPress={onPress}
+      /* onPress của AnimatedPressable chuyển tới onPress. E04739. */ onPress={onPress}
     >
       {selected && <Feather name="check" size={14} color={c.primary} />}
       <Text style={[s.chipText, selected && { color: c.primary, fontWeight: '700' }]}>

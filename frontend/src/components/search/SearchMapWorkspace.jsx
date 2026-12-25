@@ -1,3 +1,12 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm · bản đồ.
+ * Phụ thuộc nội bộ gồm «GoogleMapCanvas.jsx», «NearbyMapPlaces.jsx», «VietMapLayer.jsx», «SearchSkeletonGrid.jsx», «map-clustering.js», «map-location.js», «map-provider.js».
+ * Được tham chiếu từ «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «money», «stopPropagation», «createPropertyPinIcon», «createClusterIcon», «escapeHtml», «createSearchOriginIcon», «focusMapPoints».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SearchMapWorkspace.jsx · F00394 · docs/modules/M09.md. Các thao tác có thể đi qua A00005.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import L from 'leaflet';
@@ -76,7 +85,18 @@ const satelliteAvailable = Boolean(satelliteUrl && satelliteAttribution);
 const labelsUrl = import.meta.env.VITE_MAP_LABELS_URL;
 const labelsAttribution = import.meta.env.VITE_MAP_LABELS_ATTRIBUTION || '';
 
+/*
+ * Điểm gọi chính gồm «format».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «RoomPopupCard», «SearchMapWorkspace».
+ * H01675 được tham chiếu từ RoomPopupCard, SearchMapWorkspace.
+ */
 const money = value => new Intl.NumberFormat('vi-VN').format(value);
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «el».
+ * Nhận «el» từ bên gọi.
+ * Điểm gọi chính gồm «L.DomEvent.disableClickPropagation», «L.DomEvent.disableScrollPropagation».
+ */
 const stopPropagation = el => {
   if (el) {
     L.DomEvent.disableClickPropagation(el);
@@ -84,13 +104,23 @@ const stopPropagation = el => {
   }
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «group.rooms.length > 1», «selected», «hovered».
+ * Nhận «group», «{ selected = false, hovered = false } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «formatPinPriceLabel», «L.divIcon».
+ * Điểm gọi trong mã gồm «SearchMapWorkspace».
+ * H01677 được tham chiếu từ SearchMapWorkspace.
+ */
 function createPropertyPinIcon(group, { selected = false, hovered = false } = {}) {
   const priceText = formatPinPriceLabel(group.rooms);
+  const isSponsored = group.rooms.some(room => Boolean(room.sponsored));
   const countBadge = group.rooms.length > 1 ? `<span class="nh-pin-count">${group.rooms.length}</span>` : '';
-  const stateClass = `${selected ? ' is-selected' : ''}${hovered ? ' is-hovered' : ''}`;
+  const sponsoredTag = isSponsored ? '<span class="nh-pin-sponsored-dot" title="Được tài trợ">★</span>' : '';
+  const stateClass = `${selected ? ' is-selected' : ''}${hovered ? ' is-hovered' : ''}${isSponsored ? ' is-sponsored' : ''}`;
   return L.divIcon({
     className: `nh-search-pin-marker${stateClass}`,
     html: `<div class="nh-search-pin-pill">
+      ${sponsoredTag}
       <span class="nh-pin-home-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>
@@ -106,6 +136,12 @@ function createPropertyPinIcon(group, { selected = false, hovered = false } = {}
   });
 }
 
+/*
+ * Điểm gọi chính gồm «L.divIcon», «formatShortPrice».
+ * Nhận «cluster» từ bên gọi.
+ * Điểm gọi trong mã gồm «SearchMapWorkspace».
+ * H01678 được tham chiếu từ SearchMapWorkspace.
+ */
 function createClusterIcon(cluster) {
   return L.divIcon({
     className: 'nh-search-cluster-marker',
@@ -118,6 +154,12 @@ function createClusterIcon(cluster) {
   });
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «createSearchOriginIcon».
+ * H01679 được tham chiếu từ createSearchOriginIcon.
+ */
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -126,6 +168,12 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
+/*
+ * Điểm gọi chính gồm «slice», «String», «L.divIcon», «escapeHtml».
+ * Nhận «label» từ bên gọi.
+ * Điểm gọi trong mã gồm «SearchMapWorkspace», «originMarkerIcon».
+ * H01680 được tham chiếu từ SearchMapWorkspace.
+ */
 function createSearchOriginIcon(label) {
   const shortLabel = String(label || 'Điểm tìm kiếm').slice(0, 26);
   return L.divIcon({
@@ -142,6 +190,13 @@ function createSearchOriginIcon(label) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «points.length === 1», «points.length > 1».
+ * Nhận «map», «points», «animate = false» từ bên gọi.
+ * Điểm gọi chính gồm «map.setView», «map.fitBounds».
+ * Điểm gọi trong mã gồm «MapRuntimeController».
+ * H01681 nhận thao tác từ E02103.
+ */
 function focusMapPoints(map, points, animate = false) {
   if (points.length === 1) {
     map.setView(points[0], 16, { animate });
@@ -157,15 +212,29 @@ function focusMapPoints(map, points, animate = false) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!target || typeof target.closest !== 'function'».
+ * Nhận «target» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «target.closest».
+ * Điểm gọi trong mã gồm «click».
+ * H01682 được tham chiếu từ click.
+ */
 function isInteractiveMapTarget(target) {
   if (!target || typeof target.closest !== 'function') return false;
   return Boolean(
     target.closest(
-      '.leaflet-marker-icon, .leaflet-popup, .leaflet-control, .nh-map-actions, .nh-map-layers, .nh-map-pick-banner, .nh-map-area-search, button, a'
+      '.leaflet-marker-icon, .leaflet-popup, .leaflet-control, .nh-map-actions, .nh-map-layers, .nh-map-pick-banner, .nh-map-area-search, .nh-nearby-control, .nh-nearby-panel, button, a'
     )
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cardSelectSignal?.seq || !cardSelectSignal.point», «marker».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [points]», «useEffect [map, onMapReady]», «useEffect [map, pointsKey, onZoomChange, programmaticMoveRef]».
+ * Điểm gọi chính gồm «useMap», «useShouldReduceMotion», «useRef», «onMapReady», «useMapEvents», «focusMapPoints».
+ * Các lời gọi cập nhật gồm «setTimeout».
+ */
 function MapRuntimeController({
   points,
   cardSelectSignal,
@@ -180,11 +249,16 @@ function MapRuntimeController({
 }) {
   const map = useMap();
   const reduceMotion = useShouldReduceMotion();
+  /* Tính lại «pointsKey» khi phụ thuộc thay đổi, gồm «points». */
+  /* Xử lý «pointsKey» trong phạm vi tìm kiếm · bản đồ. */
   const pointsKey = useMemo(() => JSON.stringify(points), [points]);
+  /* Giữ «latestPoints» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const latestPoints = useRef(points);
   latestPoints.current = points;
+  /* Giữ «pickModeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
+  /* Giữ «onMapPickRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const onMapPickRef = useRef(onMapPickLocation);
   onMapPickRef.current = onMapPickLocation;
 
@@ -193,12 +267,21 @@ function MapRuntimeController({
   }, [map, onMapReady]);
 
   useMapEvents({
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!pickModeRef.current || !onMapPickRef.current», «isInteractiveMapTarget(event.originalEvent?.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «isInteractiveMapTarget», «event.latlng.wrap», «onMapPickRef.current».
+     */
     click(event) {
       if (!pickModeRef.current || !onMapPickRef.current) return;
       if (isInteractiveMapTarget(event.originalEvent?.target)) return;
       const wrapped = event.latlng.wrap();
       onMapPickRef.current(wrapped.lat, wrapped.lng);
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «programmaticMoveRef.current».
+     * Điểm gọi chính gồm «onZoomChange», «map.getZoom», «onUserViewportMoved», «map.getBounds».
+     */
     zoomend() {
       onZoomChange(map.getZoom());
       if (programmaticMoveRef.current) {
@@ -207,18 +290,22 @@ function MapRuntimeController({
       }
       onUserViewportMoved(map.getBounds());
     },
+    /* Điểm gọi chính gồm «onUserViewportMoved», «map.getBounds». */
     dragend() {
       programmaticMoveRef.current = false;
       onUserViewportMoved(map.getBounds());
     },
+    /* Điểm gọi chính gồm «onPopupStateChange». */
     popupopen() {
       onPopupStateChange?.(true);
     },
+    /* Điểm gọi chính gồm «onPopupStateChange». */
     popupclose() {
       onPopupStateChange?.(false);
     },
   });
 
+  /* Hiệu ứng liên quan đến «focusMapPoints», «onZoomChange», «map.getZoom» khi phụ thuộc thay đổi, gồm «map», «pointsKey», «onZoomChange», «programmaticMoveRef». Hàm trả về phụ trách dọn dẹp. K01898 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     programmaticMoveRef.current = true;
     focusMapPoints(map, latestPoints.current, false);
@@ -229,6 +316,7 @@ function MapRuntimeController({
     return () => clearTimeout(resetTimer);
   }, [map, pointsKey, onZoomChange, programmaticMoveRef]);
 
+  /* Hiệu ứng liên quan đến «map.invalidateSize», «observer.observe», «map.getContainer» khi phụ thuộc thay đổi, gồm «map». Hàm trả về phụ trách dọn dẹp. K01899 · Có nhánh dọn tài nguyên qua observer.disconnect. */
   useEffect(() => {
     const observer = new ResizeObserver(() => {
       map.invalidateSize({ pan: false });
@@ -237,6 +325,7 @@ function MapRuntimeController({
     return () => observer.disconnect();
   }, [map]);
 
+  /* Hiệu ứng liên quan đến «Math.max», «map.getZoom», «map.setView» khi phụ thuộc thay đổi, gồm «map», «cardSelectSignal», «markerRefs», «onZoomChange», «programmaticMoveRef», «reduceMotion». Hàm trả về phụ trách dọn dẹp. K01900 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!cardSelectSignal?.seq || !cardSelectSignal.point) return undefined;
     programmaticMoveRef.current = true;
@@ -258,6 +347,12 @@ function MapRuntimeController({
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «locating», «expanded».
+ * Nhận «{ points, expanded, onExpand, onLocateUser, locating, programmaticMoveRef, }» từ bên gọi.
+ * Điểm gọi chính gồm «useMap», «useShouldReduceMotion».
+ * Trả về cây giao diện cho React render.
+ */
 function MapControlBar({
   points,
   expanded,
@@ -277,7 +372,7 @@ function MapControlBar({
         title="Vị trí hiện tại của bạn"
         aria-label="Vị trí hiện tại của bạn"
         disabled={locating}
-        onClick={() => onLocateUser(map)}
+        /* «Vị trí hiện tại của bạn» · khóa khi locating. E02102. */ onClick={() => onLocateUser(map)}
       >
         {locating ? <LoaderCircle size={18} className="spin" /> : <Crosshair size={18} />}
       </button>
@@ -286,7 +381,7 @@ function MapControlBar({
         className="nh-map-ctrl-btn"
         title="Xem toàn bộ các ghim phòng"
         aria-label="Xem toàn bộ các ghim phòng"
-        onClick={() => {
+        /* «Xem toàn bộ các ghim phòng» · xét points.length === 1. E02103 → H01681. */ onClick={() => {
           programmaticMoveRef.current = true;
           focusMapPoints(map, points, !reduce);
         }}
@@ -298,7 +393,7 @@ function MapControlBar({
         className="nh-map-ctrl-btn"
         title={expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
         aria-label={expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
-        onClick={onExpand}
+        /* «expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'» · điểm xử lý onExpand. E02104. */ onClick={onExpand}
       >
         {expanded ? <Minimize size={18} /> : <Expand size={18} />}
       </button>
@@ -307,7 +402,7 @@ function MapControlBar({
           type="button"
           className="nh-map-ctrl-btn"
           aria-label="Phóng to bản đồ"
-          onClick={() => map.zoomIn(1, { animate: !reduce })}
+          /* «Phóng to bản đồ» · điểm xử lý map.zoomIn. E02105. */ onClick={() => map.zoomIn(1, { animate: !reduce })}
         >
           <Plus size={19} />
         </button>
@@ -315,7 +410,7 @@ function MapControlBar({
           type="button"
           className="nh-map-ctrl-btn"
           aria-label="Thu nhỏ bản đồ"
-          onClick={() => map.zoomOut(1, { animate: !reduce })}
+          /* «Thu nhỏ bản đồ» · điểm xử lý map.zoomOut. E02106. */ onClick={() => map.zoomOut(1, { animate: !reduce })}
         >
           <Minus size={19} />
         </button>
@@ -324,7 +419,14 @@ function MapControlBar({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!room.imageUrl || failed».
+ * Nhận «{ room }» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomThumb({ room }) {
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState(false);
   if (!room.imageUrl || failed) {
     return (
@@ -333,13 +435,23 @@ function RoomThumb({ room }) {
       </span>
     );
   }
-  return <img src={room.imageUrl} alt="" loading="lazy" onError={() => setFailed(true)} />;
+  return <img src={room.imageUrl} alt="" loading="lazy" /* cập nhật qua setFailed. E02107. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(true)} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «idx >= 0», «room.imageUrl», «room.availableRooms > 0».
+ * Nhận «{ group, selectedId, origin, selectedLocation, onSelectRoom }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [selectedId, group.rooms]».
+ * Điểm gọi chính gồm «group.rooms.findIndex», «useState», «withSearchOrigin», «accommodationDetailUrl», «predefinedLocationForOrigin», «searchCampusForOrigin».
+ * Các lời gọi cập nhật gồm «setLocalIndex».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRoom }) {
   const activeIndex = Math.max(0, group.rooms.findIndex(room => room.roomTypeId === selectedId));
+  /* Trạng thái «localIndex» được cập nhật qua «setLocalIndex» trong «RoomPopupCard». K01904 · Nơi đặt lại gồm stepRoom. */
   const [localIndex, setLocalIndex] = useState(activeIndex);
 
+  /* Hiệu ứng liên quan đến «group.rooms.findIndex», «setLocalIndex» khi phụ thuộc thay đổi, gồm «selectedId», «group.rooms». */
   useEffect(() => {
     const idx = group.rooms.findIndex(room => room.roomTypeId === selectedId);
     if (idx >= 0) setLocalIndex(idx);
@@ -352,6 +464,12 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
   const originLabel = selectedLocation?.label || predefined?.name || searchCampusForOrigin(origin)?.name || '';
   const total = group.rooms.length;
 
+  /*
+   * Điểm gọi chính gồm «onSelectRoom».
+   * Nhận «delta» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setLocalIndex».
+   * H01693 nhận thao tác từ E02108, E02109.
+   */
   function stepRoom(delta) {
     const nextIdx = (safeIndex + delta + total) % total;
     setLocalIndex(nextIdx);
@@ -369,7 +487,8 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
             <button
               type="button"
               aria-label="Loại phòng trước"
-              onClick={e => {
+              /* «Loại phòng trước» · hiển thị phụ thuộc total > 1 · cập nhật qua setLocalIndex. E02108 → H01693. */ onClick={e => {
+                /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                 e.stopPropagation();
                 stepRoom(-1);
               }}
@@ -379,7 +498,8 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
             <button
               type="button"
               aria-label="Loại phòng tiếp theo"
-              onClick={e => {
+              /* «Loại phòng tiếp theo» · hiển thị phụ thuộc total > 1 · cập nhật qua setLocalIndex. E02109 → H01693. */ onClick={e => {
+                /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                 e.stopPropagation();
                 stepRoom(1);
               }}
@@ -396,7 +516,7 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
             src={room.imageUrl}
             alt={`${room.propertyName} – ${room.roomTypeName}`}
             loading="lazy"
-            onError={event => {
+            /* hiển thị phụ thuộc nhánh của room.imageUrl. E02110. */ onError={event => {
               event.currentTarget.style.display = 'none';
             }}
           />
@@ -430,7 +550,7 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
             <small>(đường chim bay)</small>
           </p>
         )}
-        <Link className="nh-popup-cta" to={detailUrl}>
+        <Link className="nh-popup-cta" /* «Xem chi tiết» · Đích theo to. E02111. */ to={detailUrl}>
           Xem chi tiết
           <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
@@ -439,6 +559,11 @@ function RoomPopupCard({ group, selectedId, origin, selectedLocation, onSelectRo
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!google».
+ * Nhận «{ google, children }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function SearchMapCanvas({ google, children }) {
   if (!google) return children;
   return (
@@ -448,6 +573,14 @@ function SearchMapCanvas({ google, children }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «(useVietmap || satelliteAvailable) && import.meta.env.VITE_MAP_DEFAULT_VIEW === 'satellite'», «!pickMode», «showGoogleMap».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useMemo [rooms]», «useEffect [originKey, roomIdsSignature]».
+ * Điểm gọi chính gồm «useState», «useMotionTokens», «useRef», «useShouldReduceMotion», «join», «rooms.map».
+ * Các lời gọi cập nhật gồm «setActiveBounds», «setPendingBounds», «setShowGoogleMap», «setSelectedId», «setCardSelectSignal», «setMobileSheetOpen».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SearchMapWorkspace({
   rooms = [],
   loading = false,
@@ -467,58 +600,93 @@ export default function SearchMapWorkspace({
   onRetry,
   onOpenFilters,
 }) {
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId» trong «SearchMapWorkspace». */
   const [selectedId, setSelectedId] = useState(null);
+  /* Trạng thái «hoveredGroupId» được cập nhật qua «setHoveredGroupId». */
   const [hoveredGroupId, setHoveredGroupId] = useState(null);
+  /* Trạng thái «cardSelectSignal» được cập nhật qua «setCardSelectSignal» trong «SearchMapWorkspace». */
   const [cardSelectSignal, setCardSelectSignal] = useState({ seq: 0, id: null, groupId: null, point: null });
+  /* Trạng thái «mapZoom» được cập nhật qua «setMapZoom». */
   const [mapZoom, setMapZoom] = useState(14);
+  /* Trạng thái «pendingBounds» được cập nhật qua «setPendingBounds» trong «SearchMapWorkspace». */
   const [pendingBounds, setPendingBounds] = useState(null);
+  /* Trạng thái «activeBounds» được cập nhật qua «setActiveBounds» trong «SearchMapWorkspace». */
   const [activeBounds, setActiveBounds] = useState(null);
+  /* Trạng thái «popupOpen» được cập nhật qua «setPopupOpen». */
   const [popupOpen, setPopupOpen] = useState(false);
+  /* Trạng thái «expanded» được cập nhật qua «setExpanded». K01913 · Ban đầu false. true là mở rộng, false là thu gọn. Nơi đặt lại gồm onKey. */
   const [expanded, setExpanded] = useState(false);
+  /* Trạng thái «mobileSheetOpen» được cập nhật qua «setMobileSheetOpen» trong «SearchMapWorkspace». */
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  /* Trạng thái «showGoogleMap» được cập nhật qua «setShowGoogleMap» trong «SearchMapWorkspace». */
   const [showGoogleMap, setShowGoogleMap] = useState(googleMapsEnabled);
   const { transition: motionTransition } = useMotionTokens();
 
   // Tile layer & error states
   const useVietmap = MAP_PROVIDER === 'vietmap';
+  /* Trạng thái «tileState» được cập nhật qua «setTileState» trong «SearchMapWorkspace». K01917 · Nơi đặt lại gồm load, tileerror. */
   const [tileState, setTileState] = useState('loading');
+  /* Trạng thái «vietmapFailed» được cập nhật qua «setVietmapFailed» trong «SearchMapWorkspace». K01918 · Nơi đặt lại gồm tileerror. */
   const [vietmapFailed, setVietmapFailed] = useState({});
+  /* Trạng thái «view» được cập nhật qua «setView» trong «SearchMapWorkspace». K01919 · Nơi đặt lại gồm tileerror. */
   const [view, setView] = useState(
     (useVietmap || satelliteAvailable) && import.meta.env.VITE_MAP_DEFAULT_VIEW === 'satellite'
       ? 'satellite'
       : 'street'
   );
+  /* Trạng thái «showLabels» được cập nhật qua «setShowLabels». */
   const [showLabels, setShowLabels] = useState(true);
+  /* Trạng thái «tileRevision» được cập nhật qua «setTileRevision». */
   const [tileRevision, setTileRevision] = useState(0);
 
   // Geolocation state
+  /* Trạng thái «userLocation» được cập nhật qua «setUserLocation» trong «SearchMapWorkspace». */
   const [userLocation, setUserLocation] = useState(null);
+  /* Trạng thái «locating» được cập nhật qua «setLocating» trong «SearchMapWorkspace». */
   const [locating, setLocating] = useState(false);
+  /* Trạng thái «geoError» được cập nhật qua «setGeoError» trong «SearchMapWorkspace». */
   const [geoError, setGeoError] = useState('');
 
+  /* Giữ «mapInstanceRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mapInstanceRef = useRef(null);
+  /* Giữ «markerRefs» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const markerRefs = useRef(new Map());
+  /* Giữ «cardRefs» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const cardRefs = useRef(new Map());
+  /* Giữ «programmaticMoveRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const programmaticMoveRef = useRef(false);
+  /* Giữ «tileTimerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tileTimerRef = useRef();
+  /* Giữ «tileFailuresRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tileFailuresRef = useRef(false);
+  /* Giữ «shellRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const shellRef = useRef(null);
   const reduceMotion = useShouldReduceMotion();
 
+  /* Hiệu ứng liên quan đến «clearTimeout» với danh sách phụ thuộc rỗng. K01933 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => () => clearTimeout(tileTimerRef.current), []);
 
   const originKey = [origin?.originLat, origin?.originLng, radiusKm].join(':');
   // A new search origin or result set invalidates the last viewport filter.
+  /* Tính lại «roomIdsSignature» khi phụ thuộc thay đổi, gồm «rooms». */
+  /* Điểm gọi chính gồm «join», «rooms.map». */
   const roomIdsSignature = useMemo(() => rooms.map(r => r.roomTypeId).join(','), [rooms]);
+  /* Hiệu ứng liên quan đến «setActiveBounds», «setPendingBounds» khi phụ thuộc thay đổi, gồm «originKey», «roomIdsSignature». */
   useEffect(() => {
     setActiveBounds(null);
     setPendingBounds(null);
   }, [originKey, roomIdsSignature]);
 
   // Exit pick mode cleanly with Escape key; force Leaflet canvas while pick mode is active
+  /* Hiệu ứng liên quan đến «setShowGoogleMap», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «pickMode», «expanded», «showGoogleMap», «onExitPickMode». Hàm trả về phụ trách dọn dẹp. K01936 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!pickMode) return undefined;
     if (showGoogleMap) setShowGoogleMap(false);
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape' && !expanded».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «onExitPickMode».
+     */
     const onKey = event => {
       if (event.key === 'Escape' && !expanded) onExitPickMode?.();
     };
@@ -527,10 +695,16 @@ export default function SearchMapWorkspace({
   }, [pickMode, expanded, showGoogleMap, onExitPickMode]);
 
   // Fullscreen keyboard Escape handling
+  /* Hiệu ứng liên quan đến «setExpanded», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «expanded». Hàm trả về phụ trách dọn dẹp. K01937 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!expanded) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Các lời gọi cập nhật gồm «setExpanded».
+     */
     const onKey = event => {
       if (event.key === 'Escape') setExpanded(false);
     };
@@ -541,15 +715,28 @@ export default function SearchMapWorkspace({
     };
   }, [expanded]);
 
+  /* Tính lại «locatedRooms» khi phụ thuộc thay đổi, gồm «rooms». */
+  /* Điểm gọi chính gồm «rooms.filter». */
   const locatedRooms = useMemo(() => rooms.filter(roomCoordinates), [rooms]);
+  /* Tính lại «visibleRooms» khi phụ thuộc thay đổi, gồm «locatedRooms», «activeBounds». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «activeBounds».
+   * Điểm gọi chính gồm «filterRoomsInBounds».
+   */
   const visibleRooms = useMemo(
     () => (activeBounds ? filterRoomsInBounds(locatedRooms, activeBounds) : locatedRooms),
     [locatedRooms, activeBounds]
   );
 
+  /* Tính lại «groups» khi phụ thuộc thay đổi, gồm «visibleRooms». */
+  /* Điểm gọi chính gồm «groupRoomsByCoordinate». */
   const groups = useMemo(() => groupRoomsByCoordinate(visibleRooms), [visibleRooms]);
+  /* Tính lại «clusters» khi phụ thuộc thay đổi, gồm «groups», «mapZoom». */
+  /* Điểm gọi chính gồm «clusterCoordinateGroups». */
   const clusters = useMemo(() => clusterCoordinateGroups(groups, mapZoom), [groups, mapZoom]);
 
+  /* Tính lại «roomToGroupKey» khi phụ thuộc thay đổi, gồm «groups». */
+  /* Điểm gọi chính gồm «map.set». */
   const roomToGroupKey = useMemo(() => {
     const map = new Map();
     for (const group of groups) {
@@ -560,11 +747,15 @@ export default function SearchMapWorkspace({
     return map;
   }, [groups]);
 
+  /* Tính lại «selectedRoom» khi phụ thuộc thay đổi, gồm «locatedRooms», «selectedId». */
+  /* Điểm gọi chính gồm «locatedRooms.find». */
   const selectedRoom = useMemo(
     () => locatedRooms.find(room => room.roomTypeId === selectedId) || null,
     [locatedRooms, selectedId]
   );
 
+  /* Tính lại «propertyCount» khi phụ thuộc thay đổi, gồm «visibleRooms». */
+  /* Điểm gọi chính gồm «visibleRooms.map». */
   const propertyCount = useMemo(
     () => new Set(visibleRooms.map(room => room.propertyId)).size,
     [visibleRooms]
@@ -575,6 +766,11 @@ export default function SearchMapWorkspace({
   const activeLocationLabel = selectedLocation?.label || predefined?.name || campus?.name || 'Vị trí đã chọn trên bản đồ';
   const originPoint = origin ? [origin.originLat, origin.originLng] : null;
   const radiusArea = originPoint && radiusKm ? { center: originPoint, meters: radiusKm * 1000 } : null;
+  /* Tính lại «originMarkerIcon» khi phụ thuộc thay đổi, gồm «biểu thức», «activeLocationLabel». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «originPoint».
+   * Điểm gọi chính gồm «createSearchOriginIcon».
+   */
   const originMarkerIcon = useMemo(
     () => (originPoint ? createSearchOriginIcon(activeLocationLabel) : null),
     [originPoint ? `${originPoint[0]},${originPoint[1]}` : '', activeLocationLabel]
@@ -591,13 +787,18 @@ export default function SearchMapWorkspace({
         {place.id === predefined?.id ? (
           <span>Đang dùng làm mốc tìm phòng</span>
         ) : (
-          <button type="button" onClick={() => onCampusSelect?.(place)}>
+          <button type="button" /* «Tìm phòng quanh đây» · hiển thị phụ thuộc nhánh của place.id === predefined?.id. E02112. Tra nơi truyền E03411. */ onClick={() => onCampusSelect?.(place)}>
             Tìm phòng quanh đây
           </button>
         )}
       </div>
     ),
   }));
+  /* Tính lại «fitPoints» khi phụ thuộc thay đổi, gồm «groups», «origin», «radiusKm». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «origin && radiusKm», «origin».
+   * Điểm gọi chính gồm «toBounds», «L.latLng», «map», «bounds.getSouthWest», «bounds.getNorthEast», «groups.map».
+   */
   const fitPoints = useMemo(() => {
     if (origin && radiusKm) {
       const bounds = L.latLng(origin.originLat, origin.originLng).toBounds(radiusKm * 2000);
@@ -608,10 +809,22 @@ export default function SearchMapWorkspace({
     return [...SEARCH_CAMPUSES.map(school => [school.origin.originLat, school.origin.originLng]), ...points];
   }, [groups, origin, radiusKm]);
 
+  /* Giữ tham chiếu hàm «handleMapReady» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý thao tác «handleMapReady» trong phạm vi bản đồ.
+   * Nhận «map» từ bên gọi.
+   */
   const handleMapReady = useCallback(map => {
     mapInstanceRef.current = map;
   }, []);
 
+  /* Giữ tham chiếu hàm «handleUserViewportMoved» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!bounds».
+   * Nhận «bounds» từ bên gọi.
+   * Điểm gọi chính gồm «bounds.getNorth», «bounds.getSouth», «bounds.getEast», «bounds.getWest».
+   * Các lời gọi cập nhật gồm «setPendingBounds».
+   */
   const handleUserViewportMoved = useCallback(bounds => {
     if (!bounds) return;
     setPendingBounds({
@@ -622,6 +835,13 @@ export default function SearchMapWorkspace({
     });
   }, []);
 
+  /* Giữ tham chiếu hàm «handleSelectCard» khi phụ thuộc thay đổi, gồm «roomToGroupKey». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «point && groupId».
+   * Nhận «room» từ bên gọi.
+   * Điểm gọi chính gồm «roomCoordinates», «roomToGroupKey.get».
+   * Các lời gọi cập nhật gồm «setPendingBounds», «setSelectedId», «setCardSelectSignal», «setMobileSheetOpen».
+   */
   const handleSelectCard = useCallback(
     room => {
       const point = roomCoordinates(room);
@@ -641,6 +861,14 @@ export default function SearchMapWorkspace({
     [roomToGroupKey]
   );
 
+  /* Giữ tham chiếu hàm «handleMarkerClick» khi phụ thuộc thay đổi, gồm «selectedId», «reduceMotion». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «alreadyInGroup», «cardEl», «reduceMotion».
+   * Nhận «group» từ bên gọi.
+   * Điểm gọi chính gồm «group.rooms.find», «cardRefs.current.get», «cardEl.scrollIntoView».
+   * Các lời gọi cập nhật gồm «setSelectedId».
+   * Điểm gọi trong mã gồm «onMarkerSelect», «click».
+   */
   const handleMarkerClick = useCallback(
     group => {
       const alreadyInGroup = group.rooms.find(r => r.roomTypeId === selectedId);
@@ -654,6 +882,13 @@ export default function SearchMapWorkspace({
     [selectedId, reduceMotion]
   );
 
+  /* Giữ tham chiếu hàm «handleClusterClick» khi phụ thuộc thay đổi, gồm «reduceMotion». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!map».
+   * Nhận «cluster» từ bên gọi.
+   * Điểm gọi chính gồm «map.fitBounds».
+   * Điểm gọi trong mã gồm «click».
+   */
   const handleClusterClick = useCallback(
     cluster => {
       const map = mapInstanceRef.current;
@@ -668,6 +903,13 @@ export default function SearchMapWorkspace({
     [reduceMotion]
   );
 
+  /* Giữ tham chiếu hàm «handleLocateUser» khi phụ thuộc thay đổi, gồm «reduceMotion». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!navigator.geolocation», «typeof window !== 'undefined' && window.isSecureContext === false».
+   * Nhận «map» từ bên gọi.
+   * Điểm gọi chính gồm «resolveGeolocationError», «navigator.geolocation.getCurrentPosition», «map.setView».
+   * Các lời gọi cập nhật gồm «setGeoError», «setLocating», «setUserLocation».
+   */
   const handleLocateUser = useCallback(
     map => {
       if (!navigator.geolocation) {
@@ -705,6 +947,13 @@ export default function SearchMapWorkspace({
   const vietmapActive = useVietmap && !vietmapFailed[view];
   const hasSatellite = (useVietmap && !vietmapFailed.satellite) || satelliteAvailable;
 
+  /* Giữ tham chiếu hàm «startTileLoading» khi phụ thuộc thay đổi, gồm «vietmapActive», «view». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «vietmapActive», «view === 'satellite'».
+   * Điểm gọi chính gồm «clearTimeout».
+   * Các lời gọi cập nhật gồm «setTileState», «setTimeout», «setVietmapFailed», «setView».
+   * K01953 · Có nhánh dọn tài nguyên qua clearTimeout.
+   */
   const startTileLoading = useCallback(() => {
     clearTimeout(tileTimerRef.current);
     tileFailuresRef.current = false;
@@ -719,13 +968,25 @@ export default function SearchMapWorkspace({
     }, 15000);
   }, [vietmapActive, view]);
 
+  /* Tính lại «tileEvents» khi phụ thuộc thay đổi, gồm «startTileLoading», «vietmapActive», «view». */
+  /* Xử lý «tileEvents» trong phạm vi tìm kiếm · bản đồ. */
   const tileEvents = useMemo(
     () => ({
       loading: startTileLoading,
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «tileFailuresRef.current».
+       * Điểm gọi chính gồm «clearTimeout».
+       * Các lời gọi cập nhật gồm «setTileState».
+       */
       load: () => {
         clearTimeout(tileTimerRef.current);
         setTileState(tileFailuresRef.current ? 'error' : 'ready');
       },
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «vietmapActive», «view === 'satellite'».
+       * Điểm gọi chính gồm «clearTimeout».
+       * Các lời gọi cập nhật gồm «setVietmapFailed», «setView», «setTileState».
+       */
       tileerror: () => {
         tileFailuresRef.current = true;
         clearTimeout(tileTimerRef.current);
@@ -763,10 +1024,15 @@ export default function SearchMapWorkspace({
         point: group.point,
         title: group.title,
         price: formatPinPriceLabel(group.rooms),
-        popup: <RoomPopupCard group={group} selectedId={selectedId} origin={origin} selectedLocation={selectedLocation} onSelectRoom={setSelectedId} />,
+        popup: <RoomPopupCard group={group} selectedId={selectedId} origin={origin} selectedLocation={selectedLocation} /* hiển thị phụ thuộc nhánh của showGoogleMap && !pickMode · cập nhật qua setSelectedId. E02113. Setter cục bộ, xem effect khi giá trị đổi. */ onSelectRoom={setSelectedId} />,
       })),
     ],
     selectedKey: roomToGroupKey.get(selectedId),
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «group».
+     * Nhận «id» · định danh từ bên gọi.
+     * Điểm gọi chính gồm «groups.find», «handleMarkerClick».
+     */
     onMarkerSelect: id => {
       const group = groups.find(item => item.id === id);
       if (group) handleMarkerClick(group);
@@ -792,7 +1058,7 @@ export default function SearchMapWorkspace({
             : 'Bản đồ nhà trọ Hòa Lạc'}
         </h3>
         {googleMapsEnabled && !pickMode && (
-          <button type="button" className="p-button" onClick={() => setShowGoogleMap(value => !value)}>
+          <button type="button" className="p-button" /* hiển thị phụ thuộc googleMapsEnabled && !pickMode · cập nhật qua setShowGoogleMap. E02114. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowGoogleMap(value => !value)}>
             {showGoogleMap ? 'Dùng OpenStreetMap' : 'Dùng Google Maps'}
           </button>
         )}
@@ -807,7 +1073,7 @@ export default function SearchMapWorkspace({
             type="button"
             className="nh-mobile-sheet-handle"
             aria-expanded={mobileSheetOpen}
-            onClick={() => setMobileSheetOpen(v => !v)}
+            /* cập nhật qua setMobileSheetOpen. E02115. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMobileSheetOpen(v => !v)}
           >
             <span className="nh-sheet-pill" aria-hidden="true" />
             <span className="nh-sheet-handle-row">
@@ -839,7 +1105,7 @@ export default function SearchMapWorkspace({
               <button
                 type="button"
                 className="nh-map-clear-bounds"
-                onClick={() => {
+                /* «Hiện tất cả» · hiển thị phụ thuộc activeBounds · cập nhật qua setActiveBounds, setPendingBounds. E02116. */ onClick={() => {
                   setActiveBounds(null);
                   setPendingBounds(null);
                 }}
@@ -868,7 +1134,7 @@ export default function SearchMapWorkspace({
                         key={String(nextKm)}
                         type="button"
                         className="nh-empty-radius-btn"
-                        onClick={() => onExpandRadius(nextKm)}
+                        /* hiển thị phụ thuộc !error && suggestedRadii.length > 0 && onExpandRadius. E02117. Tra nơi truyền E03412. */ onClick={() => onExpandRadius(nextKm)}
                       >
                         {nextKm ? `Mở rộng ${nextKm} km` : 'Không giới hạn'}
                       </button>
@@ -876,11 +1142,11 @@ export default function SearchMapWorkspace({
                   </div>
                 )}
                 <div className="nh-map-empty-actions">
-                  <button type="button" className="nh-map-sidebar-reset" onClick={error ? onRetry : onOpenFilters}>
+                  <button type="button" className="nh-map-sidebar-reset" /* hiển thị phụ thuộc nhánh của error || !rooms.length. E02118. */ onClick={error ? onRetry : onOpenFilters}>
                     {error ? 'Thử tải phòng lại' : 'Chỉnh bộ lọc'}
                   </button>
                   {!error && origin && onResetLocation && (
-                    <button type="button" className="nh-map-sidebar-reset subtle" onClick={onResetLocation}>
+                    <button type="button" className="nh-map-sidebar-reset subtle" /* «Đặt lại vị trí» · hiển thị phụ thuộc !error && origin && onResetLocation. E02119. Tra nơi truyền E03413. */ onClick={onResetLocation}>
                       Đặt lại vị trí
                     </button>
                   )}
@@ -898,7 +1164,7 @@ export default function SearchMapWorkspace({
                   <button
                     type="button"
                     className="nh-map-sidebar-reset"
-                    onClick={() => {
+                    /* «Xem lại toàn bộ khu vực» · hiển thị phụ thuộc nhánh của activeBounds · cập nhật qua setActiveBounds, setPendingBounds. E02120. */ onClick={() => {
                       setActiveBounds(null);
                       setPendingBounds(null);
                     }}
@@ -910,7 +1176,7 @@ export default function SearchMapWorkspace({
                     <button
                       type="button"
                       className="nh-map-sidebar-reset"
-                      onClick={onResetFilters}
+                      /* «Xóa bộ lọc» · hiển thị phụ thuộc onResetFilters. E02121. Tra nơi truyền E03415. */ onClick={onResetFilters}
                     >
                       <RotateCcw size={14} /> Xóa bộ lọc
                     </button>
@@ -932,15 +1198,15 @@ export default function SearchMapWorkspace({
                     }}
                     className={`nh-map-list-card${isSelected ? ' is-selected' : ''}`}
                     data-room-id={room.roomTypeId}
-                    onMouseEnter={() => setHoveredGroupId(groupKey || null)}
-                    onMouseLeave={() => setHoveredGroupId(prev => (prev === groupKey ? null : prev))}
+                    /* hiển thị phụ thuộc nhánh của !visibleRooms.length · cập nhật qua setHoveredGroupId. E02122. Setter cục bộ, xem effect khi giá trị đổi. */ onMouseEnter={() => setHoveredGroupId(groupKey || null)}
+                    /* hiển thị phụ thuộc nhánh của !visibleRooms.length · cập nhật qua setHoveredGroupId. E02123. Setter cục bộ, xem effect khi giá trị đổi. */ onMouseLeave={() => setHoveredGroupId(prev => (prev === groupKey ? null : prev))}
                   >
                     <button
                       type="button"
                       className="nh-map-list-card-btn"
                       aria-pressed={isSelected}
                       aria-label={`Xem vị trí ${room.propertyName} – ${room.roomTypeName}`}
-                      onClick={() => handleSelectCard(room)}
+                      /* hiển thị phụ thuộc nhánh của !visibleRooms.length · xét point && groupId · cập nhật qua setPendingBounds, setSelectedId, setCardSelectSignal. E02124 → H01710. */ onClick={() => handleSelectCard(room)}
                     >
                       <span className="nh-map-list-thumb">
                         <RoomThumb room={room} />
@@ -998,7 +1264,8 @@ export default function SearchMapWorkspace({
                         aria-pressed={isSaved}
                         disabled={saveBusy}
                         title={isSaved ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'}
-                        onClick={event => {
+                        /* «isSaved ? 'Bỏ yêu thích' : 'Lưu vào yêu thích'» · khóa khi saveBusy · hiển thị phụ thuộc onSaveFavorite. E02125. Tra nơi truyền E03414. */ onClick={event => {
+                          /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                           event.stopPropagation();
                           onSaveFavorite(room.roomTypeId);
                         }}
@@ -1041,9 +1308,9 @@ export default function SearchMapWorkspace({
                 <VietMapLayer
                   view={view}
                   revision={tileRevision}
-                  onLoading={() => setTileState('loading')}
-                  onReady={() => setTileState('ready')}
-                  onFailure={() => {
+                  /* hiển thị phụ thuộc nhánh của vietmapActive && view === 'street' · cập nhật qua setTileState. E02126. Setter cục bộ, xem effect khi giá trị đổi. */ onLoading={() => setTileState('loading')}
+                  /* hiển thị phụ thuộc nhánh của vietmapActive && view === 'street' · cập nhật qua setTileState. E02127. Setter cục bộ, xem effect khi giá trị đổi. */ onReady={() => setTileState('ready')}
+                  /* hiển thị phụ thuộc nhánh của vietmapActive && view === 'street' · cập nhật qua setVietmapFailed, setTileState. E02128. */ onFailure={() => {
                     setVietmapFailed(prev => ({ ...prev, street: true }));
                     setTileState('loading');
                   }}
@@ -1075,12 +1342,12 @@ export default function SearchMapWorkspace({
                 cardSelectSignal={cardSelectSignal}
                 markerRefs={markerRefs}
                 pickMode={pickMode}
-                onMapPickLocation={onMapPickLocation}
-                onZoomChange={setMapZoom}
-                onUserViewportMoved={handleUserViewportMoved}
-                onPopupStateChange={setPopupOpen}
+                /* onMapPickLocation của MapRuntimeController chuyển tới onMapPickLocation. E02129. Tra nơi truyền E03410. Đích có thể có A00005. */ onMapPickLocation={onMapPickLocation}
+                /* cập nhật qua setMapZoom. E02130. Setter cục bộ, xem effect khi giá trị đổi. */ onZoomChange={setMapZoom}
+                /* xét !bounds · cập nhật qua setPendingBounds. E02131 → H01709. */ onUserViewportMoved={handleUserViewportMoved}
+                /* cập nhật qua setPopupOpen. E02132. Setter cục bộ, xem effect khi giá trị đổi. */ onPopupStateChange={setPopupOpen}
                 programmaticMoveRef={programmaticMoveRef}
-                onMapReady={handleMapReady}
+                /* onMapReady của MapRuntimeController chuyển tới handleMapReady. E02133 → H01708. */ onMapReady={handleMapReady}
               />
 
               {/* NestHub Teal Radius Circle (hidden when radiusKm is null / Unlimited) */}
@@ -1120,7 +1387,12 @@ export default function SearchMapWorkspace({
                       alt={marker.title}
                       zIndexOffset={500}
                       eventHandlers={{
+                        /*
+                         * Điểm gọi chính gồm «L.DomEvent.stopPropagation».
+                         * Nhận «event» · sự kiện từ bên gọi.
+                         */
                         click(event) {
+                          /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                           L.DomEvent.stopPropagation(event);
                         },
                       }}
@@ -1144,9 +1416,18 @@ export default function SearchMapWorkspace({
                   alt={activeLocationLabel}
                   zIndexOffset={950}
                   eventHandlers={{
+                    /*
+                     * Điểm gọi chính gồm «L.DomEvent.stopPropagation».
+                     * Nhận «event» · sự kiện từ bên gọi.
+                     */
                     click(event) {
+                      /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                       L.DomEvent.stopPropagation(event);
                     },
+                    /*
+                     * Điểm gọi chính gồm «wrap», «event.target.getLatLng», «onMapPickLocation».
+                     * Nhận «event» · sự kiện từ bên gọi.
+                     */
                     dragend(event) {
                       const wrapped = event.target.getLatLng().wrap();
                       onMapPickLocation?.(wrapped.lat, wrapped.lng);
@@ -1200,7 +1481,12 @@ export default function SearchMapWorkspace({
                       title={`${item.propertyCount} nhà trọ trong khu vực này`}
                       zIndexOffset={300}
                       eventHandlers={{
+                        /*
+                         * Điểm gọi chính gồm «L.DomEvent.stopPropagation», «handleClusterClick».
+                         * Nhận «event» · sự kiện từ bên gọi.
+                         */
                         click: event => {
+                          /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                           L.DomEvent.stopPropagation(event);
                           handleClusterClick(item);
                         },
@@ -1225,7 +1511,12 @@ export default function SearchMapWorkspace({
                     title={group.title}
                     zIndexOffset={isSelected ? 1000 : isHovered ? 650 : 0}
                     eventHandlers={{
+                      /*
+                       * Điểm gọi chính gồm «L.DomEvent.stopPropagation», «handleMarkerClick».
+                       * Nhận «event» · sự kiện từ bên gọi.
+                       */
                       click: event => {
+                        /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                         L.DomEvent.stopPropagation(event);
                         handleMarkerClick(group);
                       },
@@ -1243,20 +1534,24 @@ export default function SearchMapWorkspace({
                         selectedId={selectedId}
                         origin={origin}
                         selectedLocation={selectedLocation}
-                        onSelectRoom={id => setSelectedId(id)}
+                        /* cập nhật qua setSelectedId. E02134. Setter cục bộ, xem effect khi giá trị đổi. */ onSelectRoom={id => setSelectedId(id)}
                       />
                     </Popup>
                   </Marker>
                 );
               })}
 
-              <NearbyMapPlaces point={selectedRoom ? roomCoordinates(selectedRoom) : (originPoint ?? fitPoints[0])} />
+              <NearbyMapPlaces
+                point={selectedRoom ? roomCoordinates(selectedRoom) : (originPoint ?? fitPoints[0] ?? AREA_CENTERS['Tân Xã'])}
+                selectedRoomPoint={selectedRoom ? roomCoordinates(selectedRoom) : null}
+                selectedRoomLabel={selectedRoom?.propertyName || ''}
+              />
 
               <MapControlBar
                 points={fitPoints}
                 expanded={expanded}
-                onExpand={() => setExpanded(v => !v)}
-                onLocateUser={handleLocateUser}
+                /* cập nhật qua setExpanded. E02135. Setter cục bộ, xem effect khi giá trị đổi. */ onExpand={() => setExpanded(v => !v)}
+                /* xét !navigator.geolocation · cập nhật qua setGeoError, setLocating, setUserLocation. E02136 → H01713. */ onLocateUser={handleLocateUser}
                 locating={locating}
                 programmaticMoveRef={programmaticMoveRef}
               />
@@ -1268,7 +1563,7 @@ export default function SearchMapWorkspace({
                 type="button"
                 aria-pressed={view === 'street'}
                 className={view === 'street' ? 'active' : ''}
-                onClick={() => {
+                /* «Bản đồ» · cập nhật qua setView, setTileState. E02137. */ onClick={() => {
                   if (view !== 'street') {
                     setView('street');
                     setTileState('loading');
@@ -1283,7 +1578,7 @@ export default function SearchMapWorkspace({
                   type="button"
                   aria-pressed={view === 'satellite'}
                   className={view === 'satellite' ? 'active' : ''}
-                  onClick={() => {
+                  /* «Vệ tinh» · hiển thị phụ thuộc hasSatellite · cập nhật qua setView, setTileState. E02138. */ onClick={() => {
                     if (view !== 'satellite') {
                       setView('satellite');
                       setTileState('loading');
@@ -1298,7 +1593,7 @@ export default function SearchMapWorkspace({
                 <button
                   type="button"
                   aria-pressed={showLabels}
-                  onClick={() => setShowLabels(v => !v)}
+                  /* «Nhãn» · hiển thị phụ thuộc !vietmapActive && view === 'satellite' && labelsUrl · cập nhật qua setShowLabels. E02139. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowLabels(v => !v)}
                 >
                   <Tags size={15} aria-hidden="true" />
                   Nhãn
@@ -1323,7 +1618,7 @@ export default function SearchMapWorkspace({
                   <button
                     type="button"
                     className="nh-map-pick-exit"
-                    onClick={() => onExitPickMode?.()}
+                    /* «Thoát chọn vị trí» · hiển thị phụ thuộc pickMode. E02140. Tra nơi truyền E03409. */ onClick={() => onExitPickMode?.()}
                   >
                     <X size={13} aria-hidden="true" />
                     Thoát chọn vị trí
@@ -1338,7 +1633,7 @@ export default function SearchMapWorkspace({
                 <button
                   type="button"
                   className="nh-map-area-btn"
-                  onClick={() => {
+                  /* «Tìm phòng trong vùng bản đồ này» · hiển thị phụ thuộc pendingBounds && !popupOpen && !pickMode · cập nhật qua setActiveBounds, setPendingBounds. E02141. */ onClick={() => {
                     setActiveBounds(pendingBounds);
                     setPendingBounds(null);
                   }}
@@ -1361,7 +1656,7 @@ export default function SearchMapWorkspace({
             {geoError && (
               <div className="nh-map-geo-alert" role="alert">
                 <span>{geoError}</span>
-                <button type="button" aria-label="Đóng thông báo" onClick={() => setGeoError('')}>
+                <button type="button" aria-label="Đóng thông báo" /* «Đóng thông báo» · hiển thị phụ thuộc geoError · cập nhật qua setGeoError. E02142. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setGeoError('')}>
                   <X size={14} />
                 </button>
               </div>
@@ -1374,7 +1669,7 @@ export default function SearchMapWorkspace({
               <div>
                 <button
                   type="button"
-                  onClick={() => {
+                  /* «Thử lại tải bản đồ» · hiển thị phụ thuộc tileState === 'error' · xét vietmapActive · cập nhật qua setTileRevision, setTileState, setTimeout. E02143 → H01714. */ onClick={() => {
                     startTileLoading();
                     setTileRevision(v => v + 1);
                   }}
@@ -1384,7 +1679,7 @@ export default function SearchMapWorkspace({
                 {view === 'satellite' && (
                   <button
                     type="button"
-                    onClick={() => {
+                    /* «Dùng bản đồ đường phố» · hiển thị phụ thuộc view === 'satellite' · cập nhật qua setView, setTileState. E02144. */ onClick={() => {
                       setView('street');
                       setTileState('loading');
                     }}
@@ -1418,7 +1713,7 @@ export default function SearchMapWorkspace({
             </div>
             <Link
               className="nh-map-selected-cta"
-              to={withSearchOrigin(accommodationDetailUrl(selectedRoom), origin)}
+              /* «Chi tiết phòng» · Đích theo to · hiển thị phụ thuộc nhánh của selectedRoom. E02145 → H03382, H02869. */ to={withSearchOrigin(accommodationDetailUrl(selectedRoom), origin)}
             >
               Chi tiết phòng
               <ArrowUpRight size={16} aria-hidden="true" />

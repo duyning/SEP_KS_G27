@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của bài đăng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «post-templates.js», «room-deposits.js».
+ * post-templates.test.js · F00871 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPostTemplate } from '../src/services/post-templates.js';

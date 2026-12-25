@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · đăng ký với nhóm bộ chọn như «.portal-modal», «.hob-lightbox-modal», «.hob-modal-title», «.hob-terms-modal».
+ * Được tham chiếu từ «HostAccountApplicationForm.jsx», «HostTermsModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-registration-dialogs.css · F00704 · docs/modules/M04.md.
+ */
 .portal-modal:is(.hob-lightbox-modal, .hob-terms-modal) {
   position: fixed;
   inset: 0;

@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý bảng tính.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-toggle-button.tsx», «animated-pressable.tsx», «motion.ts», «auth-context.tsx», «room-search-context.tsx», «tro-may-context.tsx».
+ * Được tham chiếu từ «tro-may-floating-assistant.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LoadingMascotCard», «RecommendationRoomCard», «TroMayBottomSheet», «resultRoomIds», «handleClose», «handleChangeDescription», «handleSelectExample».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * tro-may-bottom-sheet.tsx · F01111 · docs/modules/M04.md.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -75,10 +84,17 @@ const TM = {
   bg: '#F8F9F4',
 } as const;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [bobY, reduced]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useSharedValue», «bobY.set», «withRepeat», «withSequence», «withTiming».
+ * Trả về cây giao diện cho React render.
+ */
 function LoadingMascotCard() {
   const reduced = useReducedMotionPreference();
   const bobY = useSharedValue(0);
 
+  /* Hiệu ứng liên quan đến «bobY.set», «withRepeat», «withSequence» khi phụ thuộc thay đổi, gồm «bobY», «reduced». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (reduced) {
       bobY.set(0);
@@ -123,6 +139,12 @@ function LoadingMascotCard() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «uri && !imgErr», «isCompared».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «resolveImageUrl», «formatExactPriceVND», «formatTroMayScore», «matchedCriteria.map», «formatTroMayCriterionLabel».
+ * Trả về cây giao diện cho React render.
+ */
 function RecommendationRoomCard({
   item,
   criteria,
@@ -144,6 +166,7 @@ function RecommendationRoomCard({
   onToggleCompare: (item: AccommodationSummary) => void;
   onOpenDetail: (item: AccommodationSummary) => void;
 }) {
+  /* Trạng thái «imgErr» được cập nhật qua «setImgErr». */
   const [imgErr, setImgErr] = useState(false);
   const uri = resolveImageUrl(item.imageUrl);
   const { score, matchedCriteria, unmatchedCriteria } = item.match;
@@ -155,7 +178,7 @@ function RecommendationRoomCard({
       scaleTo={0.985}
       style={s.resultCard}
       accessibilityLabel={`Xem chi tiết ${item.propertyName} — ${item.roomTypeName}, ${formatExactPriceVND(item.price)}, điểm phù hợp ${formatTroMayScore(score)} trên 10`}
-      onPress={() => onOpenDetail(item)}
+      /* onPress của AnimatedPressable chuyển tới onOpenDetail. E05945. */ onPress={() => onOpenDetail(item)}
     >
       <View style={s.resultTopRow}>
         <View style={s.resultPhotoWrap}>
@@ -164,7 +187,7 @@ function RecommendationRoomCard({
             style={s.resultPhoto}
             contentFit="cover"
             recyclingKey={`tm-room-${item.roomTypeId}`}
-            onError={() => setImgErr(true)}
+            /* cập nhật qua setImgErr. E05946. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgErr(true)}
           />
           <View style={s.resultAvailBadge}>
             <Text style={s.resultAvailText}>Còn {item.availableRooms}</Text>
@@ -184,7 +207,7 @@ function RecommendationRoomCard({
                 variant="plain"
                 style={s.resultFavBtn}
                 roomLabel={`${item.propertyName} ${item.roomTypeName}`}
-                onToggle={() => onToggleFavorite(item.roomTypeId)}
+                /* hiển thị phụ thuộc canFavorite. E05947. */ onToggle={() => onToggleFavorite(item.roomTypeId)}
               />
             )}
           </View>
@@ -254,7 +277,8 @@ function RecommendationRoomCard({
           accessibilityLabel={
             isCompared ? 'Bỏ khỏi danh sách so sánh' : 'Thêm vào so sánh phòng'
           }
-          onPress={event => {
+          /* onPress của AnimatedPressable chuyển tới event.stopPropagation, onToggleCompare. E05948. */ onPress={event => {
+            /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
             event.stopPropagation();
             onToggleCompare(item);
           }}
@@ -278,6 +302,13 @@ function RecommendationRoomCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «user», «ownerRef.current !== nextOwner», «result?.status === 'RESULTS'».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [user]», «useMemo [result]», «useCallback [closeSheet]».
+ * Điểm gọi chính gồm «useAuth», «useTroMay», «useRoomSearch», «useSafeAreaInsets», «useWindowDimensions», «useState».
+ * Các lời gọi cập nhật gồm «setBusy».
+ * Trả về cây giao diện cho React render.
+ */
 export function TroMayBottomSheet() {
   const { user, loading: authLoading } = useAuth();
   const { isOpen, closeSheet, draftDescription, setDraftDescription } = useTroMay();
@@ -291,13 +322,20 @@ export function TroMayBottomSheet() {
   const insets = useSafeAreaInsets();
   const { height: winHeight } = useWindowDimensions();
 
+  /* Trạng thái «answer» được cập nhật qua «setAnswer». K05018 · Nơi đặt lại gồm handleChangeDescription, handleSubmit. */
   const [answer, setAnswer] = useState('');
+  /* Trạng thái «clarification» được cập nhật qua «setClarification». K05019 · Nơi đặt lại gồm handleChangeDescription, handleSubmit. */
   const [clarification, setClarification] = useState('');
+  /* Trạng thái «result» được cập nhật qua «setResult». K05020 · Nơi đặt lại gồm handleChangeDescription, handleSubmit. */
   const [result, setResult] = useState<TroMayRecommendationResult | null>(null);
+  /* Trạng thái «error» được cập nhật qua «setError». K05021 · Nơi đặt lại gồm handleChangeDescription, handleSubmit. */
   const [error, setError] = useState<{ message: string; showFilters: boolean } | null>(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «TroMayBottomSheet». K05022 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit. */
   const [busy, setBusy] = useState(false);
 
+  /* Giữ «activeControllerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activeControllerRef = useRef<AbortController | null>(null);
+  /* Giữ «ownerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const ownerRef = useRef(user ? `u:${user.userId}` : 'guest');
 
   // Cancel any in-flight AI request on unmount or account change
@@ -314,6 +352,11 @@ export function TroMayBottomSheet() {
     };
   }, [user]);
 
+  /* Tính lại «resultRoomIds» khi phụ thuộc thay đổi, gồm «result». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result?.status === 'RESULTS'».
+   * Điểm gọi chính gồm «result.items.map».
+   */
   const resultRoomIds = useMemo(
     () => (result?.status === 'RESULTS' ? result.items.map(i => i.roomTypeId) : []),
     [result]
@@ -333,6 +376,13 @@ export function TroMayBottomSheet() {
     draftDescription.length <= TRO_MAY_DESCRIPTION_LIMIT &&
     (!activeQuestion || answer.trim().length > 0);
 
+  /* Giữ tham chiếu hàm «handleClose» khi phụ thuộc thay đổi, gồm «closeSheet». */
+  /*
+   * Điểm gọi chính gồm «Keyboard.dismiss», «activeControllerRef.current.abort», «closeSheet».
+   * Các lời gọi cập nhật gồm «setBusy».
+   * Điểm gọi trong mã gồm «TroMayBottomSheet», «handleApplyCriteriaToExplore», «handleOpenManualFilters».
+   * K05028 · Có nhánh dọn tài nguyên qua activeControllerRef.current?.abort.
+   */
   const handleClose = useCallback(() => {
     Keyboard.dismiss();
     activeControllerRef.current?.abort();
@@ -341,6 +391,13 @@ export function TroMayBottomSheet() {
     closeSheet();
   }, [closeSheet]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result», «clarification», «answer».
+   * Nhận «value: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDraftDescription», «setResult», «setClarification», «setAnswer», «setError».
+   * Điểm gọi trong mã gồm «handleSelectExample».
+   * H04937 nhận thao tác từ E05954, E05955.
+   */
   const handleChangeDescription = (value: string) => {
     setDraftDescription(value);
     if (result) setResult(null);
@@ -349,12 +406,25 @@ export function TroMayBottomSheet() {
     if (error) setError(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+   * Nhận «prompt: string» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «handleChangeDescription».
+   * H04938 nhận thao tác từ E05956.
+   */
   const handleSelectExample = (prompt: string) => {
     if (busy) return;
     void triggerHaptic('selection');
     handleChangeDescription(prompt);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || activeControllerRef.current», «!validation.ok», «controller.signal.aborted».
+   * Điểm gọi chính gồm «validateTroMayInput», «Keyboard.dismiss», «triggerHaptic», «requestTroMayRecommendations».
+   * Các lời gọi cập nhật gồm «setError», «setBusy», «setResult», «setClarification», «setAnswer».
+   * Xử lý lỗi qua «err».
+   * H04939 nhận thao tác từ E05965.
+   */
   const handleSubmit = async () => {
     if (busy || activeControllerRef.current) return;
     const validation = validateTroMayInput({
@@ -407,6 +477,12 @@ export function TroMayBottomSheet() {
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «criteriaToSearchFilters», «handleClose», «router.navigate».
+   * Nhận «criteria: TroMayCriteria» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setFilters», «setViewMode».
+   * H04940 nhận thao tác từ E05959, E05960.
+   */
   const handleApplyCriteriaToExplore = (criteria: TroMayCriteria) => {
     void triggerHaptic('selection');
     setFilters(criteriaToSearchFilters(criteria));
@@ -415,6 +491,11 @@ export function TroMayBottomSheet() {
     router.navigate('/explore');
   };
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «handleClose», «router.navigate».
+   * Các lời gọi cập nhật gồm «setViewMode».
+   * H04941 nhận thao tác từ E05953, E05958.
+   */
   const handleOpenManualFilters = () => {
     void triggerHaptic('selection');
     setViewMode('list');
@@ -422,6 +503,11 @@ export function TroMayBottomSheet() {
     router.navigate('/explore');
   };
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» khi phụ thuộc thay đổi, gồm «handleClose». */
+  /*
+   * Điểm gọi chính gồm «triggerHaptic», «handleClose», «router.push».
+   * Nhận «item: AccommodationSummary» từ bên gọi.
+   */
   const handleOpenDetail = useCallback(
     (item: AccommodationSummary) => {
       void triggerHaptic('light');
@@ -437,6 +523,12 @@ export function TroMayBottomSheet() {
     [handleClose]
   );
 
+  /* Giữ tham chiếu hàm «handleToggleCompare» khi phụ thuộc thay đổi, gồm «toggleCompare». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «action === 'limit'».
+   * Nhận «item: AccommodationSummary» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «toggleCompare», «toCompareRoomRef», «Alert.alert».
+   */
   const handleToggleCompare = useCallback(
     (item: AccommodationSummary) => {
       void triggerHaptic('selection');
@@ -451,6 +543,11 @@ export function TroMayBottomSheet() {
     [toggleCompare]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «compareItems.length < 2».
+   * Điểm gọi chính gồm «triggerHaptic», «handleClose», «router.push».
+   * H04944 nhận thao tác từ E05964.
+   */
   const handleOpenCompare = () => {
     if (compareItems.length < 2) return;
     void triggerHaptic('light');
@@ -458,6 +555,7 @@ export function TroMayBottomSheet() {
     router.push('/rooms/compare');
   };
 
+  /* Điểm gọi chính gồm «handleClose», «router.push». H04945 nhận thao tác từ E05952. */
   const handleLogin = () => {
     handleClose();
     router.push('/login');
@@ -473,7 +571,7 @@ export function TroMayBottomSheet() {
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={handleClose}
+      /* cập nhật qua setBusy. E05949 → H04936. */ onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         style={s.modalRoot}
@@ -487,7 +585,7 @@ export function TroMayBottomSheet() {
           <Pressable
             style={s.backdropTap}
             accessibilityLabel="Đóng trợ lý Trọ Mây"
-            onPress={handleClose}
+            /* cập nhật qua setBusy. E05950 → H04936. */ onPress={handleClose}
           />
         </Animated.View>
 
@@ -525,7 +623,7 @@ export function TroMayBottomSheet() {
               style={s.closeBtn}
               accessibilityRole="button"
               accessibilityLabel="Đóng Trọ Mây"
-              onPress={handleClose}
+              /* cập nhật qua setBusy. E05951 → H04936. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={TM.textPrimary} />
             </AnimatedPressable>
@@ -560,7 +658,7 @@ export function TroMayBottomSheet() {
                   <AnimatedPressable
                     style={s.primaryBtn}
                     accessibilityLabel="Đăng nhập để dùng Trọ Mây"
-                    onPress={handleLogin}
+                    /* hiển thị phụ thuộc nhánh của !user. E05952 → H04945. */ onPress={handleLogin}
                   >
                     <Feather name="log-in" size={16} color="#FFFFFF" />
                     <Text style={s.primaryBtnText}>Đăng nhập ngay</Text>
@@ -568,7 +666,7 @@ export function TroMayBottomSheet() {
                   <AnimatedPressable
                     style={s.secondaryBtn}
                     accessibilityLabel="Dùng bộ lọc tìm phòng"
-                    onPress={handleOpenManualFilters}
+                    /* hiển thị phụ thuộc nhánh của !user · cập nhật qua setViewMode. E05953 → H04941. */ onPress={handleOpenManualFilters}
                   >
                     <Feather name="sliders" size={15} color={TM.primary} />
                     <Text style={s.secondaryBtnText}>Dùng bộ lọc tìm phòng</Text>
@@ -598,7 +696,7 @@ export function TroMayBottomSheet() {
                     multiline
                     editable={!busy}
                     value={draftDescription}
-                    onChangeText={handleChangeDescription}
+                    /* «Bạn muốn ở khu vực nào, giá khoảng bao nhiêu và cần tiện nghi gì?» · hiển thị phụ thuộc nhánh của !user · xét result · cập nhật qua setDraftDescription, setResult, setClarification. E05954 → H04937. */ onChangeText={handleChangeDescription}
                     maxLength={TRO_MAY_DESCRIPTION_LIMIT}
                     placeholder="Bạn muốn ở khu vực nào, giá khoảng bao nhiêu và cần tiện nghi gì?"
                     placeholderTextColor={c.placeholder}
@@ -610,7 +708,7 @@ export function TroMayBottomSheet() {
                     <AnimatedPressable
                       style={s.clearInputBtn}
                       accessibilityLabel="Xóa nội dung nhu cầu"
-                      onPress={() => handleChangeDescription('')}
+                      /* hiển thị phụ thuộc draftDescription.length > 0 && !busy · xét result · cập nhật qua setDraftDescription, setResult, setClarification. E05955 → H04937. */ onPress={() => handleChangeDescription('')}
                     >
                       <Feather name="x-circle" size={16} color={c.textMuted} />
                       <Text style={s.clearInputText}>Xóa</Text>
@@ -630,7 +728,7 @@ export function TroMayBottomSheet() {
                           scaleTo={0.98}
                           style={s.exampleChip}
                           accessibilityLabel={`Điền mẫu: ${prompt}`}
-                          onPress={() => handleSelectExample(prompt)}
+                          /* khóa khi busy · hiển thị phụ thuộc !result · xét busy. E05956 → H04938. */ onPress={() => handleSelectExample(prompt)}
                         >
                           <Text style={s.exampleChipText}>{prompt}</Text>
                           <Feather
@@ -658,7 +756,7 @@ export function TroMayBottomSheet() {
                       multiline
                       editable={!busy}
                       value={answer}
-                      onChangeText={setAnswer}
+                      /* «Nhập thêm thông tin để Mây lọc chính xác hơn...» · hiển thị phụ thuộc Boolean(activeQuestion) · cập nhật qua setAnswer. E05957. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setAnswer}
                       maxLength={TRO_MAY_ANSWER_LIMIT}
                       placeholder="Nhập thêm thông tin để Mây lọc chính xác hơn..."
                       placeholderTextColor={c.placeholder}
@@ -678,7 +776,7 @@ export function TroMayBottomSheet() {
                       {error.showFilters && (
                         <AnimatedPressable
                           style={s.errorFilterBtn}
-                          onPress={handleOpenManualFilters}
+                          /* hiển thị phụ thuộc error.showFilters · cập nhật qua setViewMode. E05958 → H04941. */ onPress={handleOpenManualFilters}
                         >
                           <Feather name="sliders" size={13} color={TM.primary} />
                           <Text style={s.errorFilterBtnText}>
@@ -707,7 +805,7 @@ export function TroMayBottomSheet() {
                     </Text>
                     <AnimatedPressable
                       style={s.secondaryBtn}
-                      onPress={() => handleApplyCriteriaToExplore(result.criteria)}
+                      /* hiển thị phụ thuộc !busy && result?.status === 'EMPTY' · cập nhật qua setFilters, setViewMode. E05959 → H04940. */ onPress={() => handleApplyCriteriaToExplore(result.criteria)}
                     >
                       <Feather name="sliders" size={14} color={TM.primary} />
                       <Text style={s.secondaryBtnText}>
@@ -730,7 +828,7 @@ export function TroMayBottomSheet() {
                       <AnimatedPressable
                         style={s.applyFiltersPill}
                         accessibilityLabel="Áp dụng tiêu chí sang màn Tìm phòng"
-                        onPress={() => handleApplyCriteriaToExplore(result.criteria)}
+                        /* hiển thị phụ thuộc !busy && result?.status === 'RESULTS' · cập nhật qua setFilters, setViewMode. E05960 → H04940. */ onPress={() => handleApplyCriteriaToExplore(result.criteria)}
                       >
                         <Feather name="sliders" size={12.5} color={TM.primary} />
                         <Text style={s.applyFiltersText}>Mở bộ lọc</Text>
@@ -746,16 +844,16 @@ export function TroMayBottomSheet() {
                         favoritePending={Boolean(pendingFavorites[item.roomTypeId])}
                         canFavorite={canFavorite}
                         isCompared={isComparing(item.roomTypeId)}
-                        onToggleFavorite={toggleFavorite}
-                        onToggleCompare={handleToggleCompare}
-                        onOpenDetail={handleOpenDetail}
+                        /* hiển thị phụ thuộc !busy && result?.status === 'RESULTS'. E05961. */ onToggleFavorite={toggleFavorite}
+                        /* hiển thị phụ thuộc !busy && result?.status === 'RESULTS' · xét action === 'limit'. E05962 → H04943. */ onToggleCompare={handleToggleCompare}
+                        /* hiển thị phụ thuộc !busy && result?.status === 'RESULTS'. E05963 → H04942. */ onOpenDetail={handleOpenDetail}
                       />
                     ))}
 
                     {compareItems.length >= 2 && (
                       <AnimatedPressable
                         style={s.compareBannerBtn}
-                        onPress={handleOpenCompare}
+                        /* hiển thị phụ thuộc compareItems.length >= 2 · xét compareItems.length < 2. E05964 → H04944. */ onPress={handleOpenCompare}
                       >
                         <Feather name="columns" size={15} color="#FFFFFF" />
                         <Text style={s.compareBannerText}>
@@ -791,7 +889,7 @@ export function TroMayBottomSheet() {
                       ? 'Gửi bổ sung cho Mây'
                       : 'Tìm phòng cùng Mây'
                 }
-                onPress={handleSubmit}
+                /* khóa khi !canSubmit · hiển thị phụ thuộc Boolean(user) && !authLoading · xét busy || activeControllerRef.current · cập nhật qua setError, setBusy, setResult. E05965 → H04939. */ onPress={handleSubmit}
               >
                 {busy ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />

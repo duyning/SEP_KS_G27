@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng · hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «HostManagementShell.jsx», «PortalUI.jsx», «BillingDetailDrawer.jsx», «BillingDraftDrawer.jsx», «BillingFilterBar.jsx», «BillingKpiCards.jsx», «BillingPageHeader.jsx».
+ * Được tham chiếu từ «HostBillingPage.jsx», «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «downloadHostInvoicePdf», «fmt», «RoomBillingPage», «updateScope», «buildScopeParams», «closeDrawer», «fetchBillDetail».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomBillingPage.jsx · F00222 · docs/modules/M02.md. Các thao tác có thể đi qua A00315, A00326, A00313, A00314.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -57,12 +66,25 @@ import '../styles/host-billing-redesign.css';
 
 const PAGE_SIZE = 15;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «vndValue(bill.rentAmount) > 0n», «bill.rentFrom && bill.rentThrough», «bill.includesElectricity».
+ * Nhận «bill», «propertyName» từ bên gọi.
+ * Điểm gọi chính gồm «Promise.all», «vndValue», «rows.push», «leaseDateLabel», «formatBillingMonth», «fmt».
+ * Điểm gọi trong mã gồm «handleDownloadPdf».
+ * H00810 được tham chiếu từ handleDownloadPdf.
+ */
 async function downloadHostInvoicePdf(bill, propertyName) {
   const [{ default: pdfMake }, { default: pdfFonts }] = await Promise.all([
     import('pdfmake/build/pdfmake'),
     import('pdfmake/build/vfs_fonts'),
   ]);
   pdfMake.vfs = pdfFonts?.pdfMake?.vfs || pdfFonts?.vfs || pdfMake.vfs;
+  /*
+   * Điểm gọi chính gồm «money», «vndValue».
+   * Nhận «v» từ bên gọi.
+   * Điểm gọi trong mã gồm «downloadHostInvoicePdf».
+   * H00811 được tham chiếu từ downloadHostInvoicePdf.
+   */
   const fmt = v => money(vndValue(v));
   const rows = [
     [
@@ -129,6 +151,13 @@ async function downloadHostInvoicePdf(bill, propertyName) {
   pdfMake.createPdf(doc).download(`Hoa-don-${formatBillCode(bill.id)}-${bill.roomNumber}.pdf`);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.get('tab') === 'utilities'», «!controller.signal.aborted», «mutationRef.current».
+ * Nhận «{ property, properties, standalone = false }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [propertyId, month, revision]», «useEffect []», «useCallback []».
+ * Điểm gọi chính gồm «useAuth», «useToast», «useSearchParams», «params.get», «utilityCurrentMonth», «Number».
+ * Các lời gọi cập nhật gồm «setFetching», «setLoadError», «setLedger», «setRevision», «setDrawer», «setDrawerError».
+ */
 export default function RoomBillingPage({ property, properties, standalone = false }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -137,41 +166,70 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   const initialBillId = Number(params.get('billId')) || null;
   const { propertyId } = property;
 
+  /* Trạng thái «ledger» được cập nhật qua «setLedger» trong «RoomBillingPage». */
   const [ledger, setLedger] = useState(null);
+  /* Trạng thái «fetching» được cập nhật qua «setFetching» trong «RoomBillingPage». */
   const [fetching, setFetching] = useState(true);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError» trong «RoomBillingPage». */
   const [loadError, setLoadError] = useState('');
+  /* Trạng thái «revision» được cập nhật qua «setRevision» trong «RoomBillingPage». K00704 · Nơi đặt lại gồm refreshWithToast, showEmailResult. */
   const [revision, setRevision] = useState(0);
 
   // Tab & Filter states (preserved cleanly across drawer opens & refetches)
+  /* Trạng thái «view» được cập nhật qua «setView». K00705 · Nơi đặt lại gồm handleSwitchTab. */
   const [view, setView] = useState(() => (params.get('tab') === 'utilities' ? 'utilities' : 'rent_service'));
+  /* Trạng thái «quickFilter» được cập nhật qua «setQuickFilter». K00706 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [quickFilter, setQuickFilter] = useState(params.get('status') || 'ALL');
+  /* Trạng thái «floorFilter» được cập nhật qua «setFloorFilter». K00707 · Nơi đặt lại gồm updateScope, clearFilters. */
   const [floorFilter, setFloorFilter] = useState('');
+  /* Trạng thái «roomFilter» được cập nhật qua «setRoomFilter». K00708 · Nơi đặt lại gồm updateScope, clearFilters. */
   const [roomFilter, setRoomFilter] = useState(params.get('roomId') || '');
+  /* Trạng thái «cycleFilter» được cập nhật qua «setCycleFilter». K00709 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [cycleFilter, setCycleFilter] = useState('');
+  /* Trạng thái «invoiceStatusFilter» được cập nhật qua «setInvoiceStatusFilter». K00710 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState('ALL');
+  /* Trạng thái «emailStatus» được cập nhật qua «setEmailStatus». K00711 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [emailStatus, setEmailStatus] = useState('ALL');
+  /* Trạng thái «proofStatus» được cập nhật qua «setProofStatus». K00712 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [proofStatus, setProofStatus] = useState('ALL');
+  /* Trạng thái «query» · truy vấn được cập nhật qua «setQuery». K00713 · Nơi đặt lại gồm updateScope, clearFilters. */
   const [query, setQuery] = useState('');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K00714 · Nơi đặt lại gồm updateScope, clearFilters, handleSwitchTab. */
   const [page, setPage] = useState(1);
+  /* Trạng thái «selectedRowKeys» được cập nhật qua «setSelectedRowKeys». K00715 · Nơi đặt lại gồm updateScope, handleSwitchTab, handleToggleRow. */
   const [selectedRowKeys, setSelectedRowKeys] = useState(() => new Set());
+  /* Trạng thái «showEarlierDebt» được cập nhật qua «setShowEarlierDebt». K00716 · Nơi đặt lại gồm updateScope, handleSwitchTab. */
   const [showEarlierDebt, setShowEarlierDebt] = useState(false);
 
   // Modals & Drawers
+  /* Trạng thái «confirmCreateState» được cập nhật qua «setConfirmCreateState». K00717 · Nơi đặt lại gồm handlePrimaryCreateClick. */
   const [confirmCreateState, setConfirmCreateState] = useState(null);
+  /* Trạng thái «drawer» được cập nhật qua «setDrawer» trong «RoomBillingPage». */
   const [drawer, setDrawer] = useState(null); // detail | draft | schedule | rentCycle | missingUtility
+  /* Trạng thái «sendTarget» được cập nhật qua «setSendTarget». */
   const [sendTarget, setSendTarget] = useState(null);
+  /* Trạng thái «detail» được cập nhật qua «setDetail» trong «RoomBillingPage». */
   const [detail, setDetail] = useState(null);
+  /* Trạng thái «detailLoading» được cập nhật qua «setDetailLoading» trong «RoomBillingPage». */
   const [detailLoading, setDetailLoading] = useState(false);
+  /* Trạng thái «detailError» được cập nhật qua «setDetailError» trong «RoomBillingPage». */
   const [detailError, setDetailError] = useState('');
+  /* Trạng thái «drawerError» được cập nhật qua «setDrawerError» trong «RoomBillingPage». K00723 · Nơi đặt lại gồm runMutation. */
   const [drawerError, setDrawerError] = useState('');
+  /* Trạng thái «emailFeedback» được cập nhật qua «setEmailFeedback» trong «RoomBillingPage». K00724 · Nơi đặt lại gồm runMutation, showEmailResult. */
   const [emailFeedback, setEmailFeedback] = useState(null);
+  /* Trạng thái «working» được cập nhật qua «setWorking». K00725 · Nơi đặt lại gồm runMutation. */
   const [working, setWorking] = useState(false);
 
+  /* Giữ «mutationRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mutationRef = useRef(null);
+  /* Giữ «detailReadRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const detailReadRef = useRef(null);
+  /* Giữ «autoOpenedBillRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const autoOpenedBillRef = useRef(null);
 
   // Fetch ledger without wiping existing screen during background refetch
+  /* Hiệu ứng liên quan đến «setFetching», «setLoadError», «catch» khi phụ thuộc thay đổi, gồm «propertyId», «month», «revision». Hàm trả về phụ trách dọn dẹp. K00729 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setFetching(true);
@@ -205,6 +263,12 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     []
   );
 
+  /*
+   * Đồng bộ hoặc cập nhật «updateScope» trong phạm vi phòng · hóa đơn và công nợ.
+   * Nhận «nextParams» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setQuickFilter», «setFloorFilter», «setRoomFilter», «setCycleFilter», «setInvoiceStatusFilter», «setEmailStatus».
+   * H00813 nhận thao tác từ E00666, E00667.
+   */
   const updateScope = nextParams => {
     setQuickFilter('ALL');
     setFloorFilter('');
@@ -220,6 +284,12 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     setParams(nextParams);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!standalone», «view === 'utilities'».
+   * Nhận «nextPropId», «nextMonth» từ bên gọi.
+   * Điểm gọi chính gồm «String», «next.set».
+   * H00814 nhận thao tác từ E00666, E00667.
+   */
   const buildScopeParams = (nextPropId, nextMonth) => {
     const next = new URLSearchParams({ propertyId: String(nextPropId), month: nextMonth });
     if (!standalone) next.set('billing', '1');
@@ -227,6 +297,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     return next;
   };
 
+  /* Giữ tham chiếu hàm «closeDrawer» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mutationRef.current».
+   * Điểm gọi chính gồm «detailReadRef.current.abort».
+   * Các lời gọi cập nhật gồm «setDrawer», «setDrawerError», «setEmailFeedback», «setDetailError», «setDetailLoading», «setDetail».
+   * K00732 · Có nhánh dọn tài nguyên qua detailReadRef.current?.abort.
+   */
   const closeDrawer = useCallback(() => {
     if (mutationRef.current) return;
     detailReadRef.current?.abort();
@@ -238,6 +315,15 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     setDetail(null);
   }, []);
 
+  /* Giữ tham chiếu hàm «fetchBillDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!bill?.id || bill.status === 'DRAFT'», «!silent», «!controller.signal.aborted».
+   * Nhận «bill», «{ silent = false } = {}» từ bên gọi.
+   * Điểm gọi chính gồm «detailReadRef.current.abort», «catch», «then», «roomBillingApi.detail».
+   * Các lời gọi cập nhật gồm «setDetailLoading», «setDetailError», «setDetail», «setDrawer».
+   * Điểm gọi trong mã gồm «RoomBillingPage», «openDetail», «dispatchInvoiceEmail».
+   * K00733 · Có nhánh dọn tài nguyên qua detailReadRef.current?.abort.
+   */
   const fetchBillDetail = useCallback((bill, { silent = false } = {}) => {
     if (!bill?.id || bill.status === 'DRAFT') {
       setDetailLoading(false);
@@ -275,6 +361,15 @@ export default function RoomBillingPage({ property, properties, standalone = fal
       });
   }, []);
 
+  /* Giữ tham chiếu hàm «openDetail» khi phụ thuộc thay đổi, gồm «fetchBillDetail». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «bill.status === 'DRAFT'».
+   * Nhận «bill» từ bên gọi.
+   * Điểm gọi chính gồm «detailReadRef.current.abort», «fetchBillDetail».
+   * Các lời gọi cập nhật gồm «setDrawerError», «setEmailFeedback», «setDetailError», «setDetail», «setDrawer», «setDetailLoading».
+   * Điểm gọi trong mã gồm «RoomBillingPage», «openDetailById».
+   * K00734 · Có nhánh dọn tài nguyên qua detailReadRef.current?.abort.
+   */
   const openDetail = useCallback(
     bill => {
       detailReadRef.current?.abort();
@@ -292,6 +387,14 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     [fetchBillDetail]
   );
 
+  /* Giữ tham chiếu hàm «openDetailById» khi phụ thuộc thay đổi, gồm «ledger», «openDetail», «toast». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!billId», «existing», «!controller.signal.aborted && data?.bill».
+   * Nhận «billId» từ bên gọi.
+   * Điểm gọi chính gồm «find», «openDetail», «detailReadRef.current.abort», «catch», «then», «roomBillingApi.detail».
+   * Các lời gọi cập nhật gồm «setDrawerError», «setDetail», «setDrawer».
+   * K00735 · Có nhánh dọn tài nguyên qua detailReadRef.current?.abort.
+   */
   const openDetailById = useCallback(
     billId => {
       if (!billId) return;
@@ -322,6 +425,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     [ledger, openDetail, toast]
   );
 
+  /* Hiệu ứng liên quan đến «find», «openDetail» khi phụ thuộc thay đổi, gồm «initialBillId», «ledger», «openDetail». */
   useEffect(() => {
     if (!initialBillId || !ledger || autoOpenedBillRef.current === initialBillId) return;
     const match = [...(ledger.bills || []), ...(ledger.earlierDebt || [])].find(b => b.id === initialBillId);
@@ -331,15 +435,36 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     }
   }, [initialBillId, ledger, openDetail]);
 
+  /* Giữ tham chiếu hàm «openDraft» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý «openDraft» trong phạm vi phòng · hóa đơn và công nợ.
+   * Nhận «candidate», «kind», «bill = null» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDrawerError», «setDrawer».
+   */
   const openDraft = useCallback((candidate, kind, bill = null) => {
     setDrawerError('');
     setDrawer({ type: 'draft', candidate, kind, bill });
   }, []);
 
+  /* Giữ tham chiếu hàm «openSchedule» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý «openSchedule» trong phạm vi phòng · hóa đơn và công nợ.
+   * Nhận «candidate» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDrawer».
+   */
   const openSchedule = useCallback(candidate => {
     setDrawer({ type: 'schedule', candidate });
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mutationRef.current», «!controller.signal.aborted», «mutationRef.current === controller».
+   * Nhận «operation», «onSuccess» từ bên gọi.
+   * Điểm gọi chính gồm «operation», «onSuccess», «toast».
+   * Các lời gọi cập nhật gồm «setWorking», «setDrawerError», «setEmailFeedback».
+   * Xử lý lỗi qua «failure», «throw».
+   * Điểm gọi trong mã gồm «dispatchInvoiceEmail».
+   * H00821 nhận thao tác từ E00703, E00704, E00713.
+   */
   const runMutation = async (operation, onSuccess) => {
     if (mutationRef.current) return;
     const controller = new AbortController();
@@ -363,11 +488,26 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «toast».
+   * Nhận «message», «tone = 'success'» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setRevision».
+   * Điểm gọi trong mã gồm «showEmailResult».
+   * H00822 nhận thao tác từ E00703, E00704, E00713.
+   */
   const refreshWithToast = (message, tone = 'success') => {
     toast?.(message, tone);
     setRevision(value => value + 1);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!inDetail».
+   * Nhận «bill», «message», «tone», «inDetail» từ bên gọi.
+   * Điểm gọi chính gồm «refreshWithToast».
+   * Các lời gọi cập nhật gồm «setEmailFeedback», «setRevision».
+   * Điểm gọi trong mã gồm «dispatchInvoiceEmail».
+   * H00823 nhận thao tác từ E00715.
+   */
   const showEmailResult = (bill, message, tone, inDetail) => {
     if (!inDetail) {
       refreshWithToast(message, tone);
@@ -386,10 +526,14 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   const isUtilitiesTab = view === 'utilities';
   const activeInvoiceType = isUtilitiesTab ? 'UTILITIES' : 'RENT_AND_SERVICE';
 
+  /* Tính lại «rentServiceRows» khi phụ thuộc thay đổi, gồm «candidates», «bills», «month». */
+  /* Điểm gọi chính gồm «buildRentServiceRows». */
   const rentServiceRows = useMemo(
     () => buildRentServiceRows(candidates, bills, month),
     [candidates, bills, month]
   );
+  /* Tính lại «utilityRows» khi phụ thuộc thay đổi, gồm «candidates», «bills», «month». */
+  /* Điểm gọi chính gồm «buildUtilityRows». */
   const utilityRows = useMemo(
     () => buildUtilityRows(candidates, bills, month),
     [candidates, bills, month]
@@ -397,20 +541,34 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   const activeRows = isUtilitiesTab ? utilityRows : rentServiceRows;
 
   // Separate per-tab bill lists & KPIs
+  /* Tính lại «rentServiceBills» khi phụ thuộc thay đổi, gồm «bills». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «b.kind === 'UTILITIES'».
+   * Điểm gọi chính gồm «bills.filter».
+   */
   const rentServiceBills = useMemo(
     () => bills.filter(b => (b.invoiceType || (b.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE')) !== 'UTILITIES'),
     [bills]
   );
+  /* Tính lại «utilityBills» khi phụ thuộc thay đổi, gồm «bills». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «b.kind === 'UTILITIES'».
+   * Điểm gọi chính gồm «bills.filter».
+   */
   const utilityBills = useMemo(
     () => bills.filter(b => (b.invoiceType || (b.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE')) === 'UTILITIES'),
     [bills]
   );
   const activeTabBills = isUtilitiesTab ? utilityBills : rentServiceBills;
+  /* Tính lại «hasLegacyCombined» khi phụ thuộc thay đổi, gồm «bills». */
+  /* Điểm gọi chính gồm «bills.some». */
   const hasLegacyCombined = useMemo(
     () => bills.some(b => b.invoiceType === 'LEGACY_COMBINED'),
     [bills]
   );
 
+  /* Tính lại «rentPendingConfirmCount» khi phụ thuộc thay đổi, gồm «rentServiceRows». */
+  /* Điểm gọi chính gồm «rentServiceRows.filter», «vndValue». */
   const rentPendingConfirmCount = useMemo(
     () =>
       rentServiceRows.filter(
@@ -419,12 +577,19 @@ export default function RoomBillingPage({ property, properties, standalone = fal
       ).length,
     [rentServiceRows]
   );
+  /* Tính lại «utilPendingConfirmCount» khi phụ thuộc thay đổi, gồm «utilityRows». */
+  /* Điểm gọi chính gồm «utilityRows.filter», «vndValue». */
   const utilPendingConfirmCount = useMemo(
     () => utilityRows.filter(r => (r.bill?.pendingProofCount || 0) > 0 && vndValue(r.bill?.outstanding) > 0n).length,
     [utilityRows]
   );
 
   // Previous-period debt strictly scoped to active tab
+  /* Tính lại «tabEarlierDebt» khi phụ thuộc thay đổi, gồm «earlierDebt», «isUtilitiesTab». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «b.kind === 'UTILITIES'», «isUtilitiesTab».
+   * Điểm gọi chính gồm «earlierDebt.filter».
+   */
   const tabEarlierDebt = useMemo(() => {
     return earlierDebt.filter(b => {
       const t = b.invoiceType || (b.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE');
@@ -432,20 +597,31 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     });
   }, [earlierDebt, isUtilitiesTab]);
 
+  /* Tính lại «earlierDebtTotal» khi phụ thuộc thay đổi, gồm «tabEarlierDebt». */
+  /* Điểm gọi chính gồm «tabEarlierDebt.reduce», «vndValue». */
   const earlierDebtTotal = useMemo(
     () => tabEarlierDebt.reduce((sum, b) => sum + vndValue(b.outstanding), 0n),
     [tabEarlierDebt]
   );
 
   // Utility completion progress (strictly for rooms with utility obligations)
+  /* Tính lại «utilityCompletion» khi phụ thuộc thay đổi, gồm «utilityRows». */
+  /* Điểm gọi chính gồm «computeUtilityCompletion». */
   const utilityCompletion = useMemo(() => computeUtilityCompletion(utilityRows), [utilityRows]);
 
   // Quick filter counts computed from full unfiltered tab rows
+  /* Tính lại «quickCounts» khi phụ thuộc thay đổi, gồm «activeRows», «activeInvoiceType», «tabEarlierDebt». */
+  /* Điểm gọi chính gồm «computeQuickFilterCounts». */
   const quickCounts = useMemo(
     () => computeQuickFilterCounts(activeRows, activeInvoiceType, tabEarlierDebt),
     [activeRows, activeInvoiceType, tabEarlierDebt]
   );
 
+  /* Tính lại «liveConfirmRows» khi phụ thuộc thay đổi, gồm «confirmCreateState», «rentServiceRows», «utilityRows». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!confirmCreateState?.rows», «confirmCreateState.invoiceType === 'UTILITIES'».
+   * Điểm gọi chính gồm «pool.map», «confirmCreateState.rows.map», «byKey.get».
+   */
   const liveConfirmRows = useMemo(() => {
     if (!confirmCreateState?.rows) return null;
     const pool = confirmCreateState.invoiceType === 'UTILITIES' ? utilityRows : rentServiceRows;
@@ -453,21 +629,29 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     return confirmCreateState.rows.map(r => byKey.get(r.rowKey) || r);
   }, [confirmCreateState, rentServiceRows, utilityRows]);
 
+  /* Tính lại «floorByRoom» khi phụ thuộc thay đổi, gồm «candidates». */
+  /* Điểm gọi chính gồm «candidates.map». */
   const floorByRoom = useMemo(
     () => new Map(candidates.map(item => [item.roomId, item.floor])),
     [candidates]
   );
 
+  /* Tính lại «floorOptions» khi phụ thuộc thay đổi, gồm «candidates». */
+  /* Điểm gọi chính gồm «sort», «filter», «candidates.map», «localeCompare», «String». */
   const floorOptions = useMemo(
     () => [...new Set(candidates.map(c => c.floor).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'vi', { numeric: true })),
     [candidates]
   );
 
+  /* Tính lại «roomOptions» khi phụ thuộc thay đổi, gồm «candidates», «bills». */
+  /* Điểm gọi chính gồm «map», «String». */
   const roomOptions = useMemo(
     () => [...new Map([...candidates, ...bills].map(item => [String(item.roomId), item.roomNumber]))],
     [candidates, bills]
   );
 
+  /* Tính lại «filteredRows» khi phụ thuộc thay đổi, gồm «activeRows», «activeInvoiceType», «quickFilter», «floorFilter», «roomFilter», «cycleFilter», «invoiceStatusFilter», «emailStatus». */
+  /* Điểm gọi chính gồm «filterHostBillingRows». */
   const filteredRows = useMemo(
     () =>
       filterHostBillingRows(activeRows, {
@@ -485,9 +669,15 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     [activeRows, activeInvoiceType, quickFilter, floorFilter, roomFilter, cycleFilter, invoiceStatusFilter, emailStatus, proofStatus, query, tabEarlierDebt]
   );
 
+  /* Tính lại «totals» khi phụ thuộc thay đổi, gồm «activeTabBills». */
+  /* Điểm gọi chính gồm «billTotals». */
   const totals = useMemo(() => billTotals(activeTabBills), [activeTabBills]);
+  /* Tính lại «draftCount» khi phụ thuộc thay đổi, gồm «activeTabBills». */
+  /* Điểm gọi chính gồm «activeTabBills.filter». */
   const draftCount = useMemo(() => activeTabBills.filter(b => b.status === 'DRAFT').length, [activeTabBills]);
 
+  /* Tính lại «roomPrepCounts» khi phụ thuộc thay đổi, gồm «activeRows». */
+  /* Điểm gọi chính gồm «activeRows.filter», «unbilled.filter». */
   const roomPrepCounts = useMemo(() => {
     const unbilled = activeRows.filter(
       r => !r.bill && r.preparationStatus !== 'NOT_DUE' && r.preparationStatus !== 'PREPAID' && r.monthlyBillingStatus !== 'PREPAID'
@@ -502,6 +692,8 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
+  /* Tính lại «pagedRows» khi phụ thuộc thay đổi, gồm «filteredRows», «safePage». */
+  /* Điểm gọi chính gồm «filteredRows.slice». */
   const pagedRows = useMemo(() => {
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredRows.slice(start, start + PAGE_SIZE);
@@ -520,6 +712,11 @@ export default function RoomBillingPage({ property, properties, standalone = fal
       query.trim()
   );
 
+  /*
+   * Xử lý «clearFilters» trong phạm vi phòng · hóa đơn và công nợ.
+   * Các lời gọi cập nhật gồm «setQuickFilter», «setFloorFilter», «setRoomFilter», «setCycleFilter», «setInvoiceStatusFilter», «setEmailStatus».
+   * H00844 nhận thao tác từ E00683, E00700.
+   */
   const clearFilters = () => {
     setQuickFilter('ALL');
     setFloorFilter('');
@@ -533,6 +730,12 @@ export default function RoomBillingPage({ property, properties, standalone = fal
   };
 
   // Switching tabs clears invalid selection & resets tab-specific filters while preserving property & month
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «nextTab === view».
+   * Nhận «nextTab» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setView», «setSelectedRowKeys», «setQuickFilter», «setCycleFilter», «setInvoiceStatusFilter», «setEmailStatus».
+   * H00845 nhận thao tác từ E00668, E00669.
+   */
   const handleSwitchTab = nextTab => {
     if (nextTab === view) return;
     setView(nextTab);
@@ -546,6 +749,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     setShowEarlierDebt(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(rowKey)».
+   * Nhận «rowKey» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedRowKeys».
+   * H00846 nhận thao tác từ E00686.
+   */
   const handleToggleRow = rowKey => {
     setSelectedRowKeys(prev => {
       const next = new Set(prev);
@@ -555,6 +765,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «shouldSelect».
+   * Nhận «keys», «shouldSelect» từ bên gọi.
+   * Điểm gọi chính gồm «keys.forEach», «next.add», «next.delete».
+   * Các lời gọi cập nhật gồm «setSelectedRowKeys».
+   * H00847 nhận thao tác từ E00687.
+   */
   const handleToggleAll = (keys, shouldSelect) => {
     setSelectedRowKeys(prev => {
       const next = new Set(prev);
@@ -566,6 +783,12 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isUtilitiesTab», «selectedReady.length > 0», «readyList.length > 0».
+   * Điểm gọi chính gồm «targetRows.filter», «selectedRowKeys.has», «toast».
+   * Các lời gọi cập nhật gồm «setConfirmCreateState», «setQuickFilter», «setPage».
+   * H00848 nhận thao tác từ E00684.
+   */
   const handlePrimaryCreateClick = () => {
     const targetType = activeInvoiceType;
     const targetRows = isUtilitiesTab ? utilityRows : rentServiceRows;
@@ -599,6 +822,11 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!exportBills.length».
+   * Điểm gọi chính gồm «bills.filter», «toast», «downloadBillsCsv», «formatBillingMonth».
+   * H00849 nhận thao tác từ E00665.
+   */
   const handleExportReport = () => {
     const exportBills = bills.filter(b => b.status !== 'CANCELLED');
     if (!exportBills.length) {
@@ -609,6 +837,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     toast?.(`Đã xuất báo cáo ${exportBills.length} hóa đơn (${formatBillingMonth(month)}).`, 'success');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «reminder», «inDetail», «!res?.success».
+   * Nhận «bill», «reminder» từ bên gọi.
+   * Điểm gọi chính gồm «catch», «runMutation», «send», «paymentKey», «fetchBillDetail», «showEmailResult».
+   * Điểm gọi trong mã gồm «handleSendInvoiceEmail», «handleRemindInvoiceEmail».
+   * H00850 được tham chiếu từ handleSendInvoiceEmail, handleRemindInvoiceEmail.
+   */
   const dispatchInvoiceEmail = (bill, reminder) => {
     const send = reminder ? roomBillingApi.remindEmail : roomBillingApi.sendEmail;
     const inDetail = drawer?.type === 'detail' && drawer.bill.id === bill.id;
@@ -634,9 +869,25 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     ).catch(() => {});
   };
 
+  /*
+   * Điểm gọi chính gồm «dispatchInvoiceEmail».
+   * Nhận «bill» từ bên gọi.
+   * H00851 nhận thao tác từ E00696, E00723.
+   */
   const handleSendInvoiceEmail = bill => dispatchInvoiceEmail(bill, false);
+  /*
+   * Điểm gọi chính gồm «dispatchInvoiceEmail».
+   * Nhận «bill» từ bên gọi.
+   * H00852 nhận thao tác từ E00697, E00724.
+   */
   const handleRemindInvoiceEmail = bill => dispatchInvoiceEmail(bill, true);
 
+  /*
+   * Điểm gọi chính gồm «downloadHostInvoicePdf», «toast».
+   * Nhận «bill» từ bên gọi.
+   * Xử lý lỗi qua «catch».
+   * H00853 nhận thao tác từ E00698, E00718.
+   */
   const handleDownloadPdf = async bill => {
     try {
       await downloadHostInvoicePdf(bill, property.name);
@@ -654,7 +905,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
     <section className="hb-page" aria-label="Hóa đơn và công nợ">
       {!standalone && (
         <nav className="hb-breadcrumb" aria-label="Điều hướng phân cấp">
-          <Link to={`/host/rooms?propertyId=${propertyId}`} className="hb-crumb-link">
+          <Link /* «Quản lý nhà trọ» · Đích theo to · hiển thị phụ thuộc !standalone. E00664. */ to={`/host/rooms?propertyId=${propertyId}`} className="hb-crumb-link">
             Quản lý nhà trọ
           </Link>
           <ChevronRight size={14} aria-hidden="true" />
@@ -667,7 +918,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
       {/* 1. PAGE HEADER (Export only — bulk create CTA lives cleanly at table level) */}
       <BillingPageHeader
         canExport={Boolean(selectedMonth && bills.length > 0)}
-        onExport={handleExportReport}
+        /* xét !exportBills.length. E00665 → H00849. */ onExport={handleExportReport}
       />
 
       {/* 2. SHARED PROPERTY & BILLING PERIOD FILTERS */}
@@ -676,8 +927,8 @@ export default function RoomBillingPage({ property, properties, standalone = fal
         properties={properties}
         month={month}
         billingConfig={billingConfig}
-        onPropertyChange={nextPropId => updateScope(buildScopeParams(nextPropId, month))}
-        onMonthChange={nextMonth => updateScope(buildScopeParams(propertyId, nextMonth))}
+        /* xét !standalone · cập nhật qua setQuickFilter, setFloorFilter, setRoomFilter. E00666 → H00813, H00814. */ onPropertyChange={nextPropId => updateScope(buildScopeParams(nextPropId, month))}
+        /* xét !standalone · cập nhật qua setQuickFilter, setFloorFilter, setRoomFilter. E00667 → H00813, H00814. */ onMonthChange={nextMonth => updateScope(buildScopeParams(propertyId, nextMonth))}
       />
 
       {/* 3. INVOICE CATEGORY TABS */}
@@ -688,7 +939,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
             role="tab"
             aria-selected={!isUtilitiesTab}
             className={`hb-cat-tab ${!isUtilitiesTab ? 'is-active' : ''}`}
-            onClick={() => handleSwitchTab('rent_service')}
+            /* xét nextTab === view · cập nhật qua setView, setSelectedRowKeys, setQuickFilter. E00668 → H00845. */ onClick={() => handleSwitchTab('rent_service')}
           >
             <Building2 size={16} aria-hidden="true" />
             <span>Tiền phòng &amp; dịch vụ</span>
@@ -705,7 +956,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
             role="tab"
             aria-selected={isUtilitiesTab}
             className={`hb-cat-tab ${isUtilitiesTab ? 'is-active' : ''}`}
-            onClick={() => handleSwitchTab('utilities')}
+            /* xét nextTab === view · cập nhật qua setView, setSelectedRowKeys, setQuickFilter. E00669 → H00845. */ onClick={() => handleSwitchTab('utilities')}
           >
             <Zap size={16} aria-hidden="true" />
             <span>Tiền điện &amp; nước</span>
@@ -736,11 +987,11 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           draftCount={draftCount}
           readyRoomsCount={roomPrepCounts.readyRoomsCount}
           missingRoomsCount={roomPrepCounts.missingRoomsCount}
-          onSelectReady={key => {
+          /* hiển thị phụ thuộc nhánh của selectedMonth · cập nhật qua setQuickFilter, setPage. E00670. */ onSelectReady={key => {
             setQuickFilter(key);
             setPage(1);
           }}
-          onSelectDebt={key => {
+          /* hiển thị phụ thuộc nhánh của selectedMonth · cập nhật qua setQuickFilter, setPage. E00671. */ onSelectDebt={key => {
             setQuickFilter(key);
             setPage(1);
           }}
@@ -759,7 +1010,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           completion={utilityCompletion}
           month={month}
           activeFilter={quickFilter}
-          onShowMissing={() => {
+          /* hiển thị phụ thuộc selectedMonth && isUtilitiesTab · cập nhật qua setQuickFilter, setPage. E00672. */ onShowMissing={() => {
             setQuickFilter('MISSING_DATA');
             setPage(1);
           }}
@@ -779,7 +1030,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           <button
             type="button"
             className="hb-btn hb-btn-secondary hb-btn-sm"
-            onClick={() => setShowEarlierDebt(prev => !prev)}
+            /* hiển thị phụ thuộc selectedMonth && tabEarlierDebt.length > 0 · cập nhật qua setShowEarlierDebt. E00673. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowEarlierDebt(prev => !prev)}
           >
             {showEarlierDebt ? 'Ẩn danh sách' : 'Xem hóa đơn nợ kỳ trước'}
           </button>
@@ -791,7 +1042,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
                   key={oldBill.id}
                   type="button"
                   className="hb-btn hb-btn-secondary hb-btn-sm"
-                  onClick={() => openDetail(oldBill)}
+                  /* hiển thị phụ thuộc showEarlierDebt · xét bill.status === 'DRAFT' · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00674 → H00817. Đích có thể có A00315. */ onClick={() => openDetail(oldBill)}
                 >
                   <span>
                     {formatRoomCode(oldBill.roomNumber)} · Kỳ {formatBillingMonth(oldBill.month)} · Còn{' '}
@@ -810,7 +1061,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           mode={activeInvoiceType}
           activeKey={quickFilter}
           counts={quickCounts}
-          onChange={nextKey => {
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setQuickFilter, setPage. E00675. */ onChange={nextKey => {
             setQuickFilter(nextKey);
             setPage(1);
           }}
@@ -832,36 +1083,36 @@ export default function RoomBillingPage({ property, properties, standalone = fal
         hasLegacyCombined={hasLegacyCombined && !isUtilitiesTab}
         canCreate={Boolean(selectedMonth)}
         readyCount={roomPrepCounts.readyRoomsCount}
-        onRoomChange={value => {
+        /* cập nhật qua setRoomFilter, setPage. E00676. */ onRoomChange={value => {
           setRoomFilter(value);
           setPage(1);
         }}
-        onFloorChange={value => {
+        /* cập nhật qua setFloorFilter, setPage. E00677. */ onFloorChange={value => {
           setFloorFilter(value);
           setPage(1);
         }}
-        onCycleChange={value => {
+        /* cập nhật qua setCycleFilter, setPage. E00678. */ onCycleChange={value => {
           setCycleFilter(value);
           setPage(1);
         }}
-        onInvoiceStatusChange={value => {
+        /* cập nhật qua setInvoiceStatusFilter, setPage. E00679. */ onInvoiceStatusChange={value => {
           setInvoiceStatusFilter(value);
           setPage(1);
         }}
-        onEmailStatusChange={value => {
+        /* cập nhật qua setEmailStatus, setPage. E00680. */ onEmailStatusChange={value => {
           setEmailStatus(value);
           setPage(1);
         }}
-        onProofStatusChange={value => {
+        /* cập nhật qua setProofStatus, setPage. E00681. */ onProofStatusChange={value => {
           setProofStatus(value);
           setPage(1);
         }}
-        onQueryChange={value => {
+        /* cập nhật qua setQuery, setPage. E00682. */ onQueryChange={value => {
           setQuery(value);
           setPage(1);
         }}
-        onClearFilters={clearFilters}
-        onCreate={handlePrimaryCreateClick}
+        /* cập nhật qua setQuickFilter, setFloorFilter, setRoomFilter. E00683 → H00844. */ onClearFilters={clearFilters}
+        /* xét isUtilitiesTab · cập nhật qua setConfirmCreateState, setQuickFilter, setPage. E00684 → H00848. */ onCreate={handlePrimaryCreateClick}
       />
 
       {/* API ERROR BANNER */}
@@ -869,7 +1120,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
         <div className="hb-error-banner" role="alert">
           <AlertCircle size={17} aria-hidden="true" />
           <span>{loadError}</span>
-          <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={() => setRevision(v => v + 1)}>
+          <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" /* «Thử lại» · hiển thị phụ thuộc loadError · cập nhật qua setRevision. E00685. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision(v => v + 1)}>
             Thử lại
           </button>
         </div>
@@ -903,21 +1154,21 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           hasActiveFilters={hasActiveFilters}
           selectedKeys={selectedRowKeys}
           busy={working}
-          onToggleRow={handleToggleRow}
-          onToggleAll={handleToggleAll}
-          onClearSelection={() => setSelectedRowKeys(new Set())}
-          onOpenConfirmCreate={rowsToCreate => setConfirmCreateState({ invoiceType: activeInvoiceType, rows: rowsToCreate })}
-          onOpenDetail={openDetail}
-          onOpenDetailById={openDetailById}
-          onOpenRentCycle={row => setDrawer({ type: 'rentCycle', row })}
-          onOpenMissingUtility={row => setDrawer({ type: 'missingUtility', row })}
-          onOpenDraft={openDraft}
-          onOpenSchedule={openSchedule}
-          onSendEmail={handleSendInvoiceEmail}
-          onRemindEmail={handleRemindInvoiceEmail}
-          onDownloadPdf={handleDownloadPdf}
-          onPageChange={setPage}
-          onClearFilters={clearFilters}
+          /* hiển thị phụ thuộc selectedMonth · xét next.has(rowKey) · cập nhật qua setSelectedRowKeys. E00686 → H00846. */ onToggleRow={handleToggleRow}
+          /* hiển thị phụ thuộc selectedMonth · xét shouldSelect · cập nhật qua setSelectedRowKeys. E00687 → H00847. */ onToggleAll={handleToggleAll}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setSelectedRowKeys. E00688. */ onClearSelection={() => setSelectedRowKeys(new Set())}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setConfirmCreateState. E00689. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenConfirmCreate={rowsToCreate => setConfirmCreateState({ invoiceType: activeInvoiceType, rows: rowsToCreate })}
+          /* hiển thị phụ thuộc selectedMonth · xét bill.status === 'DRAFT' · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00690 → H00817. Đích có thể có A00315. */ onOpenDetail={openDetail}
+          /* hiển thị phụ thuộc selectedMonth · xét !billId · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setDetail, setDrawer. E00691 → H00818. Đích có thể có A00315. */ onOpenDetailById={openDetailById}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setDrawer. E00692. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenRentCycle={row => setDrawer({ type: 'rentCycle', row })}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setDrawer. E00693. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenMissingUtility={row => setDrawer({ type: 'missingUtility', row })}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setDrawerError, setDrawer. E00694 → H00819. */ onOpenDraft={openDraft}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setDrawer. E00695 → H00820. */ onOpenSchedule={openSchedule}
+          /* hiển thị phụ thuộc selectedMonth · có thể gọi GET /api/host/room-billing/{}. E00696 → H00851. Đích có thể có A00315. */ onSendEmail={handleSendInvoiceEmail}
+          /* hiển thị phụ thuộc selectedMonth · có thể gọi GET /api/host/room-billing/{}. E00697 → H00852. Đích có thể có A00315. */ onRemindEmail={handleRemindInvoiceEmail}
+          /* hiển thị phụ thuộc selectedMonth. E00698 → H00853. */ onDownloadPdf={handleDownloadPdf}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setPage. E00699. Setter cục bộ, xem effect khi giá trị đổi. */ onPageChange={setPage}
+          /* hiển thị phụ thuộc selectedMonth · cập nhật qua setQuickFilter, setFloorFilter, setRoomFilter. E00700 → H00844. */ onClearFilters={clearFilters}
         />
       )}
 
@@ -931,13 +1182,13 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           month={month}
           billingConfig={billingConfig}
           busy={working}
-          onClose={() => setConfirmCreateState(null)}
-          onUpdateEmail={async (tenancyId, email) => {
+          /* hiển thị phụ thuộc liveConfirmRows && liveConfirmRows.length > 0 · cập nhật qua setConfirmCreateState. E00701. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmCreateState(null)}
+          /* hiển thị phụ thuộc liveConfirmRows && liveConfirmRows.length > 0 · có thể gọi PATCH /api/host/room-billing/tenancies/{}/billing-email · cập nhật qua setRevision. E00702 → H03205. Đích có thể có A00326. */ onUpdateEmail={async (tenancyId, email) => {
             await roomBillingApi.updateTenancyBillingEmail(tenancyId, email);
             toast?.('Đã cập nhật email người thuê.', 'success');
             setRevision(value => value + 1);
           }}
-          onSaveDrafts={body =>
+          /* hiển thị phụ thuộc liveConfirmRows && liveConfirmRows.length > 0 · xét mutationRef.current · có thể gọi POST /api/host/room-billing/bulk-create · cập nhật qua setConfirmCreateState, setSelectedRowKeys, setWorking. E00703 → H00821, H03194. Đích có thể có A00313. */ onSaveDrafts={body =>
             void runMutation(
               signal => roomBillingApi.bulkCreate(body, signal),
               res => {
@@ -947,7 +1198,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onConfirmCreateAndSend={body =>
+          /* hiển thị phụ thuộc liveConfirmRows && liveConfirmRows.length > 0 · xét mutationRef.current · có thể gọi POST /api/host/room-billing/bulk-create-and-send · cập nhật qua setConfirmCreateState, setSelectedRowKeys, setWorking. E00704 → H00821, H03195. Đích có thể có A00314. */ onConfirmCreateAndSend={body =>
             void runMutation(
               signal => roomBillingApi.bulkCreateAndSend(body, signal),
               res => {
@@ -974,11 +1225,11 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           month={month}
           priorDebtBills={getRoomPriorDebt(drawer.row, tabEarlierDebt)}
           busy={working}
-          onClose={closeDrawer}
-          onOpenSchedule={openSchedule}
-          onOpenDetail={bill => openDetail(bill)}
-          onOpenDetailById={billId => openDetailById(billId)}
-          onOpenCreate={rowsToCreate => {
+          /* hiển thị phụ thuộc drawer?.type === 'rentCycle' · xét mutationRef.current · cập nhật qua setDrawer, setDrawerError, setEmailFeedback. E00705 → H00815. */ onClose={closeDrawer}
+          /* hiển thị phụ thuộc drawer?.type === 'rentCycle' · cập nhật qua setDrawer. E00706 → H00820. */ onOpenSchedule={openSchedule}
+          /* hiển thị phụ thuộc drawer?.type === 'rentCycle' · xét bill.status === 'DRAFT' · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00707 → H00817. Đích có thể có A00315. */ onOpenDetail={bill => openDetail(bill)}
+          /* hiển thị phụ thuộc drawer?.type === 'rentCycle' · xét !billId · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setDetail, setDrawer. E00708 → H00818. Đích có thể có A00315. */ onOpenDetailById={billId => openDetailById(billId)}
+          /* hiển thị phụ thuộc drawer?.type === 'rentCycle' · xét mutationRef.current · cập nhật qua setConfirmCreateState, setDrawer, setDrawerError. E00709 → H00815. */ onOpenCreate={rowsToCreate => {
             closeDrawer();
             setConfirmCreateState({ invoiceType: 'RENT_AND_SERVICE', rows: rowsToCreate });
           }}
@@ -991,7 +1242,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           row={drawer.row}
           propertyId={propertyId}
           month={month}
-          onClose={closeDrawer}
+          /* hiển thị phụ thuộc drawer?.type === 'missingUtility' · xét mutationRef.current · cập nhật qua setDrawer, setDrawerError, setEmailFeedback. E00710 → H00815. */ onClose={closeDrawer}
         />
       )}
 
@@ -1001,7 +1252,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           candidate={drawer.candidate}
           propertyId={propertyId}
           month={month}
-          onClose={closeDrawer}
+          /* hiển thị phụ thuộc drawer?.type === 'schedule' · xét mutationRef.current · cập nhật qua setDrawer, setDrawerError, setEmailFeedback. E00711 → H00815. */ onClose={closeDrawer}
         />
       )}
 
@@ -1017,8 +1268,8 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           billingConfig={billingConfig}
           busy={working}
           error={drawerError}
-          onClose={closeDrawer}
-          onSaveDraft={body =>
+          /* hiển thị phụ thuộc drawer?.type === 'draft' · xét mutationRef.current · cập nhật qua setDrawer, setDrawerError, setEmailFeedback. E00712 → H00815. */ onClose={closeDrawer}
+          /* hiển thị phụ thuộc drawer?.type === 'draft' · xét bill.status === 'DRAFT' · có thể gọi PUT /api/host/room-billing/draft, GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00713 → H00821, H03193. Đích có thể có A00312, A00315. */ onSaveDraft={body =>
             void runMutation(
               signal => roomBillingApi.draft(body, signal),
               savedBill => {
@@ -1027,7 +1278,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onSaveAndIssue={body =>
+          /* hiển thị phụ thuộc drawer?.type === 'draft' · xét bill.status === 'DRAFT' · có thể gọi PUT /api/host/room-billing/draft, POST /api/host/room-billing/{}/issue · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00714 → H00821, H03193. Đích có thể có A00312, A00316, A00315. */ onSaveAndIssue={body =>
             void runMutation(
               async signal => {
                 const savedDraft = await roomBillingApi.draft(body, signal);
@@ -1039,7 +1290,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onSaveIssueAndSend={body =>
+          /* hiển thị phụ thuộc drawer?.type === 'draft' · xét bill.status === 'DRAFT' · có thể gọi PUT /api/host/room-billing/draft, POST /api/host/room-billing/{}/issue · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00715 → H00821, H03193. Đích có thể có A00312, A00316, A00323. */ onSaveIssueAndSend={body =>
             void runMutation(
               async signal => {
                 const savedDraft = await roomBillingApi.draft(body, signal);
@@ -1082,15 +1333,15 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           busy={working}
           error={drawerError}
           emailFeedback={emailFeedback?.billId === drawer.bill.id ? emailFeedback : null}
-          onClose={closeDrawer}
-          onRefreshDetail={targetBill => fetchBillDetail(targetBill, { silent: true })}
-          onDownloadPdf={handleDownloadPdf}
-          onEditDraft={
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét mutationRef.current · cập nhật qua setDrawer, setDrawerError, setEmailFeedback. E00716 → H00815. */ onClose={closeDrawer}
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét !bill?.id || bill.status === 'DRAFT' · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setDetailLoading, setDetailError, setDetail. E00717 → H00816. Đích có thể có A00315. */ onRefreshDetail={targetBill => fetchBillDetail(targetBill, { silent: true })}
+          /* hiển thị phụ thuộc drawer?.type === 'detail'. E00718 → H00853. */ onDownloadPdf={handleDownloadPdf}
+          /* hiển thị phụ thuộc drawer?.type === 'detail'. E00719 → H00819. */ onEditDraft={
             selectableCandidate
               ? () => openDraft(selectableCandidate, drawer.bill.kind, drawer.bill)
               : undefined
           }
-          onIssue={(targetBill, done) =>
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét bill.status === 'DRAFT' · có thể gọi POST /api/host/room-billing/{}/issue, GET /api/host/room-billing/{} · cập nhật qua setDrawerError, setEmailFeedback, setDetailError. E00720 → H00821, H03196. Đích có thể có A00316, A00315. */ onIssue={(targetBill, done) =>
             void runMutation(
               signal => roomBillingApi.issue(targetBill.id, targetBill.revision, signal),
               issued => {
@@ -1100,7 +1351,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onCancelBill={(targetBill, reason) =>
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét !bill?.id || bill.status === 'DRAFT' · có thể gọi POST /api/host/room-billing/{}/cancel, GET /api/host/room-billing/{} · cập nhật qua setDrawer, setDetailLoading, setDetailError. E00721 → H00821, H03197. Đích có thể có A00318, A00315. */ onCancelBill={(targetBill, reason) =>
             void runMutation(
               signal => roomBillingApi.cancel(targetBill.id, reason, signal),
               cancelled => {
@@ -1110,10 +1361,10 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onOpenSend={targetBill => setSendTarget({ billId: targetBill.id })}
-          onSendEmail={handleSendInvoiceEmail}
-          onRemindEmail={handleRemindInvoiceEmail}
-          onPayment={(billId, body, done) =>
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · cập nhật qua setSendTarget. E00722. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenSend={targetBill => setSendTarget({ billId: targetBill.id })}
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · có thể gọi GET /api/host/room-billing/{}. E00723 → H00851. Đích có thể có A00315. */ onSendEmail={handleSendInvoiceEmail}
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · có thể gọi GET /api/host/room-billing/{}. E00724 → H00852. Đích có thể có A00315. */ onRemindEmail={handleRemindInvoiceEmail}
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét mutationRef.current · có thể gọi POST /api/host/room-billing/{}/payments · cập nhật qua setDrawer, setDetail, setWorking. E00725 → H00821, H03198. Đích có thể có A00319. */ onPayment={(billId, body, done) =>
             void runMutation(
               signal => roomBillingApi.payment(billId, body, signal),
               result => {
@@ -1125,7 +1376,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onApproveProof={(billId, proofId, body) =>
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét mutationRef.current · có thể gọi POST /api/host/room-billing/{}/proofs/{}/approve · cập nhật qua setDrawer, setDetail, setWorking. E00726 → H00821, H03206. Đích có thể có A00327. */ onApproveProof={(billId, proofId, body) =>
             void runMutation(
               signal => roomBillingApi.approveProof(billId, proofId, body, signal),
               result => {
@@ -1136,7 +1387,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
               }
             ).catch(() => {})
           }
-          onRejectProof={(billId, proofId, body) =>
+          /* hiển thị phụ thuộc drawer?.type === 'detail' · xét mutationRef.current · có thể gọi POST /api/host/room-billing/{}/proofs/{}/reject · cập nhật qua setDrawer, setDetail, setWorking. E00727 → H00821, H03207. Đích có thể có A00328. */ onRejectProof={(billId, proofId, body) =>
             void runMutation(
               signal => roomBillingApi.rejectProof(billId, proofId, body, signal),
               result => {
@@ -1156,8 +1407,8 @@ export default function RoomBillingPage({ property, properties, standalone = fal
           billId={sendTarget.billId ?? null}
           billIds={sendTarget.billIds ?? null}
           propertyId={propertyId}
-          onClose={() => setSendTarget(null)}
-          onSent={() => {
+          /* hiển thị phụ thuộc sendTarget · cập nhật qua setSendTarget. E00728. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSendTarget(null)}
+          /* hiển thị phụ thuộc sendTarget · xét bill.status === 'DRAFT' · có thể gọi GET /api/host/room-billing/{} · cập nhật qua setRevision, setDrawerError, setEmailFeedback. E00729 → H00817. Đích có thể có A00315. */ onSent={() => {
             setRevision(value => value + 1);
             if (drawer?.type === 'detail') {
               openDetail(drawer.bill);

@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Mẫu tham chiếu Web.
+ * Cung cấp các định danh và thao tác dùng cho «app».
+ * Điểm đọc đầu tiên gồm «getSystemAccounts», «setError», «showAlert», «validateIdentifier», «performQuickLogin», «fillLoginForm».
+ * app.js · F00032 · docs/modules/M06.md.
+ */
 // Danh sách tài khoản hệ thống mặc định (Tài khoản tự nhận diện vai trò)
 const defaultAccounts = [
   {
@@ -47,6 +53,13 @@ const defaultAccounts = [
 ];
 
 // Hàm lấy danh sách tài khoản hệ thống (kết hợp mặc định và tài khoản đã cập nhật/đăng ký)
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «raw», «Array.isArray(stored) && stored.length > 0», «idx > -1».
+ * Điểm gọi chính gồm «localStorage.getItem», «stored.forEach», «merged.findIndex», «acc.identifiers.some», «item.identifiers.includes», «merged.push».
+ * Xử lý lỗi qua «e».
+ * Điểm gọi trong mã gồm «performQuickLogin».
+ * H00046 được tham chiếu từ performQuickLogin.
+ */
 const getSystemAccounts = () => {
   try {
     const raw = localStorage.getItem("hlrcs_accounts");
@@ -107,6 +120,12 @@ const icons = {
 };
 
 // Hiển thị / xóa lỗi cho từng trường
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «errorEl», «inputEl», «text».
+ * Nhận «field», «text = ""» từ bên gọi.
+ * Điểm gọi chính gồm «document.querySelector», «inputEl.classList.add», «inputEl.classList.remove».
+ * H00047 được tham chiếu từ performQuickLogin, fillLoginForm.
+ */
 const setError = (field, text = "") => {
   const errorEl = document.querySelector(`[data-error-for="${field}"]`);
   const inputEl = document.querySelector(`#${field}`);
@@ -125,6 +144,12 @@ const setError = (field, text = "") => {
 };
 
 // Hiển thị Banner phản hồi (Success / Danger / Info)
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!text».
+ * Nhận «text», «type = "info"» từ bên gọi.
+ * Điểm gọi trong mã gồm «performQuickLogin», «fillLoginForm».
+ * H00048 được tham chiếu từ performQuickLogin, fillLoginForm.
+ */
 const showAlert = (text, type = "info") => {
   if (!text) {
     messageBox.className = "alert-box";
@@ -145,6 +170,10 @@ if (closeAlertBtn) {
 }
 
 // Kiểm tra định dạng Email hoặc Số điện thoại
+/*
+ * Điểm gọi chính gồm «value.trim», «test».
+ * Nhận «value» từ bên gọi.
+ */
 const validateIdentifier = (value) => {
   const normalized = value.trim();
   const looksLikePhone = /^(0|\+84)[0-9]{9,10}$/.test(normalized);
@@ -273,6 +302,12 @@ form.addEventListener("submit", (event) => {
 // =========================================================================
 // QUICK DEMO LOGIN & FILL HANDLERS (HỖ TRỢ KIỂM THỬ NHANH USER & HOSTROOM)
 // =========================================================================
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «identifierInput», «passwordInput», «submitBtn».
+ * Nhận «identifierValue», «passwordValue», «defaultRedirect» từ bên gọi.
+ * Điểm gọi chính gồm «showAlert», «submitBtn.classList.add», «submitBtn.querySelector», «submitBtn.classList.remove», «getSystemAccounts», «systemAccounts.find».
+ * Các lời gọi cập nhật gồm «setError», «setTimeout».
+ */
 const performQuickLogin = (identifierValue, passwordValue, defaultRedirect) => {
   if (identifierInput) identifierInput.value = identifierValue;
   if (passwordInput) passwordInput.value = passwordValue;
@@ -320,6 +355,12 @@ const performQuickLogin = (identifierValue, passwordValue, defaultRedirect) => {
   }, 350);
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «identifierInput», «passwordInput».
+ * Nhận «identifierValue», «passwordValue», «accountLabel» từ bên gọi.
+ * Điểm gọi chính gồm «identifierInput.classList.add», «identifierInput.classList.remove», «passwordInput.classList.add», «passwordInput.classList.remove», «showAlert».
+ * Các lời gọi cập nhật gồm «setTimeout», «setError».
+ */
 const fillLoginForm = (identifierValue, passwordValue, accountLabel) => {
   if (identifierInput) {
     identifierInput.value = identifierValue;

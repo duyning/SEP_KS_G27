@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho chủ trọ · phòng · loại.
+ * Phụ thuộc nội bộ gồm «HostActionMenu.jsx», «HostAvailabilityConfirmation.jsx», «HostManagementShell.jsx», «HostPlans.jsx», «HostSetupRequired.jsx», «MultiFloorRoomSetup.jsx», «PortalUI.jsx».
+ * Được tham chiếu từ «HostManagementWorkspace.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypesNoProperty», «TypeImage», «renderRoomTypeStatusBadge», «RoomTypeFilters», «RoomTypeCard», «RoomTypesContent», «types».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostRoomTypesPage.jsx · F00490 · docs/modules/M05.md. Các thao tác có thể đi qua A00181, A00182.
+ */
 import MultiFloorRoomSetup from '../../components/MultiFloorRoomSetup.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -51,10 +60,18 @@ import '../../styles/host-room-types-page.css';
 import '../../styles/host-room-types-refinement.css';
 import '../../styles/host-management-saas.css';
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onRefresh, pendingCount = 0 }» từ bên gọi.
+ */
 export function RoomTypesNoProperty({ onRefresh, pendingCount = 0 }) {
-  return <HostSetupRequired kind="types" pendingCount={pendingCount} onRefresh={onRefresh} />;
+  return <HostSetupRequired kind="types" pendingCount={pendingCount} /* onRefresh của HostSetupRequired chuyển tới onRefresh. E02842. */ onRefresh={onRefresh} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «type.images?.length».
+ * Nhận «{ type, className = 'hm-rt-card-thumb' }» từ bên gọi.
+ */
 function TypeImage({ type, className = 'hm-rt-card-thumb' }) {
   return type.images?.length ? (
     <RoomTypePhoto typeId={type.roomTypeId} image={type.images[0]} className={className} />
@@ -65,6 +82,13 @@ function TypeImage({ type, className = 'hm-rt-card-thumb' }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «type.totalRooms == null || type.vacantRooms == null || total === 0», «vacant > 0».
+ * Nhận «type» · loại từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ * Điểm gọi trong mã gồm «RoomTypeCard», «RoomTypesContent».
+ * H02205 được tham chiếu từ RoomTypeCard, RoomTypesContent.
+ */
 function renderRoomTypeStatusBadge(type) {
   const total = type.totalRooms ?? 0;
   const vacant = type.vacantRooms ?? 0;
@@ -77,12 +101,17 @@ function renderRoomTypeStatusBadge(type) {
   return <span className="hm-badge tone-info">Đã lấp đầy</span>;
 }
 
+/*
+ * Điểm gọi chính gồm «types.filter».
+ * Nhận «{ types, filter, setFilter, sort, setSort }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeFilters({ types, filter, setFilter, sort, setSort }) {
   return <><label className="hm-filter-field"><span>Trạng thái phòng</span><select
               className="hm-select hm-type-status"
               aria-label="Lọc trạng thái loại phòng"
               value={filter}
-              onChange={event => setFilter(event.target.value)}
+              /* «Lọc trạng thái loại phòng» · cập nhật qua setFilter. E02843. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setFilter(event.target.value)}
             >
               <option value="ALL">Tất cả ({types.length})</option>
               <option value="AVAILABLE">
@@ -99,7 +128,7 @@ function RoomTypeFilters({ types, filter, setFilter, sort, setSort }) {
               className="hm-select hm-type-sort"
               aria-label="Sắp xếp loại phòng"
               value={sort}
-              onChange={event => setSort(event.target.value)}
+              /* «Sắp xếp loại phòng» · cập nhật qua setSort. E02844. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setSort(event.target.value)}
             >
               <option value="NEWEST">Mới nhất</option>
               <option value="PRICE_ASC">Giá thấp → cao</option>
@@ -109,6 +138,12 @@ function RoomTypeFilters({ types, filter, setFilter, sort, setSort }) {
             </select></label></>;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isInteger(type.totalRooms)», «Number.isInteger(type.vacantRooms)», «total != null && vacant != null».
+ * Nhận «{ type, onSelect, actions, onConfirmed }» từ bên gọi.
+ * Điểm gọi chính gồm «renderRoomTypeStatusBadge», «money».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeCard({ type, onSelect, actions, onConfirmed }) {
   const total = Number.isInteger(type.totalRooms) ? type.totalRooms : null;
   const vacant = Number.isInteger(type.vacantRooms) ? type.vacantRooms : null;
@@ -116,10 +151,10 @@ function RoomTypeCard({ type, onSelect, actions, onConfirmed }) {
   const roomLink = `/host/rooms?propertyId=${type.propertyId}&roomTypeId=${type.roomTypeId}`;
   return <article className="hm-rt-card">
     <div className="hm-rt-card-hero">
-      <button type="button" className="hm-rt-thumb-trigger" onClick={() => onSelect(type)} aria-label={`Xem chi tiết ${type.roomType}`}><TypeImage type={type}/></button>
+      <button type="button" className="hm-rt-thumb-trigger" /* cập nhật qua setOperationError, setDeleting. E02845. Đích có thể có A00181. */ onClick={() => onSelect(type)} aria-label={`Xem chi tiết ${type.roomType}`}><TypeImage type={type}/></button>
       <div className="hm-rt-card-info">
         <header className="hm-rt-card-top">
-          <h2 className="hm-rt-card-title"><button type="button" onClick={() => onSelect(type)} title={type.roomType}>{type.roomType}</button></h2>
+          <h2 className="hm-rt-card-title"><button type="button" /* «type.roomType» · cập nhật qua setOperationError, setDeleting. E02846. Đích có thể có A00181. */ onClick={() => onSelect(type)} title={type.roomType}>{type.roomType}</button></h2>
           <div className="hm-rt-card-status">{renderRoomTypeStatusBadge(type)}</div>
         </header>
         <div className="hm-rt-card-body">
@@ -133,14 +168,21 @@ function RoomTypeCard({ type, onSelect, actions, onConfirmed }) {
       <div className="is-vacant"><dt>Còn trống</dt><dd>{vacant ?? '—'}<House size={15} aria-hidden="true"/></dd></div>
       <div><dt>Đang thuê</dt><dd>{occupied ?? '—'}</dd></div>
     </dl>
-    <HostAvailabilityConfirmation type={type} onConfirmed={onConfirmed}/>
+    <HostAvailabilityConfirmation type={type} /* onConfirmed của HostAvailabilityConfirmation chuyển tới onConfirmed. E02847. */ onConfirmed={onConfirmed}/>
     <footer className="hm-rt-card-footer">
-      <Link className="hm-rt-manage-link" to={roomLink}><DoorOpen size={15}/><span>Quản lý phòng</span></Link>
+      <Link className="hm-rt-manage-link" /* Đích theo to. E02848. */ to={roomLink}><DoorOpen size={15}/><span>Quản lý phòng</span></Link>
       {actions}
     </footer>
   </article>;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hostPlan?.remaining('rooms') === 0», «effectivePropertyId», «property?.propertyId != null».
+ * Nhận «{ data, propertyId, onRefresh, onCreated, onDeleted }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [user?.userId, search, filter, sort, view]», «useEffect [property?.propertyId, user?.userId]».
+ * Điểm gọi chính gồm «useHostPlan», «hostPlan.remaining», «useNavigate», «useAuth», «useToast», «getHostWorkspaceMemory».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDeleted }) {
   const hostPlan = useHostPlan();
   const setupLabel = hostPlan?.remaining('rooms') === 0 ? 'Tạo loại phòng' : 'Tạo loại phòng và phòng';
@@ -149,27 +191,43 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
   const notify = useToast();
   const memory = getHostWorkspaceMemory(user?.userId);
   const compactFilters = useCompactHostFilters();
+  /* Trạng thái «filtersOpen» được cập nhật qua «setFiltersOpen». */
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  /* Trạng thái «search» được cập nhật qua «setSearch». K02603 · Nơi đặt lại gồm resetFilters. */
   const [search, setSearch] = useState(memory.roomTypes.search || '');
+  /* Trạng thái «filter» được cập nhật qua «setFilter». K02604 · Nơi đặt lại gồm RoomTypeFilters, onClick, resetFilters. */
   const [filter, setFilter] = useState(memory.roomTypes.filter || 'ALL');
+  /* Trạng thái «sort» được cập nhật qua «setSort». K02605 · Nơi đặt lại gồm RoomTypeFilters, resetFilters. */
   const [sort, setSort] = useState(memory.roomTypes.sort || 'NEWEST');
+  /* Trạng thái «view» được cập nhật qua «setView». */
   const [view, setView] = useState(memory.roomTypes.view || 'cards');
 
+  /* Trạng thái «create» được cập nhật qua «setCreate». K02607 · Nơi đặt lại gồm created. */
   const [create, setCreate] = useState(false);
+  /* Trạng thái «excelImport» được cập nhật qua «setExcelImport». */
   const [excelImport, setExcelImport] = useState(false);
+  /* Trạng thái «excelDraft» được cập nhật qua «setExcelDraft». */
   const [excelDraft, setExcelDraft] = useState(null);
+  /* Trạng thái «exporting» được cập nhật qua «setExporting». K02610 · Nơi đặt lại gồm exportTemplate. */
   const [exporting, setExporting] = useState(false);
 
+  /* Trạng thái «selected» được cập nhật qua «setSelected». K02611 · Nơi đặt lại gồm openEdit, renderTypeActions. */
   const [selected, setSelected] = useState(null);
+  /* Trạng thái «editing» được cập nhật qua «setEditing». K02612 · Nơi đặt lại gồm openEdit, created. */
   const [editing, setEditing] = useState(null);
+  /* Trạng thái «deleting» được cập nhật qua «setDeleting». K02613 · Nơi đặt lại gồm remove, onSelect. */
   const [deleting, setDeleting] = useState(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K02614 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm openEdit, remove. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «operationError» được cập nhật qua «setOperationError». K02615 · Nơi đặt lại gồm exportTemplate, openEdit, remove. */
   const [operationError, setOperationError] = useState('');
+  /* Giữ «operation» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const operation = useRef();
 
   useEffect(() => () => operation.current?.abort(), []);
 
+  /* Hiệu ứng liên quan đến «updateHostWorkspaceMemory» khi phụ thuộc thay đổi, gồm «user.userId», «search», «filter», «sort», «view». */
   useEffect(() => {
     updateHostWorkspaceMemory(user?.userId, {
       roomTypes: { search, filter, sort, view },
@@ -182,22 +240,34 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
       data.properties[0]
     : data.properties[0];
 
+  /* Hiệu ứng liên quan đến «updateHostWorkspaceMemory», «String» khi phụ thuộc thay đổi, gồm «property.propertyId», «user.userId». */
   useEffect(() => {
     if (property?.propertyId != null) {
       updateHostWorkspaceMemory(user?.userId, { selectedPropertyId: String(property.propertyId) });
     }
   }, [property?.propertyId, user?.userId]);
 
+  /* Tính lại «types» khi phụ thuộc thay đổi, gồm «data.roomTypes», «property.propertyId». */
+  /* Điểm gọi chính gồm «data.roomTypes.filter». */
   const types = useMemo(
     () => data.roomTypes.filter(item => item.propertyId === property?.propertyId),
     [data.roomTypes, property?.propertyId]
   );
 
+  /* Tính lại «shown» khi phụ thuộc thay đổi, gồm «types», «search», «filter», «sort». */
+  /* Điểm gọi chính gồm «filterAndSortRoomTypes». */
   const shown = useMemo(
     () => filterAndSortRoomTypes(types, { search, filter, sort }),
     [types, search, filter, sort]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «exporting».
+   * Điểm gọi chính gồm «downloadRoomTypeTemplate».
+   * Các lời gọi cập nhật gồm «setExporting», «setOperationError».
+   * Xử lý lỗi qua «catch».
+   * H02211 nhận thao tác từ E02850.
+   */
   const exportTemplate = async () => {
     if (exporting) return;
     setExporting(true);
@@ -211,6 +281,15 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «operation.current», «!controller.signal.aborted», «operation.current === controller».
+   * Nhận «id» · định danh từ bên gọi.
+   * Điểm gọi chính gồm «hostApi.roomTypeDetail».
+   * Các lời gọi cập nhật gồm «setBusy», «setOperationError», «setEditing», «setSelected».
+   * Xử lý lỗi qua «error».
+   * Điểm gọi trong mã gồm «onSelect».
+   * H02212 được tham chiếu từ onSelect.
+   */
   const openEdit = async id => {
     if (operation.current) return;
     const controller = new AbortController();
@@ -231,6 +310,13 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «operation.current || !deleting», «!controller.signal.aborted», «operation.current === controller».
+   * Điểm gọi chính gồm «hostApi.deleteRoomType», «onDeleted», «notify».
+   * Các lời gọi cập nhật gồm «setBusy», «setOperationError», «setDeleting».
+   * Xử lý lỗi qua «error».
+   * H02213 nhận thao tác từ E02874.
+   */
   const remove = async () => {
     if (operation.current || !deleting) return;
     const controller = new AbortController();
@@ -255,12 +341,13 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
   if (!property) {
     return (
       <HostManagementShell activePath="/host/room-types">
-        <RoomTypesNoProperty onRefresh={onRefresh} pendingCount={data.pendingRegistrationCount} />
+        <RoomTypesNoProperty /* onRefresh của RoomTypesNoProperty chuyển tới onRefresh. E02849. */ onRefresh={onRefresh} pendingCount={data.pendingRegistrationCount} />
       </HostManagementShell>
     );
   }
 
   const canCreate = property.status === 'ACTIVE';
+  /* Điểm gọi chính gồm «navigate». H02214 nhận thao tác từ E02852, E02860. */
   const openSetup = () => navigate('/host/room-types?propertyId=' + property.propertyId + '&layout=1');
   const hasRoomCounts = types.length > 0 && types.every(item => item.totalRooms != null);
   const totals = hasRoomCounts ? types.reduce((sum, item) => sum + item.totalRooms, 0) : 0;
@@ -270,6 +357,13 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
       : 0;
   const occupied = Math.max(0, totals - vacancies);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «wasEditing», «record.rooms?.length».
+   * Nhận «record» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean», «onCreated», «notify».
+   * Các lời gọi cập nhật gồm «setCreate», «setEditing».
+   * H02215 nhận thao tác từ E02869.
+   */
   const created = record => {
     const wasEditing = Boolean(editing);
     onCreated(record, !wasEditing);
@@ -289,7 +383,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         type="button"
         className="hm-btn hm-btn-subtle"
         disabled={exporting}
-        onClick={exportTemplate}
+        /* «Tải file Excel mẫu để chuẩn bị danh sách loại phòng» · khóa khi exporting · xét exporting · cập nhật qua setExporting, setOperationError. E02850 → H02211. */ onClick={exportTemplate}
         title="Tải file Excel mẫu để chuẩn bị danh sách loại phòng"
       >
         {exporting ? <LoaderCircle size={15} className="spin" /> : <Download size={15} />}
@@ -299,7 +393,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         type="button"
         className="hm-btn hm-btn-subtle"
         disabled={!canCreate}
-        onClick={() => setExcelImport(true)}
+        /* khóa khi !canCreate · cập nhật qua setExcelImport. E02851. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setExcelImport(true)}
         title={canCreate ? 'Nhập nhanh thông tin loại phòng từ file Excel' : 'Nhà trọ cần đang hoạt động'}
       >
         <FileSpreadsheet size={15} />
@@ -310,7 +404,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         className="hm-btn hm-btn-primary"
         disabled={!canCreate}
         title={canCreate ? setupLabel : 'Nhà trọ cần được phê duyệt và đang hoạt động'}
-        onClick={openSetup}
+        /* khóa khi !canCreate. E02852 → H02214. */ onClick={openSetup}
       >
         <Plus size={16} />
         <span>{setupLabel}</span>
@@ -325,6 +419,10 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
       value: types.length,
       icon: Layers,
       active: filter === 'ALL',
+      /*
+       * Xử lý thao tác «onClick» trong phạm vi chủ trọ · phòng · loại.
+       * Các lời gọi cập nhật gồm «setFilter».
+       */
       onClick: () => setFilter('ALL'),
     },
     {
@@ -340,6 +438,10 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
       tone: 'emerald',
       icon: House,
       active: filter === 'AVAILABLE',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «prev === 'AVAILABLE'».
+       * Các lời gọi cập nhật gồm «setFilter».
+       */
       onClick: () => setFilter(prev => (prev === 'AVAILABLE' ? 'ALL' : 'AVAILABLE')),
     },
     {
@@ -349,16 +451,31 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
       tone: 'blue',
       icon: Users,
       active: filter === 'FULL',
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «prev === 'FULL'».
+       * Các lời gọi cập nhật gồm «setFilter».
+       */
       onClick: () => setFilter(prev => (prev === 'FULL' ? 'ALL' : 'FULL')),
     },
   ];
 
+  /*
+   * Xử lý «resetFilters» trong phạm vi chủ trọ · phòng · loại.
+   * Các lời gọi cập nhật gồm «setSearch», «setFilter», «setSort».
+   * H02219 nhận thao tác từ E02856, E02859, E02861.
+   */
   const resetFilters = () => {
     setSearch('');
     setFilter('ALL');
     setSort('NEWEST');
   };
 
+  /*
+   * Trả về cây giao diện cho React render.
+   * Nhận «type» · loại từ bên gọi.
+   * Điểm gọi trong mã gồm «RoomTypesContent».
+   * H02220 được tham chiếu từ RoomTypesContent.
+   */
   const renderTypeActions = type => {
     const menuItems = [
       {
@@ -372,6 +489,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         label: 'Chỉnh sửa loại phòng',
         icon: Pencil,
         disabled: busy,
+        /* Điểm gọi chính gồm «openEdit». */
         onSelect: () => openEdit(type.roomTypeId),
       },
       { divider: true },
@@ -381,6 +499,10 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         icon: Trash2,
         tone: 'danger',
         disabled: busy,
+        /*
+         * Xử lý thao tác «onSelect» trong phạm vi chủ trọ · phòng · loại.
+         * Các lời gọi cập nhật gồm «setOperationError», «setDeleting».
+         */
         onSelect: () => {
           setOperationError('');
           setDeleting(type);
@@ -393,7 +515,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
         <MotionButton
           type="button"
           className="hm-btn hm-btn-tonal hm-btn-sm"
-          onClick={() => setSelected(type)}
+          /* cập nhật qua setSelected. E02853. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSelected(type)}
         >
           <Eye size={14} />
           <span>Chi tiết</span>
@@ -435,18 +557,18 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
               aria-label="Tìm loại phòng"
               placeholder="Tìm tên loại phòng..."
               value={search}
-              onChange={event => setSearch(event.target.value)}
+              /* «Tìm loại phòng» · cập nhật qua setSearch. E02854. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setSearch(event.target.value)}
             />
           </label>
 
           <div className="hm-toolbar-controls">
-            {compactFilters ? <MotionButton type="button" id="hm-type-filter-toggle" className={`hm-btn hm-btn-subtle hm-type-filter-toggle ${filter !== 'ALL' || sort !== 'NEWEST' ? 'is-active' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)}><Filter size={15}/>Bộ lọc{filter !== 'ALL' || sort !== 'NEWEST' ? ' •' : ''}</MotionButton> : <RoomTypeFilters {...{types, filter, setFilter, sort, setSort}} />}
+            {compactFilters ? <MotionButton type="button" id="hm-type-filter-toggle" className={`hm-btn hm-btn-subtle hm-type-filter-toggle ${filter !== 'ALL' || sort !== 'NEWEST' ? 'is-active' : ''}`} aria-expanded={filtersOpen} /* «Bộ lọc» · hiển thị phụ thuộc nhánh của compactFilters · cập nhật qua setFiltersOpen. E02855. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setFiltersOpen(value => !value)}><Filter size={15}/>Bộ lọc{filter !== 'ALL' || sort !== 'NEWEST' ? ' •' : ''}</MotionButton> : <RoomTypeFilters {...{types, filter, setFilter, sort, setSort}} />}
 
             {!compactFilters && (search || filter !== 'ALL' || sort !== 'NEWEST') && (
               <MotionButton
                 type="button"
                 className="hm-btn hm-btn-ghost hm-btn-sm hm-filter-reset"
-                onClick={resetFilters}
+                /* hiển thị phụ thuộc !compactFilters && (search || filter !== 'ALL' || sort !== 'NEWEST') · cập nhật qua setSearch, setFilter, setSort. E02856 → H02219. */ onClick={resetFilters}
               >
                 <RotateCcw size={14} />
                 <span>Đặt lại</span>
@@ -455,7 +577,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
 
             <HostSegmentedToggle
               value={view}
-              onChange={setView}
+              /* cập nhật qua setView. E02857. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={setView}
               ariaLabel="Chế độ hiển thị loại phòng"
               options={[
                 { value: 'cards', icon: Grid2X2, title: 'Dạng thẻ gọn', ariaLabel: 'Dạng thẻ gọn' },
@@ -465,9 +587,9 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
           </div>
         </div>
 
-        <HostFilterPanel open={compactFilters && filtersOpen} onClose={() => setFiltersOpen(false)} triggerId="hm-type-filter-toggle" title="Bộ lọc loại phòng">
+        <HostFilterPanel open={compactFilters && filtersOpen} /* «Bộ lọc loại phòng» · cập nhật qua setFiltersOpen. E02858. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFiltersOpen(false)} triggerId="hm-type-filter-toggle" title="Bộ lọc loại phòng">
           <RoomTypeFilters {...{types, filter, setFilter, sort, setSort}} />
-          {(search || filter !== 'ALL' || sort !== 'NEWEST') && <div className="hm-filter-actions"><MotionButton type="button" className="hm-btn hm-btn-ghost" onClick={resetFilters}><RotateCcw size={14}/>Đặt lại</MotionButton></div>}
+          {(search || filter !== 'ALL' || sort !== 'NEWEST') && <div className="hm-filter-actions"><MotionButton type="button" className="hm-btn hm-btn-ghost" /* «Đặt lại» · hiển thị phụ thuộc search || filter !== 'ALL' || sort !== 'NEWEST' · cập nhật qua setSearch, setFilter, setSort. E02859 → H02219. */ onClick={resetFilters}><RotateCcw size={14}/>Đặt lại</MotionButton></div>}
         </HostFilterPanel>
         <HostResults revision={`${view}:${search}:${filter}:${sort}:${property.propertyId}`}>
         {!types.length ? (
@@ -482,7 +604,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
               type="button"
               className="hm-btn hm-btn-primary"
               disabled={!canCreate}
-              onClick={openSetup}
+              /* khóa khi !canCreate · hiển thị phụ thuộc nhánh của !types.length. E02860 → H02214. */ onClick={openSetup}
             >
               <Plus size={16} />
               <span>{setupLabel}</span>
@@ -493,13 +615,13 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
             <Search size={28} aria-hidden="true" />
             <h3>Không có loại phòng phù hợp</h3>
             <p>Thử điều chỉnh từ khóa hoặc bộ lọc trạng thái phòng trống.</p>
-            <MotionButton type="button" className="hm-btn" onClick={resetFilters}>
+            <MotionButton type="button" className="hm-btn" /* «Đặt lại bộ lọc» · hiển thị phụ thuộc nhánh của !shown.length · cập nhật qua setSearch, setFilter, setSort. E02861 → H02219. */ onClick={resetFilters}>
               Đặt lại bộ lọc
             </MotionButton>
           </div>
         ) : view === 'cards' ? (
           <div className="hm-rt-grid">
-            {shown.map(type => <RoomTypeCard key={type.roomTypeId} type={type} onSelect={setSelected} actions={renderTypeActions(type)} onConfirmed={onCreated} />)}
+            {shown.map(type => <RoomTypeCard key={type.roomTypeId} type={type} /* hiển thị phụ thuộc nhánh của view === 'cards' · cập nhật qua setSelected. E02862. Setter cục bộ, xem effect khi giá trị đổi. */ onSelect={setSelected} actions={renderTypeActions(type)} /* hiển thị phụ thuộc nhánh của view === 'cards'. E02863. */ onConfirmed={onCreated} />)}
           </div>
         ) : (
           <div className="hm-table-wrap">
@@ -524,7 +646,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
                           <button
                             type="button"
                             className="hm-entity-title-btn"
-                            onClick={() => setSelected(type)}
+                            /* hiển thị phụ thuộc nhánh của view === 'cards' · cập nhật qua setSelected. E02864. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSelected(type)}
                           >
                             {type.roomType}
                           </button>
@@ -552,7 +674,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
                         <span className="hm-muted">Chưa có dữ liệu</span>
                       )}
                     </td>
-                    <td>{renderRoomTypeStatusBadge(type)}<HostAvailabilityConfirmation type={type} onConfirmed={onCreated}/></td>
+                    <td>{renderRoomTypeStatusBadge(type)}<HostAvailabilityConfirmation type={type} /* hiển thị phụ thuộc nhánh của view === 'cards'. E02865. */ onConfirmed={onCreated}/></td>
                     <td className="is-right">{renderTypeActions(type)}</td>
                   </tr>
                 ))}
@@ -569,8 +691,8 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
           <RoomTypeExcelImportModal
             property={property}
             types={types}
-            onClose={() => setExcelImport(false)}
-            onImported={draft => {
+            /* hiển thị phụ thuộc excelImport · cập nhật qua setExcelImport. E02866. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setExcelImport(false)}
+            /* hiển thị phụ thuộc excelImport · cập nhật qua setExcelDraft, setExcelImport, setCreate. E02867. */ onImported={draft => {
               setExcelDraft(draft);
               setExcelImport(false);
               setCreate(true);
@@ -589,12 +711,12 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
             existingRoomNumbers={types.flatMap(item =>
               (item.rooms || []).map(room => room.roomNumber)
             )}
-            onClose={() => {
+            /* hiển thị phụ thuộc create || editing · cập nhật qua setCreate, setEditing, setExcelDraft. E02868. */ onClose={() => {
               setCreate(false);
               setEditing(null);
               setExcelDraft(null);
             }}
-            onCreated={record => {
+            /* hiển thị phụ thuộc create || editing · xét wasEditing · cập nhật qua setExcelDraft, setCreate, setEditing. E02869 → H02215. */ onCreated={record => {
               created(record);
               setExcelDraft(null);
             }}
@@ -607,8 +729,8 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
           <RoomTypeDetailModal
             id={typeof selected === 'object' ? selected.roomTypeId : selected}
             initialType={typeof selected === 'object' ? selected : null}
-            onClose={() => setSelected(null)}
-            onEdit={detail => {
+            /* hiển thị phụ thuộc selected · cập nhật qua setSelected. E02870. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setSelected(null)}
+            /* hiển thị phụ thuộc selected · cập nhật qua setSelected, setEditing. E02871. */ onEdit={detail => {
               setSelected(null);
               setEditing(detail);
             }}
@@ -621,7 +743,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
           <Modal
             className="rt-delete-modal"
             title="Xóa loại phòng"
-            onClose={() => {
+            /* «Xóa loại phòng» · hiển thị phụ thuộc deleting · cập nhật qua setDeleting. E02872. */ onClose={() => {
               if (!busy) setDeleting(null);
             }}
           >
@@ -635,13 +757,13 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
               </p>
             )}
             <div className="rt-modal-footer">
-              <MotionButton className="p-button" disabled={busy} onClick={() => setDeleting(null)}>
+              <MotionButton className="p-button" disabled={busy} /* «Hủy» · khóa khi busy · hiển thị phụ thuộc deleting · cập nhật qua setDeleting. E02873. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDeleting(null)}>
                 Hủy
               </MotionButton>
               <MotionButton
                 className="p-button rt-delete-confirm"
                 disabled={busy}
-                onClick={remove}
+                /* khóa khi busy · hiển thị phụ thuộc deleting · xét operation.current || !deleting · có thể gọi DELETE /api/host/room-types/{} · cập nhật qua setBusy, setOperationError, setDeleting. E02874 → H02213. Đích có thể có A00182. */ onClick={remove}
               >
                 {busy ? (
                   <>
@@ -663,14 +785,24 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted», «state.loading», «state.error».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [user?.userId, propertyId, revision]».
+ * Điểm gọi chính gồm «useNavigate», «useAuth», «useSearchParams», «params.get», «useState», «catch».
+ * Các lời gọi cập nhật gồm «setState».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostRoomTypesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [params] = useSearchParams();
   const propertyId = params.get('propertyId');
+  /* Trạng thái «state» được cập nhật qua «setState» trong «HostRoomTypesPage». */
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  /* Trạng thái «revision» được cập nhật qua «setRevision». */
   const [revision, setRevision] = useState(0);
 
+  /* Hiệu ứng liên quan đến «setState», «catch», «then» khi phụ thuộc thay đổi, gồm «user.userId», «propertyId», «revision». Hàm trả về phụ trách dọn dẹp. K02627 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setState({ loading: true, data: null, error: '' });
@@ -696,7 +828,7 @@ export default function HostRoomTypesPage() {
           <StateView kind="error" message={state.error}>
             <MotionButton
               className="hm-btn hm-btn-primary"
-              onClick={() => setRevision(value => value + 1)}
+              /* «Thử lại» · hiển thị phụ thuộc nhánh của state.error · cập nhật qua setRevision. E02875. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRevision(value => value + 1)}
             >
               Thử lại
             </MotionButton>
@@ -705,7 +837,7 @@ export default function HostRoomTypesPage() {
       ) : params.get('layout')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) ? (
         <MultiFloorRoomSetup key={user.userId + ':' + propertyId} property={state.data.properties.find(p=>String(p.propertyId)===propertyId)}
           types={state.data.roomTypes.filter(t=>String(t.propertyId)===propertyId)} userId={user.userId}
-          onDone={roomCount => {
+          /* hiển thị phụ thuộc nhánh của params.get('layout')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) · cập nhật qua setRevision. E02876. */ onDone={roomCount => {
             if (roomCount) navigate(`/host/rooms?propertyId=${propertyId}&publication=1`);
             else {
               setRevision(value => value + 1);
@@ -717,8 +849,8 @@ export default function HostRoomTypesPage() {
           key={`${user?.userId}-${propertyId || ''}`}
           data={state.data}
           propertyId={propertyId}
-          onRefresh={() => setRevision(value => value + 1)}
-          onCreated={(record, created) => {
+          /* hiển thị phụ thuộc nhánh của params.get('layout')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) · cập nhật qua setRevision. E02877. Setter cục bộ, xem effect khi giá trị đổi. */ onRefresh={() => setRevision(value => value + 1)}
+          /* hiển thị phụ thuộc nhánh của params.get('layout')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) · cập nhật qua setState. E02878. */ onCreated={(record, created) => {
             if(created&&record.rooms?.length) { navigate(`/host/rooms?propertyId=${record.propertyId}&publication=1`); return; }
             setState(previous => ({
               ...previous,
@@ -731,7 +863,7 @@ export default function HostRoomTypesPage() {
               },
             }));
           }}
-          onDeleted={id =>
+          /* hiển thị phụ thuộc nhánh của params.get('layout')==='1' && state.data.properties.some(p=>String(p.propertyId)===propertyId) · cập nhật qua setState. E02879. */ onDeleted={id =>
             setState(previous => ({
               ...previous,
               data: {

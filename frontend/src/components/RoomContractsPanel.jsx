@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «ContractSigningForm.jsx», «RentalContractPreview.jsx», «ContractGroupStatusCard.jsx», «MotionUI.jsx», «document-intelligence.js», «rental-contract-pdf.js», «rental-contract-scan.js».
+ * Được tham chiếu từ «RoomDetailModal.jsx», «RoomTenancyPanel.jsx», «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «statusLabel», «leaseLabel», «SheetSupplement», «ExternalContractArchive», «openDocument», «OwnerSigningControls», «sendLink».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomContractsPanel.jsx · F00223 · docs/modules/M03.md. Các thao tác có thể đi qua A00296, A00300, A00299, A00298.
+ */
 import {subscribeUiClock,stopUiClock} from '../services/ui-clock.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Download, Eye, FileText, Link2, LoaderCircle, PenLine, Send, ShieldCheck, X } from 'lucide-react';
@@ -19,10 +28,28 @@ import ContractGroupStatusCard from './messaging/ContractGroupStatusCard.jsx';
 import '../styles/rental-contracts.css';
 import '../styles/room-status-contract-modal.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «record.status === 'ACTIVE'».
+ * Nhận «record» từ bên gọi.
+ * Điểm gọi trong mã gồm «RoomContractReader».
+ * H00854 được tham chiếu từ RoomContractReader.
+ */
 const statusLabel = record => CONTRACT_STATUS_LABELS[record.status] || (record.status === 'ACTIVE' ? 'Đang hiệu lực' : 'Đã kết thúc');
+/*
+ * Điểm gọi chính gồm «join», «filter», «map».
+ * Nhận «record» từ bên gọi.
+ * Điểm gọi trong mã gồm «RoomContractReader».
+ * H00855 được tham chiếu từ RoomContractReader.
+ */
 const leaseLabel = record => [record.startDate, record.endDate].map(formatContractDate).filter(Boolean).join(' – ');
 const meterFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «sheet?.electricityReading == null», «sheet?.waterReading == null», «!fields.length».
+ * Nhận «{ record }» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «formatContractDate», «meterFormat.format», «fields.map».
+ * Trả về cây giao diện cho React render.
+ */
 function SheetSupplement({ record }) {
   const { details, sheetMetadata: sheet } = record;
   const fields = [
@@ -42,12 +69,26 @@ function SheetSupplement({ record }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(contract.documents)», «!compiledPdfDoc», «controller.signal.aborted».
+ * Nhận «{ contract }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [contract.id, compiledPdfDoc?.id]», «useEffect [preview]».
+ * Điểm gọi chính gồm «useState», «docs.find», «docs.filter», «finally», «catch», «then».
+ * Các lời gọi cập nhật gồm «setLoadingPdf», «setDocError», «setPdfUrl».
+ * Trả về cây giao diện cho React render.
+ */
 function ExternalContractArchive({ contract }) {
+  /* Trạng thái «pdfUrl» được cập nhật qua «setPdfUrl» trong «ExternalContractArchive». */
   const [pdfUrl, setPdfUrl] = useState(null);
+  /* Trạng thái «loadingPdf» được cập nhật qua «setLoadingPdf» trong «ExternalContractArchive». */
   const [loadingPdf, setLoadingPdf] = useState(false);
+  /* Trạng thái «preview» được cập nhật qua «setPreview». K00761 · Nơi đặt lại gồm openDocument. */
   const [preview, setPreview] = useState(null); // { docId, name, type, url }
+  /* Trạng thái «loadingDocId» được cập nhật qua «setLoadingDocId». K00762 · Nơi đặt lại gồm openDocument. */
   const [loadingDocId, setLoadingDocId] = useState(null);
+  /* Trạng thái «docError» được cập nhật qua «setDocError» trong «ExternalContractArchive». K00763 · Nơi đặt lại gồm openDocument. */
   const [docError, setDocError] = useState('');
+  /* Trạng thái «showOcr» được cập nhật qua «setShowOcr». */
   const [showOcr, setShowOcr] = useState(false);
 
   const docs = Array.isArray(contract.documents) ? contract.documents : [];
@@ -55,6 +96,7 @@ function ExternalContractArchive({ contract }) {
   const originalDocs = docs.filter(d => d.id !== compiledPdfDoc?.id);
 
   // Auto-load stored compiled PDF securely via authenticated blob endpoint
+  /* Hiệu ứng liên quan đến «setLoadingPdf», «setDocError», «finally» khi phụ thuộc thay đổi, gồm «contract.id», «compiledPdfDoc.id». Hàm trả về phụ trách dọn dẹp. K00765 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!compiledPdfDoc) return;
     const controller = new AbortController();
@@ -79,10 +121,19 @@ function ExternalContractArchive({ contract }) {
     };
   }, [contract.id, compiledPdfDoc?.id]);
 
+  /* Hiệu ứng liên quan đến «URL.revokeObjectURL» khi phụ thuộc thay đổi, gồm «preview». */
   useEffect(() => () => {
     if (preview?.url) URL.revokeObjectURL(preview.url);
   }, [preview]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «download», «preview?.url».
+   * Nhận «doc», «download = false» từ bên gọi.
+   * Điểm gọi chính gồm «rentalContractsApi.downloadDocument», «URL.createObjectURL», «document.createElement», «document.body.appendChild», «a.click», «a.remove».
+   * Các lời gọi cập nhật gồm «setDocError», «setLoadingDocId», «setTimeout», «setPreview».
+   * Xử lý lỗi qua «err».
+   * H00858 nhận thao tác từ E00730, E00731, E00732.
+   */
   async function openDocument(doc, download = false) {
     setDocError('');
     setLoadingDocId(doc.id);
@@ -138,7 +189,7 @@ function ExternalContractArchive({ contract }) {
               type="button"
               className="p-button primary rc-btn-compact"
               disabled={loadingDocId === compiledPdfDoc.id}
-              onClick={() => openDocument(compiledPdfDoc, true)}
+              /* khóa khi loadingDocId === compiledPdfDoc.id · hiển thị phụ thuộc compiledPdfDoc · xét download · có thể gọi GET /api/host/rental-contracts/{}/documents/{} · cập nhật qua setDocError, setLoadingDocId, setTimeout. E00730 → H00858. Đích có thể có A00296. */ onClick={() => openDocument(compiledPdfDoc, true)}
             >
               {loadingDocId === compiledPdfDoc.id ? <LoaderCircle size={13} className="spin" /> : <Download size={13} />}
               <span>Tải bản PDF lưu trữ</span>
@@ -172,7 +223,7 @@ function ExternalContractArchive({ contract }) {
                     type="button"
                     className="p-button rc-btn-compact"
                     disabled={loadingDocId === doc.id}
-                    onClick={() => openDocument(doc, false)}
+                    /* khóa khi loadingDocId === doc.id · hiển thị phụ thuộc doc.contentType?.startsWith('image/') · xét download · có thể gọi GET /api/host/rental-contracts/{}/documents/{} · cập nhật qua setDocError, setLoadingDocId, setTimeout. E00731 → H00858. Đích có thể có A00296. */ onClick={() => openDocument(doc, false)}
                   >
                     {loadingDocId === doc.id ? <LoaderCircle size={13} className="spin" /> : <Eye size={13} />}
                     <span>Xem</span>
@@ -182,7 +233,7 @@ function ExternalContractArchive({ contract }) {
                   type="button"
                   className="p-button rc-btn-compact"
                   disabled={loadingDocId === doc.id}
-                  onClick={() => openDocument(doc, true)}
+                  /* khóa khi loadingDocId === doc.id · hiển thị phụ thuộc originalDocs.length > 0 · xét download · có thể gọi GET /api/host/rental-contracts/{}/documents/{} · cập nhật qua setDocError, setLoadingDocId, setTimeout. E00732 → H00858. Đích có thể có A00296. */ onClick={() => openDocument(doc, true)}
                 >
                   <Download size={13} />
                   <span>Tải gốc</span>
@@ -194,7 +245,7 @@ function ExternalContractArchive({ contract }) {
             <div className="rc-ext-doc-preview">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <strong style={{ fontSize: 13 }}>{preview.name}</strong>
-                <button type="button" className="p-button rc-btn-compact" onClick={() => setPreview(null)}>Đóng xem trước</button>
+                <button type="button" className="p-button rc-btn-compact" /* «Đóng xem trước» · hiển thị phụ thuộc preview · cập nhật qua setPreview. E00733. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreview(null)}>Đóng xem trước</button>
               </div>
               <img src={preview.url} alt={`Bản gốc ${preview.name}`} />
             </div>
@@ -210,7 +261,7 @@ function ExternalContractArchive({ contract }) {
             type="button"
             className="rc-subtoggle-btn"
             aria-expanded={showOcr}
-            onClick={() => setShowOcr(v => !v)}
+            /* hiển thị phụ thuộc contract.ocrRawTranscript · cập nhật qua setShowOcr. E00734. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowOcr(v => !v)}
           >
             <Eye size={14} aria-hidden="true" />
             <span>{showOcr ? 'Ẩn văn bản OCR nguyên bản' : 'Xem văn bản OCR nguyên bản'}</span>
@@ -222,17 +273,36 @@ function ExternalContractArchive({ contract }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «invitation», «!invitation», «sendingLink».
+ * Nhận «{ contract, onSigned }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [invitation]».
+ * Điểm gọi chính gồm «useState», «useRef», «Date.parse», «contract.details.tenantEmail.trim», «includes», «subscribeUiClock».
+ * Các lời gọi cập nhật gồm «setNow».
+ * Trả về cây giao diện cho React render.
+ */
 function OwnerSigningControls({ contract, onSigned }) {
+  /* Trạng thái «showForm» được cập nhật qua «setShowForm». */
   const [showForm, setShowForm] = useState(false);
+  /* Trạng thái «invitation» được cập nhật qua «setInvitation». K00768 · Nơi đặt lại gồm sendLink. */
   const [invitation, setInvitation] = useState(contract.signingInvitation);
+  /* Trạng thái «localLink» được cập nhật qua «setLocalLink». K00769 · Nơi đặt lại gồm sendLink. */
   const [localLink, setLocalLink] = useState(null);
+  /* Trạng thái «sendingLink» được cập nhật qua «setSendingLink». K00770 · Nơi đặt lại gồm sendLink. */
   const [sendingLink, setSendingLink] = useState(false);
+  /* Trạng thái «now» được cập nhật qua «setNow» trong «OwnerSigningControls». K00771 · Nơi đặt lại gồm sendLink. */
   const [now, setNow] = useState(Date.now);
+  /* Trạng thái «error» được cập nhật qua «setError». K00772 · Nơi đặt lại gồm sendLink, RoomContractReader. */
   const [error, setError] = useState('');
+  /* Trạng thái «copyStatus» được cập nhật qua «setCopyStatus». K00773 · Nơi đặt lại gồm sendLink, copyInviteLink. */
   const [copyStatus, setCopyStatus] = useState('');
+  /* Trạng thái «recipientEmail» được cập nhật qua «setRecipientEmail». */
   const [recipientEmail, setRecipientEmail] = useState('');
+  /* Giữ «emailInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const emailInput = useRef(null);
+  /* Giữ «shareInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const shareInput = useRef(null);
+  /* Giữ «linkRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const linkRequest = useRef(null);
   const resendSeconds = invitation ? Math.max(0, Math.ceil((Date.parse(invitation.resendAt) - now) / 1000)) : 0;
   const linkMode = contract.signingLinkMode ?? 'EMAIL';
@@ -242,12 +312,21 @@ function OwnerSigningControls({ contract, onSigned }) {
   const canCreateLocalLink = linkMode === 'LOCAL' && localBrowser && !invitation;
 
   useEffect(() => () => linkRequest.current?.abort(), []);
+  /* Hiệu ứng liên quan đến «subscribeUiClock», «setNow», «Date.now» khi phụ thuộc thay đổi, gồm «invitation». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!invitation) return;
     const timer = subscribeUiClock(() => setNow(Date.now()), 1000);
     return () => stopUiClock(timer);
   }, [invitation]);
 
+  /*
+   * Phân biệt tạo liên kết trên máy này với gửi lời mời qua email. Không cập nhật hộp thoại nếu yêu cầu đã bị hủy khi đổi hợp đồng. Các điều kiện ảnh hưởng đến kết quả gồm «linkRequest.current», «!local && !contractEmail && !emailInput.current?.reportValidity()», «local».
+   * Nhận «local = false» từ bên gọi.
+   * Điểm gọi chính gồm «emailInput.current.reportValidity», «rentalContractsApi.createLocalSigningLink», «rentalContractsApi.sendSigningLink», «recipientEmail.trim», «Date.now».
+   * Các lời gọi cập nhật gồm «setError», «setCopyStatus», «setSendingLink», «setLocalLink», «setInvitation», «setNow».
+   * Xử lý lỗi qua «failure».
+   * H00860 nhận thao tác từ E00735, E00736, E00739.
+   */
   async function sendLink(local = false) {
     if (linkRequest.current) return;
     if (!local && !contractEmail && !emailInput.current?.reportValidity()) return;
@@ -277,6 +356,12 @@ function OwnerSigningControls({ contract, onSigned }) {
     }
   }
 
+  /*
+   * Điểm gọi chính gồm «navigator.clipboard.writeText», «shareInput.current.select», «shareInput.current.focus».
+   * Các lời gọi cập nhật gồm «setCopyStatus».
+   * Xử lý lỗi qua «catch».
+   * H00861 nhận thao tác từ E00742.
+   */
   async function copyInviteLink() {
     try {
       await navigator.clipboard.writeText(invitation.shareUrl);
@@ -298,20 +383,20 @@ function OwnerSigningControls({ contract, onSigned }) {
         {isOpen && (
           <div className="rc-sign-buttons">
             {canInvite && canEmail && contractEmail && (
-              <button type="button" className="p-button primary" disabled={sendingLink || resendSeconds > 0} onClick={() => sendLink()}>
+              <button type="button" className="p-button primary" disabled={sendingLink || resendSeconds > 0} /* khóa khi sendingLink || resendSeconds > 0 · hiển thị phụ thuộc canInvite && canEmail && contractEmail · xét linkRequest.current · có thể gọi POST /api/host/rental-contracts/{}/signing-link/local, POST /api/host/rental-contracts/{}/signing-link · cập nhật qua setError, setCopyStatus, setSendingLink. E00735 → H00860. Đích có thể có A00300, A00299. */ onClick={() => sendLink()}>
                 {sendingLink ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
                 {sendingLink ? 'Đang gửi email…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s`
                   : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
               </button>
             )}
             {canInvite && canCreateLocalLink && (
-              <button type="button" className="p-button" disabled={sendingLink} onClick={() => sendLink(true)}>
+              <button type="button" className="p-button" disabled={sendingLink} /* khóa khi sendingLink · hiển thị phụ thuộc canInvite && canCreateLocalLink · xét linkRequest.current · có thể gọi POST /api/host/rental-contracts/{}/signing-link/local, POST /api/host/rental-contracts/{}/signing-link · cập nhật qua setError, setCopyStatus, setSendingLink. E00736 → H00860. Đích có thể có A00300, A00299. */ onClick={() => sendLink(true)}>
                 {sendingLink ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
                 {sendingLink ? 'Đang tạo link…' : localLink ? 'Tạo link mới' : 'Tạo link ký trên máy này'}
               </button>
             )}
             {!contract.ownerSignature && !showForm && (
-              <button type="button" className="p-button primary" onClick={() => setShowForm(true)}>
+              <button type="button" className="p-button primary" /* «Ký hợp đồng» · hiển thị phụ thuộc !contract.ownerSignature && !showForm · cập nhật qua setShowForm. E00737. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setShowForm(true)}>
                 <PenLine size={16} aria-hidden="true" /> Ký hợp đồng
               </button>
             )}
@@ -324,10 +409,10 @@ function OwnerSigningControls({ contract, onSigned }) {
           <label>
             <strong>Email người thuê</strong>
             <input ref={emailInput} type="email" autoComplete="email" maxLength={255} required disabled={sendingLink}
-              value={recipientEmail} onChange={event => setRecipientEmail(event.target.value)} />
+              value={recipientEmail} /* khóa khi sendingLink · hiển thị phụ thuộc canInvite && canEmail && !contractEmail · cập nhật qua setRecipientEmail. E00738. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setRecipientEmail(event.target.value)} />
           </label>
           <button type="button" className="p-button primary" disabled={sendingLink || resendSeconds > 0 || !recipientEmail.trim()}
-            onClick={() => sendLink()}>
+            /* khóa khi sendingLink || resendSeconds > 0 || !recipientEmail.trim() · hiển thị phụ thuộc canInvite && canEmail && !contractEmail · xét linkRequest.current · có thể gọi POST /api/host/rental-contracts/{}/signing-link/local, POST /api/host/rental-contracts/{}/signing-link · cập nhật qua setError, setCopyStatus, setSendingLink. E00739 → H00860. Đích có thể có A00300, A00299. */ onClick={() => sendLink()}>
             {sendingLink ? 'Đang gửi email…' : resendSeconds > 0 ? `Gửi lại sau ${resendSeconds}s`
               : invitation ? 'Gửi lại email' : 'Gửi email mời ký'}
           </button>
@@ -346,7 +431,7 @@ function OwnerSigningControls({ contract, onSigned }) {
       )}
       {localLink && canInvite && (
         <div className="rc-inline-actions">
-          <a className="p-button" href={`/contracts/sign#${localLink.token}`} target="_blank" rel="noreferrer">
+          <a className="p-button" /* «Mở trang ký của người thuê» · Đích theo href · hiển thị phụ thuộc localLink && canInvite. E00740. */ href={`/contracts/sign#${localLink.token}`} target="_blank" rel="noreferrer">
             Mở trang ký của người thuê
           </a>
           <small role="status">Link có hiệu lực đến {formatSigningDate(localLink.expiresAt)}.</small>
@@ -358,9 +443,9 @@ function OwnerSigningControls({ contract, onSigned }) {
           <p className="rc-hint">Bạn có thể gửi riêng link này cho người thuê. Link có hiệu lực đến {formatSigningDate(invitation.expiresAt)}.</p>
           <label>
             <strong>Link ký hợp đồng</strong>
-            <input ref={shareInput} type="text" value={invitation.shareUrl} readOnly onFocus={event => event.target.select()} />
+            <input ref={shareInput} type="text" value={invitation.shareUrl} readOnly /* khóa khi readOnly · hiển thị phụ thuộc invitation?.shareUrl && canInvite. E00741. */ onFocus={event => event.target.select()} />
           </label>
-          <button type="button" className="p-button" onClick={copyInviteLink}>
+          <button type="button" className="p-button" /* «Sao chép link ký» · hiển thị phụ thuộc invitation?.shareUrl && canInvite · cập nhật qua setCopyStatus. E00742 → H00861. */ onClick={copyInviteLink}>
             <Copy size={16} aria-hidden="true" /> Sao chép link ký
           </button>
           {copyStatus && <p role="status">{copyStatus}</p>}
@@ -375,32 +460,50 @@ function OwnerSigningControls({ contract, onSigned }) {
       {showForm && !contract.ownerSignature && (
         <ContractSigningForm name={contract.details.landlordName} phoneLabel="số điện thoại tài khoản chủ trọ"
           documentHash={contract.documentHash}
-          onRequestOtp={(hash, signal) => rentalContractsApi.requestOwnerOtp(contract.id, hash, signal)}
-          onSign={async (signature, signal) => {
+          /* «contract.details.landlordName» · hiển thị phụ thuộc showForm && !contract.ownerSignature · có thể gọi POST /api/host/rental-contracts/{}/signature/otp. E00743 → H03146. Đích có thể có A00298. */ onRequestOtp={(hash, signal) => rentalContractsApi.requestOwnerOtp(contract.id, hash, signal)}
+          /* «contract.details.landlordName» · hiển thị phụ thuộc showForm && !contract.ownerSignature · có thể gọi POST /api/host/rental-contracts/{}/signature · cập nhật qua setShowForm. E00744 → H03147. Đích có thể có A00297. */ onSign={async (signature, signal) => {
             const signed = await rentalContractsApi.signOwner(contract.id, signature, signal);
             if (!signal.aborted) {
               onSigned(signed);
               setShowForm(false);
             }
-          }} onCancel={() => setShowForm(false)} />
+          }} /* «contract.details.landlordName» · hiển thị phụ thuộc showForm && !contract.ownerSignature · cập nhật qua setShowForm. E00745. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setShowForm(false)} />
       )}
     </section>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «request.signal.aborted», «initialRecord», «!request.signal.aborted».
+ * Nhận «{ room, contractId, onClose, onCreate }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [room.roomId, contractId, retry]».
+ * Điểm gọi chính gồm «useId», «useRef», «useState», «catch», «then», «rentalContractsApi.list».
+ * Các lời gọi cập nhật gồm «setRecords», «setSelectedId», «setError».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomContractReader({ room, contractId, onClose, onCreate }) {
   const titleId = useId();
   const historyId = useId();
+  /* Giữ «scrollArea» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollArea = useRef(null);
+  /* Trạng thái «records» được cập nhật qua «setRecords» trong «RoomContractReader». */
   const [records, setRecords] = useState(null);
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId» trong «RoomContractReader». */
   const [selectedId, setSelectedId] = useState('');
+  /* Trạng thái «externalTab» được cập nhật qua «setExternalTab». */
   const [externalTab, setExternalTab] = useState('digitized'); // 'digitized' | 'scan_pdf'
+  /* Trạng thái «error» được cập nhật qua «setError» trong «sendLink», «RoomContractReader». K00786 · Nơi đặt lại gồm sendLink. */
   const [error, setError] = useState('');
+  /* Trạng thái «retry» được cập nhật qua «setRetry». */
   const [retry, setRetry] = useState(0);
+  /* Trạng thái «downloading» được cập nhật qua «setDownloading». K00788 · Nơi đặt lại gồm downloadPdf. */
   const [downloading, setDownloading] = useState(false);
+  /* Trạng thái «downloadingDocx» được cập nhật qua «setDownloadingDocx». K00789 · Nơi đặt lại gồm downloadWordDocx. */
   const [downloadingDocx, setDownloadingDocx] = useState(false);
+  /* Trạng thái «downloadError» được cập nhật qua «setDownloadError». K00790 · Nơi đặt lại gồm downloadPdf, downloadWordDocx. */
   const [downloadError, setDownloadError] = useState('');
 
+  /* Hiệu ứng liên quan đến «catch», «then», «rentalContractsApi.list» khi phụ thuộc thay đổi, gồm «room.roomId», «contractId», «retry». Hàm trả về phụ trách dọn dẹp. K00791 · Có nhánh dọn tài nguyên qua request.abort. */
   useEffect(() => {
     const request = new AbortController();
     rentalContractsApi.list(room.roomId, request.signal)
@@ -427,6 +530,13 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
   const canCreate = room.status === 'OCCUPIED' && onCreate
     && records && !records.some(record => record.status === 'ACTIVE' || record.status === 'SCHEDULED');
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isExternal && externalTab === 'scan_pdf' && compiledPdfDoc».
+   * Điểm gọi chính gồm «rentalContractsApi.downloadDocument», «URL.createObjectURL», «document.createElement», «document.body.appendChild», «a.click», «a.remove».
+   * Các lời gọi cập nhật gồm «setDownloading», «setDownloadError», «setTimeout».
+   * Xử lý lỗi qua «catch».
+   * H00863 nhận thao tác từ E00751.
+   */
   async function downloadPdf() {
     setDownloading(true);
     setDownloadError('');
@@ -451,6 +561,13 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selected».
+   * Điểm gọi chính gồm «documentIntelligenceApi.generateContract», «documentIntelligenceApi.downloadGeneratedContract», «URL.createObjectURL», «document.createElement», «document.body.appendChild», «a.click».
+   * Các lời gọi cập nhật gồm «setDownloadingDocx», «setDownloadError», «setTimeout».
+   * Xử lý lỗi qua «err».
+   * H00864 nhận thao tác từ E00750.
+   */
   async function downloadWordDocx() {
     if (!selected) return;
     setDownloadingDocx(true);
@@ -484,12 +601,14 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
     <MotionDialog
       className="portal-modal rc-reader"
       aria-labelledby={titleId}
-      onCancel={event => {
+      /* onCancel của MotionDialog chuyển tới event.preventDefault, event.stopPropagation, onClose. E00746. Tra nơi truyền E02933. */ onCancel={event => {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
+        /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
         event.stopPropagation();
         onClose();
       }}
-      onClick={event => {
+      /* onClick của MotionDialog chuyển tới onClose. E00747. Tra nơi truyền E02933. */ onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -501,7 +620,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
             <p>Phòng {room.roomNumber}{selected?.propertyName ? ` · ${selected.propertyName}` : ''}</p>
           </div>
         </div>
-        <MotionButton type="button" className="p-icon" aria-label="Đóng hợp đồng" onClick={onClose}>
+        <MotionButton type="button" className="p-icon" aria-label="Đóng hợp đồng" /* «Đóng hợp đồng» · điểm xử lý onClose. E00748. Tra nơi truyền E02933. */ onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </MotionButton>
       </header>
@@ -511,7 +630,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
           {records.length > 1 && (
             <div className="rc-reader-history">
               <label htmlFor={historyId}>Lịch sử hợp đồng</label>
-              <select id={historyId} value={selectedId} onChange={event => {
+              <select id={historyId} value={selectedId} /* hiển thị phụ thuộc records.length > 1 · cập nhật qua setSelectedId, setExternalTab, setDownloadError. E00749. */ onChange={event => {
                 setSelectedId(event.target.value);
                 setExternalTab('digitized');
                 setDownloadError('');
@@ -537,11 +656,11 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
               {period && <span>{period}</span>}
             </div>
             {!selected.managementOnly && <>
-            <MotionButton type="button" className="p-button" disabled={downloadingDocx} aria-busy={downloadingDocx} onClick={downloadWordDocx}>
+            <MotionButton type="button" className="p-button" disabled={downloadingDocx} aria-busy={downloadingDocx} /* khóa khi downloadingDocx · hiển thị phụ thuộc !selected.managementOnly · xét !selected · có thể gọi POST /api/contracts/generate, GET /api/contracts/{}/download · cập nhật qua setDownloadingDocx, setDownloadError, setTimeout. E00750 → H00864. Đích có thể có A00424, A00426. */ onClick={downloadWordDocx}>
               {downloadingDocx ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
               {downloadingDocx ? 'Đang tạo Word…' : 'Tải Word (.docx)'}
             </MotionButton>
-            <MotionButton type="button" className="p-button" disabled={downloading} aria-busy={downloading} onClick={downloadPdf}>
+            <MotionButton type="button" className="p-button" disabled={downloading} aria-busy={downloading} /* khóa khi downloading · hiển thị phụ thuộc !selected.managementOnly · xét isExternal && externalTab === 'scan_pdf' && compiledPdfDoc · có thể gọi GET /api/host/rental-contracts/{}/documents/{} · cập nhật qua setDownloading, setDownloadError, setTimeout. E00751 → H00863. Đích có thể có A00296. */ onClick={downloadPdf}>
               {downloading ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
               {downloading ? 'Đang tải PDF…' : isExternal && externalTab === 'scan_pdf' ? 'Tải PDF scan gốc' : 'Tải bản PDF'}
             </MotionButton>
@@ -570,7 +689,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
                     role="tab"
                     aria-selected={externalTab === 'digitized'}
                     className={`rsc-doc-mode-tab ${externalTab === 'digitized' ? 'is-active' : ''}`}
-                    onClick={() => setExternalTab('digitized')}
+                    /* hiển thị phụ thuộc nhánh của isExternal · cập nhật qua setExternalTab. E00752. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setExternalTab('digitized')}
                   >
                     <FileText size={14} aria-hidden="true" />
                     <span>Bản hợp đồng lưu trữ</span>
@@ -580,7 +699,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
                     role="tab"
                     aria-selected={externalTab === 'scan_pdf'}
                     className={`rsc-doc-mode-tab ${externalTab === 'scan_pdf' ? 'is-active' : ''}`}
-                    onClick={() => setExternalTab('scan_pdf')}
+                    /* hiển thị phụ thuộc nhánh của isExternal · cập nhật qua setExternalTab. E00753. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setExternalTab('scan_pdf')}
                   >
                     <Eye size={14} aria-hidden="true" />
                     <span>Bản PDF scan gốc ({(selected.documents || []).length})</span>
@@ -600,7 +719,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
             </>
           ) : (
             <>
-              <OwnerSigningControls key={selected.id} contract={selected} onSigned={updated => {
+              <OwnerSigningControls key={selected.id} contract={selected} /* hiển thị phụ thuộc nhánh của isExternal · cập nhật qua setRecords. E00754. */ onSigned={updated => {
                 setRecords(previous => previous.map(record => record.id === updated.id ? updated : record));
               }} />
               <RentalContractDocument model={buildContractModel(selected)} />
@@ -611,7 +730,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
             {error ? (
               <>
                 <p role="alert">{error}</p>
-                <MotionButton type="button" className="p-button" onClick={() => {
+                <MotionButton type="button" className="p-button" /* «Thử lại» · hiển thị phụ thuộc nhánh của error · cập nhật qua setError, setRetry. E00755. */ onClick={() => {
                   setError('');
                   setRetry(attempt => attempt + 1);
                 }}>Thử lại</MotionButton>
@@ -627,7 +746,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
 
       {canCreate && (
         <footer className="rc-reader-footer">
-          <MotionButton type="button" className="p-button primary" onClick={() => {
+          <MotionButton type="button" className="p-button primary" /* «Bổ sung hợp đồng cho đợt thuê hiện tại» · hiển thị phụ thuộc canCreate. E00756. Tra nơi truyền E02933. */ onClick={() => {
             onClose();
             onCreate();
           }}>Bổ sung hợp đồng cho đợt thuê hiện tại</MotionButton>
@@ -637,18 +756,24 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «useState».
+ * Nhận «{ room, onCreate, contractId, label = 'Hợp đồng thuê phòng', onReaderClosed }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomContractsPanel({ room, onCreate, contractId, label = 'Hợp đồng thuê phòng', onReaderClosed }) {
+  /* Trạng thái «open» được cập nhật qua «setOpen». K00792 · Ban đầu false. true là đang mở, false là đang đóng. */
   const [open, setOpen] = useState(false);
 
   return (
     <div className="rc-history">
-      <MotionButton type="button" className="hm-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <MotionButton type="button" className="hm-btn" aria-haspopup="dialog" /* cập nhật qua setOpen. E00757. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpen(true)}>
         <FileText size={17} aria-hidden="true" /> {label}
       </MotionButton>
-      {open && <RoomContractReader key={room.roomId} room={room} contractId={contractId} onClose={() => {
+      {open && <RoomContractReader key={room.roomId} room={room} contractId={contractId} /* hiển thị phụ thuộc open · cập nhật qua setOpen. E00758. Tra nơi truyền E00840. */ onClose={() => {
         setOpen(false);
         onReaderClosed?.();
-      }} onCreate={onCreate} />}
+      }} /* hiển thị phụ thuộc open. E00759. Tra nơi truyền E00778. */ onCreate={onCreate} />}
     </div>
   );
 }

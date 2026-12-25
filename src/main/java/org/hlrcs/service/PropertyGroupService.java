@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · nhóm · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PropertyGroupMember.java», «PropertyGroupMessage.java», «Service.java», «UserStatus.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java».
+ * Được tham chiếu từ «MessagingHubController.java», «IncidentReportService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyGroupService», «GroupSummaryView», «MemberView», «PendingInviteBrief», «AttachmentView», «ReplyView», «IncidentCardSummary».
+ * PropertyGroupService.java · F01812 · docs/modules/M13.md. Bảng liên quan gồm properties, property_group_messages, property_group_invitations, property_group_chats.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +29,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «PropertyGroupService» trong phạm vi nhà trọ · nhóm · dịch vụ. */
 /**
  * Official Property Group Chat service with strict membership enforcement,
  * idempotent message delivery, announcements, pinning, search, and privacy protection.
@@ -46,6 +55,7 @@ public class PropertyGroupService {
     private final NoticeService notices;
     private final RealtimeOutbox realtime;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhóm. */
     public record GroupSummaryView(
             Long id,
             Integer propertyId,
@@ -64,6 +74,7 @@ public class PropertyGroupService {
             Instant updatedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «MemberView». */
     public record MemberView(
             Integer userId,
             String name,
@@ -73,6 +84,7 @@ public class PropertyGroupService {
             Instant joinedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «PendingInviteBrief». */
     public record PendingInviteBrief(
             Long id,
             Long contractId,
@@ -82,6 +94,7 @@ public class PropertyGroupService {
             Instant lastSentAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «AttachmentView». */
     public record AttachmentView(
             Long id,
             String type,
@@ -90,6 +103,7 @@ public class PropertyGroupService {
             long size
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ReplyView». */
     public record ReplyView(
             Long id,
             long sequence,
@@ -98,6 +112,7 @@ public class PropertyGroupService {
             String content
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý sự cố. */
     public record IncidentCardSummary(
             Long id,
             String reportCode,
@@ -111,6 +126,7 @@ public class PropertyGroupService {
             Instant updatedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhóm · tin nhắn. */
     public record GroupMessageView(
             Long id,
             long sequence,
@@ -132,6 +148,7 @@ public class PropertyGroupService {
             String announcementTitle
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhóm. */
     public record GroupDetailView(
             GroupSummaryView summary,
             List<MemberView> members,
@@ -140,12 +157,20 @@ public class PropertyGroupService {
             List<PendingInviteBrief> pendingInvitations
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhóm. */
     public record GroupHistoryView(
             GroupSummaryView group,
             List<GroupMessageView> items,
             boolean hasMore
     ) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «u.getStatus».
+     * Trả về «User» với các giá trị trực tiếp như «u».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(u.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyGroupService.listMyGroups», «PropertyGroupService.getGroupDetail», «PropertyGroupService.getHistory».
+     */
     private User viewer() {
         User u = auth.getCurrentUser();
         if (u.getStatus() != UserStatus.ACTIVE) {
@@ -154,11 +179,25 @@ public class PropertyGroupService {
         return u;
     }
 
+    /*
+     * Thao tác chính đi qua «members.findByGroup_IdAndUserIdAndMembershipStatus».
+     * Đầu vào gồm «groupId» · nhóm (Long), «userId» · tài khoản (Integer).
+     * Trả về «PropertyGroupMember».
+     * Điểm gọi trong mã gồm «PropertyGroupService.getGroupDetail», «PropertyGroupService.getHistory», «PropertyGroupService.searchMessages».
+     */
     private PropertyGroupMember requireActiveMember(Long groupId, Integer userId) {
         return members.findByGroup_IdAndUserIdAndMembershipStatus(groupId, userId, MembershipStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhóm nhà trọ hoặc bạn không còn quyền truy cập."));
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «lifecycle.syncForVerifiedUser», «members.findActiveMembershipsWithGroup», «user.getUserId», «activeList.isEmpty».
+     * Trả về «List<GroupSummaryView>».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(activeList.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «MessagingHubController.hub», «MessagingHubController.listGroups».
+     * H08379 · properties.
+     */
     @Transactional
     public List<GroupSummaryView> listMyGroups() {
         User user = viewer();
@@ -177,6 +216,14 @@ public class PropertyGroupService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getGroup», «properties.findById».
+     * Đầu vào gồm «groupId» · nhóm (Long).
+     * Trả về «GroupDetailView».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «MessagingHubController.groupDetail».
+     * H08380 · properties, property_group_messages, property_group_invitations.
+     */
     @Transactional(readOnly = true)
     public GroupDetailView getGroupDetail(Long groupId) {
         User user = viewer();
@@ -223,6 +270,16 @@ public class PropertyGroupService {
         return new GroupDetailView(toSummary(g, me, prop), memberViews, pinnedViews, sharedFiles, pendingInvites);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getGroup», «properties.findById».
+     * Đầu vào gồm «groupId» · nhóm (Long), «before» (long).
+     * Trả về «GroupHistoryView».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(before < 1) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.groupHistory».
+     * H08381 · properties, property_group_messages.
+     */
     @Transactional(readOnly = true)
     public GroupHistoryView getHistory(Long groupId, long before) {
         User user = viewer();
@@ -247,6 +304,15 @@ public class PropertyGroupService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «query.trim», «clean.isEmpty».
+     * Đầu vào gồm «groupId» · nhóm (Long), «query» · truy vấn (String).
+     * Trả về «List<GroupMessageView>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(clean.isEmpty() || clean.length() > 100) → trả về sớm».
+     * Điểm gọi trong mã gồm «MessagingHubController.searchGroup».
+     * H08382 · property_group_messages.
+     */
     @Transactional(readOnly = true)
     public List<GroupMessageView> searchMessages(Long groupId, String query) {
         User user = viewer();
@@ -265,8 +331,16 @@ public class PropertyGroupService {
             "GENERAL", "MAINTENANCE", "UTILITIES", "SECURITY", "RULES", "OTHER"
     );
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ParsedAnnouncement». */
     private record ParsedAnnouncement(String category, String title, String body) {}
 
+    /*
+     * Thao tác chính đi qua «VALID_ANNOUNCEMENT_CATEGORIES.contains», «category.trim», «title.replace», «cleanTitle.length», «cleanTitle.substring».
+     * Đầu vào gồm «category» (String), «title» · tiêu đề (String), «body» · nội dung gửi (String).
+     * Trả về «String» với các giá trị trực tiếp như «body».
+     * Điểm dừng trong thân hàm gồm «(cleanCat == null && cleanTitle.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.sendMessage».
+     */
     private static String encodeAnnouncementContent(String category, String title, String body) {
         String cleanCat = (category != null && VALID_ANNOUNCEMENT_CATEGORIES.contains(category.trim().toUpperCase(Locale.ROOT)))
                 ? category.trim().toUpperCase(Locale.ROOT)
@@ -277,6 +351,13 @@ public class PropertyGroupService {
         return "[ANN:" + (cleanCat != null ? cleanCat : "GENERAL") + "|" + cleanTitle + "]\n" + body;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.startsWith», «raw.indexOf», «raw.substring», «header.indexOf», «header.substring».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «ParsedAnnouncement».
+     * Điểm dừng trong thân hàm gồm «(raw == null || !raw.startsWith(…)) → trả về sớm», «(close < 5) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.sendMessage», «PropertyGroupService.toSummary», «PropertyGroupService.toMessageViews».
+     */
     private static ParsedAnnouncement parseAnnouncementContent(String raw) {
         if (raw == null || !raw.startsWith("[ANN:")) {
             return new ParsedAnnouncement(null, null, raw == null ? "" : raw);
@@ -297,6 +378,13 @@ public class PropertyGroupService {
         );
     }
 
+    /*
+     * Kiểm tra tư cách thành viên của người gửi. Đường gọi dùng chung cho tin nhóm, trả lời và thông báo nên cần phân biệt loại tin cùng các quyền đi kèm. Thao tác chính đi qua «sendMessage».
+     * Đầu vào gồm «groupId» · nhóm (Long), «clientMessageId» (String), «rawContent» (String), «rawType» (String), «replyToId» (Long), «pin» (boolean), «files» · các tệp (List<MultipartFile>).
+     * Trả về «GroupMessageView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «MessagingHubController.sendGroupJson», «MessagingHubController.sendGroupMultipart», «PropertyGroupService.sendMessage».
+     */
     @Transactional
     public GroupMessageView sendMessage(
             Long groupId,
@@ -309,6 +397,16 @@ public class PropertyGroupService {
         return sendMessage(groupId, clientMessageId, rawContent, rawType, replyToId, pin, null, null, true, files);
     }
 
+    /*
+     * Kiểm tra tư cách thành viên của người gửi. Đường gọi dùng chung cho tin nhóm, trả lời và thông báo nên cần phân biệt loại tin cùng các quyền đi kèm. Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «clientMessageId.matches», «clientMessageId.toLowerCase».
+     * Đầu vào gồm «groupId» · nhóm (Long), «clientMessageId» (String), «rawContent» (String), «rawType» (String), «replyToId» (Long), «pin» (boolean), «announcementCategory» (String), «announcementTitle» (String), «notifyMembers» (Boolean), «files» · các tệp (List<MultipartFile>).
+     * Trả về «GroupMessageView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(clientMessageId == null || !clientMessageId.matches(…)) → dừng bằng ngoại lệ», «(type == MessageType.ANNOUNCEMENT && me.getRole() != Role.OWNER) → dừng bằng ngoại lệ», «(pin && me.getRole() != Role.OWNER) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.sendGroupJson», «MessagingHubController.sendGroupMultipart», «PropertyGroupService.sendMessage».
+     * H08386 · property_group_chats, property_group_messages, users.
+     */
     @Transactional
     public GroupMessageView sendMessage(
             Long groupId,
@@ -437,6 +535,16 @@ public class PropertyGroupService {
         return toMessageViews(List.of(saved), Map.of(user.getUserId(), me), user.getUserId()).get(0);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getRole», «messages.findById».
+     * Đầu vào gồm «groupId» · nhóm (Long), «messageId» · tin nhắn (Long), «pinned» (boolean).
+     * Trả về «GroupMessageView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(me.getRole() != Role.OWNER) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.togglePin».
+     * H08387 · property_group_messages.
+     */
     @Transactional
     public GroupMessageView togglePin(Long groupId, Long messageId, boolean pinned) {
         User user = viewer();
@@ -457,6 +565,16 @@ public class PropertyGroupService {
         return toMessageViews(List.of(msg), Map.of(user.getUserId(), me), user.getUserId()).get(0);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getGroup», «g.getLastSequence».
+     * Đầu vào gồm «groupId» · nhóm (Long), «through» (long).
+     * Trả về «GroupSummaryView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(through < 0 || through > g.getLastSequence()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.markGroupRead».
+     * H08388 · properties.
+     */
     @Transactional
     public GroupSummaryView markRead(Long groupId, long through) {
         User user = viewer();
@@ -475,6 +593,16 @@ public class PropertyGroupService {
         return toSummary(g, me, prop);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getRole», «title.trim».
+     * Đầu vào gồm «groupId» · nhóm (Long), «title» · tiêu đề (String).
+     * Trả về «GroupSummaryView».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(me.getRole() != Role.OWNER) → dừng bằng ngoại lệ», «(clean.length() < 2 || clean.length() > 180) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.renameGroup».
+     * H08389 · property_group_chats, properties.
+     */
     @Transactional
     public GroupSummaryView renameGroup(Long groupId, String title) {
         User user = viewer();
@@ -497,6 +625,15 @@ public class PropertyGroupService {
         return toSummary(g, me, prop);
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «me.getRole», «members.findByGroup_IdAndUserIdAndMembershipStatus».
+     * Đầu vào gồm «groupId» · nhóm (Long), «memberUserId» (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(me.getRole() != Role.OWNER) → dừng bằng ngoại lệ», «(Objects.equals(memberUserId, user.getUserId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «MessagingHubController.removeMember».
+     * H08390 · users.
+     */
     @Transactional
     public void removeMember(Long groupId, Integer memberUserId) {
         User user = viewer();
@@ -522,6 +659,13 @@ public class PropertyGroupService {
         realtime.record("message.created", groupId, List.of("user:" + memberUserId));
     }
 
+    /*
+     * Thao tác chính đi qua «viewer», «requireActiveMember», «user.getUserId», «attachments.findById», «a.getMessage».
+     * Đầu vào gồm «groupId» · nhóm (Long), «attachmentId» (Long).
+     * Trả về «CommunityImageService.ImageContent».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «MessagingHubController.downloadGroupAttachment».
+     */
     @Transactional(readOnly = true)
     public CommunityImageService.ImageContent downloadAttachment(Long groupId, Long attachmentId) {
         User user = viewer();
@@ -532,6 +676,13 @@ public class PropertyGroupService {
         return new CommunityImageService.ImageContent(file.getContent(), file.getContentType(), file.getFileName());
     }
 
+    /*
+     * Thao tác chính đi qua «groups.lock», «group.getId», «Instant.now», «locked.getLastSequence», «locked.setLastSequence».
+     * Đầu vào gồm «group» (PropertyGroupChat), «senderId» (Integer), «report» (IncidentReport).
+     * Trả về «PropertyGroupMessage» với các giá trị trực tiếp như «saved».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «IncidentReportService.createReport».
+     */
     /** Internal helper used by IncidentReportService to post a safe SHARED_GROUP incident card. */
     @Transactional
     public PropertyGroupMessage postIncidentCardInGroup(PropertyGroupChat group, Integer senderId, IncidentReport report) {
@@ -557,6 +708,14 @@ public class PropertyGroupService {
         return saved;
     }
 
+    /*
+     * Thao tác chính đi qua «members.countByGroup_IdAndMembershipStatus», «g.getId», «messages.unreadIn», «me.getUserId», «me.getLastReadSequence».
+     * Đầu vào gồm «g» (PropertyGroupChat), «me» (PropertyGroupMember), «prop» (Property).
+     * Trả về «GroupSummaryView».
+     * Điểm dừng trong thân hàm gồm «(parsed.title() != null && !parsed.title().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.listMyGroups», «PropertyGroupService.getGroupDetail», «PropertyGroupService.getHistory».
+     * H08393 · property_group_messages.
+     */
     private GroupSummaryView toSummary(PropertyGroupChat g, PropertyGroupMember me, Property prop) {
         long memberCount = members.countByGroup_IdAndMembershipStatus(g.getId(), MembershipStatus.ACTIVE);
         long unread = messages.unreadIn(g.getId(), me.getUserId(), me.getLastReadSequence());
@@ -593,6 +752,14 @@ public class PropertyGroupService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «rows.isEmpty», «m.getSenderId», «senderIds.add», «m.getReplyTo», «m.getIncidentReportId».
+     * Đầu vào gồm «rows» (List<PropertyGroupMessage>), «memberByUserId» (Map<Integer, PropertyGroupMember>), «viewerId» (Integer).
+     * Trả về «List<GroupMessageView>» với các giá trị trực tiếp như «out».
+     * Điểm dừng trong thân hàm gồm «(rows.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.getGroupDetail», «PropertyGroupService.getHistory», «PropertyGroupService.searchMessages».
+     * H08394 · incident_reports.
+     */
     private List<GroupMessageView> toMessageViews(
             List<PropertyGroupMessage> rows,
             Map<Integer, PropertyGroupMember> memberByUserId,
@@ -679,13 +846,30 @@ public class PropertyGroupService {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «ids.isEmpty», «users.findAllById», «Collectors.toMap».
+     * Đầu vào gồm «ids» (Collection<Integer>).
+     * Trả về «Map<Integer, User>».
+     * Điểm dừng trong thân hàm gồm «(ids == null || ids.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.getGroupDetail», «PropertyGroupService.toMessageViews».
+     * H08395 · users.
+     */
     private Map<Integer, User> loadUserMap(Collection<Integer> ids) {
         if (ids == null || ids.isEmpty()) return Map.of();
         return users.findAllById(ids).stream().collect(Collectors.toMap(User::getUserId, u -> u));
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ValidatedUpload». */
     private record ValidatedUpload(String type, String fileName, String contentType, String digest, byte[] bytes) {}
 
+    /*
+     * Thao tác chính đi qua «files.isEmpty», «files.size», «file.isEmpty», «file.getSize», «file.getContentType».
+     * Đầu vào gồm «files» · các tệp (List<MultipartFile>).
+     * Trả về «List<ValidatedUpload>» với các giá trị trực tiếp như «out».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(files == null || files.isEmpty()) → trả về sớm», «(files.size() > 6) → dừng bằng ngoại lệ», «(file == null || file.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PropertyGroupService.sendMessage».
+     */
     private List<ValidatedUpload> validateUploads(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) return List.of();
         if (files.size() > 6) {
@@ -731,6 +915,13 @@ public class PropertyGroupService {
         return out;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.replaceAll», «clean.isBlank», «clean.length», «clean.substring».
+     * Đầu vào gồm «raw» (String), «fallback» (String).
+     * Trả về «String» với các giá trị trực tiếp như «fallback».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(clean.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.validateUploads».
+     */
     private static String sanitizeFileName(String raw, String fallback) {
         if (raw == null || raw.isBlank()) return fallback;
         String clean = raw.replaceAll("[\\\\/\\r\\n\\t]+", "_").trim();
@@ -738,6 +929,13 @@ public class PropertyGroupService {
         return clean.length() > 180 ? clean.substring(0, 180) : clean;
     }
 
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PropertyGroupService.validateUploads».
+     */
     private static String sha256Hex(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
@@ -746,6 +944,13 @@ public class PropertyGroupService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «email.contains», «email.split», «local.length», «local.charAt», «local.substring».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(email == null || !email.contains(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «PropertyGroupService.getGroupDetail».
+     */
     private static String maskEmail(String email) {
         if (email == null || !email.contains("@")) return "***";
         String[] parts = email.split("@", 2);

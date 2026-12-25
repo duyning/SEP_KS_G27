@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Màn hình hoặc route cho «PortalScreens».
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «CommunityCommentReportsPage.jsx», «CommunityReportsPage.jsx», «MessagesPage.jsx», «AdminDashboardPage.jsx», «AdminHostPlansPage.jsx», «ElectricityManagementPage.jsx».
+ * Được tham chiếu từ «App.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PortalScreens».
+ * PortalScreens.jsx · F00470 · docs/modules/M04.md.
+ */
 import {HostPlanPage} from '../components/HostPlans.jsx';
 import {lazyPage as lazy} from '../routing/lazy-page.js';
 
@@ -15,6 +23,7 @@ const ServicesPage = lazy(() => import('./public/ServicesPage.jsx'));
 const ServiceDetailPage = lazy(() => import('./public/ServiceDetailPage.jsx'));
 const NotificationsPage = lazy(() => import('./public/NotificationsPage.jsx'));
 const TenantBillsPage = lazy(() => import('./public/TenantBillsPage.jsx'));
+const MyAdvertisementsPage = lazy(() => import('./public/MyAdvertisementsPage.jsx'));
 const CollectedPostsPage = lazy(() => import('./public/CollectedPostsPage.jsx'));
 const StaffCollectedPostsPage = lazy(() => import('./staff/StaffCollectedPostsPage.jsx'));
 const CommunityReportsPage = lazy(() => import('./CommunityReportsPage.jsx'));
@@ -39,6 +48,7 @@ const UtilityConfigurationPage = lazy(() => import('./host/UtilityConfigurationP
 const HostBillingPage = lazy(() => import('./host/HostBillingPage.jsx'));
 const HostBillingSettingsPage = lazy(() => import('./host/HostBillingSettingsPage.jsx'));
 const HostInvoiceAccountsPage = lazy(() => import('./host/HostInvoiceAccountsPage.jsx'));
+const HostAdvertisementsPage = lazy(() => import('./host/HostAdvertisementsPage.jsx'));
 
 // Staff Pages (lazy-loaded per route)
 const StaffDashboardPage = lazy(() => import('./staff/StaffDashboardPage.jsx'));
@@ -56,7 +66,14 @@ const StaffServiceComplaintsPage = lazy(() => import('./staff/StaffServiceCompla
 // Admin Pages (lazy-loaded per route)
 const AdminHostPlansPage=lazy(()=>import('./admin/AdminHostPlansPage.jsx'));
 const AdminDashboardPage = lazy(() => import('./admin/AdminDashboardPage.jsx'));
+const AdminAdvertisementsPage = lazy(() => import('./admin/AdminAdvertisementsPage.jsx'));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «['/host/property', '/host/room-types', '/host/rooms'].includes(screen.path)», «screen.componentPath || screen.path».
+ * Nhận «{ screen }» từ bên gọi.
+ * Điểm gọi chính gồm «includes».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PortalScreens({ screen }) {
   if (['/host/property', '/host/room-types', '/host/rooms'].includes(screen.path)) {
     return <HostManagementWorkspace activePath={screen.path} />;
@@ -65,6 +82,7 @@ export default function PortalScreens({ screen }) {
   switch (screen.componentPath || screen.path) {
     case '/admin/host-plans':return <AdminHostPlansPage/>;
     case '/host/plan':return <HostPlanPage/>;
+    case '/host/advertisements': return <HostAdvertisementsPage />;
     case '/collected-posts': return <CollectedPostsPage />;
     case '/staff/collected-posts': return <StaffCollectedPostsPage />;
     case '/staff/host-registrations': return <StaffHostRegistrationsPage />;
@@ -98,6 +116,8 @@ export default function PortalScreens({ screen }) {
       return <NotificationsPage />;
     case '/my-bills':
       return <TenantBillsPage />;
+    case '/my-advertisements':
+      return <MyAdvertisementsPage />;
 
     // Host Routes
     case '/host':
@@ -162,6 +182,16 @@ export default function PortalScreens({ screen }) {
       return <CommunityReportsPage admin />;
     case '/admin/community/comment-reports':
       return <CommunityCommentReportsPage />;
+    case '/admin/advertisements':
+      return <AdminAdvertisementsPage activeSection="overview" />;
+    case '/admin/advertisements/packages':
+      return <AdminAdvertisementsPage activeSection="packages" />;
+    case '/admin/advertisements/campaigns':
+      return <AdminAdvertisementsPage activeSection="campaigns" />;
+    case '/admin/advertisements/placements':
+      return <AdminAdvertisementsPage activeSection="placements" />;
+    case '/admin/advertisements/transactions':
+      return <AdminAdvertisementsPage activeSection="transactions" />;
 
     default:
       return (

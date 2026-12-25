@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Màn hình hoặc route cho phòng · đặt cọc.
+ * Phụ thuộc nội bộ gồm «RoomDepositDialogs.jsx», «BrandLogo.jsx», «PublicDepositPrimitives.jsx», «public-deposit-helpers.js», «realtime.js», «room-deposits.js», «public-deposit.css».
+ * Được tham chiếu từ «App.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomDepositPage», «RoomDepositContent», «handleOnline», «handleOffline», «load», «refreshReceipt», «checkReceiptNow».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomDepositPage.jsx · F00513 · docs/modules/M02.md. Mở qua /viewing/:houseId. Ngoài ScreenRoute. Khi effect chạy, đối chiếu A00330. Các thao tác có thể đi qua A00329, A00331, A00332.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -32,41 +41,83 @@ import { realtime, subscribeRealtime } from '../../services/realtime.js';
 import '../../styles/room-deposits.css';
 import '../../styles/public-deposit.css';
 
+/*
+ * Điểm gọi chính gồm «useParams».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomDepositPage() {
   const { houseId } = useParams();
   return <RoomDepositContent key={houseId} houseId={houseId} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof navigator !== 'undefined'», «!signal?.aborted», «e.status === 404».
+ * Nhận «{ houseId }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useCallback [houseId]», «useCallback []».
+ * Điểm gọi chính gồm «useState», «useRef», «window.addEventListener», «catch», «then», «depositApi.list».
+ * Các lời gọi cập nhật gồm «setData», «setError», «setReceipt», «setReceiptError», «setReceiptOpen».
+ * Xử lý lỗi qua «error», «catch».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomDepositContent({ houseId }) {
+  /* Trạng thái «data» được cập nhật qua «setData» trong «RoomDepositContent». */
   const [data, setData] = useState(null);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «RoomDepositContent». */
   const [error, setError] = useState('');
+  /* Trạng thái «formError» được cập nhật qua «setFormError». K03026 · Nơi đặt lại gồm handleCreateDeposit. */
   const [formError, setFormError] = useState('');
+  /* Trạng thái «receiptError» được cập nhật qua «setReceiptError» trong «RoomDepositContent». K03027 · Nơi đặt lại gồm handleOrderUpdate, handleCreateDeposit. */
   const [receiptError, setReceiptError] = useState('');
+  /* Trạng thái «checkingReceipt» được cập nhật qua «setCheckingReceipt». K03028 · Nơi đặt lại gồm checkReceiptNow. */
   const [checkingReceipt, setCheckingReceipt] = useState(false);
 
+  /* Trạng thái «detailRoom» được cập nhật qua «setDetailRoom». */
   const [detailRoom, setDetailRoom] = useState(null);
+  /* Trạng thái «selected» được cập nhật qua «setSelected». K03030 · Nơi đặt lại gồm handleCreateDeposit. */
   const [selected, setSelected] = useState(null);
+  /* Trạng thái «selectedDetail» được cập nhật qua «setSelectedDetail». K03031 · Nơi đặt lại gồm handleCreateDeposit. */
   const [selectedDetail, setSelectedDetail] = useState(null);
+  /* Trạng thái «receipt» được cập nhật qua «setReceipt» trong «RoomDepositContent». K03032 · Nơi đặt lại gồm handleOrderUpdate, handleCreateDeposit. */
   const [receipt, setReceipt] = useState(null);
+  /* Trạng thái «receiptOpen» được cập nhật qua «setReceiptOpen» trong «RoomDepositContent». K03033 · Nơi đặt lại gồm handleCreateDeposit, handleOpenMyOrder. */
   const [receiptOpen, setReceiptOpen] = useState(false);
+  /* Trạng thái «noOrderNotice» được cập nhật qua «setNoOrderNotice». K03034 · Nơi đặt lại gồm handleOpenMyOrder. */
   const [noOrderNotice, setNoOrderNotice] = useState(false);
 
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K03035 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleCreateDeposit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «onlyAvailable» được cập nhật qua «setOnlyAvailable». */
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  /* Trạng thái «expandedFloors» được cập nhật qua «setExpandedFloors». K03037 · Nơi đặt lại gồm toggleFloor. */
   const [expandedFloors, setExpandedFloors] = useState(null); // null = auto-expand first floor with available rooms
+  /* Trạng thái «method» được cập nhật qua «setMethod». */
   const [method, setMethod] = useState('SEPAY_TRANSFER');
+  /* Trạng thái «isOffline» được cập nhật qua «setIsOffline». K03039 · Nơi đặt lại gồm handleOnline, handleOffline. */
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
 
+  /* Giữ «flight» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const flight = useRef(false);
+  /* Giữ «receiptRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const receiptRef = useRef(null);
+  /* Giữ «receiptRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const receiptRequest = useRef(0);
+  /* Giữ «manualCheck» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const manualCheck = useRef(false);
   receiptRef.current = receipt;
 
+  /* Hiệu ứng liên quan đến «setIsOffline», «window.addEventListener», «window.removeEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K03044 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
+    /*
+     * Xử lý thao tác «handleOnline» trong phạm vi phòng · đặt cọc.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOnline = () => setIsOffline(false);
+    /*
+     * Xử lý thao tác «handleOffline» trong phạm vi phòng · đặt cọc.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -76,6 +127,14 @@ function RoomDepositContent({ houseId }) {
     };
   }, []);
 
+  /* Giữ tham chiếu hàm «load» khi phụ thuộc thay đổi, gồm «houseId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!signal?.aborted», «e.status === 404».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «catch», «then», «depositApi.list».
+   * Các lời gọi cập nhật gồm «setData», «setError».
+   * Điểm gọi trong mã gồm «RoomDepositContent», «handleCreateDeposit».
+   */
   const load = useCallback(
     signal =>
       depositApi
@@ -95,6 +154,15 @@ function RoomDepositContent({ houseId }) {
     [houseId]
   );
 
+  /* Giữ tham chiếu hàm «refreshReceipt» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!active?.order?.orderCode || !active.receiptToken», «request !== receiptRequest.current», «current?.order.orderCode === updated.orderCode».
+   * Điểm gọi chính gồm «depositApi.receipt».
+   * Các lời gọi cập nhật gồm «setReceipt», «setReceiptError».
+   * Xử lý lỗi qua «error».
+   * Điểm gọi trong mã gồm «RoomDepositContent», «checkReceiptNow», «handleOrderUpdate».
+   * K03046 · Đường gọi có thể tới A00332.
+   */
   const refreshReceipt = useCallback(async () => {
     const active = receiptRef.current;
     if (!active?.order?.orderCode || !active.receiptToken) return;
@@ -111,6 +179,12 @@ function RoomDepositContent({ houseId }) {
     }
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «manualCheck.current».
+   * Điểm gọi chính gồm «refreshReceipt».
+   * Các lời gọi cập nhật gồm «setCheckingReceipt».
+   * H02447 nhận thao tác từ E03374.
+   */
   const checkReceiptNow = async () => {
     if (manualCheck.current) return;
     manualCheck.current = true;
@@ -123,6 +197,7 @@ function RoomDepositContent({ houseId }) {
     }
   };
 
+  /* Hiệu ứng liên quan đến «load», «subscribeRealtime», «depositApi.detail» khi phụ thuộc thay đổi, gồm «houseId», «load». Hàm trả về phụ trách dọn dẹp. K03047 · Có nhánh dọn tài nguyên qua controller.abort. Đường gọi có thể tới A00330. */
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
@@ -161,11 +236,13 @@ function RoomDepositContent({ houseId }) {
   }, [houseId, load]);
 
   const hasInventory = Boolean(data);
+  /* Hiệu ứng liên quan đến «realtime.watchHouse» khi phụ thuộc thay đổi, gồm «houseId», «hasInventory». */
   useEffect(() => hasInventory ? realtime.watchHouse(houseId) : undefined, [houseId, hasInventory]);
 
   const activeOrderCode = receipt?.order?.orderCode;
   const activeOrderId = receipt?.order?.id;
   const activeReceiptToken = receipt?.receiptToken;
+  /* Hiệu ứng liên quan đến «refreshReceipt», «subscribeRealtime», «realtime.watchDeposit» khi phụ thuộc thay đổi, gồm «activeOrderCode», «activeOrderId», «activeReceiptToken», «refreshReceipt». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     if (!activeOrderCode || !activeReceiptToken) return;
     void refreshReceipt();
@@ -181,6 +258,13 @@ function RoomDepositContent({ houseId }) {
     };
   }, [activeOrderCode, activeOrderId, activeReceiptToken, refreshReceipt]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «current?.order.orderCode !== order.orderCode», «TERMINAL_DEPOSIT_STATUSES.has(current.order.status) && !TERMINAL_DEPOSIT_STATUSES.has(order.status)».
+   * Nhận «order» từ bên gọi.
+   * Điểm gọi chính gồm «TERMINAL_DEPOSIT_STATUSES.has», «refreshReceipt».
+   * Các lời gọi cập nhật gồm «setReceipt», «setReceiptError».
+   * H02448 nhận thao tác từ E03375.
+   */
   function handleOrderUpdate(order) {
     receiptRequest.current++;
     setReceipt(current => {
@@ -194,6 +278,7 @@ function RoomDepositContent({ houseId }) {
   }
 
   // Restore saved order from sessionStorage on reload
+  /* Hiệu ứng liên quan đến «JSON.parse», «sessionStorage.getItem», «setReceipt» khi phụ thuộc thay đổi, gồm «houseId». */
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(`deposit-${houseId}`));
@@ -206,6 +291,7 @@ function RoomDepositContent({ houseId }) {
     }
   }, [houseId]);
 
+  /* Hiệu ứng liên quan đến «sessionStorage.setItem», «JSON.stringify» khi phụ thuộc thay đổi, gồm «receipt», «houseId». */
   useEffect(() => {
     if (!receipt) return;
     try {
@@ -215,18 +301,31 @@ function RoomDepositContent({ houseId }) {
     }
   }, [receipt, houseId]);
 
+  /* Tính lại «overview» khi phụ thuộc thay đổi, gồm «data.rooms». */
+  /* Điểm gọi chính gồm «computePropertyOverview». */
   const overview = useMemo(() => computePropertyOverview(data?.rooms), [data?.rooms]);
+  /* Tính lại «floorGroups» khi phụ thuộc thay đổi, gồm «data.rooms», «onlyAvailable». */
+  /* Điểm gọi chính gồm «groupRoomsByFloor». */
   const floorGroups = useMemo(
     () => groupRoomsByFloor(data?.rooms, { onlyAvailable }),
     [data?.rooms, onlyAvailable]
   );
 
   // Default open the FIRST floor that has available rooms
+  /* Tính lại «defaultOpenFloorKey» khi phụ thuộc thay đổi, gồm «floorGroups». */
+  /* Điểm gọi chính gồm «resolveDefaultOpenFloorKey». */
   const defaultOpenFloorKey = useMemo(
     () => resolveDefaultOpenFloorKey(floorGroups),
     [floorGroups]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «expandedFloors && Object.hasOwn(expandedFloors, key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean».
+   * Điểm gọi trong mã gồm «RoomDepositContent», «toggleFloor».
+   * H02452 được tham chiếu từ RoomDepositContent, toggleFloor.
+   */
   function isFloorExpanded(key) {
     if (expandedFloors && Object.hasOwn(expandedFloors, key)) {
       return Boolean(expandedFloors[key]);
@@ -234,6 +333,13 @@ function RoomDepositContent({ houseId }) {
     return key === defaultOpenFloorKey;
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «defaultOpenFloorKey».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «isFloorExpanded».
+   * Các lời gọi cập nhật gồm «setExpandedFloors».
+   * H02453 nhận thao tác từ E03366.
+   */
   function toggleFloor(key) {
     setExpandedFloors(prev => {
       const base = prev || (defaultOpenFloorKey ? { [defaultOpenFloorKey]: true } : {});
@@ -249,7 +355,16 @@ function RoomDepositContent({ houseId }) {
     Number(currentSelected.deposit) > 0;
   const transferEnabled = data?.transferEnabled === true;
 
+  /*
+   * Ngăn gửi lặp và kiểm tra phòng còn sẵn sàng. Tạo đơn thành công mở biên nhận rồi nạp lại danh sách. Khi thất bại, giữ thông báo tại form và làm mới tình trạng phòng. Các điều kiện ảnh hưởng đến kết quả gồm «flight.current || !selected», «!canReserve», «chosenMethod === 'SEPAY_TRANSFER' && !transferEnabled».
+   * Nhận «{ name, phone, email, method: chosenMethod }» từ bên gọi.
+   * Điểm gọi chính gồm «load», «depositApi.create».
+   * Các lời gọi cập nhật gồm «setFormError», «setBusy», «setReceipt», «setReceiptError», «setReceiptOpen», «setSelected».
+   * Xử lý lỗi qua «e».
+   * H02454 nhận thao tác từ E03372.
+   */
   async function handleCreateDeposit({ name, phone, email, method: chosenMethod }) {
+    /* Chặn lần bấm thứ hai ngay trong lượt xử lý trước khi React kịp hiển thị trạng thái bận. */
     if (flight.current || !selected) return;
     if (!canReserve) {
       setFormError('Phòng vừa thay đổi trạng thái và không còn sẵn sàng để đặt cọc. Vui lòng chọn phòng khác.');
@@ -272,6 +387,7 @@ function RoomDepositContent({ houseId }) {
         email,
         method: chosenMethod,
       });
+      /* Dùng biên nhận do máy chủ trả về cho bước tiếp theo. Tạo đơn thành công chưa chứng minh đã nhận tiền cọc. */
       setReceipt({
         ...result,
         roomNumber: selected.number,
@@ -291,6 +407,12 @@ function RoomDepositContent({ houseId }) {
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «receipt».
+   * Điểm gọi chính gồm «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setNoOrderNotice», «setReceiptOpen».
+   * H02455 nhận thao tác từ E03362.
+   */
   function handleOpenMyOrder() {
     if (receipt) {
       setNoOrderNotice(false);
@@ -315,7 +437,7 @@ function RoomDepositContent({ houseId }) {
           <button
             type="button"
             className={`pbd-order-trigger ${receipt ? 'has-active' : ''}`}
-            onClick={handleOpenMyOrder}
+            /* xét receipt · cập nhật qua setNoOrderNotice, setReceiptOpen. E03362 → H02455. */ onClick={handleOpenMyOrder}
           >
             {receipt && (
               <span
@@ -396,7 +518,7 @@ function RoomDepositContent({ houseId }) {
               <AlertCircle size={18} aria-hidden="true" />
               <p>{error}</p>
             </div>
-            <button type="button" className="pbd-btn pbd-btn-sm" onClick={() => load()}>
+            <button type="button" className="pbd-btn pbd-btn-sm" /* hiển thị phụ thuộc error · xét !signal?.aborted · có thể gọi GET /api/public/houses/{}/viewing-rooms · cập nhật qua setData, setError. E03363 → H02445. Đích có thể có A00329. */ onClick={() => load()}>
               <RefreshCw size={14} aria-hidden="true" />
               <span>Thử lại</span>
             </button>
@@ -425,7 +547,7 @@ function RoomDepositContent({ houseId }) {
                 role="switch"
                 aria-checked={onlyAvailable}
                 className={`pbd-toggle-chip ${onlyAvailable ? 'is-active' : ''}`}
-                onClick={() => setOnlyAvailable(prev => !prev)}
+                /* hiển thị phụ thuộc nhánh của !data · cập nhật qua setOnlyAvailable. E03364. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOnlyAvailable(prev => !prev)}
               >
                 <span className="pbd-switch-track" aria-hidden="true">
                   <span className="pbd-switch-thumb" />
@@ -451,7 +573,7 @@ function RoomDepositContent({ houseId }) {
                   <button
                     type="button"
                     className="pbd-btn pbd-btn-tonal pbd-btn-sm"
-                    onClick={() => setOnlyAvailable(false)}
+                    /* «Xem tất cả phòng» · hiển thị phụ thuộc onlyAvailable · cập nhật qua setOnlyAvailable. E03365. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOnlyAvailable(false)}
                   >
                     Xem tất cả phòng
                   </button>
@@ -467,7 +589,7 @@ function RoomDepositContent({ houseId }) {
                         type="button"
                         className="pbd-floor-toggle"
                         aria-expanded={expanded}
-                        onClick={() => toggleFloor(group.key)}
+                        /* hiển thị phụ thuộc nhánh của floorGroups.length === 0 · xét defaultOpenFloorKey · cập nhật qua setExpandedFloors. E03366 → H02453. */ onClick={() => toggleFloor(group.key)}
                       >
                         <span className="pbd-floor-left">
                           <ChevronDown
@@ -497,7 +619,7 @@ function RoomDepositContent({ houseId }) {
                                   type="button"
                                   key={room.roomId}
                                   className={`pbd-room-card is-${statusMeta.key}`}
-                                  onClick={() => setDetailRoom(room)}
+                                  /* hiển thị phụ thuộc expanded · cập nhật qua setDetailRoom. E03367. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDetailRoom(room)}
                                   aria-label={`${depositRoomName(room.number)}, ${depositRoomStatus(room)}. Xem chi tiết`}
                                 >
                                   <div className="pbd-room-card-top">
@@ -539,8 +661,8 @@ function RoomDepositContent({ houseId }) {
             room={detailRoom}
             currentRoom={data?.rooms?.find(room => room.roomId === detailRoom.roomId)}
             depositEnabled={data?.depositEnabled !== false}
-            onClose={() => setDetailRoom(null)}
-            onDeposit={(room, detail) => {
+            /* hiển thị phụ thuộc detailRoom · cập nhật qua setDetailRoom. E03368. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDetailRoom(null)}
+            /* hiển thị phụ thuộc detailRoom · cập nhật qua setSelected, setSelectedDetail, setMethod. E03369. */ onDeposit={(room, detail) => {
               setSelected(room);
               setSelectedDetail(detail || null);
               setMethod(data?.transferEnabled ? 'SEPAY_TRANSFER' : 'CASH');
@@ -559,12 +681,12 @@ function RoomDepositContent({ houseId }) {
             canReserve={canReserve}
             transferEnabled={transferEnabled}
             method={method}
-            onChangeMethod={setMethod}
+            /* hiển thị phụ thuộc selected · cập nhật qua setMethod. E03370. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeMethod={setMethod}
             busy={busy}
             formError={formError}
-            onClearError={() => setFormError('')}
-            onSubmit={handleCreateDeposit}
-            onClose={() => {
+            /* hiển thị phụ thuộc selected · cập nhật qua setFormError. E03371. Setter cục bộ, xem effect khi giá trị đổi. */ onClearError={() => setFormError('')}
+            /* hiển thị phụ thuộc selected · xét flight.current || !selected · có thể gọi GET /api/public/houses/{}/viewing-rooms, POST /api/public/houses/{}/deposits · cập nhật qua setFormError, setBusy, setReceipt. E03372 → H02454. Đích có thể có A00329, A00331. */ onSubmit={handleCreateDeposit}
+            /* hiển thị phụ thuộc selected · cập nhật qua setSelected, setSelectedDetail, setFormError. E03373. */ onClose={() => {
               setSelected(null);
               setSelectedDetail(null);
               setFormError('');
@@ -581,9 +703,9 @@ function RoomDepositContent({ houseId }) {
             roomNumber={receiptRoomNumber}
             error={receiptError}
             checking={checkingReceipt}
-            onCheckStatus={checkReceiptNow}
-            onOrderUpdate={handleOrderUpdate}
-            onClose={() => setReceiptOpen(false)}
+            /* hiển thị phụ thuộc receipt && receiptOpen · xét manualCheck.current · cập nhật qua setCheckingReceipt. E03374 → H02447. Đích có thể có A00332. */ onCheckStatus={checkReceiptNow}
+            /* hiển thị phụ thuộc receipt && receiptOpen · xét current?.order.orderCode !== order.orderCode · cập nhật qua setReceipt, setReceiptError. E03375 → H02448. Đích có thể có A00332. */ onOrderUpdate={handleOrderUpdate}
+            /* hiển thị phụ thuộc receipt && receiptOpen · cập nhật qua setReceiptOpen. E03376. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setReceiptOpen(false)}
           />
         )}
       </main>

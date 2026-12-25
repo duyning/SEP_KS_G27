@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng · loại qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «require».
+ * room-type-edit-delete.test.ts · F01231 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file: string», «bindings: Record<string, unknown>» từ bên gọi.
+ */
 function compile(file: string, bindings: Record<string, unknown>) {
   const module = { exports: {} };
   runInNewContext(
@@ -23,14 +33,23 @@ function compile(file: string, bindings: Record<string, unknown>) {
 }
 
 const hostMod = compile('../src/services/host.ts', {
+  /* Kiểm tra điều kiện «require» trong phạm vi phòng · loại. */
   require: () => ({}),
 }) as typeof import('../src/services/host');
 
 const roomTypesMod = compile('../src/services/host-room-types.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './host' ? hostMod : {}),
 }) as typeof import('../src/services/host-room-types');
 
 const editorMod = compile('../src/services/host-room-type-editor.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'», «name === './host-room-types'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) =>
     name === './host' ? hostMod : name === './host-room-types' ? roomTypesMod : {},
 }) as typeof import('../src/services/host-room-type-editor');

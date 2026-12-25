@@ -1,9 +1,29 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý quản trị · gói sử dụng.
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js».
+ * Được tham chiếu từ «AssignPlanDrawer.jsx», «HostSubscriptionTable.jsx», «PlanFormDialog.jsx», «RevokeSubscriptionDialog.jsx», «SubscriptionHistoryTable.jsx», «admin-host-plans.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «todayVietnamIso», «maxGrantStartDateIso», «computeGrantExpiryDate», «formatGrantDateIso», «resolveHistoryStatus», «validatePlanForm», «normalizeText».
+ * admin-plan-helpers.js · F00281 · docs/modules/M07.md.
+ */
 import { formatDateVi } from '../subscription/subscription-helpers.js';
 
+/*
+ * Điểm gọi chính gồm «format».
+ * Nhận «now = new Date()» từ bên gọi.
+ * Điểm gọi trong mã gồm «maxGrantStartDateIso».
+ * H01197 được tham chiếu từ AssignPlanDrawer, maxGrantStartDateIso.
+ */
 export function todayVietnamIso(now = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «target.getUTCMonth() !== m - 1».
+ * Nhận «now = new Date()» từ bên gọi.
+ * Điểm gọi chính gồm «todayVietnamIso», «map», «base.split», «Date.UTC», «target.getUTCMonth», «slice».
+ * H01198 được tham chiếu từ AssignPlanDrawer.
+ */
 export function maxGrantStartDateIso(now = new Date()) {
   const base = todayVietnamIso(now);
   const [y, m, d] = base.split('-').map(Number);
@@ -15,6 +35,12 @@ export function maxGrantStartDateIso(now = new Date()) {
   return target.toISOString().slice(0, 10);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!startsOn || planType === 'FREE'», «!Number.isInteger(days) || days < 1 || days > 3650», «!Number.isFinite(startMs)».
+ * Nhận «startsOn», «durationDays», «planType» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «Date.parse».
+ * H01199 được tham chiếu từ AssignPlanDrawer.
+ */
 export function computeGrantExpiryDate(startsOn, durationDays, planType) {
   if (!startsOn || planType === 'FREE') return null;
   const days = Number(durationDays);
@@ -24,11 +50,24 @@ export function computeGrantExpiryDate(startsOn, durationDays, planType) {
   return new Date(startMs + days * 86400000);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!startsOn».
+ * Nhận «startsOn» từ bên gọi.
+ * Điểm gọi chính gồm «formatDateVi».
+ * H01200 được tham chiếu từ AssignPlanDrawer.
+ */
 export function formatGrantDateIso(startsOn) {
   if (!startsOn) return null;
   return formatDateVi(`${startsOn}T00:00:00+07:00`);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row», «row.revokedAt», «row.supersededAt && Date.parse(row.supersededAt) <= nowMs».
+ * Nhận «row», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse».
+ * Điểm gọi trong mã gồm «filterHistoryRows».
+ * H01201 được tham chiếu từ SubscriptionHistoryTable, filterHistoryRows.
+ */
 export function resolveHistoryStatus(row, nowMs = Date.now()) {
   if (!row) return { key: 'UNKNOWN', label: 'Không rõ', tone: 'neutral' };
   if (row.revokedAt) return { key: 'REVOKED', label: 'Đã thu hồi', tone: 'danger' };
@@ -44,6 +83,12 @@ export function resolveHistoryStatus(row, nowMs = Date.now()) {
   return { key: 'ACTIVE', label: 'Đang hiệu lực', tone: 'teal' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!name», «name.length > 100», «!isLockedFree».
+ * Nhận «draft» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «Number», «max.toLocaleString».
+ * H01202 được tham chiếu từ PlanFormDialog.
+ */
 export function validatePlanForm(draft) {
   const errors = {};
   const isLockedFree = draft.code === 'FREE_DEFAULT' || draft.type === 'FREE';
@@ -88,6 +133,12 @@ export function validatePlanForm(draft) {
   return errors;
 }
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildHostPlanFilterOptions», «filterHostRows», «filterHistoryRows».
+ * H01203 được tham chiếu từ buildHostPlanFilterOptions, filterHostRows.
+ */
 export function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')
@@ -97,6 +148,12 @@ export function normalizeText(value) {
     .trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «plan && plan.type !== 'FREE' && plan.code !== 'FREE_DEFAULT' && plan.id != null», «access?.type === 'PAID'», «access.planId != null».
+ * Nhận «rows = []», «plans = []» từ bên gọi.
+ * Điểm gọi chính gồm «paidPlans.set», «paidPlans.has», «normalizeText», «options.push», «paidPlans.entries».
+ * H01204 được tham chiếu từ HostSubscriptionTable.
+ */
 export function buildHostPlanFilterOptions(rows = [], plans = []) {
   const options = [
     { value: 'ALL', label: 'Tất cả loại gói' },
@@ -132,6 +189,12 @@ export function buildHostPlanFilterOptions(rows = [], plans = []) {
   return options;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeFilter && typeFilter !== 'ALL'», «typeFilter === 'PAID' || typeFilter === 'LEGACY' || typeFilter === 'FREE'», «accessType !== typeFilter».
+ * Nhận «rows = []», «{ query = '', typeFilter = 'ALL' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeText», «rows.filter», «typeFilter.startsWith», «typeFilter.slice», «String», «haystack.includes».
+ * H01205 được tham chiếu từ HostSubscriptionTable.
+ */
 export function filterHostRows(rows = [], { query = '', typeFilter = 'ALL' } = {}) {
   const q = normalizeText(query);
   return rows.filter(row => {
@@ -156,6 +219,12 @@ export function filterHostRows(rows = [], { query = '', typeFilter = 'ALL' } = {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!access», «access.expiresAt», «access.type === 'LEGACY'».
+ * Nhận «access», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse».
+ * H01206 được tham chiếu từ HostSubscriptionTable.
+ */
 export function resolveCompactHostStatus(access, nowMs = Date.now()) {
   if (!access) {
     return {
@@ -207,6 +276,12 @@ export function resolveCompactHostStatus(access, nowMs = Date.now()) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «access?.expiresAt», «!hasValidExpiry», «startsText».
+ * Nhận «access», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «formatDateVi», «Date.parse», «Boolean».
+ * H01207 được tham chiếu từ HostSubscriptionTable, RevokeSubscriptionDialog.
+ */
 export function formatHostValidity(access, nowMs = Date.now()) {
   const startsText = formatDateVi(access?.startsAt);
   const expiresText = formatDateVi(access?.expiresAt);
@@ -235,6 +310,12 @@ export function formatHostValidity(access, nowMs = Date.now()) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter !== 'ALL' && status.key !== statusFilter», «!q».
+ * Nhận «rows = []», «hostLookup = new Map()», «{ query = '', statusFilter = 'ALL' } = {}», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeText», «rows.filter», «resolveHistoryStatus», «hostLookup.get», «haystack.includes».
+ * H01208 được tham chiếu từ SubscriptionHistoryTable.
+ */
 export function filterHistoryRows(rows = [], hostLookup = new Map(), { query = '', statusFilter = 'ALL' } = {}, nowMs = Date.now()) {
   const q = normalizeText(query);
   return rows.filter(row => {
@@ -249,6 +330,12 @@ export function filterHistoryRows(rows = [], hostLookup = new Map(), { query = '
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length».
+ * Nhận «name» · tên, «email» · địa chỉ thư điện tử từ bên gọi.
+ * Điểm gọi chính gồm «filter», «split», «trim», «String», «toUpperCase», «join».
+ * H01209 được tham chiếu từ AssignPlanDrawer, HostSubscriptionTable.
+ */
 export function initialsOf(name, email) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length) {

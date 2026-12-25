@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn.
+ * Phụ thuộc nội bộ gồm «InvoicePaymentQR.jsx», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «BillingSendModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «InvoicePreview».
+ * InvoicePreview.jsx · F00301 · docs/modules/M02.md.
+ */
 import InvoicePaymentQR from './InvoicePaymentQR.jsx';
 import {
   billStatuses,
@@ -8,8 +16,20 @@ import {
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «InvoicePreview».
+ * H01305 được tham chiếu từ InvoicePreview.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!preview», «isUtilitiesOnly», «snap.waterMode === 'METER'».
+ * Nhận «{ preview, propertyId, showSettingsLink = true }» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «Boolean», «formatRoomCode», «toLowerCase», «formatBillingMonth», «leaseDateLabel».
+ * Trả về cây giao diện cho React render.
+ */
 export default function InvoicePreview({ preview, propertyId, showSettingsLink = true }) {
   if (!preview) return null;
   const inv = preview.invoice || preview.invoicePreview;

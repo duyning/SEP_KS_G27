@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · báo cáo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityReportAnalysisRepository.java», «PostRepository.java», «ReportRepository.java», «AuthService.java», «CommunityReportAssistant.java», «GeminiCommunityScanner.java», «ServiceRegistrationService.java».
+ * Điểm đọc đầu tiên gồm «CommunityReportAssistantMatrixTest», «F», «close», «verdict», «assistantCases».
+ * CommunityReportAssistantMatrixTest.java · F01964 · docs/modules/M08.md. Bảng liên quan gồm reports, posts, community_report_analyses.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -13,16 +20,38 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · báo cáo.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityReportAssistantMatrixTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F implements AutoCloseable {
         CommunityReportAnalysisRepository jobs=mock(CommunityReportAnalysisRepository.class);ReportRepository reports=mock(ReportRepository.class);PostRepository posts=mock(PostRepository.class);PostMediaRepository media=mock(PostMediaRepository.class);CommunityReportEvidenceRepository evidence=mock(CommunityReportEvidenceRepository.class);GeminiCommunityScanner scanner=mock(GeminiCommunityScanner.class);AuthService auth=mock(AuthService.class);ApplicationEventPublisher events=mock(ApplicationEventPublisher.class);PlatformTransactionManager tx=mock(PlatformTransactionManager.class);
         CommunityReportAssistant s;Post p=post();User admin=user(2,UserRole.ADMIN);Report r=Report.builder().reportId(30).targetId(10).targetType(ReportTargetType.POST).status(ReportStatus.OPEN).reasonCode("INAPPROPRIATE").reason("allegation").reporter(user(3,UserRole.USER)).build();CommunityReportAnalysis j=CommunityReportAnalysis.builder().reportId(30).postId(10).state(State.QUEUED).generation(1).requestedAt(LocalDateTime.now().minusSeconds(120)).build();
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Đầu vào gồm «enabled» · cờ kích hoạt (boolean), «configured» (boolean).
+         * Thao tác chính đi qua «p.setStatus», «when», «auth.getCurrentUser», «scanner.configured», «scanner.modelName».
+         * H10234 · reports, posts, community_report_analyses.
+         */
         F(boolean enabled,boolean configured){p.setStatus(PostStatus.APPROVED);when(auth.getCurrentUser()).thenReturn(admin);when(scanner.configured()).thenReturn(configured);when(scanner.modelName()).thenReturn("test-model");when(tx.getTransaction(any())).thenReturn(mock(TransactionStatus.class));s=new CommunityReportAssistant(jobs,reports,posts,media,evidence,scanner,auth,JSON,events,tx,enabled,1000);
             when(reports.findByReportIdAndTargetType(30,ReportTargetType.POST)).thenReturn(Optional.of(r));when(reports.findTargetId(30,ReportTargetType.POST)).thenReturn(Optional.of(10));when(reports.findByTargetTypeAndTargetId(ReportTargetType.POST,10)).thenReturn(List.of(r));when(reports.lockForTarget(ReportTargetType.POST,10)).thenReturn(List.of(r));when(posts.findById(10)).thenReturn(Optional.of(p));when(posts.findForReview(10)).thenReturn(Optional.of(p));when(jobs.findByPostId(10)).thenReturn(List.of(j));when(jobs.lockById(30)).thenReturn(Optional.of(j));when(jobs.findById(30)).thenReturn(Optional.of(j));var entry=mock(CommunityReportAnalysisRepository.QueueId.class);when(entry.getReportId()).thenReturn(30);when(jobs.findFirstByStateOrderByRequestedAtAscReportIdAsc(State.QUEUED)).thenReturn(Optional.of(entry));
         }
+        /* Thao tác chính đi qua «s.stop». */
         public void close(){s.stop();}
     }
+    /*
+     * Thao tác chính đi qua «JSON.readTree», «JSON.writeValueAsString».
+     * Đầu vào gồm «assessment» (String), «rule» (String), «quote» (String), «quote2» (String), «reportQuote» (String).
+     * Trả về «tools.jackson.databind.JsonNode».
+     * Điểm gọi trong mã gồm «CommunityReportAssistantMatrixTest.assistantCases».
+     */
     static tools.jackson.databind.JsonNode verdict(String assessment,String rule,String quote,String quote2,String reportQuote){return JSON.readTree(JSON.writeValueAsString(Map.of("assessment",assessment,"rule",rule,"explanation","Test finding","postQuote",quote,"postQuote2",quote2,"reportQuote",reportQuote)));}
+    /*
+     * Thao tác chính đi qua «add», «when», «f.jobs.existsById», «f.s.submitted», «verify».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     */
     List<DynamicTest> assistantCases(){
         for(boolean enabled:List.of(false,true))for(boolean configured:List.of(false,true))for(boolean exists:List.of(false,true))add("CommunityReportAssistant.submitted","Normal","enabled="+enabled+", configured="+configured+", jobExists="+exists,"Idempotent job creation; QUEUED only when enabled/configured; otherwise DISABLED",()->{try(F f=new F(enabled,configured)){when(f.jobs.existsById(30)).thenReturn(exists);f.s.submitted(new CommunityReportSubmitted(30,10));verify(f.jobs,times(exists?0:1)).save(argThat(j->j.getReportId()==30&&j.getState()==(enabled&&configured?State.QUEUED:State.DISABLED)));}});
         for(String state:List.of("no-job","queued","ready-keep","ready-hide","ready-review","closed","deleted","hidden","stale","null-findings","failed"))add("CommunityReportAssistant.view","Normal","analysis="+state,"Resolve current analysis state and aggregate CLOSED/INCOMPLETE/KEEP/HIDE/ADMIN_REVIEW without changing reports",()->{

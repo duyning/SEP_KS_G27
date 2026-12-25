@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «management-ui.tsx», «property-gallery.tsx», «motion.ts», «auth-context.tsx», «host-context.tsx».
+ * Được tham chiếu từ «property.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FeatherName», «getBadgeStyle», «PropertyDetailContent», «checkDraft», «changeEntry», «handleOpenPropertyChange», «changeSection».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-detail-content.tsx · F01067 · docs/modules/M05.md.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect } from 'expo-router';
@@ -25,8 +34,15 @@ import { useReducedMotionPreference } from '@/constants/motion';
 import { Segments } from './management-ui';
 import { HostPropertyGallery } from './property-gallery';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reverificationRequired || status === 'PENDING' || status === 'NEEDS_SUPPLEMENT'», «status === 'REJECTED'», «status === 'VISIBLE' || status === 'APPROVED'».
+ * Nhận «status: string», «reverificationRequired?: boolean» từ bên gọi.
+ * Điểm gọi trong mã gồm «PropertyDetailContent».
+ * H04583 được tham chiếu từ PropertyDetailContent.
+ */
 function getBadgeStyle(status: string, reverificationRequired?: boolean) {
   if (reverificationRequired || status === 'PENDING' || status === 'NEEDS_SUPPLEMENT') {
     return { bg: '#FEF6E7', fg: '#9A5B0A', border: '#F7DFB3', icon: 'clock' as FeatherName };
@@ -40,14 +56,26 @@ function getBadgeStyle(status: string, reverificationRequired?: boolean) {
   return { bg: '#F1F5F3', fg: c.textSecondary, border: '#DCE5E1', icon: 'eye-off' as FeatherName };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «record.reverificationRequired», «record.displayStatus === 'NEEDS_SUPPLEMENT'», «reducedMotion».
+ * Nhận «{ record }: { record: HostProperty }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useFocusEffect», «useCallback [draftUserId, draftRegId]», «useMemo [record, hasLocalChangeDraft]».
+ * Điểm gọi chính gồm «useAuth», «useHost», «useReducedMotionPreference», «useState», «useRef», «checkDraft».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyDetailContent({ record }: { record: HostProperty }) {
   const { user } = useAuth();
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
+  /* Trạng thái «section» được cập nhật qua «setSection». K04520 · Nơi đặt lại gồm changeSection. */
   const [section, setSection] = useState<'info' | 'location' | 'documents'>('info');
+  /* Trạng thái «hasLocalChangeDraft» được cập nhật qua «setHasLocalChangeDraft». K04521 · Nơi đặt lại gồm checkDraft. */
   const [hasLocalChangeDraft, setHasLocalChangeDraft] = useState(false);
+  /* Giữ «scroll» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /* Giữ «scrollY» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollY = useRef(0);
+  /* Giữ «sectionsY» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const sectionsY = useRef(0);
 
   const draftUserId = user?.userId ?? null;
@@ -56,6 +84,13 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
   useFocusEffect(
     useCallback(() => {
       let ignore = false;
+      /*
+       * Các điều kiện ảnh hưởng đến kết quả gồm «!draftUserId || !draftRegId», «!ignore».
+       * Điểm gọi chính gồm «hasPropertyChangeDraft».
+       * Các lời gọi cập nhật gồm «setHasLocalChangeDraft».
+       * Điểm gọi trong mã gồm «PropertyDetailContent».
+       * H04585 được tham chiếu từ PropertyDetailContent.
+       */
       async function checkDraft() {
         if (!draftUserId || !draftRegId) {
           if (!ignore) setHasLocalChangeDraft(false);
@@ -71,11 +106,18 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
     }, [draftUserId, draftRegId])
   );
 
+  /* Tính lại «changeEntry» khi phụ thuộc thay đổi, gồm «record», «hasLocalChangeDraft». */
+  /* Điểm gọi chính gồm «resolvePropertyChangeEntry». */
   const changeEntry = useMemo(
     () => resolvePropertyChangeEntry(record, hasLocalChangeDraft),
     [record, hasLocalChangeDraft]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!changeEntry.visible || !changeEntry.registrationId», «changeEntry.propertyId», «changeEntry.mode === 'status'».
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04587 nhận thao tác từ E05235.
+   */
   const handleOpenPropertyChange = () => {
     if (!changeEntry.visible || !changeEntry.registrationId) return;
     router.push({
@@ -88,6 +130,13 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «scrollY.current > sectionsY.current».
+   * Nhận «next: string» từ bên gọi.
+   * Điểm gọi chính gồm «scroll.current.scrollTo».
+   * Các lời gọi cập nhật gồm «setSection».
+   * H04588 nhận thao tác từ E05237.
+   */
   const changeSection = (next: string) => {
     setSection(next as 'info' | 'location' | 'documents');
     if (scrollY.current > sectionsY.current) {
@@ -101,6 +150,8 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
     : listingLabels[record.displayStatus] || record.displayStatus;
 
   const isApproved = ['VISIBLE', 'APPROVED'].includes(record.displayStatus);
+  /* Tính lại «activeFieldNotes» khi phụ thuộc thay đổi, gồm «record.displayStatus», «record.fieldNotes». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «record.displayStatus === 'NEEDS_SUPPLEMENT'». */
   const activeFieldNotes = useMemo(
     () => (record.displayStatus === 'NEEDS_SUPPLEMENT' ? record.fieldNotes || {} : {}),
     [record.displayStatus, record.fieldNotes]
@@ -117,7 +168,7 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
     <ScrollView
       ref={scroll}
       style={s.scroll}
-      onScroll={e => {
+      /* onScroll của ScrollView chuyển tới xử lý nội tuyến. E05233. */ onScroll={e => {
         scrollY.current = e.nativeEvent.contentOffset.y;
       }}
       scrollEventThrottle={32}
@@ -128,7 +179,7 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
       refreshControl={
         <RefreshControl
           refreshing={host.loading}
-          onRefresh={() => {
+          /* onRefresh của RefreshControl chuyển tới host.store.refresh. E05234. */ onRefresh={() => {
             void host.store.refresh();
           }}
           tintColor={c.primary}
@@ -247,7 +298,7 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
               changeEntry.tone === 'error' && s.changeEntryErr,
               changeEntry.tone === 'pending' && s.changeEntryPending,
             ]}
-            onPress={handleOpenPropertyChange}
+            /* hiển thị phụ thuộc nhánh của changeEntry.visible · xét !changeEntry.visible || !changeEntry.registrationId. E05235 → H04587. */ onPress={handleOpenPropertyChange}
           >
             <View style={s.changeEntryTop}>
               <View style={s.changeEntryIcon}>
@@ -308,7 +359,7 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
       {/* Index 2 (Sticky): Segmented Menu — 3 tabs only */}
       <View
         style={s.sectionsBar}
-        onLayout={e => {
+        /* onLayout của View chuyển tới xử lý nội tuyến. E05236. */ onLayout={e => {
           sectionsY.current = e.nativeEvent.layout.y;
         }}
       >
@@ -319,7 +370,7 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
             ['documents', 'Hồ sơ'],
           ]}
           value={section}
-          onChange={changeSection}
+          /* xét scrollY.current > sectionsY.current · cập nhật qua setSection. E05237 → H04588. */ onChange={changeSection}
         />
       </View>
 
@@ -341,6 +392,11 @@ export function PropertyDetailContent({ record }: { record: HostProperty }) {
 /* Shared UI Building Blocks                                                   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «subtitle».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function CardSection({
   title,
   subtitle,
@@ -368,6 +424,12 @@ function CardSection({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «empty», «note».
+ * Nhận «{ label, value, note, }: { label: string value?: string | number | null note?: string }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «String».
+ * Trả về cây giao diện cho React render.
+ */
 function InfoField({
   label,
   value,
@@ -389,6 +451,10 @@ function InfoField({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ text }: { text: string }» từ bên gọi.
+ */
 function InlineNote({ text }: { text: string }) {
   return (
     <View style={s.inlineNote}>
@@ -405,6 +471,12 @@ function InlineNote({ text }: { text: string }) {
 /* Tab 1: Thông tin                                                            */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «r.contactPhone», «r.contactInfo», «notesByKey.contact».
+ * Nhận «{ record: r, notesByKey, }: { record: HostProperty notesByKey: Record<string, string> }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «Boolean», «r.amenities.map», «r.selectedRules.map», «propertyRule».
+ * Trả về cây giao diện cho React render.
+ */
 function InformationTab({
   record: r,
   notesByKey,
@@ -412,9 +484,15 @@ function InformationTab({
   record: HostProperty;
   notesByKey: Record<string, string>;
 }) {
+  /* Trạng thái «expanded» được cập nhật qua «setExpanded». K04529 · Ban đầu false. true là mở rộng, false là thu gọn. */
   const [expanded, setExpanded] = useState(false);
   const longDesc = Boolean(r.description && r.description.length > 240);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!r.contactPhone», «cleaned».
+   * Điểm gọi chính gồm «r.contactPhone.replace», «catch», «Linking.openURL».
+   * H04594 nhận thao tác từ E05238.
+   */
   const handleCallPhone = () => {
     if (!r.contactPhone) return;
     const cleaned = r.contactPhone.replace(/[^+0-9]/g, '');
@@ -434,7 +512,7 @@ function InformationTab({
           {r.contactPhone ? (
             <AnimatedPressable
               scaleTo={0.98}
-              onPress={handleCallPhone}
+              /* hiển thị phụ thuộc nhánh của r.contactPhone · xét !r.contactPhone. E05238 → H04594. */ onPress={handleCallPhone}
               accessibilityLabel={`Gọi điện thoại ${r.contactPhone}`}
               style={s.phonePill}
             >
@@ -489,7 +567,7 @@ function InformationTab({
               accessibilityLabel={expanded ? 'Thu gọn mô tả' : 'Xem thêm mô tả'}
               accessibilityState={{ expanded }}
               style={s.expandBtn}
-              onPress={() => setExpanded(!expanded)}
+              /* hiển thị phụ thuộc longDesc · cập nhật qua setExpanded. E05239. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setExpanded(!expanded)}
             >
               <Text style={s.expandBtnText}>{expanded ? 'Thu gọn' : 'Xem thêm'}</Text>
               <Feather
@@ -552,6 +630,14 @@ function InformationTab({
 /* Tab 2: Vị trí (Removed coordinates display)                                 */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «pointKey», «mapUrl && directionsUrl», «active».
+ * Nhận «{ record: r, notesByKey, }: { record: HostProperty notesByKey: Record<string, string> }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [mapUrl, directionsUrl]».
+ * Điểm gọi chính gồm «propertyCoordinates», «point.join», «useState», «catch», «then», «Promise.all».
+ * Các lời gọi cập nhật gồm «setAvailable».
+ * Trả về cây giao diện cho React render.
+ */
 function LocationTab({
   record: r,
   notesByKey,
@@ -566,14 +652,17 @@ function LocationTab({
     ? `https://www.google.com/maps/dir/?api=1&destination=${pointKey}`
     : null;
 
+  /* Trạng thái «available» được cập nhật qua «setAvailable» trong «LocationTab». */
   const [available, setAvailable] = useState<{
     map: string;
     directions: string;
     canMap: boolean;
     canDirections: boolean;
   } | null>(null);
+  /* Trạng thái «error» được cập nhật qua «setError». K04531 · Nơi đặt lại gồm openExternal. */
   const [error, setError] = useState<string | null>(null);
 
+  /* Hiệu ứng liên quan đến «catch», «then», «Promise.all» khi phụ thuộc thay đổi, gồm «mapUrl», «directionsUrl». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     let active = true;
     if (mapUrl && directionsUrl) {
@@ -597,6 +686,13 @@ function LocationTab({
     };
   }, [mapUrl, directionsUrl]);
 
+  /*
+   * Điểm gọi chính gồm «Linking.openURL».
+   * Nhận «url: string» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setError».
+   * Xử lý lỗi qua «catch».
+   * H04596 nhận thao tác từ E05240, E05241.
+   */
   const openExternal = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -626,7 +722,7 @@ function LocationTab({
                 scaleTo={0.97}
                 accessibilityLabel="Xem trên bản đồ"
                 style={s.mapPrimaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc available?.map === mapUrl && available.canMap · cập nhật qua setError. E05240 → H04596. */ onPress={() => {
                   void openExternal(mapUrl!);
                 }}
               >
@@ -640,7 +736,7 @@ function LocationTab({
                 scaleTo={0.97}
                 accessibilityLabel="Chỉ đường"
                 style={s.mapSecondaryBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc available?.directions === directionsUrl && available.canDirections · cập nhật qua setError. E05241 → H04596. */ onPress={() => {
                   void openExternal(directionsUrl!);
                 }}
               >
@@ -674,6 +770,12 @@ function LocationTab({
 /* Tab 3: Hồ sơ                                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasBackIdCard», «flagged», «isApproved».
+ * Nhận «{ record: r, notesByKey, }: { record: HostProperty notesByKey: Record<string, string> }» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «r.documents.some», «documentTypes.map», «r.documents.filter», «knownTypeKeys.has», «includes».
+ * Trả về cây giao diện cho React render.
+ */
 function DocumentsTab({
   record: r,
   notesByKey,

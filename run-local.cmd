@@ -1,3 +1,5 @@
+@REM Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. run-local.cmd · F01241 · docs/modules/M04.md.
+@REM Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «run-local».
 @echo off
 setlocal
 cd /d "%~dp0"

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «HlRcsApplicationTests» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «HlRcsApplicationTests», «request», «login», «post», «registerProfile», «newHostDemoAccountCanLoginAndStartsWithoutPropertyOrRegistration», «put».
+ * HlRcsApplicationTests.java · F01912 · docs/modules/M04.md.
+ */
 package org.hlrcs;
 
 import org.junit.jupiter.api.Test;
@@ -14,6 +20,10 @@ import java.net.http.HttpResponse;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
+/*
+ * Kiểm thử các trường hợp của «HlRcsApplicationTests».
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -24,6 +34,12 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
     private ObjectMapper objectMapper;
     private final HttpClient client = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «builder.header», «builder.GET».
+     * Đầu vào gồm «path» (String), «body» · nội dung gửi (String), «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HlRcsApplicationTests.login», «HlRcsApplicationTests.post», «HlRcsApplicationTests.newHostDemoAccountCanLoginAndStartsWithoutPropertyOrRegistration».
+     */
     private HttpResponse<String> request(String path, String body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
                 "http://localhost:" + environment.getProperty("local.server.port") + path));
@@ -33,6 +49,12 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «request», «assertEquals», «response.statusCode», «response.body», «objectMapper.readTree».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «password» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «HlRcsApplicationTests.newHostDemoAccountCanLoginAndStartsWithoutPropertyOrRegistration», «HlRcsApplicationTests.allActorApiPermissionsRemainEnforced», «HlRcsApplicationTests.profileUpdateAndPasswordPersistWithoutChangingAnotherUser».
+     */
     private String login(String email, String password) throws Exception {
         HttpResponse<String> response = request("/api/auth/login",
                 "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}", null);
@@ -40,10 +62,22 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         return objectMapper.readTree(response.body()).path("data").path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «request», «objectMapper.writeValueAsString».
+     * Đầu vào gồm «path» (String), «body» · nội dung gửi (Map<String, String>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HlRcsApplicationTests.registerProfile», «HlRcsApplicationTests.emailRegistrationRequiresVerifiedContactAndStrongPassword», «HlRcsApplicationTests.smsRegistrationAcceptsBothPhoneFormatsAndGrantsOnlyUserRole».
+     */
     private HttpResponse<String> post(String path, Map<String, String> body) throws Exception {
         return request("/api/auth/register" + path, objectMapper.writeValueAsString(body), null);
     }
 
+    /*
+     * Thao tác chính đi qua «post», «verifyContact», «assertEquals», «response.statusCode», «response.body».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «name» · tên (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «HlRcsApplicationTests.profileUpdateAndPasswordPersistWithoutChangingAnotherUser».
+     */
     private String registerProfile(String email, String name) throws Exception {
         var response = post("", Map.of("email", email, "fullName", name,
                 "password", "Original@123", "verificationToken", verifyContact(email)));
@@ -51,6 +85,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         return response.body();
     }
 
+    /* Thao tác chính đi qua «login», «request», «assertEquals», «objectMapper.readTree», «profile.body». T00881 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void newHostDemoAccountCanLoginAndStartsWithoutPropertyOrRegistration() throws Exception {
         String token = login("host-new@hlrcs.com", "123456");
@@ -68,6 +103,12 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertEquals(0, data.path("pendingRegistrationCount").asInt());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «HttpRequest.BodyPublishers.ofString», «builder.header».
+     * Đầu vào gồm «path» (String), «body» · nội dung gửi (String), «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HlRcsApplicationTests.allActorApiPermissionsRemainEnforced», «HlRcsApplicationTests.profileUpdateAndPasswordPersistWithoutChangingAnotherUser», «HlRcsApplicationTests.smsRegistrationAcceptsBothPhoneFormatsAndGrantsOnlyUserRole».
+     */
     private HttpResponse<String> put(String path, String body, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(
                 "http://localhost:" + environment.getProperty("local.server.port") + path))
@@ -77,6 +118,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «login», «assertEquals», «request», «put». T00882 đối chiếu qua assertEquals. */
     @Test
     void allActorApiPermissionsRemainEnforced() throws Exception {
         String[] emails = {"user@hlrcs.com", "host@hlrcs.com", "staff@hlrcs.com", "admin@hlrcs.com"};
@@ -91,6 +133,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertEquals(401, put("/api/auth/profile", "{\"fullName\":\"Not authenticated\"}", null).statusCode());
     }
 
+    /* Thao tác chính đi qua «Long.toString», «System.nanoTime», «registerProfile», «objectMapper.readTree», «put». T00883 đối chiếu qua assertEquals. */
     @Test
     void profileUpdateAndPasswordPersistWithoutChangingAnotherUser() throws Exception {
         String suffix = Long.toString(System.nanoTime());
@@ -114,10 +157,12 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertEquals(200, request("/api/auth/me", null, login(emailB, "Original@123")).statusCode());
     }
 
+    /* Xử lý «contextLoads» trong phạm vi «HlRcsApplicationTests». */
     @Test
     void contextLoads() {
     }
 
+    /* Thao tác chính đi qua «request», «assertEquals», «response.statusCode», «path.substring», «response.headers». T00885 đối chiếu qua assertEquals, assertNull. */
     @Test
     void legacyPagesRedirectToReactAndOldHtmlIsRemoved() throws Exception {
         for (String path : new String[]{"/login.html", "/register.html"}) {
@@ -129,12 +174,14 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertNull(getClass().getResource("/static/register.html"));
     }
 
+    /* Thao tác chính đi qua «login», «assertEquals», «request». T00886 đối chiếu qua assertEquals. */
     @Test
     void loginSupportsPhoneNumber() throws Exception {
         String token = login("0987654324", "123456");
         assertEquals(200, request("/api/auth/me", null, token).statusCode());
     }
 
+    /* Thao tác chính đi qua «login», «request», «assertEquals», «response.statusCode», «objectMapper.readTree». T00887 đối chiếu qua assertEquals. */
     @Test
     void loginAndProfileUseDatabaseAndJwt() throws Exception {
         String token = login("admin@hlrcs.com", "admin123");
@@ -144,6 +191,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertEquals(200, request("/api/test/admin", null, token).statusCode());
     }
 
+    /* Thao tác chính đi qua «request», «assertEquals», «unauthorized.statusCode», «assertFalse», «objectMapper.readTree». T00888 đối chiếu qua assertEquals, assertFalse. */
     @Test
     void unauthorizedAndForbiddenResponsesAreJson() throws Exception {
         HttpResponse<String> unauthorized = request("/api/test/admin", null, null);
@@ -155,6 +203,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertFalse(objectMapper.readTree(forbidden.body()).path("success").asBoolean());
     }
 
+    /* Thao tác chính đi qua «captureCode», «assertEquals», «post», «sent.statusCode», «sent.body». T00889 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void emailRegistrationRequiresVerifiedContactAndStrongPassword() throws Exception {
         String email = "new-user@hlrcs.test";
@@ -184,6 +233,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
         assertEquals(400, post("", body).statusCode());
     }
 
+    /* Thao tác chính đi qua «captureCode», «assertEquals», «post», «code.get», «verified.statusCode». T00890 đối chiếu qua assertEquals, assertFalse. */
     @Test
     void smsRegistrationAcceptsBothPhoneFormatsAndGrantsOnlyUserRole() throws Exception {
         String phone = "0355550141";
@@ -208,6 +258,7 @@ class HlRcsApplicationTests extends RegistrationOtpTestSupport {
                 Map.of("fullName", "Other User", "phoneNumber", international)), otherUser).statusCode());
     }
 
+    /* Thao tác chính đi qua «captureCode», «assertEquals», «post», «code.get». T00891 đối chiếu qua assertEquals. */
     @Test
     void tooManyWrongCodesInvalidatesChallenge() throws Exception {
         String email = "wrong-otp@hlrcs.test";

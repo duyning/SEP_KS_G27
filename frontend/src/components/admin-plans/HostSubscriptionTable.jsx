@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · gói sử dụng.
+ * Phụ thuộc nội bộ gồm «admin-plan-helpers.js», «pagination.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostPlanCell», «HostRowActionMenu», «handlePointer», «handleKey», «HostSubscriptionTableSkeleton», «HostSubscriptionTable», «filterOptions».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostSubscriptionTable.jsx · F00276 · docs/modules/M07.md.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -27,6 +36,11 @@ import {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «type === 'LEGACY'», «type === 'PAID'».
+ * Nhận «{ access }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function HostPlanCell({ access }) {
   const type = access?.type || 'FREE';
   const name = access?.name || 'Free';
@@ -72,17 +86,38 @@ function HostPlanCell({ access }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «!canRevoke», «placement».
+ * Nhận «{ host, busy, isOpen, placement, onToggle, onClose, onRevoke }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen, onClose]».
+ * Điểm gọi chính gồm «useRef», «document.addEventListener».
+ * Trả về cây giao diện cho React render.
+ */
 function HostRowActionMenu({ host, busy, isOpen, placement, onToggle, onClose, onRevoke }) {
+  /* Giữ «menuRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const menuRef = useRef(null);
+  /* Giữ «triggerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const triggerRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «onClose», «event.preventDefault», «document.addEventListener» khi phụ thuộc thay đổi, gồm «isOpen», «onClose». Hàm trả về phụ trách dọn dẹp. K01289 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!isOpen) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!menuRef.current?.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «menuRef.current.contains», «onClose».
+     */
     const handlePointer = event => {
       if (!menuRef.current?.contains(event.target)) onClose();
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «event.preventDefault», «onClose», «triggerRef.current.focus».
+     */
     const handleKey = event => {
       if (event.key === 'Escape') {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         onClose();
         triggerRef.current?.focus();
@@ -110,7 +145,7 @@ function HostRowActionMenu({ host, busy, isOpen, placement, onToggle, onClose, o
         aria-haspopup="menu"
         aria-expanded={isOpen}
         disabled={busy}
-        onClick={onToggle}
+        /* «Thao tác khác» · khóa khi busy. E01229. */ onClick={onToggle}
       >
         <MoreHorizontal size={16} aria-hidden="true" />
       </button>
@@ -122,7 +157,7 @@ function HostRowActionMenu({ host, busy, isOpen, placement, onToggle, onClose, o
             role="menuitem"
             className="ahp-row-menu-item is-danger"
             disabled={busy}
-            onClick={() => {
+            /* khóa khi busy · hiển thị phụ thuộc isOpen. E01230. */ onClick={() => {
               onClose();
               onRevoke(host);
             }}
@@ -136,6 +171,7 @@ function HostRowActionMenu({ host, busy, isOpen, placement, onToggle, onClose, o
   );
 }
 
+/* Trả về cây giao diện cho React render. */
 function HostSubscriptionTableSkeleton() {
   return (
     <div className="ahp-table-scroll" role="status" aria-label="Đang tải danh sách chủ trọ">
@@ -175,6 +211,13 @@ function HostSubscriptionTableSkeleton() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filterOptions.some(opt => opt.value === planFilter)», «filtered.length», «loading && rows.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [rows, plans]», «useMemo [rows, query, activePlanFilter]».
+ * Điểm gọi chính gồm «useState», «buildHostPlanFilterOptions», «filterOptions.some», «filterHostRows», «filtered.slice», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostSubscriptionTable({
   rows = [],
   plans = [],
@@ -185,12 +228,19 @@ export default function HostSubscriptionTable({
   onGrantHost,
   onRevokeHost,
 }) {
+  /* Trạng thái «query» · truy vấn được cập nhật qua «setQuery». K01290 · Nơi đặt lại gồm resetFilters. */
   const [query, setQuery] = useState('');
+  /* Trạng thái «planFilter» được cập nhật qua «setPlanFilter». K01291 · Nơi đặt lại gồm resetFilters. */
   const [planFilter, setPlanFilter] = useState('ALL');
+  /* Trạng thái «page» · trang kết quả được cập nhật qua «setPage». K01292 · Nơi đặt lại gồm resetFilters. */
   const [page, setPage] = useState(1);
+  /* Trạng thái «pageSize» được cập nhật qua «setPageSize». */
   const [pageSize, setPageSize] = useState(10);
+  /* Trạng thái «openMenuHostId» được cập nhật qua «setOpenMenuHostId». */
   const [openMenuHostId, setOpenMenuHostId] = useState(null);
 
+  /* Tính lại «filterOptions» khi phụ thuộc thay đổi, gồm «rows», «plans». */
+  /* Điểm gọi chính gồm «buildHostPlanFilterOptions». */
   const filterOptions = useMemo(
     () => buildHostPlanFilterOptions(rows, plans),
     [rows, plans]
@@ -201,6 +251,8 @@ export default function HostSubscriptionTable({
     ? planFilter
     : 'ALL';
 
+  /* Tính lại «filtered» khi phụ thuộc thay đổi, gồm «rows», «query», «activePlanFilter». */
+  /* Điểm gọi chính gồm «filterHostRows». */
   const filtered = useMemo(
     () => filterHostRows(rows, { query, typeFilter: activePlanFilter }),
     [rows, query, activePlanFilter]
@@ -214,6 +266,11 @@ export default function HostSubscriptionTable({
   const displayEnd = Math.min(startIdx + pageSize, filtered.length);
   const hasFilters = Boolean(query.trim()) || activePlanFilter !== 'ALL';
 
+  /*
+   * Xử lý «resetFilters» trong phạm vi chủ trọ · gói sử dụng.
+   * Các lời gọi cập nhật gồm «setQuery», «setPlanFilter», «setPage».
+   * H01178 nhận thao tác từ E01234, E01236.
+   */
   function resetFilters() {
     setQuery('');
     setPlanFilter('ALL');
@@ -240,7 +297,7 @@ export default function HostSubscriptionTable({
               aria-label="Tìm tên, email, mã chủ trọ hoặc tên gói"
               placeholder="Tìm tên, email, mã chủ trọ hoặc tên gói..."
               value={query}
-              onChange={e => {
+              /* «Tìm tên, email, mã chủ trọ hoặc tên gói» · cập nhật qua setQuery, setPage. E01231. */ onChange={e => {
                 setQuery(e.target.value);
                 setPage(1);
               }}
@@ -250,7 +307,7 @@ export default function HostSubscriptionTable({
                 type="button"
                 className="ahp-clear-btn"
                 aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => {
+                /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc query · cập nhật qua setQuery, setPage. E01232. */ onClick={() => {
                   setQuery('');
                   setPage(1);
                 }}
@@ -264,7 +321,7 @@ export default function HostSubscriptionTable({
             className="ahp-select-filter ahp-hosts-plan-select"
             aria-label="Lọc theo gói sử dụng"
             value={activePlanFilter}
-            onChange={e => {
+            /* «Lọc theo gói sử dụng» · cập nhật qua setPlanFilter, setPage. E01233. */ onChange={e => {
               setPlanFilter(e.target.value);
               setPage(1);
             }}
@@ -285,7 +342,7 @@ export default function HostSubscriptionTable({
               <button
                 type="button"
                 className="ahp-btn ahp-btn-ghost ahp-btn-sm"
-                onClick={resetFilters}
+                /* hiển thị phụ thuộc hasFilters · cập nhật qua setQuery, setPlanFilter, setPage. E01234 → H01178. */ onClick={resetFilters}
               >
                 <RotateCcw size={13} aria-hidden="true" />
                 <span>Xóa bộ lọc</span>
@@ -305,7 +362,7 @@ export default function HostSubscriptionTable({
             <h3>Không tải được danh sách chủ trọ</h3>
             <p>{error}</p>
             {onRetry && (
-              <button type="button" className="ahp-btn ahp-btn-secondary" onClick={onRetry}>
+              <button type="button" className="ahp-btn ahp-btn-secondary" /* hiển thị phụ thuộc onRetry. E01235. Tra nơi truyền E02641. */ onClick={onRetry}>
                 <RefreshCw size={14} aria-hidden="true" />
                 <span>Thử lại</span>
               </button>
@@ -328,7 +385,7 @@ export default function HostSubscriptionTable({
             </div>
             <h3>Không tìm thấy chủ trọ</h3>
             <p>Thử thay đổi từ khóa hoặc bộ lọc.</p>
-            <button type="button" className="ahp-btn ahp-btn-secondary" onClick={resetFilters}>
+            <button type="button" className="ahp-btn ahp-btn-secondary" /* hiển thị phụ thuộc nhánh của filtered.length === 0 · cập nhật qua setQuery, setPlanFilter, setPage. E01236 → H01178. */ onClick={resetFilters}>
               <RotateCcw size={14} aria-hidden="true" />
               <span>Xóa bộ lọc</span>
             </button>
@@ -406,7 +463,7 @@ export default function HostSubscriptionTable({
                             <button
                               type="button"
                               className="ahp-btn ahp-btn-secondary ahp-btn-sm"
-                              onClick={() => onGrantHost(host.id)}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của filtered.length === 0. E01237. Tra nơi truyền E02642. */ onClick={() => onGrantHost(host.id)}
                               disabled={busy}
                             >
                               <UserPlus size={14} aria-hidden="true" />
@@ -418,11 +475,11 @@ export default function HostSubscriptionTable({
                               busy={busy}
                               isOpen={openMenuHostId === host.id}
                               placement={visible.length === 1 ? 'left' : rowIdx >= visible.length - 1 ? 'up' : ''}
-                              onToggle={() =>
+                              /* hiển thị phụ thuộc nhánh của filtered.length === 0 · cập nhật qua setOpenMenuHostId. E01238. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() =>
                                 setOpenMenuHostId(prev => (prev === host.id ? null : host.id))
                               }
-                              onClose={() => setOpenMenuHostId(null)}
-                              onRevoke={onRevokeHost}
+                              /* hiển thị phụ thuộc nhánh của filtered.length === 0 · cập nhật qua setOpenMenuHostId. E01239. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setOpenMenuHostId(null)}
+                              /* hiển thị phụ thuộc nhánh của filtered.length === 0. E01240. Tra nơi truyền E02643. */ onRevoke={onRevokeHost}
                             />
                           </div>
                         </td>
@@ -447,7 +504,7 @@ export default function HostSubscriptionTable({
                   <select
                     aria-label="Số bản ghi mỗi trang"
                     value={pageSize}
-                    onChange={e => {
+                    /* «Số bản ghi mỗi trang» · hiển thị phụ thuộc nhánh của filtered.length === 0 · cập nhật qua setPageSize, setPage. E01241. */ onChange={e => {
                       setPageSize(Number(e.target.value));
                       setPage(1);
                     }}
@@ -466,7 +523,7 @@ export default function HostSubscriptionTable({
                       aria-label="Trang trước"
                       title="Trang trước"
                       disabled={safePage <= 1}
-                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      /* «Trang trước» · khóa khi safePage <= 1 · hiển thị phụ thuộc totalPages > 1 · cập nhật qua setPage. E01242. */ onClick={() => setPage(p => Math.max(1, p - 1))}
                     >
                       <ChevronLeft size={15} aria-hidden="true" />
                     </button>
@@ -480,7 +537,7 @@ export default function HostSubscriptionTable({
                           type="button"
                           className={`ahp-page-btn ${item === safePage ? 'is-active' : ''}`}
                           aria-current={item === safePage ? 'page' : undefined}
-                          onClick={() => setPage(item)}
+                          /* hiển thị phụ thuộc nhánh của typeof item === 'string' · cập nhật qua setPage. E01243. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPage(item)}
                         >
                           {item}
                         </button>
@@ -493,7 +550,7 @@ export default function HostSubscriptionTable({
                       aria-label="Trang sau"
                       title="Trang sau"
                       disabled={safePage >= totalPages}
-                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      /* «Trang sau» · khóa khi safePage >= totalPages · hiển thị phụ thuộc totalPages > 1 · cập nhật qua setPage. E01244. */ onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                     >
                       <ChevronRight size={15} aria-hidden="true" />
                     </button>

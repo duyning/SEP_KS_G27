@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ · đăng ký cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «service-category-grid.tsx», «motion.ts», «services-marketplace.ts».
+ * Được tham chiếu từ «register.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CategorySelectSheet», «ServiceAreaMultiSelectSheet», «visibleAreas», «toggleAll», «toggleArea», «ServiceRegistrationReviewSheet», «ReviewRow».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * service-registration-sheets.tsx · F01107 · docs/modules/M04.md.
+ */
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -40,6 +49,12 @@ const SVC_INK = '#173B33';
 const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «reduceMotion», «FadeIn.duration», «FadeOut.duration», «easing», «SlideInDown.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function CategorySelectSheet({
   visible,
   categories,
@@ -57,14 +72,14 @@ export function CategorySelectSheet({
   if (!visible) return null;
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent animationType="none" /* onRequestClose của Modal chuyển tới onClose. E05885. Tra nơi truyền E04515. */ onRequestClose={onClose}>
       <View style={s.modalRoot}>
         <Animated.View
           entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05886. Tra nơi truyền E04515. */ onPress={onClose} />
         </Animated.View>
         <Animated.View
           entering={SlideInDown.duration(230).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
@@ -74,7 +89,7 @@ export function CategorySelectSheet({
           <View style={s.handleWrap}><View style={s.handle} /></View>
           <View style={s.header}>
             <Text style={s.title}>Chọn danh mục dịch vụ</Text>
-            <AnimatedPressable style={s.closeBtn} onPress={onClose} accessibilityLabel="Đóng">
+            <AnimatedPressable style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05887. Tra nơi truyền E04515. */ onPress={onClose} accessibilityLabel="Đóng">
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -90,7 +105,7 @@ export function CategorySelectSheet({
                   style={[s.catRow, active && s.catRowActive]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  onPress={() => {
+                  /* onPress của AnimatedPressable chuyển tới triggerHaptic, onSelect, onClose. E05888 → H04970. Tra nơi truyền E04514, E04515. */ onPress={() => {
                     void triggerHaptic('selection');
                     onSelect(cat.categoryId);
                     onClose();
@@ -111,6 +126,13 @@ export function CategorySelectSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!q», «!visible», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [search]».
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «Boolean», «initialCustomText.trim», «trim», «toLowerCase».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceAreaMultiSelectSheet({
   visible,
   initialAllAreas,
@@ -127,12 +149,22 @@ export function ServiceAreaMultiSelectSheet({
   onApply: (next: { allAreas: boolean; selectedAreas: string[]; customAreasText: string }) => void;
 }) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «search» được cập nhật qua «setSearch». */
   const [search, setSearch] = useState('');
+  /* Trạng thái «allAreas» được cập nhật qua «setAllAreas». K04976 · Nơi đặt lại gồm toggleAll, toggleArea. */
   const [allAreas, setAllAreas] = useState(initialAllAreas);
+  /* Trạng thái «selected» được cập nhật qua «setSelected». K04977 · Nơi đặt lại gồm toggleAll, toggleArea. */
   const [selected, setSelected] = useState<string[]>(initialSelected);
+  /* Trạng thái «customEnabled» được cập nhật qua «setCustomEnabled». K04978 · Nơi đặt lại gồm toggleAll. */
   const [customEnabled, setCustomEnabled] = useState(Boolean(initialCustomText.trim()));
+  /* Trạng thái «customText» được cập nhật qua «setCustomText». K04979 · Nơi đặt lại gồm toggleAll. */
   const [customText, setCustomText] = useState(initialCustomText);
 
+  /* Tính lại «visibleAreas» khi phụ thuộc thay đổi, gồm «search». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!q».
+   * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «search.normalize», «REGISTRATION_STANDARD_AREAS.filter», «includes».
+   */
   const visibleAreas = useMemo(() => {
     const q = search
       .normalize('NFD')
@@ -153,6 +185,12 @@ export function ServiceAreaMultiSelectSheet({
 
   if (!visible) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allAreas».
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setAllAreas», «setSelected», «setCustomEnabled», «setCustomText».
+   * H04917 nhận thao tác từ E05896.
+   */
   const toggleAll = () => {
     void triggerHaptic('selection');
     if (allAreas) {
@@ -165,6 +203,13 @@ export function ServiceAreaMultiSelectSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.includes(area)».
+   * Nhận «area: string» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic», «prev.includes», «prev.filter».
+   * Các lời gọi cập nhật gồm «setAllAreas», «setSelected».
+   * H04918 nhận thao tác từ E05897.
+   */
   const toggleArea = (area: string) => {
     void triggerHaptic('selection');
     setAllAreas(false);
@@ -172,7 +217,7 @@ export function ServiceAreaMultiSelectSheet({
   };
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent animationType="none" /* onRequestClose của Modal chuyển tới onClose. E05889. Tra nơi truyền E04516. */ onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={s.modalRoot}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -182,7 +227,7 @@ export function ServiceAreaMultiSelectSheet({
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05890. Tra nơi truyền E04516. */ onPress={onClose} />
         </Animated.View>
 
         <Animated.View
@@ -196,7 +241,7 @@ export function ServiceAreaMultiSelectSheet({
               <Text style={s.title}>Chọn khu vực phục vụ</Text>
               <Text style={s.sub}>Chọn một hoặc nhiều khu vực bạn có thể hỗ trợ</Text>
             </View>
-            <AnimatedPressable style={s.closeBtn} onPress={onClose} accessibilityLabel="Đóng">
+            <AnimatedPressable style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05891. Tra nơi truyền E04516. */ onPress={onClose} accessibilityLabel="Đóng">
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -205,13 +250,13 @@ export function ServiceAreaMultiSelectSheet({
             <Feather name="search" size={16} color={SVC_MUTED} />
             <TextInput
               value={search}
-              onChangeText={setSearch}
+              /* «Tìm khu vực tại Hòa Lạc...» · cập nhật qua setSearch. E05892. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearch}
               placeholder="Tìm khu vực tại Hòa Lạc..."
               placeholderTextColor={c.placeholder}
               style={s.searchInput}
             />
             {search.length > 0 && (
-              <Pressable onPress={() => setSearch('')} style={{ padding: 4 }}>
+              <Pressable /* hiển thị phụ thuộc search.length > 0 · cập nhật qua setSearch. E05893. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearch('')} style={{ padding: 4 }}>
                 <Feather name="x" size={15} color={SVC_MUTED} />
               </Pressable>
             )}
@@ -220,7 +265,7 @@ export function ServiceAreaMultiSelectSheet({
           <View style={s.quickSelectBar}>
             <AnimatedPressable
               style={s.quickLinkBtn}
-              onPress={() => {
+              /* cập nhật qua setAllAreas, setSelected, setCustomEnabled. E05894 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 setAllAreas(true);
                 setSelected([]);
@@ -232,7 +277,7 @@ export function ServiceAreaMultiSelectSheet({
             </AnimatedPressable>
             <AnimatedPressable
               style={s.quickLinkBtn}
-              onPress={() => {
+              /* cập nhật qua setAllAreas, setSelected, setCustomEnabled. E05895 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 setAllAreas(false);
                 setSelected([]);
@@ -249,7 +294,7 @@ export function ServiceAreaMultiSelectSheet({
             <AnimatedPressable
               scaleTo={0.99}
               style={[s.checkRow, allAreas && s.checkRowActive]}
-              onPress={toggleAll}
+              /* xét allAreas · cập nhật qua setAllAreas, setSelected, setCustomEnabled. E05896 → H04917. */ onPress={toggleAll}
             >
               <View style={[s.checkbox, allAreas && s.checkboxActive]}>
                 {allAreas && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -269,7 +314,7 @@ export function ServiceAreaMultiSelectSheet({
                   key={area}
                   scaleTo={0.99}
                   style={[s.checkRow, active && s.checkRowActive]}
-                  onPress={() => toggleArea(area)}
+                  /* xét prev.includes(area) · cập nhật qua setAllAreas, setSelected. E05897 → H04918. */ onPress={() => toggleArea(area)}
                 >
                   <View style={[s.checkbox, active && s.checkboxActive]}>
                     {active && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -283,7 +328,7 @@ export function ServiceAreaMultiSelectSheet({
             <AnimatedPressable
               scaleTo={0.99}
               style={[s.checkRow, customEnabled && !allAreas && s.checkRowActive]}
-              onPress={() => {
+              /* cập nhật qua setAllAreas, setCustomEnabled, setCustomText. E05898 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 setAllAreas(false);
                 setCustomEnabled(prev => {
@@ -303,7 +348,7 @@ export function ServiceAreaMultiSelectSheet({
             {customEnabled && !allAreas && (
               <TextInput
                 value={customText}
-                onChangeText={setCustomText}
+                /* «VD: Phú Cát, Đông Xuân (tối đa 5 khu vực, cách nhau dấu phẩy)» · hiển thị phụ thuộc customEnabled && !allAreas · cập nhật qua setCustomText. E05899. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setCustomText}
                 maxLength={500}
                 placeholder="VD: Phú Cát, Đông Xuân (tối đa 5 khu vực, cách nhau dấu phẩy)"
                 placeholderTextColor={c.placeholder}
@@ -313,12 +358,12 @@ export function ServiceAreaMultiSelectSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable style={s.secondaryBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05900. Tra nơi truyền E04516. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={s.primaryBtn}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onApply, customText.trim, onClose. E05901 → H04970. Tra nơi truyền E04517, E04516. */ onPress={() => {
                 void triggerHaptic('selection');
                 onApply({
                   allAreas,
@@ -337,6 +382,12 @@ export function ServiceAreaMultiSelectSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «pricingType === 'NEGOTIABLE'», «pricingType === 'FIXED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «Number», «priceText.replace», «formatServicePrice», «reduceMotion», «FadeIn.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceRegistrationReviewSheet({
   visible,
   busy,
@@ -402,7 +453,7 @@ export function ServiceRegistrationReviewSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05902. Tra nơi truyền E04519. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -412,7 +463,7 @@ export function ServiceRegistrationReviewSheet({
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={() => { if (!busy) onClose(); }} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05903. Tra nơi truyền E04519. */ onPress={() => { if (!busy) onClose(); }} />
         </Animated.View>
 
         <Animated.View
@@ -426,7 +477,7 @@ export function ServiceRegistrationReviewSheet({
               <Text style={s.title}>Kiểm tra hồ sơ trước khi gửi</Text>
               <Text style={s.sub}>Xác nhận đầy đủ thông tin trước khi nộp xét duyệt</Text>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy. E05904. Tra nơi truyền E04519. */ onPress={onClose}>
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -436,7 +487,7 @@ export function ServiceRegistrationReviewSheet({
             <View style={s.reviewBlock}>
               <View style={s.reviewHead}>
                 <Text style={s.reviewGroupTitle}>1. Thông tin dịch vụ</Text>
-                <AnimatedPressable disabled={busy} onPress={() => onEditStep(1)}>
+                <AnimatedPressable disabled={busy} /* khóa khi busy. E05905. Tra nơi truyền E04518. */ onPress={() => onEditStep(1)}>
                   <Text style={s.editLink}>Chỉnh sửa</Text>
                 </AnimatedPressable>
               </View>
@@ -450,7 +501,7 @@ export function ServiceRegistrationReviewSheet({
             <View style={s.reviewBlock}>
               <View style={s.reviewHead}>
                 <Text style={s.reviewGroupTitle}>2. Giá & Khu vực</Text>
-                <AnimatedPressable disabled={busy} onPress={() => onEditStep(2)}>
+                <AnimatedPressable disabled={busy} /* khóa khi busy. E05906. Tra nơi truyền E04518. */ onPress={() => onEditStep(2)}>
                   <Text style={s.editLink}>Chỉnh sửa</Text>
                 </AnimatedPressable>
               </View>
@@ -465,7 +516,7 @@ export function ServiceRegistrationReviewSheet({
             <View style={s.reviewBlock}>
               <View style={s.reviewHead}>
                 <Text style={s.reviewGroupTitle}>3. Liên hệ & Xác minh</Text>
-                <AnimatedPressable disabled={busy} onPress={() => onEditStep(3)}>
+                <AnimatedPressable disabled={busy} /* khóa khi busy. E05907. Tra nơi truyền E04518. */ onPress={() => onEditStep(3)}>
                   <Text style={s.editLink}>Chỉnh sửa</Text>
                 </AnimatedPressable>
               </View>
@@ -490,13 +541,13 @@ export function ServiceRegistrationReviewSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable disabled={busy} style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.secondaryBtn} /* khóa khi busy. E05908. Tra nơi truyền E04519. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Quay lại</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy}
               style={[s.primaryBtn, busy && { opacity: 0.7 }]}
-              onPress={onSubmit}
+              /* khóa khi busy. E05909. Tra nơi truyền E04520. */ onPress={onSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -514,6 +565,11 @@ export function ServiceRegistrationReviewSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «multiline».
+ * Nhận «{ label, value, multiline = false, }: { label: string value: string multiline?: boolean }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function ReviewRow({
   label,
   value,

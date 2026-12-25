@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác nhà trọ · đăng ký cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «become-host.tsx», «property-change.tsx», «property-registration.tsx», «[roomTypeId].tsx», «onboarding-stage2-form.tsx», «onboarding-supplement-sheet.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DocumentKey», «RegistrationValues», «RegistrationAsset», «RegistrationFiles», «RegistrationField», «RegistrationErrors», «registrationValues».
+ * property-registration.ts · F01178 · docs/modules/M05.md.
+ */
 export const PROPERTY_TYPES = ['Nhà trọ truyền thống / Phòng trọ sinh viên', 'Chung cư mini', 'Căn hộ dịch vụ / Studio', 'Homestay'];
 export const PROPERTY_AREAS = ['Tân Xã', 'Thạch Hòa', 'Bình Yên', 'Khu Công nghệ cao Hòa Lạc', 'Hòa Lạc', 'Hạ Bằng'];
 export const AMENITIES = [['parking', 'Bãi để xe máy có mái che'], ['fingerprint', 'Cổng khóa vân tay / Thẻ từ'], ['camera', 'Camera an ninh 24/7'], ['flexibleHours', 'Giờ giấc tự do 24/7'], ['fireSafety', 'Hệ thống PCCC đạt chuẩn'], ['separateOwner', 'Không chung chủ'], ['wifi', 'Wifi 6 toàn tòa nhà'], ['laundry', 'Máy giặt dùng chung'], ['drying', 'Sân phơi đồ có mái che'], ['cleaning', 'Vệ sinh hành lang định kỳ'], ['water', 'Hệ thống lọc nước tổng'], ['elevator', 'Thang máy di chuyển'], ['security', 'Bảo vệ / Người trực quản lý'], ['emergencyExit', 'Lối thoát nạn riêng'], ['emergencyLighting', 'Đèn sự cố & Biển chỉ dẫn thoát nạn'], ['wasteCollection', 'Khu tập kết rác & Thu gom định kỳ'], ['bicycleParking', 'Chỗ để xe đạp'], ['commonArea', 'Khu sinh hoạt chung']];
@@ -10,18 +17,24 @@ export const DOCUMENTS = [
 ] as const;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const DOCUMENT_TYPES = [...PHOTO_TYPES, 'application/pdf'];
+/* Khai báo cấu trúc dữ liệu dùng cho tài liệu. */
 export type DocumentKey = (typeof DOCUMENTS)[number][0];
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export interface RegistrationValues {
   name: string; propertyType: string; description: string; managerName: string;
   contactPhone: string; zaloPhone: string; commune: string; addressDetail: string;
   nearby: string; latitude?: string; longitude?: string; amenities: string[];
   selectedRules: string[]; rules: string; termsAccepted: boolean;
 }
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký · tệp. */
 export interface RegistrationAsset {
   uri: string; fileName?: string | null; mimeType?: string | null; fileSize?: number; file?: File;
 }
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export interface RegistrationFiles extends Record<DocumentKey, RegistrationAsset | null> { photos: RegistrationAsset[] }
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export type RegistrationField = keyof RegistrationValues | keyof RegistrationFiles;
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export type RegistrationErrors = Partial<Record<RegistrationField, string>>;
 export const emptyFiles: RegistrationFiles = { photos: [], ownership: null, idCard: null, fireSafety: null };
 export const quietHours = /^quietHours(?::((?:[01]\d|2[0-3]):[0-5]\d))?$/;
@@ -33,6 +46,11 @@ export const FIELD_STEPS: readonly (readonly RegistrationField[])[] = [
   ['amenities', 'selectedRules', 'rules'], ['photos'], ['ownership', 'idCard', 'fireSafety'], ['termsAccepted'],
 ];
 
+/*
+ * Xử lý «registrationValues» trong phạm vi đăng ký.
+ * Nhận «user?: { fullName?: string phoneNumber?: string }» từ bên gọi.
+ * H05479 được tham chiếu từ BecomeHostScreen, bootstrap.
+ */
 export function registrationValues(user?: { fullName?: string; phoneNumber?: string }): RegistrationValues {
   return {
     name: '', propertyType: PROPERTY_TYPES[0], description: '', managerName: user?.fullName || '',
@@ -41,14 +59,33 @@ export function registrationValues(user?: { fullName?: string; phoneNumber?: str
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «step === 0», «/[\u0000-\u001f\u007f]/.test(v.propertyType)», «v.contactPhone.length > 20 || !phone(v.contactPhone)».
+ * Nhận «v: RegistrationValues», «files: RegistrationFiles», «step: number», «reuseIdentity = false» từ bên gọi.
+ * Điểm gọi chính gồm «length», «test», «phone», «v.zaloPhone.trim», «PROPERTY_AREAS.includes», «v.latitude.trim».
+ * H05480 được tham chiếu từ handleContinueStage2, handleFinalSubmit.
+ */
 export function validateRegistration(v: RegistrationValues, files: RegistrationFiles, step: number, reuseIdentity = false): RegistrationErrors {
   const errors: RegistrationErrors = {};
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «value.trim().length < min || value.length > max», «min».
+   * Nhận «key: keyof RegistrationValues», «label: string», «min: number», «max: number» từ bên gọi.
+   * Điểm gọi chính gồm «String», «value.trim».
+   * Điểm gọi trong mã gồm «validateRegistration».
+   * H05481 được tham chiếu từ validateRegistration.
+   */
   const length = (key: keyof RegistrationValues, label: string, min: number, max: number) => {
     const value = String(v[key] ?? '');
     if (value.trim().length < min || value.length > max) errors[key] = min
       ? `${label} phải có từ ${min} đến ${max} ký tự.`
       : `${label} tối đa ${max} ký tự.`;
   };
+  /*
+   * Điểm gọi chính gồm «test», «value.replace».
+   * Nhận «value: string» từ bên gọi.
+   * Điểm gọi trong mã gồm «validateRegistration».
+   * H05482 được tham chiếu từ validateRegistration.
+   */
   const phone = (value: string) => /^(?:0|\+84)[35789]\d{8}$/.test(value.replace(/[\s.-]/g, ''));
   if (step === 0) {
     length('name', 'Tên nhà trọ', 3, 100);
@@ -97,6 +134,13 @@ export function validateRegistration(v: RegistrationValues, files: RegistrationF
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «a.length > 40 || b.length > 40 || !decimal.test(a) || !decimal.test(b)», «Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180».
+ * Nhận «lat?: string», «lng?: string» từ bên gọi.
+ * Điểm gọi chính gồm «lat.trim», «lng.trim», «decimal.test», «Number».
+ * Điểm gọi trong mã gồm «validateRegistration», «firstResolvedRegistrationAddress».
+ * H05483 được tham chiếu từ RegistrationForm, LocationSheet.
+ */
 export function registrationPoint(lat?: string, lng?: string) {
   const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
   const a = lat?.trim() || '', b = lng?.trim() || '';
@@ -105,8 +149,10 @@ export function registrationPoint(lat?: string, lng?: string) {
   return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 type RegistrationPoint = NonNullable<ReturnType<typeof registrationPoint>>;
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký · vị trí. */
 export type RegistrationLocationSuggestion = RegistrationPoint & {
   addressDetail?: string | null;
   commune?: string | null;
@@ -114,11 +160,14 @@ export type RegistrationLocationSuggestion = RegistrationPoint & {
   warnings?: string[];
   attribution?: string;
 };
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export type RegistrationAddressMatch = { refId: string; display: string };
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export type ResolvedRegistrationAddress = {
   display: string;
   location: RegistrationLocationSuggestion;
 };
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký · vị trí. */
 export type RegistrationLocationPatch = {
   latitude: string;
   longitude: string;
@@ -127,6 +176,13 @@ export type RegistrationLocationPatch = {
   nearby?: string;
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «signal.aborted», «location && registrationPoint(String(location.latitude), String(location.longitude))».
+ * Nhận «matches: RegistrationAddressMatch[]», «resolve: (refId: string) => Promise<RegistrationLocationSuggestion | null>», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «resolve», «registrationPoint», «String».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05484 được tham chiếu từ findAddress.
+ */
 export async function firstResolvedRegistrationAddress(
   matches: RegistrationAddressMatch[],
   resolve: (refId: string) => Promise<RegistrationLocationSuggestion | null>,
@@ -143,6 +199,12 @@ export async function firstResolvedRegistrationAddress(
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!area && address && suggestion?.attribution === 'VIETMAP'», «namedAreas.length === 1», «!values.addressDetail.trim() && address».
+ * Nhận «values: Pick<RegistrationValues, 'addressDetail' | 'commune' | 'nearby'>», «point: RegistrationPoint», «suggestion?: RegistrationLocationSuggestion | null» từ bên gọi.
+ * Điểm gọi chính gồm «point.latitude.toFixed», «point.longitude.toFixed», «suggestion.addressDetail.trim», «suggestion.commune.trim», «map», «split».
+ * H05485 được tham chiếu từ apply.
+ */
 export function registrationLocationPatch(
   values: Pick<RegistrationValues, 'addressDetail' | 'commune' | 'nearby'>,
   point: RegistrationPoint,
@@ -167,6 +229,13 @@ export function registrationLocationPatch(
   return patch;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!(document ? DOCUMENT_TYPES : PHOTO_TYPES).includes(asset.mimeType || '')», «document», «biểu thức tại chỗ».
+ * Nhận «asset: RegistrationAsset», «document: boolean» từ bên gọi.
+ * Điểm gọi chính gồm «includes».
+ * Điểm gọi trong mã gồm «validateRegistration».
+ * H05486 được tham chiếu từ validatePropertyChangeSection, validateRegistration.
+ */
 export function registrationAssetError(asset: RegistrationAsset, document: boolean): string | null {
   if (!(document ? DOCUMENT_TYPES : PHOTO_TYPES).includes(asset.mimeType || '')) {
     return document ? 'Chọn tệp PDF, JPG, PNG hoặc WebP.' : 'Chọn ảnh JPG, PNG hoặc WebP.';
@@ -177,15 +246,34 @@ export function registrationAssetError(asset: RegistrationAsset, document: boole
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255», «[137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => bytes[i] === value)», «tag(0, 4) === 'RIFF' && tag(8, 12) === 'WEBP'».
+ * Nhận «bytes: Uint8Array» từ bên gọi.
+ * Điểm gọi chính gồm «every», «tag».
+ * H05487 được tham chiếu từ prepareIdentityImage, checkRegistrationAsset.
+ */
 export function attachmentMime(bytes: Uint8Array) {
   if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg';
   if ([137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => bytes[i] === value)) return 'image/png';
+  /*
+   * Điểm gọi chính gồm «bytes.slice».
+   * Nhận «from: number», «to: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «attachmentMime».
+   * H05488 được tham chiếu từ attachmentMime.
+   */
   const tag = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
   if (tag(0, 4) === 'RIFF' && tag(8, 12) === 'WEBP') return 'image/webp';
   if (tag(0, 5) === '%PDF-') return 'application/pdf';
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «quiet».
+ * Nhận «key: string» từ bên gọi.
+ * Điểm gọi chính gồm «key.match», «RULES.find».
+ * Điểm gọi trong mã gồm «formatPublicPropertyRules».
+ * H05489 được tham chiếu từ propertyChangeRuleLabel, formatPublicPropertyRules.
+ */
 export function ruleLabel(key: string) {
   const quiet = key.match(quietHours);
   return quiet ? `Giờ trật tự từ ${quiet[1] || '23:00'}` : RULES.find(([id]) => id === key)?.[1] || key;
@@ -197,6 +285,12 @@ const legacyPublicRuleLabels = new Map([
   ['cleanCommonArea', 'Giữ vệ sinh khu vực chung'],
 ]);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «code === 'quietHours'», «label !== code», «text».
+ * Nhận «selectedRules?: readonly string[] | null», «notes?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «key.trim», «ruleLabel», «legacyPublicRuleLabels.get», «lines.add», «notes.trim», «join».
+ * H05490 được tham chiếu từ RoomDetailContent, buildComparisonSections.
+ */
 export function formatPublicPropertyRules(selectedRules?: readonly string[] | null, notes?: string | null) {
   const lines = new Set<string>();
   for (const key of selectedRules ?? []) {
@@ -209,6 +303,11 @@ export function formatPublicPropertyRules(selectedRules?: readonly string[] | nu
   return [...lines].join('\n');
 }
 
+/*
+ * Điểm gọi chính gồm «FIELD_STEPS.filter», «map», «DOCUMENTS.filter».
+ * Nhận «values: RegistrationValues», «files: RegistrationFiles», «step: number», «missing: readonly string[]», «reuse = true» từ bên gọi.
+ * H05491 được tham chiếu từ saveDraft.
+ */
 export function draftSnapshot(values: RegistrationValues, files: RegistrationFiles, step: number, missing: readonly string[], reuse = true) {
   return {
     version: 1, step, reuse, values: { ...values, termsAccepted: false },
@@ -216,6 +315,13 @@ export function draftSnapshot(values: RegistrationValues, files: RegistrationFil
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «data?.version !== 1 || !data.values || typeof data.values !== 'object'», «typeof defaults[key] === 'string' && typeof data.values[key] === 'string'», «Array.isArray(data.values.selectedRules)».
+ * Nhận «raw: string», «defaults: RegistrationValues» từ bên gọi.
+ * Điểm gọi chính gồm «data.values.key.slice», «map», «AMENITIES.filter», «data.values.amenities.includes», «RULES.filter», «selected.includes».
+ * Xử lý lỗi qua «Error».
+ * H05492 được tham chiếu từ usePropertyRegistration.
+ */
 export function restoreDraft(raw: string, defaults: RegistrationValues) {
   const data = JSON.parse(raw);
   if (data?.version !== 1 || !data.values || typeof data.values !== 'object') throw new Error('Bản nháp không hợp lệ.');

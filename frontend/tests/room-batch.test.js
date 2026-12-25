@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host.js», «room-batch.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * room-batch.test.js · F00885 · docs/modules/M05.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -288,8 +295,8 @@ test('scenario 14 & Excel compatibility: reconciled payload matches backend cont
   assert.ok(draftErrors.rows[2].floor);
 
   // Real hostApi.createRoomTypeWithRooms multipart request contract with reconciled Step 2 data
-  globalThis.sessionStorage = { getItem: () => 'batch-token' };
-  globalThis.localStorage = { getItem: () => null };
+  globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi phòng. */ getItem: () => 'batch-token' };
+  globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi phòng. */ getItem: () => null };
 
   let state = {
     groups: [{ id: 'g1', floor: '1', start: '01', count: '5' }],

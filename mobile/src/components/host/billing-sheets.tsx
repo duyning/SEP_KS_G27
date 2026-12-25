@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «room-billing.ts».
+ * Được tham chiếu từ «bill-detail.tsx», «billing.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «shiftIsoDate», «BillingFilterValue», «BillingFilterSheet», «BillingFilterContent», «BillingPaymentSheet», «BillingPaymentContent», «handleNext».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * billing-sheets.tsx · F01042 · docs/modules/M02.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
 import {
@@ -41,6 +50,12 @@ import {
   type PaymentMethod,
 } from '@/services/room-billing';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}-\d{2}$/.test(iso)».
+ * Nhận «iso: string», «deltaDays: number» từ bên gọi.
+ * Điểm gọi chính gồm «test», «d.setUTCDate», «d.getUTCDate», «slice», «d.toISOString».
+ * H04433 nhận thao tác từ E04809, E04811.
+ */
 function shiftIsoDate(iso: string, deltaDays: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const d = new Date(`${iso}T00:00:00Z`);
@@ -52,11 +67,17 @@ function shiftIsoDate(iso: string, deltaDays: number): string {
 /* 1. Billing Filter Bottom Sheet                                              */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho hóa đơn và công nợ. */
 export interface BillingFilterValue {
   status: BillingStatusFilter;
   roomId: number | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BillingFilterSheet({
   visible,
   value,
@@ -78,12 +99,18 @@ export function BillingFilterSheet({
       value={value}
       rooms={rooms}
       earlierCount={earlierCount}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của BillingFilterContent chuyển tới onClose. E04791. Tra nơi truyền E03961. */ onClose={onClose}
+      /* onApply của BillingFilterContent chuyển tới onApply. E04792. Tra nơi truyền E03962. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «rooms.length > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «statuses.map», «rooms.map».
+ * Trả về cây giao diện cho React render.
+ */
 function BillingFilterContent({
   value,
   rooms,
@@ -98,6 +125,7 @@ function BillingFilterContent({
   onApply: (next: BillingFilterValue) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «draft» được cập nhật qua «setDraft». */
   const [draft, setDraft] = useState<BillingFilterValue>(value);
 
   const statuses: readonly { key: BillingStatusFilter; label: string }[] = [
@@ -111,14 +139,14 @@ function BillingFilterContent({
   ];
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E04793. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E04794. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '84%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>Lọc hóa đơn &amp; công nợ</Text>
-            <AnimatedPressable accessibilityLabel="Đóng bộ lọc" style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable accessibilityLabel="Đóng bộ lọc" style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E04795. */ onPress={onClose}>
               <Feather name="x" size={19} color={c.forestInk} />
             </AnimatedPressable>
           </View>
@@ -134,7 +162,7 @@ function BillingFilterContent({
                       key={opt.key}
                       scaleTo={0.97}
                       style={[s.chip, active && s.chipActive]}
-                      onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
+                      /* cập nhật qua setDraft. E04796. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
                     </AnimatedPressable>
@@ -150,7 +178,7 @@ function BillingFilterContent({
                   <AnimatedPressable
                     scaleTo={0.97}
                     style={[s.chip, draft.roomId == null && s.chipActive]}
-                    onPress={() => setDraft(prev => ({ ...prev, roomId: null }))}
+                    /* hiển thị phụ thuộc nhánh của rooms.length > 0 · cập nhật qua setDraft. E04797. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, roomId: null }))}
                   >
                     <Text style={[s.chipText, draft.roomId == null && s.chipTextActive]}>
                       Tất cả phòng
@@ -163,7 +191,7 @@ function BillingFilterContent({
                         key={r.roomId}
                         scaleTo={0.97}
                         style={[s.chip, active && s.chipActive]}
-                        onPress={() => setDraft(prev => ({ ...prev, roomId: r.roomId }))}
+                        /* hiển thị phụ thuộc nhánh của rooms.length > 0 · cập nhật qua setDraft. E04798. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, roomId: r.roomId }))}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>
                           P.{r.roomNumber}
@@ -180,14 +208,14 @@ function BillingFilterContent({
             <AnimatedPressable
               scaleTo={0.98}
               style={s.secondaryBtn}
-              onPress={() => setDraft({ status: 'ALL', roomId: null })}
+              /* cập nhật qua setDraft. E04799. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft({ status: 'ALL', roomId: null })}
             >
               <Text style={s.secondaryBtnText}>Đặt lại</Text>
             </AnimatedPressable>
             <AnimatedPressable
               scaleTo={0.98}
               style={s.primaryBtn}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onApply, onClose. E04800. */ onPress={() => {
                 onApply(draft);
                 onClose();
               }}
@@ -205,6 +233,11 @@ function BillingFilterContent({
 /* 2. Record Payment Sheet (with In-Sheet Confirmation & Idempotent UUID)     */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !bill».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BillingPaymentSheet({
   visible,
   bill,
@@ -229,12 +262,18 @@ export function BillingPaymentSheet({
       todayIso={todayIso}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của BillingPaymentContent chuyển tới onClose. E04801. Tra nơi truyền E03931. */ onClose={onClose}
+      /* onSubmit của BillingPaymentContent chuyển tới onSubmit. E04802. Tra nơi truyền E03932. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'», «confirming».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «formatVndInput», «useRef», «generatePaymentRequestKey», «validatePaymentInput».
+ * Trả về cây giao diện cho React render.
+ */
 function BillingPaymentContent({
   bill,
   todayIso,
@@ -251,12 +290,19 @@ function BillingPaymentContent({
   onSubmit: (payload: BillingPaymentPayload) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «amountText» được cập nhật qua «setAmountText». */
   const [amountText, setAmountText] = useState(() => formatVndInput(bill.outstanding));
+  /* Trạng thái «method» được cập nhật qua «setMethod». */
   const [method, setMethod] = useState<PaymentMethod>('TRANSFER');
+  /* Trạng thái «paidOn» được cập nhật qua «setPaidOn». */
   const [paidOn, setPaidOn] = useState(todayIso);
+  /* Trạng thái «note» được cập nhật qua «setNote». */
   const [note, setNote] = useState('');
+  /* Trạng thái «confirming» được cập nhật qua «setConfirming». K04336 · Nơi đặt lại gồm handleNext. */
   const [confirming, setConfirming] = useState(false);
+  /* Trạng thái «localError» được cập nhật qua «setLocalError». K04337 · Nơi đặt lại gồm handleNext, buildPayload, BillingDraftContent. */
   const [localError, setLocalError] = useState<string | null>(null);
+  /* Giữ «requestKeyRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const requestKeyRef = useRef<string>(generatePaymentRequestKey());
 
   const check = validatePaymentInput({
@@ -266,6 +312,10 @@ function BillingPaymentContent({
     outstanding: bill.outstanding,
   });
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!check.valid».
+   * Các lời gọi cập nhật gồm «setLocalError», «setConfirming».
+   */
   const handleNext = () => {
     if (!check.valid) {
       setLocalError(check.error);
@@ -275,6 +325,10 @@ function BillingPaymentContent({
     setConfirming(true);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || !check.valid», «note.trim()».
+   * Điểm gọi chính gồm «onSubmit», «check.amount.toString», «note.trim».
+   */
   const handleConfirm = () => {
     if (busy || !check.valid) return;
     onSubmit({
@@ -290,7 +344,7 @@ function BillingPaymentContent({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* cập nhật qua setConfirming. E04803. */ onRequestClose={() => {
         if (busy) return;
         if (confirming) setConfirming(false);
         else onClose();
@@ -299,7 +353,7 @@ function BillingPaymentContent({
       <View style={s.backdrop}>
         <Pressable
           style={s.backdropTap}
-          onPress={() => {
+          /* onPress của Pressable chuyển tới onClose. E04804. */ onPress={() => {
             if (!busy) onClose();
           }}
         />
@@ -320,7 +374,7 @@ function BillingPaymentContent({
                 accessibilityLabel="Đóng ghi nhận thanh toán"
                 disabled={busy}
                 style={s.closeBtn}
-                onPress={onClose}
+                /* khóa khi busy. E04805. */ onPress={onClose}
               >
                 <Feather name="x" size={19} color={c.forestInk} />
               </AnimatedPressable>
@@ -387,7 +441,7 @@ function BillingPaymentContent({
                       <Text style={s.fieldLbl}>Số tiền thực nhận (đ) *</Text>
                       <AnimatedPressable
                         scaleTo={0.97}
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của confirming · cập nhật qua setAmountText, setLocalError. E04806 → H05570. */ onPress={() => {
                           setAmountText(formatVndInput(bill.outstanding));
                           setLocalError(null);
                         }}
@@ -398,7 +452,7 @@ function BillingPaymentContent({
                     <TextInput
                       style={[s.input, Boolean(localError) && s.inputErr]}
                       value={amountText}
-                      onChangeText={val => {
+                      /* «Nhập số tiền VND» · hiển thị phụ thuộc nhánh của confirming · cập nhật qua setAmountText, setLocalError. E04807 → H05570. */ onChangeText={val => {
                         setAmountText(formatVndInput(val.replace(/[^\d.,\s]/g, '')));
                         setLocalError(null);
                       }}
@@ -426,7 +480,7 @@ function BillingPaymentContent({
                             key={m}
                             scaleTo={0.97}
                             style={[s.methodPill, active && s.methodPillActive]}
-                            onPress={() => setMethod(m)}
+                            /* hiển thị phụ thuộc nhánh của confirming · cập nhật qua setMethod. E04808. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMethod(m)}
                           >
                             <Text style={[s.methodPillText, active && { color: '#FFFFFF' }]}>
                               {PAYMENT_METHOD_LABELS[m]}
@@ -450,7 +504,7 @@ function BillingPaymentContent({
                       <AnimatedPressable
                         style={s.dateStepBtn}
                         accessibilityLabel="Lùi 1 ngày"
-                        onPress={() => {
+                        /* hiển thị phụ thuộc nhánh của confirming · xét !/^\d{4}-\d{2}-\d{2}$/.test(iso) · cập nhật qua setPaidOn, setLocalError. E04809 → H04433. */ onPress={() => {
                           setPaidOn(prev => shiftIsoDate(prev, -1));
                           setLocalError(null);
                         }}
@@ -460,7 +514,7 @@ function BillingPaymentContent({
                       <TextInput
                         style={[s.input, { flex: 1, textAlign: 'center' }]}
                         value={paidOn}
-                        onChangeText={val => {
+                        /* «YYYY-MM-DD» · hiển thị phụ thuộc nhánh của confirming · cập nhật qua setPaidOn, setLocalError. E04810. */ onChangeText={val => {
                           setPaidOn(val.replace(/[^0-9-]/g, '').slice(0, 10));
                           setLocalError(null);
                         }}
@@ -472,7 +526,7 @@ function BillingPaymentContent({
                         disabled={paidOn >= todayIso}
                         style={[s.dateStepBtn, paidOn >= todayIso && { opacity: 0.4 }]}
                         accessibilityLabel="Tăng 1 ngày"
-                        onPress={() => {
+                        /* khóa khi paidOn >= todayIso · hiển thị phụ thuộc nhánh của confirming · xét !/^\d{4}-\d{2}-\d{2}$/.test(iso) · cập nhật qua setPaidOn, setLocalError. E04811 → H04433. */ onPress={() => {
                           const next = shiftIsoDate(paidOn, 1);
                           if (next <= todayIso) setPaidOn(next);
                           setLocalError(null);
@@ -491,7 +545,7 @@ function BillingPaymentContent({
                       multiline
                       textAlignVertical="top"
                       value={note}
-                      onChangeText={setNote}
+                      /* «Ví dụ: Mã giao dịch ngân hàng hoặc ghi chú người nộp...» · hiển thị phụ thuộc nhánh của confirming · cập nhật qua setNote. E04812. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setNote}
                       placeholder="Ví dụ: Mã giao dịch ngân hàng hoặc ghi chú người nộp..."
                       placeholderTextColor={c.textMuted}
                       maxLength={400}
@@ -509,7 +563,7 @@ function BillingPaymentContent({
                 scaleTo={0.98}
                 disabled={busy}
                 style={s.secondaryBtn}
-                onPress={() => {
+                /* khóa khi busy · cập nhật qua setConfirming. E04813. */ onPress={() => {
                   if (confirming) setConfirming(false);
                   else onClose();
                 }}
@@ -520,7 +574,7 @@ function BillingPaymentContent({
                 scaleTo={0.98}
                 disabled={busy || !check.valid}
                 style={[s.primaryBtn, (busy || !check.valid) && { opacity: 0.5 }]}
-                onPress={confirming ? handleConfirm : handleNext}
+                /* khóa khi busy || !check.valid. E04814. */ onPress={confirming ? handleConfirm : handleNext}
               >
                 {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
                 <Text style={s.primaryBtnText}>
@@ -543,6 +597,11 @@ function BillingPaymentContent({
 /* 3. Create / Edit Bill Draft & Supplemental Utilities Sheet                 */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !candidate».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BillingDraftSheet({
   visible,
   propertyId,
@@ -581,13 +640,19 @@ export function BillingDraftSheet({
       bill={bill}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSaveDraft={onSaveDraft}
-      onSaveAndIssue={onSaveAndIssue}
+      /* onClose của BillingDraftContent chuyển tới onClose. E04815. Tra nơi truyền E03963. */ onClose={onClose}
+      /* onSaveDraft của BillingDraftContent chuyển tới onSaveDraft. E04816. Tra nơi truyền E03964. */ onSaveDraft={onSaveDraft}
+      /* onSaveAndIssue của BillingDraftContent chuyển tới onSaveAndIssue. E04817. Tra nơi truyền E03965. */ onSaveAndIssue={onSaveAndIssue}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isSupplemental», «bill», «utilities».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «Boolean», «useState», «formatVndInput», «source.map», «useRef».
+ * Trả về cây giao diện cho React render.
+ */
 function BillingDraftContent({
   propertyId,
   propertyName,
@@ -618,12 +683,15 @@ function BillingDraftContent({
   const utilities = candidate.utilities;
   const utilitiesBlocked = Boolean(candidate.utilitiesAlreadyBilled && !bill?.includesUtilities);
 
+  /* Trạng thái «dueDate» được cập nhật qua «setDueDate». */
   const [dueDate, setDueDate] = useState(
     () => bill?.dueDate || (isSupplemental ? candidate.utilityDueDate : candidate.dueDate) || ''
   );
+  /* Trạng thái «rentText» được cập nhật qua «setRentText». */
   const [rentText, setRentText] = useState(() =>
     isSupplemental ? '0' : formatVndInput(bill?.rentAmount ?? candidate.rent?.amount ?? '0')
   );
+  /* Trạng thái «includeUtilities» được cập nhật qua «setIncludeUtilities». */
   const [includeUtilities, setIncludeUtilities] = useState(() =>
     isSupplemental
       ? true
@@ -631,6 +699,7 @@ function BillingDraftContent({
         ? Boolean(bill.includesUtilities)
         : Boolean(utilities && !utilitiesBlocked)
   );
+  /* Trạng thái «charges» được cập nhật qua «setCharges». */
   const [charges, setCharges] = useState<{ key: number; label: string; amount: string }[]>(() => {
     const source = isSupplemental ? [] : bill?.charges ?? candidate.suggestedCharges ?? [];
     return source.map((item, idx) => ({
@@ -639,9 +708,13 @@ function BillingDraftContent({
       amount: formatVndInput(item.amount),
     }));
   });
+  /* Trạng thái «showMeterDetail» được cập nhật qua «setShowMeterDetail». */
   const [showMeterDetail, setShowMeterDetail] = useState(false);
+  /* Trạng thái «confirmIssue» được cập nhật qua «setConfirmIssue». */
   const [confirmIssue, setConfirmIssue] = useState(false);
+  /* Trạng thái «localError» được cập nhật qua «setLocalError» trong «handleNext». K04346 · Nơi đặt lại gồm handleNext, BillingPaymentContent, buildPayload. */
   const [localError, setLocalError] = useState<string | null>(null);
+  /* Giữ «nextChargeKey» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const nextChargeKey = useRef(charges.length + 1);
 
   const validation = validateDraftInput({
@@ -664,6 +737,11 @@ function BillingDraftContent({
       (isSupplemental || candidate.schedule || vndValue(validation.rentAmount) === 0n)
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!validation.valid».
+   * Các lời gọi cập nhật gồm «setLocalError».
+   * H04442 nhận thao tác từ E04830, E04831, E04832.
+   */
   const buildPayload = (): BillingDraftPayload | null => {
     if (!validation.valid) {
       setLocalError(validation.error);
@@ -690,7 +768,7 @@ function BillingDraftContent({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* cập nhật qua setConfirmIssue. E04818. */ onRequestClose={() => {
         if (busy) return;
         if (confirmIssue) setConfirmIssue(false);
         else onClose();
@@ -699,7 +777,7 @@ function BillingDraftContent({
       <View style={s.backdrop}>
         <Pressable
           style={s.backdropTap}
-          onPress={() => {
+          /* onPress của Pressable chuyển tới onClose. E04819. */ onPress={() => {
             if (!busy) onClose();
           }}
         />
@@ -725,7 +803,7 @@ function BillingDraftContent({
                 accessibilityLabel="Đóng lập phiếu"
                 disabled={busy}
                 style={s.closeBtn}
-                onPress={onClose}
+                /* khóa khi busy. E04820. */ onPress={onClose}
               >
                 <Feather name="x" size={19} color={c.forestInk} />
               </AnimatedPressable>
@@ -774,7 +852,7 @@ function BillingDraftContent({
                     <TextInput
                       style={s.input}
                       value={dueDate}
-                      onChangeText={val => {
+                      /* «YYYY-MM-DD» · hiển thị phụ thuộc nhánh của confirmIssue · cập nhật qua setDueDate, setLocalError. E04821. */ onChangeText={val => {
                         setDueDate(val.replace(/[^0-9-]/g, '').slice(0, 10));
                         setLocalError(null);
                       }}
@@ -796,7 +874,7 @@ function BillingDraftContent({
                       <TextInput
                         style={s.input}
                         value={rentText}
-                        onChangeText={val => {
+                        /* «0» · hiển thị phụ thuộc nhánh của !isSupplemental · cập nhật qua setRentText, setLocalError. E04822 → H05570. */ onChangeText={val => {
                           setRentText(formatVndInput(val.replace(/[^\d.,\s]/g, '')));
                           setLocalError(null);
                         }}
@@ -820,7 +898,7 @@ function BillingDraftContent({
                         <AnimatedPressable
                           scaleTo={0.97}
                           style={[s.togglePill, includeUtilities && s.togglePillActive]}
-                          onPress={() => setIncludeUtilities(v => !v)}
+                          /* hiển thị phụ thuộc nhánh của !isSupplemental && utilities && !utilitiesBlocked · cập nhật qua setIncludeUtilities. E04823. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setIncludeUtilities(v => !v)}
                         >
                           <Text style={[s.togglePillText, includeUtilities && { color: '#FFFFFF' }]}>
                             {includeUtilities ? 'Đang gộp' : 'Không gộp'}
@@ -858,7 +936,7 @@ function BillingDraftContent({
                         </View>
 
                         <AnimatedPressable
-                          onPress={() => setShowMeterDetail(v => !v)}
+                          /* hiển thị phụ thuộc nhánh của !utilities · cập nhật qua setShowMeterDetail. E04824. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setShowMeterDetail(v => !v)}
                           style={{ paddingVertical: 2 }}
                         >
                           <Text style={s.quickFillLink}>
@@ -898,7 +976,7 @@ function BillingDraftContent({
                         <Text style={s.fieldLbl}>Khoản phí khác ({charges.length}/20)</Text>
                         {charges.length < 20 ? (
                           <AnimatedPressable
-                            onPress={() =>
+                            /* hiển thị phụ thuộc nhánh của charges.length < 20 · cập nhật qua setCharges. E04825. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() =>
                               setCharges(prev => [
                                 ...prev,
                                 { key: nextChargeKey.current++, label: '', amount: '' },
@@ -914,7 +992,7 @@ function BillingDraftContent({
                           <TextInput
                             style={[s.input, { flex: 1.3 }]}
                             value={item.label}
-                            onChangeText={val =>
+                            /* «Tên phí (VD: Internet)» · hiển thị phụ thuộc nhánh của !isSupplemental · cập nhật qua setCharges. E04826. */ onChangeText={val =>
                               setCharges(prev =>
                                 prev.map(row => (row.key === item.key ? { ...row, label: val } : row))
                               )
@@ -927,7 +1005,7 @@ function BillingDraftContent({
                           <TextInput
                             style={[s.input, { flex: 1 }]}
                             value={item.amount}
-                            onChangeText={val =>
+                            /* «Số tiền» · hiển thị phụ thuộc nhánh của !isSupplemental · cập nhật qua setCharges. E04827 → H05570. */ onChangeText={val =>
                               setCharges(prev =>
                                 prev.map(row =>
                                   row.key === item.key
@@ -944,7 +1022,7 @@ function BillingDraftContent({
                           <AnimatedPressable
                             accessibilityLabel="Xóa khoản phí"
                             style={s.removeChargeBtn}
-                            onPress={() =>
+                            /* hiển thị phụ thuộc nhánh của !isSupplemental · cập nhật qua setCharges. E04828. */ onPress={() =>
                               setCharges(prev => prev.filter(row => row.key !== item.key))
                             }
                           >
@@ -975,7 +1053,7 @@ function BillingDraftContent({
                     scaleTo={0.98}
                     disabled={busy}
                     style={s.secondaryBtn}
-                    onPress={() => setConfirmIssue(false)}
+                    /* khóa khi busy · hiển thị phụ thuộc nhánh của confirmIssue · cập nhật qua setConfirmIssue. E04829. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setConfirmIssue(false)}
                   >
                     <Text style={s.secondaryBtnText}>Quay lại</Text>
                   </AnimatedPressable>
@@ -983,7 +1061,7 @@ function BillingDraftContent({
                     scaleTo={0.98}
                     disabled={busy}
                     style={[s.primaryBtn, busy && { opacity: 0.6 }]}
-                    onPress={() => {
+                    /* khóa khi busy · hiển thị phụ thuộc nhánh của confirmIssue · xét !validation.valid · cập nhật qua setLocalError. E04830 → H04442. */ onPress={() => {
                       const payload = buildPayload();
                       if (payload) onSaveAndIssue(payload);
                     }}
@@ -1000,7 +1078,7 @@ function BillingDraftContent({
                     scaleTo={0.98}
                     disabled={busy}
                     style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-                    onPress={() => {
+                    /* khóa khi busy · hiển thị phụ thuộc nhánh của confirmIssue · xét !validation.valid · cập nhật qua setLocalError. E04831 → H04442. */ onPress={() => {
                       const payload = buildPayload();
                       if (payload) onSaveDraft(payload);
                     }}
@@ -1011,7 +1089,7 @@ function BillingDraftContent({
                     scaleTo={0.98}
                     disabled={busy || !canIssueDirectly}
                     style={[s.primaryBtn, (busy || !canIssueDirectly) && { opacity: 0.5 }]}
-                    onPress={() => {
+                    /* khóa khi busy || !canIssueDirectly · hiển thị phụ thuộc nhánh của confirmIssue · xét !validation.valid · cập nhật qua setConfirmIssue, setLocalError. E04832 → H04442. */ onPress={() => {
                       const payload = buildPayload();
                       if (payload) setConfirmIssue(true);
                     }}
@@ -1032,6 +1110,11 @@ function BillingDraftContent({
 /* 4. Billing Cycle Schedule Sheet                                             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !candidate».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BillingScheduleSheet({
   visible,
   propertyId,
@@ -1059,12 +1142,18 @@ export function BillingScheduleSheet({
       candidate={candidate}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSave={onSave}
+      /* onClose của BillingScheduleContent chuyển tới onClose. E04833. Tra nơi truyền E03966. */ onClose={onClose}
+      /* onSave của BillingScheduleContent chuyển tới onSave. E04834. Tra nơi truyền E03967. */ onSave={onSave}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «Platform.OS === 'ios'», «monthEndNote».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «String», «Number», «describeDueDayRule», «formatIsoDateShort».
+ * Trả về cây giao diện cho React render.
+ */
 function BillingScheduleContent({
   propertyId,
   month,
@@ -1083,16 +1172,26 @@ function BillingScheduleContent({
   onSave: (payload: BillingSchedulePayload) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «cycleMonths» được cập nhật qua «setCycleMonths». */
   const [cycleMonths, setCycleMonths] = useState(candidate.schedule?.cycleMonths || 1);
+  /* Trạng thái «dueDayText» được cập nhật qua «setDueDayText». */
   const [dueDayText, setDueDayText] = useState(String(candidate.schedule?.dueDay || 5));
+  /* Trạng thái «firstDueDate» được cập nhật qua «setFirstDueDate». */
   const [firstDueDate, setFirstDueDate] = useState(
     candidate.schedule?.firstDueDate || candidate.dueDate || candidate.startDate || ''
   );
+  /* Trạng thái «localError» được cập nhật qua «setLocalError» trong «handleNext», «buildPayload». K04352 · Nơi đặt lại gồm handleNext, BillingPaymentContent, buildPayload. */
   const [localError, setLocalError] = useState<string | null>(null);
 
   const dueDayNum = Number(dueDayText);
   const monthEndNote = describeDueDayRule(dueDayNum);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «err».
+   * Điểm gọi chính gồm «validateScheduleInput», «onSave».
+   * Các lời gọi cập nhật gồm «setLocalError».
+   * H04445 nhận thao tác từ E04842.
+   */
   const handleSave = () => {
     const err = validateScheduleInput({
       cycleMonths,
@@ -1121,14 +1220,14 @@ function BillingScheduleContent({
     <Modal
       transparent
       animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E04835. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
       <View style={s.backdrop}>
         <Pressable
           style={s.backdropTap}
-          onPress={() => {
+          /* onPress của Pressable chuyển tới onClose. E04836. */ onPress={() => {
             if (!busy) onClose();
           }}
         />
@@ -1146,7 +1245,7 @@ function BillingScheduleContent({
                 accessibilityLabel="Đóng thiết lập chu kỳ"
                 disabled={busy}
                 style={s.closeBtn}
-                onPress={onClose}
+                /* khóa khi busy. E04837. */ onPress={onClose}
               >
                 <Feather name="x" size={19} color={c.forestInk} />
               </AnimatedPressable>
@@ -1175,7 +1274,7 @@ function BillingScheduleContent({
                         key={m}
                         scaleTo={0.97}
                         style={[s.chip, active && s.chipActive]}
-                        onPress={() => setCycleMonths(m)}
+                        /* cập nhật qua setCycleMonths. E04838. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setCycleMonths(m)}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>
                           {describeCycle(m)}
@@ -1191,7 +1290,7 @@ function BillingScheduleContent({
                 <TextInput
                   style={s.input}
                   value={dueDayText}
-                  onChangeText={val => {
+                  /* «Ví dụ: 5» · cập nhật qua setDueDayText, setLocalError. E04839. */ onChangeText={val => {
                     setDueDayText(val.replace(/\D/g, '').slice(0, 2));
                     setLocalError(null);
                   }}
@@ -1207,7 +1306,7 @@ function BillingScheduleContent({
                 <TextInput
                   style={s.input}
                   value={firstDueDate}
-                  onChangeText={val => {
+                  /* «YYYY-MM-DD» · cập nhật qua setFirstDueDate, setLocalError. E04840. */ onChangeText={val => {
                     setFirstDueDate(val.replace(/[^0-9-]/g, '').slice(0, 10));
                     setLocalError(null);
                   }}
@@ -1229,7 +1328,7 @@ function BillingScheduleContent({
                 scaleTo={0.98}
                 disabled={busy}
                 style={s.secondaryBtn}
-                onPress={onClose}
+                /* khóa khi busy. E04841. */ onPress={onClose}
               >
                 <Text style={s.secondaryBtnText}>Hủy</Text>
               </AnimatedPressable>
@@ -1237,7 +1336,7 @@ function BillingScheduleContent({
                 scaleTo={0.98}
                 disabled={busy}
                 style={[s.primaryBtn, busy && { opacity: 0.6 }]}
-                onPress={handleSave}
+                /* khóa khi busy · xét err · cập nhật qua setLocalError. E04842 → H04445. */ onPress={handleSave}
               >
                 {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
                 <Text style={s.primaryBtnText}>

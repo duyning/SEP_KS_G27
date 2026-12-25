@@ -1,8 +1,20 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-supplement-modal.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-supplement-modal.cjs · F00131 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url === '/api/auth/me'», «url==='/api/host-applications'», «url === '/api/staff/dashboard'».
+ * Điểm gọi chính gồm «chromium.launch», «path.resolve», «fs.mkdirSync», «browser.newPage», «page.on», «errors.push».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const output = process.env.CHECK_OUTPUT || path.resolve(__dirname, '../migration/supplement-check');

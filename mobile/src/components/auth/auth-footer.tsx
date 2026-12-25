@@ -1,13 +1,27 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tài khoản và xác thực.
+ * Phụ thuộc nội bộ gồm «tokens.ts».
+ * Điểm đọc đầu tiên gồm «AuthFooterProps», «AuthFooter».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * auth-footer.tsx · F01004 · docs/modules/M06.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { authColors, authSpacing } from './tokens';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 interface AuthFooterProps {
   mode: 'login' | 'register';
   onSwitch: () => void;
   disabled?: boolean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isLogin».
+ * Nhận «{ mode, onSwitch, disabled = false }: AuthFooterProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function AuthFooter({ mode, onSwitch, disabled = false }: AuthFooterProps) {
   const isLogin = mode === 'login';
 
@@ -23,7 +37,7 @@ export function AuthFooter({ mode, onSwitch, disabled = false }: AuthFooterProps
           accessibilityLabel={actionText}
           accessibilityState={{ disabled }}
           disabled={disabled}
-          onPress={onSwitch}
+          /* khóa khi disabled. E04598. */ onPress={onSwitch}
           hitSlop={8}
           style={({ pressed }) => [
             styles.switchLink,

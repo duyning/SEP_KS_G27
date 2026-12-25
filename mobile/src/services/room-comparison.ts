@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «property-registration.ts», «room-search.ts», «room-utilities.ts».
+ * Được tham chiếu từ «favorites.tsx», «compare.tsx», «compare-selection-bar.tsx», «tro-may-bottom-sheet.tsx», «room-search-context.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CompareRoomRef», «ComparisonColumn», «ComparisonCellKind», «ComparisonCell», «ComparisonRow», «ComparisonSectionId», «ComparisonSection».
+ * room-comparison.ts · F01192 · docs/modules/M05.md.
+ */
 import { AMENITY_LABELS, type AccommodationDetail, type AccommodationSummary } from './accommodations';
 import { AMENITIES, formatPublicPropertyRules } from './property-registration';
 import { formatDistanceKm } from './room-search';
@@ -5,6 +13,7 @@ import { waterCalculationUnit } from './room-utilities';
 
 export const MAX_COMPARE_ROOMS = 4;
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface CompareRoomRef {
   propertyId: number;
   roomTypeId: number;
@@ -14,6 +23,7 @@ export interface CompareRoomRef {
   price: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type ComparisonColumn =
   | {
       ref: CompareRoomRef;
@@ -30,8 +40,10 @@ export type ComparisonColumn =
       error: string;
     };
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type ComparisonCellKind = 'text' | 'yes' | 'no' | 'unknown';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface ComparisonCell {
   text: string;
   best: boolean;
@@ -39,6 +51,7 @@ export interface ComparisonCell {
   kind: ComparisonCellKind;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface ComparisonRow {
   key: string;
   label: string;
@@ -47,6 +60,7 @@ export interface ComparisonRow {
   different: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type ComparisonSectionId =
   | 'pricing'
   | 'roomInfo'
@@ -56,6 +70,7 @@ export type ComparisonSectionId =
   | 'rules'
   | 'trust';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface ComparisonSection {
   id: ComparisonSectionId;
   title: string;
@@ -63,6 +78,11 @@ export interface ComparisonSection {
   rows: ComparisonRow[];
 }
 
+/*
+ * Chuẩn hóa hoặc chuyển đổi «toCompareRoomRef» trong phạm vi phòng.
+ * Nhận «item: AccommodationSummary» từ bên gọi.
+ * H05592 được tham chiếu từ TroMayBottomSheet, useSearchState.
+ */
 export function toCompareRoomRef(item: AccommodationSummary): CompareRoomRef {
   return {
     propertyId: item.propertyId,
@@ -74,6 +94,12 @@ export function toCompareRoomRef(item: AccommodationSummary): CompareRoomRef {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «exists», «current.length >= MAX_COMPARE_ROOMS».
+ * Nhận «current: readonly CompareRoomRef[]», «item: CompareRoomRef» từ bên gọi.
+ * Điểm gọi chính gồm «current.some», «current.filter».
+ * H05593 được tham chiếu từ useSearchState.
+ */
 export function toggleCompareRoom(
   current: readonly CompareRoomRef[],
   item: CompareRoomRef
@@ -129,14 +155,33 @@ const ALL_AMENITY_LABELS: Record<string, string> = {
   ...PROPERTY_AMENITY_LABELS,
 };
 
+/*
+ * Xử lý «validPositiveOrZero» trong phạm vi phòng.
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildComparisonSections».
+ * H05594 được tham chiếu từ buildComparisonSections.
+ */
 function validPositiveOrZero(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+/*
+ * Điểm gọi chính gồm «format».
+ * Nhận «value: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildComparisonSections».
+ * H05595 được tham chiếu từ buildComparisonSections.
+ */
 function formatMoney(value: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(value))}đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «padStart», «String», «d.getDate», «d.getMonth», «d.getFullYear».
+ * Điểm gọi trong mã gồm «buildComparisonSections».
+ * H05596 được tham chiếu từ buildComparisonSections.
+ */
 function formatDateVi(iso?: string | null): string | null {
   if (!iso) return null;
   const ts = Date.parse(iso);
@@ -145,6 +190,12 @@ function formatDateVi(iso?: string | null): string | null {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «waterUnits.size <= 1», «validPositiveOrZero(d.waterPrice)», «validPositiveOrZero(d.summary.price) && d.summary.price > 0».
+ * Nhận «columns: readonly ComparisonColumn[]», «hasOrigin = false», «onlyDifferences = false» từ bên gọi.
+ * Điểm gọi chính gồm «columns.filter», «map», «ready.filter», «validPositiveOrZero», «waterCalculationUnit», «next».
+ * Điểm gọi trong mã gồm «buildComparisonRows».
+ */
 /**
  * Builds the 7 structured comparison groups matching NestHub's real backend DTOs.
  * - Highlights objective numeric advantages only when >= 2 valid differing values exist.
@@ -161,6 +212,13 @@ export function buildComparisonSections(
     (col): col is Extract<ComparisonColumn, { status: 'ready' }> => col.status === 'ready'
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «col.status === 'ready'», «typeof v === 'number' && Number.isFinite(v)», «better && numericValues.length >= 2 && new Set(numericValues).size > 1».
+   * Nhận «key: string», «label: string», «extractor: (data: AccommodationDetail) => T | null | undefined», «format: (value: T) => string = String», «better: 'min' | 'max' | null = null» từ bên gọi.
+   * Điểm gọi chính gồm «columns.map», «extractor», «numericValues.push», «rawValues.map», «format», «ready.map».
+   * Điểm gọi trong mã gồm «buildComparisonSections».
+   * H05598 được tham chiếu từ buildComparisonSections.
+   */
   const makeRow = <T extends string | number>(
     key: string,
     label: string,
@@ -206,6 +264,13 @@ export function buildComparisonSections(
     return { key, label, better, cells, different };
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «col.status !== 'ready'», «source === 'room'», «list.includes(amenityKey)».
+   * Nhận «prefix: string», «amenityKey: string», «source: 'room' | 'property'» từ bên gọi.
+   * Điểm gọi chính gồm «columns.map», «list.includes», «states.map», «states.filter».
+   * Điểm gọi trong mã gồm «buildComparisonSections».
+   * H05599 được tham chiếu từ buildComparisonSections.
+   */
   const makeAmenityRow = (
     prefix: string,
     amenityKey: string,
@@ -443,6 +508,10 @@ export function buildComparisonSections(
     .filter(section => section.rows.length > 0);
 }
 
+/*
+ * Điểm gọi chính gồm «flatMap», «buildComparisonSections».
+ * Nhận «columns: readonly ComparisonColumn[]», «hasOrigin = false» từ bên gọi.
+ */
 /**
  * Backward-compatible flat row builder used by existing unit tests.
  */

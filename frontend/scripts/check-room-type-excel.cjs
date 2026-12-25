@@ -1,6 +1,19 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-type-excel.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-room-type-excel.cjs · F00109 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');const {pathToFileURL}=require('node:url');const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const ExcelJS=require('exceljs');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5173';
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url==='/api/auth/me'», «url==='/api/property-writing/room-type-description'», «url==='/api/host/property-registrations/eligibility'».
+ * Điểm gọi chính gồm «pathToFileURL», «path.resolve», «chromium.launch», «browser.newPage», «page.on», «errors.push».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){
  const {TYPE_SHEET,ROOM_SHEET,EXCEL_FIELDS}=await import(pathToFileURL(path.resolve(__dirname,'../src/services/room-type-excel.js')));
  const browser=await chromium.launch({channel:'msedge',headless:true});

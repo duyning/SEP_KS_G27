@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Định nghĩa kiểu hiển thị cho thuê phòng với nhóm bộ chọn như «.rc-wizard-modal», «.rc-editor», «.rc-reader», «.rc-sign-page».
+ * Được tham chiếu từ «RoomContractsPanel.jsx», «RoomStatusModal.jsx», «ContractSigningPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * rental-contracts.css · F00755 · docs/modules/M03.md.
+ */
 /* NestHub Host Portal — 3-Step Rental Contract Workspace & History */
 .rc-wizard-modal,
 .rc-editor,

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-management-layout.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok», «fits».
+ * check-host-management-layout.cjs · F00059 · docs/modules/M04.md.
+ */
 // Browser-only API fixtures; never seed or modify the application database.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,6 +36,10 @@ const rooms = Array.from({length:6},(_,i)=>({roomId:i+1,propertyId:1,roomTypeId:
   await page.route('http://127.0.0.1:5173/api/**',async route=>{
    const url=new URL(route.request().url()).pathname;
    assert.equal(route.request().method(),'GET','UI check does not write to the database');
+   /*
+    * Điểm gọi chính gồm «route.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const ok=data=>route.fulfill({json:{success:true,data}});
    if(url==='/api/auth/me')return ok({userId:8,role:'ROOM_HOST',fullName:'Chủ Nhà Trọ Mẫu',email:'host@example.test'});
    if(url.endsWith('/eligibility'))return ok({canRegister:true,reason:'ELIGIBLE'});
@@ -44,6 +54,10 @@ const rooms = Array.from({length:6},(_,i)=>({roomId:i+1,propertyId:1,roomTypeId:
    if(url==='/api/host/room-types/11')return ok({...roomTypes[0],rooms:rooms.filter(item=>item.roomTypeId===11)});
    throw Error('Unexpected API '+url);
   });
+  /*
+   * Điểm gọi chính gồm «assert.ok», «page.evaluate», «page.viewportSize».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No page overflow at '+page.viewportSize().width);
   if(propertyDetailOnly){
    for(const width of [1440,390]){

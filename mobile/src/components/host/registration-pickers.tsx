@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «property-registration.ts».
+ * Được tham chiếu từ «property-registration.tsx», «onboarding-stage2-form.tsx», «onboarding-supplement-sheet.tsx», «property-change-editors.tsx», «room-setup-type-modal.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SelectRow», «SingleSelectSheet», «MultiSelectChecklistSheet», «PhotoThumbnailTile».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * registration-pickers.tsx · F01072 · docs/modules/M04.md.
+ */
 import { useState } from 'react';
 import {
   Modal,
@@ -19,6 +28,12 @@ import type { RegistrationAsset } from '@/services/property-registration';
 /* 1. Uniform Selection Row (Replaces chip walls for Type & Area)              */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasValue», «error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «value.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export function SelectRow({
   label,
   value,
@@ -41,7 +56,7 @@ export function SelectRow({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${hasValue ? value : placeholder}`}
         style={[s.selectBox, Boolean(error) && s.selectBoxInvalid]}
-        onPress={onPress}
+        /* onPress của AnimatedPressable chuyển tới onPress. E05277. Tra nơi truyền E04109, E04115. */ onPress={onPress}
       >
         <Text
           style={[s.selectValue, !hasValue && s.selectPlaceholder]}
@@ -65,6 +80,12 @@ export function SelectRow({
 /* 2. Single-Select Bottom Sheet (Property Type / Area)                        */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «options.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function SingleSelectSheet({
   visible,
   title,
@@ -84,9 +105,9 @@ export function SingleSelectSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05278. Tra nơi truyền E04144, E04146. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05279. Tra nơi truyền E04144, E04146. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -94,7 +115,7 @@ export function SingleSelectSheet({
             <AnimatedPressable
               accessibilityLabel={`Đóng ${title}`}
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05280. Tra nơi truyền E04144, E04146. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -115,7 +136,7 @@ export function SingleSelectSheet({
                   accessibilityState={{ checked }}
                   accessibilityLabel={opt.label}
                   style={[s.radioRow, checked && s.radioRowActive]}
-                  onPress={() => {
+                  /* onPress của AnimatedPressable chuyển tới onSelect, onClose. E05281. Tra nơi truyền E04145, E04147. */ onPress={() => {
                     onSelect(opt.key);
                     onClose();
                   }}
@@ -138,6 +159,12 @@ export function SingleSelectSheet({
 /* 3. Multi-Select Checklist Bottom Sheet (Amenities & Rules)                  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «checked».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «items.map», «isSelected».
+ * Trả về cây giao diện cho React render.
+ */
 export function MultiSelectChecklistSheet({
   visible,
   title,
@@ -159,9 +186,9 @@ export function MultiSelectChecklistSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05282. Tra nơi truyền E04149, E04151. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05283. Tra nơi truyền E04149, E04151. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '86%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -174,7 +201,7 @@ export function MultiSelectChecklistSheet({
             <AnimatedPressable
               accessibilityLabel={`Đóng ${title}`}
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05284. Tra nơi truyền E04149, E04151. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -195,7 +222,7 @@ export function MultiSelectChecklistSheet({
                   accessibilityState={{ checked }}
                   accessibilityLabel={label}
                   style={[s.checkRow, checked && s.checkRowActive]}
-                  onPress={() => onToggle(key)}
+                  /* onPress của AnimatedPressable chuyển tới onToggle. E05285. Tra nơi truyền E04148, E04150. */ onPress={() => onToggle(key)}
                 >
                   <Feather
                     name={checked ? 'check-square' : 'square'}
@@ -215,7 +242,7 @@ export function MultiSelectChecklistSheet({
               scaleTo={0.98}
               style={s.doneBtn}
               accessibilityLabel="Xong"
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05286. Tra nơi truyền E04149, E04151. */ onPress={onClose}
             >
               <Text style={s.doneBtnText}>Xong ({selectedCount})</Text>
             </AnimatedPressable>
@@ -230,6 +257,12 @@ export function MultiSelectChecklistSheet({
 /* 4. Photo Thumbnail Tile with Cover Badge, Error Retry & Delete              */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «failed», «!isCover».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function PhotoThumbnailTile({
   asset,
   index,
@@ -243,7 +276,9 @@ export function PhotoThumbnailTile({
   onMakeCover: () => void;
   onRemove: () => void;
 }) {
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState(false);
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
   const isCover = index === 0;
 
@@ -256,7 +291,7 @@ export function PhotoThumbnailTile({
             <AnimatedPressable
               style={s.photoRetryBtn}
               accessibilityLabel={`Thử lại tải ảnh ${index + 1}`}
-              onPress={() => {
+              /* hiển thị phụ thuộc nhánh của failed · cập nhật qua setAttempt, setFailed. E05287. */ onPress={() => {
                 setAttempt(v => v + 1);
                 setFailed(false);
               }}
@@ -273,7 +308,7 @@ export function PhotoThumbnailTile({
             style={s.photoImg}
             contentFit="cover"
             cachePolicy="none"
-            onError={() => setFailed(true)}
+            /* hiển thị phụ thuộc nhánh của failed · cập nhật qua setFailed. E05288. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(true)}
           />
         )}
 
@@ -287,7 +322,7 @@ export function PhotoThumbnailTile({
           accessibilityLabel={`Xóa ảnh ${index + 1}`}
           disabled={disabled}
           style={s.removeIconBtn}
-          onPress={onRemove}
+          /* khóa khi disabled. E05289. Tra nơi truyền E04127, E05105. */ onPress={onRemove}
         >
           <Feather name="trash-2" size={14} color="#FFFFFF" />
         </AnimatedPressable>
@@ -299,7 +334,7 @@ export function PhotoThumbnailTile({
           accessibilityLabel={`Đặt ảnh ${index + 1} làm ảnh bìa`}
           disabled={disabled}
           style={s.setCoverBtn}
-          onPress={onMakeCover}
+          /* khóa khi disabled · hiển thị phụ thuộc nhánh của !isCover. E05290. Tra nơi truyền E04126, E05104. */ onPress={onMakeCover}
         >
           <Feather name="star" size={12} color={c.primary} />
           <Text style={s.setCoverText}>Đặt làm bìa</Text>

@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của «SeparatedInvoicesE2ETests» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RealtimeController.java», «RentalContractRequest.java», «UserRole.java», «UserStatus.java», «RoomBillItemRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «SeparatedInvoicesE2ETests», «ReadOnlyContractLockGuard», «inspect», «setupMailMock», «createUser», «data», «callJson».
+ * SeparatedInvoicesE2ETests.java · F01934 · docs/modules/M02.md. Bảng liên quan gồm users, rental_contracts, room_tenancies, room_utility_readings.
+ */
 package org.hlrcs;
 
 import jakarta.mail.BodyPart;
@@ -44,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của «SeparatedInvoicesE2ETests». */
 /**
  * Full End-to-End tests for NestHub Separated Rent/Contract Services & Utility Invoices (Section 13):
  * - 1-month, 3-month, 6-month rent cycles
@@ -72,7 +80,15 @@ import static org.mockito.Mockito.*;
 @TestPropertySource("classpath:application-test.properties")
 class SeparatedInvoicesE2ETests {
 
+    /* Cung cấp «ReadOnlyContractLockGuard» trong phạm vi hợp đồng. */
     public static final class ReadOnlyContractLockGuard implements StatementInspector {
+        /*
+         * Thao tác chính đi qua «TransactionSynchronizationManager.isCurrentTransactionReadOnly», «sql.toLowerCase», «normalized.contains».
+         * Đầu vào gồm «sql» (String).
+         * Trả về «String» với các giá trị trực tiếp như «sql».
+         * Có nhánh phát sinh «IllegalStateException».
+         * Điểm dừng trong thân hàm gồm «(normalized.contains(…) && normalized.contains(…)) → dừng bằng ngoại lệ».
+         */
         @Override
         public String inspect(String sql) {
             // H2 accepts locking reads in read-only transactions. MySQL rejects them.
@@ -106,12 +122,20 @@ class SeparatedInvoicesE2ETests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /* Thao tác chính đi qua «reset», «when», «mailSender.createMimeMessage». */
     @BeforeEach
     void setupMailMock() {
         reset(mailSender);
         when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «passwordEncoder.encode».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String), «email» · địa chỉ thư điện tử (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.rentCyclesIndependentServicesAndUtilityIndependenceE2E», «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     * H10019 · users.
+     */
     private User createUser(UserRole role, String name, String phone, String email) {
         return users.save(User.builder()
                 .email(email)
@@ -123,12 +147,24 @@ class SeparatedInvoicesE2ETests {
                 .build());
     }
 
+    /*
+     * Thao tác chính đi qua «json.readTree», «res.body», «root.has», «root.path».
+     * Đầu vào gồm «res» (HttpResponse<String>).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.rentCyclesIndependentServicesAndUtilityIndependenceE2E», «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     */
     private JsonNode data(HttpResponse<String> res) {
         JsonNode root = json.readTree(res.body());
         return root.has("data") && !root.path("data").isMissingNode() && !root.path("data").isNull()
                 ? root.path("data") : root;
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.rentCyclesIndependentServicesAndUtilityIndependenceE2E», «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -140,8 +176,15 @@ class SeparatedInvoicesE2ETests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ParsedMime». */
     private record ParsedMime(String subject, String to, String htmlBody, byte[] inlineQrBytes) {}
 
+    /*
+     * Thao tác chính đi qua «msg.saveChanges», «msg.getSubject», «msg.getAllRecipients», «extractParts», «msg.getContent».
+     * Đầu vào gồm «msg» (MimeMessage).
+     * Trả về «ParsedMime».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     */
     private ParsedMime parseMimeMessage(MimeMessage msg) throws Exception {
         msg.saveChanges();
         String subject = msg.getSubject();
@@ -153,6 +196,11 @@ class SeparatedInvoicesE2ETests {
         return new ParsedMime(subject, to, html.toString(), qrBytes[0]);
     }
 
+    /*
+     * Thao tác chính đi qua «html.append», «mp.getCount», «mp.getBodyPart», «part.getContentType», «part.getHeader».
+     * Đầu vào gồm «content» (Object), «html» (StringBuilder), «qrBytes» (byte[][]).
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.parseMimeMessage», «SeparatedInvoicesE2ETests.extractParts».
+     */
     private void extractParts(Object content, StringBuilder html, byte[][] qrBytes) throws Exception {
         if (content instanceof String s) {
             html.append(s);
@@ -172,6 +220,13 @@ class SeparatedInvoicesE2ETests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «owner.getFullName», «owner.getPhoneNumber», «startDate.toString», «extraOccupants.size».
+     * Đầu vào gồm «owner» (User), «prop» (Property), «room» (Room), «startDate» · ngày bắt đầu (LocalDate), «endDate» · ngày kết thúc (LocalDate), «monthlyRent» (BigDecimal), «cycleMonths» (Integer), «tenantName» (String), «tenantPhone» (String), «billingEmail» (String), «extraOccupants» (List<String[]>), «services» (List<RentalContractRequest.ContractServiceItem>).
+     * Trả về «RoomTenancy».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.rentCyclesIndependentServicesAndUtilityIndependenceE2E», «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     * H10024 · rental_contracts, room_tenancies.
+     */
     private RoomTenancy createTenancyWithContract(User owner, Property prop, Room room,
                                                   LocalDate startDate, LocalDate endDate,
                                                   BigDecimal monthlyRent, Integer cycleMonths,
@@ -225,6 +280,13 @@ class SeparatedInvoicesE2ETests {
         return tenancies.save(tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «r.setTenancyId», «tenancy.getId», «r.setRoomId», «room.getRoomId», «r.setOwnerId».
+     * Đầu vào gồm «owner» (User), «room» (Room), «tenancy» (RoomTenancy), «ym» (YearMonth), «eStart» (BigDecimal), «eEnd» (BigDecimal), «eRate» (BigDecimal), «wMode» (RoomUtilityReading.WaterMode), «wStart» (BigDecimal), «wEnd» (BigDecimal), «wRate» (BigDecimal), «occupants» (Integer), «wAmount» (BigDecimal), «eStatus» (RoomUtilityReading.ReadingStatus), «wStatus» (RoomUtilityReading.ReadingStatus).
+     * Trả về «RoomUtilityReading».
+     * Điểm gọi trong mã gồm «SeparatedInvoicesE2ETests.rentCyclesIndependentServicesAndUtilityIndependenceE2E», «SeparatedInvoicesE2ETests.twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E».
+     * H10025 · room_utility_readings.
+     */
     private RoomUtilityReading saveUtility(User owner, Room room, RoomTenancy tenancy, YearMonth ym,
                                            BigDecimal eStart, BigDecimal eEnd, BigDecimal eRate,
                                            RoomUtilityReading.WaterMode wMode,
@@ -264,6 +326,7 @@ class SeparatedInvoicesE2ETests {
         return utilityReadings.save(r);
     }
 
+    /* Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ymNow.minusMonths», «ymStart.atDay», «createUser». H10026 · properties, property_utility_configs, room_types. T01090 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void rentCyclesIndependentServicesAndUtilityIndependenceE2E() throws Exception {
         YearMonth ymNow = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -455,6 +518,7 @@ class SeparatedInvoicesE2ETests {
         assertEquals(1, data(dupUtil).path("skippedCount").asInt());
     }
 
+    /* Thao tác chính đi qua «LocalDate.now», «ZoneId.of», «YearMonth.from», «ym.atDay», «createUser». H10027 · properties, property_utility_configs, room_types. T01091 đối chiếu qua assertEquals, assertNotEquals, verify. */
     @Test
     void twoInvoicesSamePeriodTwoEmailsPaymentsConcurrencyAndLegacyPreservationE2E() throws Exception {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));

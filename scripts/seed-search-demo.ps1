@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. seed-search-demo.ps1 · F01254 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho tìm kiếm.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $mysqlClient = 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe'

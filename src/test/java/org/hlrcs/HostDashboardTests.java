@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ · tổng quan qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «HostApplicationRepository.java», «ModerationLogRepository.java», «PropertyDocumentRepository.java», «PropertyRegistrationRepository.java», «PropertyRepository.java», «RoomRepository.java», «RoomTypeImageRepository.java».
+ * Điểm đọc đầu tiên gồm «HostDashboardTests», «publishRooms», «updateRoomVisibility», «createMixedLayout», «mixedRoom», «vietmapLocationEndpointsAreAuthenticatedRoleScopedAndFailClosedWithoutKey», «onboardingMobileLocationReturnsAnAddressQueryForAnAuthenticatedApplicant».
+ * HostDashboardTests.java · F01913 · docs/modules/M07.md. Bảng liên quan gồm property_registrations, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import org.junit.jupiter.api.Test;
@@ -20,15 +27,28 @@ import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của chủ trọ · tổng quan. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties="app.maps.vietmap.enabled=false")
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
 class HostDashboardTests {
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.PUT».
+     * Đầu vào gồm «jwt» (String), «propertyId» · nhà trọ (Integer), «ids» (java.util.List<Integer>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomPublicationRequiresExplicitSelectionAndProtectsEveryPublicRead».
+     */
     private HttpResponse<String> publishRooms(String jwt,Integer propertyId,java.util.List<Integer> ids) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms/publication")).header("Content-Type","application/json");
         if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("propertyId",propertyId,"roomIds",ids)))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofString», «json.writeValueAsString», «client.send».
+     * Đầu vào gồm «jwt» (String), «body» · nội dung gửi (Map<String, ?>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomVisibilityUpdatesOnlySelectedRoomsAndPreservesRentalContracts».
+     */
     private HttpResponse<String> updateRoomVisibility(String jwt, Map<String, ?> body) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/rooms/publication"))
                 .header("Content-Type", "application/json").header("Authorization", "Bearer " + jwt)
@@ -36,12 +56,25 @@ class HostDashboardTests {
                 .build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.POST».
+     * Đầu vào gồm «jwt» (String), «propertyId» · nhà trọ (Integer), «rows» (java.util.List<Map<String, Object>>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries», «HostDashboardTests.freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations», «HostDashboardTests.simultaneousRoomCreationCannotDuplicateAndLinkedTypeCannotBeDeleted».
+     */
     private HttpResponse<String> createMixedLayout(String jwt,Integer propertyId,java.util.List<Map<String,Object>> rows) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms/layout")).header("Content-Type","application/json");
         if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("propertyId",propertyId,"rooms",rows)))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Xử lý «mixedRoom» trong phạm vi phòng.
+     * Đầu vào gồm «type» · loại (Integer), «number» (String), «floor» (String).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries», «HostDashboardTests.unifiedRoomSetupRollsBackTypesAndImagesOnRoomConflict», «HostDashboardTests.freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations».
+     */
     private Map<String,Object> mixedRoom(Integer type,String number,String floor){return Map.of("roomTypeId",type,"roomNumber",number,"floor",floor);}
+    /* Thao tác chính đi qua «assertEquals», «client.send», «HttpRequest.newBuilder», «uri», «HttpResponse.BodyHandlers.ofString». T00892 đối chiếu qua assertEquals, assertFalse. */
     @Test void vietmapLocationEndpointsAreAuthenticatedRoleScopedAndFailClosedWithoutKey() throws Exception {
         String path="/api/property-location";
         assertEquals(401,client.send(HttpRequest.newBuilder(uri(path+"/status")).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -54,6 +87,7 @@ class HostDashboardTests {
             assertEquals(test.get("status"),response.statusCode(),response.body());
         }
     }
+    /* Thao tác chính đi qua «uri», «json.writeValueAsString», «HttpRequest.newBuilder», «HttpRequest.BodyPublishers.ofString», «assertEquals». T00893 đối chiếu qua assertEquals, assertFalse. */
     @Test void onboardingMobileLocationReturnsAnAddressQueryForAnAuthenticatedApplicant() throws Exception {
         var endpoint = uri("/api/host-onboarding/location/resolve-mobile");
         var input = Map.of("input", "https://maps.google.com?q=Eco+Hostel,+Th%C3%B4n+C%E1%BA%A7u+S%C3%B4ng,+H%E1%BA%A1+B%E1%BA%B1ng,+H%C3%A0+N%E1%BB%99i");
@@ -70,6 +104,7 @@ class HostDashboardTests {
         assertEquals("Eco Hostel, Thôn Cầu Sông, Hạ Bằng, Hà Nội", data.path("addressQuery").asString());
         assertFalse(data.hasNonNull("location"));
     }
+    /* Thao tác chính đi qua «account», «token», «registrations.save», «PropertyRegistration.builder», «json.writeValueAsString». H09628 · property_registrations, properties, room_types. T00894 đối chiếu qua assertEquals, assertFalse. */
     @Test void multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries() throws Exception {
         var owner=account(UserRole.ROOM_HOST);String jwt=token(owner);
         var registration=registrations.save(PropertyRegistration.builder().user(owner).name("Mixed layout").status(RegistrationStatus.APPROVED).registrationDetails(json.writeValueAsString(registrationDetails())).build());
@@ -93,6 +128,7 @@ class HostDashboardTests {
         property.setStatus("INACTIVE");properties.save(property);
         assertEquals(409,createMixedLayout(jwt,property.getPropertyId(),java.util.List.of(mixedRoom(a.getRoomTypeId(),"401","Tầng 4"))).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «registrations.save», «PropertyRegistration.builder», «json.writeValueAsString». H09629 · property_registrations, properties, room_types. T00895 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void roomPublicationRequiresExplicitSelectionAndProtectsEveryPublicRead() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var jwt=token(owner);
         var registration=registrations.save(PropertyRegistration.builder().user(owner).name("Publication fixture").status(RegistrationStatus.APPROVED).registrationDetails(json.writeValueAsString(registrationDetails())).build());
@@ -121,6 +157,7 @@ class HostDashboardTests {
         assertEquals(200,publishRooms(jwt,property.getPropertyId(),java.util.List.of()).statusCode());assertEquals(404,publicRead(path).statusCode());
         assertEquals(3,physicalRooms.countByProperty_PropertyId(property.getPropertyId()));
     }
+    /* Thao tác chính đi qua «account», «token», «registrations.save», «PropertyRegistration.builder», «json.writeValueAsString». H09630 · property_registrations, properties, room_types. T00896 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void roomVisibilityUpdatesOnlySelectedRoomsAndPreservesRentalContracts() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         var jwt = token(owner);
@@ -187,6 +224,7 @@ class HostDashboardTests {
         assertTrue(physicalRooms.findById(unselected.getRoomId()).orElseThrow().isPublicVisible());
         assertEquals(1, json.readTree(publicRead(publicPath).body()).path("data").path("availableRooms").asInt());
     }
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «fields.put», «submitRegistration». T00897 đối chiếu qua assertEquals. */
     @Test void customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel() throws Exception {
         var owner=account(UserRole.ROOM_HOST);String host=token(owner),staff=token(account(UserRole.STAFF));
         var fields=registrationDetails();fields.put("propertyType","Ký túc xá tư nhân");
@@ -199,6 +237,11 @@ class HostDashboardTests {
         var request=HttpRequest.newBuilder(uri("/api/property-writing/description")).header("Content-Type","application/json").header("Authorization","Bearer "+host).POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(facts))).build();
         assertEquals(400,client.send(request,HttpResponse.BodyHandlers.ofString()).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «applicant», «token», «onboardingSubmit», «hostApplicationFields», «java.util.concurrent.CompletableFuture.supplyAsync».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09632 · property_registrations. T00898 đối chiếu qua assertEquals.
+     */
     @Test void onboardingConcurrentSubmissionsCreateOneCombinedDossier() throws Exception {
         var owner=applicant();String jwt=token(owner);
         java.util.function.Supplier<Integer> call=()->{try{return onboardingSubmit(jwt,hostApplicationFields(),true).statusCode();}catch(Exception e){throw new RuntimeException(e);}};
@@ -206,6 +249,7 @@ class HostDashboardTests {
         var statuses=new java.util.ArrayList<>(java.util.List.of(first.get(),second.get()));statuses.sort(Integer::compareTo);
         assertEquals(java.util.List.of(200,409),statuses);assertEquals(1,registrations.findByUser_UserIdOrderByCreatedAtDesc(owner.getUserId()).size());
     }
+    /* Thao tác chính đi qua «token», «account», «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofString». T00899 đối chiếu qua assertEquals. */
     @Test void roomTypeDescriptionEndpointRequiresValidRoomFacts() throws Exception {
         String host = token(account(UserRole.ROOM_HOST));
         var request = HttpRequest.newBuilder(uri("/api/property-writing/room-type-description"))
@@ -215,10 +259,22 @@ class HostDashboardTests {
                 .build();
         assertEquals(400, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «jwt» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant».
+     */
     private HttpResponse<String> onboardingGet(String jwt,String path) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host-onboarding"+path));if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «System.nanoTime», «registrationDetails», «out.writeBytes», «entry.getKey», «json.writeValueAsBytes».
+     * Đầu vào gồm «jwt» (String), «account» (Map<String, Object>), «validOwnership» (boolean).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingConcurrentSubmissionsCreateOneCombinedDossier», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant».
+     */
     private HttpResponse<String> onboardingSubmit(String jwt,Map<String,Object> account,boolean validOwnership) throws Exception {
         String boundary="onboarding-"+System.nanoTime();var out=new java.io.ByteArrayOutputStream();
         for(var entry:Map.of("account",account,"details",registrationDetails()).entrySet()){
@@ -232,6 +288,7 @@ class HostDashboardTests {
         out.writeBytes(("--"+boundary+"--\r\n").getBytes());var request=HttpRequest.newBuilder(uri("/api/host-onboarding")).header("Content-Type","multipart/form-data; boundary="+boundary);if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «applicant», «token», «account», «onboardingSubmit», «hostApplicationFields». H09636 · property_registrations, users, properties. T00900 đối chiếu qua assertEquals, assertTrue, assertNotEquals. */
     @Test void onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties() throws Exception {
         var owner=applicant();String jwt=token(owner),staff=token(account(UserRole.STAFF));
         var created=onboardingSubmit(jwt,hostApplicationFields(),true);assertEquals(200,created.statusCode(),created.body());
@@ -274,6 +331,7 @@ class HostDashboardTests {
         assertEquals(200,staffReview(staff,proposal,"APPROVE","").statusCode());
         assertEquals(UserRole.ROOM_HOST,users.findById(owner.getUserId()).orElseThrow().getRole());
     }
+    /* Thao tác chính đi qua «applicant», «token», «account», «assertEquals», «onboardingSubmit». H09637 · host_applications, property_registrations, users. T00901 đối chiếu qua assertEquals, assertTrue. */
     @Test void onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant() throws Exception {
         var owner=applicant();String jwt=token(owner),staff=token(account(UserRole.STAFF));
         assertEquals(400,onboardingSubmit(jwt,hostApplicationFields(),false).statusCode());
@@ -313,6 +371,12 @@ class HostDashboardTests {
     private final HttpClient client = HttpClient.newHttpClient();
 
     // Legacy workflow fixtures now explicitly provision responsibility. Security tests never use this helper.
+    /*
+     * Thao tác chính đi qua «users.findByEmail», «fixtureTokens.getUsernameFromJWT», «registrations.findById», «staff.getRole», «row.getAssignedStaff».
+     * Đầu vào gồm «token» (String), «id» · định danh (int).
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.scopedSupplement».
+     * H09638 · users, property_registrations.
+     */
     private synchronized void assignFixture(String token, int id) {
         var staff=users.findByEmail(fixtureTokens.getUsernameFromJWT(token)).orElseThrow();
         var row=registrations.findById(id).orElse(null);
@@ -320,11 +384,23 @@ class HostDashboardTests {
             fixtureAssignments.apply(new org.hlrcs.service.DevelopmentVerificationAssignments.Command(id,row.getAssignmentVersion(),null,staff.getUserId()),"legacy-tests");
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «id» · định danh (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory».
+     */
     private HttpResponse<String> propertyEdit(String token,int id) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/property-registrations/"+id+"/edit"));
         if(token!=null)request.header("Authorization","Bearer "+token);
         return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «System.nanoTime», «body.writeBytes», «json.writeValueAsBytes», «client.send», «HttpRequest.newBuilder».
+     * Đầu vào gồm «token» (String), «id» · định danh (int), «version» (String), «fields» (Map<String, Object>), «retained» (java.util.List<Integer>), «document» (String), «content» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory», «HostDashboardTests.importantChangesHidePublicDataUntilReverificationAndPreserveRoomInventory».
+     */
     private HttpResponse<String> resubmit(String token,int id,String version,Map<String,Object> fields,java.util.List<Integer> retained,String document,String content) throws Exception {
         String boundary="edit-"+System.nanoTime();var body=new java.io.ByteArrayOutputStream();
         body.writeBytes(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"edit\"\r\nContent-Type: application/json\r\n\r\n").getBytes());
@@ -333,12 +409,27 @@ class HostDashboardTests {
         body.writeBytes(("--"+boundary+"--\r\n").getBytes());
         return client.send(HttpRequest.newBuilder(uri("/api/host/property-registrations/"+id+"/resubmit")).header("Authorization","Bearer "+token).header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «assignFixture», «client.send», «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofByteArray».
+     * Đầu vào gồm «staff» (String), «id» · định danh (int), «fields» (java.util.List<String>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory», «HostDashboardTests.importantChangesHidePublicDataUntilReverificationAndPreserveRoomInventory», «HostDashboardTests.approvedChangesKeepPublicVersionAndRoomsUntilStaffApprovesSameProperty».
+     * H09641 · property_registrations.
+     */
     private HttpResponse<String> scopedSupplement(String staff,int id,java.util.List<String> fields) throws Exception {
         assignFixture(staff,id);
         return client.send(HttpRequest.newBuilder(uri("/api/staff/verifications/"+id+"/review")).header("Authorization","Bearer "+staff).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(Map.of("decision","REQUEST_SUPPLEMENT","note","Vui lòng cập nhật đúng các mục được yêu cầu.","requestedFields",fields,"assignmentVersion",registrations.findById(id).orElseThrow().getAssignmentVersion())))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc», «d.getDocumentType».
+     * Đầu vào gồm «id» · định danh (int).
+     * Trả về «java.util.List<Integer>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory».
+     * H09642 · property_documents.
+     */
     private java.util.List<Integer> retainedPhotos(int id){return documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(id).stream().filter(d->d.getDocumentType().startsWith("PHOTO_")).map(PropertyDocumentRepository.Metadata::getDocumentId).toList();}
 
+    /* Thao tác chính đi qua «account», «token», «json.readTree», «submitRegistration», «registrationDetails». H09643 · property_registrations, property_documents, users. T00902 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var host=token(owner);var staff=token(account(UserRole.STAFF));
         int id=json.readTree(submitRegistration(host,registrationDetails(),true,false).body()).path("data").path("registrationId").asInt();
@@ -368,6 +459,7 @@ class HostDashboardTests {
         assertTrue(properties.findByOwner_UserIdOrderByPropertyIdAsc(owner.getUserId()).get(0).getDescription().contains("Mô tả đã bổ sung"));
     }
 
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «System.nanoTime», «fields.put». H09644 · properties, room_types, rooms. T00903 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void importantChangesHidePublicDataUntilReverificationAndPreserveRoomInventory() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var host=token(owner);var staff=token(account(UserRole.STAFF));
         var fields=registrationDetails();String name="Reverification-"+System.nanoTime();fields.put("name",name);
@@ -417,9 +509,16 @@ class HostDashboardTests {
         assertEquals("VACANT",physicalRooms.findById(room.getRoomId()).orElseThrow().getStatus());
         assertEquals(1,properties.findByOwner_UserIdOrderByPropertyIdAsc(owner.getUserId()).size());
     }
+    /*
+     * Thao tác chính đi qua «client.send», «HttpRequest.newBuilder», «uri», «HttpResponse.BodyHandlers.ofString».
+     * Đầu vào gồm «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomPublicationRequiresExplicitSelectionAndProtectsEveryPublicRead», «HostDashboardTests.roomVisibilityUpdatesOnlySelectedRoomsAndPreservesRentalContracts», «HostDashboardTests.importantChangesHidePublicDataUntilReverificationAndPreserveRoomInventory».
+     */
     private HttpResponse<String> publicRead(String path) throws Exception {
         return client.send(HttpRequest.newBuilder(uri(path)).GET().build(),HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «json.readTree», «submitRegistration». H09646 · properties. T00904 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void replacingIdentityEvidenceTriggersReverificationWithoutChangingAddress() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var host=token(owner);var staff=token(account(UserRole.STAFF));
         var fields=registrationDetails();int base=json.readTree(submitRegistration(host,fields,true,false).body()).path("data").path("registrationId").asInt();
@@ -433,6 +532,11 @@ class HostDashboardTests {
         assertTrue(property.isReverificationRequired());assertTrue(property.getReverificationReasonsJson().contains("định danh"));
     }
 
+    /*
+     * Thao tác chính đi qua «account», «token», «json.readTree», «submitRegistration», «registrationDetails».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09647 · properties, room_types, rooms. T00905 đối chiếu qua assertEquals, assertNotEquals, assertNull.
+     */
     @Test void approvedChangesKeepPublicVersionAndRoomsUntilStaffApprovesSameProperty() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var host=token(owner);var staff=token(account(UserRole.STAFF));
         int base=json.readTree(submitRegistration(host,registrationDetails(),true,false).body()).path("data").path("registrationId").asInt();
@@ -466,6 +570,7 @@ class HostDashboardTests {
         var published=client.send(HttpRequest.newBuilder(uri("/api/public/properties")).GET().build(),HttpResponse.BodyHandlers.ofString());assertTrue(published.body().contains("Updated property title"));
     }
 
+    /* Thao tác chính đi qua «account», «registrationDetails», «details.put», «registrations.save», «PropertyRegistration.builder». H09648 · property_registrations, properties, room_types. T00906 đối chiếu qua assertEquals, assertNotEquals, assertFalse. */
     @Test void publicHomeOnlyExposesPublishedPropertiesAndListingPhotos() throws Exception {
         var owner=account(UserRole.ROOM_HOST);
         var details=registrationDetails();
@@ -504,11 +609,24 @@ class HostDashboardTests {
         assertEquals(404,client.send(HttpRequest.newBuilder(uri("/api/public/properties/photos/"+photo.getDocumentId())).GET().build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «System.nanoTime», «encoder.encode».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «HostDashboardTests.vietmapLocationEndpointsAreAuthenticatedRoleScopedAndFailClosedWithoutKey», «HostDashboardTests.onboardingMobileLocationReturnsAnAddressQueryForAnAuthenticatedApplicant», «HostDashboardTests.multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries».
+     * H09649 · users.
+     */
     private User account(UserRole role) {
         return users.save(User.builder().email("dashboard-" + System.nanoTime() + "@hlrcs.test")
                 .fullName("Dashboard test " + role).passwordHash(encoder.encode("Dashboard@123"))
                 .role(role).status(UserStatus.ACTIVE).build());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofString», «json.writeValueAsString», «user.getEmail».
+     * Đầu vào gồm «user» (User).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «HostDashboardTests.vietmapLocationEndpointsAreAuthenticatedRoleScopedAndFailClosedWithoutKey», «HostDashboardTests.onboardingMobileLocationReturnsAnAddressQueryForAnAuthenticatedApplicant», «HostDashboardTests.multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries».
+     */
     private String token(User user) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/auth/login")).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("email", user.getEmail(), "password", "Dashboard@123")))).build();
@@ -516,18 +634,38 @@ class HostDashboardTests {
         assertEquals(200, response.statusCode());
         return json.readTree(response.body()).path("data").path("accessToken").asString();
     }
+    /*
+     * Thao tác chính đi qua «URI.create», «environment.getProperty».
+     * Đầu vào gồm «path» (String).
+     * Trả về «URI».
+     * Điểm gọi trong mã gồm «HostDashboardTests.publishRooms», «HostDashboardTests.updateRoomVisibility», «HostDashboardTests.createMixedLayout».
+     */
     private URI uri(String path) { return URI.create("http://localhost:" + environment.getProperty("local.server.port") + path); }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory».
+     */
     private HttpResponse<String> staffGet(String token, String path) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/staff" + path));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «assignFixture», «client.send», «HttpRequest.newBuilder», «uri», «HttpRequest.BodyPublishers.ofString».
+     * Đầu vào gồm «token» (String), «id» · định danh (int), «decision» (String), «note» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant».
+     * H09653 · property_registrations.
+     */
     private HttpResponse<String> staffReview(String token, int id, String decision, String note) throws Exception {
         assignFixture(token,id);
         return client.send(HttpRequest.newBuilder(uri("/api/staff/verifications/" + id + "/review"))
                 .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("decision", decision, "note", note,"assignmentVersion",registrations.findById(id).map(PropertyRegistration::getAssignmentVersion).orElse(0L))))).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «token», «account», «json.readTree», «submitRegistration», «registrationDetails». T00907 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void staffDashboardAndDetailReadTheFullSubmittedRegistration() throws Exception {
         String hostToken = token(account(UserRole.ROOM_HOST));
         int id = json.readTree(submitRegistration(hostToken, registrationDetails(), true, false).body()).path("data").path("registrationId").asInt();
@@ -566,6 +704,11 @@ class HostDashboardTests {
         assertEquals(200, staffGet(token(account(UserRole.ADMIN)), "/dashboard").statusCode());
         assertEquals(404, staffGet(staffToken, "/verifications/2147483647").statusCode());
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «json.readTree», «submitRegistration», «registrationDetails».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09655 · property_registrations, properties, moderation_logs. T00908 đối chiếu qua assertEquals.
+     */
     @Test void approvingRegistrationKeepsPropertyPrivateUntilRoomsAreSelected() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         String hostToken = token(owner);
@@ -586,6 +729,7 @@ class HostDashboardTests {
         assertEquals(1, moderationLogs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc("PROPERTY_REGISTRATION", id).size());
         assertEquals(409, staffReview(staffToken, id, "REJECT", "Cannot process again").statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «json.readTree», «submitRegistration», «registrationDetails». H09656 · property_registrations, properties. T00909 đối chiếu qua assertEquals. */
     @Test void rejectionRequiresReasonAndDoesNotPublishProperty() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         String hostToken = token(owner);
@@ -601,6 +745,7 @@ class HostDashboardTests {
         assertEquals(0, properties.findByOwner_UserIdOrderByPropertyIdAsc(owner.getUserId()).size());
         assertEquals("REJECTED", json.readTree(propertyDetail(hostToken, "").body()).path("data").path("records").get(0).path("displayStatus").asString());
     }
+    /* Thao tác chính đi qua «account», «token», «json.readTree», «submitRegistration», «registrationDetails». H09657 · property_registrations, properties, moderation_logs. T00910 đối chiếu qua assertEquals, assertFalse. */
     @Test void supplementRequestIsValidatedPersistedAndVisibleOnlyToItsOwner() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         String hostToken = token(owner);
@@ -633,11 +778,18 @@ class HostDashboardTests {
         assertEquals(200, staffReview(staffToken, id, "APPROVE", "Verified existing documents").statusCode());
         assertEquals(409, staffReview(staffToken, id, "REQUEST_SUPPLEMENT", note).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «query» · truy vấn (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.importantChangesHidePublicDataUntilReverificationAndPreserveRoomInventory», «HostDashboardTests.approvedChangesKeepPublicVersionAndRoomsUntilStaffApprovesSameProperty», «HostDashboardTests.approvingRegistrationKeepsPropertyPrivateUntilRoomsAreSelected».
+     */
     private HttpResponse<String> propertyDetail(String token, String query) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/property" + query));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «token», «account», «propertyDetail», «assertEquals», «response.statusCode». T00911 đối chiếu qua assertEquals. */
     @Test void propertyDetailEmptyAndPermissionsAreReal() throws Exception {
         var hostToken = token(account(UserRole.ROOM_HOST));
         var response = propertyDetail(hostToken, "");
@@ -648,6 +800,7 @@ class HostDashboardTests {
         assertEquals(401, propertyDetail(null, "").statusCode());
         assertEquals(403, propertyDetail(token(account(UserRole.USER)), "").statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «assertEquals», «submitRegistration», «registrationDetails». T00912 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void pendingPropertyRetainsFullInformationAndPhotosStayOwnerPrivate() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String hostToken = token(host);
@@ -678,6 +831,7 @@ class HostDashboardTests {
         assertEquals(404, privateDocument.statusCode());
         assertEquals(0, json.readTree(propertyDetail(otherToken, "?ownerId=" + host.getUserId()).body()).path("data").path("records").size());
     }
+    /* Thao tác chính đi qua «account», «token», «registrations.save», «PropertyRegistration.builder», «json.writeValueAsString». H09661 · property_registrations, properties, room_types. T00913 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void activeApprovedPropertyWithoutPublicRoomsRemainsPrivate() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String hostToken = token(host);
@@ -701,6 +855,11 @@ class HostDashboardTests {
         properties.save(property);
         assertEquals("APPROVED", json.readTree(propertyDetail(hostToken, "").body()).path("data").path("records").get(0).path("displayStatus").asString());
     }
+    /*
+     * Thao tác chính đi qua «java.util.List.of».
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.multiFloorLayoutCreatesMixedTypesAtomicallyPrivateAndRejectsForeignTypesAndRetries», «HostDashboardTests.roomPublicationRequiresExplicitSelectionAndProtectsEveryPublicRead», «HostDashboardTests.roomVisibilityUpdatesOnlySelectedRoomsAndPreservesRentalContracts».
+     */
     private Map<String, Object> registrationDetails() {
         return new java.util.HashMap<>(Map.ofEntries(Map.entry("name", "New registered property"),
                 Map.entry("propertyType", "Nhà trọ truyền thống / Phòng trọ sinh viên"),
@@ -711,9 +870,22 @@ class HostDashboardTests {
                 Map.entry("amenities", java.util.List.of("wifi")), Map.entry("selectedRules", java.util.List.of("quietHours")),
                 Map.entry("termsAccepted", true)));
     }
+    /*
+     * Thao tác chính đi qua «submitRegistration».
+     * Đầu vào gồm «token» (String), «details» (Map<String, Object>), «includeDocuments» (boolean), «invalidPhoto» (boolean).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory».
+     */
     private HttpResponse<String> submitRegistration(String token, Map<String, Object> details, boolean includeDocuments, boolean invalidPhoto) throws Exception {
         return submitRegistration(token, details, includeDocuments, invalidPhoto, true);
     }
+    /*
+     * Thao tác chính đi qua «System.nanoTime», «body.writeBytes», «json.writeValueAsBytes», «java.util.List.of», «part.equals».
+     * Đầu vào gồm «token» (String), «details» (Map<String, Object>), «includeDocuments» (boolean), «invalidPhoto» (boolean), «includeFireSafety» (boolean).
+     * Trả về «HttpResponse<String>».
+     * Điểm dừng trong thân hàm gồm «(part.equals(…) && !includeFireSafety) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «HostDashboardTests.customPropertyTypeIsStoredReviewedAndRestoredWithoutBecomingOtherLabel», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.supplementEditingIsScopedOwnedAndReentersPendingWithDocumentHistory».
+     */
     private HttpResponse<String> submitRegistration(String token, Map<String, Object> details, boolean includeDocuments, boolean invalidPhoto, boolean includeFireSafety) throws Exception {
         String boundary = "hlrcs-" + System.nanoTime();
         var body = new java.io.ByteArrayOutputStream();
@@ -732,12 +904,19 @@ class HostDashboardTests {
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.supplementRequestIsValidatedPersistedAndVisibleOnlyToItsOwner», «HostDashboardTests.submittedRegistrationPersistsPendingAndPrivateAttachments», «HostDashboardTests.registrationPermissionsAndFreePropertyQuotaAreEnforced».
+     */
     private HttpResponse<String> currentRegistration(String token) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/property-registrations/current"));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «details.put», «java.util.List.of». H09666 · property_registrations, property_documents. T00914 đối chiếu qua assertEquals, assertTrue. */
     @Test void pcccIsRequiredAndNewCommonFacilitiesAndRulesArePersisted() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String hostToken = token(host);
@@ -755,6 +934,7 @@ class HostDashboardTests {
         assertTrue(stored.contains("emergencyExit"));
         assertTrue(stored.contains("safeCharging"));
     }
+    /* Thao tác chính đi qua «account», «token», «submitRegistration», «registrationDetails», «assertEquals». H09667 · property_documents, property_registrations, properties. T00915 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void submittedRegistrationPersistsPendingAndPrivateAttachments() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String token = token(host);
@@ -772,6 +952,7 @@ class HostDashboardTests {
         assertEquals(409, submitRegistration(token, registrationDetails(), true, false).statusCode());
         assertTrue(json.readTree(currentRegistration(token(account(UserRole.ROOM_HOST))).body()).path("data").isNull());
     }
+    /* Thao tác chính đi qua «java.util.List.of», «account», «registrationDetails», «mode.equals», «details.put». H09668 · property_registrations. T00916 đối chiếu qua assertEquals, assertNull, assertTrue. */
     @Test void registrationAcceptsMissingMapCoordinatesWithoutInventingMapLink() throws Exception {
         for(var mode:java.util.List.of("blank","omitted","null")){
             var host=account(UserRole.ROOM_HOST);var details=registrationDetails();
@@ -785,6 +966,7 @@ class HostDashboardTests {
             assertTrue(row.getAddress().contains("Tân Xã"));
         }
     }
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «java.util.List.of», «details.put». H09669 · property_registrations. T00917 đối chiếu qua assertEquals, assertTrue. */
     @Test void optionalCoordinatesRejectPartialPairsAndInvalidNumbersWithoutSaving() throws Exception {
         var host=account(UserRole.ROOM_HOST);var token=token(host);var details=registrationDetails();
         for(var pair:java.util.List.of(new String[]{"21.0188",""},new String[]{"","105.5215"},new String[]{"NaN","105"},new String[]{"91","105"},new String[]{"21","181"})){
@@ -793,6 +975,7 @@ class HostDashboardTests {
         }
         assertTrue(registrations.findByUser_UserIdOrderByCreatedAtDesc(host.getUserId()).isEmpty());
     }
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «details.put», «assertEquals». H09670 · property_registrations. T00918 đối chiếu qua assertEquals. */
     @Test void failedRegistrationDoesNotPersistAnything() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String token = token(host);
@@ -807,6 +990,7 @@ class HostDashboardTests {
         assertEquals(400, submitRegistration(token, details, true, true).statusCode());
         assertEquals(0, registrations.countByUser_UserIdAndStatus(host.getUserId(), RegistrationStatus.PENDING));
     }
+    /* Thao tác chính đi qua «assertEquals», «submitRegistration», «registrationDetails», «token», «account». H09671 · property_registrations. T00919 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void registrationPermissionsAndFreePropertyQuotaAreEnforced() throws Exception {
         assertEquals(401, submitRegistration(null, registrationDetails(), true, false).statusCode());
         assertEquals(403, submitRegistration(token(account(UserRole.USER)), registrationDetails(), true, false).statusCode());
@@ -835,6 +1019,11 @@ class HostDashboardTests {
         assertEquals(200, submitRegistration(jwt, second, true, false).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «subscription.setHostId», «host.getUserId», «subscription.setPlanName», «subscription.setPlanType», «subscription.setStartsAt».
+     * Đầu vào gồm «host» (User), «type» · loại (String).
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.registrationPermissionsAndFreePropertyQuotaAreEnforced», «HostDashboardTests.ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms».
+     */
     private void assignQuotaPlan(User host, String type) {
         var subscription = new HostSubscription();
         subscription.setHostId(host.getUserId());
@@ -844,6 +1033,11 @@ class HostDashboardTests {
         subscription.setExpiresAt(java.time.Instant.now().plusSeconds(3600));
         hostSubscriptions.save(subscription);
     }
+    /*
+     * Thao tác chính đi qua «account», «token», «submitRegistration», «registrationDetails», «java.util.concurrent.CompletableFuture.supplyAsync».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09673 · property_registrations. T00920 đối chiếu qua assertEquals.
+     */
     @Test void concurrentRegistrationRequestsCreateOnlyOnePendingRecord() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         String token = token(host);
@@ -858,11 +1052,18 @@ class HostDashboardTests {
         assertEquals(java.util.List.of(200, 409), statuses);
         assertEquals(1, registrations.countByUser_UserIdAndStatus(host.getUserId(), RegistrationStatus.PENDING));
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «query» · truy vấn (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.submittedRegistrationPersistsPendingAndPrivateAttachments», «HostDashboardTests.newHostReceivesVerifiedEmptyData».
+     */
     private HttpResponse<String> dashboard(String token, String query) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/dashboard" + query));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «dashboard», «token», «account», «assertEquals», «response.statusCode». T00921 đối chiếu qua assertEquals. */
     @Test void newHostReceivesVerifiedEmptyData() throws Exception {
         var response = dashboard(token(account(UserRole.ROOM_HOST)), "");
         assertEquals(200, response.statusCode(), response.body());
@@ -872,6 +1073,7 @@ class HostDashboardTests {
         assertEquals(0, data.path("recentViewings").size());
         assertEquals(0, data.path("pendingRegistrationCount").asInt());
     }
+    /* Thao tác chính đi qua «account», «registrations.save», «PropertyRegistration.builder», «dashboard», «token». H09676 · property_registrations. T00922 đối chiếu qua assertEquals. */
     @Test void pendingRegistrationIsNotTreatedAsNoRegistration() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         registrations.save(PropertyRegistration.builder().user(host).name("Pending test property").status(RegistrationStatus.PENDING).build());
@@ -881,6 +1083,7 @@ class HostDashboardTests {
         assertEquals(0, data.path("properties").size());
         assertEquals(1, data.path("pendingRegistrationCount").asInt());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder». H09677 · properties, room_types, bookings. T00923 đối chiếu qua assertEquals, assertFalse. */
     @Test void dashboardIsScopedToAuthenticatedOwner() throws Exception {
         var hostA = account(UserRole.ROOM_HOST);
         var hostB = account(UserRole.ROOM_HOST);
@@ -905,19 +1108,38 @@ class HostDashboardTests {
         assertEquals(0, dataB.path("pendingViewingCount").asInt());
         assertFalse(b.body().contains("Private property A"));
     }
+    /*
+     * Thao tác chính đi qua «client.send», «HttpRequest.newBuilder», «uri», «HttpResponse.BodyHandlers.ofString».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.registrationPermissionsAndFreePropertyQuotaAreEnforced», «HostDashboardTests.roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection», «HostDashboardTests.ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms».
+     */
     private HttpResponse<String> hostGet(String token, String path) throws Exception {
         return client.send(HttpRequest.newBuilder(uri("/api/host" + path)).header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.POST».
+     * Đầu vào gồm «token» (String), «value» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection», «HostDashboardTests.roomTypeCreationPersistsEveryFieldAndUsesAuthenticatedOwner», «HostDashboardTests.roomTypeValidationAndPendingPropertyCannotCreateData».
+     */
     private HttpResponse<String> createType(String token, Map<String,Object> value) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/room-types")).header("Content-Type", "application/json");
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(value))).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «java.util.List.of».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection», «HostDashboardTests.ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms», «HostDashboardTests.roomTypeCreationPersistsEveryFieldAndUsesAuthenticatedOwner».
+     */
     private Map<String,Object> typeDetails(Integer propertyId) {
         return new java.util.HashMap<>(Map.ofEntries(Map.entry("propertyId",propertyId), Map.entry("roomType","Studio with balcony"),
                 Map.entry("price",2200000), Map.entry("areaSqm",25.5), Map.entry("capacity",2), Map.entry("amenities",java.util.List.of("airConditioner","wifi")),
                 Map.entry("description","Actual test description"), Map.entry("electricityPrice",3500), Map.entry("waterPrice",30000), Map.entry("internetPrice",100000), Map.entry("servicePrice",50000)));
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «java.util.List.of». H09681 · properties. T00924 đối chiếu qua assertEquals. */
     @Test void roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         var property = properties.save(Property.builder().owner(owner).name("Water rates").status("ACTIVE").build());
@@ -937,6 +1159,7 @@ class HostDashboardTests {
             assertEquals(25000, loaded.path("waterPrice").asInt());
         }
     }
+    /* Thao tác chính đi qua «account», «assignQuotaPlan», «token», «assertTrue», «json.readTree». H09682 · properties. T00925 đối chiếu qua assertTrue, assertEquals. */
     @Test void ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         assignQuotaPlan(host, "PAID");
@@ -974,6 +1197,7 @@ class HostDashboardTests {
         assertEquals(0,json.readTree(propertyDetail(token(account(UserRole.ROOM_HOST)),"").body()).path("data").path("records").size());
         assertTrue(json.readTree(hostGet(hostToken,"/property-registrations/eligibility").body()).path("data").path("canRegister").asBoolean());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «typeDetails». H09683 · properties, room_types. T00926 đối chiếu qua assertEquals. */
     @Test void roomTypeCreationPersistsEveryFieldAndUsesAuthenticatedOwner() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         var property = properties.save(Property.builder().owner(owner).name("Owned property").status("ACTIVE").build());
@@ -1000,6 +1224,7 @@ class HostDashboardTests {
         assertEquals(1,roomTypes.findByProperty_Owner_UserId(owner.getUserId()).size());
     }
 
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «typeDetails». H09684 · properties, room_types. T00927 đối chiếu qua assertEquals, assertTrue. */
     @Test void expandedRoomAmenitiesPersistThroughBatchCreationAndEditing() throws Exception {
         var owner=account(UserRole.ROOM_HOST);
         var property=properties.save(Property.builder().owner(owner).name("Amenity fixture property").status("ACTIVE").build());
@@ -1020,6 +1245,7 @@ class HostDashboardTests {
         details.put("amenities",java.util.List.of("unknown"));
         assertEquals(400,typeMultipart(auth,id,details,java.util.List.of()).statusCode());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «java.util.List.of». H09685 · properties, room_types. T00928 đối chiếu qua assertEquals. */
     @Test void roomTypeValidationAndPendingPropertyCannotCreateData() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         var property = properties.save(Property.builder().owner(owner).name("Validation property").status("ACTIVE").build());
@@ -1037,6 +1263,11 @@ class HostDashboardTests {
         var fresh = account(UserRole.ROOM_HOST);
         assertEquals(404,createType(token(fresh),typeDetails(property.getPropertyId())).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «createType».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09686 · properties, room_types. T00929 đối chiếu qua assertEquals.
+     */
     @Test void concurrentTypeRequestsCannotDuplicateTheSameName() throws Exception {
         var owner=account(UserRole.ROOM_HOST);
         var property=properties.save(Property.builder().owner(owner).name("Concurrent property").status("ACTIVE").build());
@@ -1048,14 +1279,32 @@ class HostDashboardTests {
         assertEquals(java.util.List.of(200,409),codes);
         assertEquals(1,roomTypes.findByProperty_Owner_UserId(owner.getUserId()).size());
     }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «TestImage». */
     private record TestImage(String name,String mime,byte[] bytes) {}
+    /*
+     * Thao tác chính đi qua «java.util.Base64.getDecoder».
+     * Trả về «TestImage».
+     * Điểm gọi trong mã gồm «HostDashboardTests.unifiedRoomSetupRollsBackTypesAndImagesOnRoomConflict», «HostDashboardTests.batchTypePersistsFinalPreviewAndRollsBackConflicts», «HostDashboardTests.multipleImagesArePrivateToTheirTypeAndEditsReplaceOnlyChosenImages».
+     */
     private TestImage testImage() {
         return new TestImage("room.png","image/png",java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz2kAAAAASUVORK5CYII="));
     }
+    /*
+     * Thao tác chính đi qua «hostMultipart».
+     * Đầu vào gồm «token» (String), «id» · định danh (Integer), «value» (Map<String, Object>), «files» · các tệp (java.util.List<TestImage>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.roomTypeWaterMethodRoundTripsAndLegacyEditPreservesSelection», «HostDashboardTests.expandedRoomAmenitiesPersistThroughBatchCreationAndEditing», «HostDashboardTests.multipleImagesArePrivateToTheirTypeAndEditsReplaceOnlyChosenImages».
+     */
     private HttpResponse<String> typeMultipart(String token,Integer id,Map<String,Object> value,java.util.List<TestImage> files) throws Exception {
         return hostMultipart(token, "/api/host/room-types" + (id == null ? "" : "/" + id), id == null ? "POST" : "PUT",
                 "details", value, files);
     }
+    /*
+     * Thao tác chính đi qua «System.nanoTime», «body.writeBytes», «json.writeValueAsBytes», «file.name», «file.mime».
+     * Đầu vào gồm «token» (String), «path» (String), «method» (String), «partName» (String), «value» (Map<String, Object>), «files» · các tệp (java.util.List<TestImage>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.typeMultipart», «HostDashboardTests.unifiedRoomSetupRollsBackTypesAndImagesOnRoomConflict».
+     */
     private HttpResponse<String> hostMultipart(String token, String path, String method, String partName,
             Map<String,Object> value, java.util.List<TestImage> files) throws Exception {
         String boundary="room-type-"+System.nanoTime();var body=new java.io.ByteArrayOutputStream();
@@ -1069,6 +1318,7 @@ class HostDashboardTests {
         return client.send(HttpRequest.newBuilder(uri(path)).header("Authorization","Bearer "+token).header("Content-Type","multipart/form-data; boundary="+boundary)
                 .method(method,HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «properties.save», «Property.builder», «roomTypes.save». H09690 · properties, room_types, rooms. T00930 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void unifiedRoomSetupRollsBackTypesAndImagesOnRoomConflict() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         String jwt = token(owner);
@@ -1109,9 +1359,21 @@ class HostDashboardTests {
         assertEquals(409, hostMultipart(jwt, path, "POST", "setup", payload, java.util.List.of(testImage())).statusCode());
         assertEquals(4, physicalRooms.countByProperty_PropertyId(property.getPropertyId()));
     }
+    /*
+     * Thao tác chính đi qua «client.send», «HttpRequest.newBuilder», «uri», «HttpResponse.BodyHandlers.ofString».
+     * Đầu vào gồm «token» (String), «id» · định danh (int).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.multipleImagesArePrivateToTheirTypeAndEditsReplaceOnlyChosenImages», «HostDashboardTests.invalidImagesRollBackChangesAndDeletionPreservesBookingHistory», «HostDashboardTests.simultaneousRoomCreationCannotDuplicateAndLinkedTypeCannotBeDeleted».
+     */
     private HttpResponse<String> deleteType(String token,int id) throws Exception {
         return client.send(HttpRequest.newBuilder(uri("/api/host/room-types/"+id)).header("Authorization","Bearer "+token).DELETE().build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «System.nanoTime», «body.writeBytes», «part.getKey», «json.writeValueAsBytes», «part.getValue».
+     * Đầu vào gồm «auth» (String), «details» (Map<String, Object>), «drafts» (java.util.List<Map<String, String>>), «photos» (java.util.List<TestImage>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms», «HostDashboardTests.expandedRoomAmenitiesPersistThroughBatchCreationAndEditing», «HostDashboardTests.batchTypePersistsFinalPreviewAndRollsBackConflicts».
+     */
     private HttpResponse<String> batchType(String auth,Map<String,Object> details,java.util.List<Map<String,String>> drafts,java.util.List<TestImage> photos) throws Exception {
         String boundary="batch-"+System.nanoTime();var body=new java.io.ByteArrayOutputStream();
         for(var part:Map.of("details",(Object)details,"layout",(Object)Map.of("rooms",drafts)).entrySet()){
@@ -1122,6 +1384,7 @@ class HostDashboardTests {
         body.writeBytes(("--"+boundary+"--\r\n").getBytes());
         return client.send(HttpRequest.newBuilder(uri("/api/host/room-types/with-rooms")).header("Authorization","Bearer "+auth).header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «properties.save», «Property.builder», «java.util.List.of». H09693 · properties, room_type_images, room_types. T00931 đối chiếu qua assertEquals. */
     @Test void batchTypePersistsFinalPreviewAndRollsBackConflicts() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var auth=token(owner);
         var property=properties.save(Property.builder().owner(owner).name("Batch owned property").status("ACTIVE").build());
@@ -1139,6 +1402,7 @@ class HostDashboardTests {
         assertEquals(404,batchType(token(account(UserRole.ROOM_HOST)),conflict,drafts,java.util.List.of()).statusCode());
         assertEquals(403,batchType(token(account(UserRole.USER)),conflict,drafts,java.util.List.of()).statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «properties.save», «Property.builder», «assertEquals». H09694 · properties, room_types, rooms. T00932 đối chiếu qua assertEquals. */
     @Test void invalidBatchCannotLeavePartialTypesOrRooms() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var auth=token(owner);var property=properties.save(Property.builder().owner(owner).name("Invalid batch property").status("ACTIVE").build());
         var draft=Map.of("roomNumber","A.1","floor","Tầng 1");
@@ -1149,6 +1413,7 @@ class HostDashboardTests {
         assertEquals(400,batchType(auth,typeDetails(property.getPropertyId()),java.util.List.of(draft),java.util.List.of(new TestImage("bad.jpg","image/jpeg","bad".getBytes()))).statusCode());
         assertEquals(0,roomTypes.findByProperty_Owner_UserId(owner.getUserId()).size());assertEquals(0,physicalRooms.findByProperty_Owner_UserIdOrderByRoomNumberAsc(owner.getUserId()).size());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «typeMultipart». H09695 · properties, room_types, wishlists. T00933 đối chiếu qua assertEquals, assertFalse. */
     @Test void multipleImagesArePrivateToTheirTypeAndEditsReplaceOnlyChosenImages() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Image property").status("ACTIVE").build());String auth=token(owner);
         var result=typeMultipart(auth,null,typeDetails(property.getPropertyId()),java.util.List.of(testImage(),testImage()));
@@ -1179,6 +1444,7 @@ class HostDashboardTests {
         assertEquals(404,hostGet(auth,"/room-types/"+id).statusCode());
         assertEquals(1,typeImages.findByRoomType_RoomTypeIdOrderByImageIdAsc(otherId).size());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «typeDetails». H09696 · properties, room_types, bookings. T00934 đối chiếu qua assertEquals, assertTrue. */
     @Test void invalidImagesRollBackChangesAndDeletionPreservesBookingHistory() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Validation images").status("ACTIVE").build());String auth=token(owner);
         var details=typeDetails(property.getPropertyId());
@@ -1193,10 +1459,17 @@ class HostDashboardTests {
         details.put("roomType","Must rollback");assertEquals(400,typeMultipart(auth,id,details,java.util.List.of(new TestImage("bad.png","image/png","bad".getBytes()))).statusCode());
         assertEquals("Studio with balcony",roomTypes.findById(id).orElseThrow().getRoomType());
     }
+    /*
+     * Xử lý «roomDetails» trong phạm vi phòng.
+     * Đầu vào gồm «typeId» (int), «number» (String).
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations», «HostDashboardTests.createQuotaRoom», «HostDashboardTests.bulkRoomStatusesPersistLeaseDatesClearVacancyAndInvalidateInventory».
+     */
     private Map<String,Object> roomDetails(int typeId,String number) {
         return new java.util.HashMap<>(Map.of("roomTypeId",typeId,"roomNumber",number,"floor","Tầng 1","status","VACANT"));
     }
 
+    /* Thao tác chính đi qua «account», «assignQuotaPlan», «token», «properties.save», «Property.builder». H09698 · properties, room_types, rooms. T00935 đối chiếu qua assertEquals. */
     @Test void freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations() throws Exception {
         var owner = account(UserRole.ROOM_HOST);
         assignQuotaPlan(owner, "FREE");
@@ -1227,6 +1500,13 @@ class HostDashboardTests {
         assertEquals(20, physicalRooms.countByProperty_Owner_UserId(owner.getUserId()));
     }
 
+    /*
+     * Thao tác chính đi qua «roomWrite», «roomDetails».
+     * Đầu vào gồm «jwt» (String), «typeId» (int), «number» (String).
+     * Trả về «HttpResponse<String>».
+     * Có nhánh phát sinh «java.util.concurrent.CompletionException».
+     * Điểm gọi trong mã gồm «HostDashboardTests.freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations».
+     */
     private HttpResponse<String> createQuotaRoom(String jwt, int typeId, String number) {
         try {
             return roomWrite(jwt, "POST", null, roomDetails(typeId, number));
@@ -1235,16 +1515,29 @@ class HostDashboardTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.method».
+     * Đầu vào gồm «auth» (String), «method» (String), «id» · định danh (Integer), «data» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.freeRoomQuotaRejectsAnOversizedBatchAndSerializesCompetingCreations», «HostDashboardTests.createQuotaRoom», «HostDashboardTests.bulkRoomStatusesPersistLeaseDatesClearVacancyAndInvalidateInventory».
+     */
     private HttpResponse<String> roomWrite(String auth,String method,Integer id,Map<String,Object> data) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms"+(id==null?"":"/"+id))).header("Content-Type","application/json");
         if(auth!=null)request.header("Authorization","Bearer "+auth);
         return client.send(request.method(method,data==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(data))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.method».
+     * Đầu vào gồm «token» (String), «data» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.bulkRoomStatusesPersistLeaseDatesClearVacancyAndInvalidateInventory», «HostDashboardTests.bulkRoomStatusesRejectForeignMissingOrInvalidTargetsWithoutPartialWrites», «HostDashboardTests.roomsUseExistingOwnedTypeAndInheritedValuesSurviveReload».
+     */
     private HttpResponse<String> bulkRooms(String token,Map<String,Object> data) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host/rooms/status")).header("Content-Type","application/json");
         if(token!=null)request.header("Authorization","Bearer "+token);
         return client.send(request.method("PATCH",HttpRequest.BodyPublishers.ofString(json.writeValueAsString(data))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree». H09702 · properties, room_types, rooms. T00936 đối chiếu qua assertEquals, assertNull. */
     @Test void bulkRoomStatusesPersistLeaseDatesClearVacancyAndInvalidateInventory() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Bulk rooms").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1280,6 +1573,7 @@ class HostDashboardTests {
         assertEquals(2,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
         for(var id:java.util.List.of(first,second)){var room=physicalRooms.findById(id).orElseThrow();assertNull(room.getLeaseStartDate());assertNull(room.getLeaseEndDate());}
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree». H09703 · properties, rooms. T00937 đối chiếu qua assertEquals, assertNull. */
     @Test void bulkRoomStatusesRejectForeignMissingOrInvalidTargetsWithoutPartialWrites() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Bulk authorization").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1298,6 +1592,7 @@ class HostDashboardTests {
         var invalidSingle=roomDetails(typeId,"P.101");invalidSingle.put("status","OCCUPIED");assertEquals(400,roomWrite(auth,"PUT",id,invalidSingle).statusCode());
         assertEquals("VACANT",physicalRooms.findById(id).orElseThrow().getStatus());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree». H09704 · properties, room_types, rooms. T00938 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void roomsUseExistingOwnedTypeAndInheritedValuesSurviveReload() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Rooms property").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1327,6 +1622,7 @@ class HostDashboardTests {
                 "contracts", java.util.List.of(secondContract))).statusCode());
         assertEquals(2,physicalRooms.countByProperty_PropertyId(property.getPropertyId()));assertEquals(1,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree». H09705 · properties, rooms, room_types. T00939 đối chiếu qua assertEquals. */
     @Test void roomsRejectMissingForeignTypesBadFieldsAndDuplicateNumbers() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Room validation").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1354,6 +1650,11 @@ class HostDashboardTests {
         assertEquals(400,hostGet(auth,"/rooms?roomTypeId=abc").statusCode());
         property.setStatus("INACTIVE");properties.save(property);assertEquals(409,roomWrite(auth,"POST",null,roomDetails(typeId,"P.102")).statusCode());
     }
+    /*
+     * Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09706 · properties, rooms. T00940 đối chiếu qua assertEquals.
+     */
     @Test void simultaneousRoomCreationCannotDuplicateAndLinkedTypeCannotBeDeleted() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Concurrent rooms").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1367,6 +1668,7 @@ class HostDashboardTests {
         var codes=new java.util.ArrayList<>(java.util.List.of(first.get(),second.get()));codes.sort(Integer::compareTo);assertEquals(java.util.List.of(200,409),codes);
         assertEquals(1,physicalRooms.countByProperty_PropertyId(property.getPropertyId()));assertEquals(409,deleteType(auth,typeId).statusCode());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «token», «json.readTree». H09707 · properties, bookings, room_types. T00941 đối chiếu qua assertEquals, assertFalse. */
     @Test void roomUpdateStatusAndDeletionAreOwnerScopedAndDoNotTouchBookings() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var property=properties.save(Property.builder().owner(owner).name("Room status").status("ACTIVE").build());String auth=token(owner);
         int typeId=json.readTree(createType(auth,typeDetails(property.getPropertyId())).body()).path("data").path("roomTypeId").asInt();
@@ -1388,11 +1690,18 @@ class HostDashboardTests {
         values.put("status","VACANT");assertEquals(200,roomWrite(auth,"PUT",id,values).statusCode());assertEquals(200,roomWrite(auth,"DELETE",id,null).statusCode());assertFalse(physicalRooms.existsById(id));
         assertEquals(0,json.readTree(hostGet(auth,"/room-types/"+typeId).body()).path("data").path("totalRooms").asInt());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «query» · truy vấn (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.ownerCanRegisterAndApproveMultiplePropertiesWithoutMixingTheirRooms», «HostDashboardTests.roomTypeCreationPersistsEveryFieldAndUsesAuthenticatedOwner», «HostDashboardTests.roomTypeListEmptyAndPermissionsAreReal».
+     */
     private HttpResponse<String> roomTypeList(String token, String query) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/room-types" + query));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «roomTypeList», «token», «account», «assertEquals», «response.statusCode». T00942 đối chiếu qua assertEquals. */
     @Test void roomTypeListEmptyAndPermissionsAreReal() throws Exception {
         var response = roomTypeList(token(account(UserRole.ROOM_HOST)), "");
         assertEquals(200, response.statusCode(), response.body());
@@ -1405,6 +1714,7 @@ class HostDashboardTests {
         assertEquals(403, roomTypeList(token(account(UserRole.STAFF)), "").statusCode());
         assertEquals(200, roomTypeList(token(account(UserRole.ADMIN)), "").statusCode());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder». H09710 · properties, room_types. T00943 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void roomTypeListDoesNotExposeOtherOwnersOrInventRoomData() throws Exception {
         var hostA = account(UserRole.ROOM_HOST);
         var hostB = account(UserRole.ROOM_HOST);
@@ -1428,6 +1738,7 @@ class HostDashboardTests {
         assertEquals(400, roomTypeList(tokenB, "?propertyId=abc").statusCode());
         assertEquals(400, roomTypeList(tokenB, "?propertyId=0").statusCode());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «json.readTree», «roomTypeList». H09711 · properties, property_registrations. T00944 đối chiếu qua assertEquals. */
     @Test void missingRoomTypesAndPendingRegistrationAreDifferentStates() throws Exception {
         var existingHost = account(UserRole.ROOM_HOST);
         properties.save(Property.builder().owner(existingHost).name("Property without types").build());
@@ -1440,11 +1751,18 @@ class HostDashboardTests {
         assertEquals(0, pending.path("properties").size());
         assertEquals(1, pending.path("pendingRegistrationCount").asInt());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «query» · truy vấn (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.viewingListEmptyAndAccessControl», «HostDashboardTests.viewingListIsCompleteAndScopedToAuthenticatedOwner», «HostDashboardTests.viewingListDistinguishesPendingRegistrationFromEmptyBookings».
+     */
     private HttpResponse<String> viewingList(String token, String query) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/host/viewings" + query));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «viewingList», «token», «account», «assertEquals», «response.statusCode». T00945 đối chiếu qua assertEquals. */
     @Test void viewingListEmptyAndAccessControl() throws Exception {
         var response = viewingList(token(account(UserRole.ROOM_HOST)), "");
         assertEquals(200, response.statusCode(), response.body());
@@ -1457,6 +1775,7 @@ class HostDashboardTests {
         assertEquals(403, viewingList(token(account(UserRole.STAFF)), "").statusCode());
         assertEquals(200, viewingList(token(account(UserRole.ADMIN)), "").statusCode());
     }
+    /* Thao tác chính đi qua «account», «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder». H09714 · properties, room_types, bookings. T00946 đối chiếu qua assertEquals, assertFalse. */
     @Test void viewingListIsCompleteAndScopedToAuthenticatedOwner() throws Exception {
         var hostA = account(UserRole.ROOM_HOST);
         var hostB = account(UserRole.ROOM_HOST);
@@ -1477,6 +1796,7 @@ class HostDashboardTests {
         assertEquals(0, json.readTree(other.body()).path("data").path("viewings").size());
         assertFalse(other.body().contains("Private viewing property"));
     }
+    /* Thao tác chính đi qua «account», «registrations.save», «PropertyRegistration.builder», «json.readTree», «viewingList». H09715 · property_registrations, properties. T00947 đối chiếu qua assertEquals. */
     @Test void viewingListDistinguishesPendingRegistrationFromEmptyBookings() throws Exception {
         var host = account(UserRole.ROOM_HOST);
         registrations.save(PropertyRegistration.builder().user(host).name("Pending viewing property").status(RegistrationStatus.PENDING).build());
@@ -1488,6 +1808,7 @@ class HostDashboardTests {
         assertEquals(1, owned.path("properties").size());
         assertEquals(0, owned.path("viewings").size());
     }
+    /* Thao tác chính đi qua «assertEquals», «dashboard», «token», «account». T00948 đối chiếu qua assertEquals. */
     @Test void nonHostAccessIsRejectedByBackend() throws Exception {
         assertEquals(401, dashboard(null, "").statusCode());
         assertEquals(403, dashboard(token(account(UserRole.USER)), "").statusCode());
@@ -1495,11 +1816,18 @@ class HostDashboardTests {
         assertEquals(200, dashboard(token(account(UserRole.ADMIN)), "").statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.PUT».
+     * Đầu vào gồm «token» (String), «fields» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.profileFieldsAndAvatarPersistOnlyForAuthenticatedUser», «HostDashboardTests.profileRejectsUnsafeAvatarAndInvalidFieldsWithoutSaving».
+     */
     private HttpResponse<String> profileUpdate(String token, Map<String,Object> fields) throws Exception {
         var request = HttpRequest.newBuilder(uri("/api/auth/profile")).header("Content-Type", "application/json");
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.PUT(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(fields))).build(), HttpResponse.BodyHandlers.ofString());
     }
+    /* Thao tác chính đi qua «account», «token», «profileUpdate», «assertEquals», «response.statusCode». H09718 · users. T00949 đối chiếu qua assertEquals, assertNull. */
     @Test void profileFieldsAndAvatarPersistOnlyForAuthenticatedUser() throws Exception {
         var owner = account(UserRole.USER);var other = account(UserRole.USER);var jwt = token(owner);
         String image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1WQAAAAASUVORK5CYII=";
@@ -1517,6 +1845,7 @@ class HostDashboardTests {
         assertEquals(200,profileUpdate(jwt,Map.of("fullName","Legacy client update")).statusCode());
         assertEquals(image,users.findById(owner.getUserId()).orElseThrow().getAvatar());
     }
+    /* Thao tác chính đi qua «account», «token», «assertEquals», «profileUpdate», «owner.getFullName». H09719 · users. T00950 đối chiếu qua assertEquals. */
     @Test void profileRejectsUnsafeAvatarAndInvalidFieldsWithoutSaving() throws Exception {
         var owner=account(UserRole.USER);var jwt=token(owner);
         assertEquals(400,profileUpdate(jwt,Map.of("fullName","Changed","phoneNumber","not-a-phone")).statusCode());
@@ -1527,21 +1856,52 @@ class HostDashboardTests {
         assertEquals(401,profileUpdate(null,Map.of("fullName","Anonymous update")).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.POST».
+     * Đầu vào gồm «token» (String), «path» (String), «fields» (Map<String, Object>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.hostApplicationIdentityIsAtomicPrivateAndNotInListResponses», «HostDashboardTests.hostApplicationLegacyDataRemainsReadableAndIsNotClearedOnResubmit», «HostDashboardTests.hostApplicationRequiresBothSidesAndBackImageRemainsPrivate».
+     */
     private HttpResponse<String> hostApplicationPost(String token,String path,Map<String,Object> fields) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host-applications"+path)).header("Content-Type","application/json");
         if(token!=null)request.header("Authorization","Bearer "+token);
         return client.send(request.POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(fields))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.hostApplicationIdentityIsAtomicPrivateAndNotInListResponses», «HostDashboardTests.hostApplicationLegacyDataRemainsReadableAndIsNotClearedOnResubmit».
+     */
     private HttpResponse<String> hostApplicationGet(String token,String path) throws Exception {
         var request=HttpRequest.newBuilder(uri("/api/host-applications"+path));if(token!=null)request.header("Authorization","Bearer "+token);
         return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «account», «user.setPhoneNumber», «System.nanoTime», «users.save».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingConcurrentSubmissionsCreateOneCombinedDossier», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant».
+     * H09722 · users.
+     */
     private User applicant(){var user=account(UserRole.USER);user.setPhoneNumber(String.format("09%08d",Math.floorMod(System.nanoTime(),100000000)));return users.save(user);}
+    /*
+     * Thao tác chính đi qua «javax.imageio.ImageIO.write», «java.util.Base64.getEncoder», «out.toByteArray».
+     * Trả về «String».
+     * Có nhánh phát sinh «RuntimeException».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingSubmit», «HostDashboardTests.hostApplicationIdentityIsAtomicPrivateAndNotInListResponses», «HostDashboardTests.hostApplicationFields».
+     */
     private String identitySample(){try{var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(12,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",out);return "data:image/png;base64,"+java.util.Base64.getEncoder().encodeToString(out.toByteArray());}catch(Exception ex){throw new RuntimeException(ex);}}
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «uri», «request.header», «client.send», «request.GET».
+     * Đầu vào gồm «jwt» (String), «id» · định danh (int).
+     * Trả về «HttpResponse<byte[]>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.hostApplicationIdentityIsAtomicPrivateAndNotInListResponses», «HostDashboardTests.hostApplicationLegacyDataRemainsReadableAndIsNotClearedOnResubmit».
+     */
     private HttpResponse<byte[]> identityImage(String jwt,int id)throws Exception{
         var request=HttpRequest.newBuilder(uri("/api/host-applications/"+id+"/identity-image"));if(jwt!=null)request.header("Authorization","Bearer "+jwt);
         return client.send(request.GET().build(),HttpResponse.BodyHandlers.ofByteArray());
     }
+    /* Thao tác chính đi qua «applicant», «token», «hostApplicationFields», «fields.remove», «hostApplicationPost». H09725 · properties. T00951 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void hostApplicationIdentityIsAtomicPrivateAndNotInListResponses()throws Exception{
         var owner=applicant();String jwt=token(owner);var fields=hostApplicationFields();fields.remove("introduction");
         var response=hostApplicationPost(jwt,"",fields);assertEquals(200,response.statusCode(),response.body());
@@ -1558,6 +1918,7 @@ class HostDashboardTests {
         var replaced=hostApplicationPost(jwt,"",fields);assertEquals(200,replaced.statusCode(),replaced.body());assertEquals(200,identityImage(staff,id).statusCode());
         assertTrue(properties.findByOwner_UserIdOrderByPropertyIdAsc(owner.getUserId()).isEmpty());
     }
+    /* Thao tác chính đi qua «applicant», «legacy.setUser», «legacy.setStatus», «legacy.setTargetCommune», «legacy.setExpectedScale». H09726 · host_applications. T00952 đối chiếu qua assertEquals, assertFalse. */
     @Test void hostApplicationLegacyDataRemainsReadableAndIsNotClearedOnResubmit()throws Exception{
         var owner=applicant();var legacy=new HostApplication();legacy.setUser(owner);legacy.setStatus("NEEDS_CHANGES");legacy.setTargetCommune("Tân Xã");legacy.setExpectedScale("5 - 15 phòng");legacy.setApplicantCapacity("OWNER");legacy.setRentalExperience("FIRST_TIME");legacy.setIntroduction("Lời giới thiệu lịch sử");legacy.setAgreementAccepted(true);legacy.setSubmittedAt(LocalDateTime.now());hostApplications.saveAndFlush(legacy);
         String jwt=token(owner),staff=token(account(UserRole.STAFF));assertEquals(404,identityImage(staff,legacy.getId()).statusCode());
@@ -1565,7 +1926,13 @@ class HostDashboardTests {
         var fields=hostApplicationFields();fields.put("version",legacy.getVersion());assertEquals(200,hostApplicationPost(jwt,"",fields).statusCode());
         var stored=hostApplications.findById(legacy.getId()).orElseThrow();assertEquals("Tân Xã",stored.getTargetCommune());assertEquals("OWNER",stored.getApplicantCapacity());
     }
+    /*
+     * Thao tác chính đi qua «identitySample».
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «HostDashboardTests.onboardingConcurrentSubmissionsCreateOneCombinedDossier», «HostDashboardTests.onboardingOneDecisionGrantsHostAndApprovesPropertyThenAllowsAdditionalProperties», «HostDashboardTests.onboardingRollbackAndSupplementKeepOneDossierAndNoPrematureRoleGrant».
+     */
     private Map<String,Object> hostApplicationFields(){return new java.util.HashMap<>(Map.of("introduction","","agreementAccepted",true,"identityImage",identitySample(),"identityBackImage",identitySample()));}
+    /* Thao tác chính đi qua «applicant», «token», «hostApplicationFields», «fields.remove», «assertEquals». H09728 · host_applications. T00953 đối chiếu qua assertEquals, assertTrue, assertArrayEquals. */
     @Test void hostApplicationRequiresBothSidesAndBackImageRemainsPrivate()throws Exception{
         var owner=applicant();String jwt=token(owner);var fields=hostApplicationFields();fields.remove("identityBackImage");
         assertEquals(400,hostApplicationPost(jwt,"",fields).statusCode());assertTrue(hostApplications.findByUser_UserId(owner.getUserId()).isEmpty());
@@ -1580,6 +1947,7 @@ class HostDashboardTests {
         assertEquals(403,client.send(HttpRequest.newBuilder(endpoint).header("Authorization","Bearer "+token(applicant())).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(200,client.send(HttpRequest.newBuilder(endpoint).header("Authorization","Bearer "+token(account(UserRole.STAFF))).GET().build(),HttpResponse.BodyHandlers.ofString()).statusCode());
     }
+    /* Thao tác chính đi qua «applicant», «token», «assertEquals», «hostApplicationGet», «assertTrue». H09729 · users, host_applications. T00954 đối chiếu qua assertEquals, assertTrue, assertNull. */
     @Test void hostApplicationIsOwnedPersistedValidatedAndNeverSelfGrantsRole() throws Exception {
         var owner=applicant();var jwt=token(owner);var other=token(applicant());
         assertEquals(401,hostApplicationGet(null,"/current").statusCode());
@@ -1607,6 +1975,7 @@ class HostDashboardTests {
         assertEquals(400,hostApplicationGet(staff,"?status=INVALID").statusCode());
 
     }
+    /* Thao tác chính đi qua «applicant», «token», «account», «json.readTree», «hostApplicationPost». T00955 đối chiếu qua assertEquals, assertTrue. */
     @Test void hostApplicationSupplementAndRejectionEnforceVersionAndResubmissionRules() throws Exception {
         var owner=applicant();var jwt=token(owner);var reviewer=token(account(UserRole.STAFF));
         var first=json.readTree(hostApplicationPost(jwt,"",hostApplicationFields()).body()).path("data");int id=first.path("id").asInt();long version=first.path("version").asLong();
@@ -1621,6 +1990,7 @@ class HostDashboardTests {
         assertEquals(200,hostApplicationPost(reviewer,"/"+id+"/review",Map.of("decision","REJECTED","note","Thông tin không hợp lệ.","allowResubmit",false,"version",pending.path("version").asLong())).statusCode());
         fields.put("version",json.readTree(hostApplicationGet(jwt,"/current").body()).path("data").path("version").asLong());assertEquals(409,hostApplicationPost(jwt,"",fields).statusCode());
     }
+    /* Thao tác chính đi qua «applicant», «token», «account», «json.readTree», «hostApplicationPost». H09731 · users. T00956 đối chiếu qua assertEquals. */
     @Test void hostApplicationApprovalGrantsHostAccessOnlyAfterStaffReview() throws Exception {
         var owner=applicant();var jwt=token(owner);var reviewer=token(account(UserRole.STAFF));
         var application=json.readTree(hostApplicationPost(jwt,"",hostApplicationFields()).body()).path("data");int id=application.path("id").asInt();
@@ -1633,6 +2003,7 @@ class HostDashboardTests {
         assertEquals(403,hostApplicationPost(jwt,"",hostApplicationFields()).statusCode());
         assertEquals(200,hostApplicationGet(reviewer,"?status=PENDING_REVIEW").statusCode());
     }
+    /* Thao tác chính đi qua «account», «token», «registrationDetails», «badTime.put», «java.util.List.of». H09732 · property_registrations. T00957 đối chiếu qua assertEquals. */
     @Test void customQuietHoursAndInlineFieldNotesPersistAcrossRegistrationHostDetailAndEditSnapshot() throws Exception {
         var owner=account(UserRole.ROOM_HOST);var host=token(owner);var staff=token(account(UserRole.STAFF));
         var badTime=registrationDetails();badTime.put("selectedRules",java.util.List.of("quietHours:25:00"));

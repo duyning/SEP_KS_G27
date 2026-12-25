@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «global-loading» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «loading-manager.js», «loading-policy.js», «screens.js».
+ * Điểm đọc đầu tiên gồm «sleep», «byPath».
+ * global-loading.test.js · F00844 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,9 +19,17 @@ import {
 import { LoadingManager, LOADING_MESSAGES } from '../src/components/loading/loading-manager.js';
 import { screens } from '../src/routing/screens.js';
 
+/*
+ * Xử lý «sleep» trong phạm vi «global-loading.test.js».
+ * Nhận «ms» từ bên gọi.
+ */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('loading policy distinguishes standalone full-viewport routes from portal-shell routes', () => {
+  /*
+   * Điểm gọi chính gồm «screens.find».
+   * Nhận «path» từ bên gọi.
+   */
   const byPath = (path) => screens.find((item) => item.path === path);
 
   assert.equal(isStandaloneRoute(byPath('/login')), true);

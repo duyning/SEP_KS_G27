@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-service-registration-modal.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «ok», «open», «file».
+ * check-service-registration-modal.cjs · F00118 · docs/modules/M04.md.
+ */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
@@ -13,6 +19,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.addInitScript(() => sessionStorage.setItem('hlrcs_access_token', 'isolated-modal-test'));
     await page.route('**/api/**', async route => {
       const req = route.request(), p = new URL(req.url()).pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({json: {success: true, data}});
       if (p === '/api/auth/me') return ok({userId: 11, role: 'USER', fullName: 'Người kiểm thử', phoneNumber: '0912345678', email: 'test@example.test'});
       if (p.endsWith('/categories')) return ok([{categoryId: 1, name: 'Chuyển trọ'}]);
@@ -30,6 +40,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     });
     await page.goto('http://127.0.0.1:5173/services');
     const trigger = page.getByRole('button', {name: 'Đăng ký dịch vụ / Xem hồ sơ', exact: true});
+    /* Điểm gọi chính gồm «trigger.click», «waitFor», «page.locator». */
     const open = async () => {await trigger.click(); await page.locator('#sr-serviceName').waitFor();};
     await open();
     const dialog = page.getByRole('dialog');
@@ -61,6 +72,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.locator('#sr-pricingType').selectOption('FIXED');
     assert.equal(await page.locator('#sr-price').inputValue(),'150000');
     const picker = page.locator('#sr-file-input');
+    /*
+     * Điểm gọi chính gồm «Buffer.from».
+     * Nhận «name» · tên từ bên gọi.
+     */
     const file = name => ({name,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')});
     await picker.setInputFiles(file('license.pdf'));
     await picker.setInputFiles(file('identity.pdf'));

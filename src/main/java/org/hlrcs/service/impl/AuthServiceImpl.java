@@ -1,3 +1,10 @@
+/*
+ * Module Tài khoản và phân quyền · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho tài khoản và xác thực · dịch vụ.
+ * Phụ thuộc nội bộ gồm «ChangePasswordRequest.java», «GoogleLoginRequest.java», «LoginRequest.java», «RegisterRequest.java», «UpdateProfileRequest.java», «AuthResponse.java», «UserProfileResponse.java».
+ * Điểm đọc đầu tiên gồm «AuthServiceImpl», «register», «login», «loginWithGoogle», «loginWithVerifiedGoogleUser», «logout», «getCurrentUser».
+ * AuthServiceImpl.java · F01875 · docs/modules/M06.md. Bảng liên quan gồm users, user_capabilities.
+ */
 package org.hlrcs.service.impl;
 
 import jakarta.servlet.http.Cookie;
@@ -42,6 +49,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/* Cung cấp «AuthServiceImpl» trong phạm vi tài khoản và xác thực · dịch vụ. */
 @Service
 public class AuthServiceImpl implements AuthService {
 
@@ -58,6 +66,10 @@ public class AuthServiceImpl implements AuthService {
     private final RegistrationOtpService registrationOtp;
     private final org.hlrcs.service.PhoneVerificationService phoneVerification;
 
+    /*
+     * Khởi tạo «AuthServiceImpl» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «userRepository» (UserRepository), «userCapabilityRepository» (UserCapabilityRepository), «passwordEncoder» (PasswordEncoder), «authenticationManager» (AuthenticationManager), «tokenProvider» (JwtTokenProvider), «googleTokenVerifier» (GoogleTokenVerifier), «registrationOtp» (RegistrationOtpService), «phoneVerification» (org.hlrcs.service.PhoneVerificationService).
+     */
     public AuthServiceImpl(UserRepository userRepository,
                            UserCapabilityRepository userCapabilityRepository,
                            PasswordEncoder passwordEncoder,
@@ -77,6 +89,15 @@ public class AuthServiceImpl implements AuthService {
         this.phoneVerification = phoneVerification;
     }
 
+    /*
+     * Chỉ nhận một kênh liên hệ. Mã xác nhận được tiêu thụ trước khi lưu. Sau khi ghi người dùng, đồng bộ nhóm theo email để người thuê đã có hợp đồng thấy đúng nhà trọ. Thao tác chính đi qua «request.getEmail», «request.getPhoneNumber», «RegistrationContact.parse», «contact.phone», «request.getPassword».
+     * Đầu vào gồm «request» · yêu cầu (RegisterRequest).
+     * Trả về «AuthResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «FieldValidationException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(hasEmail == hasPhone) → dừng bằng ngoại lệ», «(contact.phone() != hasPhone) → dừng bằng ngoại lệ», «(request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) → dừng bằng ngoại lệ».
+     * H09220 được tham chiếu từ AuthService.register · users.
+     */
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -133,9 +154,19 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /*
+     * Xác thực qua AuthenticationManager rồi xét trạng thái tài khoản. Phản hồi mang hồ sơ và quyền để client dựng phiên sau khi đăng nhập. Thao tác chính đi qua «authenticationManager.authenticate», «request.getEmail», «request.getPassword», «SecurityContextHolder.getContext», «authentication.getPrincipal».
+     * Đầu vào gồm «request» · yêu cầu (LoginRequest).
+     * Trả về «AuthResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(user.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * H09221 được tham chiếu từ AuthService.login.
+     */
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        /* Giao việc xác thực cho AuthenticationManager. Chỉ dùng danh tính đã được nhà cung cấp xác thực trả về khi tạo phiên. */
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail().trim().toLowerCase(), request.getPassword())
         );
@@ -145,6 +176,7 @@ public class AuthServiceImpl implements AuthService {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         User user = userDetails.getUser();
 
+        /* Tài khoản có thông tin đăng nhập đúng vẫn có thể bị vô hiệu hóa. Dừng trước lúc phát hành token. */
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new AppException("Tài khoản của bạn đã bị vô hiệu hóa.", HttpStatus.FORBIDDEN);
         }
@@ -173,12 +205,29 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /*
+     * Thao tác chính đi qua «loginWithVerifiedGoogleUser», «googleTokenVerifier.verifyToken», «request.idToken».
+     * Đầu vào gồm «request» · yêu cầu (GoogleLoginRequest).
+     * Trả về «AuthResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * H09222 được tham chiếu từ AuthService.loginWithGoogle.
+     */
     @Override
     @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
         return loginWithVerifiedGoogleUser(googleTokenVerifier.verifyToken(request.idToken()));
     }
 
+    /*
+     * Thao tác chính đi qua «userRepository.findByGoogleSubject», «googleUser.subject», «googleUser.email», «userRepository.existsByEmail», «googleUser.fullName».
+     * Đầu vào gồm «googleUser» (GoogleUserInfo).
+     * Trả về «AuthResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(userRepository.existsByEmail(email)) → dừng bằng ngoại lệ», «(user.getStatus() != UserStatus.ACTIVE) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthServiceImpl.loginWithGoogle».
+     * H09223 · users, user_capabilities.
+     */
     @Override
     @Transactional
     public AuthResponse loginWithVerifiedGoogleUser(GoogleUserInfo googleUser) {
@@ -245,6 +294,11 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /*
+     * Thao tác chính đi qua «SecurityContextHolder.clearContext», «request.getCookies», «cookie.getName», «expiredCookie.setPath», «expiredCookie.setHttpOnly».
+     * Đầu vào gồm «request» · yêu cầu (HttpServletRequest), «response» · phản hồi (HttpServletResponse).
+     * H09224 được tham chiếu từ AuthService.logout.
+     */
     @Override
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         SecurityContextHolder.clearContext();
@@ -263,6 +317,15 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «SecurityContextHolder.getContext», «authentication.isAuthenticated», «authentication.getPrincipal», «customUserDetails.getUsername», «authentication.getName».
+     * Trả về «User».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(authentication == null || !authentication.isAuthenticated() || ….equals(authentication.getPrincipal())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthServiceImpl.getProfile», «AuthServiceImpl.updateProfile».
+     * H09225 · users.
+     */
     @Override
     @Transactional(readOnly = true)
     public User getCurrentUser() {
@@ -282,6 +345,13 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng hiện tại"));
     }
 
+    /*
+     * Thao tác chính đi qua «SecurityContextHolder.getContext», «authentication.isAuthenticated», «authentication.getPrincipal», «customUserDetails.getUsername», «authentication.getName».
+     * Trả về «User» với các giá trị trực tiếp như «null».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(authentication == null || !authentication.isAuthenticated() || ….equals(authentication.getPrincipal())) → trả về sớm».
+     * H09226 được tham chiếu từ AuthService.getCurrentUserOrNull · users.
+     */
     @Override
     @Transactional(readOnly = true)
     public User getCurrentUserOrNull() {
@@ -298,6 +368,12 @@ public class AuthServiceImpl implements AuthService {
         return userRepository.findByEmail(email).orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «getCurrentUser», «userCapabilityRepository.findByUser_UserIdAndStatus», «user.getUserId», «uc.getCapability», «Collectors.toList».
+     * Trả về «UserProfileResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * H09227 được tham chiếu từ AuthService.getProfile · user_capabilities.
+     */
     @Override
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile() {
@@ -327,6 +403,14 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /*
+     * Thao tác chính đi qua «userRepository.findForRegistrationUpdate», «getCurrentUser», «request.getFullName», «user.setFullName», «request.getPhoneNumber».
+     * Đầu vào gồm «request» · yêu cầu (UpdateProfileRequest).
+     * Trả về «UserProfileResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * H09228 được tham chiếu từ AuthService.updateProfile · users, user_capabilities.
+     */
     @Override
     @Transactional
     public UserProfileResponse updateProfile(UpdateProfileRequest request) {
@@ -382,6 +466,13 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
+    /*
+     * Thao tác chính đi qua «avatar.isEmpty», «avatar.matches», «java.util.Base64.getDecoder», «avatar.substring», «avatar.indexOf».
+     * Đầu vào gồm «avatar» (String).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(avatar.isEmpty()) → trả về sớm», «(!avatar.matches(…)) → dừng bằng ngoại lệ», «(bytes.length > 2621440) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «AuthServiceImpl.updateProfile».
+     */
     private void validateAvatar(String avatar) {
         if (avatar.isEmpty()) return;
         if (!avatar.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) {
@@ -401,6 +492,14 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «org.hlrcs.service.PasswordRules.validate», «request.getNewPassword», «SecurityContextHolder.getContext», «authentication.getPrincipal», «userRepository.findForRegistrationUpdate».
+     * Đầu vào gồm «request» · yêu cầu (ChangePasswordRequest).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails principal)) → dừng bằng ngoại lệ», «(user.getStatus() != UserStatus.ACTIVE || user.getSessionVersion() != principal.getUser().getSessionVersion()) → dừng bằng ngoại lệ», «(request.getOldPassword().equals(request.getNewPassword())) → dừng bằng ngoại lệ».
+     * H09230 được tham chiếu từ AuthService.changePassword · users.
+     */
     @Override
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
@@ -411,6 +510,7 @@ public class AuthServiceImpl implements AuthService {
         }
         User user = userRepository.findForRegistrationUpdate(principal.getUser().getUserId())
                 .orElseThrow(() -> new AppException("Phiên đăng nhập không còn hiệu lực.", HttpStatus.UNAUTHORIZED));
+        /* So phiên hiện hành với principal. Nếu phiên đã bị thay thế, từ chối trước khi ghi mật khẩu mới. */
         if (user.getStatus() != UserStatus.ACTIVE || user.getSessionVersion() != principal.getUser().getSessionVersion()) {
             throw new AppException("Phiên đăng nhập không còn hiệu lực.", HttpStatus.UNAUTHORIZED);
         }
@@ -429,6 +529,7 @@ public class AuthServiceImpl implements AuthService {
             user.setPasswordChangeRequired(false);
         }
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        /* Đổi phiên bản để các phiên còn giữ giá trị trước khi đổi mật khẩu không tiếp tục được chấp nhận. */
         user.setSessionVersion(user.getSessionVersion() + 1);
         userRepository.save(user);
     }

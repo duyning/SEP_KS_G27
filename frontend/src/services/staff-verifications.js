@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác vận hành cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «StaffPropertyVerificationDetailPage.jsx», «StaffPropertyVerificationsPage.jsx», «property-reverification.test.js», «staff-verifications.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «foldVietnamese», «toTimestamp», «summarizeNotePreview», «classifyVerificationRecord», «computeVerificationMetrics», «matchesVerificationKind», «filterAndSortVerifications».
+ * staff-verifications.js · F00630 · docs/modules/M04.md.
+ */
 export const VERIFICATION_STATUS_TABS = [
   {
     value: 'ALL',
@@ -61,6 +68,12 @@ export const VERIFICATION_SORT_OPTIONS = [
   { value: 'UPDATED', label: 'Cập nhật xét duyệt gần nhất' },
 ];
 
+/*
+ * Điểm gọi chính gồm «replace», «normalize», «toLocaleLowerCase», «String».
+ * Nhận «text» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterAndSortVerifications».
+ * H03486 được tham chiếu từ filterAndSortVerifications.
+ */
 function foldVietnamese(text) {
   return String(text || '')
     .toLocaleLowerCase('vi')
@@ -69,11 +82,25 @@ function foldVietnamese(text) {
     .replace(/đ/g, 'd');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value», «Number.isFinite(parsed)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse».
+ * Điểm gọi trong mã gồm «classifyVerificationRecord», «filterAndSortVerifications», «getVerificationWait».
+ * H03487 được tham chiếu từ classifyVerificationRecord, filterAndSortVerifications.
+ */
 function toTimestamp(value) {
   const parsed = value ? Date.parse(value) : NaN;
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!note || typeof note !== 'string'», «cleaned.length <= maxLength».
+ * Nhận «note», «maxLength = 120» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «join», «filter», «map», «note.split», «line.trim».
+ * Điểm gọi trong mã gồm «classifyVerificationRecord».
+ * H03488 được tham chiếu từ classifyVerificationRecord.
+ */
 export function summarizeNotePreview(note, maxLength = 120) {
   if (!note || typeof note !== 'string') return '';
   const cleaned = note
@@ -86,6 +113,13 @@ export function summarizeNotePreview(note, maxLength = 120) {
   return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item», «isUpdateProposal», «isResubmitted».
+ * Nhận «item» từ bên gọi.
+ * Điểm gọi chính gồm «toTimestamp», «Boolean», «includes», «summarizeNotePreview».
+ * Điểm gọi trong mã gồm «computeVerificationMetrics», «matchesVerificationKind».
+ * H03489 được tham chiếu từ StaffPropertyVerificationDetailPage, VerificationQueueRow.
+ */
 export function classifyVerificationRecord(item) {
   if (!item) {
     return {
@@ -140,6 +174,12 @@ export function classifyVerificationRecord(item) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(items)», «Object.hasOwn(counts, item.status)», «item.status === 'PENDING' && item.canReview === true».
+ * Nhận «items = []» từ bên gọi.
+ * Điểm gọi chính gồm «classifyVerificationRecord».
+ * H03490 được tham chiếu từ StaffPropertyVerificationsPage.
+ */
 export function computeVerificationMetrics(items = []) {
   const list = Array.isArray(items) ? items : [];
   const counts = {
@@ -173,6 +213,13 @@ export function computeVerificationMetrics(items = []) {
   return { counts, kinds, readyPendingCount };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!kind || kind === 'ALL'», «kind === 'ACTIONABLE'», «kind === 'UPDATE_PROPOSAL'».
+ * Nhận «item», «kind = 'ALL'» từ bên gọi.
+ * Điểm gọi chính gồm «classifyVerificationRecord».
+ * Điểm gọi trong mã gồm «filterAndSortVerifications».
+ * H03491 được tham chiếu từ filterAndSortVerifications.
+ */
 export function matchesVerificationKind(item, kind = 'ALL') {
   if (!kind || kind === 'ALL') return true;
   const meta = classifyVerificationRecord(item);
@@ -190,6 +237,12 @@ const STATUS_PRIORITY_RANK = {
   REJECTED: 3,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(items)», «status && status !== 'ALL' && item.status !== status», «!matchesVerificationKind(item, kind)».
+ * Nhận «items = []», «{ status = 'ALL', kind = 'ALL', search = '', sort = 'NEWEST' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «foldVietnamese», «sort», «list.filter», «matchesVerificationKind».
+ * H03492 được tham chiếu từ StaffPropertyVerificationsPage.
+ */
 export function filterAndSortVerifications(items = [], { status = 'ALL', kind = 'ALL', search = '', sort = 'NEWEST' } = {}) {
   const list = Array.isArray(items) ? items : [];
   const rawQuery = String(search || '').trim();
@@ -250,6 +303,12 @@ export function filterAndSortVerifications(items = [], { status = 'ALL', kind = 
 
 // Match the existing host-registration queue's 48-hour reminder.
 export const VERIFICATION_WAIT_HOURS = 48;
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «sent», «hours >= 24».
+ * Nhận «item», «now = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «toTimestamp».
+ * H03493 được tham chiếu từ VerificationQueueRow.
+ */
 export function getVerificationWait(item, now = Date.now()) {
   const sent = toTimestamp(item?.submittedAt || item?.createdAt);
   const hours = sent ? Math.max(0, (now - sent) / 3_600_000) : 0;
@@ -259,6 +318,11 @@ export function getVerificationWait(item, now = Date.now()) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item», «item.reverificationRequired».
+ * Nhận «item» từ bên gọi.
+ * H03494 được tham chiếu từ VerificationQueueRow.
+ */
 export function getVerificationRowActions(item) {
   if (!item) return { primary: null, secondary: [], statusHint: '' };
   return {
@@ -271,6 +335,13 @@ export function getVerificationRowActions(item) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(detail?.photos)», «Array.isArray(detail?.documents)», «photos.length».
+ * Nhận «detail» từ bên gọi.
+ * Điểm gọi chính gồm «photos.some», «documents.some», «Boolean», «every», «items.filter».
+ * Điểm gọi trong mã gồm «getVerificationDetailActions».
+ * H03495 được tham chiếu từ getVerificationDetailActions.
+ */
 export function buildVerificationChecklist(detail) {
   const photos = Array.isArray(detail?.photos) ? detail.photos : [];
   const documents = Array.isArray(detail?.documents) ? detail.documents : [];
@@ -324,6 +395,12 @@ export function buildVerificationChecklist(detail) {
   return { items, mandatoryReady };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!summary», «publicPropertyId», «summary.status === 'PENDING' && canReview».
+ * Nhận «detail» từ bên gọi.
+ * Điểm gọi chính gồm «buildVerificationChecklist», «decisions.push».
+ * H03496 được tham chiếu từ StaffPropertyVerificationDetailPage.
+ */
 export function getVerificationDetailActions(detail) {
   const summary = detail?.summary;
   if (!summary) {

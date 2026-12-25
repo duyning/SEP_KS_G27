@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · đăng ký với nhóm bộ chọn như «.host-entry-banner», «.host-entry-viewport», «.host-entry-track», «.host-entry-group».
+ * Được tham chiếu từ «HostRegistrationBanner.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-registration-banner.css · F00703 · docs/modules/M04.md.
+ */
 .host-entry-banner{--entry-bg:#0f172a;--entry-text:#dbe7ef;--entry-action:#66e7d4;background:var(--entry-bg);color:var(--entry-text);font:500 13px/1.5 'Segoe UI',system-ui,sans-serif}
 .host-entry-banner .host-entry-inner{max-width:1500px;margin:0 auto;padding:4px 24px;display:flex;align-items:center;gap:14px;min-height:38px;box-sizing:border-box}
 .host-entry-banner .host-entry-badge{flex:none;border:1px solid #28786f;border-radius:20px;padding:2px 9px;background:#153b40;color:var(--entry-action);font-weight:650;font-size:12px}

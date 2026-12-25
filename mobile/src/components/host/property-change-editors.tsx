@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «registration-assist.tsx», «registration-pickers.tsx», «property-change-upload.ts».
+ * Được tham chiếu từ «property-change.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SectionHeaderRowProps», «SectionHeaderRow», «PropertyChangeBasicEditor», «allow», «PropertyChangeLocationEditor», «PropertyChangeAmenitiesEditor», «setQuietTime».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-change-editors.tsx · F01063 · docs/modules/M05.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
@@ -51,6 +60,7 @@ import {
   type RegistrationValues,
 } from '@/services/property-registration';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 interface SectionHeaderRowProps {
   title: string;
   subtitle: string;
@@ -59,6 +69,11 @@ interface SectionHeaderRowProps {
   onUndo: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canUndo», «note».
+ * Nhận «{ title, subtitle, note, canUndo, onUndo }: SectionHeaderRowProps» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function SectionHeaderRow({ title, subtitle, note, canUndo, onUndo }: SectionHeaderRowProps) {
   return (
     <View style={s.sectionIntro}>
@@ -71,7 +86,7 @@ function SectionHeaderRow({ title, subtitle, note, canUndo, onUndo }: SectionHea
             scaleTo={0.97}
             accessibilityLabel={`Hoàn tác thay đổi ${title}`}
             style={s.undoBtn}
-            onPress={onUndo}
+            /* hiển thị phụ thuộc nhánh của canUndo. E05173. */ onPress={onUndo}
           >
             <Feather name="rotate-ccw" size={13} color={c.primary} />
             <Text style={s.undoText}>Hoàn tác</Text>
@@ -93,6 +108,12 @@ function SectionHeaderRow({ title, subtitle, note, canUndo, onUndo }: SectionHea
 /* 5.1 Basic Info Editor                                                       */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allow('name')», «allow('propertyType')», «allow('description')».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useDescriptionAssist», «sectionSupplementNote», «allow», «Boolean», «PROPERTY_TYPES.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeBasicEditor({
   snapshot,
   values,
@@ -110,9 +131,16 @@ export function PropertyChangeBasicEditor({
   onUpdate: <K extends keyof RegistrationValues>(key: K, value: RegistrationValues[K]) => void;
   onUndo: () => void;
 }) {
+  /* Trạng thái «typeSheetOpen» được cập nhật qua «setTypeSheetOpen». */
   const [typeSheetOpen, setTypeSheetOpen] = useState(false);
   const aiAssist = useDescriptionAssist(values);
 
+  /*
+   * Điểm gọi chính gồm «isFieldEditable».
+   * Nhận «field: string» từ bên gọi.
+   * Điểm gọi trong mã gồm «PropertyChangeBasicEditor», «PropertyChangeLocationEditor».
+   * H04572 nhận thao tác từ E05176.
+   */
   const allow = (field: string) => !busy && isFieldEditable(snapshot, field);
 
   return (
@@ -122,14 +150,14 @@ export function PropertyChangeBasicEditor({
         subtitle="Thay đổi chỉ lưu trong bản nháp cho đến khi yêu cầu được phê duyệt."
         note={sectionSupplementNote(snapshot, 'basic')}
         canUndo={hasChanges && !busy}
-        onUndo={onUndo}
+        /* «Thông tin cơ bản» · điểm xử lý onUndo. E05174. Tra nơi truyền E04069. */ onUndo={onUndo}
       />
 
       <View style={s.card}>
         <AuthInput
           label={allow('name') ? 'Tên nhà trọ *' : 'Tên nhà trọ (Đã khóa)'}
           value={values.name}
-          onChangeText={t => onUpdate('name', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05175. Tra nơi truyền E04068. */ onChangeText={t => onUpdate('name', t)}
           error={errors.name}
           editable={allow('name')}
           maxLength={100}
@@ -140,7 +168,7 @@ export function PropertyChangeBasicEditor({
           value={values.propertyType}
           placeholder="Chọn loại hình nhà trọ"
           error={errors.propertyType}
-          onPress={() => {
+          /* «Chọn loại hình nhà trọ» · cập nhật qua setTypeSheetOpen. E05176 → H04572. */ onPress={() => {
             if (allow('propertyType')) setTypeSheetOpen(true);
           }}
         />
@@ -155,7 +183,7 @@ export function PropertyChangeBasicEditor({
               {allow('description') ? (
                 <DescriptionAssistTrigger
                   busy={aiAssist.busy}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của allow('description'). E05177. */ onPress={() => {
                     void aiAssist.generate();
                   }}
                 />
@@ -173,7 +201,7 @@ export function PropertyChangeBasicEditor({
             placeholder="Mô tả không gian, vị trí, điểm nổi bật (tối thiểu 30 ký tự)..."
             placeholderTextColor={c.textMuted}
             value={values.description}
-            onChangeText={t => onUpdate('description', t)}
+            /* «Mô tả không gian, vị trí, điểm nổi bật (tối thiểu 30 ký tự)...» · điểm xử lý onUpdate. E05178. Tra nơi truyền E04068. */ onChangeText={t => onUpdate('description', t)}
             editable={allow('description')}
             maxLength={2000}
           />
@@ -182,8 +210,8 @@ export function PropertyChangeBasicEditor({
             <DescriptionAssistResult
               error={aiAssist.error}
               suggestion={aiAssist.suggestion}
-              onApply={text => onUpdate('description', text)}
-              onDismiss={aiAssist.dismiss}
+              /* hiển thị phụ thuộc nhánh của allow('description'). E05179. Tra nơi truyền E04068. */ onApply={text => onUpdate('description', text)}
+              /* hiển thị phụ thuộc nhánh của allow('description'). E05180. */ onDismiss={aiAssist.dismiss}
             />
           ) : null}
         </View>
@@ -193,7 +221,7 @@ export function PropertyChangeBasicEditor({
         <AuthInput
           label={allow('managerName') ? 'Người quản lý / đón khách *' : 'Người quản lý (Đã khóa)'}
           value={values.managerName}
-          onChangeText={t => onUpdate('managerName', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05181. Tra nơi truyền E04068. */ onChangeText={t => onUpdate('managerName', t)}
           error={errors.managerName}
           editable={allow('managerName')}
           maxLength={100}
@@ -202,7 +230,7 @@ export function PropertyChangeBasicEditor({
         <AuthInput
           label={allow('contactPhone') ? 'Hotline liên hệ *' : 'Hotline (Đã khóa)'}
           value={values.contactPhone}
-          onChangeText={t => onUpdate('contactPhone', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05182. Tra nơi truyền E04068. */ onChangeText={t => onUpdate('contactPhone', t)}
           error={errors.contactPhone}
           keyboardType="phone-pad"
           editable={allow('contactPhone')}
@@ -212,7 +240,7 @@ export function PropertyChangeBasicEditor({
         <AuthInput
           label={allow('zaloPhone') ? 'Zalo liên hệ (tùy chọn)' : 'Zalo (Đã khóa)'}
           value={values.zaloPhone}
-          onChangeText={t => onUpdate('zaloPhone', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05183. Tra nơi truyền E04068. */ onChangeText={t => onUpdate('zaloPhone', t)}
           error={errors.zaloPhone}
           keyboardType="phone-pad"
           editable={allow('zaloPhone')}
@@ -225,8 +253,8 @@ export function PropertyChangeBasicEditor({
         title="Chọn loại hình nhà trọ"
         options={PROPERTY_TYPES.map(item => ({ key: item, label: item }))}
         selectedValue={values.propertyType}
-        onClose={() => setTypeSheetOpen(false)}
-        onSelect={val => onUpdate('propertyType', val)}
+        /* «Chọn loại hình nhà trọ» · cập nhật qua setTypeSheetOpen. E05184. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setTypeSheetOpen(false)}
+        /* «Chọn loại hình nhà trọ» · điểm xử lý onUpdate. E05185. Tra nơi truyền E04068. */ onSelect={val => onUpdate('propertyType', val)}
       />
     </View>
   );
@@ -236,6 +264,12 @@ export function PropertyChangeBasicEditor({
 /* 5.2 Location Editor                                                         */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «baseline.latitude && baseline.longitude», «values.latitude && values.longitude», «allow('addressDetail')».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «allow», «toFixed», «Number», «sectionSupplementNote», «join».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeLocationEditor({
   snapshot,
   baseline,
@@ -257,11 +291,20 @@ export function PropertyChangeLocationEditor({
   onPatch: (patch: Partial<RegistrationValues>) => void;
   onUndo: () => void;
 }) {
+  /* Trạng thái «areaSheetOpen» được cập nhật qua «setAreaSheetOpen». */
   const [areaSheetOpen, setAreaSheetOpen] = useState(false);
+  /* Trạng thái «mapOpen» được cập nhật qua «setMapOpen». */
   const [mapOpen, setMapOpen] = useState(false);
+  /* Trạng thái «pendingSuggestion» được cập nhật qua «setPendingSuggestion». */
   const [pendingSuggestion, setPendingSuggestion] =
     useState<Pick<RegistrationLocationPatch, 'addressDetail' | 'commune' | 'nearby'> | null>(null);
 
+  /*
+   * Điểm gọi chính gồm «isFieldEditable».
+   * Nhận «field: string» từ bên gọi.
+   * Điểm gọi trong mã gồm «PropertyChangeBasicEditor», «PropertyChangeLocationEditor».
+   * H04574 nhận thao tác từ E05188, E05192.
+   */
   const allow = (field: string) => !busy && isFieldEditable(snapshot, field);
   const canMap = allow('latitude') && allow('longitude');
   const currentCoords =
@@ -280,14 +323,14 @@ export function PropertyChangeLocationEditor({
         subtitle="Không cần ghim lại bản đồ nếu bạn không thay đổi vị trí. Đổi địa chỉ hoặc ghim sẽ kích hoạt tái xác minh."
         note={sectionSupplementNote(snapshot, 'location')}
         canUndo={hasChanges && !busy}
-        onUndo={onUndo}
+        /* «Vị trí nhà trọ» · điểm xử lý onUndo. E05186. Tra nơi truyền E04072. */ onUndo={onUndo}
       />
 
       <View style={s.card}>
         <AuthInput
           label={allow('addressDetail') ? 'Địa chỉ chi tiết *' : 'Địa chỉ chi tiết (Đã khóa)'}
           value={values.addressDetail}
-          onChangeText={t => onUpdate('addressDetail', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05187. Tra nơi truyền E04070. */ onChangeText={t => onUpdate('addressDetail', t)}
           error={errors.addressDetail}
           editable={allow('addressDetail')}
           maxLength={255}
@@ -298,7 +341,7 @@ export function PropertyChangeLocationEditor({
           value={values.commune}
           placeholder="Chọn khu vực"
           error={errors.commune}
-          onPress={() => {
+          /* «Chọn khu vực» · cập nhật qua setAreaSheetOpen. E05188 → H04574. */ onPress={() => {
             if (allow('commune')) setAreaSheetOpen(true);
           }}
         />
@@ -306,7 +349,7 @@ export function PropertyChangeLocationEditor({
         <AuthInput
           label={allow('nearby') ? 'Địa điểm gần nhà trọ (tùy chọn)' : 'Địa điểm gần (Đã khóa)'}
           value={values.nearby}
-          onChangeText={t => onUpdate('nearby', t)}
+          /* onChangeText của AuthInput chuyển tới onUpdate. E05189. Tra nơi truyền E04070. */ onChangeText={t => onUpdate('nearby', t)}
           error={errors.nearby}
           editable={allow('nearby')}
           maxLength={255}
@@ -332,7 +375,7 @@ export function PropertyChangeLocationEditor({
               scaleTo={0.98}
               disabled={!canMap}
               style={[s.mapPrimaryBtn, !canMap && { opacity: 0.5 }]}
-              onPress={() => setMapOpen(true)}
+              /* khóa khi !canMap · cập nhật qua setMapOpen. E05190. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMapOpen(true)}
             >
               <Feather name="map-pin" size={15} color="#FFFFFF" />
               <Text style={s.mapPrimaryText}>Chọn vị trí trên bản đồ</Text>
@@ -341,7 +384,7 @@ export function PropertyChangeLocationEditor({
               <AnimatedPressable
                 scaleTo={0.98}
                 style={s.mapGhostBtn}
-                onPress={() => onPatch({ latitude: '', longitude: '' })}
+                /* hiển thị phụ thuộc nhánh của canMap && (values.latitude || values.longitude). E05191. Tra nơi truyền E04071. */ onPress={() => onPatch({ latitude: '', longitude: '' })}
               >
                 <Text style={s.mapGhostText}>Bỏ ghim</Text>
               </AnimatedPressable>
@@ -365,7 +408,7 @@ export function PropertyChangeLocationEditor({
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.mapPrimaryBtn}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của pendingSuggestion · cập nhật qua setPendingSuggestion. E05192 → H04574. Tra nơi truyền E04071. */ onPress={() => {
                     const nextPatch: Partial<RegistrationValues> = {};
                     if (pendingSuggestion.addressDetail && allow('addressDetail')) {
                       nextPatch.addressDetail = pendingSuggestion.addressDetail;
@@ -389,7 +432,7 @@ export function PropertyChangeLocationEditor({
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.mapGhostBtn}
-                  onPress={() => setPendingSuggestion(null)}
+                  /* hiển thị phụ thuộc nhánh của pendingSuggestion · cập nhật qua setPendingSuggestion. E05193. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setPendingSuggestion(null)}
                 >
                   <Text style={s.mapGhostText}>Giữ địa chỉ cũ</Text>
                 </AnimatedPressable>
@@ -404,15 +447,15 @@ export function PropertyChangeLocationEditor({
         title="Chọn khu vực Hòa Lạc"
         options={PROPERTY_AREAS.map(item => ({ key: item, label: item }))}
         selectedValue={values.commune}
-        onClose={() => setAreaSheetOpen(false)}
-        onSelect={val => onUpdate('commune', val)}
+        /* «Chọn khu vực Hòa Lạc» · cập nhật qua setAreaSheetOpen. E05194. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setAreaSheetOpen(false)}
+        /* «Chọn khu vực Hòa Lạc» · điểm xử lý onUpdate. E05195. Tra nơi truyền E04070. */ onSelect={val => onUpdate('commune', val)}
       />
 
       {mapOpen ? (
         <LocationSheet
           values={values}
-          onClose={() => setMapOpen(false)}
-          onApply={location => {
+          /* hiển thị phụ thuộc nhánh của mapOpen · cập nhật qua setMapOpen. E05196. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMapOpen(false)}
+          /* hiển thị phụ thuộc nhánh của mapOpen · cập nhật qua setPendingSuggestion, setMapOpen. E05197. Tra nơi truyền E04071. */ onApply={location => {
             // Update coordinates in draft; never silently overwrite user's typed address without confirmation
             onPatch({
               latitude: location.latitude,
@@ -444,6 +487,12 @@ export function PropertyChangeLocationEditor({
 /* 5.3 Amenities & Rules Editor                                                */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canAmenities», «values.amenities.length», «values.amenities.length > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «isFieldEditable», «values.selectedRules.find», «quietHours.test», «quietRule.match», «sectionSupplementNote».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeAmenitiesEditor({
   snapshot,
   values,
@@ -461,6 +510,7 @@ export function PropertyChangeAmenitiesEditor({
   onUpdate: <K extends keyof RegistrationValues>(key: K, value: RegistrationValues[K]) => void;
   onUndo: () => void;
 }) {
+  /* Trạng thái «picker» được cập nhật qua «setPicker». */
   const [picker, setPicker] = useState<'amenities' | 'rules' | null>(null);
   const canAmenities = !busy && isFieldEditable(snapshot, 'amenities');
   const canRules = !busy && isFieldEditable(snapshot, 'selectedRules');
@@ -469,6 +519,12 @@ export function PropertyChangeAmenitiesEditor({
   const quietRule = values.selectedRules.find(item => quietHours.test(item));
   const quietTime = quietRule?.match(quietHours)?.[1] || '23:00';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «cleaned».
+   * Nhận «text: string» từ bên gọi.
+   * Điểm gọi chính gồm «slice», «text.replace», «values.selectedRules.filter», «quietHours.test», «next.push», «onUpdate».
+   * H04576 nhận thao tác từ E05201.
+   */
   const setQuietTime = (text: string) => {
     const cleaned = text.replace(/[^0-9:]/g, '').slice(0, 5);
     const next = values.selectedRules.filter(item => !quietHours.test(item));
@@ -483,7 +539,7 @@ export function PropertyChangeAmenitiesEditor({
         subtitle="Chọn tiện ích chung và nội quy nhà trọ. Mọi thay đổi chỉ áp dụng khi yêu cầu được duyệt."
         note={sectionSupplementNote(snapshot, 'amenities')}
         canUndo={hasChanges && !busy}
-        onUndo={onUndo}
+        /* «Tiện ích & Quy định» · điểm xử lý onUndo. E05198. Tra nơi truyền E04074. */ onUndo={onUndo}
       />
 
       <View style={s.card}>
@@ -492,7 +548,7 @@ export function PropertyChangeAmenitiesEditor({
           value={values.amenities.length ? `Đã chọn ${values.amenities.length} tiện ích` : ''}
           placeholder="Chạm để chọn tiện ích"
           error={errors.amenities}
-          onPress={() => {
+          /* «Chạm để chọn tiện ích» · cập nhật qua setPicker. E05199. */ onPress={() => {
             if (canAmenities) setPicker('amenities');
           }}
         />
@@ -516,7 +572,7 @@ export function PropertyChangeAmenitiesEditor({
           }
           placeholder="Chạm để chọn quy định"
           error={errors.selectedRules}
-          onPress={() => {
+          /* «Chạm để chọn quy định» · cập nhật qua setPicker. E05200. */ onPress={() => {
             if (canRules) setPicker('rules');
           }}
         />
@@ -540,7 +596,7 @@ export function PropertyChangeAmenitiesEditor({
                 Boolean(quietTime && !timePattern.test(quietTime)) && s.inputError,
               ]}
               value={quietTime}
-              onChangeText={setQuietTime}
+              /* «23:00» · hiển thị phụ thuộc nhánh của quietRule · xét cleaned · cập nhật qua setQuietTime. E05201 → H04576. Tra nơi truyền E04073. */ onChangeText={setQuietTime}
               placeholder="23:00"
               maxLength={5}
               editable={canRules}
@@ -559,7 +615,7 @@ export function PropertyChangeAmenitiesEditor({
             placeholder="Nhập nội quy bổ sung nếu có..."
             placeholderTextColor={c.textMuted}
             value={values.rules}
-            onChangeText={t => onUpdate('rules', t)}
+            /* «Nhập nội quy bổ sung nếu có...» · điểm xử lý onUpdate. E05202. Tra nơi truyền E04073. */ onChangeText={t => onUpdate('rules', t)}
             editable={canCustomRules}
             maxLength={2000}
           />
@@ -573,7 +629,7 @@ export function PropertyChangeAmenitiesEditor({
         items={AMENITIES}
         selectedCount={values.amenities.length}
         isSelected={key => values.amenities.includes(key)}
-        onToggle={key =>
+        /* «Chọn tiện ích chung» · điểm xử lý onUpdate, values.amenities.includes, values.amenities.filter. E05203. Tra nơi truyền E04073. */ onToggle={key =>
           onUpdate(
             'amenities',
             values.amenities.includes(key)
@@ -581,7 +637,7 @@ export function PropertyChangeAmenitiesEditor({
               : [...values.amenities, key]
           )
         }
-        onClose={() => setPicker(null)}
+        /* «Chọn tiện ích chung» · cập nhật qua setPicker. E05204. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
       />
 
       <MultiSelectChecklistSheet
@@ -594,7 +650,7 @@ export function PropertyChangeAmenitiesEditor({
             ? values.selectedRules.some(item => quietHours.test(item))
             : values.selectedRules.includes(key)
         }
-        onToggle={key => {
+        /* «Chọn quy định nhà trọ» · điểm xử lý values.selectedRules.some, quietHours.test, onUpdate, values.selectedRules.filter, values.selectedRules.includes. E05205. Tra nơi truyền E04073. */ onToggle={key => {
           if (key === 'quietHours') {
             const exists = values.selectedRules.some(item => quietHours.test(item));
             onUpdate(
@@ -612,7 +668,7 @@ export function PropertyChangeAmenitiesEditor({
             );
           }
         }}
-        onClose={() => setPicker(null)}
+        /* «Chọn quy định nhà trọ» · cập nhật qua setPicker. E05206. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPicker(null)}
       />
     </View>
   );
@@ -622,6 +678,12 @@ export function PropertyChangeAmenitiesEditor({
 /* 5.4 Photos Editor (2-column grid with public/added/removed/cover states)   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canEdit», «!isKept», «isExpectedCover».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «isFieldEditable», «originalPhotos.find», «retainedPhotoIds.includes», «sectionSupplementNote», «originalPhotos.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangePhotosEditor({
   snapshot,
   token,
@@ -651,6 +713,7 @@ export function PropertyChangePhotosEditor({
   onPromoteNewPhoto: (index: number) => void;
   onUndo: () => void;
 }) {
+  /* Trạng thái «viewerSource» được cập nhật qua «setViewerSource». */
   const [viewerSource, setViewerSource] = useState<
     { uri: string; headers?: Record<string, string> } | null
   >(null);
@@ -665,7 +728,7 @@ export function PropertyChangePhotosEditor({
         subtitle="Đánh dấu xóa không xóa ảnh thật ngay trên máy chủ. Tổng cộng 1–10 ảnh (JPG, PNG, WebP ≤ 5 MB)."
         note={sectionSupplementNote(snapshot, 'photos')}
         canUndo={hasChanges && !busy}
-        onUndo={onUndo}
+        /* «Hình ảnh nhà trọ» · điểm xử lý onUndo. E05207. Tra nơi truyền E04079. */ onUndo={onUndo}
       />
 
       <View style={s.card}>
@@ -682,7 +745,7 @@ export function PropertyChangePhotosEditor({
               scaleTo={0.98}
               disabled={totalCount >= 10}
               style={[s.photoBtn, totalCount >= 10 && { opacity: 0.45 }]}
-              onPress={() => onPickPhotos('camera')}
+              /* khóa khi totalCount >= 10 · hiển thị phụ thuộc nhánh của canEdit. E05208. Tra nơi truyền E04075. */ onPress={() => onPickPhotos('camera')}
             >
               <Feather name="camera" size={15} color={c.primary} />
               <Text style={s.photoBtnText}>Chụp ảnh</Text>
@@ -691,7 +754,7 @@ export function PropertyChangePhotosEditor({
               scaleTo={0.98}
               disabled={totalCount >= 10}
               style={[s.photoBtn, totalCount >= 10 && { opacity: 0.45 }]}
-              onPress={() => onPickPhotos('library')}
+              /* khóa khi totalCount >= 10 · hiển thị phụ thuộc nhánh của canEdit. E05209. Tra nơi truyền E04075. */ onPress={() => onPickPhotos('library')}
             >
               <Feather name="image" size={15} color={c.primary} />
               <Text style={s.photoBtnText}>Chọn thư viện</Text>
@@ -713,7 +776,7 @@ export function PropertyChangePhotosEditor({
                 <Pressable
                   accessibilityLabel={`Xem ảnh ${photo.fileName || photo.documentId}`}
                   style={s.photoImgWrap}
-                  onPress={() => setViewerSource(src)}
+                  /* cập nhật qua setViewerSource. E05210. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerSource(src)}
                 >
                   <Image
                     source={src}
@@ -744,7 +807,7 @@ export function PropertyChangePhotosEditor({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={[s.tileActionBtn, !isKept && s.tileUndoBtn]}
-                    onPress={() => onToggleRetain(photo.documentId)}
+                    /* hiển thị phụ thuộc nhánh của canEdit. E05211. Tra nơi truyền E04076. */ onPress={() => onToggleRetain(photo.documentId)}
                   >
                     <Feather
                       name={isKept ? 'trash-2' : 'rotate-ccw'}
@@ -767,7 +830,7 @@ export function PropertyChangePhotosEditor({
                 <Pressable
                   accessibilityLabel={`Xem ảnh mới ${index + 1}`}
                   style={s.photoImgWrap}
-                  onPress={() => setViewerSource({ uri: asset.uri })}
+                  /* cập nhật qua setViewerSource. E05212. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerSource({ uri: asset.uri })}
                 >
                   <Image source={{ uri: asset.uri }} style={s.photoImg} contentFit="cover" />
                   <View style={[s.photoBadge, { backgroundColor: 'rgba(8, 127, 114, 0.92)' }]}>
@@ -783,7 +846,7 @@ export function PropertyChangePhotosEditor({
                       <AnimatedPressable
                         scaleTo={0.97}
                         style={s.tileSmallBtn}
-                        onPress={() => onPromoteNewPhoto(index)}
+                        /* hiển thị phụ thuộc nhánh của index > 0. E05213. Tra nơi truyền E04078. */ onPress={() => onPromoteNewPhoto(index)}
                       >
                         <Text style={s.tileSmallBtnText}>Lên đầu</Text>
                       </AnimatedPressable>
@@ -791,7 +854,7 @@ export function PropertyChangePhotosEditor({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={[s.tileSmallBtn, { borderColor: '#FECACA' }]}
-                      onPress={() => onRemoveNewPhoto(index)}
+                      /* hiển thị phụ thuộc nhánh của canEdit. E05214. Tra nơi truyền E04077. */ onPress={() => onRemoveNewPhoto(index)}
                     >
                       <Text style={[s.tileSmallBtnText, { color: c.error }]}>Bỏ ảnh</Text>
                     </AnimatedPressable>
@@ -805,9 +868,9 @@ export function PropertyChangePhotosEditor({
 
       {/* Full-Screen Photo Lightbox Modal */}
       {viewerSource ? (
-        <Modal transparent animationType="fade" onRequestClose={() => setViewerSource(null)}>
+        <Modal transparent animationType="fade" /* hiển thị phụ thuộc nhánh của viewerSource · cập nhật qua setViewerSource. E05215. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setViewerSource(null)}>
           <View style={s.lightbox}>
-            <Pressable style={s.lightboxClose} onPress={() => setViewerSource(null)}>
+            <Pressable style={s.lightboxClose} /* hiển thị phụ thuộc nhánh của viewerSource · cập nhật qua setViewerSource. E05216. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerSource(null)}>
               <Feather name="x" size={22} color="#FFFFFF" />
             </Pressable>
             <Image source={viewerSource} style={s.lightboxImg} contentFit="contain" />
@@ -822,6 +885,12 @@ export function PropertyChangePhotosEditor({
 /* 5.5 Verification Documents Editor                                           */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot.status === 'NEEDS_SUPPLEMENT'», «replacement», «existing?.fileName».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «sectionSupplementNote», «CHANGE_DOCUMENTS.map», «existingDocuments.find», «attachmentType», «isFieldEditable», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export function PropertyChangeDocumentsEditor({
   snapshot,
   existingDocuments,
@@ -850,7 +919,7 @@ export function PropertyChangeDocumentsEditor({
         subtitle="Không cần tải lại giấy tờ cũ nếu không thay đổi. Tài liệu được lưu riêng tư, không hiển thị công khai."
         note={sectionSupplementNote(snapshot, 'documents')}
         canUndo={hasChanges && !busy}
-        onUndo={onUndo}
+        /* «Hồ sơ xác minh» · điểm xử lý onUndo. E05217. Tra nơi truyền E04082. */ onUndo={onUndo}
       />
 
       <View style={s.privacyNote}>
@@ -917,7 +986,7 @@ export function PropertyChangeDocumentsEditor({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={s.docActionBtn}
-                    onPress={() => onPickDocument(key, 'file')}
+                    /* hiển thị phụ thuộc nhánh của canEdit. E05218. Tra nơi truyền E04080. */ onPress={() => onPickDocument(key, 'file')}
                   >
                     <Feather name="file-plus" size={14} color={c.primary} />
                     <Text style={s.docActionText}>Chọn PDF/Tệp</Text>
@@ -925,7 +994,7 @@ export function PropertyChangeDocumentsEditor({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={s.docActionBtn}
-                    onPress={() => onPickDocument(key, 'camera')}
+                    /* hiển thị phụ thuộc nhánh của canEdit. E05219. Tra nơi truyền E04080. */ onPress={() => onPickDocument(key, 'camera')}
                   >
                     <Feather name="camera" size={14} color={c.primary} />
                     <Text style={s.docActionText}>Chụp ảnh</Text>
@@ -933,7 +1002,7 @@ export function PropertyChangeDocumentsEditor({
                   <AnimatedPressable
                     scaleTo={0.98}
                     style={s.docActionBtn}
-                    onPress={() => onPickDocument(key, 'library')}
+                    /* hiển thị phụ thuộc nhánh của canEdit. E05220. Tra nơi truyền E04080. */ onPress={() => onPickDocument(key, 'library')}
                   >
                     <Feather name="image" size={14} color={c.primary} />
                     <Text style={s.docActionText}>Thư viện</Text>
@@ -950,7 +1019,7 @@ export function PropertyChangeDocumentsEditor({
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.keepOldBtn}
-                  onPress={() => onClearReplacement(key)}
+                  /* hiển thị phụ thuộc nhánh của replacement && canEdit. E05221. Tra nơi truyền E04081. */ onPress={() => onClearReplacement(key)}
                 >
                   <Feather name="rotate-ccw" size={13} color={c.textSecondary} />
                   <Text style={s.keepOldText}>Hoàn tác — giữ tài liệu hiện tại</Text>
@@ -966,6 +1035,7 @@ export function PropertyChangeDocumentsEditor({
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export type ActiveEditorSection = PropertyChangeSectionId;
 
 const s = StyleSheet.create({

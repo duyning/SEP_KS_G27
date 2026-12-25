@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho phòng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «management-ui.tsx».
+ * Điểm đọc đầu tiên gồm «RoomDetailTab», «RoomRoute», «RoomDetailView», «room», «linkedRoomType», «property», «loadContracts».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room.tsx · F00983 · docs/modules/M05.md. Mở qua /host/room. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,8 +70,14 @@ import {
   type RoomTenancyProfile,
 } from '@/services/room-tenancy';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 type RoomDetailTab = 'info' | 'tenancy' | 'history';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «tab === 'tenancy' || tab === 'history'», «id && mode !== 'edit'», «/^\d+$/.test(id)».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «test», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomRoute() {
   const { id, propertyId, mode, tab, notice } = useLocalSearchParams<{
     id?: string;
@@ -94,6 +108,15 @@ export default function RoomRoute() {
 /* 1. Màn Chi tiết phòng (3 Tabs: Thông tin · Hồ sơ đợt thuê · Lịch sử)        */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roomId != null», «!room», «'status' in property».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [host.data.rooms?.rooms, roomId]», «useMemo [host.data.roomTypes?.roomTypes, room]», «useMemo [host.data.properties?.records, host.data.roomTypes?.properties, room]».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «host.data.rooms.rooms.find», «host.data.roomTypes.roomTypes.find», «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+ * Các lời gọi cập nhật gồm «setTimeout», «setContractsLoading», «setContractsError», «setContracts», «setTenancyLoading», «setTenancyError».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomDetailView({
   roomId,
   initialTab,
@@ -106,16 +129,31 @@ function RoomDetailView({
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
 
+  /* Tính lại «room» khi phụ thuộc thay đổi, gồm «host.data.rooms.rooms», «roomId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «roomId != null».
+   * Điểm gọi chính gồm «host.data.rooms.rooms.find».
+   */
   const room = useMemo(
     () => (roomId != null ? host.data.rooms?.rooms.find(r => r.roomId === roomId) : undefined),
     [host.data.rooms?.rooms, roomId]
   );
 
+  /* Tính lại «linkedRoomType» khi phụ thuộc thay đổi, gồm «host.data.roomTypes.roomTypes», «room». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room».
+   * Điểm gọi chính gồm «host.data.roomTypes.roomTypes.find».
+   */
   const linkedRoomType = useMemo(() => {
     if (!room) return undefined;
     return host.data.roomTypes?.roomTypes.find(t => t.roomTypeId === room.roomTypeId);
   }, [host.data.roomTypes?.roomTypes, room]);
 
+  /* Tính lại «property» khi phụ thuộc thay đổi, gồm «host.data.properties.records», «host.data.roomTypes.properties», «room». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room».
+   * Điểm gọi chính gồm «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+   */
   const property = useMemo(() => {
     if (!room) return undefined;
     return (
@@ -134,45 +172,75 @@ function RoomDetailView({
   );
 
   // Active 3-tab view (Thông tin phòng | Hồ sơ đợt thuê | Lịch sử đợt thuê)
+  /* Trạng thái «activeTab» được cập nhật qua «setActiveTab». K03930 · Nơi đặt lại gồm handleCloseTenancy. */
   const [activeTab, setActiveTab] = useState<RoomDetailTab>(initialTab);
 
   // Contracts state
+  /* Trạng thái «contracts» được cập nhật qua «setContracts» trong «RoomDetailView». */
   const [contracts, setContracts] = useState<RentalContractView[] | null>(null);
+  /* Trạng thái «contractsLoading» được cập nhật qua «setContractsLoading» trong «RoomDetailView». */
   const [contractsLoading, setContractsLoading] = useState(false);
+  /* Trạng thái «contractsError» được cập nhật qua «setContractsError» trong «RoomDetailView». */
   const [contractsError, setContractsError] = useState<string | null>(null);
+  /* Trạng thái «contractReaderOpen» được cập nhật qua «setContractReaderOpen». */
   const [contractReaderOpen, setContractReaderOpen] = useState(false);
+  /* Giữ «contractFetchGen» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const contractFetchGen = useRef(0);
 
   // Tenancy profile state
+  /* Trạng thái «tenancyProfile» được cập nhật qua «setTenancyProfile» trong «RoomDetailView». K03936 · Nơi đặt lại gồm handleStartTenancy, handleAddOccupant, handleMarkOccupantLeft. */
   const [tenancyProfile, setTenancyProfile] = useState<RoomTenancyProfile | null>(null);
+  /* Trạng thái «tenancyLoading» được cập nhật qua «setTenancyLoading» trong «RoomDetailView». */
   const [tenancyLoading, setTenancyLoading] = useState(false);
+  /* Trạng thái «tenancyError» được cập nhật qua «setTenancyError» trong «RoomDetailView». */
   const [tenancyError, setTenancyError] = useState<string | null>(null);
+  /* Trạng thái «tenancyActionError» được cập nhật qua «setTenancyActionError». K03939 · Nơi đặt lại gồm handleStartTenancy, handleAddOccupant, handleMarkOccupantLeft. */
   const [tenancyActionError, setTenancyActionError] = useState<string | null>(null);
+  /* Trạng thái «tenancyBusy» được cập nhật qua «setTenancyBusy». K03940 · Nơi đặt lại gồm handleStartTenancy, handleAddOccupant, handleMarkOccupantLeft. */
   const [tenancyBusy, setTenancyBusy] = useState(false);
+  /* Trạng thái «startSheetOpen» được cập nhật qua «setStartSheetOpen». K03941 · Nơi đặt lại gồm handleStartTenancy. */
   const [startSheetOpen, setStartSheetOpen] = useState(false);
+  /* Trạng thái «addOccupantOpen» được cập nhật qua «setAddOccupantOpen». K03942 · Nơi đặt lại gồm handleAddOccupant. */
   const [addOccupantOpen, setAddOccupantOpen] = useState(false);
+  /* Trạng thái «leaveTarget» được cập nhật qua «setLeaveTarget». K03943 · Nơi đặt lại gồm handleMarkOccupantLeft. */
   const [leaveTarget, setLeaveTarget] = useState<RoomOccupant | null>(null);
+  /* Trạng thái «closeSheetOpen» được cập nhật qua «setCloseSheetOpen». K03944 · Nơi đặt lại gồm handleCloseTenancy. */
   const [closeSheetOpen, setCloseSheetOpen] = useState(false);
+  /* Trạng thái «handoverMonth» được cập nhật qua «setHandoverMonth». K03945 · Nơi đặt lại gồm handleCloseTenancy. */
   const [handoverMonth, setHandoverMonth] = useState<string | null>(null);
+  /* Giữ «tenancyFetchGen» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tenancyFetchGen = useRef(0);
+  /* Giữ «tenancyLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tenancyLock = useRef(false);
 
   // Collapsible amenities
+  /* Trạng thái «amenitiesOpen» được cập nhật qua «setAmenitiesOpen». */
   const [amenitiesOpen, setAmenitiesOpen] = useState(false);
 
   // Header menu & delete flow
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «deleteConfirmOpen» được cập nhật qua «setDeleteConfirmOpen». K03950 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K03951 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K03952 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /* Giữ «deleteLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const deleteLock = useRef(false);
 
   // Status update bottom sheet
+  /* Trạng thái «statusSheetOpen» được cập nhật qua «setStatusSheetOpen». K03954 · Nơi đặt lại gồm handleStatusSubmit. */
   const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  /* Trạng thái «statusBusy» được cập nhật qua «setStatusBusy». K03955 · Nơi đặt lại gồm handleStatusSubmit. */
   const [statusBusy, setStatusBusy] = useState(false);
+  /* Trạng thái «statusError» được cập nhật qua «setStatusError». K03956 · Nơi đặt lại gồm handleStatusSubmit. */
   const [statusError, setStatusError] = useState<string | null>(null);
+  /* Trạng thái «statusNotice» được cập nhật qua «setStatusNotice». K03957 · Nơi đặt lại gồm handleStatusSubmit, handleStartTenancy, handleAddOccupant. */
   const [statusNotice, setStatusNotice] = useState<string | null>(initialNotice || null);
+  /* Giữ «statusLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const statusLock = useRef(false);
+  /* Giữ «mountedRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -182,6 +250,15 @@ function RoomDetailView({
     };
   }, []);
 
+  /* Giữ tham chiếu hàm «loadContracts» khi phụ thuộc thay đổi, gồm «host.allowed», «roomId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!host.allowed || roomId == null», «gen !== contractFetchGen.current», «gen !== contractFetchGen.current || controller.signal.aborted».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchRoomContracts», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setTimeout», «setContractsLoading», «setContractsError», «setContracts».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «RoomDetailView», «handleStatusSubmit», «handleCloseTenancy».
+   * K03961 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout.
+   */
   const loadContracts = useCallback(async () => {
     if (!host.allowed || roomId == null) return;
     const gen = ++contractFetchGen.current;
@@ -213,6 +290,15 @@ function RoomDetailView({
     }
   }, [host.allowed, roomId]);
 
+  /* Giữ tham chiếu hàm «loadTenancy» khi phụ thuộc thay đổi, gồm «host.allowed», «roomId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!host.allowed || roomId == null», «gen !== tenancyFetchGen.current», «gen !== tenancyFetchGen.current || controller.signal.aborted».
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «fetchRoomTenancyProfile», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setTimeout», «setTenancyLoading», «setTenancyError», «setTenancyProfile».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «RoomDetailView», «handleStatusSubmit».
+   * K03962 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout.
+   */
   const loadTenancy = useCallback(async () => {
     if (!host.allowed || roomId == null) return;
     const gen = ++tenancyFetchGen.current;
@@ -254,6 +340,12 @@ function RoomDetailView({
     }, [loadContracts, loadTenancy])
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * Điểm gọi trong mã gồm «handleConfirmDelete».
+   * H04177 nhận thao tác từ E04285, E04288.
+   */
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -262,16 +354,28 @@ function RoomDetailView({
     }
   };
 
+  /* Tính lại «displayContract» khi phụ thuộc thay đổi, gồm «contracts». */
+  /* Điểm gọi chính gồm «selectDisplayContract». */
   const displayContract = useMemo(
     () => selectDisplayContract(contracts),
     [contracts]
   );
 
+  /* Tính lại «activeContract» khi phụ thuộc thay đổi, gồm «contracts». */
+  /* Điểm gọi chính gồm «contracts.find». */
   const activeContract = useMemo(
     () => contracts?.find(item => item.status === 'ACTIVE') ?? null,
     [contracts]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || statusLock.current», «next.status === 'OCCUPIED' && activeContract && (!next.leaseStartDate || !next.leaseEndDate)», «next.status === 'OCCUPIED'».
+   * Nhận «next: { status: 'VACANT' | 'OCCUPIED' leaseStartDate: string | null leaseEndDate: string | null }» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.mutate», «updateHostRoomStatuses», «Promise.all», «loadContracts», «loadTenancy».
+   * Các lời gọi cập nhật gồm «setStatusBusy», «setStatusError», «setStatusSheetOpen», «setStatusNotice».
+   * Xử lý lỗi qua «err».
+   * H04180 nhận thao tác từ E04318.
+   */
   const handleStatusSubmit = async (next: {
     status: 'VACANT' | 'OCCUPIED';
     leaseStartDate: string | null;
@@ -340,6 +444,13 @@ function RoomDetailView({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || deleteLock.current», «!mountedRef.current», «err instanceof Error».
+   * Điểm gọi chính gồm «host.store.mutate», «deleteHostRoom», «handleBack».
+   * Các lời gọi cập nhật gồm «setDeleteBusy», «setDeleteError», «setDeleteConfirmOpen».
+   * Xử lý lỗi qua «err».
+   * H04181 nhận thao tác từ E04316.
+   */
   const handleConfirmDelete = async () => {
     if (!room || deleteLock.current) return;
     deleteLock.current = true;
@@ -368,6 +479,15 @@ function RoomDetailView({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || tenancyLock.current», «!mountedRef.current», «nextProfile».
+   * Nhận «payload: { name: string phone: string startDate: string endDate: string }» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.mutate», «startRoomTenancy», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setTenancyBusy», «setTenancyActionError», «setTenancyProfile», «setStartSheetOpen», «setStatusNotice».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04182 nhận thao tác từ E04301.
+   */
   const handleStartTenancy = async (payload: {
     name: string;
     phone: string;
@@ -409,6 +529,14 @@ function RoomDetailView({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || !tenancyProfile?.current || tenancyLock.current», «!mountedRef.current», «mountedRef.current».
+   * Nhận «payload: { name: string phone: string | null joinedOn: string }» từ bên gọi.
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «addRoomOccupant», «triggerHaptic», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setTenancyBusy», «setTenancyActionError», «setTimeout», «setTenancyProfile», «setAddOccupantOpen», «setStatusNotice».
+   * Xử lý lỗi qua «err».
+   * H04183 nhận thao tác từ E04303.
+   */
   const handleAddOccupant = async (payload: {
     name: string;
     phone: string | null;
@@ -448,6 +576,14 @@ function RoomDetailView({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || !tenancyProfile?.current || !leaveTarget?.id || tenancyLock.current», «!mountedRef.current», «mountedRef.current».
+   * Nhận «date: string» từ bên gọi.
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «markRoomOccupantLeft», «triggerHaptic», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setTenancyBusy», «setTenancyActionError», «setTimeout», «setTenancyProfile», «setLeaveTarget», «setStatusNotice».
+   * Xử lý lỗi qua «err».
+   * H04184 nhận thao tác từ E04305.
+   */
   const handleMarkOccupantLeft = async (date: string) => {
     if (!room || !tenancyProfile?.current || !leaveTarget?.id || tenancyLock.current) return;
     tenancyLock.current = true;
@@ -485,6 +621,15 @@ function RoomDetailView({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!room || !tenancyProfile?.current || tenancyLock.current», «!mountedRef.current», «nextProfile».
+   * Nhận «date: string» từ bên gọi.
+   * Điểm gọi chính gồm «host.store.mutate», «closeRoomTenancy», «loadContracts», «date.slice», «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setTenancyBusy», «setTenancyActionError», «setTenancyProfile», «setCloseSheetOpen», «setHandoverMonth», «setActiveTab».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04185 nhận thao tác từ E04307.
+   */
   const handleCloseTenancy = async (date: string) => {
     if (!room || !tenancyProfile?.current || tenancyLock.current) return;
     tenancyLock.current = true;
@@ -540,7 +685,7 @@ function RoomDetailView({
         <AnimatedPressable
           accessibilityLabel="Quay lại danh sách phòng"
           style={s.iconBtn}
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04285 → H04177. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -553,7 +698,7 @@ function RoomDetailView({
           <AnimatedPressable
             accessibilityLabel={`Tùy chọn cho phòng ${room.roomNumber}`}
             style={s.iconBtn}
-            onPress={() => setMenuOpen(true)}
+            /* hiển thị phụ thuộc nhánh của room && host.allowed · cập nhật qua setMenuOpen. E04286. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
           >
             <Feather name="more-horizontal" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -586,7 +731,7 @@ function RoomDetailView({
           <Text style={s.stateSub}>{host.errors.rooms}</Text>
           <AnimatedPressable
             style={s.stateBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của host.errors.rooms && !room. E04287. */ onPress={() => {
               void host.store.refresh();
             }}
           >
@@ -601,7 +746,7 @@ function RoomDetailView({
           <Text style={s.stateSub}>
             Phòng này không tồn tại hoặc đã bị xóa khỏi tài khoản của bạn.
           </Text>
-          <AnimatedPressable style={s.stateBtn} onPress={handleBack}>
+          <AnimatedPressable style={s.stateBtn} /* hiển thị phụ thuộc nhánh của !room · xét router.canGoBack(). E04288 → H04177. */ onPress={handleBack}>
             <Text style={s.stateBtnText}>Quay lại danh sách</Text>
           </AnimatedPressable>
         </View>
@@ -613,12 +758,12 @@ function RoomDetailView({
           canManage={canManage}
           reducedMotion={reducedMotion}
           activeTab={activeTab}
-          onChangeTab={next => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setActiveTab. E04289 → H04970. */ onChangeTab={next => {
             triggerHaptic('selection');
             setActiveTab(next);
           }}
           refreshing={host.loading}
-          onRefresh={() => {
+          /* hiển thị phụ thuộc nhánh của !room · xét !host.allowed || roomId == null · cập nhật qua setTimeout, setContractsLoading, setContractsError. E04290 → H04175, H04176. */ onRefresh={() => {
             void Promise.all([host.store.refresh(), loadContracts(), loadTenancy()]);
           }}
           contracts={contracts}
@@ -626,17 +771,17 @@ function RoomDetailView({
           contractsError={contractsError}
           displayContract={displayContract}
           activeContract={activeContract}
-          onRetryContracts={() => {
+          /* hiển thị phụ thuộc nhánh của !room · xét !host.allowed || roomId == null · cập nhật qua setTimeout, setContractsLoading, setContractsError. E04291 → H04175. */ onRetryContracts={() => {
             void loadContracts();
           }}
           tenancyProfile={tenancyProfile}
           tenancyLoading={tenancyLoading}
           tenancyError={tenancyError}
           handoverMonth={handoverMonth}
-          onRetryTenancy={() => {
+          /* hiển thị phụ thuộc nhánh của !room · xét !host.allowed || roomId == null · cập nhật qua setTimeout, setTenancyLoading, setTenancyError. E04292 → H04176. */ onRetryTenancy={() => {
             void loadTenancy();
           }}
-          onOpenContractReader={(contractId?: number) =>
+          /* hiển thị phụ thuộc nhánh của !room. E04293. */ onOpenContractReader={(contractId?: number) =>
             router.push({
               pathname: '/host/contract',
               params: {
@@ -649,7 +794,7 @@ function RoomDetailView({
               },
             })
           }
-          onOpenContractSigning={(contractId: number) =>
+          /* hiển thị phụ thuộc nhánh của !room. E04294. */ onOpenContractSigning={(contractId: number) =>
             router.push({
               pathname: '/host/contract-sign',
               params: {
@@ -658,7 +803,7 @@ function RoomDetailView({
               },
             })
           }
-          onOpenCreateContract={() =>
+          /* hiển thị phụ thuộc nhánh của !room. E04295. */ onOpenCreateContract={() =>
             router.push({
               pathname: '/host/contract-create',
               params: {
@@ -667,19 +812,19 @@ function RoomDetailView({
               },
             })
           }
-          onOpenStartTenancy={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setTenancyActionError, setStartSheetOpen. E04296. */ onOpenStartTenancy={() => {
             setTenancyActionError(null);
             setStartSheetOpen(true);
           }}
-          onOpenAddOccupant={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setTenancyActionError, setAddOccupantOpen. E04297. */ onOpenAddOccupant={() => {
             setTenancyActionError(null);
             setAddOccupantOpen(true);
           }}
-          onOpenLeaveOccupant={person => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setTenancyActionError, setLeaveTarget. E04298. */ onOpenLeaveOccupant={person => {
             setTenancyActionError(null);
             setLeaveTarget(person);
           }}
-          onOpenCloseTenancy={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setTenancyActionError, setCloseSheetOpen. E04299. */ onOpenCloseTenancy={() => {
             setTenancyActionError(null);
             setCloseSheetOpen(true);
           }}
@@ -689,31 +834,31 @@ function RoomDetailView({
           closeSheetOpen={closeSheetOpen}
           tenancyBusy={tenancyBusy}
           tenancyActionError={tenancyActionError}
-          onCloseStartSheet={() => setStartSheetOpen(false)}
-          onSubmitStartTenancy={payload => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setStartSheetOpen. E04300. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseStartSheet={() => setStartSheetOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || tenancyLock.current · cập nhật qua setTenancyBusy, setTenancyActionError, setTenancyProfile. E04301 → H04182. */ onSubmitStartTenancy={payload => {
             void handleStartTenancy(payload);
           }}
-          onCloseAddOccupant={() => setAddOccupantOpen(false)}
-          onSubmitAddOccupant={payload => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setAddOccupantOpen. E04302. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseAddOccupant={() => setAddOccupantOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || !tenancyProfile?.current || tenancyLock.current · cập nhật qua setTenancyBusy, setTenancyActionError, setTimeout. E04303 → H04183. */ onSubmitAddOccupant={payload => {
             void handleAddOccupant(payload);
           }}
-          onCloseLeaveOccupant={() => setLeaveTarget(null)}
-          onSubmitLeaveOccupant={date => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setLeaveTarget. E04304. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseLeaveOccupant={() => setLeaveTarget(null)}
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || !tenancyProfile?.current || !leaveTarget?.id || tenancyLock.current · cập nhật qua setTenancyBusy, setTenancyActionError, setTimeout. E04305 → H04184. */ onSubmitLeaveOccupant={date => {
             void handleMarkOccupantLeft(date);
           }}
-          onCloseEndTenancy={() => setCloseSheetOpen(false)}
-          onSubmitCloseTenancy={date => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setCloseSheetOpen. E04306. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseEndTenancy={() => setCloseSheetOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || !tenancyProfile?.current || tenancyLock.current · cập nhật qua setTenancyBusy, setTenancyActionError, setTenancyProfile. E04307 → H04185. */ onSubmitCloseTenancy={date => {
             void handleCloseTenancy(date);
           }}
           amenitiesOpen={amenitiesOpen}
-          onToggleAmenities={() => setAmenitiesOpen(v => !v)}
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setAmenitiesOpen. E04308. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleAmenities={() => setAmenitiesOpen(v => !v)}
           statusNotice={statusNotice}
-          onDismissNotice={() => setStatusNotice(null)}
-          onOpenStatusSheet={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setStatusNotice. E04309. Setter cục bộ, xem effect khi giá trị đổi. */ onDismissNotice={() => setStatusNotice(null)}
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setStatusError, setStatusSheetOpen. E04310. */ onOpenStatusSheet={() => {
             setStatusError(null);
             setStatusSheetOpen(true);
           }}
-          onOpenEdit={() =>
+          /* hiển thị phụ thuộc nhánh của !room. E04311. */ onOpenEdit={() =>
             router.push({
               pathname: '/host/room',
               params: {
@@ -724,8 +869,8 @@ function RoomDetailView({
             })
           }
           menuOpen={menuOpen}
-          onCloseMenu={() => setMenuOpen(false)}
-          onOpenRoomType={() =>
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setMenuOpen. E04312. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseMenu={() => setMenuOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room. E04313. */ onOpenRoomType={() =>
             router.push({
               pathname: '/host/room-type-detail',
               params: {
@@ -734,37 +879,43 @@ function RoomDetailView({
               },
             })
           }
-          onRequestDelete={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setDeleteError, setDeleteConfirmOpen. E04314. */ onRequestDelete={() => {
             setDeleteError(null);
             setDeleteConfirmOpen(true);
           }}
           deleteConfirmOpen={deleteConfirmOpen}
           deleteBusy={deleteBusy}
           deleteError={deleteError}
-          onCancelDelete={() => setDeleteConfirmOpen(false)}
-          onConfirmDelete={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setDeleteConfirmOpen. E04315. Setter cục bộ, xem effect khi giá trị đổi. */ onCancelDelete={() => setDeleteConfirmOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || deleteLock.current · cập nhật qua setDeleteBusy, setDeleteError, setDeleteConfirmOpen. E04316 → H04181. */ onConfirmDelete={() => {
             void handleConfirmDelete();
           }}
           statusSheetOpen={statusSheetOpen}
           statusBusy={statusBusy}
           statusError={statusError}
-          onCloseStatusSheet={() => {
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setStatusSheetOpen, setStatusError. E04317. */ onCloseStatusSheet={() => {
             if (!statusBusy) {
               setStatusSheetOpen(false);
               setStatusError(null);
             }
           }}
-          onSubmitStatus={next => {
+          /* hiển thị phụ thuộc nhánh của !room · xét !room || statusLock.current · cập nhật qua setStatusBusy, setStatusError, setStatusSheetOpen. E04318 → H04180. */ onSubmitStatus={next => {
             void handleStatusSubmit(next);
           }}
           contractReaderOpen={contractReaderOpen}
-          onCloseContractReader={() => setContractReaderOpen(false)}
+          /* hiển thị phụ thuộc nhánh của !room · cập nhật qua setContractReaderOpen. E04319. Setter cục bộ, xem effect khi giá trị đổi. */ onCloseContractReader={() => setContractReaderOpen(false)}
         />
       )}
     </SafeAreaView>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rentalMeta.tone === 'vacant'», «rentalMeta.tone === 'occupied'», «room.status === 'OCCUPIED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «roomRentalStatusMeta», «resolveRoomEffectivePrice», «roomPriceMechanism», «resolveRoomDeposit», «roomConfirmationPresentation», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomDetailBody({
   room,
   linkedRoomType,
@@ -940,6 +1091,12 @@ function RoomDetailBody({
     displayContract?.endDate || (room.status === 'OCCUPIED' ? room.leaseEndDate : null);
   const hasAnyLeaseDates = Boolean(startDateDisplay || endDateDisplay);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «month».
+   * Nhận «month?: string» từ bên gọi.
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04187 nhận thao tác từ E04324, E04334.
+   */
   const openUtilitiesForRoom = (month?: string) => {
     router.push({
       pathname: '/host/utilities',
@@ -951,6 +1108,12 @@ function RoomDetailBody({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «month».
+   * Nhận «month?: string» từ bên gọi.
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04188 nhận thao tác từ E04325, E04335, E04361.
+   */
   const openBillingForRoom = (month?: string) => {
     router.push({
       pathname: '/host/billing',
@@ -987,7 +1150,7 @@ function RoomDetailBody({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 style={[s.tabBarItem, active && s.tabBarItemActive]}
-                onPress={() => onChangeTab(item.key)}
+                /* onPress của AnimatedPressable chuyển tới onChangeTab. E04320. */ onPress={() => onChangeTab(item.key)}
               >
                 <Text
                   style={[s.tabBarText, active && s.tabBarTextActive]}
@@ -1008,7 +1171,7 @@ function RoomDetailBody({
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={onRefresh}
+            /* onRefresh của RefreshControl chuyển tới onRefresh. E04321. */ onRefresh={onRefresh}
             tintColor={c.primary}
             colors={[c.primary]}
           />
@@ -1021,7 +1184,7 @@ function RoomDetailBody({
             <AnimatedPressable
               accessibilityLabel="Đóng thông báo"
               style={s.bannerDismiss}
-              onPress={onDismissNotice}
+              /* hiển thị phụ thuộc statusNotice. E04322. */ onPress={onDismissNotice}
             >
               <Feather name="x" size={15} color={c.primaryDark} />
             </AnimatedPressable>
@@ -1035,16 +1198,16 @@ function RoomDetailBody({
             loading={tenancyLoading}
             error={tenancyError}
             canManage={canManage}
-            onRetry={onRetryTenancy}
-            onOpenUtilities={openUtilitiesForRoom}
-            onOpenBilling={openBillingForRoom}
-            onOpenStartTenancy={onOpenStartTenancy}
-            onOpenAddOccupant={onOpenAddOccupant}
-            onOpenLeaveOccupant={onOpenLeaveOccupant}
-            onOpenContract={id => onOpenContractReader(id)}
-            onOpenSigning={id => onOpenContractSigning(id)}
-            onOpenCreateContract={onOpenCreateContract}
-            onOpenCloseTenancy={onOpenCloseTenancy}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04323. */ onRetry={onRetryTenancy}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy' · xét month. E04324 → H04187. */ onOpenUtilities={openUtilitiesForRoom}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy' · xét month. E04325 → H04188. */ onOpenBilling={openBillingForRoom}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04326. */ onOpenStartTenancy={onOpenStartTenancy}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04327. */ onOpenAddOccupant={onOpenAddOccupant}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04328. */ onOpenLeaveOccupant={onOpenLeaveOccupant}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04329. */ onOpenContract={id => onOpenContractReader(id)}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04330. */ onOpenSigning={id => onOpenContractSigning(id)}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04331. */ onOpenCreateContract={onOpenCreateContract}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'tenancy'. E04332. */ onOpenCloseTenancy={onOpenCloseTenancy}
           />
         ) : activeTab === 'history' ? (
           <RoomTenancyHistoryPanel
@@ -1052,10 +1215,10 @@ function RoomDetailBody({
             loading={tenancyLoading}
             error={tenancyError}
             handoverMonth={handoverMonth}
-            onRetry={onRetryTenancy}
-            onOpenUtilities={openUtilitiesForRoom}
-            onOpenBilling={openBillingForRoom}
-            onOpenContract={id => onOpenContractReader(id)}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'history'. E04333. */ onRetry={onRetryTenancy}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'history' · xét month. E04334 → H04187. */ onOpenUtilities={openUtilitiesForRoom}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'history' · xét month. E04335 → H04188. */ onOpenBilling={openBillingForRoom}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'history'. E04336. */ onOpenContract={id => onOpenContractReader(id)}
           />
         ) : (
           <>
@@ -1171,7 +1334,7 @@ function RoomDetailBody({
           ) : contractsError && !contracts ? (
             <View style={s.inlineRetryBox}>
               <Text style={s.errorSmallText}>{contractsError}</Text>
-              <AnimatedPressable style={s.retrySmallBtn} onPress={onRetryContracts}>
+              <AnimatedPressable style={s.retrySmallBtn} /* hiển thị phụ thuộc nhánh của contractsError && !contracts. E04337. */ onPress={onRetryContracts}>
                 <Feather name="refresh-cw" size={13} color={c.primary} />
                 <Text style={s.retrySmallText}>Thử lại</Text>
               </AnimatedPressable>
@@ -1194,7 +1357,7 @@ function RoomDetailBody({
                   scaleTo={0.98}
                   accessibilityLabel="Xem hợp đồng thuê phòng"
                   style={s.viewContractBtn}
-                  onPress={() => onOpenContractReader(displayContract.id)}
+                  /* hiển thị phụ thuộc nhánh của displayContract. E04338. */ onPress={() => onOpenContractReader(displayContract.id)}
                 >
                   <Feather name="file-text" size={15} color={c.primary} />
                   <Text style={s.viewContractBtnText}>
@@ -1212,7 +1375,7 @@ function RoomDetailBody({
                     <AnimatedPressable
                       scaleTo={0.98}
                       style={s.viewContractBtn}
-                      onPress={onOpenCreateContract}
+                      /* hiển thị phụ thuộc canManage. E04339. */ onPress={onOpenCreateContract}
                     >
                       <Feather name="file-plus" size={15} color={c.primary} />
                       <Text style={s.viewContractBtnText}>Lập hợp đồng thuê phòng</Text>
@@ -1314,7 +1477,7 @@ function RoomDetailBody({
             accessibilityState={{ expanded: amenitiesOpen }}
             accessibilityLabel={`Tiện nghi từ loại phòng, ${inheritedAmenities.length} tiện nghi`}
             style={s.accordionHeader}
-            onPress={onToggleAmenities}
+            /* hiển thị phụ thuộc nhánh của activeTab === 'history'. E04340. */ onPress={onToggleAmenities}
           >
             <View style={s.sectionIconBox}>
               <Feather name="check-square" size={15} color={c.primary} />
@@ -1368,7 +1531,7 @@ function RoomDetailBody({
             scaleTo={0.98}
             accessibilityLabel="Cập nhật tình trạng phòng"
             style={s.bottomSecondaryBtn}
-            onPress={onOpenStatusSheet}
+            /* hiển thị phụ thuộc canManage && activeTab === 'info'. E04341. */ onPress={onOpenStatusSheet}
           >
             <Feather name="refresh-cw" size={15} color={c.primary} />
             <Text style={s.bottomSecondaryText}>Cập nhật tình trạng</Text>
@@ -1378,7 +1541,7 @@ function RoomDetailBody({
             scaleTo={0.98}
             accessibilityLabel="Chỉnh sửa thông tin phòng"
             style={s.bottomPrimaryBtn}
-            onPress={onOpenEdit}
+            /* hiển thị phụ thuộc canManage && activeTab === 'info'. E04342. */ onPress={onOpenEdit}
           >
             <Feather name="edit-2" size={15} color="#FFFFFF" />
             <Text style={s.bottomPrimaryText}>Chỉnh sửa thông tin</Text>
@@ -1391,8 +1554,8 @@ function RoomDetailBody({
         visible={menuOpen}
         room={room}
         canManage={canManage}
-        onClose={onCloseMenu}
-        onOpenUtilities={() =>
+        /* onClose của RoomDetailMenuSheet chuyển tới onCloseMenu. E04343. */ onClose={onCloseMenu}
+        /* onOpenUtilities của RoomDetailMenuSheet chuyển tới router.push, String. E04344. */ onOpenUtilities={() =>
           router.push({
             pathname: '/host/utilities',
             params: {
@@ -1401,7 +1564,7 @@ function RoomDetailBody({
             },
           })
         }
-        onOpenBilling={() =>
+        /* onOpenBilling của RoomDetailMenuSheet chuyển tới router.push, String. E04345. */ onOpenBilling={() =>
           router.push({
             pathname: '/host/billing',
             params: {
@@ -1410,8 +1573,8 @@ function RoomDetailBody({
             },
           })
         }
-        onOpenRoomType={onOpenRoomType}
-        onRequestDelete={onRequestDelete}
+        /* onOpenRoomType của RoomDetailMenuSheet chuyển tới onOpenRoomType. E04346. */ onOpenRoomType={onOpenRoomType}
+        /* onRequestDelete của RoomDetailMenuSheet chuyển tới onRequestDelete. E04347. */ onRequestDelete={onRequestDelete}
       />
 
       {/* Delete Confirmation Dialog */}
@@ -1420,8 +1583,8 @@ function RoomDetailBody({
         room={room}
         busy={deleteBusy}
         error={deleteError}
-        onCancel={onCancelDelete}
-        onConfirm={onConfirmDelete}
+        /* onCancel của DeleteRoomConfirmModal chuyển tới onCancelDelete. E04348. */ onCancel={onCancelDelete}
+        /* onConfirm của DeleteRoomConfirmModal chuyển tới onConfirmDelete. E04349. */ onConfirm={onConfirmDelete}
       />
 
       {/* Status Update Bottom Sheet */}
@@ -1431,9 +1594,9 @@ function RoomDetailBody({
         activeContract={activeContract}
         busy={statusBusy}
         error={statusError}
-        onClose={onCloseStatusSheet}
-        onOpenContract={onOpenContractReader}
-        onSubmit={onSubmitStatus}
+        /* onClose của RoomStatusUpdateSheet chuyển tới onCloseStatusSheet. E04350. */ onClose={onCloseStatusSheet}
+        /* onOpenContract của RoomStatusUpdateSheet chuyển tới onOpenContractReader. E04351. */ onOpenContract={onOpenContractReader}
+        /* onSubmit của RoomStatusUpdateSheet chuyển tới onSubmitStatus. E04352. */ onSubmit={onSubmitStatus}
       />
 
       {/* Contract Reader Modal */}
@@ -1441,7 +1604,7 @@ function RoomDetailBody({
         visible={contractReaderOpen}
         roomNumber={room.roomNumber}
         contracts={contracts || []}
-        onClose={onCloseContractReader}
+        /* onClose của RoomContractReaderModal chuyển tới onCloseContractReader. E04353. */ onClose={onCloseContractReader}
       />
 
       {/* Tenancy Management Bottom Sheets */}
@@ -1451,8 +1614,8 @@ function RoomDetailBody({
         today={tenancyProfile?.today || new Date().toISOString().slice(0, 10)}
         busy={tenancyBusy}
         error={tenancyActionError}
-        onClose={onCloseStartSheet}
-        onSubmit={onSubmitStartTenancy}
+        /* onClose của TenancyStartSheet chuyển tới onCloseStartSheet. E04354. */ onClose={onCloseStartSheet}
+        /* onSubmit của TenancyStartSheet chuyển tới onSubmitStartTenancy. E04355. */ onSubmit={onSubmitStartTenancy}
       />
 
       <TenancyAddOccupantSheet
@@ -1462,8 +1625,8 @@ function RoomDetailBody({
         hasActiveContract={Boolean(tenancyProfile?.current?.contractId)}
         busy={tenancyBusy}
         error={tenancyActionError}
-        onClose={onCloseAddOccupant}
-        onSubmit={onSubmitAddOccupant}
+        /* onClose của TenancyAddOccupantSheet chuyển tới onCloseAddOccupant. E04356. */ onClose={onCloseAddOccupant}
+        /* onSubmit của TenancyAddOccupantSheet chuyển tới onSubmitAddOccupant. E04357. */ onSubmit={onSubmitAddOccupant}
       />
 
       <TenancyLeaveOccupantSheet
@@ -1471,8 +1634,8 @@ function RoomDetailBody({
         today={tenancyProfile?.today || new Date().toISOString().slice(0, 10)}
         busy={tenancyBusy}
         error={tenancyActionError}
-        onClose={onCloseLeaveOccupant}
-        onSubmit={onSubmitLeaveOccupant}
+        /* onClose của TenancyLeaveOccupantSheet chuyển tới onCloseLeaveOccupant. E04358. */ onClose={onCloseLeaveOccupant}
+        /* onSubmit của TenancyLeaveOccupantSheet chuyển tới onSubmitLeaveOccupant. E04359. */ onSubmit={onSubmitLeaveOccupant}
       />
 
       <TenancyCloseSheet
@@ -1482,9 +1645,9 @@ function RoomDetailBody({
         today={tenancyProfile?.today || new Date().toISOString().slice(0, 10)}
         busy={tenancyBusy}
         error={tenancyActionError}
-        onClose={onCloseEndTenancy}
-        onOpenBilling={() => openBillingForRoom()}
-        onConfirm={onSubmitCloseTenancy}
+        /* onClose của TenancyCloseSheet chuyển tới onCloseEndTenancy. E04360. */ onClose={onCloseEndTenancy}
+        /* xét month. E04361 → H04188. */ onOpenBilling={() => openBillingForRoom()}
+        /* onConfirm của TenancyCloseSheet chuyển tới onSubmitCloseTenancy. E04362. */ onConfirm={onSubmitCloseTenancy}
       />
     </>
   );
@@ -1494,6 +1657,13 @@ function RoomDetailBody({
 /* 2. Màn Chỉnh sửa / Thêm phòng (Giữ nguyên nghiệp vụ giá kế thừa/ghi đè)     */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «r», «r?.customPrice == null».
+ * Nhận «r?: HostRoom» từ bên gọi.
+ * Điểm gọi chính gồm «String».
+ * Điểm gọi trong mã gồm «RoomForm», «save».
+ * H04189 được tham chiếu từ RoomForm, save.
+ */
 const draft = (r?: HostRoom): RoomDraft => ({
   roomNumber: r?.roomNumber || '',
   floor: r?.floor || '',
@@ -1502,6 +1672,12 @@ const draft = (r?: HostRoom): RoomDraft => ({
   customPrice: r?.customPrice == null ? '' : String(r.customPrice),
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id», «id && !room», «host.data.rooms».
+ * Nhận «{ id, propertyId }: { id?: string propertyId?: string }» từ bên gọi.
+ * Điểm gọi chính gồm «useHost», «useAuth», «host.data.rooms.rooms.find», «String», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomEditorView({ id, propertyId }: { id?: string; propertyId?: string }) {
   const host = useHost();
   const { user } = useAuth();
@@ -1526,18 +1702,37 @@ function RoomEditorView({ id, propertyId }: { id?: string; propertyId?: string }
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!busy», «saved», «router.canGoBack()».
+ * Nhận «{ room, propertyId }: { room?: HostRoom propertyId: number }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [saved]».
+ * Điểm gọi chính gồm «useHost», «useState», «draft», «useRef», «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+ * Các lời gọi cập nhật gồm «setDiscard».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number }) {
   const host = useHost();
+  /* Trạng thái «form» được cập nhật qua «setForm». K03970 · Nơi đặt lại gồm save. */
   const [form, setForm] = useState(() => draft(room));
+  /* Trạng thái «baseline» được cập nhật qua «setBaseline». K03971 · Nơi đặt lại gồm save. */
   const [baseline, setBaseline] = useState(() => draft(room));
+  /* Trạng thái «errors» được cập nhật qua «setErrors». */
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /* Trạng thái «error» được cập nhật qua «setError». K03973 · Nơi đặt lại gồm save. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K03974 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm save. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «saved» được cập nhật qua «setSaved». K03975 · Nơi đặt lại gồm save. */
   const [saved, setSaved] = useState(false);
+  /* Trạng thái «confirm» được cập nhật qua «setConfirm». K03976 · Nơi đặt lại gồm save. */
   const [confirm, setConfirm] = useState(false);
+  /* Trạng thái «discard» được cập nhật qua «setDiscard» trong «RoomForm». */
   const [discard, setDiscard] = useState<(() => void) | null>(null);
+  /* Giữ «lock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lock = useRef(false);
+  /* Giữ «mounted» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const mounted = useRef(true);
+  /* Giữ «snapshot» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const snapshot = useRef(room);
 
   useEffect(() => {
@@ -1557,6 +1752,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
     if (!busy) setDiscard(() => repeat);
   });
 
+  /* Hiệu ứng liên quan đến «router.canGoBack», «router.back», «router.replace» khi phụ thuộc thay đổi, gồm «saved». */
   useEffect(() => {
     if (saved) {
       if (router.canGoBack()) router.back();
@@ -1564,6 +1760,13 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
     }
   }, [saved]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lock.current», «form.customPrice.trim()», «form.status === 'OCCUPIED' && room».
+   * Điểm gọi chính gồm «Number», «toUpperCase», «form.roomNumber.trim», «form.floor.trim», «form.customPrice.trim», «host.store.mutate».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setSaved», «setForm», «setBaseline», «setConfirm».
+   * Xử lý lỗi qua «e».
+   * H04192 nhận thao tác từ E04370.
+   */
   const save = async () => {
     if (lock.current) return;
     lock.current = true;
@@ -1634,7 +1837,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
         maxLength={30}
         editable={!busy && canEdit}
         error={errors.roomNumber}
-        onChangeText={value => setForm(v => ({ ...v, roomNumber: value }))}
+        /* «Mã phòng» · cập nhật qua setForm. E04363. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={value => setForm(v => ({ ...v, roomNumber: value }))}
       />
       <AuthInput
         label="Tầng / khu vực"
@@ -1643,7 +1846,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
         maxLength={50}
         editable={!busy && canEdit}
         error={errors.floor}
-        onChangeText={value => setForm(v => ({ ...v, floor: value }))}
+        /* «Tầng / khu vực» · cập nhật qua setForm. E04364. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={value => setForm(v => ({ ...v, floor: value }))}
       />
       <View style={{ gap: 8 }}>
         <Text style={h.itemTitle}>Loại phòng</Text>
@@ -1656,7 +1859,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
             aria-checked={Number(form.roomTypeId) === t.roomTypeId}
             accessibilityLabel={t.roomType}
             style={h.action}
-            onPress={() => setForm(v => ({ ...v, roomTypeId: String(t.roomTypeId) }))}
+            /* khóa khi busy || !canEdit · cập nhật qua setForm. E04365. */ onPress={() => setForm(v => ({ ...v, roomTypeId: String(t.roomTypeId) }))}
           >
             <Text style={h.itemTitle}>
               {Number(form.roomTypeId) === t.roomTypeId ? '✓ ' : ''}
@@ -1678,7 +1881,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
         keyboardType="number-pad"
         editable={!busy && canEdit}
         error={errors.customPrice}
-        onChangeText={value => setForm(v => ({ ...v, customPrice: value }))}
+        /* «Giá riêng (₫/tháng)» · cập nhật qua setForm. E04366. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={value => setForm(v => ({ ...v, customPrice: value }))}
       />
       {!room && (
         <View style={{ gap: 8 }}>
@@ -1689,7 +1892,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
               ['VACANT', 'Trống'],
               ['OCCUPIED', 'Đã thuê'],
             ]}
-            onChange={value => {
+            /* hiển thị phụ thuộc !room · cập nhật qua setForm. E04367. */ onChange={value => {
               if (!busy && canEdit) setForm(v => ({ ...v, status: value }));
             }}
           />
@@ -1705,7 +1908,7 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
         title="Lưu phòng"
         disabled={busy || host.busy || host.loading || !canEdit || !types.length}
         loading={busy}
-        onPress={() => {
+        /* «Lưu phòng» · khóa khi busy || host.busy || host.loading || !canEdit || !types.length · cập nhật qua setErrors, setConfirm. E04368 → H05215. */ onPress={() => {
           const next = validateRoomDraft(form, types.map(t => t.roomTypeId));
           setErrors(next);
           if (!Object.keys(next).length) setConfirm(true);
@@ -1719,8 +1922,8 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
           }`}
           confirmLabel="Xác nhận lưu phòng"
           busy={busy}
-          onCancel={() => setConfirm(false)}
-          onConfirm={() => {
+          /* «Lưu thông tin phòng?» · hiển thị phụ thuộc confirm · cập nhật qua setConfirm. E04369. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setConfirm(false)}
+          /* «Lưu thông tin phòng?» · hiển thị phụ thuộc confirm · xét lock.current · cập nhật qua setBusy, setError, setSaved. E04370 → H04192. */ onConfirm={() => {
             void save();
           }}
         />
@@ -1730,8 +1933,8 @@ function RoomForm({ room, propertyId }: { room?: HostRoom; propertyId: number })
           title="Bỏ thay đổi chưa lưu?"
           description="Thông tin phòng chưa được lưu."
           confirmLabel="Bỏ thay đổi"
-          onCancel={() => setDiscard(null)}
-          onConfirm={() => {
+          /* «Bỏ thay đổi chưa lưu?» · hiển thị phụ thuộc discard · cập nhật qua setDiscard. E04371. Setter cục bộ, xem effect khi giá trị đổi. */ onCancel={() => setDiscard(null)}
+          /* «Bỏ thay đổi chưa lưu?» · hiển thị phụ thuộc discard · cập nhật qua setDiscard. E04372. */ onConfirm={() => {
             const leave = discard;
             setDiscard(null);
             leave();

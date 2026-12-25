@@ -1,7 +1,15 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-types.js», «utilities-v2.js».
+ * Điểm đọc đầu tiên gồm «valid».
+ * room-types.test.js · F00892 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOM_AMENITIES, ROOM_AMENITY_GROUPS, editRoomType, emptyRoomType, roomTypePayload, validateRoomPhotos, validateRoomType } from '../src/services/room-types.js';
 import { waterMethodMeta } from '../src/services/utilities-v2.js';
+/* Điểm gọi chính gồm «emptyRoomType». */
 const valid = () => ({...emptyRoomType(),roomType:'Studio ban công',areaSqm:'25.5',price:'2200000',capacity:'2',amenities:['wifi']});
 
 test('expanded room amenities validate, persist in payloads and restore for editing',()=>{

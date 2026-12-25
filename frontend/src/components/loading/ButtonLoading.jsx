@@ -1,3 +1,15 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «ButtonLoading».
+ * Được tham chiếu từ «index.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ButtonLoading», «LoadingButton».
+ */
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading», «loading && loadingText».
+ * Nhận «{ loading = false, loadingText = '', icon = null, size = 15, children }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ * ButtonLoading.jsx · F00334 · docs/modules/M04.md.
+ */
 /**
  * Inline loading indicator for submit / save / confirm buttons.
  * Prevents full-screen blocking when performing localized user actions.
@@ -25,6 +37,10 @@ export function ButtonLoading({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 export function LoadingButton({
   loading = false,
   loadingText = '',
@@ -36,7 +52,7 @@ export function LoadingButton({
   ...props
 }) {
   return (
-    <button
+    <button /* Nơi sử dụng chuyển sự kiện qua props. Đang tải hoặc disabled sẽ khóa nút. */
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}

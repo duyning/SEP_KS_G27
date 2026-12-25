@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-search-prototype.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «geometry».
+ * check-search-prototype.cjs · F00115 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
@@ -68,6 +74,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  let referenceCompared=false;
  if(process.env.PROTOTYPE_URL){const ref=await browser.newPage({viewport:{width:1440,height:1000}});await ref.goto(process.env.PROTOTYPE_URL);await ref.locator('.room-card').first().waitFor();await ref.evaluate(()=>document.fonts.ready);await page.evaluate(()=>document.fonts.ready);
   for(const selector of ['.search-controls-box','.listing-grid-container']){
+   /*
+    * Điểm gọi chính gồm «evaluate», «p.locator», «getComputedStyle».
+    * Nhận «p» từ bên gọi.
+    * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+    */
    const geometry=async p=>p.locator(selector).evaluate(e=>({width:e.offsetWidth,columns:getComputedStyle(e).gridTemplateColumns}));assert.deepEqual(await geometry(page),await geometry(ref),selector+' differs from prototype');
   }await ref.screenshot({path:path.join(output,'hlrcs-search-reference-1440.png'),fullPage:true});await ref.close();referenceCompared=true;
  }

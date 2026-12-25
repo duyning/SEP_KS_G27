@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-type-amenities.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * check-room-type-amenities.cjs · F00106 · docs/modules/M05.md.
+ */
 // Browser-only fixtures: every API request is intercepted; no database writes.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');

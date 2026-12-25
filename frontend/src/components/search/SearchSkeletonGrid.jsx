@@ -1,3 +1,14 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm.
+ * Được tham chiếu từ «SearchMapWorkspace.jsx», «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomCardSkeletonGrid», «MapListSkeleton».
+ */
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ count = 6 }» từ bên gọi.
+ * SearchSkeletonGrid.jsx · F00395 · docs/modules/M04.md.
+ */
 export function RoomCardSkeletonGrid({ count = 6 }) {
   return (
     <div className="listing-grid-container" role="status" aria-label="Đang tải danh sách phòng trọ">
@@ -27,6 +38,10 @@ export function RoomCardSkeletonGrid({ count = 6 }) {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ count = 4 }» từ bên gọi.
+ */
 export function MapListSkeleton({ count = 4 }) {
   return (
     <div className="nh-map-skeleton-list" role="status" aria-label="Đang cập nhật phòng trên bản đồ">

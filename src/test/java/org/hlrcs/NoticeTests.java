@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của thông báo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «NoticeTests», «setup», «account», «token», «notice», «combinedOnboardingSupplementNoticeReturnsApplicantToAccessibleForm», «ownershipReadAllAndCategoryCountsAreEnforced».
+ * NoticeTests.java · F01920 · docs/modules/M10.md. Bảng liên quan gồm users, user_notices, property_registrations.
+ */
 package org.hlrcs;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -13,15 +20,38 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+/* Kiểm thử các trường hợp của thông báo. */
 @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test")
 class NoticeTests {
  @Autowired MockMvc mvc; @Autowired UserRepository users;@Autowired UserNoticeRepository notices;@Autowired JwtTokenProvider jwt;
  @Autowired PropertyRegistrationRepository registrations;
  User user,other;
+ /* Thao tác chính đi qua «account». */
  @BeforeEach void setup(){user=account(UserRole.USER);other=account(UserRole.USER);}
+ /*
+  * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+  * Đầu vào gồm «role» (UserRole).
+  * Trả về «User».
+  * Điểm gọi trong mã gồm «NoticeTests.setup», «NoticeTests.combinedOnboardingSupplementNoticeReturnsApplicantToAccessibleForm».
+  * H09813 · users.
+  */
  User account(UserRole role){return users.save(User.builder().email(UUID.randomUUID()+"@test.local").fullName("Test").passwordHash("unused").role(role).status(UserStatus.ACTIVE).build());}
+ /*
+  * Thao tác chính đi qua «jwt.generateTokenFromUser».
+  * Đầu vào gồm «u» (User).
+  * Trả về «String».
+  * Điểm gọi trong mã gồm «NoticeTests.combinedOnboardingSupplementNoticeReturnsApplicantToAccessibleForm», «NoticeTests.ownershipReadAllAndCategoryCountsAreEnforced», «NoticeTests.lazyCursorAndSubfiltersDoNotRepeatRows».
+  */
  String token(User u){return "Bearer "+jwt.generateTokenFromUser(u);}
+ /*
+  * Thao tác chính đi qua «n.setRecipient», «n.setCategory», «n.setKind», «n.setTitle», «n.setContent».
+  * Đầu vào gồm «u» (User), «kind» (String).
+  * Trả về «UserNotice».
+  * Điểm gọi trong mã gồm «NoticeTests.ownershipReadAllAndCategoryCountsAreEnforced», «NoticeTests.lazyCursorAndSubfiltersDoNotRepeatRows».
+  * H09815 · user_notices.
+  */
  UserNotice notice(User u,String kind){var n=new UserNotice();n.setRecipient(u);n.setCategory("COMMUNITY");n.setKind(kind);n.setTitle("Bình luận mới");n.setContent("Nội dung");n.setCreatedAt(LocalDateTime.now());return notices.save(n);}
+ /* Thao tác chính đi qua «account», «registrations.save», «PropertyRegistration.builder», «mvc.perform», «post». H09816 · property_registrations, users. */
  @Test void combinedOnboardingSupplementNoticeReturnsApplicantToAccessibleForm()throws Exception{
   var staff=account(UserRole.STAFF);
   var registration=registrations.save(PropertyRegistration.builder().user(user).name("Onboarding notice")
@@ -35,6 +65,7 @@ class NoticeTests {
     .andExpect(jsonPath("$.data.items[0].target").value("/become-host"));
   org.junit.jupiter.api.Assertions.assertEquals(UserRole.USER,users.findById(user.getUserId()).orElseThrow().getRole());
  }
+ /* Thao tác chính đi qua «notice», «mvc.perform», «get», «status», «token». */
  @Test void ownershipReadAllAndCategoryCountsAreEnforced()throws Exception{
   var a=notice(user,"COMMENT");var b=notice(other,"REPLY");
   mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
@@ -45,6 +76,7 @@ class NoticeTests {
   mvc.perform(put("/api/notifications/read-all").header("Authorization",token(user))).andExpect(status().isOk());
   mvc.perform(get("/api/notifications").header("Authorization",token(other))).andExpect(jsonPath("$.data.unreadCount").value(1));
  }
+ /* Thao tác chính đi qua «notice», «mvc.perform», «get», «token», «jsonPath». */
  @Test void lazyCursorAndSubfiltersDoNotRepeatRows()throws Exception{
   for(int i=0;i<22;i++)notice(user,"COMMENT");notice(user,"REPLY");
   var response=mvc.perform(get("/api/notifications?kind=COMMENT").header("Authorization",token(user))).andExpect(jsonPath("$.data.items.length()").value(20)).andReturn();

@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý «FeatureUpgradeGate».
+ * Phụ thuộc nội bộ gồm «feature-gate-config.js», «feature-upgrade-gate.css».
+ * Được tham chiếu từ «HostPlans.jsx», «SepaySettings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «resolveIcon», «FeatureGateIllustration», «FeatureGateSkeleton», «FeatureGateError», «FeatureUpgradeGate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * FeatureUpgradeGate.jsx · F00399 · docs/modules/M07.md.
+ */
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -45,10 +54,20 @@ const ICON_MAP = {
   Zap,
 };
 
+/*
+ * Chuẩn hóa hoặc chuyển đổi «resolveIcon» trong phạm vi «FeatureUpgradeGate.jsx».
+ * Nhận «name» · tên từ bên gọi.
+ * Điểm gọi trong mã gồm «FeatureUpgradeGate».
+ * H01735 được tham chiếu từ FeatureUpgradeGate.
+ */
 function resolveIcon(name) {
   return ICON_MAP[name] || LockKeyhole;
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ FeatureIcon }» từ bên gọi.
+ */
 function FeatureGateIllustration({ FeatureIcon }) {
   return (
     <div className="fg-illustration" aria-hidden="true">
@@ -93,6 +112,10 @@ function FeatureGateIllustration({ FeatureIcon }) {
   );
 }
 
+/*
+ * Điểm gọi chính gồm «map».
+ * Trả về cây giao diện cho React render.
+ */
 export function FeatureGateSkeleton() {
   return (
     <div className="fg-shell" role="status" aria-label="Đang kiểm tra quyền gói sử dụng">
@@ -116,6 +139,10 @@ export function FeatureGateSkeleton() {
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ error, onRetry }» từ bên gọi.
+ */
 export function FeatureGateError({ error, onRetry }) {
   return (
     <div className="fg-shell">
@@ -130,7 +157,7 @@ export function FeatureGateError({ error, onRetry }) {
           {error || 'Máy chủ chưa phản hồi thông tin gói dịch vụ. Vui lòng thử lại để tiếp tục truy cập.'}
         </p>
         {onRetry && (
-          <button type="button" className="fg-btn fg-btn-secondary" onClick={onRetry}>
+          <button type="button" className="fg-btn fg-btn-secondary" /* hiển thị phụ thuộc onRetry. E02164. Tra nơi truyền E00371, E00953. */ onClick={onRetry}>
             <RefreshCw size={15} aria-hidden="true" />
             <span>Thử lại</span>
           </button>
@@ -140,6 +167,12 @@ export function FeatureGateError({ error, onRetry }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «planBadge.expired».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «resolveIcon», «formatCurrentAccessBadge», «buildUpgradePlanUrl», «planBadge.kind.toLowerCase», «benefits.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function FeatureUpgradeGate({
   featureKey,
   screenKey,
@@ -229,7 +262,7 @@ export default function FeatureUpgradeGate({
             </div>
           </div>
 
-          <Link to={resolvedUpgradeTo} className="fg-btn fg-btn-primary">
+          <Link /* Đích theo to. E02165. */ to={resolvedUpgradeTo} className="fg-btn fg-btn-primary">
             <span>Xem gói và nâng cấp</span>
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -240,7 +273,7 @@ export default function FeatureUpgradeGate({
           <div className="fg-support-row">
             <Headphones size={15} aria-hidden="true" />
             <span>Cần hỗ trợ?</span>
-            <Link to={supportTo} className="fg-support-link">
+            <Link /* «Liên hệ NestHub» · Đích theo to · hiển thị phụ thuộc supportTo. E02166. */ to={supportTo} className="fg-support-link">
               Liên hệ NestHub
             </Link>
           </div>

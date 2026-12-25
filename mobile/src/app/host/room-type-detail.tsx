@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho phòng · loại.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «room-type-editor-sheets.tsx», «room-type-gallery.tsx», «room-types-sheets.tsx», «motion.ts».
+ * Điểm đọc đầu tiên gồm «FeatherName», «RoomTypeDetailScreen», «RoomTypeDetailContent», «cachedType», «loadDetail», «property», «roomsForType».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-type-detail.tsx · F00981 · docs/modules/M05.md. Mở qua /host/room-type-detail. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,8 +40,14 @@ import { statusLabel } from '@/components/host/host-ui';
 import { triggerHaptic, useReducedMotionPreference } from '@/constants/motion';
 import { deleteHostRoomType } from '@/services/host-type-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id && /^\d+$/.test(id)», «propertyId && /^\d+$/.test(propertyId)».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useAuth», «test», «Number».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomTypeDetailScreen() {
   const { id, propertyId } = useLocalSearchParams<{ id?: string; propertyId?: string }>();
   const { user } = useAuth();
@@ -49,6 +63,15 @@ export default function RoomTypeDetailScreen() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roomTypeId == null», «!host.allowed || roomTypeId == null», «isPullRefresh».
+ * Nhận «{ roomTypeId, propertyId, }: { roomTypeId: number | null propertyId: number | null }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [host.data.roomTypes?.roomTypes, propertyId, roomTypeId]», «useCallback [host.allowed, propertyId, roomTypeId]», «useFocusEffect».
+ * Điểm gọi chính gồm «useHost», «useReducedMotionPreference», «host.data.roomTypes.roomTypes.find», «useState», «Boolean», «useRef».
+ * Các lời gọi cập nhật gồm «setLoading», «setRefreshing», «setTimeout», «setError», «setNotFound», «setDetail».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomTypeDetailContent({
   roomTypeId,
   propertyId,
@@ -59,6 +82,11 @@ function RoomTypeDetailContent({
   const host = useHost();
   const reducedMotion = useReducedMotionPreference();
 
+  /* Tính lại «cachedType» khi phụ thuộc thay đổi, gồm «host.data.roomTypes.roomTypes», «propertyId», «roomTypeId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «roomTypeId == null».
+   * Điểm gọi chính gồm «host.data.roomTypes.roomTypes.find».
+   */
   const cachedType = useMemo(() => {
     if (roomTypeId == null) return undefined;
     return host.data.roomTypes?.roomTypes.find(
@@ -68,33 +96,62 @@ function RoomTypeDetailContent({
     );
   }, [host.data.roomTypes?.roomTypes, propertyId, roomTypeId]);
 
+  /* Trạng thái «detail» được cập nhật qua «setDetail» trong «RoomTypeDetailContent». K03854 · Nơi đặt lại gồm handleConfirmAvailability. */
   const [detail, setDetail] = useState<HostRoomType | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «RoomTypeDetailContent». */
   const [loading, setLoading] = useState(Boolean(roomTypeId));
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «RoomTypeDetailContent». K03856 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «RoomTypeDetailContent». */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «notFound» được cập nhật qua «setNotFound» trong «RoomTypeDetailContent». */
   const [notFound, setNotFound] = useState(false);
 
   // Collapsible sections state
+  /* Trạng thái «feesOpen» được cập nhật qua «setFeesOpen». */
   const [feesOpen, setFeesOpen] = useState(false);
+  /* Trạng thái «amenitiesOpen» được cập nhật qua «setAmenitiesOpen». */
   const [amenitiesOpen, setAmenitiesOpen] = useState(false);
+  /* Trạng thái «descriptionOpen» được cập nhật qua «setDescriptionOpen». */
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // Availability confirmation sheet state
+  /* Trạng thái «confirmOpen» được cập nhật qua «setConfirmOpen». K03862 · Nơi đặt lại gồm handleConfirmAvailability. */
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /* Trạng thái «confirmBusy» được cập nhật qua «setConfirmBusy». K03863 · Nơi đặt lại gồm handleConfirmAvailability. */
   const [confirmBusy, setConfirmBusy] = useState(false);
+  /* Trạng thái «confirmError» được cập nhật qua «setConfirmError». K03864 · Nơi đặt lại gồm handleConfirmAvailability. */
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  /* Trạng thái «confirmNotice» được cập nhật qua «setConfirmNotice». K03865 · Nơi đặt lại gồm handleConfirmAvailability. */
   const [confirmNotice, setConfirmNotice] = useState<string | null>(null);
+  /* Giữ «confirmLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const confirmLock = useRef(false);
 
   // Overflow menu & safe delete state
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «deleteOpen» được cập nhật qua «setDeleteOpen». K03868 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteOpen, setDeleteOpen] = useState(false);
+  /* Trạng thái «deleteBusy» được cập nhật qua «setDeleteBusy». K03869 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteBusy, setDeleteBusy] = useState(false);
+  /* Trạng thái «deleteError» được cập nhật qua «setDeleteError». K03870 · Nơi đặt lại gồm handleConfirmDelete. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /* Giữ «deleteLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const deleteLock = useRef(false);
 
+  /* Giữ «fetchGeneration» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fetchGeneration = useRef(0);
 
+  /* Giữ tham chiếu hàm «loadDetail» khi phụ thuộc thay đổi, gồm «host.allowed», «propertyId», «roomTypeId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!host.allowed || roomTypeId == null», «isPullRefresh», «gen !== fetchGeneration.current».
+   * Nhận «isPullRefresh = false» từ bên gọi.
+   * Điểm gọi chính gồm «controller.abort», «tokenStore.get», «hostRequest», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setLoading», «setRefreshing», «setTimeout», «setError», «setNotFound», «setDetail».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «RoomTypeDetailContent».
+   * K03873 · Có nhánh dọn tài nguyên qua controller.abort, clearTimeout.
+   */
   const loadDetail = useCallback(
     async (isPullRefresh = false) => {
       if (!host.allowed || roomTypeId == null) {
@@ -167,6 +224,11 @@ function RoomTypeDetailContent({
   const activeType = detail || cachedType || null;
   const resolvedPropertyId = activeType?.propertyId ?? propertyId;
 
+  /* Tính lại «property» khi phụ thuộc thay đổi, gồm «host.data.properties.records», «host.data.roomTypes.properties», «resolvedPropertyId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «resolvedPropertyId == null».
+   * Điểm gọi chính gồm «host.data.roomTypes.properties.find», «host.data.properties.records.find».
+   */
   const property = useMemo(() => {
     if (resolvedPropertyId == null) return undefined;
     return (
@@ -187,6 +249,11 @@ function RoomTypeDetailContent({
   // Authoritative rooms for this room type (prefer full detail.rooms, fallback to store rooms)
   const storeRooms = host.data.rooms?.rooms;
   const detailRooms = detail?.rooms;
+  /* Tính lại «roomsForType» khi phụ thuộc thay đổi, gồm «detailRooms», «storeRooms», «resolvedPropertyId», «roomTypeId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(detailRooms)», «roomTypeId == null || !storeRooms».
+   * Điểm gọi chính gồm «storeRooms.filter».
+   */
   const roomsForType = useMemo<HostRoom[] | undefined>(() => {
     if (Array.isArray(detailRooms)) return detailRooms;
     if (roomTypeId == null || !storeRooms) return undefined;
@@ -197,11 +264,21 @@ function RoomTypeDetailContent({
     );
   }, [detailRooms, storeRooms, resolvedPropertyId, roomTypeId]);
 
+  /* Tính lại «inventory» khi phụ thuộc thay đổi, gồm «activeType», «roomsForType». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «activeType».
+   * Điểm gọi chính gồm «roomTypeInventory».
+   */
   const inventory = useMemo(
     () => (activeType ? roomTypeInventory(activeType, roomsForType) : null),
     [activeType, roomsForType]
   );
 
+  /* Tính lại «availability» khi phụ thuộc thay đổi, gồm «activeType». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «activeType».
+   * Điểm gọi chính gồm «availabilityPresentation».
+   */
   const availability = useMemo(
     () => (activeType ? availabilityPresentation(activeType) : null),
     [activeType]
@@ -209,6 +286,11 @@ function RoomTypeDetailContent({
 
   const canConfirm = inventory ? canConfirmRoomTypeAvailability(inventory) : false;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04139 nhận thao tác từ E04226, E04228.
+   */
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -218,6 +300,11 @@ function RoomTypeDetailContent({
   };
 
   // Shared navigation helper used by BOTH "Xem tất cả N phòng" and "Quản lý phòng"
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «resolvedPropertyId == null || roomTypeId == null».
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04140 nhận thao tác từ E04236, E04237, E04240.
+   */
   const openManagedRooms = () => {
     if (resolvedPropertyId == null || roomTypeId == null) return;
     router.push({
@@ -229,6 +316,11 @@ function RoomTypeDetailContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canEdit || resolvedPropertyId == null || roomTypeId == null».
+   * Điểm gọi chính gồm «router.push», «String».
+   * H04141 nhận thao tác từ E04238, E04244.
+   */
   const openEditScreen = () => {
     if (!canEdit || resolvedPropertyId == null || roomTypeId == null) return;
     router.push({
@@ -240,6 +332,14 @@ function RoomTypeDetailContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activeType || roomTypeId == null || confirmLock.current», «confirmed», «prev».
+   * Điểm gọi chính gồm «host.store.mutate», «confirmRoomTypeAvailability».
+   * Các lời gọi cập nhật gồm «setConfirmBusy», «setConfirmError», «setDetail», «setConfirmOpen», «setConfirmNotice».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04142 nhận thao tác từ E04241.
+   */
   const handleConfirmAvailability = async () => {
     if (!activeType || roomTypeId == null || confirmLock.current) return;
     confirmLock.current = true;
@@ -274,6 +374,13 @@ function RoomTypeDetailContent({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activeType || roomTypeId == null || deleteLock.current», «resolvedPropertyId != null», «err instanceof Error».
+   * Điểm gọi chính gồm «host.store.mutate», «deleteHostRoomType», «triggerHaptic», «router.replace», «String».
+   * Các lời gọi cập nhật gồm «setDeleteBusy», «setDeleteError», «setDeleteOpen».
+   * Xử lý lỗi qua «err».
+   * H04143 nhận thao tác từ E04248.
+   */
   const handleConfirmDelete = async () => {
     if (!activeType || roomTypeId == null || deleteLock.current) return;
     deleteLock.current = true;
@@ -312,6 +419,8 @@ function RoomTypeDetailContent({
   const previewRooms = roomsForType ? roomsForType.slice(0, 3) : [];
   const totalRoomsCount = inventory?.total ?? roomsForType?.length ?? null;
 
+  /* Tính lại «vacancyBadge» khi phụ thuộc thay đổi, gồm «inventory». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «!inventory || inventory.total == null || inventory.vacant == null», «inventory.total === 0», «inventory.vacant > 0». */
   const vacancyBadge = useMemo(() => {
     if (!inventory || inventory.total == null || inventory.vacant == null) {
       return { label: 'Chưa rõ số phòng', bg: '#F1F5F3', fg: c.textSecondary, border: '#DCE5E1' };
@@ -358,7 +467,7 @@ function RoomTypeDetailContent({
         <AnimatedPressable
           accessibilityLabel="Quay lại danh sách loại phòng"
           style={s.backBtn}
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04226 → H04139. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -370,7 +479,7 @@ function RoomTypeDetailContent({
             accessibilityRole="button"
             accessibilityLabel={`Tùy chọn cho loại phòng ${activeType.roomType}`}
             style={s.backBtn}
-            onPress={() => setMenuOpen(true)}
+            /* hiển thị phụ thuộc nhánh của activeType && host.allowed · cập nhật qua setMenuOpen. E04227. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(true)}
           >
             <Feather name="more-horizontal" size={20} color={c.forestInk} />
           </AnimatedPressable>
@@ -392,7 +501,7 @@ function RoomTypeDetailContent({
           <Text style={s.stateSub}>
             Loại phòng này không tồn tại hoặc không thuộc tài khoản của bạn.
           </Text>
-          <AnimatedPressable style={s.stateBtn} onPress={handleBack}>
+          <AnimatedPressable style={s.stateBtn} /* hiển thị phụ thuộc nhánh của roomTypeId == null || notFound · xét router.canGoBack(). E04228 → H04139. */ onPress={handleBack}>
             <Text style={s.stateBtnText}>Quay lại danh sách</Text>
           </AnimatedPressable>
         </View>
@@ -416,7 +525,7 @@ function RoomTypeDetailContent({
           <Text style={s.stateSub}>{error}</Text>
           <AnimatedPressable
             style={s.stateBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của error && !activeType · xét !host.allowed || roomTypeId == null · cập nhật qua setLoading, setRefreshing, setTimeout. E04229 → H04134. */ onPress={() => {
               void loadDetail(false);
             }}
           >
@@ -433,7 +542,7 @@ function RoomTypeDetailContent({
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của activeType · xét !host.allowed || roomTypeId == null · cập nhật qua setLoading, setRefreshing, setTimeout. E04230 → H04134. */ onRefresh={() => {
                   void Promise.all([loadDetail(true), host.store.refresh()]);
                 }}
                 tintColor={c.primary}
@@ -447,7 +556,7 @@ function RoomTypeDetailContent({
                 <Feather name="alert-circle" size={16} color={c.error} />
                 <Text style={s.inlineErrorText}>{error}</Text>
                 <AnimatedPressable
-                  onPress={() => {
+                  /* hiển thị phụ thuộc error · xét !host.allowed || roomTypeId == null · cập nhật qua setLoading, setRefreshing, setTimeout. E04231 → H04134. */ onPress={() => {
                     void loadDetail(false);
                   }}
                   style={s.inlineRetryBtn}
@@ -537,7 +646,7 @@ function RoomTypeDetailContent({
                     scaleTo={0.97}
                     accessibilityLabel="Xác nhận tình trạng phòng trống"
                     style={s.confirmMiniBtn}
-                    onPress={() => {
+                    /* hiển thị phụ thuộc canConfirm && availability · cập nhật qua setConfirmError, setConfirmOpen. E04232. */ onPress={() => {
                       setConfirmError(null);
                       setConfirmOpen(true);
                     }}
@@ -563,7 +672,7 @@ function RoomTypeDetailContent({
                 summary={depositSummary}
                 icon="credit-card"
                 expanded={feesOpen}
-                onToggle={() => setFeesOpen(v => !v)}
+                /* «Tiền cọc & Chi phí dịch vụ» · hiển thị phụ thuộc nhánh của activeType · cập nhật qua setFeesOpen. E04233. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setFeesOpen(v => !v)}
               >
                 <View style={s.feeList}>
                   <FeeRow
@@ -623,7 +732,7 @@ function RoomTypeDetailContent({
                 }
                 icon="check-square"
                 expanded={amenitiesOpen}
-                onToggle={() => setAmenitiesOpen(v => !v)}
+                /* «Tiện nghi» · hiển thị phụ thuộc nhánh của activeType · cập nhật qua setAmenitiesOpen. E04234. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setAmenitiesOpen(v => !v)}
               >
                 {amenitiesList.length > 0 ? (
                   <View style={s.amenityChipsWrap}>
@@ -651,7 +760,7 @@ function RoomTypeDetailContent({
                 }
                 icon="align-left"
                 expanded={descriptionOpen}
-                onToggle={() => setDescriptionOpen(v => !v)}
+                /* «Mô tả loại phòng» · hiển thị phụ thuộc nhánh của activeType · cập nhật qua setDescriptionOpen. E04235. Setter cục bộ, xem effect khi giá trị đổi. */ onToggle={() => setDescriptionOpen(v => !v)}
               >
                 {loading && !detail ? (
                   <Text style={s.mutedBody}>Đang tải mô tả…</Text>
@@ -706,7 +815,7 @@ function RoomTypeDetailContent({
                   scaleTo={0.98}
                   accessibilityLabel={`Xem tất cả ${totalRoomsCount} phòng`}
                   style={s.seeAllRoomsBtn}
-                  onPress={openManagedRooms}
+                  /* hiển thị phụ thuộc totalRoomsCount != null && totalRoomsCount > 0 · xét resolvedPropertyId == null || roomTypeId == null. E04236 → H04140. */ onPress={openManagedRooms}
                 >
                   <Text style={s.seeAllRoomsText}>
                     Xem tất cả {totalRoomsCount} phòng
@@ -723,7 +832,7 @@ function RoomTypeDetailContent({
               scaleTo={0.98}
               accessibilityLabel="Quản lý phòng thuộc loại này"
               style={s.bottomSecondaryBtn}
-              onPress={openManagedRooms}
+              /* hiển thị phụ thuộc nhánh của activeType · xét resolvedPropertyId == null || roomTypeId == null. E04237 → H04140. */ onPress={openManagedRooms}
             >
               <Feather name="key" size={16} color={c.primary} />
               <Text style={s.bottomSecondaryText}>Quản lý phòng</Text>
@@ -734,7 +843,7 @@ function RoomTypeDetailContent({
                 scaleTo={0.98}
                 accessibilityLabel="Chỉnh sửa loại phòng"
                 style={s.bottomPrimaryBtn}
-                onPress={openEditScreen}
+                /* hiển thị phụ thuộc canEdit · xét !canEdit || resolvedPropertyId == null || roomTypeId == null. E04238 → H04141. */ onPress={openEditScreen}
               >
                 <Feather name="edit-2" size={15} color="#FFFFFF" />
                 <Text style={s.bottomPrimaryText}>Chỉnh sửa loại phòng</Text>
@@ -749,19 +858,19 @@ function RoomTypeDetailContent({
             inventory={inventory}
             busy={confirmBusy}
             error={confirmError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · cập nhật qua setConfirmOpen, setConfirmError. E04239. */ onClose={() => {
               if (!confirmBusy) {
                 setConfirmOpen(false);
                 setConfirmError(null);
               }
             }}
-            onInspectRooms={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · xét resolvedPropertyId == null || roomTypeId == null · cập nhật qua setConfirmOpen, setConfirmError. E04240 → H04140. */ onInspectRooms={() => {
               if (confirmBusy) return;
               setConfirmOpen(false);
               setConfirmError(null);
               openManagedRooms();
             }}
-            onConfirm={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · xét !activeType || roomTypeId == null || confirmLock.current · cập nhật qua setConfirmBusy, setConfirmError, setDetail. E04241 → H04142. */ onConfirm={() => {
               void handleConfirmAvailability();
             }}
           />
@@ -774,10 +883,10 @@ function RoomTypeDetailContent({
             canEdit={canEdit}
             canDelete={host.allowed}
             showViewDetail={false}
-            onClose={() => setMenuOpen(false)}
-            onManageRooms={openManagedRooms}
-            onEdit={openEditScreen}
-            onDelete={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · cập nhật qua setMenuOpen. E04242. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setMenuOpen(false)}
+            /* hiển thị phụ thuộc nhánh của activeType · xét resolvedPropertyId == null || roomTypeId == null. E04243 → H04140. */ onManageRooms={openManagedRooms}
+            /* hiển thị phụ thuộc nhánh của activeType · xét !canEdit || resolvedPropertyId == null || roomTypeId == null. E04244 → H04141. */ onEdit={openEditScreen}
+            /* hiển thị phụ thuộc nhánh của activeType · cập nhật qua setDeleteError, setDeleteOpen. E04245. */ onDelete={() => {
               setDeleteError(null);
               setDeleteOpen(true);
             }}
@@ -791,19 +900,19 @@ function RoomTypeDetailContent({
             canManage={host.allowed}
             busy={deleteBusy}
             error={deleteError}
-            onClose={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · cập nhật qua setDeleteOpen, setDeleteError. E04246. */ onClose={() => {
               if (!deleteBusy) {
                 setDeleteOpen(false);
                 setDeleteError(null);
               }
             }}
-            onInspectRooms={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · xét resolvedPropertyId == null || roomTypeId == null · cập nhật qua setDeleteOpen, setDeleteError. E04247 → H04140. */ onInspectRooms={() => {
               if (deleteBusy) return;
               setDeleteOpen(false);
               setDeleteError(null);
               openManagedRooms();
             }}
-            onConfirmDelete={() => {
+            /* hiển thị phụ thuộc nhánh của activeType · xét !activeType || roomTypeId == null || deleteLock.current · cập nhật qua setDeleteBusy, setDeleteError, setDeleteOpen. E04248 → H04143. */ onConfirmDelete={() => {
               void handleConfirmDelete();
             }}
           />
@@ -817,6 +926,11 @@ function RoomTypeDetailContent({
 /* Collapsible Section Component                                               */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «expanded».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function CollapsibleCard({
   title,
   summary,
@@ -840,7 +954,7 @@ function CollapsibleCard({
         accessibilityState={{ expanded }}
         accessibilityLabel={`${title}. ${summary}`}
         style={s.accordionHeader}
-        onPress={onToggle}
+        /* onPress của AnimatedPressable chuyển tới onToggle. E04249. */ onPress={onToggle}
       >
         <View style={s.sectionIconBox}>
           <Feather name={icon} size={15} color={c.primary} />
@@ -869,6 +983,10 @@ function CollapsibleCard({
 /* Fee Key-Value Row                                                           */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function FeeRow({
   label,
   value,
@@ -902,6 +1020,12 @@ function FeeRow({
 /* Room Preview Row (Mã phòng, tầng, trạng thái, giá thuê phòng)               */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isVacant», «isOccupied», «effective.amount != null».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «resolveRoomEffectivePrice», «formatFloorLabel», «formatMoneyVnd».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomPreviewRow({
   room,
   defaultTypePrice,
@@ -926,7 +1050,7 @@ function RoomPreviewRow({
       scaleTo={0.99}
       accessibilityLabel={`Phòng ${room.roomNumber}, ${formatFloorLabel(room.floor)}, ${statusLabel[room.status] || room.status}, giá ${formatMoneyVnd(effective.amount, 'Chưa có giá')}`}
       style={[s.roomRow, !last && s.roomRowBorder]}
-      onPress={() => router.push({ pathname: '/host/room', params: { id: String(room.roomId) } })}
+      /* onPress của AnimatedPressable chuyển tới router.push, String. E04250. */ onPress={() => router.push({ pathname: '/host/room', params: { id: String(room.roomId) } })}
     >
       <View style={{ flex: 1, gap: 4 }}>
         <View style={s.roomTopLine}>

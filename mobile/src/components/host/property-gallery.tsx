@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-context.tsx», «accommodations.ts», «host-property.ts», «host.ts».
+ * Được tham chiếu từ «property-detail-content.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PrivatePhoto», «HostPropertyGallery», «HostPropertyPhotoStrip», «PhotoViewer», «move».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-gallery.tsx · F01068 · docs/modules/M05.md.
+ */
 import { useRef, useState } from 'react';
 import { FlatList, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +20,12 @@ import { authColors as c, authRadius, authSpacing } from '@/components/auth/toke
 import { AnimatedPressable } from '@/components/home/animated-pressable';
 import { useReducedMotionPreference } from '@/constants/motion';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!photo || failed || !imageToken», «compact», «!photo».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useHost», «useState», «getApiBase».
+ * Trả về cây giao diện cho React render.
+ */
 function PrivatePhoto({
   photo,
   contain = false,
@@ -21,7 +36,9 @@ function PrivatePhoto({
   compact?: boolean;
 }) {
   const { imageToken } = useHost();
+  /* Trạng thái «failed» được cập nhật qua «setFailed». */
   const [failed, setFailed] = useState(false);
+  /* Trạng thái «attempt» được cập nhật qua «setAttempt». */
   const [attempt, setAttempt] = useState(0);
 
   if (!photo || failed || !imageToken) {
@@ -40,7 +57,7 @@ function PrivatePhoto({
         {!compact && photo && failed && (
           <AnimatedPressable
             style={s.retryBtn}
-            onPress={() => {
+            /* hiển thị phụ thuộc !compact && photo && failed · cập nhật qua setAttempt, setFailed. E05242. */ onPress={() => {
               setAttempt(v => v + 1);
               setFailed(false);
             }}
@@ -65,11 +82,17 @@ function PrivatePhoto({
       contentFit={contain ? 'contain' : 'cover'}
       style={s.fullImage}
       cachePolicy="none"
-      onError={() => setFailed(true)}
+      /* cập nhật qua setFailed. E05243. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setFailed(true)}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «photos.length».
+ * Nhận «{ photos, verified = false, }: { photos: HostAttachment[] verified?: boolean }» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostPropertyGallery({
   photos,
   verified = false,
@@ -77,6 +100,7 @@ export function HostPropertyGallery({
   photos: HostAttachment[];
   verified?: boolean;
 }) {
+  /* Trạng thái «viewerIndex» được cập nhật qua «setViewerIndex». K04536 · Nơi đặt lại gồm HostPropertyPhotoStrip. */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   return (
@@ -89,7 +113,7 @@ export function HostPropertyGallery({
             photos.length ? `Xem ảnh đại diện và tất cả ${photos.length} ảnh` : 'Chưa có ảnh nhà trọ'
           }
           style={s.cover}
-          onPress={() => {
+          /* khóa khi !photos.length · cập nhật qua setViewerIndex. E05244. */ onPress={() => {
             if (photos.length > 0) setViewerIndex(0);
           }}
         >
@@ -115,14 +139,21 @@ export function HostPropertyGallery({
         <PhotoViewer
           photos={photos}
           initialIndex={viewerIndex}
-          onClose={() => setViewerIndex(null)}
+          /* hiển thị phụ thuộc viewerIndex !== null && photos.length > 0 · cập nhật qua setViewerIndex. E05245. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setViewerIndex(null)}
         />
       )}
     </>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!photos.length».
+ * Nhận «{ photos }: { photos: HostAttachment[] }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «photos.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function HostPropertyPhotoStrip({ photos }: { photos: HostAttachment[] }) {
+  /* Trạng thái «viewerIndex» được cập nhật qua «setViewerIndex». K04537 · Nơi đặt lại gồm HostPropertyGallery. */
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   if (!photos.length) {
@@ -142,7 +173,7 @@ export function HostPropertyPhotoStrip({ photos }: { photos: HostAttachment[] })
             scaleTo={0.97}
             accessibilityLabel={`Xem ảnh ${idx + 1} trong tổng số ${photos.length} ảnh`}
             style={s.stripTile}
-            onPress={() => setViewerIndex(idx)}
+            /* cập nhật qua setViewerIndex. E05246. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setViewerIndex(idx)}
           >
             <PrivatePhoto photo={photo} compact />
             <View style={s.stripIndexBadge}>
@@ -156,13 +187,19 @@ export function HostPropertyPhotoStrip({ photos }: { photos: HostAttachment[] })
         <PhotoViewer
           photos={photos}
           initialIndex={viewerIndex}
-          onClose={() => setViewerIndex(null)}
+          /* hiển thị phụ thuộc viewerIndex !== null · cập nhật qua setViewerIndex. E05247. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setViewerIndex(null)}
         />
       )}
     </>
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useRef», «useState».
+ * Trả về cây giao diện cho React render.
+ */
 function PhotoViewer({
   photos,
   initialIndex = 0,
@@ -173,12 +210,22 @@ function PhotoViewer({
   onClose(): void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Giữ «list» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const list = useRef<FlatList<HostAttachment>>(null);
+  /* Giữ «target» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const target = useRef<number | null>(null);
   const safeInitial = Math.min(Math.max(initialIndex, 0), photos.length - 1);
+  /* Trạng thái «index» được cập nhật qua «setIndex». K04541 · Nơi đặt lại gồm move. */
   const [index, setIndex] = useState(safeInitial);
+  /* Trạng thái «viewport» được cập nhật qua «setViewport». */
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
+  /*
+   * Điểm gọi chính gồm «list.current.scrollToOffset».
+   * Nhận «next: number» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setIndex».
+   * H04602 nhận thao tác từ E05253, E05254.
+   */
   const move = (next: number) => {
     const clamped = Math.min(photos.length - 1, Math.max(0, next));
     target.current = clamped;
@@ -187,7 +234,7 @@ function PhotoViewer({
   };
 
   return (
-    <Modal animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05248. */ onRequestClose={onClose}>
       <SafeAreaProvider>
       <SafeAreaView style={s.viewerScreen} edges={['top', 'bottom', 'left', 'right']}>
         <View style={s.viewerHeader}>
@@ -197,7 +244,7 @@ function PhotoViewer({
           <AnimatedPressable
             accessibilityLabel="Đóng thư viện ảnh"
             style={s.viewerCloseBtn}
-            onPress={onClose}
+            /* onPress của AnimatedPressable chuyển tới onClose. E05249. */ onPress={onClose}
           >
             <Feather name="x" size={22} color={c.forestInk} />
           </AnimatedPressable>
@@ -205,7 +252,7 @@ function PhotoViewer({
 
         <View
           style={s.viewerBody}
-          onLayout={e => {
+          /* cập nhật qua setViewport. E05250. Setter cục bộ, xem effect khi giá trị đổi. */ onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setViewport({ width, height });
           }}
@@ -226,10 +273,10 @@ function PhotoViewer({
                 offset: viewport.width * i,
                 index: i,
               })}
-              onScrollBeginDrag={() => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0. E05251. */ onScrollBeginDrag={() => {
                 target.current = null;
               }}
-              onScroll={e => {
+              /* hiển thị phụ thuộc viewport.width > 0 && viewport.height > 0 · cập nhật qua setIndex. E05252. */ onScroll={e => {
                 const offset = e.nativeEvent.contentOffset.x / viewport.width;
                 if (target.current != null) {
                   if (Math.abs(offset - target.current) < 0.01) {
@@ -265,7 +312,7 @@ function PhotoViewer({
             accessibilityLabel="Ảnh trước"
             disabled={index === 0}
             style={[s.viewerNavBtn, index === 0 && s.viewerNavDisabled]}
-            onPress={() => move(index - 1)}
+            /* khóa khi index === 0 · cập nhật qua setIndex. E05253 → H04602. */ onPress={() => move(index - 1)}
           >
             <Feather name="chevron-left" size={22} color={c.primary} />
           </AnimatedPressable>
@@ -274,7 +321,7 @@ function PhotoViewer({
             accessibilityLabel="Ảnh tiếp theo"
             disabled={index === photos.length - 1}
             style={[s.viewerNavBtn, index === photos.length - 1 && s.viewerNavDisabled]}
-            onPress={() => move(index + 1)}
+            /* khóa khi index === photos.length - 1 · cập nhật qua setIndex. E05254 → H04602. */ onPress={() => move(index + 1)}
           >
             <Feather name="chevron-right" size={22} color={c.primary} />
           </AnimatedPressable>

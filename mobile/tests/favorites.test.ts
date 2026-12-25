@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của «favorites» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «favorites.ts».
+ * Điểm đọc đầu tiên gồm «compile», «apiModule», «require», «getApiBase», «item», «deferred», «tick».
+ * favorites.test.ts · F01216 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,31 +13,74 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import type { FavoriteItem, FavoritesApi } from '../src/services/favorites';
 const require = createRequire(import.meta.url), ts = require('typescript');
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «path: string», «bindings: Record<string, unknown>» từ bên gọi.
+ * Điểm gọi trong mã gồm «apiModule», «fixture».
+ * H05867 được tham chiếu từ apiModule, fixture.
+ */
 function compile(path: string, bindings: Record<string, unknown>) {
   const module = { exports: {} };
   runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module, exports: module.exports, Error, AbortController, setTimeout, clearTimeout, ...bindings });
   return module.exports;
 }
+/*
+ * Điểm gọi chính gồm «compile».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi trong mã gồm «fixture».
+ * H05868 được tham chiếu từ fixture.
+ */
 function apiModule(client: (url: string, init: RequestInit) => Promise<{ response: Response; result: unknown }> = async () => { throw new Error('unexpected HTTP'); }) {
-  return compile('../src/services/favorites.ts', { require: () => ({ getApiBase: () => 'https://api.example.test', requestJson: client }) }) as typeof import('../src/services/favorites');
+  return compile('../src/services/favorites.ts', { /* Kiểm tra điều kiện «require» trong phạm vi «favorites.test.ts». */ require: () => ({ /* Đọc hoặc tra cứu «getApiBase» trong phạm vi «favorites.test.ts». */ getApiBase: () => 'https://api.example.test', requestJson: client }) }) as typeof import('../src/services/favorites');
 }
+/*
+ * Xử lý «item» trong phạm vi «favorites.test.ts».
+ * Nhận «id: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «fixture», «save».
+ * H05871 được tham chiếu từ fixture, api.save.
+ */
 const item = (id: number): FavoriteItem => ({ favoriteId: id + 100, roomTypeId: id, available: true, accommodation: { propertyId: 7, roomTypeId: id, roomTypeName: `Type ${id}`, propertyName: 'Property', price: 3000000, areaSqm: 25, availableRooms: 1, verificationStatus: 'APPROVED' } });
+/* Xử lý «deferred» trong phạm vi «favorites.test.ts». */
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
+/* Xử lý «tick» trong phạm vi «favorites.test.ts». */
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+/*
+ * Điểm gọi chính gồm «apiModule», «compile», «item».
+ * Nhận «count = 3», «getToken = async (): Promise<string | null> => 'account-A-token'» từ bên gọi.
+ */
 function fixture(count = 3, getToken = async (): Promise<string | null> => 'account-A-token') {
   const models = apiModule();
-  const { FavoritesStore } = compile('../src/services/favorites-store.ts', { require: (name: string) => name === './favorites' ? models : { tokenStore: { get: getToken } } }) as typeof import('../src/services/favorites-store');
+  const { FavoritesStore } = compile('../src/services/favorites-store.ts', { /* Các điều kiện ảnh hưởng đến kết quả gồm «name === './favorites'». Nhận «name: string» từ bên gọi. */ require: (name: string) => name === './favorites' ? models : { tokenStore: { get: getToken } } }) as typeof import('../src/services/favorites-store');
   let rows = Array.from({ length: count }, (_, i) => item(i + 1));
   const pages: number[] = [], removed: number[] = [], saved: number[] = [];
   let unauthorized = 0;
   const api: FavoritesApi = {
+    /*
+     * Điểm gọi chính gồm «pages.push», «rows.slice».
+     * Nhận «page» · trang kết quả từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     list: async page => { pages.push(page); return { items: rows.slice(page * 15, (page + 1) * 15), page, size: 15, totalElements: rows.length, totalPages: Math.ceil(rows.length / 15) }; },
+    /*
+     * Điểm gọi chính gồm «map», «rows.filter», «ids.includes».
+     * Nhận «ids» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     states: async ids => Object.fromEntries(rows.filter(row => ids.includes(row.roomTypeId)).map(row => [row.roomTypeId, row.favoriteId])),
+    /*
+     * Điểm gọi chính gồm «saved.push», «item», «rows.push».
+     * Nhận «id» · định danh từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     save: async id => { saved.push(id); const value = item(id); rows.push(value); return value; },
+    /*
+     * Điểm gọi chính gồm «removed.push», «rows.filter».
+     * Nhận «id» · định danh từ bên gọi.
+     */
     remove: async id => { removed.push(id); rows = rows.filter(row => row.favoriteId !== id); },
   };
   const store = new FavoritesStore(true, api, getToken, () => { unauthorized++; }, 'account-A');
-  return { store, api, models, pages, removed, saved, FavoritesStore, unauthorized: () => unauthorized };
+  return { store, api, models, pages, removed, saved, FavoritesStore, /* Xử lý «unauthorized» trong phạm vi «favorites.test.ts». */ unauthorized: () => unauthorized };
 }
 test('list API uses bearer pagination and preserves unavailable saved references', async () => {
   const models = apiModule(async (url, init) => {

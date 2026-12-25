@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các định danh và thao tác dùng cho «main».
+ * Phụ thuộc nội bộ gồm «App.jsx», «AppErrorBoundary.jsx», «MotionUI.jsx», «AuthContext.jsx», «FavoritesContext.jsx», «LoadingContext.jsx», «MessagingContext.jsx».
+ * main.jsx · F00457 · docs/modules/M04.md.
+ */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

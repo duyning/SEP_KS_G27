@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm.
+ * Phụ thuộc nội bộ gồm «Button.jsx», «useAccommodations.js», «accommodations.js», «search-origin.js», «search-prototype.js».
+ * Được tham chiếu từ «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SearchFilterDrawer», «onKeyDown», «toggleAmenity».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SearchFilterDrawer.jsx · F00391 · docs/modules/M04.md.
+ */
 import { useEffect, useRef } from 'react';
 import { Check, MapPin, RotateCcw, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import UIButton from '../common/Button.jsx';
@@ -24,6 +33,13 @@ import {
 
 const amenityLabelMap = new Map(searchAmenities);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «activeDraftCount > 0», «loading», «error».
+ * Nhận «{ draft, setDraft, onPickOnMap, onClearOrigin, onReset, onApply, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useRef», «parseSearchOrigin», «predefinedLocationForOrigin», «useAccommodations», «accommodationQuery», «draft.amenities.join».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SearchFilterDrawer({
   draft,
   setDraft,
@@ -33,7 +49,9 @@ export default function SearchFilterDrawer({
   onApply,
   onClose,
 }) {
+  /* Giữ «closeButtonRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const closeButtonRef = useRef(null);
+  /* Giữ «close» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const close = useRef(onClose);
   close.current = onClose;
   const origin = parseSearchOrigin(draft.originLat, draft.originLng);
@@ -43,10 +61,16 @@ export default function SearchFilterDrawer({
     ...draft, page: 0, size: 1, amenities: draft.amenities.join(','),
   }));
 
+  /* Hiệu ứng liên quan đến «document.querySelector», «close.current», «document.addEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01861 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     const trigger = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape' && !document.querySelector('dialog[open]')».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «document.querySelector», «close.current».
+     */
     const onKeyDown = event => {
       if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close.current();
     };
@@ -62,6 +86,13 @@ export default function SearchFilterDrawer({
 
   const activeDraftCount = countActiveAdvancedFilters(draft, origin);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «prev.amenities.includes(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «prev.amenities.includes», «prev.amenities.filter».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H01662 nhận thao tác từ E02082, E02083.
+   */
   function toggleAmenity(key) {
     setDraft(prev => ({
       ...prev,
@@ -75,7 +106,7 @@ export default function SearchFilterDrawer({
     <div
       className="nh-filter-drawer-backdrop"
       role="presentation"
-      onClick={event => {
+      /* onClick của div chuyển tới onClose. E02073. Tra nơi truyền E03428. */ onClick={event => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -105,7 +136,7 @@ export default function SearchFilterDrawer({
             type="button"
             className="nh-filter-drawer-close"
             aria-label="Đóng bộ lọc nâng cao"
-            onClick={onClose}
+            /* «Đóng bộ lọc nâng cao» · điểm xử lý onClose. E02074. Tra nơi truyền E03428. */ onClick={onClose}
           >
             <X size={20} />
           </button>
@@ -120,7 +151,7 @@ export default function SearchFilterDrawer({
                 <select
                   id="drawer-location"
                   value={draft.location}
-                  onChange={e => setDraft(v => ({ ...v, location: e.target.value }))}
+                  /* cập nhật qua setDraft. E02075. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDraft(v => ({ ...v, location: e.target.value }))}
                 >
                   {searchLocations.map(([key, text]) => (
                     <option key={key} value={key}>{text}</option>
@@ -133,7 +164,7 @@ export default function SearchFilterDrawer({
                 <select
                   id="drawer-price"
                   value={draft.price}
-                  onChange={e => setDraft(v => ({ ...v, price: e.target.value }))}
+                  /* cập nhật qua setDraft. E02076. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDraft(v => ({ ...v, price: e.target.value }))}
                 >
                   {searchPrices.map(([key, text]) => (
                     <option key={key} value={key}>{text}</option>
@@ -146,7 +177,7 @@ export default function SearchFilterDrawer({
                 <select
                   id="drawer-type"
                   value={draft.type}
-                  onChange={e => setDraft(v => ({ ...v, type: e.target.value }))}
+                  /* cập nhật qua setDraft. E02077. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDraft(v => ({ ...v, type: e.target.value }))}
                 >
                   {searchTypes.map(([key, text]) => (
                     <option key={key} value={key}>{text}</option>
@@ -177,7 +208,7 @@ export default function SearchFilterDrawer({
                   <button
                     type="button"
                     className="nh-drawer-inline-btn"
-                    onClick={onPickOnMap}
+                    /* «Chọn trên bản đồ» · hiển thị phụ thuộc onPickOnMap. E02078. Tra nơi truyền E03424. */ onClick={onPickOnMap}
                   >
                     Chọn trên bản đồ
                   </button>
@@ -186,7 +217,7 @@ export default function SearchFilterDrawer({
                   <button
                     type="button"
                     className="nh-drawer-inline-btn subtle"
-                    onClick={onClearOrigin}
+                    /* «Đặt lại vị trí» · hiển thị phụ thuộc origin. E02079. Tra nơi truyền E03425. */ onClick={onClearOrigin}
                   >
                     Đặt lại vị trí
                   </button>
@@ -197,7 +228,7 @@ export default function SearchFilterDrawer({
                   <span>Địa điểm nhanh</span>
                   <select
                     value={predefined?.id ?? ''}
-                    onChange={event => {
+                    /* cập nhật qua setDraft. E02080. Tra nơi truyền E03425. */ onChange={event => {
                       const place = PREDEFINED_LOCATIONS.find(item => item.id === event.target.value);
                       if (!place) {
                         onClearOrigin();
@@ -227,7 +258,7 @@ export default function SearchFilterDrawer({
                     <span>Bán kính</span>
                     <select
                       value={draft.radiusKm ?? ''}
-                      onChange={event => {
+                      /* hiển thị phụ thuộc origin · cập nhật qua setDraft. E02081. */ onChange={event => {
                         const radiusKm = event.target.value ? Number(event.target.value) : null;
                         setDraft(value => ({ ...value, radiusKm }));
                       }}
@@ -256,7 +287,7 @@ export default function SearchFilterDrawer({
                     key={key}
                     className={`nh-amenity-toggle${selected ? ' is-selected' : ''}`}
                     aria-pressed={selected}
-                    onClick={() => toggleAmenity(key)}
+                    /* xét prev.amenities.includes(key) · cập nhật qua setDraft. E02082 → H01662. */ onClick={() => toggleAmenity(key)}
                   >
                     <span className="nh-amenity-check" aria-hidden="true">
                       {selected && <Check size={13} strokeWidth={3} />}
@@ -279,7 +310,7 @@ export default function SearchFilterDrawer({
                     key={key}
                     className={`nh-amenity-toggle${selected ? ' is-selected' : ''}`}
                     aria-pressed={selected}
-                    onClick={() => toggleAmenity(key)}
+                    /* xét prev.amenities.includes(key) · cập nhật qua setDraft. E02083 → H01662. */ onClick={() => toggleAmenity(key)}
                   >
                     <span className="nh-amenity-check" aria-hidden="true">
                       {selected && <Check size={13} strokeWidth={3} />}
@@ -298,7 +329,7 @@ export default function SearchFilterDrawer({
                 id="drawer-available-only"
                 type="checkbox"
                 checked={draft.availableOnly}
-                onChange={e => setDraft(v => ({ ...v, availableOnly: e.target.checked }))}
+                /* cập nhật qua setDraft. E02084. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setDraft(v => ({ ...v, availableOnly: e.target.checked }))}
               />
               <div>
                 <strong>Chỉ hiển thị phòng còn trống</strong>
@@ -314,11 +345,11 @@ export default function SearchFilterDrawer({
         </div>
 
         <footer className="nh-filter-drawer-footer">
-          <UIButton type="button" className="nh-drawer-btn-reset" onClick={onReset}>
+          <UIButton type="button" className="nh-drawer-btn-reset" /* «Đặt lại» · điểm xử lý onReset. E02085. Tra nơi truyền E03426. */ onClick={onReset}>
             <RotateCcw size={15} aria-hidden="true" />
             Đặt lại
           </UIButton>
-          <UIButton type="button" className="nh-drawer-btn-apply" onClick={onApply}>
+          <UIButton type="button" className="nh-drawer-btn-apply" /* «Áp dụng bộ lọc» · điểm xử lý onApply. E02086. Tra nơi truyền E03427. */ onClick={onApply}>
             Áp dụng bộ lọc{activeDraftCount > 0 ? ` (${activeDraftCount})` : ''}
           </UIButton>
         </footer>

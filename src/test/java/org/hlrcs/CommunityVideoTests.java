@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «PostMediaRepository.java», «PostRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityVideoTests», «actors», «call», «register», «details», «video», «clip».
+ * CommunityVideoTests.java · F01904 · docs/modules/M08.md. Bảng liên quan gồm post_media, posts.
+ */
 package org.hlrcs;
 
 import org.hlrcs.repository.PostMediaRepository;
@@ -28,6 +35,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:community-video-test;MODE=MySQL;DB_CLOSE_DELAY=-1", "spring.jpa.show-sql=false"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -39,12 +50,19 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
     private String author;
     private String staff;
 
+    /* Thao tác chính đi qua «register», «call». */
     @BeforeEach
     void actors() throws Exception {
         author = register();
         staff = call("POST", "/api/auth/login", Map.of("email", "staff@hlrcs.com", "password", "123456"), null, 200).path("accessToken").asString();
     }
 
+    /*
+     * Thao tác chính đi qua «request», «java.net.URI.create», «request.header», «request.contentType», «json.writeValueAsBytes».
+     * Đầu vào gồm «method» (String), «path» (String), «body» · nội dung gửi (Object), «token» (String), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.actors», «CommunityVideoTests.register», «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests».
+     */
     private JsonNode call(String method, String path, Object body, String token, int expected) throws Exception {
         var request = request(method, java.net.URI.create(path));
         if (token != null) request.header("Authorization", "Bearer " + token);
@@ -52,18 +70,34 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «call», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.actors», «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests», «CommunityVideoTests.authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo».
+     */
     private String register() throws Exception {
         String email = "video-" + UUID.randomUUID() + "@hlrcs.test";
         return call("POST", "/api/auth/register", Map.of("email", email,
                 "password", "Password@123", "fullName", "Video Author", "verificationToken", verifyContact(email)), null, 201).path("accessToken").asString();
     }
 
+    /*
+     * Xử lý «details» trong phạm vi cộng đồng.
+     * Trả về «Map<String, Object>».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests», «CommunityVideoTests.invalidVideosAreRejectedWithoutPartialPost», «CommunityVideoTests.authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo».
+     */
     private Map<String, Object> details() {
         return new HashMap<>(Map.of("type", "SECOND_HAND", "title", "Đồ dùng sinh viên có video thực tế",
                 "content", "Bàn học còn mới và chắc chắn, video chụp thực tế để mọi người tham khảo.", "location", "Tân Xã, Hòa Lạc",
                 "authorName", "Người đăng", "authorPhone", "0912345678"));
     }
 
+    /*
+     * Thao tác chính đi qua «ByteBufferSeekableByteChannel.writeToByteBuffer», «ByteBuffer.allocate», «SequenceEncoder.createWithFps», «encoder.encodeNativeFrame», «Picture.create».
+     * Đầu vào gồm «width» (int), «height» (int), «fps» (Rational).
+     * Trả về «byte[]» với các giá trị trực tiếp như «bytes».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests», «CommunityVideoTests.invalidVideosAreRejectedWithoutPartialPost», «CommunityVideoTests.authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo».
+     */
     private byte[] video(int width, int height, Rational fps) throws Exception {
         var channel = ByteBufferSeekableByteChannel.writeToByteBuffer(ByteBuffer.allocate(1024 * 1024));
         var encoder = SequenceEncoder.createWithFps(channel, fps);
@@ -74,8 +108,20 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         return bytes;
     }
 
+    /*
+     * Xử lý «clip» trong phạm vi cộng đồng.
+     * Đầu vào gồm «name» · tên (String), «type» · loại (String), «bytes» (byte[]).
+     * Trả về «MockMultipartFile».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests», «CommunityVideoTests.invalidVideosAreRejectedWithoutPartialPost», «CommunityVideoTests.authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo».
+     */
     private MockMultipartFile clip(String name, String type, byte[] bytes) { return new MockMultipartFile("videos", name, type, bytes); }
 
+    /*
+     * Thao tác chính đi qua «multipart», «json.writeValueAsBytes», «request.file», «request.with», «value.setMethod».
+     * Đầu vào gồm «id» · định danh (Integer), «details» (Map<String, Object>), «token» (String), «expected» (int), «files» · các tệp (MockMultipartFile[]).
+     * Trả về «JsonNode» với các giá trị trực tiếp như «value».
+     * Điểm gọi trong mã gồm «CommunityVideoTests.realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests», «CommunityVideoTests.invalidVideosAreRejectedWithoutPartialPost», «CommunityVideoTests.authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo».
+     */
     private JsonNode upload(Integer id, Map<String, Object> details, String token, int expected, MockMultipartFile... files) throws Exception {
         var request = multipart(id == null ? "/api/community/posts" : "/api/community/posts/" + id)
                 .file(new MockMultipartFile("details", "details.json", "application/json", json.writeValueAsBytes(details)));
@@ -85,6 +131,7 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
 
+    /* Thao tác chính đi qua «video», «Rational.R», «Files.createDirectories», «Path.of», «Files.write». H09526 · post_media. T00844 đối chiếu qua assertEquals, assertFalse. */
     @Test
     void realH264VideoPersistsAndSharesPostVisibilityIncludingRangeRequests() throws Exception {
         byte[] bytes = video(320, 180, Rational.R(1, 1));
@@ -108,6 +155,7 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
 
+    /* Thao tác chính đi qua «video», «Rational.R», «javax.imageio.ImageIO.write», «pngBytes.toByteArray», «clip». H09527 · posts, post_media. T00845 đối chiếu qua assertTrue, assertEquals. */
     @Test
     void invalidVideosAreRejectedWithoutPartialPost() throws Exception {
         byte[] valid = video(32, 32, Rational.R(1, 1));
@@ -129,6 +177,7 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         }
     }
 
+    /* Thao tác chính đi qua «clip», «video», «Rational.R», «assertTrue», «upload». H09528 · post_media, posts. T00846 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test
     void authorCanRetainReplaceOrRemoveVideoOnResubmissionAndCannotUseForeignVideo() throws Exception {
         var file = clip("clip.mp4", "video/mp4", video(32, 32, Rational.R(1, 1)));
@@ -157,6 +206,7 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         upload(null, details(), null, 401, file);
     }
 
+    /* Thao tác chính đi qua «details», «video», «Rational.R», «javax.imageio.ImageIO.write», «upload». H09529 · posts. T00847 đối chiếu qua assertTrue, assertEquals, assertNotEquals. */
     @Test
     void staffRevisionRequestRequiresAuthorChangesAndANewApprovalWithMediaPreserved() throws Exception {
         var original = details();
@@ -211,6 +261,7 @@ class CommunityVideoTests extends RegistrationOtpTestSupport {
         assertTrue(published, "Only a new staff approval can publish the resubmitted post");
     }
 
+    /* Thao tác chính đi qua «details», «video», «Rational.R», «javax.imageio.ImageIO.write», «upload». H09530 · posts, post_media. T00848 đối chiếu qua expectedNotes.add, assertEquals, assertTrue. */
     @Test
     void tenRevisionRoundsKeepTheSamePostMediaAndCompleteReviewHistory() throws Exception {
         var values = details();

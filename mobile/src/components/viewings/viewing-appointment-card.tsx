@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý lịch xem phòng.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «accommodations.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «index.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ViewingAppointmentCardProps», «ViewingAppointmentCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * viewing-appointment-card.tsx · F01117 · docs/modules/M11.md.
+ */
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -19,6 +28,7 @@ const BOOK_INK = '#173B33';
 const BOOK_MUTED = '#71857B';
 const BOOK_BORDER = '#DFE7E0';
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface ViewingAppointmentCardProps {
   item: ViewingAppointment;
   coverImage?: string;
@@ -26,12 +36,19 @@ export interface ViewingAppointmentCardProps {
   onPress: (item: ViewingAppointment) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «uri && !imgErr».
+ * Nhận «{ item, coverImage, roomMeta, onPress, }: ViewingAppointmentCardProps» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «resolveImageUrl», «formatViewingDate», «formatViewingTime», «Boolean», «formatExactPriceVND».
+ * Trả về cây giao diện cho React render.
+ */
 export function ViewingAppointmentCard({
   item,
   coverImage,
   roomMeta,
   onPress,
 }: ViewingAppointmentCardProps) {
+  /* Trạng thái «imgErr» được cập nhật qua «setImgErr». */
   const [imgErr, setImgErr] = useState(false);
   const uri = resolveImageUrl(coverImage);
   const statusMeta = VIEWING_STATUS_META[item.status] || VIEWING_STATUS_META.PENDING;
@@ -44,7 +61,7 @@ export function ViewingAppointmentCard({
       style={s.card}
       accessibilityRole="button"
       accessibilityLabel={`Lịch xem ${item.roomType} tại ${item.propertyName}, ${timeLabel} ${dateLabel}, trạng thái ${statusMeta.label}`}
-      onPress={() => onPress(item)}
+      /* onPress của AnimatedPressable chuyển tới onPress. E05999. Tra nơi truyền E04587. */ onPress={() => onPress(item)}
     >
       {/* Top strip: Prominent Date/Time + Real Status Badge */}
       <View style={s.topRow}>
@@ -72,7 +89,7 @@ export function ViewingAppointmentCard({
           style={s.thumb}
           contentFit="cover"
           recyclingKey={`view-card-${item.bookingId}`}
-          onError={() => setImgErr(true)}
+          /* cập nhật qua setImgErr. E06000. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgErr(true)}
         />
 
         <View style={s.infoCol}>

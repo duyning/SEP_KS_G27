@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng · bài đăng với nhóm bộ chọn như «.community-post-contact-links», «.community-social-contact-fact», «.community-feed-facts», «.community-phone-dialog».
+ * Được tham chiếu từ «CommunityPhoneDialog.jsx», «CommunityPostContactLinks.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-post-contacts.css · F00662 · docs/modules/M08.md.
+ */
 .community-post-contact-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
 .community-post-contact-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid #99f6e4; border-radius: 8px; background: #f0fdfa; color: #0f766e; text-decoration: none; font-size: 14px; font-weight: 600; }
 .community-post-contact-links a:hover { background: #ccfbf1; }

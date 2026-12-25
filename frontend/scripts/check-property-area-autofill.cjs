@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-area-autofill.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «ok».
+ * check-property-area-autofill.cjs · F00084 · docs/modules/M05.md.
+ */
 // API fixtures only: exercises the controlled registration form without database writes.
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -10,6 +16,10 @@ const base=process.env.PROPERTY_AREA_TEST_URL||'http://127.0.0.1:5198';
   await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','area-autofill-fixture'));
   await page.route('https://**/*',route=>route.abort());
   await page.route('**/api/**',route=>{
+   /*
+    * Điểm gọi chính gồm «route.fulfill».
+    * Nhận «data» từ bên gọi.
+    */
    const path=new URL(route.request().url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
    if(path==='/api/auth/me')return ok({userId:1,fullName:'Chủ trọ kiểm thử',phoneNumber:'0912345678',role:'ROOM_HOST'});
    if(path.endsWith('/eligibility'))return ok({canRegister:true,reason:'ELIGIBLE'});

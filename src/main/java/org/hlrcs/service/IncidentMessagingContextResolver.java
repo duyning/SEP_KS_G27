@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho sự cố · nhắn tin.
+ * Phụ thuộc nội bộ gồm «IncidentReport.java», «Property.java», «BadRequestException.java», «IncidentReportRepository.java», «PropertyRepository.java».
+ * Điểm đọc đầu tiên gồm «IncidentMessagingContextResolver», «kind», «resolve».
+ * IncidentMessagingContextResolver.java · F01784 · docs/modules/M13.md. Bảng liên quan gồm incident_reports, properties.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -10,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 
+/* Cung cấp «IncidentMessagingContextResolver» trong phạm vi sự cố · nhắn tin. */
 /**
  * Integrates live Incident Report Cards directly into existing 1-to-1 DirectMessages
  * via MessagingContextResolver without modifying messaging_messages schema.
@@ -23,11 +31,23 @@ public class IncidentMessagingContextResolver implements MessagingContextResolve
     private final IncidentReportRepository reports;
     private final PropertyRepository properties;
 
+    /*
+     * Xử lý «kind» trong phạm vi sự cố · nhắn tin.
+     * Trả về «String» với các giá trị trực tiếp như «KIND».
+     */
     @Override
     public String kind() {
         return KIND;
     }
 
+    /*
+     * Thao tác chính đi qua «reports.findById», «id.longValue», «report.getReporterId», «report.getLandlordId», «report.getPropertyId».
+     * Đầu vào gồm «id» · định danh (Integer), «viewer» (Integer), «peer» (Integer), «sending» (boolean).
+     * Trả về «MessagingService.Reference».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(sending && !authorized) → dừng bằng ngoại lệ», «(!authorized) → trả về sớm».
+     * H08137 · incident_reports, properties.
+     */
     @Override
     public MessagingService.Reference resolve(Integer id, Integer viewer, Integer peer, boolean sending) {
         IncidentReport report = id == null ? null : reports.findById(id.longValue()).orElse(null);

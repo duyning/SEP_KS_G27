@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «tro-may» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTs», «require», «createTroMayModule», «getApiBase», «get», «requestJson».
+ * tro-may.test.ts · F01238 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,12 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «relPath: string», «mocks: Record<string, unknown> = {}» từ bên gọi.
+ * Điểm gọi trong mã gồm «createTroMayModule».
+ * H05982 được tham chiếu từ createTroMayModule.
+ */
 function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -17,6 +29,11 @@ function loadTs<T>(relPath: string, mocks: Record<string, unknown> = {}): T {
   runInNewContext(transpiled, {
     module: mod,
     exports: mod.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id in mocks».
+     * Nhận «id: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (id: string) => {
       if (id in mocks) return mocks[id];
       throw new Error(`Unexpected require: ${id}`);
@@ -47,6 +64,10 @@ const roomSearch = loadTs<typeof import('../src/services/room-search')>(
   '../src/services/room-search.ts'
 );
 
+/*
+ * Điểm gọi chính gồm «loadTs».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function createTroMayModule(options: {
   token?: string | null;
   requestJson?: (url: string, init: RequestInit, opts?: unknown) => Promise<{ response: Response; result: unknown }>;
@@ -60,6 +81,7 @@ function createTroMayModule(options: {
         kitchen: 'Bếp nấu',
         flexibleHours: 'Tự do giờ giấc',
       },
+      /* Đọc hoặc tra cứu «getApiBase» trong phạm vi «tro-may.test.ts». */
       getApiBase: () => 'https://api.nesthub.test',
       requestJson:
         options.requestJson ??
@@ -69,6 +91,10 @@ function createTroMayModule(options: {
     },
     './auth': {
       tokenStore: {
+        /*
+         * Các điều kiện ảnh hưởng đến kết quả gồm «options.token === undefined».
+         * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+         */
         get: async () => (options.token === undefined ? 'jwt-token-123' : options.token),
       },
     },
@@ -229,6 +255,11 @@ test('requestTroMayRecommendations calls exact POST /api/properties/recommendati
   let capturedOpts: { timeoutMs?: number } | undefined;
 
   const tm = createTroMayModule({
+    /*
+     * Xử lý «requestJson» trong phạm vi «tro-may.test.ts».
+     * Nhận «url» · địa chỉ, «init», «opts» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     requestJson: async (url, init, opts) => {
       capturedUrl = url;
       capturedInit = init;
@@ -302,6 +333,10 @@ test('requestTroMayRecommendations rejects unauthenticated calls, malformed scor
   });
 
   const rateLimitedTm = createTroMayModule({
+    /*
+     * Xử lý «requestJson» trong phạm vi «tro-may.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     requestJson: async () => ({
       response: new Response(null, { status: 429 }),
       result: { success: false, message: 'Quá nhiều yêu cầu.' },
@@ -316,6 +351,10 @@ test('requestTroMayRecommendations rejects unauthenticated calls, malformed scor
 
   // Malformed score (claims 10/10 when 1 of 2 criteria unmatched) must be rejected
   const malformedTm = createTroMayModule({
+    /*
+     * Xử lý «requestJson» trong phạm vi «tro-may.test.ts».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     requestJson: async () => ({
       response: new Response(null, { status: 200 }),
       result: {

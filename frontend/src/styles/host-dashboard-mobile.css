@@ -1,3 +1,9 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · tổng quan với nhóm bộ chọn như «.host-portal».
+ * Được tham chiếu từ «HostDashboardPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-dashboard-mobile.css · F00685 · docs/modules/M07.md.
+ */
 /* Dashboard route only: other Host workflows and desktop retain their styles. */
 @media(max-width:600px){
   .host-portal.host-workspace.host-dashboard-route{--dm-green:#146b4b;--dm-dark:#103d2c;--dm-light:#edf7f0;--dm-border:#dfe9e3;--dm-muted:#52665e;--hw-action:#146b4b;--p-primary:#146b4b;--host-primary:#146b4b;font-family:'Segoe UI',Arial,sans-serif;letter-spacing:0;background:#f5f8f5;color:#152e25;min-width:0}

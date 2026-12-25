@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-map-portals.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * check-map-portals.cjs · F00071 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});const output=path.resolve(__dirname,'../../target/map-portals');fs.mkdirSync(output,{recursive:true});try{

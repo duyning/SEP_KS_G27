@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Định nghĩa kiểu hiển thị cho thuê phòng với nhóm bộ chọn như «.prototype-detail».
+ * Được tham chiếu từ «AccommodationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * rental-detail.css · F00756 · docs/modules/M03.md.
+ */
 .prototype-detail .rtd-detail{--rtd-action:#0f766e;--rtd-text:#0f172a;--rtd-muted:#475569;--rtd-border:#e2e8f0;--rtd-surface:#f8fafc;color:var(--rtd-text);background:var(--rtd-surface);padding-bottom:40px}
 .prototype-detail .rtd-detail .container{max-width:1280px}
 .prototype-detail .rtd-back-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0}

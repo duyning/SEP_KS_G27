@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Màn hình hoặc route cho điện nước.
+ * Phụ thuộc nội bộ gồm «HostSetupRequired.jsx», «PortalUI.jsx», «VndMoneyInput.jsx», «MotionUI.jsx», «WaterCalculationMethodSelector.jsx», «AuthContext.jsx», «host-management.js».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityConfigurationPage», «activeProperty», «validate», «handleRequestSave», «executeSave».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityConfigurationPage.jsx · F00494 · docs/modules/M01.md. Mở qua /host/utilities/settings. ROOM_HOST, ADMIN. Các thao tác có thể đi qua A00400.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -30,6 +39,13 @@ import {
 } from '../../services/utilities-v2.js';
 import '../../styles/host-utilities-v2.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!controller.signal.aborted», «!list.length», «activePropertyId».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [user?.userId, urlPropertyId]», «useMemo [propsState.properties, urlPropertyId, user?.userId]», «useEffect [activePropertyId, user?.userId]».
+ * Điểm gọi chính gồm «useAuth», «useNavigate», «useToast», «useSearchParams», «params.get», «useState».
+ * Các lời gọi cập nhật gồm «setPropsState», «setConfigState», «setElectricityPrice», «setWaterMethod», «setWaterPrice», «setEffectiveFromMonth».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityConfigurationPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -37,17 +53,27 @@ export default function UtilityConfigurationPage() {
   const [params, setParams] = useSearchParams();
   const urlPropertyId = params.get('propertyId');
 
+  /* Trạng thái «propsState» được cập nhật qua «setPropsState» trong «UtilityConfigurationPage». */
   const [propsState, setPropsState] = useState({ loading: true, properties: [], error: '' });
+  /* Trạng thái «configState» được cập nhật qua «setConfigState» trong «UtilityConfigurationPage». K02723 · Nơi đặt lại gồm executeSave. */
   const [configState, setConfigState] = useState({ loading: true, data: null, error: '' });
 
+  /* Trạng thái «electricityPrice» được cập nhật qua «setElectricityPrice» trong «UtilityConfigurationPage». */
   const [electricityPrice, setElectricityPrice] = useState('');
+  /* Trạng thái «waterMethod» được cập nhật qua «setWaterMethod» trong «UtilityConfigurationPage». */
   const [waterMethod, setWaterMethod] = useState('');
+  /* Trạng thái «waterPrice» được cập nhật qua «setWaterPrice» trong «UtilityConfigurationPage». */
   const [waterPrice, setWaterPrice] = useState('');
+  /* Trạng thái «effectiveFromMonth» được cập nhật qua «setEffectiveFromMonth» trong «UtilityConfigurationPage». */
   const [effectiveFromMonth, setEffectiveFromMonth] = useState('');
+  /* Trạng thái «errors» được cập nhật qua «setErrors» trong «UtilityConfigurationPage». K02728 · Nơi đặt lại gồm validate. */
   const [errors, setErrors] = useState({});
+  /* Trạng thái «saving» được cập nhật qua «setSaving». K02729 · Ban đầu false. true là đang lưu thay đổi, false là không có lượt lưu đang chạy. Nơi đặt lại gồm executeSave. */
   const [saving, setSaving] = useState(false);
+  /* Trạng thái «confirmSave» được cập nhật qua «setConfirmSave». K02730 · Nơi đặt lại gồm handleRequestSave, executeSave. */
   const [confirmSave, setConfirmSave] = useState(false);
 
+  /* Hiệu ứng liên quan đến «setPropsState», «catch», «then» khi phụ thuộc thay đổi, gồm «user.userId», «urlPropertyId». Hàm trả về phụ trách dọn dẹp. K02731 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setPropsState(prev => ({ ...prev, loading: true, error: '' }));
@@ -66,6 +92,11 @@ export default function UtilityConfigurationPage() {
     return () => controller.abort();
   }, [user?.userId, urlPropertyId]);
 
+  /* Tính lại «activeProperty» khi phụ thuộc thay đổi, gồm «propsState.properties», «urlPropertyId», «user.userId». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!list.length».
+   * Điểm gọi chính gồm «getHostWorkspaceMemory», «list.find», «String».
+   */
   const activeProperty = useMemo(() => {
     const list = propsState.properties;
     if (!list.length) return null;
@@ -79,12 +110,14 @@ export default function UtilityConfigurationPage() {
 
   const activePropertyId = activeProperty?.propertyId ?? null;
 
+  /* Hiệu ứng liên quan đến «updateHostWorkspaceMemory», «String» khi phụ thuộc thay đổi, gồm «activePropertyId», «user.userId». */
   useEffect(() => {
     if (activePropertyId) {
       updateHostWorkspaceMemory(user?.userId, { selectedPropertyId: String(activePropertyId) });
     }
   }, [activePropertyId, user?.userId]);
 
+  /* Hiệu ứng liên quan đến «setConfigState», «catch», «then» khi phụ thuộc thay đổi, gồm «activePropertyId». Hàm trả về phụ trách dọn dẹp. K02734 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!activePropertyId) return;
     const controller = new AbortController();
@@ -121,6 +154,13 @@ export default function UtilityConfigurationPage() {
 
   const configData = configState.data;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{1,9}$/.test(String(electricityPrice).trim())», «!waterMethod», «!/^\d{1,9}$/.test(String(waterPrice).trim())».
+   * Điểm gọi chính gồm «test», «trim», «String».
+   * Các lời gọi cập nhật gồm «setErrors».
+   * Điểm gọi trong mã gồm «handleRequestSave».
+   * H02286 được tham chiếu từ handleRequestSave.
+   */
   const validate = () => {
     const next = {};
     if (!/^\d{1,9}$/.test(String(electricityPrice).trim())) {
@@ -141,13 +181,27 @@ export default function UtilityConfigurationPage() {
     return Object.keys(next).length === 0;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «saving || !configData?.editable», «!validate()».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «validate».
+   * Các lời gọi cập nhật gồm «setConfirmSave».
+   * H02287 nhận thao tác từ E03014.
+   */
   const handleRequestSave = event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (saving || !configData?.editable) return;
     if (!validate()) return;
     setConfirmSave(true);
   };
 
+  /*
+   * Điểm gọi chính gồm «utilitiesApi.saveConfig», «Number», «toast», «formatUtilityMonth».
+   * Các lời gọi cập nhật gồm «setConfirmSave», «setSaving», «setConfigState».
+   * Xử lý lỗi qua «err».
+   * H02288 nhận thao tác từ E03021.
+   */
   const executeSave = async () => {
     setConfirmSave(false);
     setSaving(true);
@@ -184,14 +238,14 @@ export default function UtilityConfigurationPage() {
     return (
       <div className="ut-page">
         <StateView kind="error" message={propsState.error}>
-          <MotionButton className="hm-btn hm-btn-primary" onClick={() => navigate(0)}>Thử lại</MotionButton>
+          <MotionButton className="hm-btn hm-btn-primary" /* «Thử lại» · điểm xử lý navigate. E03009. */ onClick={() => navigate(0)}>Thử lại</MotionButton>
         </StateView>
       </div>
     );
   }
 
   if (!activeProperty) {
-    return <HostSetupRequired kind="rooms" onRefresh={() => navigate(0)} />;
+    return <HostSetupRequired kind="rooms" /* onRefresh của HostSetupRequired chuyển tới navigate. E03010. */ onRefresh={() => navigate(0)} />;
   }
 
   const hasCurrentMonthDrafts = Boolean(
@@ -219,11 +273,11 @@ export default function UtilityConfigurationPage() {
         </div>
 
         <div className="ut-header-actions">
-          <Link className="hm-btn" to={utilitiesPath('electricity', { propertyId: activePropertyId })}>
+          <Link className="hm-btn" /* Đích theo to. E03011 → H03528. */ to={utilitiesPath('electricity', { propertyId: activePropertyId })}>
             <Zap size={15} aria-hidden="true" />
             <span>Quản lý điện</span>
           </Link>
-          <Link className="hm-btn" to={utilitiesPath('water', { propertyId: activePropertyId })}>
+          <Link className="hm-btn" /* Đích theo to. E03012 → H03528. */ to={utilitiesPath('water', { propertyId: activePropertyId })}>
             <Droplets size={15} aria-hidden="true" />
             <span>Quản lý nước</span>
           </Link>
@@ -239,7 +293,7 @@ export default function UtilityConfigurationPage() {
           <select
             aria-label="Chọn nhà trọ để cấu hình điện nước"
             value={String(activePropertyId)}
-            onChange={e => {
+            /* «Chọn nhà trọ để cấu hình điện nước» · cập nhật qua setParams. E03013. */ onChange={e => {
               const next = new URLSearchParams(params);
               next.set('propertyId', e.target.value);
               setParams(next);
@@ -273,7 +327,7 @@ export default function UtilityConfigurationPage() {
       ) : configState.error ? (
         <StateView kind="error" message={configState.error} />
       ) : (
-        <form className="ut-config-layout" onSubmit={handleRequestSave} noValidate>
+        <form className="ut-config-layout" /* hiển thị phụ thuộc nhánh của configState.error · xét saving || !configData?.editable · cập nhật qua setConfirmSave. E03014 → H02287. */ onSubmit={handleRequestSave} noValidate>
           {/* SECTION 1: ELECTRICITY CONFIG */}
           <section className="ut-config-card">
             <header className="ut-config-card-head">
@@ -296,7 +350,7 @@ export default function UtilityConfigurationPage() {
                     placeholder="Ví dụ: 3.500"
                     maxLength={12}
                     aria-invalid={Boolean(errors.electricityPrice)}
-                    onChange={e => {
+                    /* «Ví dụ: 3.500» · khóa khi !configData.editable || saving · hiển thị phụ thuộc nhánh của configState.error · cập nhật qua setElectricityPrice, setErrors. E03015. */ onChange={e => {
                       setElectricityPrice(e.target.value);
                       setErrors(prev => ({ ...prev, electricityPrice: undefined }));
                     }}
@@ -316,7 +370,7 @@ export default function UtilityConfigurationPage() {
                   min={configData.currentMonth}
                   max="9998-12"
                   disabled={!configData.editable || saving}
-                  onChange={e => {
+                  /* khóa khi !configData.editable || saving · hiển thị phụ thuộc nhánh của configState.error · cập nhật qua setEffectiveFromMonth, setErrors. E03016. */ onChange={e => {
                     setEffectiveFromMonth(e.target.value);
                     setErrors(prev => ({ ...prev, effectiveFromMonth: undefined }));
                   }}
@@ -355,11 +409,11 @@ export default function UtilityConfigurationPage() {
               waterUnitPrice={waterPrice}
               error={errors.waterPrice}
               disabled={!configData.editable || saving}
-              onSelectMethod={m => {
+              /* khóa khi !configData.editable || saving · hiển thị phụ thuộc nhánh của configState.error · cập nhật qua setWaterMethod, setErrors. E03017. */ onSelectMethod={m => {
                 setWaterMethod(m);
                 setErrors(prev => ({ ...prev, waterMethod: undefined }));
               }}
-              onPriceChange={val => {
+              /* khóa khi !configData.editable || saving · hiển thị phụ thuộc nhánh của configState.error · cập nhật qua setWaterPrice, setErrors. E03018. */ onPriceChange={val => {
                 setWaterPrice(val);
                 setErrors(prev => ({ ...prev, waterPrice: undefined }));
               }}
@@ -446,7 +500,7 @@ export default function UtilityConfigurationPage() {
       )}
 
       {confirmSave && (
-        <Modal title="Xác nhận lưu cấu hình điện nước?" onClose={() => setConfirmSave(false)}>
+        <Modal title="Xác nhận lưu cấu hình điện nước?" /* «Xác nhận lưu cấu hình điện nước?» · hiển thị phụ thuộc confirmSave · cập nhật qua setConfirmSave. E03019. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmSave(false)}>
           <dl className="ut-confirm-dl">
             <div>
               <dt>Nhà trọ áp dụng</dt>
@@ -471,10 +525,10 @@ export default function UtilityConfigurationPage() {
             Cấu hình sẽ tự động áp dụng cho toàn bộ {configData.totalRooms} phòng thuộc nhà trọ và các phòng tạo mới, không ảnh hưởng các kỳ đã chốt trước đó.
           </p>
           <div className="ut-modal-actions">
-            <button type="button" className="hm-btn" onClick={() => setConfirmSave(false)}>
+            <button type="button" className="hm-btn" /* «Kiểm tra lại» · hiển thị phụ thuộc confirmSave · cập nhật qua setConfirmSave. E03020. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmSave(false)}>
               Kiểm tra lại
             </button>
-            <MotionButton type="button" className="hm-btn hm-btn-primary" onClick={executeSave}>
+            <MotionButton type="button" className="hm-btn hm-btn-primary" /* «Xác nhận lưu cấu hình» · hiển thị phụ thuộc confirmSave · có thể gọi PUT /api/host/utilities/config · cập nhật qua setConfirmSave, setSaving, setConfigState. E03021 → H02288. Đích có thể có A00400. */ onClick={executeSave}>
               Xác nhận lưu cấu hình
             </MotionButton>
           </div>

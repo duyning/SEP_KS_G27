@@ -1,3 +1,5 @@
+-- Module Thanh toán, hóa đơn và đặt cọc · MySQL. 20261202_sepay_personal_api.sql · F01301 · docs/modules/M02.md.
+-- Chuẩn bị hoặc thay đổi dữ liệu MySQL cho SePay.
 -- Additive upgrade for installations that ran the initial OAuth prototype.
 -- Idempotent on fresh schemas. Legacy OAuth columns are retained but unused.
 SET @nh_sepay_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sepay_connections' AND column_name='personal_token_cipher'), 'SELECT 1', 'ALTER TABLE sepay_connections ADD COLUMN personal_token_cipher VARCHAR(4000)');

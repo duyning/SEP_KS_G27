@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · đăng ký mới với nhóm bộ chọn như «.host-onboarding», «.prototype-home», «.hob-camera-footer», «.hob-camera-stage».
+ * Được tham chiếu từ «HostOnboardingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-onboarding.css · F00693 · docs/modules/M04.md.
+ */
 /* ============================================================================
    NestHub — Host Onboarding 3-Step Registration Wizard
    All selectors scoped under .host-onboarding to prevent .prototype-home * reset

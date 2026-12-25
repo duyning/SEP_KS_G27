@@ -1,9 +1,30 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp các thao tác phòng · hóa đơn và công nợ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx», «RoomTenancyPanel.jsx», «BillingDetailDrawer.jsx», «BillingDraftDrawer.jsx», «BillingFilterBar.jsx», «BillingInvoiceTable.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «write», «roomBillingPath», «billingSettingsPath», «list», «detail», «schedule», «draft».
+ * room-billing.js · F00603 · docs/modules/M02.md.
+ */
 import { request } from './auth.js';
 
 const basePath = '/api/host/room-billing';
 const settingsBasePath = '/api/host/billing-settings';
+/*
+ * Điểm gọi chính gồm «request».
+ * Nhận «path», «method», «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+ * Điểm gọi trong mã gồm «schedule», «draft», «bulkCreate».
+ * H03187 được tham chiếu từ roomBillingApi.schedule, roomBillingApi.draft.
+ */
 const write = (path, method, body, signal) => request(path, { basePath, method, body, signal });
 
+/*
+ * Giữ nhà trọ, phòng, tháng và tab đã chọn trên đường dẫn để có thể mở lại đúng phạm vi sổ thu.
+ * Nhận «propertyId» · nhà trọ, «roomId» · phòng cần xử lý, «month» · kỳ tháng, «tab» từ bên gọi.
+ * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId != null && propertyId !== ''», «roomId != null && roomId !== ''», «month».
+ * Điểm gọi chính gồm «params.set», «String», «params.toString».
+ * H03188 nhận thao tác từ E00828, E00837, E02938.
+ */
 export function roomBillingPath(propertyId, roomId, month, tab) {
   const params = new URLSearchParams();
   if (propertyId != null && propertyId !== '') params.set('propertyId', String(propertyId));
@@ -14,6 +35,12 @@ export function roomBillingPath(propertyId, roomId, month, tab) {
   return query ? `/host/billing?${query}` : '/host/billing';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId != null && propertyId !== ''».
+ * Nhận «propertyId» · nhà trọ từ bên gọi.
+ * Điểm gọi chính gồm «encodeURIComponent», «String».
+ * H03189 nhận thao tác từ E01334, E01429, E01432.
+ */
 export function billingSettingsPath(propertyId) {
   if (propertyId != null && propertyId !== '') {
     return `/host/billing/settings?propertyId=${encodeURIComponent(String(propertyId))}#receiving-accounts`;
@@ -22,31 +49,150 @@ export function billingSettingsPath(propertyId) {
 }
 
 export const roomBillingApi = {
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/room-billing → RoomBillingController.list».
+   * Nhận «propertyId» · nhà trọ, «month» · kỳ tháng, «signal» · tín hiệu hủy từ bên gọi.
+   * H03190 · A00310.
+   */
   list: (propertyId, month, signal) => request(`?${new URLSearchParams({ propertyId, month })}`, { basePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/room-billing/{id} → RoomBillingController.detail».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy từ bên gọi.
+   * H03191 · A00315.
+   */
   detail: (id, signal) => request(`/${id}`, { basePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «PUT /api/host/room-billing/schedule → RoomBillingController.schedule».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03192 · A00311.
+   */
   schedule: (body, signal) => write('/schedule', 'PUT', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «PUT /api/host/room-billing/draft → RoomBillingController.draft».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03193 nhận thao tác từ E00713, E00714, E00715 · A00312.
+   */
   draft: (body, signal) => write('/draft', 'PUT', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/bulk-create → RoomBillingController.bulkCreate».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03194 nhận thao tác từ E00703 · A00313.
+   */
   bulkCreate: (body, signal) => write('/bulk-create', 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/bulk-create-and-send → RoomBillingController.bulkCreateAndSend».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03195 nhận thao tác từ E00704 · A00314.
+   */
   bulkCreateAndSend: (body, signal) => write('/bulk-create-and-send', 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/issue → RoomBillingController.issue».
+   * Nhận «id» · định danh, «revision», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03196 nhận thao tác từ E00714, E00715, E00720 · A00316.
+   */
   issue: (id, revision, signal) => write(`/${id}/issue`, 'POST', { revision }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/cancel → RoomBillingController.cancel».
+   * Nhận «id» · định danh, «reason = ''», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03197 nhận thao tác từ E00721 · A00318.
+   */
   cancel: (id, reason = '', signal) => write(`/${id}/cancel`, 'POST', { reason }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/payments → RoomBillingController.payment».
+   * Nhận «id» · định danh, «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03198 nhận thao tác từ E00725 · A00319.
+   */
   payment: (id, body, signal) => write(`/${id}/payments`, 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/room-billing/{id}/dispatch-preview → RoomBillingController.dispatchPreview».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy từ bên gọi.
+   * H03199 được tham chiếu từ BillingSendModal · A00320.
+   */
   dispatchPreview: (id, signal) => request(`/${id}/dispatch-preview`, { basePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/dispatch-preview → RoomBillingController.batchDispatchPreview».
+   * Nhận «billIds», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03200 được tham chiếu từ BillingSendModal · A00321.
+   */
   batchDispatchPreview: (billIds, signal) => write('/dispatch-preview', 'POST', { billIds }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/send → RoomBillingController.send».
+   * Nhận «id» · định danh, «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03201 được tham chiếu từ handleConfirmSend · A00322.
+   */
   send: (id, body, signal) => write(`/${id}/send`, 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/send-email → RoomBillingController.sendEmail».
+   * Nhận «id» · định danh, «requestKey», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03202 nhận thao tác từ E00715 · A00323.
+   */
   sendEmail: (id, requestKey, signal) => write(`/${id}/send-email`, 'POST', { requestKey }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/remind-email → RoomBillingController.remindEmail».
+   * Nhận «id» · định danh, «requestKey», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03203 · A00324.
+   */
   remindEmail: (id, requestKey, signal) => write(`/${id}/remind-email`, 'POST', { requestKey }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/send-batch → RoomBillingController.sendBatch».
+   * Nhận «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03204 được tham chiếu từ handleConfirmSend · A00325.
+   */
   sendBatch: (body, signal) => write('/send-batch', 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «PATCH /api/host/room-billing/tenancies/{tenancyId}/billing-email → RoomBillingController.updateTenancyBillingEmail».
+   * Nhận «tenancyId» · đợt thuê, «email» · địa chỉ thư điện tử, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03205 nhận thao tác từ E00702.
+   */
   updateTenancyBillingEmail: (tenancyId, email, signal) =>
     write(`/tenancies/${tenancyId}/billing-email`, 'PATCH', { email }, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/proofs/{proofId}/approve → RoomBillingController.approveProof».
+   * Nhận «billId», «proofId», «body = {}», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03206 nhận thao tác từ E00726 · A00327.
+   */
   approveProof: (billId, proofId, body = {}, signal) => write(`/${billId}/proofs/${proofId}/approve`, 'POST', body, signal),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/room-billing/{id}/proofs/{proofId}/reject → RoomBillingController.rejectProof».
+   * Nhận «billId», «proofId», «body = {}», «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «write».
+   * H03207 nhận thao tác từ E00727 · A00328.
+   */
   rejectProof: (billId, proofId, body = {}, signal) => write(`/${billId}/proofs/${proofId}/reject`, 'POST', body, signal),
 };
 
 export const billingSettingsApi = {
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/host/billing-settings → HostBillingSettingsController.get».
+   * Nhận «propertyId» · nhà trọ, «signal» · tín hiệu hủy từ bên gọi.
+   * H03208 · A00126.
+   */
   get: (propertyId, signal) => request(`?${new URLSearchParams({ propertyId })}`, { basePath: settingsBasePath, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «PUT /api/host/billing-settings → HostBillingSettingsController.save».
+   * Nhận «propertyId» · nhà trọ, «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * Điểm gọi chính gồm «request», «Number».
+   */
   save: (propertyId, body, signal) =>
     request('', { basePath: settingsBasePath, method: 'PUT', body: { propertyId: Number(propertyId), ...body }, signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/billing-settings/transactions/{txId}/assign → HostBillingSettingsController.assignTransaction».
+   * Nhận «propertyId» · nhà trọ, «txId», «billId», «signal» · tín hiệu hủy từ bên gọi.
+   */
   assignTransaction: (propertyId, txId, billId, signal) =>
     request(`/transactions/${txId}/assign`, {
       basePath: settingsBasePath,
@@ -57,10 +203,36 @@ export const billingSettingsApi = {
 };
 
 export const tenantBillingApi = {
+  eligibility: signal => request('/eligibility', { basePath: '/api/tenant/bills', signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/tenant/bills → TenantBillingController.list».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * H03211 được tham chiếu từ TenantBillsPage · A00389.
+   */
   list: signal => request('', { basePath: '/api/tenant/bills', signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/tenant/bills/summary → TenantBillingController.summary».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * H03212 được tham chiếu từ TenantBillsPage · A00390.
+   */
   summary: signal => request('/summary', { basePath: '/api/tenant/bills', signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/tenant/bills/payment-history → TenantBillingController.paymentHistory».
+   * Nhận «signal» · tín hiệu hủy từ bên gọi.
+   * H03213 · A00391.
+   */
   paymentHistory: signal => request('/payment-history', { basePath: '/api/tenant/bills', signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «GET /api/tenant/bills/{id} → TenantBillingController.detail».
+   * Nhận «id» · định danh, «signal» · tín hiệu hủy từ bên gọi.
+   * H03214 · A00392.
+   */
   detail: (id, signal) => request(`/${id}`, { basePath: '/api/tenant/bills', signal }),
+  /*
+   * Đường dẫn gửi yêu cầu gồm «POST /api/tenant/bills/{id}/proofs → TenantBillingController.submitProof».
+   * Nhận «id» · định danh, «body» · nội dung gửi, «signal» · tín hiệu hủy từ bên gọi.
+   * H03215 · A00393.
+   */
   submitProof: (id, body, signal) => request(`/${id}/proofs`, { basePath: '/api/tenant/bills', method: 'POST', body, signal }),
 };
 
@@ -159,9 +331,28 @@ export const reconciliationStatusMeta = {
   },
 };
 
+/*
+ * Điểm gọi chính gồm «replace», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatVndInput».
+ * H03216 nhận thao tác từ E01314.
+ */
 export const vndDigits = value => String(value ?? '').replace(/[.\s,]/g, '');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «/^\d+$/.test(String(value))».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «test», «String», «BigInt».
+ * Điểm gọi trong mã gồm «billPaidPercent», «billTotals», «buildUnifiedRoomRows».
+ * H03217 nhận thao tác từ E01300, E01314.
+ */
 export const vndValue = value => (/^\d+$/.test(String(value)) ? BigInt(value) : 0n);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits», «!/^\d+$/.test(digits)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «vndDigits», «test», «String», «format», «BigInt».
+ * H03218 nhận thao tác từ E01300, E01310, E01329.
+ */
 export function formatVndInput(value) {
   const digits = vndDigits(value);
   if (!digits) return '';
@@ -169,11 +360,24 @@ export function formatVndInput(value) {
   return new Intl.NumberFormat('vi-VN').format(BigInt(digits));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id == null».
+ * Nhận «id» · định danh từ bên gọi.
+ * Điểm gọi chính gồm «padStart», «String».
+ * Điểm gọi trong mã gồm «filterUnifiedRoomRows», «filterBills», «buildBillsCsv».
+ * H03219 nhận thao tác từ E00715.
+ */
 export function formatBillCode(id) {
   if (id == null) return '#—';
   return `#${String(id).padStart(3, '0')}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «/^P\./i.test(raw)», «/^phòng\s+/i.test(raw)».
+ * Nhận «roomNumber» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «raw.slice», «raw.replace».
+ * Điểm gọi trong mã gồm «filterUnifiedRoomRows», «filterBills», «buildBillsCsv».
+ */
 /**
  * Formats room numbers cleanly without duplicating "P." (e.g. "P.102" -> "P.102", "102" -> "P.102", "Phòng 102" -> "P.102").
  */
@@ -185,12 +389,24 @@ export function formatRoomCode(roomNumber) {
   return `P.${raw}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}$/.test(month || '')».
+ * Nhận «month» · kỳ tháng từ bên gọi.
+ * Điểm gọi chính gồm «test», «month.split».
+ * Điểm gọi trong mã gồm «buildBillsCsv».
+ * H03221 được tham chiếu từ downloadHostInvoicePdf, RoomBillingPage.
+ */
 export function formatBillingMonth(month) {
   if (!/^\d{4}-\d{2}$/.test(month || '')) return month || '';
   const [year, m] = month.split('-');
   return `${m}/${year}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}$/.test(month || '')».
+ * Nhận «month» · kỳ tháng từ bên gọi.
+ * Điểm gọi chính gồm «test», «month.split», «Number», «getDate», «padStart», «String».
+ */
 export function monthDateRangeLabel(month) {
   if (!/^\d{4}-\d{2}$/.test(month || '')) return '';
   const [yearStr, monthStr] = month.split('-');
@@ -200,6 +416,12 @@ export function monthDateRangeLabel(month) {
   return `01/${monthStr}/${yearStr} – ${String(lastDay).padStart(2, '0')}/${monthStr}/${yearStr}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bill || bill.status === 'DRAFT'», «total <= 0n», «paid >= total».
+ * Nhận «bill» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue», «Number».
+ * H03223 được tham chiếu từ BillingDetailDrawer, BillingInvoiceTable.
+ */
 export function billPaidPercent(bill) {
   if (!bill || bill.status === 'DRAFT') return 0;
   const total = vndValue(bill.totalAmount);
@@ -210,6 +432,11 @@ export function billPaidPercent(bill) {
   return Number((paid * 100n) / total);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!totals || totals.total <= 0n», «totals.paid >= totals.total», «Number.isInteger(percent)».
+ * Nhận «totals» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «replace», «percent.toFixed».
+ */
 /**
  * Computes exact collection percentage with 1 decimal place in Vietnamese locale (e.g. "12,8%").
  */
@@ -228,6 +455,11 @@ export function billCollectionRate(totals) {
   return { percent, label };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «vndValue(bill.outstanding) > 0n», «bill.overdue».
+ * Nhận «bills» từ bên gọi.
+ * Điểm gọi chính gồm «reduce», «filter», «vndValue».
+ */
 /**
  * Totals strictly exclude DRAFT and CANCELLED bills (only officially active issued bills count toward debt/revenue KPIs).
  */
@@ -247,6 +479,11 @@ export function billTotals(bills) {
     );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «c.mainBillId», «c.utilityBillId», «mainBill».
+ * Nhận «candidates = []», «bills = []», «month = ''» từ bên gọi.
+ * Điểm gọi chính gồm «map», «billById.get», «usedBillIds.add», «vndValue», «rows.push», «usedBillIds.has».
+ */
 /**
  * Merges active room tenancy candidates and period bills into unified room-centric rows
  * for the redesigned "Hóa đơn & công nợ" table.
@@ -321,6 +558,11 @@ export function buildUnifiedRoomRows(candidates = [], bills = [], month = '') {
   return rows;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «c.mainBillId», «mainBill», «!mainBill && c.coveringBill».
+ * Nhận «candidates = []», «bills = []», «month = ''» từ bên gọi.
+ * Điểm gọi chính gồm «map», «billById.get», «usedBillIds.add», «Boolean», «vndValue», «filter».
+ */
 /**
  * Builds rows strictly for the "Tiền phòng & dịch vụ" tab (RENT_AND_SERVICE).
  * Excludes UTILITIES bills; preserves LEGACY_COMBINED bills only when viewable under "Hóa đơn trước đây".
@@ -516,6 +758,11 @@ export function buildRentServiceRows(candidates = [], bills = [], month = '') {
   return rows;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «c.utilityBillId», «!utilBill && c.legacyCombinedBillId», «utilBill».
+ * Nhận «candidates = []», «bills = []», «month = ''» từ bên gọi.
+ * Điểm gọi chính gồm «map», «billById.get», «usedBillIds.add», «vndValue», «rows.push», «usedBillIds.has».
+ */
 /**
  * Builds rows strictly for the "Tiền điện & nước" tab (UTILITIES).
  * Completely independent from rent cycle & rent invoices.
@@ -607,6 +854,11 @@ export function buildUtilityRows(candidates = [], bills = [], month = '') {
   return rows;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roomFilter && String(row.roomId) !== String(roomFilter)», «status && status !== 'ALL'», «status === 'NEEDS_BILL'».
+ * Nhận «rows», «{ roomFilter = '', status = 'ALL', emailStatus = 'ALL', query = '' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «query.trim», «filter», «String», «Boolean», «formatBillCode».
+ */
 export function filterUnifiedRoomRows(
   rows,
   { roomFilter = '', status = 'ALL', emailStatus = 'ALL', query = '' } = {}
@@ -664,6 +916,11 @@ export function filterUnifiedRoomRows(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!candidate», «candidate.issue», «!candidate.mainBillId».
+ * Nhận «candidate» từ bên gọi.
+ * Điểm gọi chính gồm «vndValue».
+ */
 /**
  * Determines whether a tenancy candidate requires billing action for this period:
  * - No main bill created yet (or has tenancy issue requiring attention), OR
@@ -685,6 +942,11 @@ export function candidateNeedsBilling(candidate) {
   return false;
 }
 
+/*
+ * Điểm gọi chính gồm «Boolean», «vndValue».
+ * Nhận «candidate» từ bên gọi.
+ * H03231 được tham chiếu từ BillingPendingList.
+ */
 export function candidateNeedsSupplementalUtilities(candidate) {
   return Boolean(
     candidate &&
@@ -697,12 +959,23 @@ export function candidateNeedsSupplementalUtilities(candidate) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bill || bill.status === 'DRAFT'», «bill.viewedAt».
+ * Nhận «bill» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterBills», «buildBillsCsv».
+ * H03232 được tham chiếu từ filterBills, buildBillsCsv.
+ */
 export function effectiveDispatchStatus(bill) {
   if (!bill || bill.status === 'DRAFT') return 'DRAFT';
   if (bill.viewedAt) return 'VIEWED';
   return bill.dispatchStatus || 'NOT_SENT';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'EARLIER'», «roomFilter && String(bill.roomId) !== String(roomFilter)», «status !== 'ALL' && status !== 'EARLIER'».
+ * Nhận «bills», «earlierDebt», «{ roomFilter = '', status = 'ALL', dispatchStatus = 'ALL', query = '' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «toLowerCase», «query.trim», «source.filter», «String», «effectiveDispatchStatus», «formatBillCode».
+ */
 export function filterBills(
   bills,
   earlierDebt,
@@ -737,19 +1010,43 @@ export function filterBills(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isInteger(day) || day < 29 || day > 31», «day === 31».
+ * Nhận «dueDay» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * H03234 được tham chiếu từ BillingScheduleDrawer.
+ */
 export function describeDueDayRule(dueDay) {
   const day = Number(dueDay);
   if (!Number.isInteger(day) || day < 29 || day > 31) return '';
   return `Quy tắc ngày cuối tháng: với các tháng không có ngày ${day} (ví dụ tháng 2${day === 31 ? ', 4, 6, 9, 11' : ''}), hạn thu sẽ tự động áp dụng vào ngày cuối cùng của tháng đó.`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «n === 1».
+ * Nhận «cycleMonths» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * H03235 được tham chiếu từ BillingDraftDrawer, BillingPendingList.
+ */
 export function describeCycle(cycleMonths) {
   const n = Number(cycleMonths);
   if (n === 1) return 'Hằng tháng';
   return `Mỗi ${n} tháng`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.kind === 'UTILITIES'», «bill.overdue», «bill.status === 'DRAFT'».
+ * Nhận «bills», «{ propertyName = '', month = '' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «map», «formatBillCode», «formatRoomCode», «formatBillingMonth», «effectiveDispatchStatus», «join».
+ * Điểm gọi trong mã gồm «downloadBillsCsv».
+ * H03236 được tham chiếu từ downloadBillsCsv.
+ */
 export function buildBillsCsv(bills, { propertyName = '', month = '' } = {}) {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «/[",\n\r]/.test(str)».
+   * Nhận «value» từ bên gọi.
+   * Điểm gọi chính gồm «String», «test», «str.replace».
+   */
   const escape = value => {
     const str = String(value ?? '');
     return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
@@ -795,6 +1092,12 @@ export function buildBillsCsv(bills, { propertyName = '', month = '' } = {}) {
   return '\uFEFF' + [header, ...rows].map(cols => cols.map(escape).join(',')).join('\r\n');
 }
 
+/*
+ * Điểm gọi chính gồm «buildBillsCsv», «URL.createObjectURL», «document.createElement», «a.click», «URL.revokeObjectURL».
+ * Nhận «bills», «meta» từ bên gọi.
+ * Các lời gọi cập nhật gồm «setTimeout».
+ * H03238 được tham chiếu từ handleExportReport.
+ */
 export function downloadBillsCsv(bills, meta) {
   const csv = buildBillsCsv(bills, meta);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -806,6 +1109,11 @@ export function downloadBillsCsv(bills, meta) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «globalThis.crypto?.randomUUID».
+ * Điểm gọi chính gồm «globalThis.crypto.randomUUID», «globalThis.crypto.getRandomValues», «join», «map», «padStart», «value.toString».
+ * H03239 nhận thao tác từ E00715, E01314.
+ */
 export function paymentKey() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));

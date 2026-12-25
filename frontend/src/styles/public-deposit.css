@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho đặt cọc với nhóm bộ chọn như «.pbd-shell», «.modal-overlay», «.pbd-topbar», «.pbd-topbar-inner».
+ * Được tham chiếu từ «RoomDepositPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * public-deposit.css · F00752 · docs/modules/M02.md.
+ */
 /* ==========================================================================
    NESTHUB — PUBLIC ROOM BOOKING & DEPOSIT (MOBILE-FIRST DESIGN SYSTEM)
    Tokens: #0F766E / #115E59 / #E6F5F1 / #F8FAFC / #FFFFFF / #0F172A / #64748B

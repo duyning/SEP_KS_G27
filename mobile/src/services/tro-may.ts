@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác «tro-may» cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts», «auth.ts», «room-search.ts».
+ * Được tham chiếu từ «tro-may-bottom-sheet.tsx», «tro-may-floating-assistant.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TroMayCriteria», «TroMayMatch», «TroMayRecommendationItem», «TroMayRecommendationResult», «TroMayApiError», «constructor», «formatTroMayScore».
+ * tro-may.ts · F01209 · docs/modules/M04.md.
+ */
 import {
   AMENITY_LABELS,
   getApiBase,
@@ -21,6 +29,7 @@ export const TRO_MAY_EXAMPLE_PROMPTS: readonly string[] = [
   'Phòng có bếp riêng và giờ giấc tự do.',
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface TroMayCriteria {
   minBudget: number | null;
   maxBudget: number | null;
@@ -31,16 +40,19 @@ export interface TroMayCriteria {
   amenities: string[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface TroMayMatch {
   score: number;
   matchedCriteria: string[];
   unmatchedCriteria: string[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface TroMayRecommendationItem extends AccommodationSummary {
   match: TroMayMatch;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export type TroMayRecommendationResult =
   | {
       status: 'CLARIFY';
@@ -61,10 +73,15 @@ export type TroMayRecommendationResult =
       items: TroMayRecommendationItem[];
     };
 
+/* Tổ chức phương thức và trạng thái cho khởi chạy, giao diện chung và kiểm thử. */
 export class TroMayApiError extends Error {
   readonly status: number;
   readonly showFilters: boolean;
 
+  /*
+   * Xử lý «constructor» trong phạm vi «tro-may.ts».
+   * Nhận «message: string», «status = 0» từ bên gọi.
+   */
   constructor(message: string, status = 0) {
     super(message);
     this.name = 'TroMayApiError';
@@ -97,14 +114,31 @@ const EXTRA_AMENITY_LABELS: Record<string, string> = {
 const SCORE_FORMATTER = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const MONEY_FORMATTER = new Intl.NumberFormat('vi-VN');
 
+/*
+ * Điểm gọi chính gồm «SCORE_FORMATTER.format».
+ * Nhận «score: number» từ bên gọi.
+ * H05786 được tham chiếu từ RecommendationRoomCard.
+ */
 export function formatTroMayScore(score: number): string {
   return SCORE_FORMATTER.format(score);
 }
 
+/*
+ * Điểm gọi chính gồm «MONEY_FORMATTER.format».
+ * Nhận «amount: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «formatTroMayCriterionLabel».
+ * H05787 được tham chiếu từ formatTroMayCriterionLabel.
+ */
 function formatMoney(amount: number): string {
   return `${MONEY_FORMATTER.format(Math.round(amount))}đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «key», «criteria.minBudget == null && criteria.maxBudget != null», «criteria.minBudget != null && criteria.maxBudget == null».
+ * Nhận «key: string», «criteria: TroMayCriteria» từ bên gọi.
+ * Điểm gọi chính gồm «LOCATIONS.find», «formatMoney», «ROOM_TYPES.find», «SCORE_FORMATTER.format».
+ * H05788 được tham chiếu từ RecommendationRoomCard.
+ */
 export function formatTroMayCriterionLabel(key: string, criteria: TroMayCriteria): string {
   switch (key) {
     case 'location':
@@ -136,6 +170,13 @@ export function formatTroMayCriterionLabel(key: string, criteria: TroMayCriteria
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!question».
+ * Nhận «priorClarification: string», «question?: string | null», «answer?: string» từ bên gọi.
+ * Điểm gọi chính gồm «priorClarification.trim», «join», «filter», «question.trim», «trim».
+ * Điểm gọi trong mã gồm «validateTroMayInput».
+ * H05789 được tham chiếu từ validateTroMayInput.
+ */
 export function buildClarificationContext(
   priorClarification: string,
   question?: string | null,
@@ -147,6 +188,12 @@ export function buildClarificationContext(
     .join('\n');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!description», «description.length > TRO_MAY_DESCRIPTION_LIMIT», «params.question && !(params.answer || '').trim()».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «params.description.trim», «TRO_MAY_DESCRIPTION_LIMIT.toLocaleString», «trim», «buildClarificationContext».
+ * H05790 được tham chiếu từ handleSubmit.
+ */
 export function validateTroMayInput(params: {
   description: string;
   question?: string | null;
@@ -177,6 +224,12 @@ export function validateTroMayInput(params: {
   return { ok: true, description, clarification };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!item || typeof item !== 'object'».
+ * Nhận «item: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «isValidRecommendationItem».
+ * H05791 được tham chiếu từ isValidRecommendationItem.
+ */
 function isValidAccommodation(item: unknown): item is AccommodationSummary {
   if (!item || typeof item !== 'object') return false;
   const v = item as Record<string, unknown>;
@@ -201,6 +254,13 @@ function isValidAccommodation(item: unknown): item is AccommodationSummary {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value || typeof value !== 'object'».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «c.amenities.every».
+ * Điểm gọi trong mã gồm «isValidRecommendationResult».
+ * H05792 được tham chiếu từ isValidRecommendationResult.
+ */
 function isValidCriteria(value: unknown): value is TroMayCriteria {
   if (!value || typeof value !== 'object') return false;
   const c = value as Record<string, unknown>;
@@ -219,6 +279,13 @@ function isValidCriteria(value: unknown): value is TroMayCriteria {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidAccommodation(item) || item.availableRooms < 1», «biểu thức tại chỗ», «criteria.location !== 'all'».
+ * Nhận «item: unknown», «criteria: TroMayCriteria» từ bên gọi.
+ * Điểm gọi chính gồm «isValidAccommodation», «expected.every», «keys.has».
+ * Điểm gọi trong mã gồm «isValidRecommendationResult».
+ * H05793 được tham chiếu từ isValidRecommendationResult.
+ */
 function isValidRecommendationItem(
   item: unknown,
   criteria: TroMayCriteria
@@ -255,6 +322,13 @@ function isValidRecommendationItem(
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!data || typeof data !== 'object'», «!Array.isArray(d.items) || d.items.length > TRO_MAY_MAX_RESULTS», «d.status === 'CLARIFY'».
+ * Nhận «data: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «d.question.trim», «isValidCriteria», «d.items.every», «isValidRecommendationItem».
+ * Điểm gọi trong mã gồm «requestTroMayRecommendations».
+ * H05794 được tham chiếu từ requestTroMayRecommendations.
+ */
 export function isValidRecommendationResult(
   data: unknown
 ): data is TroMayRecommendationResult {
@@ -278,6 +352,11 @@ export function isValidRecommendationResult(
   return false;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «criteria.amenities.length».
+ * Nhận «criteria: TroMayCriteria» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFilters», «criteria.amenities.join».
+ */
 /**
  * Maps AI-extracted criteria into NestHub's Explore SearchFilters so users can
  * continue browsing / refining in the standard Search & Map flow.
@@ -297,6 +376,7 @@ export function criteriaToSearchFilters(criteria: TroMayCriteria): SearchFilters
   });
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface TroMayVisibilityInput {
   segments: readonly string[];
   isHostMode: boolean;
@@ -306,6 +386,10 @@ export interface TroMayVisibilityInput {
   sheetOpen: boolean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «input.isHostMode», «input.userRole === 'STAFF' || input.userRole === 'ADMIN'», «input.keyboardOpen».
+ * Nhận «input: TroMayVisibilityInput» từ bên gọi.
+ */
 /**
  * Pure visibility rule for the single Floating Trọ Mây Assistant:
  * - Visible ONLY on Tenant Home ((main)/home) and Explore ((main)/explore).
@@ -324,6 +408,13 @@ export function shouldShowTroMayFloating(input: TroMayVisibilityInput): boolean 
   return second === 'home' || second === 'explore';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «signal?.aborted», «err instanceof Error».
+ * Nhận «description: string», «clarification: string», «signal?: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «tokenStore.get», «requestJson», «getApiBase», «description.trim», «clarification.trim», «isValidRecommendationResult».
+ * Xử lý lỗi qua «TroMayApiError», «err», «throw».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 /**
  * Calls NestHub's existing Spring Boot AI recommendation endpoint:
  * POST /api/properties/recommendations

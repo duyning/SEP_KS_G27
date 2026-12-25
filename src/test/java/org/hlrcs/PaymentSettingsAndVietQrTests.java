@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Kiểm thử.
+ * Bao phủ các hành vi của thanh toán · cấu hình · mã QR qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomTenancy.java», «UserRole.java», «UserStatus.java», «VietQrPayloadValidator.java», «BankAccountRepository.java», «InvoicePaymentSnapshotRepository.java», «PaymentAuditLogRepository.java».
+ * Điểm đọc đầu tiên gồm «PaymentSettingsAndVietQrTests», «createUser», «RoomFixture», «createPropertyWithRoom101», «callJson», «callBytes», «decodeQrPngBytes».
+ * PaymentSettingsAndVietQrTests.java · F01922 · docs/modules/M02.md. Bảng liên quan gồm users, properties, room_types, rooms.
+ */
 package org.hlrcs;
 
 import com.google.zxing.BinaryBitmap;
@@ -38,6 +45,7 @@ import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của thanh toán · cấu hình · mã QR. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.maps.vietmap.enabled=false"})
 @ActiveProfiles("test")
 @TestPropertySource("classpath:application-test.properties")
@@ -60,6 +68,13 @@ class PaymentSettingsAndVietQrTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID», «passwordEncoder.encode».
+     * Đầu vào gồm «role» (UserRole), «name» · tên (String), «phone» · điện thoại (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     * H09844 · users.
+     */
     private User createUser(UserRole role, String name, String phone) {
         return users.save(User.builder()
                 .email("pay-" + UUID.randomUUID() + "@test.invalid")
@@ -71,8 +86,16 @@ class PaymentSettingsAndVietQrTests {
                 .build());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý phòng. */
     private record RoomFixture(Property property, Room room, RoomTenancy tenancy) {}
 
+    /*
+     * Thao tác chính đi qua «properties.save», «Property.builder», «roomTypes.save», «RoomType.builder», «rooms.save».
+     * Đầu vào gồm «owner» (User), «propName» (String), «tenantName» (String), «tenantPhone» (String), «monthlyRent» (BigDecimal), «monthStart» (LocalDate).
+     * Trả về «RoomFixture».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     * H09845 · properties, room_types, rooms.
+     */
     private RoomFixture createPropertyWithRoom101(User owner, String propName, String tenantName, String tenantPhone,
                                                   BigDecimal monthlyRent, LocalDate monthStart) {
         var prop = properties.save(Property.builder()
@@ -99,6 +122,12 @@ class PaymentSettingsAndVietQrTests {
         return new RoomFixture(prop, room, tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite», «PaymentSettingsAndVietQrTests.draftAndIssue».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -108,6 +137,12 @@ class PaymentSettingsAndVietQrTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «path» (String).
+     * Trả về «HttpResponse<byte[]>».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     */
     private HttpResponse<byte[]> callBytes(String token, String path) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path))
                 .GET();
@@ -115,6 +150,12 @@ class PaymentSettingsAndVietQrTests {
         return http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray());
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.read», «assertNotNull».
+     * Đầu vào gồm «pngBytes» (byte[]).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     */
     private String decodeQrPngBytes(byte[] pngBytes) throws Exception {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(pngBytes));
         assertNotNull(image, "QR PNG image must be readable");
@@ -123,6 +164,11 @@ class PaymentSettingsAndVietQrTests {
         return new QRCodeReader().decode(bitmap, Map.of(com.google.zxing.DecodeHintType.TRY_HARDER, Boolean.TRUE)).getText();
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.now», «ZoneId.of», «ym.atDay», «LocalDate.now», «createUser».
+     * Có nhánh phát sinh «RuntimeException».
+     * H09849 · bank_accounts, invoice_payment_snapshots, room_tenancies. T01003 đối chiếu qua assertEquals, assertTrue, assertFalse.
+     */
     @Test
     void fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite() throws Exception {
         YearMonth ym = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -475,6 +521,12 @@ class PaymentSettingsAndVietQrTests {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «callJson», «fix.property», «fix.room», «fix.tenancy», «ym.toString».
+     * Đầu vào gồm «token» (String), «fix» (RoomFixture), «ym» (YearMonth), «rent» (BigDecimal).
+     * Trả về «long» với các giá trị trực tiếp như «billId».
+     * Điểm gọi trong mã gồm «PaymentSettingsAndVietQrTests.fullMultiTenantPaymentSettingsDynamicVietQrSnapshotsAndSecuritySuite».
+     */
     private long draftAndIssue(String token, RoomFixture fix, YearMonth ym, BigDecimal rent) throws Exception {
         var draftRes = callJson(token, "PUT", "/api/host/room-billing/draft", Map.of(
                 "period", Map.of(

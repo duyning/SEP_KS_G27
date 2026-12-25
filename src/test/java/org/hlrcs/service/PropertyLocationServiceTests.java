@@ -1,3 +1,10 @@
+/*
+ * Module Bản đồ và địa chỉ · Kiểm thử.
+ * Bao phủ các hành vi của nhà trọ · vị trí · dịch vụ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «PropertyLocationServiceTests», «start», «stop», «service», «parsesOnlyExactCoordinatesAndRejectsArbitraryOutboundTargets», «returnsProviderSuggestionsAndCachesUserTriggeredLookups», «shortGoogleLinkCanReturnAnAddressWithoutInventingACoordinate».
+ * PropertyLocationServiceTests.java · F01980 · docs/modules/M09.md.
+ */
 package org.hlrcs.service;
 
 import com.sun.net.httpserver.HttpServer;
@@ -17,10 +24,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/* Kiểm thử các trường hợp của nhà trọ · vị trí · dịch vụ. */
 class PropertyLocationServiceTests {
     private HttpServer provider;
     private String base;
     private final AtomicInteger reverseCalls=new AtomicInteger(), nearbyCalls=new AtomicInteger();
+    /* Thao tác chính đi qua «HttpServer.create», «provider.createContext», «reverseCalls.incrementAndGet», «assertTrue», «exchange.getRequestHeaders». */
     @BeforeEach void start() throws Exception {
         provider=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         provider.createContext("/reverse",exchange->{
@@ -36,9 +45,16 @@ class PropertyLocationServiceTests {
         });
         provider.start();base="http://127.0.0.1:"+provider.getAddress().getPort();
     }
+    /* Thao tác chính đi qua «provider.stop». */
     @AfterEach void stop(){provider.stop(0);}
+    /*
+     * Xử lý «service» trong phạm vi dịch vụ.
+     * Trả về «PropertyLocationService».
+     * Điểm gọi trong mã gồm «PropertyLocationServiceTests.returnsProviderSuggestionsAndCachesUserTriggeredLookups».
+     */
     private PropertyLocationService service(){return new PropertyLocationService(new ObjectMapper(),base+"/reverse",base+"/nearby","NestHub-tests/1.0","nominatim");}
 
+    /* Thao tác chính đi qua «assertArrayEquals», «PropertyLocationService.coordinates», «assertNull», «assertThrows». T01227 đối chiếu qua assertArrayEquals, assertNull, assertThrows. */
     @Test void parsesOnlyExactCoordinatesAndRejectsArbitraryOutboundTargets(){
         assertArrayEquals(new double[]{21.0124167,105.5252892},PropertyLocationService.coordinates("https://www.google.com/maps/place/FPT/data=!3d21.0124167!4d105.5252892"));
         assertArrayEquals(new double[]{0,0},PropertyLocationService.coordinates("0,0"));
@@ -47,6 +63,7 @@ class PropertyLocationServiceTests {
         for(var value:new String[]{"https://127.0.0.1/?q=21,105","https://google.com.evil.test/?q=21,105","http://maps.google.com/?q=21,105","https://user:pass@google.com/?q=21,105","https://maps.google.com:8443/?q=21,105","91,105","21,181","NaN,105","https://google.com/?q=%XX"})
             assertThrows(BadRequestException.class,()->PropertyLocationService.coordinates(value),value);
     }
+    /* Thao tác chính đi qua «service», «service.lookup», «assertEquals», «result.addressDetail», «result.commune». T01228 đối chiếu qua assertEquals, assertTrue. */
     @Test void returnsProviderSuggestionsAndCachesUserTriggeredLookups(){
         var service=service();var result=service.lookup("21.0188,105.5215");
         assertEquals("Số 12, Tân Xã, Hà Nội",result.addressDetail());assertEquals("Tân Xã",result.commune());
@@ -55,6 +72,7 @@ class PropertyLocationServiceTests {
         assertEquals(result,service.lookup("21.0188,105.5215"));assertEquals(1,reverseCalls.get());assertEquals(1,nearbyCalls.get());
         assertEquals(result.places(),service.nearby(21.0188,105.5215).places());
     }
+    /* Thao tác chính đi qua «mock», «when», «redirect.statusCode», «redirect.body», «InputStream.nullInputStream». T01229 đối chiếu qua assertEquals, assertNull, verify. Thiết lập phụ thuộc qua mock, when. */
     @Test void shortGoogleLinkCanReturnAnAddressWithoutInventingACoordinate() throws Exception {
         var http = mock(HttpClient.class);
         HttpResponse<InputStream> redirect = mock(HttpResponse.class);
@@ -73,12 +91,14 @@ class PropertyLocationServiceTests {
         assertThrows(BadRequestException.class, () -> service.lookupMobile("https://www.google.com/?q=Eco+Hostel"));
         assertThrows(BadRequestException.class, () -> service.lookupMobile("https://www.google.com/maps/@21,105,15z"));
     }
+    /* Thao tác chính đi qua «service.lookup», «assertEquals», «result.latitude», «result.longitude», «assertNull». T01230 đối chiếu qua assertEquals, assertNull, assertTrue. */
     @Test void providerFailureDoesNotLoseTheSelectedCoordinatesOrInventAddress(){
         var service=new PropertyLocationService(new ObjectMapper(),base+"/missing",base+"/missing","NestHub-tests/1.0","nominatim");
         var result=service.lookup("21.0188,105.5215");assertEquals(21.0188,result.latitude());assertEquals(105.5215,result.longitude());
         assertNull(result.addressDetail());assertNull(result.commune());assertNull(result.nearby());assertTrue(result.places().isEmpty());assertFalse(result.warnings().isEmpty());
         assertThrows(BadRequestException.class,()->service.nearby(91,105));
     }
+    /* Thao tác chính đi qua «provider.createContext», «exchange.sendResponseHeaders», «exchange.getResponseBody», «out.write», «service.lookup». T01231 đối chiếu qua assertEquals, assertFalse. */
     @Test void photonUsesStreetAndAdministrativeFieldsInsteadOfInventingAHouseAddress() throws Exception {
         provider.createContext("/photon",exchange->{
             byte[] body="{\"features\":[{\"properties\":{\"osm_type\":\"N\",\"osm_id\":7,\"osm_key\":\"amenity\",\"osm_value\":\"school\",\"name\":\"Trường Bình Yên\",\"street\":\"Đường N16\",\"locality\":\"Tân Xã\",\"city\":\"Hà Nội\"},\"geometry\":{\"coordinates\":[105.5215,21.0189]}}]}".getBytes(StandardCharsets.UTF_8);
@@ -92,6 +112,7 @@ class PropertyLocationServiceTests {
         assertFalse(result.addressDetail().contains("Trường"));
     }
 
+    /* Thao tác chính đi qua «provider.createContext», «assertTrue», «exchange.getRequestURI», «exchange.sendResponseHeaders», «exchange.getResponseBody». T01232 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test void luxuryLivingGoogleLinkFillsHaBangFromCurrentPhotonAdministrativeName() {
         provider.createContext("/ha-bang",exchange->{
             assertTrue(exchange.getRequestURI().getQuery().contains("lat=21.0196169"));
@@ -111,6 +132,7 @@ class PropertyLocationServiceTests {
         assertFalse(result.warnings().stream().anyMatch(warning->warning.contains("Chưa đối chiếu")));
     }
 
+    /* Thao tác chính đi qua «assertEquals», «PropertyAreas.fromAdministrativeNames», «java.util.List.of», «assertNull». T01233 đối chiếu qua assertEquals, assertNull. */
     @Test void administrativeAreaMatchingSupportsCurrentNamesWithoutGuessingAmbiguousAreas() {
         assertEquals("Hòa Lạc",PropertyAreas.fromAdministrativeNames(java.util.List.of("Xã Hòa Lạc", "Hà Nội")));
         assertEquals("Hạ Bằng",PropertyAreas.fromAdministrativeNames(java.util.List.of("Xa Ha Bang")));
@@ -120,6 +142,7 @@ class PropertyLocationServiceTests {
         assertNull(PropertyAreas.fromAdministrativeNames(java.util.List.of("Bình Yênabc")));
     }
 
+    /* Thao tác chính đi qua «java.util.List.of», «assertDoesNotThrow», «registrations.validate». T01234 đối chiếu qua assertDoesNotThrow. */
     @Test void registrationAcceptsTheAreasSuggestedByCurrentMapData() {
         var registrations=new PropertyRegistrationService(null,null,null,null,null,null,null,null);
         for(var commune:java.util.List.of("Hạ Bằng","Hòa Lạc")){
@@ -131,6 +154,7 @@ class PropertyLocationServiceTests {
         }
     }
 
+    /* Thao tác chính đi qua «provider.createContext», «searchCalls.incrementAndGet», «assertTrue», «exchange.getRequestURI», «exchange.sendResponseHeaders». T01235 đối chiếu qua assertTrue, assertEquals, assertThrows. */
     @Test void publicSearchAndReverseUsePhotonCacheAndFailSafely() {
         var searchCalls = new AtomicInteger();
         provider.createContext("/photon-public/api", exchange -> {

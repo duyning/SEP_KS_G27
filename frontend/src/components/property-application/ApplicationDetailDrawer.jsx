@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «ApplicationDetailDrawer».
+ * Phụ thuộc nội bộ gồm «ApplicationStatusBadge.jsx», «application-status.js», «host.js», «property-registration.js».
+ * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ApplicationDetailDrawer», «onKeyDown».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ApplicationDetailDrawer.jsx · F00368 · docs/modules/M05.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -31,14 +40,30 @@ const DOC_LABELS = {
   FIRE_SAFETY: 'Chứng nhận an toàn PCCC',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!open», «!open || !record?.photos?.length», «!photo?.documentId».
+ * Nhận «{ open, record, loading = false, onClose }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [open, onClose]», «useEffect [open, record?.photos]».
+ * Điểm gọi chính gồm «useRef», «useState», «document.addEventListener», «requestAnimationFrame», «closeRef.current.focus», «catch».
+ * Các lời gọi cập nhật gồm «setPhotoUrls».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ApplicationDetailDrawer({ open, record, loading = false, onClose }) {
+  /* Giữ «closeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const closeRef = useRef(null);
+  /* Trạng thái «photoUrls» được cập nhật qua «setPhotoUrls» trong «ApplicationDetailDrawer». */
   const [photoUrls, setPhotoUrls] = useState({});
 
+  /* Hiệu ứng liên quan đến «onClose», «document.addEventListener», «requestAnimationFrame» khi phụ thuộc thay đổi, gồm «open», «onClose». Hàm trả về phụ trách dọn dẹp. K01772 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!open) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «onClose».
+     */
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
     };
@@ -51,6 +76,7 @@ export default function ApplicationDetailDrawer({ open, record, loading = false,
     };
   }, [open, onClose]);
 
+  /* Hiệu ứng liên quan đến «setPhotoUrls», «catch», «then» khi phụ thuộc thay đổi, gồm «open», «record.photos». Hàm trả về phụ trách dọn dẹp. K01773 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!open || !record?.photos?.length) {
       setPhotoUrls({});
@@ -99,7 +125,7 @@ export default function ApplicationDetailDrawer({ open, record, loading = false,
     <div
       className="pas-drawer-backdrop"
       role="presentation"
-      onClick={(event) => {
+      /* onClick của div chuyển tới onClose. E01949. Tra nơi truyền E01970. */ onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -123,7 +149,7 @@ export default function ApplicationDetailDrawer({ open, record, loading = false,
             type="button"
             className="pas-drawer-close"
             aria-label="Đóng chi tiết hồ sơ"
-            onClick={onClose}
+            /* «Đóng chi tiết hồ sơ» · điểm xử lý onClose. E01950. Tra nơi truyền E01970. */ onClick={onClose}
           >
             <X size={20} />
           </button>
@@ -304,18 +330,18 @@ export default function ApplicationDetailDrawer({ open, record, loading = false,
           {meta.canEdit && record.registrationId != null ? (
             <Link
               className="pas-btn pas-btn-primary"
-              to={`/host/property/edit?registrationId=${record.registrationId}`}
+              /* Đích theo to · hiển thị phụ thuộc nhánh của meta.canEdit && record.registrationId != null. E01951. */ to={`/host/property/edit?registrationId=${record.registrationId}`}
             >
               <Pencil size={15} aria-hidden="true" />
               <span>{status === 'NEEDS_SUPPLEMENT' ? 'Bổ sung hồ sơ' : 'Chỉnh sửa & Gửi lại'}</span>
             </Link>
           ) : (
-            <Link className="pas-btn pas-btn-secondary" to={fullDetailHref} onClick={onClose}>
+            <Link className="pas-btn pas-btn-secondary" /* Đích theo to · hiển thị phụ thuộc nhánh của meta.canEdit && record.registrationId != null. E01952. */ to={fullDetailHref} /* hiển thị phụ thuộc nhánh của meta.canEdit && record.registrationId != null. E01953. Tra nơi truyền E01970. */ onClick={onClose}>
               <ExternalLink size={15} aria-hidden="true" />
               <span>Mở trong Nhà trọ của tôi</span>
             </Link>
           )}
-          <button type="button" className="pas-btn pas-btn-secondary" onClick={onClose}>
+          <button type="button" className="pas-btn pas-btn-secondary" /* «Đóng» · điểm xử lý onClose. E01954. Tra nơi truyền E01970. */ onClick={onClose}>
             Đóng
           </button>
         </footer>

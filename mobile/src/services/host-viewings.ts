@@ -1,21 +1,35 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.ts», «host.ts».
+ * Được tham chiếu từ «viewing.tsx», «host-appointment-calendar.tsx», «host-viewing-card.tsx», «host-viewing-sheets.tsx», «viewings-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostViewingStatus», «HostViewingStatusFilter», «HostViewingSort», «HostPropertySummary», «HostViewingsPayload», «HostViewingStatusMeta», «pad2».
+ * host-viewings.ts · F01166 · docs/modules/M11.md.
+ */
 import { hostRequest, HostError, type HostViewing } from './host';
 import { tokenStore } from './auth';
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export type HostViewingStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export type HostViewingStatusFilter = 'ALL' | 'PROCESSED' | HostViewingStatus;
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export type HostViewingSort = 'time-asc' | 'time-desc' | 'newest';
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · nhà trọ. */
 export interface HostPropertySummary {
   propertyId: number;
   name: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ. */
 export interface HostViewingsPayload {
   properties: HostPropertySummary[];
   pendingRegistrationCount: number;
   viewings: HostViewing[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export interface HostViewingStatusMeta {
   label: string;
   headline: string;
@@ -111,10 +125,22 @@ export const WEEKDAY_HEADERS_MON_FIRST = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'C
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 
+/*
+ * Điểm gọi chính gồm «padStart», «String».
+ * Nhận «n: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «extractDateKey», «extractTimeHHmm», «getTodayVietnamKey».
+ * H05357 được tham chiếu từ extractDateKey, extractTimeHHmm.
+ */
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize», «String».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «filterAndSortDayViewings».
+ * H05358 được tham chiếu từ filterAndSortDayViewings.
+ */
 function foldVi(value?: string | null): string {
   return String(value || '')
     .normalize('NFD')
@@ -124,6 +150,11 @@ function foldVi(value?: string | null): string {
     .trim();
 }
 
+/*
+ * Đọc hoặc tra cứu «getHostViewingStatusMeta» trong phạm vi chủ trọ · lịch xem phòng.
+ * Nhận «status: string» từ bên gọi.
+ * H05359 được tham chiếu từ HostViewingDetailScreen, ViewingRequestCard.
+ */
 export function getHostViewingStatusMeta(status: string): HostViewingStatusMeta {
   return (
     HOST_VIEWING_STATUS_META[status as HostViewingStatus] || {
@@ -139,6 +170,12 @@ export function getHostViewingStatusMeta(status: string): HostViewingStatusMeta 
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «!trimmed», «/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «iso.trim», «test», «Date.parse».
+ * Điểm gọi trong mã gồm «extractDateKey», «extractTimeHHmm», «formatVietnamTimestamp».
+ */
 /**
  * Parses backend LocalDateTime strings (stored in Asia/Ho_Chi_Minh without offset)
  * or offset ISO strings into epoch milliseconds.
@@ -151,6 +188,12 @@ export function parseHostViewingInstant(iso?: string | null): number {
   return Date.parse(normalized);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «/^\d{4}-\d{2}-\d{2}$/.test(trimmed)», «/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «iso.trim», «test», «trimmed.slice», «parseHostViewingInstant», «vn.getUTCFullYear», «pad2».
+ * Điểm gọi trong mã gồm «indexViewingsByDay», «findNearestDayWithViewings», «buildHostViewingTimeline».
+ */
 /**
  * Extracts YYYY-MM-DD in Vietnam timezone.
  */
@@ -168,6 +211,12 @@ export function extractDateKey(iso?: string | null): string {
   return `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)», «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «iso.trim», «test», «trimmed.slice», «parseHostViewingInstant», «pad2», «vn.getUTCHours».
+ * Điểm gọi trong mã gồm «filterAndSortDayViewings», «groupViewingsByTimeSession», «selectEligibleIdsForFreeTime».
+ */
 /**
  * Extracts HH:mm in Vietnam timezone.
  */
@@ -183,49 +232,102 @@ export function extractTimeHHmm(iso?: string | null): string {
   return `${pad2(vn.getUTCHours())}:${pad2(vn.getUTCMinutes())}`;
 }
 
+/*
+ * Điểm gọi chính gồm «vn.getUTCFullYear», «pad2», «vn.getUTCMonth», «vn.getUTCDate».
+ * Nhận «nowMs = Date.now()» từ bên gọi.
+ * H05363 được tham chiếu từ HostViewingDetailScreen, ViewingsScreen.
+ */
 export function getTodayVietnamKey(nowMs = Date.now()): string {
   const vn = new Date(nowMs + VN_OFFSET_MS);
   return `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «test», «d.getTime», «slice», «d.toISOString».
+ * Điểm gọi trong mã gồm «formatDateKeyVi», «formatDayHeadingVi», «buildBatchApprovalPayload».
+ * H05364 được tham chiếu từ formatDateKeyVi, formatDayHeadingVi.
+ */
 export function isValidDateKey(value?: string | null): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+/*
+ * Điểm gọi chính gồm «map», «dateKey.split», «Date.UTC».
+ * Nhận «dateKey: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «shiftDateKey», «formatDayHeadingVi», «buildWeekDays».
+ * H05365 được tham chiếu từ shiftDateKey, formatDayHeadingVi.
+ */
 export function parseDateKeyUtc(dateKey: string): Date {
   const [y, m, d] = dateKey.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+/*
+ * Điểm gọi chính gồm «date.getUTCFullYear», «pad2», «date.getUTCMonth», «date.getUTCDate».
+ * Nhận «date: Date» từ bên gọi.
+ * Điểm gọi trong mã gồm «shiftDateKey», «buildWeekDays», «buildMonthGrid».
+ * H05366 được tham chiếu từ shiftDateKey, buildWeekDays.
+ */
 export function formatUtcDateKey(date: Date): string {
   return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
 }
 
+/*
+ * Điểm gọi chính gồm «parseDateKeyUtc», «formatUtcDateKey», «base.getTime».
+ * Nhận «dateKey: string», «deltaDays: number» từ bên gọi.
+ * H05367 được tham chiếu từ handleStep, handleSwipeWeek.
+ */
 export function shiftDateKey(dateKey: string, deltaDays: number): string {
   const base = parseDateKeyUtc(dateKey);
   return formatUtcDateKey(new Date(base.getTime() + deltaDays * DAY_MS));
 }
 
+/*
+ * Điểm gọi chính gồm «map», «monthKey.split», «Date.UTC», «d.getUTCFullYear», «pad2», «d.getUTCMonth».
+ * Nhận «monthKey: string», «deltaMonths: number» từ bên gọi.
+ * H05368 được tham chiếu từ handleStep.
+ */
 export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
   const [y, m] = monthKey.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidDateKey(dateKey)».
+ * Nhận «dateKey: string» từ bên gọi.
+ * Điểm gọi chính gồm «isValidDateKey», «dateKey.split».
+ * Điểm gọi trong mã gồm «formatDayHeadingVi», «buildHostViewingTimeline».
+ * H05369 được tham chiếu từ WeeklyStrip, MonthlyGrid.
+ */
 export function formatDateKeyVi(dateKey: string): string {
   if (!isValidDateKey(dateKey)) return dateKey;
   const [y, m, d] = dateKey.split('-');
   return `${d}/${m}/${y}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!y || !m».
+ * Nhận «monthKey: string» từ bên gọi.
+ * Điểm gọi chính gồm «map», «monthKey.split».
+ * H05370 được tham chiếu từ HostAppointmentCalendar.
+ */
 export function formatMonthTitleVi(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
   if (!y || !m) return monthKey;
   return `Tháng ${m}/${y}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidDateKey(dateKey)», «dateKey === todayKey».
+ * Nhận «dateKey: string», «todayKey: string» từ bên gọi.
+ * Điểm gọi chính gồm «isValidDateKey», «parseDateKeyUtc», «d.getUTCDay», «formatDateKeyVi».
+ * H05371 được tham chiếu từ HostViewingDetailScreen, ViewingsScreen.
+ */
 export function formatDayHeadingVi(dateKey: string, todayKey: string): string {
   if (!isValidDateKey(dateKey)) return dateKey;
   const d = parseDateKeyUtc(dateKey);
@@ -235,6 +337,13 @@ export function formatDayHeadingVi(dateKey: string, todayKey: string): string {
   return `${prefix}${formatDateKeyVi(dateKey)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «parseHostViewingInstant», «pad2», «vn.getUTCHours», «vn.getUTCMinutes», «vn.getUTCDate», «vn.getUTCMonth».
+ * Điểm gọi trong mã gồm «buildHostViewingTimeline».
+ * H05372 được tham chiếu từ buildHostViewingTimeline.
+ */
 export function formatVietnamTimestamp(iso?: string | null): string {
   const ts = parseHostViewingInstant(iso);
   if (!Number.isFinite(ts)) return '—';
@@ -242,6 +351,7 @@ export function formatVietnamTimestamp(iso?: string | null): string {
   return `${pad2(vn.getUTCHours())}:${pad2(vn.getUTCMinutes())} · ${pad2(vn.getUTCDate())}/${pad2(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface CalendarCell {
   dateKey: string;
   dayNumber: number;
@@ -250,6 +360,10 @@ export interface CalendarCell {
   inCurrentMonth: boolean;
 }
 
+/*
+ * Điểm gọi chính gồm «parseDateKeyUtc», «anchor.getUTCDay», «anchor.getTime», «anchorDateKey.slice», «formatUtcDateKey», «cells.push».
+ * Nhận «anchorDateKey: string» từ bên gọi.
+ */
 /**
  * Returns the 7 days (Monday..Sunday) containing anchorDateKey.
  */
@@ -273,6 +387,10 @@ export function buildWeekDays(anchorDateKey: string): CalendarCell[] {
   return cells;
 }
 
+/*
+ * Điểm gọi chính gồm «map», «monthKey.split», «Date.UTC», «firstOfMonth.getUTCDay», «getUTCDate», «formatUtcDateKey».
+ * Nhận «monthKey: string» từ bên gọi.
+ */
 /**
  * Returns a complete Monday-first calendar grid (35 or 42 cells) for monthKey (YYYY-MM).
  */
@@ -298,6 +416,10 @@ export function buildMonthGrid(monthKey: string): CalendarCell[] {
   return cells;
 }
 
+/*
+ * Điểm gọi chính gồm «sort», «sorted.forEach», «map.set».
+ * Nhận «properties: readonly HostPropertySummary[]» từ bên gọi.
+ */
 /**
  * Assigns a stable, consistent color to every managed property in the session.
  */
@@ -312,6 +434,7 @@ export function buildPropertyColorMap(
   return map;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface DayViewingMarker {
   dateKey: string;
   total: number;
@@ -320,6 +443,12 @@ export interface DayViewingMarker {
   propertyIds: number[];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!key», «!entry», «item.status === 'PENDING'».
+ * Nhận «viewings: readonly HostViewing[]» từ bên gọi.
+ * Điểm gọi chính gồm «extractDateKey», «map.get», «map.set», «entry.propertyIds.includes», «entry.propertyIds.push».
+ * H05376 được tham chiếu từ ViewingsScreen.
+ */
 export function indexViewingsByDay(
   viewings: readonly HostViewing[]
 ): Map<string, DayViewingMarker> {
@@ -342,12 +471,18 @@ export function indexViewingsByDay(
   return map;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lịch xem phòng. */
 export interface DayViewingStats {
   total: number;
   pending: number;
   approved: number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.status === 'PENDING'», «item.status === 'APPROVED'».
+ * Nhận «dayViewings: readonly HostViewing[]» từ bên gọi.
+ * H05377 được tham chiếu từ ViewingsScreen.
+ */
 export function computeDayStats(dayViewings: readonly HostViewing[]): DayViewingStats {
   let pending = 0;
   let approved = 0;
@@ -358,6 +493,12 @@ export function computeDayStats(dayViewings: readonly HostViewing[]): DayViewing
   return { total: dayViewings.length, pending, approved };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.status !== 'PENDING'», «!Number.isFinite(ts)».
+ * Nhận «item: Pick<HostViewing, 'status' | 'scheduledDate'>», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «parseHostViewingInstant».
+ * Điểm gọi trong mã gồm «selectEligibleIdsForFreeTime», «buildHostViewingTimeline».
+ */
 /**
  * Matches exact backend ViewingService.java rule:
  * Only PENDING bookings with > 15 minutes remaining before scheduledDate can be approved/rejected.
@@ -372,6 +513,13 @@ export function isViewingEligibleForDecision(
   return ts - nowMs > REVIEW_LEAD_MINUTES * 60_000;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^([01]\d|2[0-3]):[0-5]\d$/.test(fromTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(toTime)».
+ * Nhận «fromTime: string», «toTime: string» từ bên gọi.
+ * Điểm gọi chính gồm «test».
+ * Điểm gọi trong mã gồm «selectEligibleIdsForFreeTime», «buildBatchApprovalPayload».
+ * H05379 được tham chiếu từ ViewingsScreen, selectEligibleIdsForFreeTime.
+ */
 export function isValidFreeTimeRange(fromTime: string, toTime: string): boolean {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(fromTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(toTime)) {
     return false;
@@ -379,6 +527,7 @@ export function isValidFreeTimeRange(fromTime: string, toTime: string): boolean 
   return fromTime < toTime;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ · lịch xem phòng. */
 export interface HostViewingFilterCriteria {
   search?: string;
   status?: HostViewingStatusFilter;
@@ -387,6 +536,12 @@ export interface HostViewingFilterCriteria {
   sort?: HostViewingSort;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'PROCESSED'», «item.status === 'PENDING'», «status !== 'ALL' && item.status !== status».
+ * Nhận «dayViewings: readonly HostViewing[]», «criteria: HostViewingFilterCriteria = {}» từ bên gọi.
+ * Điểm gọi chính gồm «foldVi», «dayViewings.filter», «extractTimeHHmm», «join», «filter», «hay.includes».
+ * H05380 được tham chiếu từ ViewingsScreen.
+ */
 export function filterAndSortDayViewings(
   dayViewings: readonly HostViewing[],
   criteria: HostViewingFilterCriteria = {}
@@ -427,6 +582,7 @@ export function filterAndSortDayViewings(
   });
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phiên · nhóm. */
 export interface TimelineSessionGroup {
   key: 'morning' | 'afternoon' | 'evening';
   title: string;
@@ -434,6 +590,12 @@ export interface TimelineSessionGroup {
   data: HostViewing[];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(hour) || hour < 12», «hour < 18», «morning.length».
+ * Nhận «viewings: readonly HostViewing[]» từ bên gọi.
+ * Điểm gọi chính gồm «extractTimeHHmm», «Number», «hhmm.slice», «morning.push», «afternoon.push», «evening.push».
+ * H05381 được tham chiếu từ ViewingsScreen.
+ */
 export function groupViewingsByTimeSession(
   viewings: readonly HostViewing[]
 ): TimelineSessionGroup[] {
@@ -466,6 +628,11 @@ export function groupViewingsByTimeSession(
   return groups;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!fromTime || !toTime», «!isValidFreeTimeRange(fromTime, toTime)», «!isViewingEligibleForDecision(item, nowMs)».
+ * Nhận «scopedDayViewings: readonly HostViewing[]», «options: { fromTime: string toTime: string nowMs?: number maxItems?: number }» từ bên gọi.
+ * Điểm gọi chính gồm «Date.now», «isValidFreeTimeRange», «sort», «scopedDayViewings.filter», «isViewingEligibleForDecision», «extractTimeHHmm».
+ */
 /**
  * Selects eligible PENDING bookings in the host's chosen free time window [fromTime, toTime].
  * Respects website rules:
@@ -506,6 +673,11 @@ export function selectEligibleIdsForFreeTime(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!uniqueDays.length», «upcoming».
+ * Nhận «viewings: readonly HostViewing[]», «currentDayKey: string» từ bên gọi.
+ * Điểm gọi chính gồm «sort», «filter», «viewings.map», «extractDateKey», «uniqueDays.find», «find».
+ */
 /**
  * Finds the nearest upcoming (or any other) date key with at least one viewing request.
  */
@@ -521,24 +693,42 @@ export function findNearestDayWithViewings(
   return previous || null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface BatchApprovalRequestBody {
   from: string;
   to: string;
   items: { bookingId: number; expectedScheduledDate: string }[];
 }
 
+/*
+ * Điểm gọi chính gồm «map», «hhmm.split», «pad2».
+ * Nhận «hhmm: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildBatchApprovalPayload».
+ * H05384 được tham chiếu từ buildBatchApprovalPayload.
+ */
 function addOneMinuteHHmm(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const total = Math.min(23 * 60 + 59, h * 60 + m + 1);
   return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
 }
 
+/*
+ * Điểm gọi chính gồm «map», «hhmm.split», «pad2».
+ * Nhận «hhmm: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildBatchApprovalPayload».
+ * H05385 được tham chiếu từ buildBatchApprovalPayload.
+ */
 function subtractOneMinuteHHmm(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const total = Math.max(0, h * 60 + m - 1);
   return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isValidDateKey(dayKey) || !items.length || items.length > MAX_BATCH_APPROVAL_ITEMS», «times.length !== items.length», «biểu thức tại chỗ».
+ * Nhận «dayKey: string», «items: readonly HostViewing[]», «freeWindow?: { fromTime: string toTime: string }» từ bên gọi.
+ * Điểm gọi chính gồm «isValidDateKey», «sort», «filter», «items.map», «extractTimeHHmm», «isValidFreeTimeRange».
+ */
 /**
  * Builds the exact BatchApproval DTO expected by POST /api/host/viewings/batch-approval.
  * - Uses explicit free-time window if provided and valid (and covering all selected items).
@@ -581,6 +771,7 @@ export function buildBatchApprovalPayload(
   };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho chủ trọ. */
 export interface HostTimelineEntry {
   key: string;
   title: string;
@@ -589,6 +780,11 @@ export interface HostTimelineEntry {
   state: 'done' | 'active' | 'pending' | 'danger';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «item.createdAt», «item.status === 'PENDING'», «eligible».
+ * Nhận «item: HostViewing», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «formatVietnamTimestamp», «isViewingEligibleForDecision», «entries.push», «extractTimeHHmm», «formatDateKeyVi», «extractDateKey».
+ */
 /**
  * Builds an honest vertical progress timeline using ONLY real timestamps from backend.
  * Never fabricates a COMPLETED status (backend enum is PENDING | APPROVED | REJECTED | CANCELLED).
@@ -662,16 +858,25 @@ export function buildHostViewingTimeline(
   return entries;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho xem phòng và lịch hẹn. */
 export interface PartialApprovalOutcome {
   succeeded: HostViewing[];
   failed: { item: HostViewing; reason: string; status: number }[];
 }
 
 export const hostViewingApi = {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «typeof count !== 'number' || !Number.isFinite(count) || count < 0».
+   * Nhận «bookingId: number», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «signal.addEventListener», «hostRequest», «encodeURIComponent», «signal.removeEventListener».
+   * Xử lý lỗi qua «HostError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   async availability(bookingId: number, signal?: AbortSignal): Promise<number> {
     const token = await tokenStore.get();
     if (!token) throw new HostError('Phiên đăng nhập đã hết hạn.', 401);
     const controller = new AbortController();
+    /* Điểm gọi chính gồm «controller.abort». */
     const onAbort = () => controller.abort();
     signal?.addEventListener('abort', onAbort);
     try {
@@ -689,6 +894,14 @@ export const hostViewingApi = {
     }
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «payload.status === 'REJECTED' && payload.reason».
+   * Nhận «bookingId: number», «payload: { status: 'APPROVED' | 'REJECTED' reason?: string expectedScheduledDate: string }», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «signal.addEventListener», «hostRequest», «encodeURIComponent», «payload.reason.trim», «signal.removeEventListener».
+   * Xử lý lỗi qua «HostError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05390 được tham chiếu từ handleConfirm, handleReject.
+   */
   async decide(
     bookingId: number,
     payload: {
@@ -701,6 +914,7 @@ export const hostViewingApi = {
     const token = await tokenStore.get();
     if (!token) throw new HostError('Phiên đăng nhập đã hết hạn.', 401);
     const controller = new AbortController();
+    /* Điểm gọi chính gồm «controller.abort». */
     const onAbort = () => controller.abort();
     signal?.addEventListener('abort', onAbort);
     try {
@@ -722,6 +936,14 @@ export const hostViewingApi = {
     }
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!token», «Array.isArray(data)».
+   * Nhận «payload: BatchApprovalRequestBody», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «tokenStore.get», «signal.addEventListener», «hostRequest», «signal.removeEventListener».
+   * Xử lý lỗi qua «HostError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05392 được tham chiếu từ handleBatchSubmit.
+   */
   async approveBatch(
     payload: BatchApprovalRequestBody,
     signal?: AbortSignal
@@ -729,6 +951,7 @@ export const hostViewingApi = {
     const token = await tokenStore.get();
     if (!token) throw new HostError('Phiên đăng nhập đã hết hạn.', 401);
     const controller = new AbortController();
+    /* Điểm gọi chính gồm «controller.abort». */
     const onAbort = () => controller.abort();
     signal?.addEventListener('abort', onAbort);
     try {
@@ -745,6 +968,13 @@ export const hostViewingApi = {
     }
   },
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «signal?.aborted», «err instanceof HostError», «err instanceof Error».
+   * Nhận «items: readonly HostViewing[]», «signal?: AbortSignal» từ bên gọi.
+   * Điểm gọi chính gồm «this.decide», «succeeded.push», «failed.push».
+   * Xử lý lỗi qua «err».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   /**
    * Processes items individually via POST /api/host/viewings/{id}/decision when atomic batch-approval
    * encounters a conflict on one or more items, reporting exact partial-success outcomes.

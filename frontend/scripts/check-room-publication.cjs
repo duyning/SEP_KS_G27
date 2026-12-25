@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-publication.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «ok», «selectRoom», «tile».
+ * check-room-publication.cjs · F00105 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
@@ -12,7 +18,7 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
  }));
  await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','publication-fixture'));
  await page.route('https://**/*',r=>r.abort());
- await page.route(base+'/api/**',r=>{const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
+ await page.route(base+'/api/**',r=>{/* Điểm gọi chính gồm «r.fulfill». Nhận «data» từ bên gọi. */ const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:8,role:'ROOM_HOST',fullName:'Chủ trọ kiểm thử'});
   if(p==='/api/host/rooms/publication'){
    const method=r.request().method(),body=r.request().postDataJSON();assert.equal(body.propertyId,4);
@@ -52,7 +58,15 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
   rooms=[vacant,occupied,unselected];
   await page.setViewportSize({width,height:900});
   await page.goto(base+'/host/rooms?propertyId=4');
+  /*
+   * Điểm gọi chính gồm «page.getByRole».
+   * Nhận «id» · định danh từ bên gọi.
+   */
   const selectRoom=id=>page.getByRole('checkbox',{name:`Chọn phòng P.10${id}`,exact:true});
+  /*
+   * Điểm gọi chính gồm «page.getByRole».
+   * Nhận «id» · định danh từ bên gọi.
+   */
   const tile=id=>page.getByRole('button',{name:new RegExp(`^Phòng P\\.10${id} ·`)});
   const dialog=page.getByRole('dialog',{name:'Cập nhật trạng thái phòng'});
   const action=dialog.getByLabel('Trạng thái mới');

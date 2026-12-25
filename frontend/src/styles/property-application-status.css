@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho nhà trọ với nhóm bộ chọn như «.pas-root», «.pas-breadcrumb», «.pas-breadcrumb-link», «.pas-page-header».
+ * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * property-application-status.css · F00748 · docs/modules/M05.md.
+ */
 /* ==========================================================================
    NestHub Host Portal | Property Application Status Dashboard
    Modern SaaS Application Status Layout (70/30 Desktop, 1-Col Tablet/Mobile)

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «styles» với nhóm bộ chọn như «.auth-wrapper», «.showcase-side», «.showcase-content», «.showcase-header».
+ * Được tham chiếu từ «main.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * styles.css · F00807 · docs/modules/M04.md.
+ */
 @import './design-system.css' layer(service-foundations);
 
 :root {

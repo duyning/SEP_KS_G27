@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hóa đơn · thanh toán · dịch vụ.
+ * Phụ thuộc nội bộ gồm «BankAccount.java», «InvoicePaymentSnapshot.java», «RoomBill.java», «Service.java», «InvoicePaymentSnapshotRepository.java», «InvoiceTransferContentService.java», «PaymentAuditService.java».
+ * Được tham chiếu từ «BillingTestDataService.java», «RoomBillingService.java», «DynamicVietQrAndEmailRedesignTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «InvoicePaymentSnapshotService», «findByInvoiceId», «createSnapshotIfAbsent».
+ * InvoicePaymentSnapshotService.java · F01788 · docs/modules/M02.md. Bảng liên quan gồm invoice_payment_snapshots.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -12,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Optional;
 
+/* Cung cấp «InvoicePaymentSnapshotService» trong phạm vi hóa đơn · thanh toán · dịch vụ. */
 /**
  * Manages immutable invoice payment snapshots created at issuance.
  * Supports both MANUAL_ACCOUNT and UPLOADED_QR snapshots.
@@ -24,11 +33,27 @@ public class InvoicePaymentSnapshotService {
     private final InvoiceTransferContentService transferContentService;
     private final PaymentAuditService audit;
 
+    /*
+     * Thao tác chính đi qua «snapshots.findByInvoiceId».
+     * Đầu vào gồm «invoiceId» · hóa đơn (Long).
+     * Trả về «Optional<InvoicePaymentSnapshot>».
+     * Thực thi trong transaction chỉ đọc.
+     * H08182 · invoice_payment_snapshots.
+     */
     @Transactional(readOnly = true)
     public Optional<InvoicePaymentSnapshot> findByInvoiceId(Long invoiceId) {
         return snapshots.findByInvoiceId(invoiceId);
     }
 
+    /*
+     * Thao tác chính đi qua «snapshots.findByInvoiceId», «bill.getId», «existing.isPresent», «existing.get», «resolved.isValid».
+     * Đầu vào gồm «bill» (RoomBill), «resolved» (PaymentAccountResolver.ResolvedAccount), «paymentCode» (String).
+     * Trả về «InvoicePaymentSnapshot» với các giá trị trực tiếp như «null», «snapshot».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(existing.isPresent()) → trả về sớm», «(resolved == null || !resolved.isValid()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingTestDataService.createIssuedRentServiceBill», «BillingTestDataService.createIssuedUtilityBill», «RoomBillingService.issue».
+     * H08183 · invoice_payment_snapshots.
+     */
     @Transactional
     public InvoicePaymentSnapshot createSnapshotIfAbsent(RoomBill bill,
                                                          PaymentAccountResolver.ResolvedAccount resolved,

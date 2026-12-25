@@ -1,3 +1,9 @@
+/*
+ * Module Bản đồ và địa chỉ · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-location-search-ai.cjs» cho bản đồ và địa chỉ.
+ * Điểm đọc đầu tiên gồm «check», «respond», «checkDialogPadding».
+ * check-location-search-ai.cjs · F00068 · docs/modules/M09.md.
+ */
 // Runs against Vite on 127.0.0.1:5174. All API and map calls use fixtures.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -15,6 +21,11 @@ const criteria = { location: 'tan-xa', roomType: 'all', minBudget: null, maxBudg
   amenities: ['airConditioner', 'balcony'] };
 const base = process.env.FRONTEND_URL || 'http://127.0.0.1:5174';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «window === window.top && location.origin === origin», «url.pathname === '/api/auth/me'», «url.pathname.endsWith('/location/nearby')».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.addInitScript», «sessionStorage.setItem».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function check() {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
@@ -31,6 +42,12 @@ async function check() {
     let lastSearch, lastDetail, aiMode = 'clarify';
     await page.route('**/api/**', route => {
       const url = new URL(route.request().url());
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       * Điểm gọi trong mã gồm «check».
+       * H00196 được tham chiếu từ check.
+       */
       const respond = data => route.fulfill({ json: { success: true, data } });
       if (url.pathname === '/api/auth/me') return respond({ userId: 7, role: 'USER', fullName: 'Demo member' });
       if (url.pathname.endsWith('/location/nearby')) return respond({ places: [] });
@@ -196,6 +213,13 @@ async function check() {
     aiMode = 'error';
     await ai.getByRole('button', { name: 'Gửi bổ sung' }).click();
     await ai.getByRole('alert').getByText(/AI phản hồi quá chậm/).waitFor();
+    /*
+     * Điểm gọi chính gồm «ai.evaluate», «dialog.querySelector», «map», «getComputedStyle», «assert.ok», «insets.every».
+     * Nhận «path» từ bên gọi.
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     * Điểm gọi trong mã gồm «check».
+     * H00197 được tham chiếu từ check.
+     */
     const checkDialogPadding = async path => {
       const insets = await ai.evaluate(dialog => {
         const body = dialog.querySelector('.accommodation-ai-body');

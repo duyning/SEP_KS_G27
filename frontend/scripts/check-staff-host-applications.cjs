@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-staff-host-applications.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «checkDecisionLayout».
+ * check-staff-host-applications.cjs · F00126 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const output=process.env.CHECK_OUTPUT||require('node:path').resolve(__dirname,'../../target/staff-host-layout');require('node:fs').mkdirSync(output,{recursive:true});
 (async()=>{const b=await chromium.launch({channel:'msedge',headless:true});try{
@@ -6,6 +12,11 @@ const output=process.env.CHECK_OUTPUT||require('node:path').resolve(__dirname,'.
  applications[0].introduction='Kế hoạch vận hành và quản lý cơ sở cho thuê tại Hòa Lạc. '.repeat(18);
  const page=await b.newPage({viewport:{width:1536,height:1000},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','staff-test-token'));
  const widthsByKind={};
+ /*
+  * Điểm gọi chính gồm «page.setViewportSize», «page.evaluate», «page.waitForFunction», «every», «document.querySelectorAll», «el.getAnimations».
+  * Nhận «kind» từ bên gọi.
+  * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+  */
  async function checkDecisionLayout(kind){
   widthsByKind[kind]=[];
   for(const width of [1280,390]){

@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-otp-preview.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * check-otp-preview.cjs · F00079 · docs/modules/M04.md.
+ */
 // Dev-only preview: forbid every OTP/profile mutation, including confirm and resend.
 const assert=require('node:assert/strict'),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.OTP_TEST_URL||'http://127.0.0.1:5187';

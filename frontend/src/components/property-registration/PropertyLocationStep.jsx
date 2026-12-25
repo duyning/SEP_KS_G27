@@ -1,9 +1,24 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · vị trí.
+ * Phụ thuộc nội bộ gồm «PropertyAddressLookup.jsx», «PropertyLocationMap.jsx», «FieldWrapper.jsx», «property-registration.js».
+ * Được tham chiếu từ «RegistrationWizard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PropertyLocationStep».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyLocationStep.jsx · F00379 · docs/modules/M09.md.
+ */
 import { MapPin, Navigation } from 'lucide-react';
 import FieldWrapper from './FieldWrapper.jsx';
 import PropertyAddressLookup from '../PropertyAddressLookup.jsx';
 import PropertyLocationMap from '../PropertyLocationMap.jsx';
 import { AREAS } from '../../services/property-registration.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «area === 'Tân Xã'».
+ * Nhận «{ data, errors, submitting, lookup, inputProps, onApplyLookup, onSelectLocation }» từ bên gọi.
+ * Điểm gọi chính gồm «join», «inputProps», «AREAS.map», «filter», «data.addressDetail.trim».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyLocationStep({
   data,
   errors,
@@ -37,7 +52,7 @@ export default function PropertyLocationStep({
             coordinates={data}
             disabled={submitting}
             locationKey={[data.latitude, data.longitude, data.addressDetail, data.commune, data.nearby].join('|')}
-            onApply={onApplyLookup}
+            /* khóa khi submitting. E01997. Tra nơi truyền E02022. */ onApply={onApplyLookup}
           />
         </div>
 
@@ -131,7 +146,7 @@ export default function PropertyLocationStep({
           longitude={data.longitude}
           address={[data.addressDetail.trim(), data.commune].filter(Boolean).join(', ')}
           error={errors.location || (coordinateError && 'Vị trí đã lưu không hợp lệ. Hãy chọn lại vị trí trên bản đồ.')}
-          onSelect={onSelectLocation}
+          /* onSelect của PropertyLocationMap chuyển tới onSelectLocation. E01998. Tra nơi truyền E02023. */ onSelect={onSelectLocation}
         />
       </section>
     </div>

@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho phòng · bảng tính.
+ * Phụ thuộc nội bộ gồm «RoomSheetSyncService.java».
+ * Điểm đọc đầu tiên gồm «RoomSheetPoller», «webhookCommitted», «poll», «shutdown».
+ * RoomSheetPoller.java · F01843 · docs/modules/M05.md. Điểm kích hoạt ngoài HTTP gồm RoomSheetPoller.poll, RoomSheetPoller.shutdown.
+ */
 package org.hlrcs.service;
 
 import jakarta.annotation.PreDestroy;
@@ -9,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/* Cung cấp «RoomSheetPoller» trong phạm vi phòng · bảng tính. */
 @Component
 public class RoomSheetPoller {
     private static final Logger log = LoggerFactory.getLogger(RoomSheetPoller.class);
@@ -20,12 +28,26 @@ public class RoomSheetPoller {
         return thread;
     });
 
+    /*
+     * Khởi tạo «RoomSheetPoller» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «service» (RoomSheetSyncService).
+     */
     public RoomSheetPoller(RoomSheetSyncService service) {
         this.service = service;
     }
+    /*
+     * Thao tác chính đi qua «poll».
+     * Đầu vào gồm «ignored» (RoomSheetSyncService.Wake).
+     */
     @org.springframework.transaction.event.TransactionalEventListener
     public void webhookCommitted(RoomSheetSyncService.Wake ignored){poll();}
 
+    /*
+     * Thao tác chính đi qua «worker.isShutdown», «running.compareAndSet», «worker.execute», «service.due», «service.poll».
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm dừng trong thân hàm gồm «(worker.isShutdown() || !running.compareAndSet(false, true)) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetPoller.webhookCommitted».
+     */
     @Scheduled(fixedDelayString = "${app.room-sheet.worker-delay:PT10S}", initialDelayString = "${app.room-sheet.worker-delay:PT10S}")
     public void poll() {
         if (worker.isShutdown() || !running.compareAndSet(false, true)) return;
@@ -45,6 +67,7 @@ public class RoomSheetPoller {
         });
     }
 
+    /* Thao tác chính đi qua «worker.shutdownNow». */
     @PreDestroy
     void shutdown() {
         worker.shutdownNow();

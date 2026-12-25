@@ -1,3 +1,10 @@
+/*
+ * Module Xem phòng và lịch hẹn · Kiểm thử.
+ * Bao phủ các hành vi của «member-bookings» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodations.js», «member-bookings.js», «viewings.js».
+ * Điểm đọc đầu tiên gồm «item».
+ * member-bookings.test.js · F00863 · docs/modules/M11.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewingApi } from '../src/services/viewings.js';
@@ -6,6 +13,10 @@ import { fetchMemberBookings } from '../src/services/member-bookings.js';
 
 const original = { list: viewingApi.list, detail: accommodationApi.detail };
 after(() => { viewingApi.list = original.list; accommodationApi.detail = original.detail; });
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id === 2».
+ * Nhận «id» · định danh, «status» · trạng thái, «type = 'Studio'» từ bên gọi.
+ */
 const item = (id, status, type = 'Studio') => ({ bookingId: id, status, propertyId: 1, roomTypeId: id === 2 ? 2 : 1,
   propertyName: 'Green house', roomType: type, scheduledDate: '2100-01-01T10:00:00' });
 

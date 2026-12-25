@@ -1,7 +1,19 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-room-types.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-host-room-types.cjs · F00065 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url==='/api/auth/me'», «url==='/api/host/property-registrations/eligibility'», «eligibilityError».
+ * Điểm gọi chính gồm «chromium.launch», «path.resolve», «fs.mkdirSync», «browser.newPage», «page.addInitScript», «sessionStorage.setItem».
+ * Xử lý lỗi qua «Error».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function main(){
   const browser=await chromium.launch({channel:'msedge',headless:true});
   const output=process.env.CHECK_OUTPUT||path.resolve(__dirname,'../migration/room-types-check');fs.mkdirSync(output,{recursive:true});

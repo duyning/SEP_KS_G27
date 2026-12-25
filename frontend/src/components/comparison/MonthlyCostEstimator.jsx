@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý «MonthlyCostEstimator».
+ * Phụ thuộc nội bộ gồm «detail-prototype.js», «room-comparison.js».
+ * Được tham chiếu từ «RoomComparisonPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «MonthlyCostEstimator», «updateNumber».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * MonthlyCostEstimator.jsx · F00319 · docs/modules/M04.md.
+ */
 import { useId, useState } from 'react';
 import {
   AlertCircle,
@@ -13,12 +22,19 @@ import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/
 import { detailMoney } from '../../services/detail-prototype.js';
 import { estimateMonthlyCost } from '../../services/room-comparison.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!readyColumns.length», «completeTotals.length >= 2 && new Set(completeTotals).size > 1», «open».
+ * Nhận «{ columns = [], inputs, onChangeInputs }» từ bên gọi.
+ * Điểm gọi chính gồm «useId», «useShouldReduceMotion», «useMotionTokens», «useState», «columns.filter», «readyColumns.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInputs }) {
   const peopleId = useId();
   const kwhId = useId();
   const waterId = useId();
   const reduceMotion = useShouldReduceMotion();
   const { transition } = useMotionTokens();
+  /* Trạng thái «open» được cập nhật qua «setOpen». K01437 · Ban đầu true. true là đang mở, false là đang đóng. */
   const [open, setOpen] = useState(true);
 
   const readyColumns = columns.filter(col => col.status === 'ready' && col.data);
@@ -38,6 +54,12 @@ export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInp
       ? Math.min(...completeTotals)
       : null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «raw === ''», «!Number.isFinite(parsed)».
+   * Nhận «field», «raw», «min», «max» từ bên gọi.
+   * Điểm gọi chính gồm «onChangeInputs», «Number».
+   * H01346 nhận thao tác từ E01543, E01544, E01545.
+   */
   function updateNumber(field, raw, min, max) {
     if (raw === '') {
       onChangeInputs(prev => ({ ...prev, [field]: min }));
@@ -65,7 +87,7 @@ export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInp
           type="button"
           className="nh-est-toggle"
           aria-expanded={open}
-          onClick={() => setOpen(prev => !prev)}
+          /* cập nhật qua setOpen. E01542. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpen(prev => !prev)}
         >
           <span>{open ? 'Thu gọn' : 'Mở công cụ'}</span>
           <ChevronDown size={16} className={open ? 'is-open' : ''} aria-hidden="true" />
@@ -97,7 +119,7 @@ export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInp
                       max={10}
                       step={1}
                       value={inputs.people}
-                      onChange={e => updateNumber('people', e.target.value, 1, 10)}
+                      /* hiển thị phụ thuộc open · xét raw === ''. E01543 → H01346. Tra nơi truyền E03341. */ onChange={e => updateNumber('people', e.target.value, 1, 10)}
                     />
                     <span className="nh-est-unit">người</span>
                   </div>
@@ -116,7 +138,7 @@ export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInp
                       max={2000}
                       step={10}
                       value={inputs.kwh}
-                      onChange={e => updateNumber('kwh', e.target.value, 0, 2000)}
+                      /* hiển thị phụ thuộc open · xét raw === ''. E01544 → H01346. Tra nơi truyền E03341. */ onChange={e => updateNumber('kwh', e.target.value, 0, 2000)}
                     />
                     <span className="nh-est-unit">kWh/tháng</span>
                   </div>
@@ -135,7 +157,7 @@ export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInp
                       max={100}
                       step={1}
                       value={inputs.waterCubicMeters}
-                      onChange={e => updateNumber('waterCubicMeters', e.target.value, 0, 100)}
+                      /* hiển thị phụ thuộc open · xét raw === ''. E01545 → H01346. Tra nơi truyền E03341. */ onChange={e => updateNumber('waterCubicMeters', e.target.value, 0, 100)}
                     />
                     <span className="nh-est-unit">m³/tháng</span>
                   </div>

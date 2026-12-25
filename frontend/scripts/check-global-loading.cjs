@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-global-loading.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «assert», «apiOk», «stubCommonApis», «seedToken», «verifyGlobalLoadingVisuals», «run».
+ * check-global-loading.cjs · F00049 · docs/modules/M04.md.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -5,12 +11,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const BASE_URL = process.env.GLOBAL_LOADING_TEST_URL || 'http://127.0.0.1:5199';
 const SCREENSHOT_DIR = path.resolve(__dirname, '../../target/global-loading-ui');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!condition».
+ * Nhận «condition», «message» từ bên gọi.
+ * Xử lý lỗi qua «Error».
+ * Điểm gọi trong mã gồm «verifyGlobalLoadingVisuals», «run».
+ * H00093 được tham chiếu từ verifyGlobalLoadingVisuals, run.
+ */
 function assert(condition, message) {
   if (!condition) {
     throw new Error(`ASSERTION FAILED: ${message}`);
   }
 }
 
+/*
+ * Xử lý «apiOk» trong phạm vi «check-global-loading.cjs».
+ * Nhận «data» từ bên gọi.
+ * Điểm gọi trong mã gồm «stubCommonApis», «run».
+ * H00094 được tham chiếu từ stubCommonApis, run.
+ */
 function apiOk(data) {
   return {
     status: 200,
@@ -19,6 +38,15 @@ function apiOk(data) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url.includes('/api/auth/me')», «url.includes('/api/auth/logout')», «url.includes('/api/host/registration-eligibility')».
+ * Nhận «page» · trang kết quả từ bên gọi.
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra. «GET /api/auth/logout», «GET /api/host/registration-eligibility», «GET /api/host/dashboard → HostDashboardController.dashboard», «GET /api/host/properties», «GET /api/staff/dashboard → StaffController.dashboard».
+ * Điểm gọi chính gồm «page.route», «route.abort», «url», «route.request», «url.includes», «route.fallback».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «run».
+ * H00095 được tham chiếu từ run.
+ */
 async function stubCommonApis(page) {
   await page.route('https://**', (route) => route.abort());
   await page.route('**/api/**', async (route) => {
@@ -86,12 +114,26 @@ async function stubCommonApis(page) {
   });
 }
 
+/*
+ * Điểm gọi chính gồm «context.addInitScript», «window.sessionStorage.setItem».
+ * Nhận «context» · ngữ cảnh, «token = …» từ bên gọi.
+ * Điểm gọi trong mã gồm «run».
+ * H00096 được tham chiếu từ run.
+ */
 async function seedToken(context, token = 'test-session-token') {
   await context.addInitScript((tok) => {
     window.sessionStorage.setItem('hlrcs_access_token', tok);
   }, token);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «screenshotName».
+ * Nhận «page» · trang kết quả, «viewportLabel», «screenshotName» từ bên gọi.
+ * Điểm gọi chính gồm «page.getByTestId», «loader.waitFor», «page.evaluate», «document.querySelector», «el.querySelector», «getComputedStyle».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «run».
+ * H00097 được tham chiếu từ run.
+ */
 async function verifyGlobalLoadingVisuals(page, viewportLabel, screenshotName) {
   const loader = page.getByTestId('global-loading');
   await loader.waitFor({ state: 'visible', timeout: 10000 });
@@ -143,6 +185,11 @@ async function verifyGlobalLoadingVisuals(page, viewportLabel, screenshotName) {
   return checks;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «shouldFail».
+ * Điểm gọi chính gồm «fs.mkdirSync», «fetch», «assert», «htmlRes.text», «htmlText.includes», «chromium.launch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 async function run() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 

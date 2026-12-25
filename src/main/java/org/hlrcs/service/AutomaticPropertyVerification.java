@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho nhà trọ · xác minh.
+ * Phụ thuộc nội bộ gồm «PropertyRegistrationRequest.java», «PropertyRegistration.java», «Service.java», «RegistrationStatus.java», «UserRole.java», «UserStatus.java», «PropertyDocumentRepository.java».
+ * Được tham chiếu từ «AutomaticPropertyVerificationTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AutomaticPropertyVerification», «Snapshot», «submitted», «verify», «eligible», «snapshot», «sha256».
+ * AutomaticPropertyVerification.java · F01726 · docs/modules/M05.md. Bảng liên quan gồm property_registrations, users, property_documents. Điểm kích hoạt ngoài HTTP gồm AutomaticPropertyVerification.submitted.
+ */
 package org.hlrcs.service;
 
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +42,7 @@ import static org.hlrcs.service.OfficialPropertyVerificationClient.Evidence;
 import static org.hlrcs.service.PropertyVerificationPrecheck.File;
 import static org.hlrcs.service.PropertyVerificationPrecheck.matches;
 
+/* Cung cấp «AutomaticPropertyVerification» trong phạm vi nhà trọ · xác minh. */
 @Service
 @Slf4j
 public class AutomaticPropertyVerification {
@@ -41,6 +50,7 @@ public class AutomaticPropertyVerification {
     private static final Set<String> CHECKED_DOCUMENTS = Set.of("ID_CARD", "ID_CARD_BACK", "OWNERSHIP", "FIRE_SAFETY", "PHOTO_0");
     private static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Snapshot». */
     private record Snapshot(int ownerId, String applicantName, String propertyName,
                             String address, String fingerprint, Map<String, String> documentHashes, Map<String, File> files) {}
 
@@ -53,6 +63,11 @@ public class AutomaticPropertyVerification {
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
 
+    /*
+     * Khởi tạo «AutomaticPropertyVerification» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «registrations» (PropertyRegistrationRepository), «documents» (PropertyDocumentRepository), «users» (UserRepository), «staff» (StaffService), «precheck» (PropertyVerificationPrecheck), «official» (OfficialPropertyVerificationClient), «json» (ObjectMapper), «manager» (PlatformTransactionManager).
+     * Thao tác chính đi qua «transaction.setPropagationBehavior», «transaction.setIsolationLevel», «transaction.setTimeout».
+     */
     AutomaticPropertyVerification(PropertyRegistrationRepository registrations, PropertyDocumentRepository documents,
             UserRepository users, StaffService staff, PropertyVerificationPrecheck precheck,
             OfficialPropertyVerificationClient official, ObjectMapper json, PlatformTransactionManager manager) {
@@ -69,6 +84,11 @@ public class AutomaticPropertyVerification {
         transaction.setTimeout(20);
     }
 
+    /*
+     * Thao tác chính đi qua «verify», «event.registrationId», «failure.getClass».
+     * Đầu vào gồm «event» · sự kiện (AutomaticVerificationAssignment.Submitted).
+     * Thực thi trong transaction do Spring quản lý.
+     */
     @Async("documentAiExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void submitted(AutomaticVerificationAssignment.Submitted event) {
@@ -80,6 +100,13 @@ public class AutomaticPropertyVerification {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «official.configured», «precheck.available», «transaction.execute», «registrations.findById», «snapshot.files».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Điểm dừng trong thân hàm gồm «(!official.configured() || !precheck.available()) → trả về sớm», «(snapshot == null) → trả về sớm», «(identifiers.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerification.submitted», «AutomaticPropertyVerificationTests.approvesVerifiedSubmissionOnceWithoutActingAsStaff», «AutomaticPropertyVerificationTests.requiresOfficialEvidenceAndLeavesUnverifiedOrMismatchedCasesPending».
+     * H07534 · property_registrations, users.
+     */
     void verify(Integer id) {
         if (!official.configured() || !precheck.available()) return;
         var snapshot = transaction.execute(status -> registrations.findById(id).map(this::snapshot).orElse(null));
@@ -107,6 +134,12 @@ public class AutomaticPropertyVerification {
         });
     }
 
+    /*
+     * Thao tác chính đi qua «result.identityVerified», «result.businessActive», «result.fireSafetyValid», «result.reference», «result.checkedAt».
+     * Đầu vào gồm «check» (Check), «result» (Evidence), «now» (Instant).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerification.verify».
+     */
     static boolean eligible(Check check, Evidence result, Instant now) {
         return result.identityVerified() && result.businessActive() && result.fireSafetyValid()
                 && result.reference() != null && result.reference().matches("[A-Za-z0-9._:-]{1,128}")
@@ -120,6 +153,14 @@ public class AutomaticPropertyVerification {
                 && matches(check.propertyAddress(), result.businessAddress()) && matches(check.propertyAddress(), result.fireSafetyAddress());
     }
 
+    /*
+     * Thao tác chính đi qua «row.getUser», «row.getStatus», «row.isHostOnboarding», «row.getTargetPropertyId», «row.getBaseRegistrationId».
+     * Đầu vào gồm «row» (PropertyRegistration).
+     * Trả về «Snapshot» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(!hashes.keySet().containsAll(REQUIRED) || !files.get(…).contentType().startsWith(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerification.verify».
+     * H07536 · property_documents.
+     */
     private Snapshot snapshot(PropertyRegistration row) {
         var owner = row.getUser();
         if (row.getStatus() != RegistrationStatus.PENDING || row.isHostOnboarding()
@@ -158,6 +199,13 @@ public class AutomaticPropertyVerification {
                 fingerprint, Map.copyOf(hashes), Map.copyOf(files));
     }
 
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «AutomaticPropertyVerification.snapshot».
+     */
     private static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));

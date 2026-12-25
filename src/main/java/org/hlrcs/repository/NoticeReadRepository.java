@@ -1,3 +1,11 @@
+/*
+ * Module Thông báo và realtime · Backend Spring Boot.
+ * Khai báo phép truy cập dữ liệu cho thông báo trong tầng repository.
+ * Phụ thuộc nội bộ gồm «NoticeService.java».
+ * Được tham chiếu từ «NoticeService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «NoticeReadRepository», «counts», «page».
+ * NoticeReadRepository.java · F01653 · docs/modules/M10.md.
+ */
 package org.hlrcs.repository;
 
 import lombok.RequiredArgsConstructor;
@@ -7,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/* Cổng truy cập dữ liệu thông báo qua Spring Data. */
 /** Bounded scalar projection across the two inbox tables; never loads Booking/User entities. */
 @Repository @RequiredArgsConstructor
 public class NoticeReadRepository {
@@ -32,11 +41,23 @@ public class NoticeReadRepository {
             where n.recipient_id=:recipient
         ) items where 1=1
         """;
+    /*
+     * Thao tác chính đi qua «counts.put», «jdbc.query», «rs.getLong», «rs.getString», «counts.merge».
+     * Đầu vào gồm «recipient» (int).
+     * Trả về «Map<String, Long>» với các giá trị trực tiếp như «counts».
+     * Điểm gọi trong mã gồm «NoticeService.feed», «NoticeService.counts».
+     */
     public Map<String,Long> counts(int recipient){
         var counts=new HashMap<String,Long>();counts.put("ALL",0L);counts.put("UNREAD",0L);
         jdbc.query(COUNTS,Map.of("recipient",recipient),rs->{long total=rs.getLong("total"),unread=rs.getLong("unread");counts.put(rs.getString("category"),total);counts.merge("ALL",total,Long::sum);counts.merge("UNREAD",unread,Long::sum);});
         return counts;
     }
+    /*
+     * Thao tác chính đi qua «sql.append», «parameters.addValue», «kind.isBlank», «keyword.isBlank», «keyword.toLowerCase».
+     * Đầu vào gồm «recipient» (int), «category» (String), «kind» (String), «keyword» · từ khóa (String), «before» (LocalDateTime), «tie» (String).
+     * Trả về «List<Item>».
+     * Điểm gọi trong mã gồm «NoticeService.feed».
+     */
     public List<Item> page(int recipient,String category,String kind,String keyword,LocalDateTime before,String tie){
         var parameters=new MapSqlParameterSource("recipient",recipient);var sql=new StringBuilder(ITEMS);
         if("UNREAD".equals(category))sql.append(" and is_read=false");

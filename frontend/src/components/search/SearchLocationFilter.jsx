@@ -1,3 +1,12 @@
+/*
+ * Module Bản đồ và địa chỉ · Web React.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm · vị trí.
+ * Phụ thuộc nội bộ gồm «public-location.js», «search-origin.js».
+ * Được tham chiếu từ «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SearchLocationFilter», «handlePointerDown», «coordinateMatch», «localMatches», «combinedSuggestions», «pickSuggestion», «handlePlaceKeyDown».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SearchLocationFilter.jsx · F00393 · docs/modules/M09.md. Các thao tác có thể đi qua A00004, A00005.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -29,6 +38,14 @@ import {
 const SEARCH_DEBOUNCE_MS = 280;
 const CUSTOM_RADIUS_DEBOUNCE_MS = 350;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «radiusKm != null && !isPresetRadius», «prevRadiusKmRef.current === radiusKm», «radiusKm == null || RADIUS_PRESETS.includes(radiusKm)».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [radiusKm]», «useEffect [selectedLocation]», «useEffect [dropdownOpen]».
+ * Điểm gọi chính gồm «useId», «useRef», «useShouldReduceMotion», «useMotionTokens», «useState», «RADIUS_PRESETS.includes».
+ * Các lời gọi cập nhật gồm «setCustomMode», «setCustomInput», «setRadiusError», «setRadiusHint», «setRemoteSuggestions», «setSearchingRemote».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SearchLocationFilter({
   selectedLocation = null,
   radiusKm = null,
@@ -45,27 +62,42 @@ export default function SearchLocationFilter({
   const listboxId = useId();
   const customRadiusInputId = useId();
   const placeInputId = useId();
+  /* Giữ «comboboxRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const comboboxRef = useRef(null);
+  /* Giữ «customInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const customInputRef = useRef(null);
   const reduceMotion = useShouldReduceMotion();
   const { transition } = useMotionTokens();
 
+  /* Trạng thái «placeQuery» được cập nhật qua «setPlaceQuery». K01869 · Nơi đặt lại gồm pickSuggestion, handleReset. */
   const [placeQuery, setPlaceQuery] = useState('');
+  /* Trạng thái «dropdownOpen» được cập nhật qua «setDropdownOpen». K01870 · Nơi đặt lại gồm handlePointerDown, pickSuggestion, handlePlaceKeyDown. */
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  /* Trạng thái «remoteSuggestions» được cập nhật qua «setRemoteSuggestions» trong «SearchLocationFilter». K01871 · Nơi đặt lại gồm handleReset. */
   const [remoteSuggestions, setRemoteSuggestions] = useState([]);
+  /* Trạng thái «searchingRemote» được cập nhật qua «setSearchingRemote» trong «SearchLocationFilter». */
   const [searchingRemote, setSearchingRemote] = useState(false);
+  /* Trạng thái «resolvingId» được cập nhật qua «setResolvingId». K01873 · Nơi đặt lại gồm pickSuggestion. */
   const [resolvingId, setResolvingId] = useState(null);
+  /* Trạng thái «searchError» được cập nhật qua «setSearchError» trong «SearchLocationFilter». K01874 · Nơi đặt lại gồm pickSuggestion, handleReset. */
   const [searchError, setSearchError] = useState('');
+  /* Trạng thái «highlightedIndex» được cập nhật qua «setHighlightedIndex» trong «SearchLocationFilter». K01875 · Nơi đặt lại gồm handlePlaceKeyDown. */
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
   const isPresetRadius = radiusKm != null && RADIUS_PRESETS.includes(radiusKm);
+  /* Trạng thái «customMode» được cập nhật qua «setCustomMode» trong «SearchLocationFilter». K01876 · Nơi đặt lại gồm handlePresetRadiusClick, handleCustomRadiusToggle, handleReset. */
   const [customMode, setCustomMode] = useState(() => radiusKm != null && !isPresetRadius);
+  /* Trạng thái «customInput» được cập nhật qua «setCustomInput» trong «SearchLocationFilter». K01877 · Nơi đặt lại gồm handlePresetRadiusClick, handleReset. */
   const [customInput, setCustomInput] = useState(() => (radiusKm != null && !isPresetRadius ? String(radiusKm) : ''));
+  /* Trạng thái «radiusError» được cập nhật qua «setRadiusError» trong «SearchLocationFilter». K01878 · Nơi đặt lại gồm handlePresetRadiusClick, handleCustomRadiusToggle, handleReset. */
   const [radiusError, setRadiusError] = useState('');
+  /* Trạng thái «radiusHint» được cập nhật qua «setRadiusHint» trong «SearchLocationFilter». K01879 · Nơi đặt lại gồm handlePresetRadiusClick, handleCustomRadiusToggle, handleReset. */
   const [radiusHint, setRadiusHint] = useState('');
+  /* Giữ «prevRadiusKmRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const prevRadiusKmRef = useRef(radiusKm);
 
   // Keep custom radius UI synchronized when URL / external state changes (e.g. Back button, empty-state expand/unlimited)
+  /* Hiệu ứng liên quan đến «RADIUS_PRESETS.includes», «setCustomMode», «setCustomInput» khi phụ thuộc thay đổi, gồm «radiusKm». */
   useEffect(() => {
     if (prevRadiusKmRef.current === radiusKm) return;
     prevRadiusKmRef.current = radiusKm;
@@ -84,13 +116,21 @@ export default function SearchLocationFilter({
   }, [radiusKm]);
 
   // Clear hint once a location is chosen
+  /* Hiệu ứng liên quan đến «setRadiusHint» khi phụ thuộc thay đổi, gồm «selectedLocation». */
   useEffect(() => {
     if (selectedLocation) setRadiusHint('');
   }, [selectedLocation]);
 
   // Close autocomplete dropdown on outside click
+  /* Hiệu ứng liên quan đến «comboboxRef.current.contains», «setDropdownOpen», «document.addEventListener» khi phụ thuộc thay đổi, gồm «dropdownOpen». Hàm trả về phụ trách dọn dẹp. K01883 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!dropdownOpen) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «comboboxRef.current && !comboboxRef.current.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «comboboxRef.current.contains».
+     * Các lời gọi cập nhật gồm «setDropdownOpen».
+     */
     const handlePointerDown = event => {
       if (comboboxRef.current && !comboboxRef.current.contains(event.target)) {
         setDropdownOpen(false);
@@ -101,13 +141,21 @@ export default function SearchLocationFilter({
   }, [dropdownOpen]);
 
   const trimmedQuery = placeQuery.trim();
+  /* Tính lại «coordinateMatch» khi phụ thuộc thay đổi, gồm «trimmedQuery». */
+  /* Điểm gọi chính gồm «parseCoordinatePair». */
   const coordinateMatch = useMemo(() => parseCoordinatePair(trimmedQuery), [trimmedQuery]);
+  /* Tính lại «localMatches» khi phụ thuộc thay đổi, gồm «trimmedQuery». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmedQuery».
+   * Điểm gọi chính gồm «matchPredefinedLocations».
+   */
   const localMatches = useMemo(() => {
     if (!trimmedQuery) return [];
     return matchPredefinedLocations(trimmedQuery);
   }, [trimmedQuery]);
 
   // Debounced remote place search with AbortController
+  /* Hiệu ứng liên quan đến «setRemoteSuggestions», «setSearchingRemote», «setSearchError» khi phụ thuộc thay đổi, gồm «dropdownOpen», «trimmedQuery», «coordinateMatch», «selectedLocation.originLat», «selectedLocation.originLng». Hàm trả về phụ trách dọn dẹp. K01886 · Có nhánh dọn tài nguyên qua clearTimeout, controller.abort. */
   useEffect(() => {
     if (!dropdownOpen || trimmedQuery.length < 2 || coordinateMatch) {
       setRemoteSuggestions([]);
@@ -145,6 +193,11 @@ export default function SearchLocationFilter({
   }, [dropdownOpen, trimmedQuery, coordinateMatch, selectedLocation?.originLat, selectedLocation?.originLng]);
 
   // Combine suggestions cleanly without duplicates
+  /* Tính lại «combinedSuggestions» khi phụ thuộc thay đổi, gồm «coordinateMatch», «localMatches», «remoteSuggestions». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «coordinateMatch», «localLabels.has(item.display.toLowerCase())», «item.commune».
+   * Điểm gọi chính gồm «list.push», «coordinateMatch.originLat.toFixed», «coordinateMatch.originLng.toFixed», «localMatches.map», «item.name.toLowerCase», «localLabels.has».
+   */
   const combinedSuggestions = useMemo(() => {
     const list = [];
     if (coordinateMatch) {
@@ -184,11 +237,13 @@ export default function SearchLocationFilter({
     return list;
   }, [coordinateMatch, localMatches, remoteSuggestions]);
 
+  /* Hiệu ứng liên quan đến «setHighlightedIndex» khi phụ thuộc thay đổi, gồm «trimmedQuery», «combinedSuggestions.length». */
   useEffect(() => {
     setHighlightedIndex(-1);
   }, [trimmedQuery, combinedSuggestions.length]);
 
   // Debounced auto-apply for valid custom radius
+  /* Hiệu ứng liên quan đến «customInput.trim», «setRadiusError», «parseRadiusKm» khi phụ thuộc thay đổi, gồm «customMode», «customInput», «selectedLocation», «radiusKm», «onRadiusChange». Hàm trả về phụ trách dọn dẹp. K01889 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     if (!customMode) return undefined;
     const raw = customInput.trim();
@@ -213,6 +268,15 @@ export default function SearchLocationFilter({
     return () => clearTimeout(timer);
   }, [customMode, customInput, selectedLocation, radiusKm, onRadiusChange]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «item.kind === 'predefined'», «item.kind === 'coordinate' || (Number.isFinite(item.originLat) && Number.isFinite(item.originLng))», «item.refId».
+   * Nhận «item» từ bên gọi.
+   * Điểm gọi chính gồm «onSelectLocation», «publicLocationApi.place».
+   * Các lời gọi cập nhật gồm «setSearchError», «setPlaceQuery», «setDropdownOpen», «setResolvingId».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «handlePlaceKeyDown».
+   * H01670 nhận thao tác từ E02093.
+   */
   async function pickSuggestion(item) {
     setSearchError('');
     if (item.kind === 'predefined') {
@@ -263,6 +327,13 @@ export default function SearchLocationFilter({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!dropdownOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')», «event.key === 'Escape'», «!dropdownOpen».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «pickSuggestion».
+   * Các lời gọi cập nhật gồm «setDropdownOpen», «setHighlightedIndex».
+   * H01671 nhận thao tác từ E02091.
+   */
   function handlePlaceKeyDown(event) {
     if (!dropdownOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       setDropdownOpen(true);
@@ -274,26 +345,37 @@ export default function SearchLocationFilter({
     }
     if (!dropdownOpen) return;
     if (event.key === 'ArrowDown') {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       if (combinedSuggestions.length) {
         setHighlightedIndex(prev => (prev + 1) % combinedSuggestions.length);
       }
     } else if (event.key === 'ArrowUp') {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       if (combinedSuggestions.length) {
         setHighlightedIndex(prev => (prev <= 0 ? combinedSuggestions.length - 1 : prev - 1));
       }
     } else if (event.key === 'Enter') {
       if (highlightedIndex >= 0 && combinedSuggestions[highlightedIndex]) {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         pickSuggestion(combinedSuggestions[highlightedIndex]);
       } else if (combinedSuggestions.length === 1) {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         pickSuggestion(combinedSuggestions[0]);
       }
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedLocation».
+   * Nhận «km» từ bên gọi.
+   * Điểm gọi chính gồm «onRadiusChange».
+   * Các lời gọi cập nhật gồm «setCustomMode», «setCustomInput», «setRadiusError», «setRadiusHint».
+   * H01672 nhận thao tác từ E02097, E02098.
+   */
   function handlePresetRadiusClick(km) {
     setCustomMode(false);
     setCustomInput('');
@@ -306,6 +388,12 @@ export default function SearchLocationFilter({
     onRadiusChange(km);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedLocation».
+   * Điểm gọi chính gồm «requestAnimationFrame», «customInputRef.current.focus».
+   * Các lời gọi cập nhật gồm «setCustomMode», «setRadiusError», «setRadiusHint».
+   * H01673 nhận thao tác từ E02099.
+   */
   function handleCustomRadiusToggle() {
     setCustomMode(true);
     setRadiusError('');
@@ -315,6 +403,11 @@ export default function SearchLocationFilter({
     requestAnimationFrame(() => customInputRef.current?.focus());
   }
 
+  /*
+   * Điểm gọi chính gồm «onResetLocation».
+   * Các lời gọi cập nhật gồm «setPlaceQuery», «setDropdownOpen», «setRemoteSuggestions», «setSearchError», «setCustomMode», «setCustomInput».
+   * H01674 nhận thao tác từ E02087, E02088.
+   */
   function handleReset() {
     setPlaceQuery('');
     setDropdownOpen(false);
@@ -372,7 +465,7 @@ export default function SearchLocationFilter({
                   type="button"
                   className="nh-location-active-clear"
                   aria-label="Xóa địa điểm đang chọn"
-                  onClick={handleReset}
+                  /* «Xóa địa điểm đang chọn» · hiển thị phụ thuộc selectedLocation · cập nhật qua setPlaceQuery, setDropdownOpen, setRemoteSuggestions. E02087 → H01674. Tra nơi truyền E03393. */ onClick={handleReset}
                 >
                   <X size={13} />
                 </button>
@@ -384,7 +477,7 @@ export default function SearchLocationFilter({
             <button
               type="button"
               className="nh-location-reset-btn"
-              onClick={handleReset}
+              /* hiển thị phụ thuộc selectedLocation || pickMode · cập nhật qua setPlaceQuery, setDropdownOpen, setRemoteSuggestions. E02088 → H01674. Tra nơi truyền E03393. */ onClick={handleReset}
             >
               <RotateCcw size={13} aria-hidden="true" />
               <span>Đặt lại vị trí</span>
@@ -419,19 +512,19 @@ export default function SearchLocationFilter({
             autoComplete="off"
             placeholder="Tìm tên địa điểm, trường học hoặc địa chỉ..."
             value={placeQuery}
-            onFocus={() => setDropdownOpen(true)}
-            onChange={event => {
+            /* «Tìm tên địa điểm, trường học hoặc địa chỉ...» · cập nhật qua setDropdownOpen. E02089. Setter cục bộ, xem effect khi giá trị đổi. */ onFocus={() => setDropdownOpen(true)}
+            /* «Tìm tên địa điểm, trường học hoặc địa chỉ...» · cập nhật qua setPlaceQuery, setDropdownOpen. E02090. */ onChange={event => {
               setPlaceQuery(event.target.value);
               setDropdownOpen(true);
             }}
-            onKeyDown={handlePlaceKeyDown}
+            /* «Tìm tên địa điểm, trường học hoặc địa chỉ...» · xét !dropdownOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp') · cập nhật qua setDropdownOpen, setHighlightedIndex. E02091 → H01671. Đích có thể có A00004. */ onKeyDown={handlePlaceKeyDown}
           />
           {placeQuery && (
             <button
               type="button"
               className="nh-location-input-clear"
               aria-label="Xóa từ khóa địa điểm"
-              onClick={() => {
+              /* «Xóa từ khóa địa điểm» · hiển thị phụ thuộc placeQuery · cập nhật qua setPlaceQuery, setRemoteSuggestions, setSearchError. E02092. */ onClick={() => {
                 setPlaceQuery('');
                 setRemoteSuggestions([]);
                 setSearchError('');
@@ -469,7 +562,7 @@ export default function SearchLocationFilter({
                           aria-selected={isHighlighted}
                           disabled={Boolean(resolvingId)}
                           className={`nh-location-suggestion-item${isHighlighted ? ' is-highlighted' : ''}`}
-                          onClick={() => pickSuggestion(item)}
+                          /* khóa khi Boolean(resolvingId) · hiển thị phụ thuộc nhánh của combinedSuggestions.length > 0 · xét item.kind === 'predefined' · cập nhật qua setSearchError, setPlaceQuery, setDropdownOpen. E02093 → H01670. Tra nơi truyền E03389. Đích có thể có A00004. */ onClick={() => pickSuggestion(item)}
                         >
                           <span className="nh-location-suggestion-icon" aria-hidden="true">
                             {isBusy ? <LoaderCircle size={14} className="spin" /> : <MapPin size={14} />}
@@ -508,7 +601,7 @@ export default function SearchLocationFilter({
             className={`nh-location-action-btn${selectedLocation?.source === LOCATION_SOURCES.CURRENT_LOCATION ? ' is-active' : ''}`}
             disabled={locating}
             aria-pressed={selectedLocation?.source === LOCATION_SOURCES.CURRENT_LOCATION}
-            onClick={onUseCurrentLocation}
+            /* khóa khi locating. E02094. Tra nơi truyền E03391. Đích có thể có A00005. */ onClick={onUseCurrentLocation}
           >
             {locating ? (
               <LoaderCircle size={15} className="spin" aria-hidden="true" />
@@ -522,7 +615,7 @@ export default function SearchLocationFilter({
             type="button"
             className={`nh-location-action-btn${pickMode ? ' is-picking' : selectedLocation?.source === LOCATION_SOURCES.MAP_PIN ? ' is-active' : ''}`}
             aria-pressed={pickMode}
-            onClick={onToggleMapPickMode}
+            /* onClick của button chuyển tới onToggleMapPickMode. E02095. Tra nơi truyền E03392. */ onClick={onToggleMapPickMode}
           >
             <MapPin size={15} aria-hidden="true" />
             <span>{pickMode ? 'Đang chọn trên bản đồ' : 'Chọn trên bản đồ'}</span>
@@ -543,7 +636,7 @@ export default function SearchLocationFilter({
                 className={`nh-location-chip${active ? ' is-active' : ''}`}
                 aria-pressed={active}
                 title={place.site}
-                onClick={() => {
+                /* «place.site» · cập nhật qua setPlaceQuery, setDropdownOpen. E02096. Tra nơi truyền E03389. */ onClick={() => {
                   setPlaceQuery('');
                   setDropdownOpen(false);
                   onSelectLocation({
@@ -578,7 +671,7 @@ export default function SearchLocationFilter({
                   type="button"
                   className={`nh-radius-pill${active ? ' is-active' : ''}`}
                   aria-pressed={active}
-                  onClick={() => handlePresetRadiusClick(km)}
+                  /* «km» · xét !selectedLocation · cập nhật qua setCustomMode, setCustomInput, setRadiusError. E02097 → H01672. Tra nơi truyền E03390. */ onClick={() => handlePresetRadiusClick(km)}
                 >
                   {km} km
                 </button>
@@ -588,7 +681,7 @@ export default function SearchLocationFilter({
               type="button"
               className={`nh-radius-pill${Boolean(selectedLocation) && !customMode && radiusKm == null ? ' is-active' : ''}`}
               aria-pressed={Boolean(selectedLocation) && !customMode && radiusKm == null}
-              onClick={() => handlePresetRadiusClick(null)}
+              /* «Không giới hạn» · xét !selectedLocation · cập nhật qua setCustomMode, setCustomInput, setRadiusError. E02098 → H01672. Tra nơi truyền E03390. */ onClick={() => handlePresetRadiusClick(null)}
             >
               Không giới hạn
             </button>
@@ -596,7 +689,7 @@ export default function SearchLocationFilter({
               type="button"
               className={`nh-radius-pill${customMode ? ' is-active' : ''}`}
               aria-pressed={customMode}
-              onClick={handleCustomRadiusToggle}
+              /* xét !selectedLocation · cập nhật qua setCustomMode, setRadiusError, setRadiusHint. E02099 → H01673. */ onClick={handleCustomRadiusToggle}
             >
               <SlidersHorizontal size={12} aria-hidden="true" />
               <span>Tùy chỉnh</span>
@@ -618,7 +711,7 @@ export default function SearchLocationFilter({
                   aria-invalid={Boolean(radiusError)}
                   placeholder={`0.5 – ${MAX_RADIUS_KM}`}
                   value={customInput}
-                  onChange={event => setCustomInput(event.target.value)}
+                  /* hiển thị phụ thuộc customMode · cập nhật qua setCustomInput. E02100. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={event => setCustomInput(event.target.value)}
                 />
                 <span className="nh-radius-custom-unit">km</span>
               </motion.div>
@@ -643,7 +736,7 @@ export default function SearchLocationFilter({
           <motion.div key="geo-feedback" className="nh-location-message is-error is-dismissible" role="alert" {...collapseMotion}>
             <span>{locationFeedback}</span>
             {onDismissFeedback && (
-              <button type="button" aria-label="Đóng thông báo vị trí" onClick={onDismissFeedback}>
+              <button type="button" aria-label="Đóng thông báo vị trí" /* «Đóng thông báo vị trí» · hiển thị phụ thuộc onDismissFeedback. E02101. Tra nơi truyền E03388. */ onClick={onDismissFeedback}>
                 <X size={14} />
               </button>
             )}

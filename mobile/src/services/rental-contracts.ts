@@ -1,12 +1,22 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Mobile Expo.
+ * Cung cấp các thao tác thuê phòng cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host.ts».
+ * Được tham chiếu từ «contract-create.tsx», «contract-sign.tsx», «contract.tsx», «contract-document-viewer.tsx», «contract-document-viewer.web.tsx», «contract-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SignaturePoint», «ContractSignatureView», «RentalContractFullDetails», «RentalContractRecord», «ActiveSigningInvitation», «ContractTocItem», «ContractManagementMeta».
+ * rental-contracts.ts · F01187 · docs/modules/M03.md.
+ */
 import { HostError, hostRequest } from './host';
 
 export const HOUSE_RENTAL_TEMPLATE = 'HOUSE_RENTAL';
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng, thuê phòng và định danh. */
 export interface SignaturePoint {
   x: number;
   y: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractSignatureView {
   name: string;
   signedAt: string;
@@ -14,6 +24,7 @@ export interface ContractSignatureView {
   strokes?: SignaturePoint[][];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho thuê phòng · hợp đồng. */
 export interface RentalContractFullDetails {
   roomId?: number;
   template?: string;
@@ -56,6 +67,7 @@ export interface RentalContractFullDetails {
   reviewed?: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho thuê phòng · hợp đồng. */
 export interface RentalContractRecord {
   id: number;
   status: 'ACTIVE' | 'SCHEDULED' | 'CLOSED';
@@ -74,6 +86,7 @@ export interface RentalContractRecord {
   signingLinkMode?: 'EMAIL' | 'LOCAL' | 'UNAVAILABLE';
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho lời mời. */
 export interface ActiveSigningInvitation {
   maskedEmail: string;
   expiresAt: string;
@@ -82,16 +95,19 @@ export interface ActiveSigningInvitation {
   deliveryError?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractTocItem {
   id: string;
   label: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractManagementMeta {
   isActive: boolean;
   label: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface ContractSignatureProgress {
   signedCount: 0 | 1 | 2;
   ownerSigned: boolean;
@@ -108,12 +124,26 @@ export interface ContractSignatureProgress {
 /* Validators & Authenticated API Clients                                     */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value || typeof value !== 'object'».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateRentalContractsList».
+ * H05524 được tham chiếu từ validateRentalContractsList.
+ */
 function isValidSignature(value: unknown): value is ContractSignatureView {
   if (!value || typeof value !== 'object') return false;
   const sig = value as ContractSignatureView;
   return typeof sig.name === 'string' && typeof sig.signedAt === 'string';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «value.every», «isValidSignature».
+ * Xử lý lỗi qua «HostError».
+ * Điểm gọi trong mã gồm «fetchRoomContractsFull», «signContractAsOwner».
+ * H05525 được tham chiếu từ createRoomContractApi, fetchRoomContractsFull.
+ */
 export function validateRentalContractsList(value: unknown): RentalContractRecord[] {
   if (
     !Array.isArray(value) ||
@@ -135,6 +165,14 @@ export function validateRentalContractsList(value: unknown): RentalContractRecor
   return value as RentalContractRecord[];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value || typeof value !== 'object'», «biểu thức tại chỗ».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «test».
+ * Xử lý lỗi qua «HostError».
+ * Điểm gọi trong mã gồm «createContractSigningLink».
+ * H05526 được tham chiếu từ createContractSigningLink.
+ */
 export function validateSigningLinkResult(value: unknown): ActiveSigningInvitation {
   if (!value || typeof value !== 'object') {
     throw new HostError('Phản hồi tạo liên kết ký không hợp lệ.', 502);
@@ -160,6 +198,14 @@ export function validateSigningLinkResult(value: unknown): ActiveSigningInvitati
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(roomId) || roomId < 1».
+ * Nhận «roomId: number», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «validateRentalContractsList».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05527 được tham chiếu từ handleNextOrSubmit, ContractSignContent.
+ */
 export async function fetchRoomContractsFull(
   roomId: number,
   token: string,
@@ -176,6 +222,14 @@ export async function fetchRoomContractsFull(
   return validateRentalContractsList(result);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(contractId) || contractId < 1», «email».
+ * Nhận «contractId: number», «token: string», «signal: AbortSignal», «email?: string» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «validateSigningLinkResult».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05528 được tham chiếu từ handleCreateInvite, handleCreateSigningInvite.
+ */
 export async function createContractSigningLink(
   contractId: number,
   token: string,
@@ -195,6 +249,14 @@ export async function createContractSigningLink(
   return validateSigningLinkResult(result);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isSafeInteger(contractId) || contractId < 1».
+ * Nhận «contractId: number», «giá trị theo khai báo», «token: string», «signal: AbortSignal» từ bên gọi.
+ * Điểm gọi chính gồm «hostRequest», «validateRentalContractsList».
+ * Xử lý lỗi qua «HostError».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H05529 được tham chiếu từ handleConfirmOwnerSign.
+ */
 export async function signContractAsOwner(
   contractId: number,
   payload: {
@@ -220,6 +282,12 @@ export async function signContractAsOwner(
   return validated[0];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!invitation», «Number.isNaN(ts)».
+ * Nhận «invitation: ActiveSigningInvitation | null», «now = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse».
+ * H05530 được tham chiếu từ ContractSignContent, RoomContractDetailContent.
+ */
 export function isInvitationExpired(
   invitation: ActiveSigningInvitation | null,
   now = Date.now()
@@ -234,12 +302,22 @@ export function isInvitationExpired(
 /* Status & Formatting Helpers (Strictly Separating Management vs Signature)  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «contract.details?.template === HOUSE_RENTAL_TEMPLATE».
+ * Nhận «contract: Pick<RentalContractRecord, 'details'>» từ bên gọi.
+ * H05531 được tham chiếu từ RoomContractDetailContent, ContractInviteSheetContent.
+ */
 export function contractTitle(contract: Pick<RentalContractRecord, 'details'>): string {
   return contract.details?.template === HOUSE_RENTAL_TEMPLATE
     ? 'Hợp đồng thuê nhà trọ'
     : 'Hợp đồng thuê phòng trọ';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'SCHEDULED'», «status === 'ACTIVE'».
+ * Nhận «status: RentalContractRecord['status']» từ bên gọi.
+ * H05532 được tham chiếu từ ContractSignContent, RoomContractDetailContent.
+ */
 export function contractManagementMeta(status: RentalContractRecord['status']): ContractManagementMeta {
   if (status === 'SCHEDULED') return { isActive: true, label: 'Đặt lịch hiệu lực' };
   return status === 'ACTIVE'
@@ -247,6 +325,12 @@ export function contractManagementMeta(status: RentalContractRecord['status']): 
     : { isActive: false, label: 'Đã kết thúc' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «ownerSigned», «tenantSigned», «signedCount === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «contract.details.tenantPhone.trim».
+ * H05533 được tham chiếu từ ContractSignContent, handleCreateInvite.
+ */
 export function evaluateSignatureProgress(
   contract: Pick<
     RentalContractRecord,
@@ -318,6 +402,13 @@ export function evaluateSignatureProgress(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}-\d{2}$/.test(raw)».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «raw.split».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H05534 được tham chiếu từ RoomContractDetailContent, ContractMenuSheet.
+ */
 export function formatContractIsoDate(value?: string | null): string | null {
   const raw = String(value ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
@@ -325,6 +416,13 @@ export function formatContractIsoDate(value?: string | null): string | null {
   return `${d}/${m}/${y}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d{4}-\d{2}-\d{2}$/.test(raw)».
+ * Nhận «value?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «raw.split».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H05535 được tham chiếu từ buildContractModel.
+ */
 export function formatVietnameseDateLong(value?: string | null): string | null {
   const raw = String(value ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
@@ -332,6 +430,13 @@ export function formatVietnameseDateLong(value?: string | null): string | null {
   return `ngày ${d} tháng ${m} năm ${y}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «Number.isNaN(date.getTime())».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «date.getTime», «format».
+ * Điểm gọi trong mã gồm «renderSide».
+ * H05536 được tham chiếu từ ContractSignContent, RoomContractDetailContent.
+ */
 export function formatSigningTimestamp(iso?: string | null): string {
   if (!iso) return 'Chưa có thời gian';
   const date = new Date(iso);
@@ -343,6 +448,13 @@ export function formatSigningTimestamp(iso?: string | null): string {
   }).format(date);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value === null || value === undefined || value === ''», «!Number.isFinite(num) || num < 0».
+ * Nhận «value?: number | string | null» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «format».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H05537 được tham chiếu từ RoomContractDetailContent, buildContractModel.
+ */
 export function formatContractMoneyVnd(value?: number | string | null): string | null {
   if (value === null || value === undefined || value === '') return null;
   const num = Number(value);
@@ -350,6 +462,11 @@ export function formatContractMoneyVnd(value?: number | string | null): string |
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(num))} đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!clean», «clean.length < 7».
+ * Nhận «phone?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «clean.slice».
+ */
 /**
  * Masks sensitive phone digits for confirmation sheets without altering underlying contract data.
  */
@@ -364,6 +481,7 @@ export function maskPhoneForPreview(phone?: string | null): string {
 /* Exact Port of Web Contract Model & Official HTML Document Renderer         */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng, thuê phòng và định danh. */
 interface ParsedTermSection {
   index: string;
   title: string;
@@ -371,6 +489,13 @@ interface ParsedTermSection {
   body: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof terms !== 'string' || !terms.trim()», «blocks.length < 2», «!match».
+ * Nhận «terms: string» từ bên gọi.
+ * Điểm gọi chính gồm «terms.trim», «split», «replace», «block.split», «lines.trim», «heading.match».
+ * Điểm gọi trong mã gồm «buildContractModel», «buildHouseRentalSections».
+ * H05539 được tham chiếu từ buildContractModel, buildHouseRentalSections.
+ */
 export function parseSystemTermsSections(terms: string): ParsedTermSection[] | null {
   if (typeof terms !== 'string' || !terms.trim()) return null;
   const blocks = terms
@@ -394,6 +519,13 @@ export function parseSystemTermsSections(terms: string): ParsedTermSection[] | n
   return sections;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values || Object.keys(values).length === 0», «fieldLabel.test(line) && matches.length === 0», «matches.length > 0».
+ * Nhận «terms: string», «values?: Record<string, string>» từ bên gọi.
+ * Điểm gọi chính gồm «split», «lines.forEach», «map», «line.matchAll», «fieldLabel.test», «matches.push».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H05540 được tham chiếu từ buildContractModel.
+ */
 function fillContractBlanks(terms: string, values?: Record<string, string>): string {
   if (!values || Object.keys(values).length === 0) return terms || '';
   const pattern = /\.(?:[ \t]*\.){2,}|[…‥]+|[_＿]{2,}/g;
@@ -402,6 +534,7 @@ function fillContractBlanks(terms: string, values?: Record<string, string>): str
   const occurrences = new Map<string, number>();
   const lines = (terms || '').split('\n');
 
+  /* Khai báo cấu trúc dữ liệu dùng cho hợp đồng, thuê phòng và định danh. */
   interface BlankMatch {
     key: string;
     line: number;
@@ -443,6 +576,7 @@ function fillContractBlanks(terms: string, values?: Record<string, string>): str
   return lines.join('\n');
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước. */
 interface UtilityLine {
   key: string;
   label: string;
@@ -452,7 +586,21 @@ interface UtilityLine {
   display: string | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof details.waterUnit === 'string' && details.waterUnit.trim()», «waterUnit === 'm³'», «item.amount == null».
+ * Nhận «details: RentalContractFullDetails» từ bên gọi.
+ * Điểm gọi chính gồm «details.waterUnit.trim», «toAmount», «raw.map», «format».
+ * Điểm gọi trong mã gồm «buildContractModel».
+ * H05541 được tham chiếu từ buildContractModel.
+ */
 function resolveContractUtilities(details: RentalContractFullDetails): UtilityLine[] {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «v === null || v === undefined || v === '' || !Number.isFinite(Number(v))».
+   * Nhận «v: unknown» từ bên gọi.
+   * Điểm gọi chính gồm «Number».
+   * Điểm gọi trong mã gồm «resolveContractUtilities».
+   * H05542 được tham chiếu từ resolveContractUtilities.
+   */
   const toAmount = (v: unknown): number | null =>
     v === null || v === undefined || v === '' || !Number.isFinite(Number(v))
       ? null
@@ -505,6 +653,7 @@ function resolveContractUtilities(details: RentalContractFullDetails): UtilityLi
   }));
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho hợp đồng. */
 export interface BuiltContractModel {
   nationalHeader: string;
   nationalMotto: string;
@@ -569,8 +718,22 @@ export interface BuiltContractModel {
   tenantSignature: ContractSignatureView | null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «cleanRoom», «isHouse», «record.createdAt».
+ * Nhận «record: RentalContractRecord» từ bên gọi.
+ * Điểm gọi chính gồm «resolveContractUtilities», «utilities.find», «utilities.filter», «includes», «clean», «join».
+ * Điểm gọi trong mã gồm «extractContractToc», «buildContractHtmlDocument».
+ * H05543 được tham chiếu từ buildPlainContractSummaryForAndroidShare, extractContractToc.
+ */
 export function buildContractModel(record: RentalContractRecord): BuiltContractModel {
   const details = record.details || ({ terms: '' } as RentalContractFullDetails);
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «typeof v === 'string' && v.trim()».
+   * Nhận «v?: string | null» từ bên gọi.
+   * Điểm gọi chính gồm «v.trim».
+   * Điểm gọi trong mã gồm «buildContractModel».
+   * H05544 được tham chiếu từ buildContractModel.
+   */
   const clean = (v?: string | null) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
   const utilities = resolveContractUtilities(details);
@@ -679,12 +842,14 @@ export function buildContractModel(record: RentalContractRecord): BuiltContractM
   };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho thuê phòng · nhóm. */
 interface HouseRentalGroup {
   title: string;
   fields: [string, string][];
   body?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho thuê phòng. */
 interface HouseRentalSection {
   id: string;
   title: string;
@@ -693,11 +858,30 @@ interface HouseRentalSection {
   body?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «model.finance.rent», «model.lease.startDate && model.lease.endDate», «terms».
+ * Nhận «model: BuiltContractModel» từ bên gọi.
+ * Điểm gọi chính gồm «partyFields», «tenantFields.splice», «map», «model.utilities.filter», «Boolean», «parseSystemTermsSections».
+ * Điểm gọi trong mã gồm «extractContractToc», «buildContractHtmlDocument».
+ * H05545 được tham chiếu từ extractContractToc, buildContractHtmlDocument.
+ */
 function buildHouseRentalSections(model: BuiltContractModel): HouseRentalSection[] {
   const placeholder = '……………………';
+  /*
+   * Điểm gọi chính gồm «fields.map».
+   * Nhận «fields: [string, string | null][]» từ bên gọi.
+   * Điểm gọi trong mã gồm «buildHouseRentalSections».
+   * H05546 được tham chiếu từ buildHouseRentalSections.
+   */
   const withPlaceholders = (fields: [string, string | null][]): [string, string][] =>
     fields.map(([label, value]) => [label, value || placeholder]);
 
+  /*
+   * Xử lý «partyFields» trong phạm vi thuê phòng.
+   * Nhận «party: BuiltContractModel['landlord']» từ bên gọi.
+   * Điểm gọi trong mã gồm «buildHouseRentalSections».
+   * H05547 được tham chiếu từ buildHouseRentalSections.
+   */
   const partyFields = (party: BuiltContractModel['landlord']): [string, string | null][] => [
     ['Ông/bà', party.name],
     ['CMND/CCCD số', party.identity],
@@ -801,6 +985,12 @@ function buildHouseRentalSections(model: BuiltContractModel): HouseRentalSection
   }));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «model.scanFullDocument», «model.ownerSignature || model.tenantSignature», «model.template === HOUSE_RENTAL_TEMPLATE».
+ * Nhận «record: RentalContractRecord» từ bên gọi.
+ * Điểm gọi chính gồm «buildContractModel», «buildHouseRentalSections», «sections.map», «items.push».
+ * H05548 được tham chiếu từ ContractDocumentViewer.
+ */
 export function extractContractToc(record: RentalContractRecord): ContractTocItem[] {
   const model = buildContractModel(record);
   if (model.scanFullDocument) {
@@ -835,6 +1025,12 @@ export function extractContractToc(record: RentalContractRecord): ContractTocIte
   return items;
 }
 
+/*
+ * Điểm gọi chính gồm «replace», «value.replace».
+ * Nhận «value: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «renderSide», «buildContractHtmlDocument», «val».
+ * H05549 được tham chiếu từ renderSide, buildContractHtmlDocument.
+ */
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -844,6 +1040,13 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!strokes || strokes.length === 0».
+ * Nhận «strokes?: SignaturePoint[][]» từ bên gọi.
+ * Điểm gọi chính gồm «join», «map», «strokes.filter», «stroke.map», «Number».
+ * Điểm gọi trong mã gồm «renderSide».
+ * H05550 được tham chiếu từ renderSide.
+ */
 function renderSignatureSvg(strokes?: SignaturePoint[][]): string {
   if (!strokes || strokes.length === 0) return '';
   const polylines = strokes
@@ -858,11 +1061,24 @@ function renderSignatureSvg(strokes?: SignaturePoint[][]): string {
   return `<svg class="sig-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200">${polylines}</svg>`;
 }
 
+/*
+ * Điểm gọi chính gồm «renderSide».
+ * Nhận «model: BuiltContractModel», «tenantLabel: string», «ownerLabel: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «buildContractHtmlDocument».
+ * H05551 được tham chiếu từ buildContractHtmlDocument.
+ */
 function renderSignatureBlockHtml(
   model: BuiltContractModel,
   tenantLabel: string,
   ownerLabel: string
 ): string {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «sig?.method === 'DRAWN' && sig.strokes?.length», «sig».
+   * Nhận «label: string», «fallbackName: string | null», «sig: ContractSignatureView | null» từ bên gọi.
+   * Điểm gọi chính gồm «renderSignatureSvg», «escapeHtml», «formatSigningTimestamp».
+   * Điểm gọi trong mã gồm «renderSignatureBlockHtml».
+   * H05552 được tham chiếu từ renderSignatureBlockHtml.
+   */
   const renderSide = (
     label: string,
     fallbackName: string | null,
@@ -896,6 +1112,11 @@ function renderSignatureBlockHtml(
   `;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «options.forPrint && model.contractCode», «model.scanFullDocument», «model.ownerSignature || model.tenantSignature».
+ * Nhận «record: RentalContractRecord», «options: { fontScalePercent?: number forPrint?: boolean } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «buildContractModel», «escapeHtml», «renderSignatureBlockHtml», «buildHouseRentalSections», «join», «sections.map».
+ */
 /**
  * Generates the exact, faithful official HTML document matching HL_RCS Web
  * (preserving all wording, clauses, confirmed values, and SVG/typed signatures).
@@ -910,6 +1131,13 @@ export function buildContractHtmlDocument(
     : '';
   const scale = Math.max(85, Math.min(165, options.fontScalePercent ?? 100));
   const baseFontPx = Math.round((15 * scale) / 100);
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «v».
+   * Nhận «v: string | null», «fallback = 'Chưa điền'» từ bên gọi.
+   * Điểm gọi chính gồm «escapeHtml».
+   * Điểm gọi trong mã gồm «buildContractHtmlDocument».
+   * H05554 được tham chiếu từ buildContractHtmlDocument.
+   */
   const val = (v: string | null, fallback = 'Chưa điền') =>
     v
       ? `<span class="val">${escapeHtml(v)}</span>`

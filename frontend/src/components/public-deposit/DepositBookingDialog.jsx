@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Cung cấp thành phần giao diện xử lý đặt cọc.
+ * Phụ thuộc nội bộ gồm «DepositContactFields.jsx», «Modal.jsx», «PublicDepositPrimitives.jsx», «public-deposit-helpers.js».
+ * Được tham chiếu từ «RoomDepositDialogs.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «DepositBookingDialog», «handleFormSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * DepositBookingDialog.jsx · F00386 · docs/modules/M11.md.
+ */
 import { useId, useState } from 'react';
 import {
   AlertCircle,
@@ -19,6 +28,12 @@ import {
 } from './public-deposit-helpers.js';
 import { BookingStepper } from './PublicDepositPrimitives.jsx';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «method === 'SEPAY_TRANSFER'», «thumbUrl».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useId», «useState», «depositRoomName», «depositMoney», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function DepositBookingDialog({
   room,
   roomDetail,
@@ -33,9 +48,13 @@ export default function DepositBookingDialog({
   onClose,
 }) {
   const formId = useId();
+  /* Trạng thái «name» · tên được cập nhật qua «setName». */
   const [name, setName] = useState('');
+  /* Trạng thái «phone» · điện thoại được cập nhật qua «setPhone». */
   const [phone, setPhone] = useState('');
+  /* Trạng thái «email» · địa chỉ thư điện tử được cập nhật qua «setEmail». */
   const [email, setEmail] = useState('');
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K01829 · Nơi đặt lại gồm handleFormSubmit. */
   const [fieldErrors, setFieldErrors] = useState({});
 
   const selectedTransferUnavailable = method === 'SEPAY_TRANSFER' && !transferEnabled;
@@ -46,7 +65,15 @@ export default function DepositBookingDialog({
     ? 'Xác nhận và thanh toán'
     : 'Xác nhận đặt cọc';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(errors).length === 0», «invalid», «invalidField».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «validateBookingForm», «name.trim», «normalizePhoneInput», «email.trim», «validateDepositContact».
+   * Các lời gọi cập nhật gồm «setFieldErrors».
+   * H01628 nhận thao tác từ E02040.
+   */
   function handleFormSubmit(event) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     const errors = validateBookingForm({ name, phone });
     const contact = { name: name.trim(), phone: normalizePhoneInput(phone), email: email.trim() };
@@ -76,14 +103,14 @@ export default function DepositBookingDialog({
       closeDisabled={busy}
       closeOnBackdrop={!busy}
       closeOnEscape={!busy}
-      onClose={() => { if (!busy) onClose(); }}
+      /* «Đặt cọc giữ phòng» · điểm xử lý onClose. E02039. */ onClose={() => { if (!busy) onClose(); }}
       footer={
         <div className="pbd-sticky-bar">
           <div className="pbd-sticky-deposit">
             <span>Tổng tiền đặt cọc</span>
             <strong>{depositMoney(room.deposit)}</strong>
           </div>
-          <button
+          <button /* Gửi biểu mẫu liên kết qua thuộc tính form qua handleFormSubmit. Nút bị khóa khi busy || !canReserve || selectedTransferUnavailable. Tra E02040 tại biểu mẫu. */
             type="submit"
             form={formId}
             className="pbd-btn pbd-btn-primary"
@@ -95,7 +122,7 @@ export default function DepositBookingDialog({
         </div>
       }
     >
-      <form id={formId} className="pbd-dialog-scroll" onSubmit={handleFormSubmit} noValidate>
+      <form id={formId} className="pbd-dialog-scroll" /* xét Object.keys(errors).length === 0 · cập nhật qua setFieldErrors. E02040 → H01628. */ onSubmit={handleFormSubmit} noValidate>
         <BookingStepper currentStep={1} />
 
         {/* Room Summary Card */}
@@ -142,7 +169,7 @@ export default function DepositBookingDialog({
               autoComplete="name"
               placeholder="Nhập họ và tên của bạn"
               aria-invalid={Boolean(fieldErrors.name) || undefined}
-              onChange={event => {
+              /* «Nhập họ và tên của bạn» · khóa khi busy · cập nhật qua setName, setFieldErrors. E02041. */ onChange={event => {
                 setName(event.target.value);
                 if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
                 if (formError) onClearError();
@@ -168,7 +195,7 @@ export default function DepositBookingDialog({
               autoComplete="tel"
               placeholder="VD: 0912345678"
               aria-invalid={Boolean(fieldErrors.phone) || undefined}
-              onChange={event => {
+              /* «VD: …» · khóa khi busy · cập nhật qua setPhone, setFieldErrors. E02042. */ onChange={event => {
                 setPhone(event.target.value);
                 if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
                 if (formError) onClearError();
@@ -194,7 +221,7 @@ export default function DepositBookingDialog({
               required
               aria-invalid={Boolean(fieldErrors.email) || undefined}
               aria-describedby={formId + '-email-help'}
-              onChange={event => {
+              /* «email» · khóa khi busy · cập nhật qua setEmail, setFieldErrors. E02043. */ onChange={event => {
                 setEmail(event.target.value);
                 if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
                 if (formError) onClearError();
@@ -216,7 +243,7 @@ export default function DepositBookingDialog({
               aria-checked={method === 'SEPAY_TRANSFER'}
               disabled={busy || !transferEnabled}
               className={`pbd-method-card ${method === 'SEPAY_TRANSFER' ? 'is-selected' : ''}`}
-              onClick={() => {
+              /* khóa khi busy || !transferEnabled. E02044. */ onClick={() => {
                 onChangeMethod('SEPAY_TRANSFER');
                 onClearError();
               }}
@@ -244,7 +271,7 @@ export default function DepositBookingDialog({
               aria-checked={method === 'CASH'}
               disabled={busy}
               className={`pbd-method-card ${method === 'CASH' ? 'is-selected' : ''}`}
-              onClick={() => {
+              /* khóa khi busy. E02045. */ onClick={() => {
                 onChangeMethod('CASH');
                 onClearError();
               }}

@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «VndMoneyInput.jsx», «PlanDescriptionAssist.jsx», «admin-plan-helpers.js», «Modal.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «createInitialDraft», «serializeDraft», «PlanFormDialog», «errors», «requestClose», «updateField», «updateLimit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PlanFormDialog.jsx · F00278 · docs/modules/M07.md.
+ */
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -47,6 +56,12 @@ const FEATURE_ICONS = {
 
 const ADVANCED_FEATURE_KEYS = Object.keys(SUBSCRIPTION_FEATURE_META);
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!initialPlan», «Array.isArray(initialPlan.features)».
+ * Nhận «initialPlan» từ bên gọi.
+ * Điểm gọi trong mã gồm «PlanFormDialog».
+ * H01181 được tham chiếu từ PlanFormDialog.
+ */
 function createInitialDraft(initialPlan) {
   if (!initialPlan) {
     return {
@@ -77,6 +92,12 @@ function createInitialDraft(initialPlan) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «String», «Boolean», «sort».
+ * Nhận «d» từ bên gọi.
+ * Điểm gọi trong mã gồm «PlanFormDialog».
+ * H01182 được tham chiếu từ PlanFormDialog.
+ */
 function serializeDraft(d) {
   return JSON.stringify({
     name: d.name,
@@ -91,6 +112,13 @@ function serializeDraft(d) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isLockedFree», «isEditing», «draft.price !== '' && Number.isFinite(Number(draft.price))».
+ * Nhận «{ initialPlan, busy, serverError, onSave, onClose, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [draft]».
+ * Điểm gọi chính gồm «useState», «createInitialDraft», «serializeDraft», «useRef», «Boolean», «validatePlanForm».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PlanFormDialog({
   initialPlan,
   busy,
@@ -98,14 +126,20 @@ export default function PlanFormDialog({
   onSave,
   onClose,
 }) {
+  /* Trạng thái «draft» được cập nhật qua «setDraft». K01303 · Nơi đặt lại gồm updateField, toggleFeature, toggleAllAdvancedFeatures. */
   const [draft, setDraft] = useState(() => createInitialDraft(initialPlan));
   const [initialSnapshot] = useState(() => serializeDraft(createInitialDraft(initialPlan)));
+  /* Trạng thái «submitted» được cập nhật qua «setSubmitted». K01305 · Nơi đặt lại gồm handleSubmit. */
   const [submitted, setSubmitted] = useState(false);
+  /* Trạng thái «confirmDiscard» được cập nhật qua «setConfirmDiscard». K01306 · Nơi đặt lại gồm requestClose. */
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /* Giữ «descriptionInput» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const descriptionInput = useRef(null);
 
   const isLockedFree = draft.code === 'FREE_DEFAULT' || draft.type === 'FREE';
   const isEditing = Boolean(draft.id);
+  /* Tính lại «errors» khi phụ thuộc thay đổi, gồm «draft». */
+  /* Điểm gọi chính gồm «validatePlanForm». */
   const errors = useMemo(() => validatePlanForm(draft), [draft]);
   const isDirty = serializeDraft(draft) !== initialSnapshot;
   const descriptionFacts = {
@@ -124,6 +158,12 @@ export default function PlanFormDialog({
     ? `Chỉnh sửa gói · ${initialPlan?.name || ''}`
     : 'Tạo gói trả phí mới';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «isDirty && !confirmDiscard».
+   * Điểm gọi chính gồm «onClose».
+   * Các lời gọi cập nhật gồm «setConfirmDiscard».
+   * H01185 nhận thao tác từ E01248, E01251.
+   */
   function requestClose() {
     if (busy) return;
     if (isDirty && !confirmDiscard) {
@@ -133,10 +173,23 @@ export default function PlanFormDialog({
     onClose();
   }
 
+  /*
+   * Đồng bộ hoặc cập nhật «updateField» trong phạm vi gói sử dụng.
+   * Nhận «field», «value» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDraft».
+   * Điểm gọi trong mã gồm «updateLimit».
+   * H01186 nhận thao tác từ E01253, E01254, E01255.
+   */
   function updateField(field, value) {
     setDraft(prev => ({ ...prev, [field]: value }));
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «rawValue === ''», «Number.isNaN(parsed)».
+   * Nhận «field», «rawValue» từ bên gọi.
+   * Điểm gọi chính gồm «updateField», «Number».
+   * H01187 nhận thao tác từ E01258.
+   */
   function updateLimit(field, rawValue) {
     // Preserve null for empty input; never convert blank into 0.
     if (rawValue === '') {
@@ -147,6 +200,13 @@ export default function PlanFormDialog({
     updateField(field, Number.isNaN(parsed) ? rawValue : parsed);
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isLockedFree || busy», «prev.features.includes(key)».
+   * Nhận «key» từ bên gọi.
+   * Điểm gọi chính gồm «prev.features.includes», «prev.features.filter».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H01188 nhận thao tác từ E01260.
+   */
   function toggleFeature(key) {
     if (isLockedFree || busy) return;
     setDraft(prev => ({
@@ -157,6 +217,11 @@ export default function PlanFormDialog({
     }));
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isLockedFree || busy», «prev.features.length === ADVANCED_FEATURE_KEYS.length».
+   * Các lời gọi cập nhật gồm «setDraft».
+   * H01189 nhận thao tác từ E01259.
+   */
   function toggleAllAdvancedFeatures() {
     if (isLockedFree || busy) return;
     setDraft(prev => ({
@@ -166,7 +231,15 @@ export default function PlanFormDialog({
     }));
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «Object.keys(errors).length > 0», «isLockedFree».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «trim», «String», «Number», «Boolean», «onSave».
+   * Các lời gọi cập nhật gồm «setSubmitted».
+   * H01190 nhận thao tác từ E01252.
+   */
   async function handleSubmit(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (busy) return;
     setSubmitted(true);
@@ -206,7 +279,7 @@ export default function PlanFormDialog({
       maxWidth="780px"
       className="ahp-modal ahp-plan-modal"
       closeDisabled={busy}
-      onClose={requestClose}
+      /* «title» · xét busy · cập nhật qua setConfirmDiscard. E01248 → H01185. Tra nơi truyền E02648. */ onClose={requestClose}
       footer={
         confirmDiscard ? (
           <div className="ahp-modal-footer ahp-discard-bar" role="alert">
@@ -215,14 +288,14 @@ export default function PlanFormDialog({
               <button
                 type="button"
                 className="ahp-btn ahp-btn-secondary"
-                onClick={() => setConfirmDiscard(false)}
+                /* «Tiếp tục chỉnh sửa» · hiển thị phụ thuộc nhánh của confirmDiscard · cập nhật qua setConfirmDiscard. E01249. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmDiscard(false)}
               >
                 Tiếp tục chỉnh sửa
               </button>
               <button
                 type="button"
                 className="ahp-btn ahp-btn-danger"
-                onClick={onClose}
+                /* «Bỏ thay đổi» · hiển thị phụ thuộc nhánh của confirmDiscard. E01250. Tra nơi truyền E02648. */ onClick={onClose}
               >
                 Bỏ thay đổi
               </button>
@@ -234,11 +307,11 @@ export default function PlanFormDialog({
               type="button"
               className="ahp-btn ahp-btn-secondary"
               disabled={busy}
-              onClick={requestClose}
+              /* «Hủy bỏ» · khóa khi busy · hiển thị phụ thuộc nhánh của confirmDiscard · xét busy · cập nhật qua setConfirmDiscard. E01251 → H01185. Tra nơi truyền E02648. */ onClick={requestClose}
             >
               Hủy bỏ
             </button>
-            <button
+            <button /* Gửi biểu mẫu liên kết qua thuộc tính form qua handleSubmit. Nút bị khóa khi busy. Tra E01252 tại biểu mẫu. */
               type="submit"
               form="ahp-plan-form"
               className="ahp-btn ahp-btn-primary"
@@ -257,7 +330,7 @@ export default function PlanFormDialog({
         )
       }
     >
-      <form id="ahp-plan-form" className="ahp-form" onSubmit={handleSubmit} noValidate>
+      <form id="ahp-plan-form" className="ahp-form" /* xét busy · cập nhật qua setSubmitted. E01252 → H01190. Tra nơi truyền E02647. */ onSubmit={handleSubmit} noValidate>
         {serverError && (
           <div className="ahp-inline-alert ahp-inline-alert--danger" role="alert">
             <AlertCircle size={16} aria-hidden="true" />
@@ -298,7 +371,7 @@ export default function PlanFormDialog({
                   aria-invalid={submitted && Boolean(errors.name)}
                   placeholder="Ví dụ: Gói Vận Hành 30 ngày"
                   value={draft.name}
-                  onChange={e => updateField('name', e.target.value)}
+                  /* «Ví dụ: Gói Vận Hành 30 ngày» · khóa khi busy · hiển thị phụ thuộc !isLockedFree · cập nhật qua setDraft. E01253 → H01186. */ onChange={e => updateField('name', e.target.value)}
                 />
                 {submitted && errors.name && <small className="ahp-field-error">{errors.name}</small>}
               </div>
@@ -316,7 +389,7 @@ export default function PlanFormDialog({
                     aria-describedby={submitted && errors.price ? 'ahp-plan-price-error' : undefined}
                     placeholder="199.000"
                     value={draft.price}
-                    onChange={e => updateField('price', e.target.value)}
+                    /* «199.000» · khóa khi busy · hiển thị phụ thuộc !isLockedFree · cập nhật qua setDraft. E01254 → H01186. */ onChange={e => updateField('price', e.target.value)}
                   />
                   {submitted && errors.price && (
                     <small id="ahp-plan-price-error" className="ahp-field-error">{errors.price}</small>
@@ -338,7 +411,7 @@ export default function PlanFormDialog({
                     aria-invalid={submitted && Boolean(errors.durationDays)}
                     placeholder="30"
                     value={draft.durationDays}
-                    onChange={e => updateField('durationDays', e.target.value)}
+                    /* «30» · khóa khi busy · hiển thị phụ thuộc !isLockedFree · cập nhật qua setDraft. E01255 → H01186. */ onChange={e => updateField('durationDays', e.target.value)}
                   />
                   {submitted && errors.durationDays && (
                     <small className="ahp-field-error">{errors.durationDays}</small>
@@ -362,7 +435,7 @@ export default function PlanFormDialog({
               aria-invalid={submitted && Boolean(errors.description)}
               placeholder="Mô tả ngắn gọn đối tượng chủ trọ và giá trị của gói dịch vụ…"
               value={draft.description}
-              onChange={e => updateField('description', e.target.value)}
+              /* «Mô tả ngắn gọn đối tượng chủ trọ và giá trị của gói dịch vụ…» · khóa khi busy · cập nhật qua setDraft. E01256 → H01186. */ onChange={e => updateField('description', e.target.value)}
             />
             {submitted && errors.description && (
               <small className="ahp-field-error">{errors.description}</small>
@@ -375,7 +448,7 @@ export default function PlanFormDialog({
                   || errors.maxProperties || errors.maxRooms || errors.maxImages}
                 hasDescription={Boolean(draft.description.trim())}
                 disabled={busy}
-                onApply={description => {
+                /* khóa khi busy · hiển thị phụ thuộc !isLockedFree · cập nhật qua setDraft. E01257 → H01186. */ onApply={description => {
                   updateField('description', description);
                   descriptionInput.current?.focus();
                 }}
@@ -409,7 +482,7 @@ export default function PlanFormDialog({
                   aria-invalid={submitted && Boolean(errors[item.key])}
                   placeholder="Không giới hạn"
                   value={draft[item.key] ?? ''}
-                  onChange={e => updateLimit(item.key, e.target.value)}
+                  /* «Không giới hạn» · khóa khi busy · xét rawValue === ''. E01258 → H01187. */ onChange={e => updateLimit(item.key, e.target.value)}
                 />
                 {item.key === 'maxImages' && (
                   <small className="ahp-field-hint">Tối đa 10 ảnh/loại phòng</small>
@@ -492,7 +565,7 @@ export default function PlanFormDialog({
                     type="button"
                     className="ahp-feature-select-all"
                     disabled={busy}
-                    onClick={toggleAllAdvancedFeatures}
+                    /* khóa khi busy · hiển thị phụ thuộc !isLockedFree · xét isLockedFree || busy · cập nhật qua setDraft. E01259 → H01189. */ onClick={toggleAllAdvancedFeatures}
                   >
                     {draft.features.length === ADVANCED_FEATURE_KEYS.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
                   </button>
@@ -544,7 +617,7 @@ export default function PlanFormDialog({
                       className="ahp-sr-only"
                       checked={checked}
                       disabled={busy}
-                      onChange={() => toggleFeature(key)}
+                      /* khóa khi busy · xét isLockedFree || busy · cập nhật qua setDraft. E01260 → H01188. */ onChange={() => toggleFeature(key)}
                     />
                     <span className="ahp-feature-card-icon" aria-hidden="true">
                       <Icon size={17} />
@@ -583,7 +656,7 @@ export default function PlanFormDialog({
                 aria-labelledby="ahp-sec-status"
                 disabled={busy}
                 className={`ahp-switch ${draft.active ? 'is-on' : ''}`}
-                onClick={() => updateField('active', !draft.active)}
+                /* khóa khi busy · hiển thị phụ thuộc !isLockedFree · cập nhật qua setDraft. E01261 → H01186. */ onClick={() => updateField('active', !draft.active)}
               >
                 <span className="ahp-switch-thumb" />
               </button>

@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bình luận · báo cáo qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «CommunityCommentReportTests», «root», «reportUrl», «setup», «report», «detail», «decision».
+ * CommunityCommentReportTests.java · F01894 · docs/modules/M08.md.
+ */
 package org.hlrcs;
 
 import org.junit.jupiter.api.*;
@@ -15,14 +21,29 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · bình luận · báo cáo.
+ * Kế thừa «RegistrationOtpTestSupport».
+ */
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:comment-report-test;MODE=MySQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc @ActiveProfiles("test")
 class CommunityCommentReportTests extends RegistrationOtpTestSupport {
     static final String ADMIN="/api/admin/community/comment-reports";
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate jdbc;
     String author, writer, reporter, staff, admin; int post, comment;
+    /*
+     * Xử lý «root» trong phạm vi cộng đồng · bình luận · báo cáo.
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.reportUrl», «CommunityCommentReportTests.setup», «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports».
+     */
     String root(){return "/api/community/posts/"+post+"/comments";}
+    /*
+     * Thao tác chính đi qua «root».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.report», «CommunityCommentReportTests.restrictsAccessAndValidatesReports», «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports».
+     */
     String reportUrl(){return root()+"/"+comment+"/reports";}
+    /* Thao tác chính đi qua «jdbc.update», «register», «login», «api», «root». */
     @BeforeEach void setup() throws Exception {
         jdbc.update("delete from community_comment_reports");
         author=register();writer=register();reporter=register();
@@ -32,10 +53,29 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         api("POST","/api/staff/community/posts/"+post+"/review",staff,Map.of("decision","APPROVE"),200);
         comment=api("POST",root(),writer,Map.of("content","Chuyển tiền đặt cọc qua tài khoản giả mạo."),201).path("id").asInt();
     }
+    /*
+     * Thao tác chính đi qua «api», «reportUrl».
+     * Đầu vào gồm «token» (String).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports», «CommunityCommentReportTests.preservesSnapshotAndRejectsStaleDecisionAfterAuthorEdit», «CommunityCommentReportTests.retainsEvidenceAfterAuthorDeletesCommentOrPost».
+     */
     int report(String token) throws Exception {return api("POST",reportUrl(),token,Map.of("reason","FRAUD","details","Nghi ngờ yêu cầu đặt cọc giả mạo."),201).path("id").asInt();}
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «id» · định danh (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.restrictsAccessAndValidatesReports», «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports», «CommunityCommentReportTests.preservesSnapshotAndRejectsStaleDecisionAfterAuthorEdit».
+     */
     JsonNode detail(int id) throws Exception {return api("GET",ADMIN+"/"+id,admin,null,200);}
+    /*
+     * Thao tác chính đi qua «view.path».
+     * Đầu vào gồm «view» (JsonNode), «action» (String).
+     * Trả về «Map<String, String>».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.restrictsAccessAndValidatesReports», «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports», «CommunityCommentReportTests.preservesSnapshotAndRejectsStaleDecisionAfterAuthorEdit».
+     */
     Map<String,String> decision(JsonNode view,String action){return Map.of("action",action,"reason","Đã đối chiếu nội dung bình luận và lý do báo cáo.","version",view.path("comment").path("version").asString());}
 
+    /* Thao tác chính đi qua «api», «reportUrl», «assertFalse», «receipt.has», «receipt.path». T00781 đối chiếu qua assertFalse, assertEquals. */
     @Test void restrictsAccessAndValidatesReports() throws Exception {
         api("POST",reportUrl(),null,Map.of("reason","FRAUD"),401);
         api("POST",reportUrl(),writer,Map.of("reason","FRAUD"),403);
@@ -65,6 +105,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         api("GET",ADMIN+"?status=INVALID",admin,null,400);api("GET",ADMIN+"?page=-1",admin,null,400);
     }
 
+    /* Thao tác chính đi qua «api», «root», «report», «assertEquals», «queue.path». T00782 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports() throws Exception {
         int child=api("POST",root()+"/"+comment+"/replies",author,Map.of("content","Mình không yêu cầu đặt cọc, hãy cẩn thận."),201).path("id").asInt();
         int id=report(reporter);report(author);
@@ -86,6 +127,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         api("POST",ADMIN+"/"+id+"/decision",admin,decision(view,"DISMISS"),409);
     }
 
+    /* Thao tác chính đi qua «report», «detail», «api», «root», «decision». T00783 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test void preservesSnapshotAndRejectsStaleDecisionAfterAuthorEdit() throws Exception {
         int id=report(reporter);var before=detail(id);
         api("PUT",root()+"/"+comment,writer,Map.of("content","Nội dung mới khác với bản bị báo cáo."),200);
@@ -98,6 +140,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         api("POST",reportUrl(),reporter,Map.of("reason","SPAM"),409);
     }
 
+    /* Thao tác chính đi qua «report», «api», «root», «detail», «assertFalse». T00784 đối chiếu qua assertFalse, assertTrue, assertEquals. */
     @Test void retainsEvidenceAfterAuthorDeletesCommentOrPost() throws Exception {
         int id=report(reporter);
         api("DELETE",root()+"/"+comment,writer,null,200);
@@ -113,6 +156,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         api("POST",ADMIN+"/"+id+"/decision",admin,decision(detail(id),"DISMISS"),200);
     }
 
+    /* Thao tác chính đi qua «Executors.newFixedThreadPool», «start.await», «raw», «reportUrl», «pool.submit». T00785 đối chiếu qua assertEquals. */
     @Test void serializesDuplicateSubmissionsAndConcurrentDecisions() throws Exception {
         var pool=Executors.newFixedThreadPool(2);
         try {
@@ -129,6 +173,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         } finally {pool.shutdownNow();}
     }
 
+    /* Thao tác chính đi qua «api», «root», «report», «assertEquals», «first.path». T00786 đối chiếu qua assertEquals. */
     @Test void paginatesDistinctCommentsAndReportsHiddenPostIsUnavailable() throws Exception {
         for(int i=0;i<16;i++) {
             comment=api("POST",root(),writer,Map.of("content","Nội dung kiểm tra phân trang "+i),201).path("id").asInt();report(reporter);
@@ -144,6 +189,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         assertEquals(16,api("GET",ADMIN+"/context/"+post+"/comments",admin,null,200).path("totalElements").asInt()-1);
     }
 
+    /* Thao tác chính đi qua «api», «root», «report», «detail», «assertEquals». T00787 đối chiếu qua assertEquals. */
     @Test void locatesReportedRepliesAndLoadsTheirTreeForAdmin() throws Exception {
         int rootComment=comment;
         comment=api("POST",root()+"/"+rootComment+"/replies",author,Map.of("content","Phản hồi cần kiểm tra trong cây bình luận."),201).path("id").asInt();
@@ -155,6 +201,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         assertEquals(comment,replies.path("content").get(0).path("id").asInt());
     }
 
+    /* Thao tác chính đi qua «report», «api», «root», «assertEquals», «grouped.path». T00788 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void groupsCommentsByPostAndKeepsDecisionsScopedToOneComment() throws Exception {
         int firstComment=comment;int firstReport=report(reporter);report(author);
         comment=api("POST",root(),writer,Map.of("content","Bình luận khác cũng bị báo cáo trong cùng bài."),201).path("id").asInt();
@@ -185,6 +232,7 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         assertTrue(publicComments.get(1).path("hidden").asBoolean());assertEquals(secondComment,publicComments.get(1).path("id").asInt());
     }
 
+    /* Thao tác chính đi qua «api», «root», «assertFalse», «assertTrue», «adminCommentNotices.size». T00789 đối chiếu qua assertFalse, assertTrue, assertEquals. Thiết lập phụ thuộc qua MockMvcRequestBuilders.multipart. */
     @Test
     void submittingAndResolvingPostAndCommentReportsSendNotifications() throws Exception {
         int commentId=api("POST",root(),author,Map.of("content","Bình luận kiểm tra thông báo báo cáo"),201).path("id").asInt();
@@ -219,17 +267,40 @@ class CommunityCommentReportTests extends RegistrationOtpTestSupport {
         assertTrue(authorGotHidden);
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «api», «verifyContact».
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.setup», «CommunityCommentReportTests.hidesOnlyReportedNodePreservingRepliesAndClosesAllOpenReports».
+     */
     private String register() throws Exception {
         String email="comment-report-"+UUID.randomUUID()+"@hlrcs.test";
         return api("POST","/api/auth/register",null,Map.of("email",email,"password","Password@123","fullName","Community Member","verificationToken",verifyContact(email)),201).path("accessToken").asString();
     }
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «password» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.setup».
+     */
     private String login(String email,String password) throws Exception {return api("POST","/api/auth/login",null,Map.of("email",email,"password",password),200).path("accessToken").asString();}
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «request.header», «request.contentType», «json.writeValueAsString».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object).
+     * Trả về «org.springframework.mock.web.MockHttpServletResponse».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.serializesDuplicateSubmissionsAndConcurrentDecisions», «CommunityCommentReportTests.api».
+     */
     private org.springframework.mock.web.MockHttpServletResponse raw(String method,String path,String token,Object body) throws Exception {
         var request=MockMvcRequestBuilders.request(method,java.net.URI.create(path));
         if(token!=null)request.header("Authorization","Bearer "+token);
         if(body!=null)request.contentType("application/json").content(json.writeValueAsString(body));
         return mvc.perform(request).andReturn().getResponse();
     }
+    /*
+     * Thao tác chính đi qua «raw», «assertEquals», «response.getStatus», «response.getContentAsString», «json.readTree».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «CommunityCommentReportTests.setup», «CommunityCommentReportTests.report», «CommunityCommentReportTests.detail».
+     */
     private JsonNode api(String method,String path,String token,Object body,int expected) throws Exception {
         var response=raw(method,path,token,body);assertEquals(expected,response.getStatus(),method+" "+path+": "+response.getContentAsString());
         return json.readTree(response.getContentAsString(StandardCharsets.UTF_8)).path("data");

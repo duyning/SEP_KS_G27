@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho phòng.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MonthlyCostEstimator.jsx», «DetailPrototypeParts.jsx», «DetailPrototypeShell.jsx», «ViewingRequestForm.jsx», «AuthContext.jsx», «FavoritesContext.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ComparisonTableSkeleton», «CellValue», «RoomComparisonPage», «updateHeaderHeight», «removeColumn», «toggleDifferencesOnly», «toggleSection».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomComparisonPage.jsx · F00512 · docs/modules/M05.md. Mở qua /favorites/compare. USER, ROOM_HOST. Khi effect chạy, đối chiếu A00091, A00009.
+ */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -50,6 +59,10 @@ import '../../styles/home-prototype-integration.css';
 import '../../styles/favorites-api.css';
 import '../../styles/room-comparison.css';
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ columnCount = 2 }» từ bên gọi.
+ */
 function ComparisonTableSkeleton({ columnCount = 2 }) {
   const count = Math.max(2, Math.min(4, columnCount));
   return (
@@ -83,6 +96,12 @@ function ComparisonTableSkeleton({ columnCount = 2 }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!columnReady», «cell.status === 'YES'», «cell.status === 'NO'».
+ * Nhận «{ cell, columnReady }» từ bên gọi.
+ * Điểm gọi chính gồm «cell.status.toLowerCase».
+ * Trả về cây giao diện cho React render.
+ */
 function CellValue({ cell, columnReady }) {
   if (!columnReady) {
     return <span className="nh-cmp-muted">—</span>;
@@ -122,6 +141,13 @@ function CellValue({ cell, columnReady }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!headerEl», «typeof ResizeObserver !== 'undefined'», «error || ids.length < MIN_COMPARE_ROOMS».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useLayoutEffect []», «useEffect [key, idsKey, error, retryCount, revision, originLat, originLng]».
+ * Điểm gọi chính gồm «useSearchParams», «useAuth», «useToast», «useShouldReduceMotion», «useMotionTokens», «parseComparisonIds».
+ * Các lời gọi cập nhật gồm «setState», «setTableMetrics», «setShowCompactHeader».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomComparisonPage() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -137,25 +163,38 @@ export default function RoomComparisonPage() {
   const key = `${idsKey}/${originLat}/${originLng}`;
   const { revision } = useFavorites();
 
+  /* Trạng thái «retryCount» được cập nhật qua «setRetryCount». */
   const [retryCount, setRetryCount] = useState(0);
+  /* Trạng thái «state» được cập nhật qua «setState» trong «RoomComparisonPage». */
   const [state, setState] = useState({ key: '', loading: true, columns: [] });
+  /* Trạng thái «expandedSections» được cập nhật qua «setExpandedSections». K02995 · Nơi đặt lại gồm toggleSection, expandAllSections, collapseAllSections. */
   const [expandedSections, setExpandedSections] = useState(() => ({ ...DEFAULT_EXPANDED_SECTIONS }));
+  /* Trạng thái «estimatorInputs» được cập nhật qua «setEstimatorInputs». */
   const [estimatorInputs, setEstimatorInputs] = useState({
     people: 1,
     kwh: 100,
     waterCubicMeters: 5,
   });
+  /* Trạng thái «bookingRoom» được cập nhật qua «setBookingRoom». */
   const [bookingRoom, setBookingRoom] = useState(null);
 
   // Sticky compact header state & geometry refs
+  /* Giữ «tableWrapRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tableWrapRef = useRef(null);
+  /* Giữ «tableRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tableRef = useRef(null);
+  /* Giữ «fullHeaderRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fullHeaderRef = useRef(null);
+  /* Giữ «compactScrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const compactScrollRef = useRef(null);
+  /* Giữ «syncingScrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const syncingScrollRef = useRef(false);
 
+  /* Trạng thái «siteHeaderHeight» được cập nhật qua «setSiteHeaderHeight». K03003 · Nơi đặt lại gồm updateHeaderHeight. */
   const [siteHeaderHeight, setSiteHeaderHeight] = useState(64);
+  /* Trạng thái «showCompactHeader» được cập nhật qua «setShowCompactHeader» trong «RoomComparisonPage». */
   const [showCompactHeader, setShowCompactHeader] = useState(false);
+  /* Trạng thái «tableMetrics» được cập nhật qua «setTableMetrics» trong «RoomComparisonPage». */
   const [tableMetrics, setTableMetrics] = useState({
     left: 0,
     width: 0,
@@ -171,11 +210,19 @@ export default function RoomComparisonPage() {
   }, []);
 
   // Measure actual pinned site header height (includes optional announcement/host banner)
+  /* Hiệu ứng liên quan đến «document.querySelector», «Math.ceil», «headerEl.getBoundingClientRect» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K03007 · Có nhánh dọn tài nguyên qua ro?.disconnect, window.removeEventListener. */
   useLayoutEffect(() => {
     const headerEl =
       document.querySelector('.site-header') || document.querySelector('.navbar-wrapper');
     if (!headerEl) return undefined;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «next > 0», «prev === next».
+     * Điểm gọi chính gồm «headerEl.getBoundingClientRect».
+     * Các lời gọi cập nhật gồm «setSiteHeaderHeight».
+     * Điểm gọi trong mã gồm «RoomComparisonPage».
+     * H02422 được tham chiếu từ RoomComparisonPage.
+     */
     const updateHeaderHeight = () => {
       const next = Math.ceil(headerEl.getBoundingClientRect().height);
       if (next > 0) {
@@ -197,6 +244,7 @@ export default function RoomComparisonPage() {
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «setState», «catch», «then» khi phụ thuộc thay đổi, gồm «key», «idsKey», «error», «retryCount», «revision», «originLat», «originLng». Hàm trả về phụ trách dọn dẹp. K03008 · Có nhánh dọn tài nguyên qua controller.abort. Đường gọi có thể tới A00091, A00009. */
   useEffect(() => {
     if (error || ids.length < MIN_COMPARE_ROOMS) return undefined;
     const controller = new AbortController();
@@ -225,6 +273,13 @@ export default function RoomComparisonPage() {
     return () => controller.abort();
   }, [key, idsKey, error, retryCount, revision, originLat, originLng]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «remaining.length».
+   * Nhận «favoriteId» từ bên gọi.
+   * Điểm gọi chính gồm «ids.filter», «next.set», «remaining.join», «next.delete».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02423 nhận thao tác từ E03348, E03350.
+   */
   function removeColumn(favoriteId) {
     const remaining = ids.filter(value => value !== favoriteId);
     setParams(previous => {
@@ -235,6 +290,13 @@ export default function RoomComparisonPage() {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «checked».
+   * Nhận «checked» từ bên gọi.
+   * Điểm gọi chính gồm «next.set», «next.delete».
+   * Các lời gọi cập nhật gồm «setParams».
+   * H02424 nhận thao tác từ E03342, E03358.
+   */
   function toggleDifferencesOnly(checked) {
     setParams(
       previous => {
@@ -247,12 +309,25 @@ export default function RoomComparisonPage() {
     );
   }
 
+  /*
+   * Đồng bộ hoặc cập nhật «toggleSection» trong phạm vi phòng.
+   * Nhận «sectionId» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setExpandedSections».
+   * H02425 nhận thao tác từ E03359.
+   */
   function toggleSection(sectionId) {
     setExpandedSections(prev => ({ ...prev, [sectionId]: !prev[sectionId] }));
   }
 
   const columns = state.columns;
+  /* Tính lại «groups» khi phụ thuộc thay đổi, gồm «columns», «origin». */
+  /* Điểm gọi chính gồm «comparisonGroups». */
   const groups = useMemo(() => comparisonGroups(columns, { origin }), [columns, origin]);
+  /* Tính lại «visibleGroups» khi phụ thuộc thay đổi, gồm «groups», «showDifferencesOnly». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «showDifferencesOnly».
+   * Điểm gọi chính gồm «groups.map», «group.rows.filter».
+   */
   const visibleGroups = useMemo(
     () =>
       groups.map(group => ({
@@ -262,34 +337,57 @@ export default function RoomComparisonPage() {
     [groups, showDifferencesOnly]
   );
 
+  /* Tính lại «renderedGroups» khi phụ thuộc thay đổi, gồm «visibleGroups», «showDifferencesOnly». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «showDifferencesOnly».
+   * Điểm gọi chính gồm «visibleGroups.filter».
+   */
   const renderedGroups = useMemo(
     () => (showDifferencesOnly ? visibleGroups.filter(g => g.visibleRows.length > 0) : visibleGroups),
     [visibleGroups, showDifferencesOnly]
   );
 
+  /* Tính lại «totalVisibleRows» khi phụ thuộc thay đổi, gồm «visibleGroups». */
+  /* Điểm gọi chính gồm «visibleGroups.reduce». */
   const totalVisibleRows = useMemo(
     () => visibleGroups.reduce((sum, group) => sum + group.visibleRows.length, 0),
     [visibleGroups]
   );
+  /* Tính lại «allExpanded» khi phụ thuộc thay đổi, gồm «renderedGroups», «expandedSections». */
+  /* Điểm gọi chính gồm «renderedGroups.every». */
   const allExpanded = useMemo(
     () => renderedGroups.length > 0 && renderedGroups.every(group => expandedSections[group.id]),
     [renderedGroups, expandedSections]
   );
+  /* Tính lại «allCollapsed» khi phụ thuộc thay đổi, gồm «renderedGroups», «expandedSections». */
+  /* Điểm gọi chính gồm «renderedGroups.every». */
   const allCollapsed = useMemo(
     () => renderedGroups.length > 0 && renderedGroups.every(group => !expandedSections[group.id]),
     [renderedGroups, expandedSections]
   );
+  /* Tính lại «summary» khi phụ thuộc thay đổi, gồm «columns», «estimatorInputs». */
+  /* Điểm gọi chính gồm «computeComparisonSummary». */
   const summary = useMemo(
     () => computeComparisonSummary(columns, estimatorInputs),
     [columns, estimatorInputs]
   );
 
+  /*
+   * Xử lý «expandAllSections» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setExpandedSections».
+   * H02433 nhận thao tác từ E03343.
+   */
   function expandAllSections() {
     const nextState = {};
     for (const group of groups) nextState[group.id] = true;
     setExpandedSections(nextState);
   }
 
+  /*
+   * Xử lý «collapseAllSections» trong phạm vi phòng.
+   * Các lời gọi cập nhật gồm «setExpandedSections».
+   * H02434 nhận thao tác từ E03344.
+   */
   function collapseAllSections() {
     const nextState = {};
     for (const group of groups) nextState[group.id] = false;
@@ -301,6 +399,13 @@ export default function RoomComparisonPage() {
   const hasTable = !error && ids.length >= MIN_COMPARE_ROOMS && !isLoading && columns.length > 0;
 
   // Measure table container & exact rendered column widths to keep compact header 100% aligned
+  /* Giữ tham chiếu hàm «measureTableGeometry» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!wrap || !table || !thead», «biểu thức tại chỗ».
+   * Điểm gọi chính gồm «wrap.getBoundingClientRect», «table.getBoundingClientRect», «thead.querySelectorAll», «cell.getBoundingClientRect», «prev.colWidths.every».
+   * Các lời gọi cập nhật gồm «setTableMetrics».
+   * Điểm gọi trong mã gồm «RoomComparisonPage», «handleScrollOrResize».
+   */
   const measureTableGeometry = useCallback(() => {
     const wrap = tableWrapRef.current;
     const table = tableRef.current;
@@ -334,6 +439,13 @@ export default function RoomComparisonPage() {
   }, []);
 
   // Recompute whether compact sticky header should be shown (using IntersectionObserver + geometry guard)
+  /* Giữ tham chiếu hàm «evaluateStickyVisibility» khi phụ thuộc thay đổi, gồm «siteHeaderHeight». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!wrap || !thead», «prev === shouldShow».
+   * Điểm gọi chính gồm «thead.getBoundingClientRect», «wrap.getBoundingClientRect».
+   * Các lời gọi cập nhật gồm «setShowCompactHeader».
+   * Điểm gọi trong mã gồm «RoomComparisonPage», «handleScrollOrResize».
+   */
   const evaluateStickyVisibility = useCallback(() => {
     const wrap = tableWrapRef.current;
     const thead = fullHeaderRef.current;
@@ -351,6 +463,7 @@ export default function RoomComparisonPage() {
     setShowCompactHeader(prev => (prev === shouldShow ? prev : shouldShow));
   }, [siteHeaderHeight]);
 
+  /* Hiệu ứng liên quan đến «setShowCompactHeader», «measureTableGeometry», «evaluateStickyVisibility» khi phụ thuộc thay đổi, gồm «hasTable», «columns.length», «siteHeaderHeight», «expandedSections», «showDifferencesOnly», «measureTableGeometry», «evaluateStickyVisibility». Hàm trả về phụ trách dọn dẹp. K03018 · Có nhánh dọn tài nguyên qua headerObserver?.disconnect, wrapObserver?.disconnect, ro?.disconnect. */
   useEffect(() => {
     if (!hasTable) {
       setShowCompactHeader(false);
@@ -403,6 +516,10 @@ export default function RoomComparisonPage() {
     }
 
     let rafId = 0;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «rafId».
+     * Điểm gọi chính gồm «window.requestAnimationFrame», «evaluateStickyVisibility», «measureTableGeometry».
+     */
     const handleScrollOrResize = () => {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
@@ -426,6 +543,11 @@ export default function RoomComparisonPage() {
   }, [hasTable, columns.length, siteHeaderHeight, expandedSections, showDifferencesOnly, measureTableGeometry, evaluateStickyVisibility]);
 
   // Keep horizontal scroll position synchronized between table wrap and compact sticky header
+  /* Giữ tham chiếu hàm «handleTableWrapScroll» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «syncingScrollRef.current», «!wrap || !compact».
+   * Điểm gọi chính gồm «window.requestAnimationFrame».
+   */
   const handleTableWrapScroll = useCallback(() => {
     if (syncingScrollRef.current) return;
     const wrap = tableWrapRef.current;
@@ -438,6 +560,11 @@ export default function RoomComparisonPage() {
     });
   }, []);
 
+  /* Giữ tham chiếu hàm «handleCompactHeaderScroll» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «syncingScrollRef.current», «!wrap || !compact».
+   * Điểm gọi chính gồm «window.requestAnimationFrame».
+   */
   const handleCompactHeaderScroll = useCallback(() => {
     if (syncingScrollRef.current) return;
     const wrap = tableWrapRef.current;
@@ -458,6 +585,11 @@ export default function RoomComparisonPage() {
     }
   }, [showCompactHeader, tableMetrics.tableWidth]);
 
+  /* Tính lại «compactGridTemplate» khi phụ thuộc thay đổi, gồm «tableMetrics.colWidths», «columns.length». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «tableMetrics.colWidths.length === columns.length + 1».
+   * Điểm gọi chính gồm «join», «tableMetrics.colWidths.map».
+   */
   const compactGridTemplate = useMemo(() => {
     if (tableMetrics.colWidths.length === columns.length + 1) {
       return tableMetrics.colWidths.map(w => `${w}px`).join(' ');
@@ -476,7 +608,7 @@ export default function RoomComparisonPage() {
       >
         {/* Top Back Navigation */}
         <div className="nh-cmp-top-nav">
-          <Link className="nh-cmp-back-link" to={backUrl}>
+          <Link className="nh-cmp-back-link" /* Đích theo to. E03337. */ to={backUrl}>
             <ArrowLeft size={16} aria-hidden="true" />
             <span>Quay lại Phòng yêu thích</span>
           </Link>
@@ -497,7 +629,7 @@ export default function RoomComparisonPage() {
           </div>
 
           <div className="nh-cmp-header-actions">
-            <Link className="nh-cmp-secondary-btn" to={backUrl}>
+            <Link className="nh-cmp-secondary-btn" /* Đích theo to. E03338. */ to={backUrl}>
               <Plus size={15} aria-hidden="true" />
               <span>Thêm / thay đổi phòng</span>
             </Link>
@@ -506,7 +638,7 @@ export default function RoomComparisonPage() {
                 type="button"
                 className="nh-cmp-secondary-btn"
                 disabled={isLoading}
-                onClick={() => setRetryCount(v => v + 1)}
+                /* khóa khi isLoading · hiển thị phụ thuộc ids.length >= MIN_COMPARE_ROOMS && !error · cập nhật qua setRetryCount. E03339. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRetryCount(v => v + 1)}
               >
                 <RefreshCw size={15} className={isLoading ? 'spin' : ''} aria-hidden="true" />
                 <span>Cập nhật thông tin</span>
@@ -525,7 +657,7 @@ export default function RoomComparisonPage() {
             <p>
               Hãy quay lại trang Phòng yêu thích và chọn từ 2 đến 4 loại phòng để đối chiếu chi tiết.
             </p>
-            <Link className="nh-fav-primary-btn" to={backUrl}>
+            <Link className="nh-fav-primary-btn" /* Đích theo to · hiển thị phụ thuộc nhánh của error || ids.length < MIN_COMPARE_ROOMS. E03340. */ to={backUrl}>
               <ArrowLeft size={15} aria-hidden="true" />
               <span>Chọn phòng yêu thích</span>
             </Link>
@@ -613,7 +745,7 @@ export default function RoomComparisonPage() {
             <MonthlyCostEstimator
               columns={columns}
               inputs={estimatorInputs}
-              onChangeInputs={setEstimatorInputs}
+              /* hiển thị phụ thuộc nhánh của isLoading · cập nhật qua setEstimatorInputs. E03341. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeInputs={setEstimatorInputs}
             />
 
             {/* Controls Toolbar */}
@@ -624,7 +756,7 @@ export default function RoomComparisonPage() {
                     type="checkbox"
                     role="switch"
                     checked={showDifferencesOnly}
-                    onChange={event => toggleDifferencesOnly(event.target.checked)}
+                    /* hiển thị phụ thuộc nhánh của isLoading · xét checked · cập nhật qua setParams. E03342 → H02424. */ onChange={event => toggleDifferencesOnly(event.target.checked)}
                   />
                   <span className="nh-cmp-switch-track" aria-hidden="true">
                     <span className="nh-cmp-switch-thumb" />
@@ -643,7 +775,7 @@ export default function RoomComparisonPage() {
                   type="button"
                   className="nh-cmp-expand-all-btn"
                   disabled={allExpanded}
-                  onClick={expandAllSections}
+                  /* khóa khi allExpanded · hiển thị phụ thuộc nhánh của isLoading · cập nhật qua setExpandedSections. E03343 → H02433. */ onClick={expandAllSections}
                 >
                   <ChevronsUpDown size={14} aria-hidden="true" />
                   <span>Mở tất cả</span>
@@ -652,7 +784,7 @@ export default function RoomComparisonPage() {
                   type="button"
                   className="nh-cmp-expand-all-btn"
                   disabled={allCollapsed}
-                  onClick={collapseAllSections}
+                  /* khóa khi allCollapsed · hiển thị phụ thuộc nhánh của isLoading · cập nhật qua setExpandedSections. E03344 → H02434. */ onClick={collapseAllSections}
                 >
                   <ChevronsDownUp size={14} aria-hidden="true" />
                   <span>Thu gọn tất cả</span>
@@ -680,7 +812,7 @@ export default function RoomComparisonPage() {
                   <div
                     ref={compactScrollRef}
                     className="nh-cmp-sticky-scroll"
-                    onScroll={handleCompactHeaderScroll}
+                    /* hiển thị phụ thuộc showCompactHeader && tableMetrics.width > 0 · xét syncingScrollRef.current. E03345 → H02439. */ onScroll={handleCompactHeaderScroll}
                   >
                     <div
                       className="nh-cmp-sticky-grid"
@@ -707,7 +839,7 @@ export default function RoomComparisonPage() {
                           <div key={column.favoriteId} className="nh-cmp-sticky-room">
                             {column.status === 'ready' ? (
                               <>
-                                <Link to={detailUrl} className="nh-cmp-sticky-thumb">
+                                <Link /* Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'ready'. E03346. */ to={detailUrl} className="nh-cmp-sticky-thumb">
                                   <DetailImage
                                     className="nh-cmp-sticky-photo"
                                     src={room.imageUrl || room.gallery?.[0]?.url}
@@ -716,7 +848,7 @@ export default function RoomComparisonPage() {
                                 </Link>
                                 <div className="nh-cmp-sticky-info">
                                   <Link
-                                    to={detailUrl}
+                                    /* «room.roomTypeName» · Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'ready'. E03347. */ to={detailUrl}
                                     className="nh-cmp-sticky-name"
                                     title={room.roomTypeName}
                                   >
@@ -744,7 +876,7 @@ export default function RoomComparisonPage() {
                               className="nh-cmp-sticky-remove"
                               aria-label={`Bỏ phòng ${index + 1} khỏi so sánh`}
                               title="Bỏ khỏi so sánh"
-                              onClick={() => removeColumn(column.favoriteId)}
+                              /* hiển thị phụ thuộc showCompactHeader && tableMetrics.width > 0 · xét remaining.length · cập nhật qua setParams. E03348 → H02423. */ onClick={() => removeColumn(column.favoriteId)}
                             >
                               <X size={14} />
                             </button>
@@ -761,7 +893,7 @@ export default function RoomComparisonPage() {
             <div
               ref={tableWrapRef}
               className="nh-cmp-table-wrap"
-              onScroll={handleTableWrapScroll}
+              /* «Bảng so sánh chi tiết các phòng» · hiển thị phụ thuộc nhánh của isLoading · xét syncingScrollRef.current. E03349 → H02438. */ onScroll={handleTableWrapScroll}
               tabIndex={0}
               role="region"
               aria-label="Bảng so sánh chi tiết các phòng"
@@ -816,7 +948,7 @@ export default function RoomComparisonPage() {
                               className="nh-cmp-col-remove"
                               aria-label={`Loại bỏ phòng ${index + 1} khỏi bảng so sánh`}
                               title="Bỏ khỏi so sánh (vẫn giữ trong phòng yêu thích)"
-                              onClick={() => removeColumn(column.favoriteId)}
+                              /* hiển thị phụ thuộc nhánh của isLoading · xét remaining.length · cập nhật qua setParams. E03350 → H02423. */ onClick={() => removeColumn(column.favoriteId)}
                             >
                               <X size={15} />
                             </button>
@@ -824,7 +956,7 @@ export default function RoomComparisonPage() {
 
                           {column.status === 'ready' ? (
                             <div className="nh-cmp-col-card">
-                              <Link to={detailUrl} className="nh-cmp-col-media">
+                              <Link /* Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'ready'. E03351. */ to={detailUrl} className="nh-cmp-col-media">
                                 <DetailImage
                                   className="nh-cmp-col-photo"
                                   src={room.imageUrl || room.gallery?.[0]?.url}
@@ -842,7 +974,7 @@ export default function RoomComparisonPage() {
                               </Link>
 
                               <h2 className="nh-cmp-col-room">
-                                <Link to={detailUrl}>{room.roomTypeName}</Link>
+                                <Link /* Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'ready'. E03352. */ to={detailUrl}>{room.roomTypeName}</Link>
                               </h2>
                               <p className="nh-cmp-col-property" title={room.propertyName}>
                                 {room.propertyName}
@@ -860,14 +992,14 @@ export default function RoomComparisonPage() {
                               </p>
 
                               <div className="nh-cmp-col-actions">
-                                <Link className="nh-cmp-col-btn is-outline" to={detailUrl}>
+                                <Link className="nh-cmp-col-btn is-outline" /* «Xem chi tiết» · Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'ready'. E03353. */ to={detailUrl}>
                                   Xem chi tiết
                                 </Link>
                                 {eligibleForViewing && room.availableRooms > 0 ? (
                                   <button
                                     type="button"
                                     className="nh-cmp-col-btn is-primary"
-                                    onClick={() => setBookingRoom(room)}
+                                    /* hiển thị phụ thuộc nhánh của eligibleForViewing && room.availableRooms > 0 · cập nhật qua setBookingRoom. E03354. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setBookingRoom(room)}
                                   >
                                     <CalendarDays size={14} aria-hidden="true" />
                                     <span>Đặt lịch xem</span>
@@ -875,7 +1007,7 @@ export default function RoomComparisonPage() {
                                 ) : (
                                   <Link
                                     className="nh-cmp-col-btn is-soft"
-                                    to={`${detailUrl}#host-contact`}
+                                    /* «Liên hệ chủ trọ» · Đích theo to · hiển thị phụ thuộc nhánh của eligibleForViewing && room.availableRooms > 0. E03355. */ to={`${detailUrl}#host-contact`}
                                   >
                                     Liên hệ chủ trọ
                                   </Link>
@@ -891,7 +1023,7 @@ export default function RoomComparisonPage() {
                               </p>
                               <Link
                                 className="nh-cmp-col-btn is-outline"
-                                to={favoritesSelectionUrl(
+                                /* «Thay phòng khác» · Đích theo to · hiển thị phụ thuộc nhánh của column.status === 'unavailable'. E03356 → H03241. */ to={favoritesSelectionUrl(
                                   ids.filter(id => id !== column.favoriteId),
                                   origin
                                 )}
@@ -907,7 +1039,7 @@ export default function RoomComparisonPage() {
                               <button
                                 type="button"
                                 className="nh-cmp-col-btn is-primary"
-                                onClick={() => setRetryCount(v => v + 1)}
+                                /* hiển thị phụ thuộc nhánh của column.status === 'unavailable' · cập nhật qua setRetryCount. E03357. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRetryCount(v => v + 1)}
                               >
                                 <RotateCcw size={13} aria-hidden="true" />
                                 <span>Thử lại</span>
@@ -931,7 +1063,7 @@ export default function RoomComparisonPage() {
                         <button
                           type="button"
                           className="nh-cmp-secondary-btn"
-                          onClick={() => toggleDifferencesOnly(false)}
+                          /* «Hiển thị tất cả tiêu chí» · hiển thị phụ thuộc nhánh của totalVisibleRows === 0 · xét checked · cập nhật qua setParams. E03358 → H02424. */ onClick={() => toggleDifferencesOnly(false)}
                         >
                           Hiển thị tất cả tiêu chí
                         </button>
@@ -950,7 +1082,7 @@ export default function RoomComparisonPage() {
                               className="nh-cmp-group-trigger"
                               aria-expanded={isOpen}
                               aria-controls={`cmp-group-${group.id}`}
-                              onClick={() => toggleSection(group.id)}
+                              /* hiển thị phụ thuộc nhánh của totalVisibleRows === 0 · cập nhật qua setExpandedSections. E03359 → H02425. */ onClick={() => toggleSection(group.id)}
                             >
                               <span className="nh-cmp-group-sticky-inner">
                                 <span className="nh-cmp-group-title-wrap">
@@ -1012,8 +1144,8 @@ export default function RoomComparisonPage() {
             <ViewingRequestForm
               item={bookingRoom}
               user={user}
-              onClose={() => setBookingRoom(null)}
-              onSaved={() => {
+              /* hiển thị phụ thuộc bookingRoom && eligibleForViewing · cập nhật qua setBookingRoom. E03360. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setBookingRoom(null)}
+              /* hiển thị phụ thuộc bookingRoom && eligibleForViewing. E03361. */ onSaved={() => {
                 notify(`Đã gửi yêu cầu đặt lịch xem phòng "${bookingRoom.roomTypeName}".`, 'success');
               }}
             />

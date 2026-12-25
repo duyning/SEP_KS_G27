@@ -1,3 +1,11 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «room-types.js», «utilities-v2.js».
+ * Điểm đọc đầu tiên gồm «UtilityStatistics».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityStatistics.jsx · F00431 · docs/modules/M01.md.
+ */
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';
 import {
   AlertTriangle,
@@ -10,6 +18,12 @@ import {
 import { formatMeterUsage } from '../../services/utilities-v2.js';
 import { money } from '../../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «active», «hasEstimated», «hasFinalized».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «items.map», «formatMeterUsage», «money».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityStatistics({
   stats,
   unitLabel = 'kWh',
@@ -42,7 +56,7 @@ export default function UtilityStatistics({
               type="button"
               className={`ut-kpi-card tone-${item.tone} ${active ? 'is-active' : ''}`}
               aria-pressed={active}
-              onClick={() => onSelectStatus?.(active && item.key !== 'ALL' ? 'ALL' : item.key)}
+              /* onClick của button chuyển tới onSelectStatus. E02295. */ onClick={() => onSelectStatus?.(active && item.key !== 'ALL' ? 'ALL' : item.key)}
             >
               <span className="ut-kpi-label">
                 <Icon size={14} aria-hidden="true" />

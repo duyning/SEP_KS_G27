@@ -1,3 +1,9 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · điện nước với nhóm bộ chọn như «.hu-page», «.hu-header-card», «.hu-header-left», «.hu-back-btn».
+ * Được tham chiếu từ «RoomUtilitiesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-utilities.css · F00770 · docs/modules/M01.md.
+ */
 /* NestHub Host Portal — Bulk Utility Meter Readings (Modern SaaS Dashboard) */
 .hu-page {
   --hu-primary: #0d9488;

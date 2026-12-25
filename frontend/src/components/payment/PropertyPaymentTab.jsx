@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ · thanh toán.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «BankLogo.jsx», «bank-account-helpers.js», «payment-settings.js».
+ * Điểm đọc đầu tiên gồm «PropertyPaymentTab», «getDraft», «setDraft», «isDirty», «handleSaveRow», «toggleSelect», «toggleAll».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyPaymentTab.jsx · F00363 · docs/modules/M02.md.
+ */
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Building2, Check, LoaderCircle, Layers, Plus } from 'lucide-react';
 import { MotionButton } from '../motion/MotionUI.jsx';
@@ -5,6 +13,13 @@ import BankLogo from './BankLogo.jsx';
 import { formatPaymentAccountTitle } from './bank-account-helpers.js';
 import { RESOLUTION_STATUS_META } from '../../services/payment-settings.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «loading», «error», «properties.length === 0».
+ * Nhận «{ overview, loading, error, onRetry, onSaveSingle, onSaveBulk, onAddAccount, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [properties]».
+ * Điểm gọi chính gồm «useState», «properties.filter», «String», «activeAccounts.map», «formatPaymentAccountTitle», «properties.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyPaymentTab({
   overview,
   loading,
@@ -18,13 +33,26 @@ export default function PropertyPaymentTab({
   const activeAccounts = overview?.activeAccounts || [];
   const defaultAccount = overview?.defaultAccount || null;
 
+  /* Trạng thái «drafts» được cập nhật qua «setDrafts». K01732 · Nơi đặt lại gồm setDraft, handleSaveRow, handleBulkApply. */
   const [drafts, setDrafts] = useState({});
+  /* Trạng thái «savingPropId» được cập nhật qua «setSavingPropId». K01733 · Nơi đặt lại gồm handleSaveRow. */
   const [savingPropId, setSavingPropId] = useState(null);
+  /* Trạng thái «selectedIds» được cập nhật qua «setSelectedIds». K01734 · Nơi đặt lại gồm toggleSelect, toggleAll, handleBulkApply. */
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  /* Trạng thái «bulkMode» được cập nhật qua «setBulkMode». */
   const [bulkMode, setBulkMode] = useState('DEFAULT'); // 'DEFAULT' | 'CUSTOM'
+  /* Trạng thái «bulkAccountId» được cập nhật qua «setBulkAccountId». */
   const [bulkAccountId, setBulkAccountId] = useState('');
+  /* Trạng thái «bulkBusy» được cập nhật qua «setBulkBusy». K01737 · Nơi đặt lại gồm handleBulkApply. */
   const [bulkBusy, setBulkBusy] = useState(false);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «existing», «item.customBankAccountId», «activeAccounts[0]».
+   * Nhận «item» từ bên gọi.
+   * Điểm gọi chính gồm «String».
+   * Điểm gọi trong mã gồm «PropertyPaymentTab», «handleSaveRow».
+   * H01516 được tham chiếu từ PropertyPaymentTab, handleSaveRow.
+   */
   const getDraft = item => {
     const existing = drafts[item.propertyId];
     if (existing) return existing;
@@ -34,6 +62,13 @@ export default function PropertyPaymentTab({
     };
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «currentItem?.customBankAccountId», «activeAccounts[0]».
+   * Nhận «propertyId» · nhà trọ, «patch» từ bên gọi.
+   * Điểm gọi chính gồm «properties.find», «String».
+   * Các lời gọi cập nhật gồm «setDrafts».
+   * H01517 nhận thao tác từ E01911, E01912.
+   */
   const setDraft = (propertyId, patch) => {
     setDrafts(prev => {
       const currentItem = properties.find(p => p.propertyId === propertyId);
@@ -45,6 +80,13 @@ export default function PropertyPaymentTab({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!d», «d.useDefaultAccount !== item.useDefaultAccount», «!d.useDefaultAccount && String(item.customBankAccountId || '') !== String(d.bankAccountId || '')».
+   * Nhận «item» từ bên gọi.
+   * Điểm gọi chính gồm «String».
+   * Điểm gọi trong mã gồm «PropertyPaymentTab».
+   * H01518 được tham chiếu từ PropertyPaymentTab.
+   */
   const isDirty = item => {
     const d = drafts[item.propertyId];
     if (!d) return false;
@@ -53,6 +95,14 @@ export default function PropertyPaymentTab({
     return false;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «d.useDefaultAccount».
+   * Nhận «item» từ bên gọi.
+   * Điểm gọi chính gồm «getDraft», «onSaveSingle», «Number».
+   * Các lời gọi cập nhật gồm «setSavingPropId», «setDrafts».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H01519 nhận thao tác từ E01913.
+   */
   const handleSaveRow = async item => {
     const d = getDraft(item);
     setSavingPropId(item.propertyId);
@@ -71,6 +121,13 @@ export default function PropertyPaymentTab({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(pid)».
+   * Nhận «pid» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   * H01520 nhận thao tác từ E01910.
+   */
   const toggleSelect = pid => {
     setSelectedIds(prev => {
       const next = new Set(prev);
@@ -81,11 +138,23 @@ export default function PropertyPaymentTab({
   };
 
   const allSelected = properties.length > 0 && selectedIds.size === properties.length;
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allSelected».
+   * Điểm gọi chính gồm «properties.map».
+   * Các lời gọi cập nhật gồm «setSelectedIds».
+   * H01521 nhận thao tác từ E01909.
+   */
   const toggleAll = () => {
     if (allSelected) setSelectedIds(new Set());
     else setSelectedIds(new Set(properties.map(p => p.propertyId)));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedIds.size === 0 || bulkBusy», «bulkMode === 'CUSTOM'».
+   * Điểm gọi chính gồm «onSaveBulk», «Number».
+   * Các lời gọi cập nhật gồm «setBulkBusy», «setSelectedIds», «setDrafts».
+   * H01522 nhận thao tác từ E01906.
+   */
   const handleBulkApply = async () => {
     if (selectedIds.size === 0 || bulkBusy) return;
     setBulkBusy(true);
@@ -102,6 +171,8 @@ export default function PropertyPaymentTab({
     }
   };
 
+  /* Tính lại «invalidCount» khi phụ thuộc thay đổi, gồm «properties». */
+  /* Điểm gọi chính gồm «properties.filter». */
   const invalidCount = useMemo(
     () => properties.filter(p => p.resolutionStatus === 'INVALID_CUSTOM_INACTIVE').length,
     [properties]
@@ -121,7 +192,7 @@ export default function PropertyPaymentTab({
     return (
       <div className="ps-banner is-danger" role="alert" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <span>{error}</span>
-        <button type="button" className="ps-btn ps-btn-sm" onClick={onRetry}>
+        <button type="button" className="ps-btn ps-btn-sm" /* «Thử lại» · điểm xử lý onRetry. E01903. */ onClick={onRetry}>
           Thử lại
         </button>
       </div>
@@ -168,7 +239,7 @@ export default function PropertyPaymentTab({
               className="ps-select ps-select-compact"
               aria-label="Chế độ gán hàng loạt"
               value={bulkMode}
-              onChange={e => setBulkMode(e.target.value)}
+              /* «Chế độ gán hàng loạt» · hiển thị phụ thuộc selectedIds.size > 0 · cập nhật qua setBulkMode. E01904. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setBulkMode(e.target.value)}
             >
               <option value="DEFAULT">Dùng tài khoản mặc định</option>
               <option value="CUSTOM" disabled={activeAccounts.length === 0}>
@@ -181,7 +252,7 @@ export default function PropertyPaymentTab({
                 className="ps-select ps-select-compact"
                 aria-label="Chọn tài khoản ngân hàng gán hàng loạt"
                 value={bulkAccountId || String(activeAccounts[0]?.id || '')}
-                onChange={e => setBulkAccountId(e.target.value)}
+                /* «Chọn tài khoản ngân hàng gán hàng loạt» · hiển thị phụ thuộc bulkMode === 'CUSTOM' · cập nhật qua setBulkAccountId. E01905. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setBulkAccountId(e.target.value)}
               >
                 {activeAccounts.map(acc => (
                   <option key={acc.id} value={acc.id}>
@@ -196,12 +267,12 @@ export default function PropertyPaymentTab({
               type="button"
               className="ps-btn ps-btn-primary ps-btn-sm"
               disabled={bulkBusy || (bulkMode === 'CUSTOM' && activeAccounts.length === 0)}
-              onClick={handleBulkApply}
+              /* khóa khi bulkBusy || (bulkMode === 'CUSTOM' && activeAccounts.length === 0) · hiển thị phụ thuộc selectedIds.size > 0 · xét selectedIds.size === 0 || bulkBusy · cập nhật qua setBulkBusy, setSelectedIds, setDrafts. E01906 → H01522. */ onClick={handleBulkApply}
             >
               {bulkBusy ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />}
               <span>Áp dụng cho {selectedIds.size} nhà trọ</span>
             </MotionButton>
-            <button type="button" className="ps-btn ps-btn-sm" onClick={() => setSelectedIds(new Set())}>
+            <button type="button" className="ps-btn ps-btn-sm" /* «Bỏ chọn» · hiển thị phụ thuộc selectedIds.size > 0 · cập nhật qua setSelectedIds. E01907. */ onClick={() => setSelectedIds(new Set())}>
               Bỏ chọn
             </button>
           </div>
@@ -219,7 +290,7 @@ export default function PropertyPaymentTab({
             </p>
           </div>
           {activeAccounts.length === 0 && (
-            <MotionButton type="button" className="ps-btn ps-btn-primary ps-btn-sm" onClick={onAddAccount}>
+            <MotionButton type="button" className="ps-btn ps-btn-primary ps-btn-sm" /* hiển thị phụ thuộc activeAccounts.length === 0. E01908. */ onClick={onAddAccount}>
               <Plus size={14} aria-hidden="true" />
               <span>Thêm tài khoản ngân hàng</span>
             </MotionButton>
@@ -235,7 +306,7 @@ export default function PropertyPaymentTab({
                     type="checkbox"
                     aria-label="Chọn tất cả nhà trọ"
                     checked={allSelected}
-                    onChange={toggleAll}
+                    /* «Chọn tất cả nhà trọ» · xét allSelected · cập nhật qua setSelectedIds. E01909 → H01521. */ onChange={toggleAll}
                   />
                 </th>
                 <th>Nhà trọ</th>
@@ -262,7 +333,7 @@ export default function PropertyPaymentTab({
                         type="checkbox"
                         aria-label={`Chọn nhà trọ ${item.propertyName}`}
                         checked={selectedIds.has(item.propertyId)}
-                        onChange={() => toggleSelect(item.propertyId)}
+                        /* xét next.has(pid) · cập nhật qua setSelectedIds. E01910 → H01520. */ onChange={() => toggleSelect(item.propertyId)}
                       />
                     </td>
                     <td>
@@ -289,7 +360,7 @@ export default function PropertyPaymentTab({
                           className="ps-select ps-select-compact"
                           aria-label={`Chế độ nhận tiền cho ${item.propertyName}`}
                           value={draft.useDefaultAccount ? 'DEFAULT' : 'CUSTOM'}
-                          onChange={e =>
+                          /* xét currentItem?.customBankAccountId · cập nhật qua setDraft, setDrafts. E01911 → H01517. */ onChange={e =>
                             setDraft(item.propertyId, {
                               useDefaultAccount: e.target.value === 'DEFAULT',
                               bankAccountId: draft.bankAccountId || String(activeAccounts[0]?.id || ''),
@@ -307,7 +378,7 @@ export default function PropertyPaymentTab({
                             className="ps-select ps-select-compact"
                             aria-label={`Chọn tài khoản riêng cho ${item.propertyName}`}
                             value={draft.bankAccountId}
-                            onChange={e => setDraft(item.propertyId, { bankAccountId: e.target.value })}
+                            /* hiển thị phụ thuộc !draft.useDefaultAccount · xét currentItem?.customBankAccountId · cập nhật qua setDraft, setDrafts. E01912 → H01517. */ onChange={e => setDraft(item.propertyId, { bankAccountId: e.target.value })}
                           >
                             <option value="">— Chọn tài khoản —</option>
                             {activeAccounts.map(acc => (
@@ -358,7 +429,7 @@ export default function PropertyPaymentTab({
                         type="button"
                         className={`ps-btn ps-btn-sm ${dirty ? 'ps-btn-primary' : ''}`}
                         disabled={!dirty || savingThis || (!draft.useDefaultAccount && !draft.bankAccountId)}
-                        onClick={() => handleSaveRow(item)}
+                        /* khóa khi !dirty || savingThis || (!draft.useDefaultAccount && !draft.bankAccountId) · xét d.useDefaultAccount · cập nhật qua setSavingPropId, setDrafts. E01913 → H01519. */ onClick={() => handleSaveRow(item)}
                       >
                         {savingThis ? <LoaderCircle size={13} className="spin" /> : <Check size={13} />}
                         <span>{savingThis ? 'Đang lưu…' : 'Lưu'}</span>

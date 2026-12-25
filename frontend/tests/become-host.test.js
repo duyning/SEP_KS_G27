@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «become-host» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «renderPrototype», «formatDate», «stepClass», «stepLabel», «onClick», «onSubmit», «onChange».
+ * become-host.test.js · F00825 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,6 +53,10 @@ const mockApplication = {
   version: 0
 };
 
+/*
+ * Điểm gọi chính gồm «createElement», «renderToStaticMarkup».
+ * Nhận «props = {}» từ bên gọi.
+ */
 function renderPrototype(props = {}) {
   const defaultProps = {
     user: mockUser,
@@ -69,11 +79,26 @@ function renderPrototype(props = {}) {
     progressOpen: false,
     account: createElement('div', { id: 'mockAccount' }, 'Account'),
     missingContact: false,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «val».
+     * Nhận «val» từ bên gọi.
+     */
     formatDate: (val) => (val ? '10/11/2026 · 09:30' : '—'),
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3», «num === 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepClass: (num) => (num < 3 ? 'completed' : num === 3 ? 'active' : ''),
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepLabel: (num) => (num < 3 ? '✓' : num),
+    /* Xử lý thao tác «onClick» trong phạm vi «become-host.test.js». */
     onClick: () => {},
+    /* Xử lý thao tác «onSubmit» trong phạm vi gửi biểu mẫu. */
     onSubmit: () => {},
+    /* Xử lý thao tác «onChange» trong phạm vi báo thay đổi. */
     onChange: () => {}
   };
 
@@ -127,7 +152,15 @@ test('NEEDS_CHANGES state renders warning status, reviewer note, and action to s
   const html = renderPrototype({
     state: 'needs_changes',
     application: needsChangesApp,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3», «num === 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepClass: (num) => (num < 3 ? 'completed' : num === 3 ? 'warning' : ''),
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3», «num === 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepLabel: (num) => (num < 3 ? '✓' : num === 3 ? '!' : num)
   });
 
@@ -151,7 +184,9 @@ test('APPROVED state renders celebration card and direct link to Host Portal', (
   const html = renderPrototype({
     state: 'approved',
     application: approvedApp,
+    /* Xử lý «stepClass» trong phạm vi «become-host.test.js». */
     stepClass: () => 'completed',
+    /* Xử lý «stepLabel» trong phạm vi «become-host.test.js». */
     stepLabel: () => '✓'
   });
 
@@ -175,7 +210,15 @@ test('REJECTED state renders rejection reason and conditional resubmission butto
   const html = renderPrototype({
     state: 'rejected',
     application: rejectedApp,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3», «num === 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepClass: (num) => (num < 3 ? 'completed' : num === 3 ? 'rejected' : ''),
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num < 3», «num === 3».
+     * Nhận «num» từ bên gọi.
+     */
     stepLabel: (num) => (num < 3 ? '✓' : num === 3 ? '✕' : num)
   });
 
@@ -190,7 +233,15 @@ test('UNREGISTERED state renders horizontal stepper and registration form', () =
   const html = renderPrototype({
     state: 'unregistered',
     application: null,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «num === 1».
+     * Nhận «num» từ bên gọi.
+     */
     stepClass: (num) => (num === 1 ? 'active' : ''),
+    /*
+     * Xử lý «stepLabel» trong phạm vi «become-host.test.js».
+     * Nhận «num» từ bên gọi.
+     */
     stepLabel: (num) => num
   });
 

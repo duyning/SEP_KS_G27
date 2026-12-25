@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-management.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «send», «button», «visible», «tab».
+ * check-host-management.cjs · F00934 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const out=path.resolve(__dirname,'../.expo/host-management-review');fs.mkdirSync(out,{recursive:true});
@@ -11,7 +17,7 @@ const out=path.resolve(__dirname,'../.expo/host-management-review');fs.mkdirSync
  let viewings=[1,2,3].map(id=>({bookingId:id,propertyId:7,propertyName:properties[0].name,roomTypeId:11,roomType:types[0].roomType,renterName:'Khách kiểm thử '+id,renterPhone:'0900000000',scheduledDate:'2099-12-01T10:00:00',status:'PENDING',createdAt:'2026-11-13T10:00:00',note:'Muốn xem phòng buổi sáng'}));
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});
  await page.route('https://accounts.google.com/gsi/client',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(){}}}};'}));
- await page.route('**/api/**',async route=>{const r=route.request(),u=new URL(r.url()),method=r.method(),p=u.pathname;const send=(data,status=200)=>route.fulfill({status,json:{success:status<400,data,message:status>=400?'Lỗi kiểm thử; vui lòng thử lại.':undefined},headers:{'access-control-allow-origin':'*'}});
+ await page.route('**/api/**',async route=>{const r=route.request(),u=new URL(r.url()),method=r.method(),p=u.pathname;/* Các điều kiện ảnh hưởng đến kết quả gồm «status>=400». Nhận «data», «status=200» từ bên gọi. Điểm gọi chính gồm «route.fulfill». */ const send=(data,status=200)=>route.fulfill({status,json:{success:status<400,data,message:status>=400?'Lỗi kiểm thử; vui lòng thử lại.':undefined},headers:{'access-control-allow-origin':'*'}});
  if(method==='OPTIONS')return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PUT,OPTIONS','access-control-allow-headers':'authorization,content-type'}});
  if(p==='/api/auth/login')return send({...user,accessToken:'fixture-only-token'});if(p==='/api/auth/me')return send(user);if(p==='/api/auth/logout'){writes.push({kind:'logout'});return send(null);}if(p==='/api/auth/profile'){user={...user,...r.postDataJSON()};writes.push({kind:'profile'});return send(user);}if(p==='/api/auth/change-password'){writes.push({kind:'password'});return send(null);}
  if(p.includes('/favorites/state'))return send({items:[]});if(p==='/api/properties/search')return send({items:[],page:0,size:15,totalElements:0,totalPages:0});
@@ -28,6 +34,10 @@ const out=path.resolve(__dirname,'../.expo/host-management-review');fs.mkdirSync
  if(p==='/api/viewings/notifications')return send({items:[],hasNext:false,unreadCount:0});
  throw new Error('Unexpected API '+method+' '+p);
  });
+ /*
+  * button(name) và tab(name) tìm đúng tên theo vai trò nút hoặc thẻ.
+  * visible(text) chỉ giữ phần tử hiện trên màn hình để tránh chọn nhầm nội dung ẩn.
+  */
  const button=name=>page.getByRole('button',{name,exact:true}),visible=text=>page.getByText(text,{exact:true}).filter({visible:true}),tab=name=>page.getByRole('tab',{name,exact:true});
  await page.goto('http://127.0.0.1:8092/account');await visible('Chào mừng đến với HL_RCS').waitFor({timeout:120000});await button('Đăng nhập').click();await page.getByLabel('Email',{exact:true}).fill('host@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('password1');await button('Đăng nhập').click();await page.waitForURL('**/home');
  if(process.env.HOST_LOGOUT_ONLY){await tab('Cá nhân').click();await button('Đăng xuất').click();await button('Ở lại').click();await button('Đăng xuất').click();await button('Đăng xuất').last().click();await visible('Chào mừng đến với HL_RCS').waitFor();console.log('logout passed');return;}

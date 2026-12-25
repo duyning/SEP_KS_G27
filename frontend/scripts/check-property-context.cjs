@@ -1,5 +1,16 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-property-context.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * Điểm đọc đầu tiên gồm «main».
+ * check-property-context.cjs · F00086 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «i», «url.pathname==='/api/auth/me'», «url.pathname==='/api/host/property-registrations/eligibility'».
+ * Điểm gọi chính gồm «chromium.launch», «browser.newPage», «page.on», «errors.push», «page.addInitScript», «sessionStorage.setItem».
+ * Xử lý lỗi qua «Error».
+ */
 async function main(){
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{

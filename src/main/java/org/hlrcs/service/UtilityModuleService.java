@@ -1,3 +1,11 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho điện nước · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RentalContractRequest.java», «UtilityModuleRequest.java», «PropertyUtilityConfig.java», «RoomUtilityMeterBaseline.java», «RoomUtilityReading.java», «Service.java», «RegistrationStatus.java».
+ * Được tham chiếu từ «UtilityModuleController.java», «HostRoomsService.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityModuleService», «readingChanged», «Stats», «ElectricityRow», «ElectricityLedger», «WaterRow», «WaterLedger».
+ * UtilityModuleService.java · F01868 · docs/modules/M01.md. Bảng liên quan gồm users, properties, rooms, room_tenancies.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -29,10 +37,16 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/* Cung cấp «UtilityModuleService» trong phạm vi điện nước · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class UtilityModuleService {
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    /*
+     * Thao tác chính đi qua «realtime.record», «row.getId», «java.util.List.of», «row.getOwnerId».
+     * Đầu vào gồm «row» (RoomUtilityReading).
+     * Điểm gọi trong mã gồm «UtilityModuleService.finalizeCheckoutElectricityIfPossible», «UtilityModuleService.finalizeCheckoutWaterIfPossible».
+     */
     private void readingChanged(RoomUtilityReading row){if(realtime!=null)realtime.record("utility.reading.recorded",row.getId(),java.util.List.of("user:"+row.getOwnerId()));}
 
     private final AuthService auth;
@@ -47,6 +61,7 @@ public class UtilityModuleService {
     private final RoomTenancyService tenancyService;
     private final PropertyUtilityConfigService configService;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Stats». */
     public record Stats(
             int totalRooms,
             int unrecorded,
@@ -59,6 +74,7 @@ public class UtilityModuleService {
             String totalFinalizedAmount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện. */
     public record ElectricityRow(
             Integer roomId,
             String roomNumber,
@@ -91,6 +107,7 @@ public class UtilityModuleService {
             String pricingSource
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện. */
     public record ElectricityLedger(
             Integer propertyId,
             String propertyName,
@@ -104,6 +121,7 @@ public class UtilityModuleService {
             List<ElectricityRow> rows
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nước. */
     public record WaterRow(
             Integer roomId,
             String roomNumber,
@@ -142,6 +160,7 @@ public class UtilityModuleService {
             String pricingSource
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nước. */
     public record WaterLedger(
             Integer propertyId,
             String propertyName,
@@ -157,6 +176,7 @@ public class UtilityModuleService {
             List<WaterRow> rows
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chỉ số. */
     public record HistoryReadingItem(
             Long id,
             Integer roomId,
@@ -174,6 +194,7 @@ public class UtilityModuleService {
             Instant finalizedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «BaselineLogItem». */
     public record BaselineLogItem(
             Long id,
             Integer roomId,
@@ -186,6 +207,7 @@ public class UtilityModuleService {
             LocalDateTime recordedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện nước. */
     public record UtilityHistory(
             Integer propertyId,
             String propertyName,
@@ -194,6 +216,7 @@ public class UtilityModuleService {
             List<BaselineLogItem> meterLogs
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Target». */
     private record Target(
             Room room,
             RoomTenancyService.Tenancy lease,
@@ -206,6 +229,7 @@ public class UtilityModuleService {
             String issue
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Scope». */
     private record Scope(
             Property property,
             YearMonth month,
@@ -221,9 +245,12 @@ public class UtilityModuleService {
             PropertyUtilityConfig activeConfig
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý điện. */
     record ElectricityTerms(BigDecimal unitPrice, String source) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nước. */
     record WaterTerms(WaterCalculationMethod method, BigDecimal unitPrice, BigDecimal minimum, String source) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ResolvedPrevious». */
     private record ResolvedPrevious(
             BigDecimal reading,
             String source,
@@ -237,6 +264,13 @@ public class UtilityModuleService {
 
     // ===================== ELECTRICITY =====================
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «loadScope», «parseMonth», «buildElectricityLedger».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «monthParam» (String).
+     * Trả về «ElectricityLedger».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «UtilityModuleController.electricityLedger».
+     */
     @Transactional(readOnly = true)
     public ElectricityLedger electricityLedger(Integer propertyId, String monthParam) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -244,6 +278,16 @@ public class UtilityModuleService {
         return buildElectricityLedger(scope);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «parseMonth», «request.month», «month.isAfter», «YearMonth.from».
+     * Đầu vào gồm «request» · yêu cầu (UtilityModuleRequest.ElectricitySave).
+     * Trả về «ElectricityLedger».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(month.isAfter(YearMonth.from(RoomTenancyService.today()))) → dừng bằng ngoại lệ», «(!editable(scope.property())) → dừng bằng ngoại lệ», «(!seen.add(entry.tenancyKey())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «UtilityModuleController.saveElectricity».
+     * H09120 · users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ElectricityLedger saveElectricity(UtilityModuleRequest.ElectricitySave request) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -281,6 +325,7 @@ public class UtilityModuleService {
             if (row != null && row.effectiveElectricityStatus() == ReadingStatus.FINALIZED) {
                 throw new AppException("Phòng " + roomNo + " đã chốt kỳ điện. Không thể sửa trực tiếp bản ghi đã chốt.", HttpStatus.CONFLICT);
             }
+            /* Ràng buộc về phiên bản dữ liệu. Nếu nhánh này chạy, ngoại lệ ngăn bước row.setPeriodStart phía dưới. */
             if (!Objects.equals(row == null ? null : row.getRevision(), entry.revision())) {
                 throw new AppException("Phòng " + roomNo + " vừa được cập nhật. Vui lòng tải lại danh sách.", HttpStatus.CONFLICT);
             }
@@ -330,6 +375,13 @@ public class UtilityModuleService {
 
     // ===================== WATER =====================
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «loadScope», «parseMonth», «buildWaterLedger».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «monthParam» (String).
+     * Trả về «WaterLedger».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «UtilityModuleController.waterLedger».
+     */
     @Transactional(readOnly = true)
     public WaterLedger waterLedger(Integer propertyId, String monthParam) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -337,6 +389,16 @@ public class UtilityModuleService {
         return buildWaterLedger(scope);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «parseMonth», «request.month», «month.isAfter», «YearMonth.from».
+     * Đầu vào gồm «request» · yêu cầu (UtilityModuleRequest.WaterSave).
+     * Trả về «WaterLedger».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(month.isAfter(YearMonth.from(RoomTenancyService.today()))) → dừng bằng ngoại lệ», «(!editable(scope.property())) → dừng bằng ngoại lệ», «(!seen.add(entry.tenancyKey())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «UtilityModuleController.saveWater».
+     * H09122 · users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public WaterLedger saveWater(UtilityModuleRequest.WaterSave request) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -375,6 +437,7 @@ public class UtilityModuleService {
             if (row != null && row.effectiveWaterStatus() == ReadingStatus.FINALIZED) {
                 throw new AppException("Phòng " + roomNo + " đã chốt kỳ nước. Không thể sửa trực tiếp bản ghi đã chốt.", HttpStatus.CONFLICT);
             }
+            /* Ràng buộc về phiên bản dữ liệu. Nếu nhánh này chạy, ngoại lệ ngăn bước unitPrice.setScale phía dưới. */
             if (!Objects.equals(row == null ? null : row.getRevision(), entry.revision())) {
                 throw new AppException("Phòng " + roomNo + " vừa được cập nhật. Vui lòng tải lại danh sách.", HttpStatus.CONFLICT);
             }
@@ -447,6 +510,16 @@ public class UtilityModuleService {
 
     // ===================== METER BASELINE / REPLACEMENT =====================
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «request.propertyId», «p.getOwner», «editable».
+     * Đầu vào gồm «utilityType» (UtilityType), «request» · yêu cầu (UtilityModuleRequest.MeterBaselineSave).
+     * Trả về «BaselineLogItem».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!editable(property)) → dừng bằng ngoại lệ», «(request.kind() != RoomUtilityMeterBaseline.Kind.INITIAL && (request.reason() == null || request.reason().isBlank())) → dừng bằng ngoại lệ», «(hasFinalized) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «UtilityModuleController.recordElectricityBaseline», «UtilityModuleController.recordWaterBaseline».
+     * H09123 · properties, rooms, room_tenancies.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BaselineLogItem recordMeterBaseline(UtilityType utilityType, UtilityModuleRequest.MeterBaselineSave request) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -536,6 +609,14 @@ public class UtilityModuleService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «room.getProperty», «YearMonth.from», «loadScope», «scope.targets», «closedLease.getId».
+     * Đầu vào gồm «room» (Room), «closedLease» (RoomTenancy), «checkoutDate» (LocalDate), «finalReading» (BigDecimal).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(closedLease == null || finalReading == null || checkoutDate == null) → trả về sớm», «(target == null) → trả về sớm», «(row != null && row.effectiveElectricityStatus() == ReadingStatus.FINALIZED) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomsService.finishLease».
+     */
     /**
      * Records & finalizes the outgoing tenant's final electricity reading upon room checkout when provided.
      * Ensures checkout consumption belongs strictly to the outgoing tenancy and never leaks to the next tenant.
@@ -586,6 +667,14 @@ public class UtilityModuleService {
         readingChanged(row);
     }
 
+    /*
+     * Thao tác chính đi qua «room.getProperty», «YearMonth.from», «loadScope», «scope.targets», «closedLease.getId».
+     * Đầu vào gồm «room» (Room), «closedLease» (RoomTenancy), «checkoutDate» (LocalDate), «finalReading» (BigDecimal).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(closedLease == null || finalReading == null || checkoutDate == null) → trả về sớm», «(target == null) → trả về sớm», «(terms == null || terms.method() != WaterCalculationMethod.METER_BASED) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomsService.finishLease».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void finalizeCheckoutWaterIfPossible(Room room, RoomTenancy closedLease, LocalDate checkoutDate, BigDecimal finalReading) {
         if (closedLease == null || finalReading == null || checkoutDate == null) return;
@@ -638,6 +727,16 @@ public class UtilityModuleService {
 
     // ===================== HISTORY =====================
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «properties.findById», «p.getOwner», «rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc», «roomList.stream».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «roomId» · phòng cần xử lý (Integer), «utilityType» (UtilityType).
+     * Trả về «UtilityHistory».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(roomId != null && !roomNames.containsKey(roomId)) → dừng bằng ngoại lệ», «(st == ReadingStatus.UNRECORDED) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «UtilityModuleController.electricityHistory», «UtilityModuleController.waterHistory».
+     * H09126 · properties, rooms, room_utility_meter_baselines.
+     */
     @Transactional(readOnly = true)
     public UtilityHistory history(Integer propertyId, Integer roomId, UtilityType utilityType) {
         Integer ownerId = auth.getCurrentUser().getUserId();
@@ -693,6 +792,14 @@ public class UtilityModuleService {
 
     // ===================== INTERNAL BUILDERS =====================
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «p.getOwner», «RoomTenancyService.today», «rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc», «configService.resolveForMonth».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «month» · kỳ tháng (YearMonth), «ownerId» · chủ sở hữu (Integer), «utilityType» (UtilityType).
+     * Trả về «Scope».
+     * Điểm dừng trong thân hàm gồm «(inventory.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityLedger», «UtilityModuleService.saveElectricity», «UtilityModuleService.waterLedger».
+     * H09127 · properties, rooms, room_tenancies.
+     */
     private Scope loadScope(Integer propertyId, YearMonth month, Integer ownerId, UtilityType utilityType) {
         Property property = properties.findById(propertyId)
                 .filter(p -> p.getOwner().getUserId().equals(ownerId))
@@ -765,6 +872,12 @@ public class UtilityModuleService {
         return new Scope(property, month, today, targets, contractById, tenancyById, savedByRoom, closedDates, stored, baselinesByRoom, billsByTenancy, activeConfig);
     }
 
+    /*
+     * Thao tác chính đi qua «month.atDay», «month.atEndOfMonth», «month.isAfter», «YearMonth.from», «leases.stream».
+     * Đầu vào gồm «room» (Room), «leases» (List<RoomTenancyService.Tenancy>), «month» · kỳ tháng (YearMonth), «today» (LocalDate).
+     * Trả về «List<Target>» với các giá trị trực tiếp như «result».
+     * Điểm gọi trong mã gồm «UtilityModuleService.loadScope».
+     */
     private List<Target> buildTargets(Room room, List<RoomTenancyService.Tenancy> leases, YearMonth month, LocalDate today) {
         List<Target> result = new ArrayList<>();
         LocalDate first = month.atDay(1);
@@ -807,6 +920,12 @@ public class UtilityModuleService {
         return result;
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.from», «scope.today», «scope.month», «editable», «scope.property».
+     * Đầu vào gồm «scope» (Scope).
+     * Trả về «ElectricityLedger».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityLedger», «UtilityModuleService.saveElectricity».
+     */
     private ElectricityLedger buildElectricityLedger(Scope scope) {
         YearMonth currentMonth = YearMonth.from(scope.today());
         boolean canEdit = !scope.month().isAfter(currentMonth) && editable(scope.property());
@@ -925,10 +1044,22 @@ public class UtilityModuleService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «resolveElectricityTerms», «contractDetails», «scope.activeConfig».
+     * Đầu vào gồm «scope» (Scope), «target» (Target).
+     * Trả về «ElectricityTerms».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.finalizeCheckoutElectricityIfPossible», «UtilityModuleService.buildElectricityLedger».
+     */
     private ElectricityTerms electricityTerms(Scope scope, Target target) {
         return resolveElectricityTerms(contractDetails(scope, target), scope.activeConfig());
     }
 
+    /*
+     * Thao tác chính đi qua «details.electricityPrice», «rate.signum», «cfg.getElectricityUnitPrice».
+     * Đầu vào gồm «details» (RentalContractRequest), «cfg» (PropertyUtilityConfig).
+     * Trả về «ElectricityTerms».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityTerms».
+     */
     static ElectricityTerms resolveElectricityTerms(RentalContractRequest details, PropertyUtilityConfig cfg) {
         if (details != null && details.electricityPrice() != null) {
             BigDecimal rate = details.electricityPrice();
@@ -938,20 +1069,46 @@ public class UtilityModuleService {
                 : new ElectricityTerms(cfg.getElectricityUnitPrice(), "LEGACY_PROPERTY");
     }
 
+    /*
+     * Thao tác chính đi qua «resolveWaterTerms», «contractDetails», «scope.activeConfig».
+     * Đầu vào gồm «scope» (Scope), «target» (Target).
+     * Trả về «WaterTerms».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveWater», «UtilityModuleService.finalizeCheckoutWaterIfPossible», «UtilityModuleService.buildWaterRow».
+     */
     private WaterTerms waterTerms(Scope scope, Target target) {
         return resolveWaterTerms(contractDetails(scope, target), scope.activeConfig());
     }
 
+    /*
+     * Thao tác chính đi qua «target.lease», «contractDetails», «scope.contractById».
+     * Đầu vào gồm «scope» (Scope), «target» (Target).
+     * Trả về «RentalContractRequest» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(target.lease() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityTerms», «UtilityModuleService.waterTerms», «UtilityModuleService.contractDetails».
+     */
     private RentalContractRequest contractDetails(Scope scope, Target target) {
         if (target.lease() == null) return null;
         return contractDetails(scope.contractById().get(target.lease().contractId()));
     }
 
+    /*
+     * Thao tác chính đi qua «contract.getStatus», «contract.getDetailsJson», «tenancyService.details».
+     * Đầu vào gồm «contract» (RentalContract).
+     * Trả về «RentalContractRequest».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityTerms», «UtilityModuleService.waterTerms», «UtilityModuleService.contractDetails».
+     */
     private RentalContractRequest contractDetails(RentalContract contract) {
         return contract != null && !"DRAFT".equalsIgnoreCase(contract.getStatus()) && contract.getDetailsJson() != null
                 ? tenancyService.details(contract) : null;
     }
 
+    /*
+     * Thao tác chính đi qua «details.waterPrice», «details.waterUnit», «WaterCalculationMethod.fromContractUnit», «cfg.getWaterCalculationMethod», «cfg.getWaterUnitPrice».
+     * Đầu vào gồm «details» (RentalContractRequest), «cfg» (PropertyUtilityConfig).
+     * Trả về «WaterTerms» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(method == null || details.waterPrice() == null || details.waterPrice().signum() < 0) → trả về sớm», «(cfg == null || cfg.getWaterCalculationMethod() == null || cfg.getWaterUnitPrice() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.waterTerms».
+     */
     static WaterTerms resolveWaterTerms(RentalContractRequest details, PropertyUtilityConfig cfg) {
         if (details != null && (details.waterPrice() != null || (details.waterUnit() != null && !details.waterUnit().isBlank()))) {
             var method = WaterCalculationMethod.fromContractUnit(details.waterUnit());
@@ -964,6 +1121,12 @@ public class UtilityModuleService {
         return new WaterTerms(cfg.getWaterCalculationMethod(), cfg.getWaterUnitPrice(), minimum, "LEGACY_PROPERTY");
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.from», «scope.today», «scope.month», «editable», «scope.property».
+     * Đầu vào gồm «scope» (Scope).
+     * Trả về «WaterLedger».
+     * Điểm gọi trong mã gồm «UtilityModuleService.waterLedger», «UtilityModuleService.saveWater».
+     */
     private WaterLedger buildWaterLedger(Scope scope) {
         YearMonth currentMonth = YearMonth.from(scope.today());
         boolean canEdit = !scope.month().isAfter(currentMonth) && editable(scope.property());
@@ -1004,6 +1167,13 @@ public class UtilityModuleService {
                 currentMonth.toString(), canEdit, !pricedRows.isEmpty(), method, rate, minimum, configFrom, stats, rows);
     }
 
+    /*
+     * Thao tác chính đi qua «target.room», «target.lease», «room.getRoomId», «room.getRoomNumber», «room.getFloor».
+     * Đầu vào gồm «scope» (Scope), «target» (Target).
+     * Trả về «WaterRow».
+     * Điểm dừng trong thân hàm gồm «(lease == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildWaterLedger».
+     */
     private WaterRow buildWaterRow(Scope scope, Target target) {
         Room room = target.room();
         var lease = target.lease();
@@ -1070,6 +1240,13 @@ public class UtilityModuleService {
                 metered ? terms.minimum() : null, terms == null ? null : terms.source());
     }
 
+    /*
+     * Thao tác chính đi qua «resolvePreviousElectricity», «resolvePreviousWater».
+     * Đầu vào gồm «scope» (Scope), «target» (Target), «current» (RoomUtilityReading), «utilityType» (UtilityType).
+     * Trả về «ResolvedPrevious».
+     * Điểm dừng trong thân hàm gồm «(utilityType == UtilityType.ELECTRICITY) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.saveWater», «UtilityModuleService.finalizeCheckoutElectricityIfPossible».
+     */
     private ResolvedPrevious resolvePreviousReading(Scope scope, Target target, RoomUtilityReading current, UtilityType utilityType) {
         if (utilityType == UtilityType.ELECTRICITY) {
             return resolvePreviousElectricity(scope, target, current);
@@ -1077,6 +1254,13 @@ public class UtilityModuleService {
         return resolvePreviousWater(scope, target, current);
     }
 
+    /*
+     * Thao tác chính đi qua «target.room», «target.from», «target.limit», «target.lease», «target.tenancyId».
+     * Đầu vào gồm «scope» (Scope), «target» (Target), «current» (RoomUtilityReading).
+     * Trả về «ResolvedPrevious».
+     * Điểm dừng trong thân hàm gồm «(latestReplacement != null && (priorDate == null || !latestReplacement.getEffectiveDate().isBefore(priorDate))) → trả về sớm», «(b.getTenancyId() != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.resolvePreviousReading».
+     */
     private ResolvedPrevious resolvePreviousElectricity(Scope scope, Target target, RoomUtilityReading current) {
         Integer roomId = target.room().getRoomId();
         LocalDate from = target.from();
@@ -1226,6 +1410,13 @@ public class UtilityModuleService {
         return new ResolvedPrevious(null, "NONE", null, null, contractCode, null, null, null);
     }
 
+    /*
+     * Thao tác chính đi qua «scope.savedTenanciesByRoom», «t.getId», «t.getClosedDate», «Comparator.comparing», «prevClosed.getFinalElectricityReading».
+     * Đầu vào gồm «scope» (Scope), «roomId» · phòng cần xử lý (Integer), «currentTenancyId» (Long), «currentLeaseStart» (LocalDate).
+     * Trả về «BigDecimal» với các giá trị trực tiếp như «null», «fromScope».
+     * Điểm dừng trong thân hàm gồm «(prevClosed == null) → trả về sớm», «(prevClosed.getFinalElectricityReading() != null) → trả về sớm», «(fromScope != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.resolvePreviousElectricity».
+     */
     private BigDecimal findPreviousTenantFinalElectricity(Scope scope, Integer roomId, Long currentTenancyId, LocalDate currentLeaseStart) {
         RoomTenancy prevClosed = scope.savedTenanciesByRoom().getOrDefault(roomId, List.of()).stream()
                 .filter(t -> !Objects.equals(t.getId(), currentTenancyId))
@@ -1250,6 +1441,13 @@ public class UtilityModuleService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «contract.getContractNumber», «contract.getId».
+     * Đầu vào gồm «contract» (RentalContract).
+     * Trả về «String» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(contract == null) → trả về sớm», «(contract.getContractNumber() != null && !contract.getContractNumber().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildElectricityLedger», «UtilityModuleService.buildWaterRow», «UtilityModuleService.resolvePreviousElectricity».
+     */
     private String formatContractCode(RentalContract contract) {
         if (contract == null) return null;
         if (contract.getContractNumber() != null && !contract.getContractNumber().isBlank()) {
@@ -1258,6 +1456,13 @@ public class UtilityModuleService {
         return String.format("HD-%05d", contract.getId());
     }
 
+    /*
+     * Thao tác chính đi qua «target.room», «target.from», «target.limit», «target.lease», «target.tenancyId».
+     * Đầu vào gồm «scope» (Scope), «target» (Target), «current» (RoomUtilityReading).
+     * Trả về «ResolvedPrevious».
+     * Điểm dừng trong thân hàm gồm «(latestReplacement != null && (priorDate == null || !latestReplacement.getEffectiveDate().isBefore(priorDate))) → trả về sớm», «(b.getTenancyId() != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.resolvePreviousReading».
+     */
     private ResolvedPrevious resolvePreviousWater(Scope scope, Target target, RoomUtilityReading current) {
         Integer roomId = target.room().getRoomId();
         LocalDate from = target.from();
@@ -1396,6 +1601,13 @@ public class UtilityModuleService {
         return new ResolvedPrevious(null, "NONE", null, null, contractCode, null, null, null);
     }
 
+    /*
+     * Thao tác chính đi qua «scope.savedTenanciesByRoom», «t.getId», «t.getClosedDate», «Comparator.comparing», «prevClosed.getFinalWaterReading».
+     * Đầu vào gồm «scope» (Scope), «roomId» · phòng cần xử lý (Integer), «currentTenancyId» (Long), «currentLeaseStart» (LocalDate).
+     * Trả về «BigDecimal» với các giá trị trực tiếp như «null», «fromScope».
+     * Điểm dừng trong thân hàm gồm «(prevClosed == null) → trả về sớm», «(prevClosed.getFinalWaterReading() != null) → trả về sớm», «(fromScope != null) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.resolvePreviousWater».
+     */
     private BigDecimal findPreviousTenantFinalWater(Scope scope, Integer roomId, Long currentTenancyId, LocalDate currentLeaseStart) {
         RoomTenancy prevClosed = scope.savedTenanciesByRoom().getOrDefault(roomId, List.of()).stream()
                 .filter(t -> !Objects.equals(t.getId(), currentTenancyId))
@@ -1426,6 +1638,12 @@ public class UtilityModuleService {
                 .orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «target.tenancyId», «scope.contractById», «target.lease», «tenancyService.importContract», «target.room».
+     * Đầu vào gồm «scope» (Scope), «target» (Target), «ownerId» · chủ sở hữu (Integer), «month» · kỳ tháng (YearMonth), «readOn» (LocalDate).
+     * Trả về «RoomUtilityReading» với các giá trị trực tiếp như «row».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.saveWater», «UtilityModuleService.finalizeCheckoutElectricityIfPossible».
+     */
     private RoomUtilityReading materializeReading(Scope scope, Target target, Integer ownerId, YearMonth month, LocalDate readOn) {
         Long tenancyId = target.tenancyId();
         if (tenancyId == null) {
@@ -1456,18 +1674,36 @@ public class UtilityModuleService {
         return row;
     }
 
+    /*
+     * Thao tác chính đi qua «target.tenancyId», «scope.readings», «row.getTenancyId», «row.getBillingMonth», «scope.month».
+     * Đầu vào gồm «scope» (Scope), «target» (Target).
+     * Trả về «RoomUtilityReading».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.saveWater», «UtilityModuleService.finalizeCheckoutElectricityIfPossible».
+     */
     private RoomUtilityReading findStored(Scope scope, Target target) {
         return target.tenancyId() == null ? null : scope.readings().stream()
                 .filter(row -> row.getTenancyId().equals(target.tenancyId()) && row.getBillingMonth().equals(scope.month().atDay(1)))
                 .findFirst().orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «target.lease», «p.joinedOn», «p.leftOn», «target.from».
+     * Đầu vào gồm «target» (Target), «until» (LocalDate).
+     * Trả về «int».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveWater», «UtilityModuleService.buildWaterRow».
+     */
     private int countActiveOccupants(Target target, LocalDate until) {
         return (int) target.lease().occupants().stream()
                 .filter(p -> !p.joinedOn().isAfter(until) && (p.leftOn() == null || !p.leftOn().isBefore(target.from())))
                 .count();
     }
 
+    /*
+     * Thao tác chính đi qua «target.lease», «p.joinedOn», «p.leftOn», «target.from».
+     * Đầu vào gồm «target» (Target), «until» (LocalDate).
+     * Trả về «List<String>».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildWaterRow».
+     */
     private List<String> activeOccupantNames(Target target, LocalDate until) {
         return target.lease().occupants().stream()
                 .filter(p -> !p.joinedOn().isAfter(until) && (p.leftOn() == null || !p.leftOn().isBefore(target.from())))
@@ -1475,6 +1711,12 @@ public class UtilityModuleService {
                 .toList();
     }
 
+    /*
+     * Thao tác chính đi qua «target.lease», «p.joinedOn», «target.from», «target.until», «p.leftOn».
+     * Đầu vào gồm «target» (Target).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildWaterRow».
+     */
     private boolean hasMidPeriodOccupantChange(Target target) {
         return target.lease().occupants().stream().anyMatch(p ->
                 (p.joinedOn().isAfter(target.from()) && !p.joinedOn().isAfter(target.until()))
@@ -1482,6 +1724,12 @@ public class UtilityModuleService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «lease.occupants».
+     * Đầu vào gồm «lease» (RoomTenancyService.Tenancy).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildElectricityLedger», «UtilityModuleService.buildWaterRow».
+     */
     private String primaryTenantName(RoomTenancyService.Tenancy lease) {
         return lease.occupants().stream()
                 .filter(RoomTenancyService.Occupant::primaryTenant)
@@ -1489,6 +1737,13 @@ public class UtilityModuleService {
                 .findFirst().orElse(null);
     }
 
+    /*
+     * Thao tác chính đi qua «later», «other.startDate», «other.closedDate», «earlier», «start.equals».
+     * Đầu vào gồm «lease» (RoomTenancyService.Tenancy), «other» (RoomTenancyService.Tenancy), «from» (LocalDate), «until» (LocalDate).
+     * Trả về «boolean».
+     * Điểm dừng trong thân hàm gồm «(!start.equals(end)) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildTargets».
+     */
     private boolean overlaps(RoomTenancyService.Tenancy lease, RoomTenancyService.Tenancy other, LocalDate from, LocalDate until) {
         LocalDate start = later(from, other.startDate());
         LocalDate end = other.closedDate() == null ? until : earlier(until, other.closedDate());
@@ -1496,11 +1751,25 @@ public class UtilityModuleService {
         return !Objects.equals(lease.closedDate(), other.startDate()) && !Objects.equals(other.closedDate(), lease.startDate());
     }
 
+    /*
+     * Thao tác chính đi qua «property.getStatus», «property.getRegistration».
+     * Đầu vào gồm «property» (Property).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.saveWater», «UtilityModuleService.recordMeterBaseline».
+     */
     private boolean editable(Property property) {
         return "ACTIVE".equals(property.getStatus()) &&
                 (property.getRegistration() == null || property.getRegistration().getStatus() == RegistrationStatus.APPROVED);
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.parse», «ym.getYear».
+     * Đầu vào gồm «value» (String).
+     * Trả về «YearMonth» với các giá trị trực tiếp như «ym».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(ym.getYear() >= 1900 && ym.getYear() <= 9998) → trả về sớm».
+     * Điểm gọi trong mã gồm «UtilityModuleService.electricityLedger», «UtilityModuleService.saveElectricity», «UtilityModuleService.waterLedger».
+     */
     private YearMonth parseMonth(String value) {
         try {
             YearMonth ym = YearMonth.parse(value);
@@ -1509,7 +1778,25 @@ public class UtilityModuleService {
         throw new BadRequestException("Chọn tháng ghi hợp lệ (YYYY-MM).");
     }
 
+    /*
+     * Thao tác chính đi qua «first.isBefore».
+     * Đầu vào gồm «first» (LocalDate), «second» (LocalDate).
+     * Trả về «LocalDate».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildTargets», «UtilityModuleService.overlaps».
+     */
     private LocalDate earlier(LocalDate first, LocalDate second) { return first.isBefore(second) ? first : second; }
+    /*
+     * Thao tác chính đi qua «first.isAfter».
+     * Đầu vào gồm «first» (LocalDate), «second» (LocalDate).
+     * Trả về «LocalDate».
+     * Điểm gọi trong mã gồm «UtilityModuleService.buildTargets», «UtilityModuleService.overlaps».
+     */
     private LocalDate later(LocalDate first, LocalDate second) { return first.isAfter(second) ? first : second; }
+    /*
+     * Xử lý «invalid» trong phạm vi điện nước · dịch vụ.
+     * Đầu vào gồm «room» (String), «reason» · lý do (String).
+     * Trả về «BadRequestException».
+     * Điểm gọi trong mã gồm «UtilityModuleService.saveElectricity», «UtilityModuleService.saveWater».
+     */
     private BadRequestException invalid(String room, String reason) { return new BadRequestException("Phòng " + room + " · " + reason); }
 }

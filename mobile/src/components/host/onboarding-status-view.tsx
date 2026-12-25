@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký mới.
+ * Phụ thuộc nội bộ gồm «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «host-onboarding.ts».
+ * Được tham chiếu từ «become-host.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «OnboardingStatusViewProps», «stepNodeColor», «OnboardingStatusView».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * onboarding-status-view.tsx · F01060 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/auth/primary-button';
@@ -12,6 +21,7 @@ import {
   type TimelineStepState,
 } from '@/services/host-onboarding';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 interface OnboardingStatusViewProps {
   registration: OnboardingRegistrationView;
   account: HostApplicationView | null;
@@ -58,6 +68,12 @@ const TONE_STYLE = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «state».
+ * Nhận «state: TimelineStepState» từ bên gọi.
+ * Điểm gọi trong mã gồm «OnboardingStatusView».
+ * H04550 được tham chiếu từ OnboardingStatusView.
+ */
 function stepNodeColor(state: TimelineStepState) {
   switch (state) {
     case 'done':
@@ -73,6 +89,12 @@ function stepNodeColor(state: TimelineStepState) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «registration.commune», «hasFeedback», «reviewNote».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «onboardingStatusMeta», «formatOnboardingDate», «registration.reasonNote.trim», «account.reviewNote.trim», «Boolean», «requestedFields.map».
+ * Trả về cây giao diện cho React render.
+ */
 export function OnboardingStatusView({
   registration,
   account,
@@ -222,13 +244,13 @@ export function OnboardingStatusView({
         {meta.canSupplement ? (
           <PrimaryButton
             title="Bổ sung & gửi lại hồ sơ"
-            onPress={onSupplement}
+            /* «Bổ sung & gửi lại hồ sơ» · khóa khi refreshing · hiển thị phụ thuộc nhánh của meta.canSupplement. E05123. Tra nơi truyền E03794. */ onPress={onSupplement}
             disabled={refreshing}
           />
         ) : null}
 
         {meta.canOpenHostPortal ? (
-          <PrimaryButton title="Vào quản lý nhà trọ" onPress={onOpenHostPortal} />
+          <PrimaryButton title="Vào quản lý nhà trọ" /* «Vào quản lý nhà trọ» · hiển thị phụ thuộc nhánh của meta.canOpenHostPortal. E05124. Tra nơi truyền E03795. */ onPress={onOpenHostPortal} />
         ) : null}
 
         <AnimatedPressable
@@ -236,7 +258,7 @@ export function OnboardingStatusView({
           disabled={refreshing}
           accessibilityLabel="Cập nhật trạng thái hồ sơ"
           style={[s.secondaryBtn, refreshing && { opacity: 0.65 }]}
-          onPress={onRefresh}
+          /* khóa khi refreshing. E05125. Tra nơi truyền E03793. */ onPress={onRefresh}
         >
           <Feather name="refresh-cw" size={16} color={c.primary} />
           <Text style={s.secondaryBtnText}>
@@ -248,7 +270,7 @@ export function OnboardingStatusView({
           scaleTo={0.98}
           accessibilityLabel="Về trang chủ"
           style={s.ghostBtn}
-          onPress={onGoHome}
+          /* onPress của AnimatedPressable chuyển tới onGoHome. E05126. Tra nơi truyền E03796. */ onPress={onGoHome}
         >
           <Text style={s.ghostBtnText}>Về trang chủ</Text>
         </AnimatedPressable>

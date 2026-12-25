@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-confirmation.cjs» cho nhà trọ, phòng và tìm kiếm.
+ * check-room-confirmation.cjs · F00103 · docs/modules/M05.md.
+ */
 const assert=require('node:assert/strict');const path=require('node:path');const fs=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.AVAILABILITY_TEST_URL||'http://127.0.0.1:5187';

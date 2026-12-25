@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 156" fill="none">
+  <!-- Decorative soft leaves behind toolbox -->
+  <path d="M174 74C186 58 198 52 204 52C202 64 194 76 178 82" fill="#99F6E4" fill-opacity="0.72"/>
+  <path d="M164 62C170 46 178 36 184 32C186 44 182 58 170 68" fill="#A7F3D0" fill-opacity="0.75"/>
+  <!-- Soft floor shadow -->
+  <ellipse cx="122" cy="142" rx="76" ry="8" fill="#0F766E" fill-opacity="0.14"/>
+
+  <!-- Open lid of toolbox (back) -->
+  <g stroke="#134E4A" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M52 72L68 38C70 33 75 30 81 31L166 44C171 45 174 50 172 56L160 88L52 72Z" fill="#14B8A6"/>
+    <path d="M62 69L74 42C75 39 79 37 83 38L160 50L151 82L62 69Z" fill="#5EEAD4"/>
+    <!-- Lid handle -->
+    <path d="M104 34L107 24C108 20 112 18 117 19L138 22C143 23 145 27 144 31L141 40" stroke="#0F766E" stroke-width="3.2" fill="none"/>
+
+    <!-- Tools peeking out inside open toolbox -->
+    <!-- Pliers -->
+    <path d="M74 74L84 52L90 54L82 76Z" fill="#94A3B8"/>
+    <path d="M84 52C82 46 86 41 91 44L93 52" fill="#CBD5E1"/>
+    <!-- Screwdriver 1 (yellow handle) -->
+    <rect x="94" y="45" width="9" height="22" rx="4" transform="rotate(14 94 45)" fill="#FBBF24"/>
+    <path d="M97 66L92 84" stroke="#475569" stroke-width="2.4"/>
+    <!-- Screwdriver 2 (teal/orange handle) -->
+    <rect x="112" y="47" width="9" height="21" rx="4" transform="rotate(12 112 47)" fill="#FB923C"/>
+    <path d="M115 68L111 85" stroke="#475569" stroke-width="2.4"/>
+    <!-- Hammer head -->
+    <path d="M130 56L154 50L156 58L134 64Z" fill="#64748B"/>
+    <path d="M138 62L130 86" stroke="#D97706" stroke-width="4.5"/>
+
+    <!-- Toolbox front body -->
+    <polygon points="36,76 154,94 154,138 36,120" fill="#0D9488"/>
+    <!-- Toolbox right side panel -->
+    <polygon points="154,94 186,78 186,122 154,138" fill="#0F766E"/>
+    <!-- Top rim bevel -->
+    <polygon points="34,72 156,90 188,74 182,70 152,85 44,68" fill="#2DD4BF"/>
+    <!-- Front metal latch -->
+    <rect x="86" y="88" width="18" height="14" rx="2.5" transform="rotate(8 86 88)" fill="#FCD34D"/>
+    <circle cx="95" cy="96" r="2" fill="#92400E" stroke="none"/>
+  </g>
+
+  <!-- Metallic wrench leaning in front -->
+  <g stroke="#1E293B" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M158 64C165 61 173 66 172 74C171 79 167 83 162 84L132 134C130 139 124 143 118 141C112 139 111 132 115 127L146 78C145 72 149 66 155 64L153 72L161 75L164 67Z" fill="#E2E8F0"/>
+    <circle cx="122" cy="133" r="3" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Yellow measuring tape in front-right -->
+  <g stroke="#1E293B" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M164 114C164 106 171 102 180 102C191 102 198 110 198 121V134C198 137 195 140 192 140H168C165 140 164 138 164 135V114Z" fill="#FACC15"/>
+    <circle cx="182" cy="122" r="9" fill="#0F766E"/>
+    <circle cx="182" cy="122" r="4" fill="#E2E8F0"/>
+    <path d="M164 134H146L146 138H164" fill="#FEF08A"/>
+  </g>
+</svg>

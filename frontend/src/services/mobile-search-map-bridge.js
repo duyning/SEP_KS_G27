@@ -1,5 +1,18 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác tìm kiếm · bản đồ cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «mobile-search-map.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «bindMobileSearchMap», «escapeHtml», «clusterGroups», «renderMarkers», «renderOrigin», «emitBounds», «updateData».
+ * mobile-search-map-bridge.js · F00580 · docs/modules/M05.md.
+ */
 import L from 'leaflet';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!programmatic», «latestSelectedId».
+ * Nhận «map», «{ center, zoom, send, setLayer }» từ bên gọi.
+ * Điểm gọi chính gồm «addTo», «L.layerGroup», «map.on», «renderMarkers», «emitBounds», «send».
+ * H02918 được tham chiếu từ SearchMapLayers.
+ */
 export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
   const markerLayer = L.layerGroup().addTo(map);
   const originLayer = L.layerGroup().addTo(map);
@@ -9,12 +22,25 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
   let latestSelectedId = null;
   let latestOrigin = null;
 
+  /*
+   * Điểm gọi chính gồm «replace», «String».
+   * Nhận «text» từ bên gọi.
+   * Điểm gọi trong mã gồm «renderMarkers».
+   * H02919 được tham chiếu từ renderMarkers.
+   */
   function escapeHtml(text) {
     return String(text || '').replace(/[&<>"']/g, function(ch) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groups || !groups.length», «zoom >= 16 || groups.length <= 2», «dLat * dLat + dLng * dLng <= thresholdSq».
+   * Nhận «groups», «zoom» từ bên gọi.
+   * Điểm gọi chính gồm «groups.map», «match.members.push», «match.members.reduce», «buckets.push», «buckets.map», «filter».
+   * Điểm gọi trong mã gồm «renderMarkers».
+   * H02920 được tham chiếu từ renderMarkers.
+   */
   function clusterGroups(groups, zoom) {
     if (!groups || !groups.length) return [];
     if (zoom >= 16 || groups.length <= 2) {
@@ -62,6 +88,13 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «item.kind === 'cluster'», «g.roomTypeCount > 1», «selected».
+   * Điểm gọi chính gồm «markerLayer.clearLayers», «map.getZoom», «clusterGroups», «items.forEach», «L.divIcon», «escapeHtml».
+   * Các lời gọi cập nhật gồm «setTimeout».
+   * Điểm gọi trong mã gồm «bindMobileSearchMap», «updateData», «selectGroup».
+   * H02921 được tham chiếu từ bindMobileSearchMap, bridge.updateData.
+   */
   function renderMarkers() {
     markerLayer.clearLayers();
     var zoom = map.getZoom();
@@ -105,6 +138,12 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!latestOrigin», «latestOrigin.radiusKm && latestOrigin.radiusKm > 0».
+   * Điểm gọi chính gồm «originLayer.clearLayers», «addTo», «L.circleMarker», «L.circle».
+   * Điểm gọi trong mã gồm «updateData».
+   * H02922 được tham chiếu từ bridge.updateData.
+   */
   function renderOrigin() {
     originLayer.clearLayers();
     if (!latestOrigin) return;
@@ -121,6 +160,12 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
     }
   }
 
+  /*
+   * Điểm gọi chính gồm «map.getBounds», «send», «Boolean», «map.getZoom», «b.getNorth», «b.getSouth».
+   * Nhận «userInitiated» từ bên gọi.
+   * Điểm gọi trong mã gồm «bindMobileSearchMap».
+   * H02923 được tham chiếu từ bindMobileSearchMap.
+   */
   function emitBounds(userInitiated) {
     var b = map.getBounds();
     send({
@@ -153,6 +198,11 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
   });
 
   const bridge = {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(payload.groups)», «payload.fitToData».
+     * Nhận «payload» từ bên gọi.
+     * Điểm gọi chính gồm «renderOrigin», «renderMarkers», «bridge.fitAll».
+     */
     updateData: function(payload) {
       latestGroups = Array.isArray(payload.groups) ? payload.groups : [];
       latestSelectedId = payload.selectedGroupId || null;
@@ -163,6 +213,12 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
         bridge.fitAll(false);
       }
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «panTo && groupId», «target».
+     * Nhận «groupId» · nhóm, «panTo» từ bên gọi.
+     * Điểm gọi chính gồm «renderMarkers», «latestGroups.find», «map.setView», «map.getZoom».
+     * Các lời gọi cập nhật gồm «setTimeout».
+     */
     selectGroup: function(groupId, panTo) {
       latestSelectedId = groupId || null;
       renderMarkers();
@@ -175,6 +231,13 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
         }
       }
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «latestOrigin», «pts.length === 1», «pts.length > 1».
+     * Nhận «animate» từ bên gọi.
+     * Điểm gọi chính gồm «latestGroups.map», «pts.push», «map.setView», «Boolean», «map.fitBounds», «renderMarkers».
+     * Các lời gọi cập nhật gồm «setTimeout».
+     * H02926 được tham chiếu từ bridge.updateData.
+     */
     fitAll: function(animate) {
       programmatic = true;
       var pts = latestGroups.map(function(g) { return [g.point.latitude, g.point.longitude]; });
@@ -188,9 +251,22 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
       }
       setTimeout(function() { programmatic = false; renderMarkers(); }, 420);
     },
+    /*
+     * Điểm gọi chính gồm «map.zoomIn».
+     * Các lời gọi cập nhật gồm «setTimeout».
+     */
     zoomIn: function() { programmatic = true; map.zoomIn(1); setTimeout(function() { programmatic = false; }, 320); },
+    /*
+     * Điểm gọi chính gồm «map.zoomOut».
+     * Các lời gọi cập nhật gồm «setTimeout».
+     */
     zoomOut: function() { programmatic = true; map.zoomOut(1); setTimeout(function() { programmatic = false; }, 320); },
     setLayer,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!window.isSecureContext», «!navigator.geolocation», «denied».
+     * Điểm gọi chính gồm «send», «navigator.geolocation.getCurrentPosition», «userLayer.clearLayers», «addTo», «L.circleMarker», «map.setView».
+     * Các lời gọi cập nhật gồm «setTimeout».
+     */
     locateUser: function() {
       if (!window.isSecureContext) {
         send({ type: 'locate-error', message: 'Định vị cần trang bản đồ HTTPS. Bạn vẫn có thể kéo bản đồ để chọn khu vực.' });

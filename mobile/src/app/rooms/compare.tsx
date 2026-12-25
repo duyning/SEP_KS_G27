@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho «compare».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-toggle-button.tsx», «animated-pressable.tsx», «motion.ts», «room-search-context.tsx», «use-listing-favorites.ts», «accommodations.ts».
+ * Điểm đọc đầu tiên gồm «RoomComparisonScreen», «roomIds», «origin», «retrySignature», «requestKey», «columns», «sections».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * compare.tsx · F00990 · docs/modules/M05.md. Mở qua /rooms/compare. Kiểm tra layout và phiên theo màn hình.
+ */
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,27 +43,47 @@ import {
 
 const FALLBACK_IMAGE = require('@/assets/images/room-fallback.jpg');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.originLat != null && filters.originLng != null», «compareItems.length < 2», «controller.signal.aborted».
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [compareItems]», «useMemo [filters.originLat, filters.originLng]», «useMemo [columnRetries]».
+ * Điểm gọi chính gồm «useWindowDimensions», «useRoomSearch», «useState», «useRef», «compareItems.map», «useListingFavorites».
+ * Các lời gọi cập nhật gồm «setLoadedState».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomComparisonScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const { compareItems, removeCompare, filters } = useRoomSearch();
+  /* Trạng thái «onlyDifferences» được cập nhật qua «setOnlyDifferences». */
   const [onlyDifferences, setOnlyDifferences] = useState(false);
+  /* Trạng thái «collapsed» được cập nhật qua «setCollapsed». K04056 · Nơi đặt lại gồm toggleSection. */
   const [collapsed, setCollapsed] = useState<Partial<Record<ComparisonSectionId, boolean>>>({});
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick». */
   const [reloadTick, setReloadTick] = useState(0);
+  /* Trạng thái «columnRetries» được cập nhật qua «setColumnRetries». */
   const [columnRetries, setColumnRetries] = useState<Record<number, number>>({});
+  /* Trạng thái «loadedState» được cập nhật qua «setLoadedState» trong «RoomComparisonScreen». */
   const [loadedState, setLoadedState] = useState<{
     key: string;
     columns: ComparisonColumn[];
   }>({ key: '', columns: [] });
 
   // Synchronized horizontal scrolling between sticky Room Header and comparison table body
+  /* Giữ «headerScrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const headerScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  /* Giữ «bodyScrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const bodyScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  /* Giữ «syncingSource» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const syncingSource = useRef<'header' | 'body' | null>(null);
 
+  /* Tính lại «roomIds» khi phụ thuộc thay đổi, gồm «compareItems». */
+  /* Điểm gọi chính gồm «compareItems.map». */
   const roomIds = useMemo(() => compareItems.map(i => i.roomTypeId), [compareItems]);
   const { favorites, pendingFavorites, canFavorite, toggle: toggleFavorite } =
     useListingFavorites(roomIds);
 
+  /* Tính lại «origin» khi phụ thuộc thay đổi, gồm «filters.originLat», «filters.originLng». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «filters.originLat != null && filters.originLng != null». */
   const origin = useMemo(
     () =>
       filters.originLat != null && filters.originLng != null
@@ -64,6 +92,8 @@ export default function RoomComparisonScreen() {
     [filters.originLat, filters.originLng]
   );
 
+  /* Tính lại «retrySignature» khi phụ thuộc thay đổi, gồm «columnRetries». */
+  /* Điểm gọi chính gồm «join», «map», «sort», «Number». */
   const retrySignature = useMemo(
     () =>
       Object.entries(columnRetries)
@@ -73,12 +103,15 @@ export default function RoomComparisonScreen() {
     [columnRetries]
   );
 
+  /* Tính lại «requestKey» khi phụ thuộc thay đổi, gồm «compareItems», «origin», «reloadTick», «retrySignature». */
+  /* Điểm gọi chính gồm «join», «compareItems.map». */
   const requestKey = useMemo(
     () =>
       `${compareItems.map(i => `${i.propertyId}:${i.roomTypeId}`).join(',')}|${origin?.originLat ?? ''},${origin?.originLng ?? ''}|${reloadTick}|${retrySignature}`,
     [compareItems, origin, reloadTick, retrySignature]
   );
 
+  /* Hiệu ứng liên quan đến «then», «Promise.all», «compareItems.map» khi phụ thuộc thay đổi, gồm «compareItems», «origin», «requestKey». Hàm trả về phụ trách dọn dẹp. K04068 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (compareItems.length < 2) return;
     const controller = new AbortController();
@@ -114,11 +147,15 @@ export default function RoomComparisonScreen() {
   }, [compareItems, origin, requestKey]);
 
   const loading = compareItems.length >= 2 && loadedState.key !== requestKey;
+  /* Tính lại «columns» khi phụ thuộc thay đổi, gồm «compareItems.length», «loadedState.columns», «loadedState.key», «requestKey». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «compareItems.length >= 2 && loadedState.key === requestKey». */
   const columns = useMemo(
     () => (compareItems.length >= 2 && loadedState.key === requestKey ? loadedState.columns : []),
     [compareItems.length, loadedState.columns, loadedState.key, requestKey]
   );
 
+  /* Tính lại «sections» khi phụ thuộc thay đổi, gồm «columns», «onlyDifferences», «origin». */
+  /* Điểm gọi chính gồm «buildComparisonSections», «Boolean». */
   const sections = useMemo(
     () => buildComparisonSections(columns, Boolean(origin), onlyDifferences),
     [columns, onlyDifferences, origin]
@@ -126,6 +163,8 @@ export default function RoomComparisonScreen() {
 
   // Adaptive column widths: 2 rooms fit comfortably side-by-side; 3-4 rooms scroll horizontally smoothly
   const criteriaWidth = screenWidth < 370 ? 112 : 124;
+  /* Tính lại «roomColWidth» khi phụ thuộc thay đổi, gồm «columns.length», «criteriaWidth», «screenWidth». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «columns.length === 2». */
   const roomColWidth = useMemo(() => {
     const remaining = screenWidth - criteriaWidth - 2;
     if (columns.length === 2) {
@@ -134,6 +173,13 @@ export default function RoomComparisonScreen() {
     return 172;
   }, [columns.length, criteriaWidth, screenWidth]);
 
+  /* Giữ tham chiếu hàm «handleHorizontalScroll» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «syncingSource.current && syncingSource.current !== source», «source === 'header'», «syncingSource.current === source».
+   * Nhận «source: 'header' | 'body'» từ bên gọi.
+   * Điểm gọi chính gồm «bodyScrollRef.current.scrollTo», «headerScrollRef.current.scrollTo», «requestAnimationFrame».
+   * Điểm gọi trong mã gồm «RoomComparisonScreen».
+   */
   const handleHorizontalScroll = useCallback(
     (source: 'header' | 'body') => (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (syncingSource.current && syncingSource.current !== source) return;
@@ -151,16 +197,28 @@ export default function RoomComparisonScreen() {
     []
   );
 
+  /*
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Nhận «id: ComparisonSectionId» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setCollapsed».
+   * H04243 nhận thao tác từ E04457.
+   */
   const toggleSection = (id: ComparisonSectionId) => {
     void triggerHaptic('selection');
     setCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04244 nhận thao tác từ E04446.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/favorites');
   };
 
+  /* Điểm gọi chính gồm «router.push». H04245 nhận thao tác từ E04447, E04448. */
   const handleChangeRooms = () => {
     router.push({ pathname: '/favorites', params: { compare: '1' } });
   };
@@ -172,7 +230,7 @@ export default function RoomComparisonScreen() {
         <AnimatedPressable
           style={s.iconBtn}
           accessibilityLabel="Quay lại"
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04446 → H04244. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -187,7 +245,7 @@ export default function RoomComparisonScreen() {
         <AnimatedPressable
           style={s.changeBtn}
           accessibilityLabel="Thay đổi danh sách phòng so sánh"
-          onPress={handleChangeRooms}
+          /* gọi tiếp router.push. E04447 → H04245. */ onPress={handleChangeRooms}
         >
           <Feather name="sliders" size={13.5} color={c.primary} />
           <Text style={s.changeBtnText}>Đổi phòng</Text>
@@ -203,7 +261,7 @@ export default function RoomComparisonScreen() {
           <Text style={s.emptySub}>
             Chọn từ 2 đến {MAX_COMPARE_ROOMS} loại phòng trong Phòng đã lưu để so sánh giá thuê, chi phí, diện tích và tiện nghi.
           </Text>
-          <AnimatedPressable style={s.primaryBtn} onPress={handleChangeRooms}>
+          <AnimatedPressable style={s.primaryBtn} /* hiển thị phụ thuộc nhánh của compareItems.length < 2. E04448 → H04245. */ onPress={handleChangeRooms}>
             <Text style={s.primaryBtnText}>Chọn phòng để so sánh</Text>
           </AnimatedPressable>
         </View>
@@ -225,7 +283,7 @@ export default function RoomComparisonScreen() {
             <Switch
               accessibilityLabel="Chỉ hiện điểm khác biệt"
               value={onlyDifferences}
-              onValueChange={val => {
+              /* hiển thị phụ thuộc nhánh của loading · cập nhật qua setOnlyDifferences. E04449 → H04970. */ onValueChange={val => {
                 void triggerHaptic('selection');
                 setOnlyDifferences(val);
               }}
@@ -235,7 +293,7 @@ export default function RoomComparisonScreen() {
             <AnimatedPressable
               style={s.refreshMiniBtn}
               accessibilityLabel="Làm mới dữ liệu so sánh"
-              onPress={() => setReloadTick(v => v + 1)}
+              /* hiển thị phụ thuộc nhánh của loading · cập nhật qua setReloadTick. E04450. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReloadTick(v => v + 1)}
             >
               <Feather name="refresh-cw" size={15} color={c.primary} />
             </AnimatedPressable>
@@ -248,7 +306,7 @@ export default function RoomComparisonScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               scrollEventThrottle={16}
-              onScroll={handleHorizontalScroll('header')}
+              /* hiển thị phụ thuộc nhánh của loading. E04451 → H04242. */ onScroll={handleHorizontalScroll('header')}
             >
               <View style={s.headerColumnsRow}>
                 <View style={[s.criteriaCorner, { width: criteriaWidth }]}>
@@ -280,7 +338,7 @@ export default function RoomComparisonScreen() {
                         <AnimatedPressable
                           accessibilityLabel={`Bỏ ${col.ref.roomTypeName} khỏi so sánh`}
                           style={s.removeColBtn}
-                          onPress={() => {
+                          /* hiển thị phụ thuộc nhánh của loading. E04452 → H04970. */ onPress={() => {
                             void triggerHaptic('selection');
                             removeCompare(col.ref.roomTypeId);
                           }}
@@ -295,7 +353,7 @@ export default function RoomComparisonScreen() {
                             variant="overlay"
                             roomLabel={col.data.summary.roomTypeName}
                             style={s.colHeartBtn}
-                            onToggle={() => void toggleFavorite(col.ref.roomTypeId)}
+                            /* hiển thị phụ thuộc canFavorite && col.status === 'ready'. E04453. */ onToggle={() => void toggleFavorite(col.ref.roomTypeId)}
                           />
                         )}
                       </View>
@@ -325,7 +383,7 @@ export default function RoomComparisonScreen() {
                             </Text>
                             <AnimatedPressable
                               style={s.colDetailPill}
-                              onPress={() =>
+                              /* hiển thị phụ thuộc nhánh của col.status === 'ready'. E04454. */ onPress={() =>
                                 router.push({
                                   pathname: '/rooms/[roomTypeId]',
                                   params: {
@@ -351,7 +409,7 @@ export default function RoomComparisonScreen() {
                           </Text>
                           <AnimatedPressable
                             style={s.colRetryBtn}
-                            onPress={() =>
+                            /* hiển thị phụ thuộc nhánh của col.status === 'unavailable' · cập nhật qua setColumnRetries. E04455. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() =>
                               setColumnRetries(prev => ({
                                 ...prev,
                                 [col.ref.roomTypeId]: (prev[col.ref.roomTypeId] || 0) + 1,
@@ -385,7 +443,7 @@ export default function RoomComparisonScreen() {
                 horizontal
                 showsHorizontalScrollIndicator
                 scrollEventThrottle={16}
-                onScroll={handleHorizontalScroll('body')}
+                /* hiển thị phụ thuộc nhánh của sections.length === 0. E04456 → H04242. */ onScroll={handleHorizontalScroll('body')}
               >
                 <View style={{ width: criteriaWidth + roomColWidth * columns.length }}>
                   {sections.map(section => {
@@ -398,7 +456,7 @@ export default function RoomComparisonScreen() {
                         <AnimatedPressable
                           style={s.sectionHeadFull}
                           accessibilityLabel={`${isCollapsed ? 'Mở' : 'Thu gọn'} nhóm ${section.title}`}
-                          onPress={() => toggleSection(section.id)}
+                          /* hiển thị phụ thuộc nhánh của sections.length === 0 · cập nhật qua setCollapsed. E04457 → H04243. */ onPress={() => toggleSection(section.id)}
                         >
                           <View style={s.sectionHeadLeftInline}>
                             <Feather

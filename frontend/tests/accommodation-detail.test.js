@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «accommodation-detail.js».
+ * accommodation-detail.test.js · F00817 · docs/modules/M05.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detailDate, detailPhone, moveInEstimate, ratingPercent, zaloLink } from '../src/services/accommodation-detail.js';

@@ -1,3 +1,10 @@
+/*
+ * Module Gói chủ trọ và quản trị · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «subscription-helpers.js», «room-types.js».
+ * Điểm đọc đầu tiên gồm «read», «mkFile».
+ * host-subscription.test.js · F00855 · docs/modules/M07.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,6 +25,10 @@ import {
 import { validateRoomPhotos } from '../src/services/room-types.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('creation quota uses account-wide usage and never gives a negative number of slots', () => {
@@ -191,6 +202,10 @@ test('Host Subscription components and CSS preserve required business copy, expo
 });
 
 test('validateRoomPhotos enforces plan maxImages while preserving existing images on downgrade', () => {
+  /*
+   * Xử lý «mkFile» trong phạm vi chủ trọ.
+   * Nhận «i» từ bên gọi.
+   */
   const mkFile = i => ({ name: `p${i}.jpg`, type: 'image/jpeg', size: 1024 });
   assert.equal(validateRoomPhotos([mkFile(1), mkFile(2), mkFile(3), mkFile(4), mkFile(5)], [], { maxImages: 5 }), '');
   assert.match(

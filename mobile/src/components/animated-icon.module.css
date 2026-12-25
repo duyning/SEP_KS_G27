@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Định nghĩa kiểu hiển thị cho «animated-icon» với nhóm bộ chọn như «.expoLogoBackground».
+ * Được tham chiếu từ «animated-icon.web.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * animated-icon.module.css · F00998 · docs/modules/M04.md.
+ */
 .expoLogoBackground {
   background-image: linear-gradient(180deg, #3c9ffe, #0274df);
   border-radius: 40px;

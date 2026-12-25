@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho yêu thích.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «compare-selection-bar.tsx», «saved-room-card.tsx», «animated-pressable.tsx», «compact-room-skeleton.tsx».
+ * Điểm đọc đầu tiên gồm «FavoritesScreen», «eligibleCount», «visibleItems», «handleBack», «handleDiscover», «handleUnsave», «handleUndoUnsave».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * favorites.tsx · F00966 · docs/modules/M05.md. Mở qua /favorites. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -41,6 +49,14 @@ import {
   type SavedRoomSortKey,
 } from '@/services/saved-rooms';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allowed», «allowed && needsFullList && !data.loadingMore && !data.moreError», «isComparing(item.roomTypeId)».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useFocusEffect», «useCallback [allowed, data.store]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useSafeAreaInsets», «useAuth», «useFavorites», «useRoomSearch», «Boolean».
+ * Các lời gọi cập nhật gồm «setUndoItem», «setTimeout».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function FavoritesScreen() {
   const params = useLocalSearchParams<{ compare?: string }>();
   const insets = useSafeAreaInsets();
@@ -55,19 +71,27 @@ export default function FavoritesScreen() {
   } = useRoomSearch();
 
   const allowed = Boolean(user && ['USER', 'ROOM_HOST'].includes(user.role));
+  /* Trạng thái «selectionMode» được cập nhật qua «setSelectionMode». */
   const [selectionMode, setSelectionMode] = useState(() => params.compare === '1');
+  /* Trạng thái «searchQuery» được cập nhật qua «setSearchQuery». */
   const [searchQuery, setSearchQuery] = useState('');
+  /* Trạng thái «sortKey» được cập nhật qua «setSortKey». */
   const [sortKey, setSortKey] = useState<SavedRoomSortKey>('newest');
+  /* Trạng thái «sortSheetOpen» được cập nhật qua «setSortSheetOpen». */
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
 
   // Undo snackbar after unsaving a room
+  /* Trạng thái «undoItem» được cập nhật qua «setUndoItem» trong «FavoritesScreen». K03525 · Nơi đặt lại gồm handleUndoUnsave. */
   const [undoItem, setUndoItem] = useState<{
     roomTypeId: number;
     label: string;
   } | null>(null);
+  /* Trạng thái «undoBusy» được cập nhật qua «setUndoBusy». K03526 · Nơi đặt lại gồm handleUndoUnsave. */
   const [undoBusy, setUndoBusy] = useState(false);
+  /* Giữ «undoTimer» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /* Hiệu ứng liên quan đến «clearTimeout» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K03528 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => {
     return () => {
       if (undoTimer.current) clearTimeout(undoTimer.current);
@@ -87,32 +111,56 @@ export default function FavoritesScreen() {
   const needsFullList =
     hasUnloadedPages && (searchQuery.trim().length > 0 || sortKey !== 'newest');
 
+  /* Hiệu ứng liên quan đến «data.store.loadAll» khi phụ thuộc thay đổi, gồm «allowed», «data.loadingMore», «data.moreError», «data.store», «needsFullList». */
   useEffect(() => {
     if (allowed && needsFullList && !data.loadingMore && !data.moreError) {
       void data.store.loadAll();
     }
   }, [allowed, data.loadingMore, data.moreError, data.store, needsFullList]);
 
+  /* Tính lại «eligibleCount» khi phụ thuộc thay đổi, gồm «data.items». */
+  /* Điểm gọi chính gồm «countEligibleForCompare». */
   const eligibleCount = useMemo(
     () => countEligibleForCompare(data.items),
     [data.items]
   );
 
+  /* Tính lại «visibleItems» khi phụ thuộc thay đổi, gồm «data.items», «searchQuery», «sortKey». */
+  /* Điểm gọi chính gồm «filterAndSortSavedRooms». */
   const visibleItems = useMemo(
     () => filterAndSortSavedRooms(data.items, searchQuery, sortKey),
     [data.items, searchQuery, sortKey]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H03979 nhận thao tác từ E03903.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/home');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «user?.role === 'ROOM_HOST'».
+   * Điểm gọi chính gồm «router.dismissAll», «router.navigate».
+   * H03980 nhận thao tác từ E03915.
+   */
   const handleDiscover = () => {
     router.dismissAll();
     router.navigate(user?.role === 'ROOM_HOST' ? '/host/discovery' : '/explore');
   };
 
+  /* Giữ tham chiếu hàm «handleUnsave» khi phụ thuộc thay đổi, gồm «data.store», «isComparing», «removeCompare». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isComparing(item.roomTypeId)», «undoTimer.current», «err instanceof Error».
+   * Nhận «item: FavoriteItem» từ bên gọi.
+   * Điểm gọi chính gồm «data.store.toggle», «isComparing», «removeCompare», «triggerHaptic», «clearTimeout», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setUndoItem», «setTimeout».
+   * Xử lý lỗi qua «err».
+   * K03534 · Có nhánh dọn tài nguyên qua clearTimeout.
+   */
   const handleUnsave = useCallback(
     async (item: FavoriteItem) => {
       try {
@@ -138,6 +186,13 @@ export default function FavoritesScreen() {
     [data.store, isComparing, removeCompare]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!undoItem || undoBusy», «undoTimer.current», «err instanceof Error».
+   * Điểm gọi chính gồm «clearTimeout», «data.store.toggle», «triggerHaptic», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setUndoBusy», «setUndoItem».
+   * Xử lý lỗi qua «err».
+   * H03982 nhận thao tác từ E03917.
+   */
   const handleUndoUnsave = async () => {
     if (!undoItem || undoBusy) return;
     if (undoTimer.current) clearTimeout(undoTimer.current);
@@ -156,6 +211,12 @@ export default function FavoritesScreen() {
     }
   };
 
+  /* Giữ tham chiếu hàm «handleToggleSelect» khi phụ thuộc thay đổi, gồm «toggleCompare». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «outcome === 'limit'».
+   * Nhận «room: AccommodationSummary» từ bên gọi.
+   * Điểm gọi chính gồm «toggleCompare», «Alert.alert».
+   */
   const handleToggleSelect = useCallback(
     (room: AccommodationSummary) => {
       const outcome = toggleCompare(room);
@@ -169,6 +230,11 @@ export default function FavoritesScreen() {
     [toggleCompare]
   );
 
+  /* Giữ tham chiếu hàm «handleOpenDetail» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «router.push».
+   * Nhận «room: AccommodationSummary» từ bên gọi.
+   */
   const handleOpenDetail = useCallback((room: AccommodationSummary) => {
     router.push({
       pathname: '/rooms/[roomTypeId]',
@@ -200,7 +266,7 @@ export default function FavoritesScreen() {
             <AnimatedPressable
               style={s.compareStartBtn}
               accessibilityLabel="Bắt đầu chọn phòng để so sánh"
-              onPress={() => {
+              /* hiển thị phụ thuộc eligibleCount >= 2 · cập nhật qua setSelectionMode. E03898 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 setSelectionMode(true);
               }}
@@ -229,7 +295,7 @@ export default function FavoritesScreen() {
             <Feather name="search" size={16} color={c.textMuted} />
             <TextInput
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              /* «Tìm trong phòng đã lưu...» · hiển thị phụ thuộc data.items.length > 0 · cập nhật qua setSearchQuery. E03899. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setSearchQuery}
               placeholder="Tìm trong phòng đã lưu..."
               placeholderTextColor={c.placeholder}
               style={s.searchInput}
@@ -239,7 +305,7 @@ export default function FavoritesScreen() {
             {searchQuery.length > 0 && (
               <AnimatedPressable
                 accessibilityLabel="Xóa từ khóa tìm kiếm"
-                onPress={() => setSearchQuery('')}
+                /* hiển thị phụ thuộc searchQuery.length > 0 · cập nhật qua setSearchQuery. E03900. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearchQuery('')}
               >
                 <Feather name="x" size={15} color={c.textSecondary} />
               </AnimatedPressable>
@@ -249,7 +315,7 @@ export default function FavoritesScreen() {
           <AnimatedPressable
             style={s.sortBtn}
             accessibilityLabel={`Sắp xếp: ${currentSortLabel}`}
-            onPress={() => setSortSheetOpen(true)}
+            /* hiển thị phụ thuộc data.items.length > 0 · cập nhật qua setSortSheetOpen. E03901. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSortSheetOpen(true)}
           >
             <Feather name="bar-chart-2" size={14} color={c.primary} />
             <Text style={s.sortBtnText} numberOfLines={1}>
@@ -270,7 +336,7 @@ export default function FavoritesScreen() {
       {data.error && data.items.length > 0 && (
         <View style={s.inlineErrRow}>
           <InlineError message={data.error} />
-          <AnimatedPressable onPress={() => void data.store.refresh()}>
+          <AnimatedPressable /* hiển thị phụ thuộc data.error && data.items.length > 0. E03902. */ onPress={() => void data.store.refresh()}>
             <Text style={s.linkText}>Thử lại</Text>
           </AnimatedPressable>
         </View>
@@ -285,7 +351,7 @@ export default function FavoritesScreen() {
         <AnimatedPressable
           style={s.iconBtn}
           accessibilityLabel="Quay lại"
-          onPress={handleBack}
+          /* xét router.canGoBack(). E03903 → H03979. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -307,7 +373,7 @@ export default function FavoritesScreen() {
           <AnimatedPressable
             style={[s.headerActionBtn, selectionMode && s.headerCancelBtn]}
             accessibilityLabel={selectionMode ? 'Hủy chế độ chọn so sánh' : 'Bắt đầu so sánh phòng'}
-            onPress={() => {
+            /* hiển thị phụ thuộc allowed && eligibleCount >= 2 · cập nhật qua setSelectionMode. E03904 → H04970. */ onPress={() => {
               void triggerHaptic('selection');
               setSelectionMode(prev => !prev);
             }}
@@ -334,10 +400,10 @@ export default function FavoritesScreen() {
           </Text>
           <InlineError message={sessionError} />
           <View style={{ width: '100%', gap: 10, marginTop: 6 }}>
-            <PrimaryButton title="Đăng nhập" onPress={() => router.push('/login')} />
+            <PrimaryButton title="Đăng nhập" /* «Đăng nhập» · hiển thị phụ thuộc nhánh của !user. E03905. */ onPress={() => router.push('/login')} />
             <AnimatedPressable
               style={s.secondaryCenterBtn}
-              onPress={() => router.push('/register')}
+              /* hiển thị phụ thuộc nhánh của !user. E03906. */ onPress={() => router.push('/register')}
             >
               <Text style={s.linkText}>Tạo tài khoản mới</Text>
             </AnimatedPressable>
@@ -361,11 +427,11 @@ export default function FavoritesScreen() {
               paddingBottom: selectionMode ? 24 : Math.max(insets.bottom, 24) + 64,
             }}
             refreshing={data.refreshing}
-            onRefresh={() => void data.store.refresh()}
-            onEndReached={() => {
+            /* hiển thị phụ thuộc nhánh của !allowed. E03907. */ onRefresh={() => void data.store.refresh()}
+            /* hiển thị phụ thuộc nhánh của !allowed. E03908. */ onEndReached={() => {
               if (!data.moreError && !needsFullList) void data.store.loadMore();
             }}
-            onEndReachedThreshold={0.35}
+            /* hiển thị phụ thuộc nhánh của !allowed. E03909. */ onEndReachedThreshold={0.35}
             renderItem={({ item }) => (
               <Animated.View
                 layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}
@@ -376,9 +442,9 @@ export default function FavoritesScreen() {
                   selectionMode={selectionMode}
                   selected={isComparing(item.roomTypeId)}
                   selectionDisabled={compareFull}
-                  onToggleSelect={handleToggleSelect}
-                  onUnsave={handleUnsave}
-                  onOpenDetail={handleOpenDetail}
+                  /* hiển thị phụ thuộc nhánh của !allowed · xét outcome === 'limit'. E03910 → H03983. */ onToggleSelect={handleToggleSelect}
+                  /* hiển thị phụ thuộc nhánh của !allowed · xét isComparing(item.roomTypeId) · cập nhật qua setUndoItem, setTimeout. E03911 → H03981. */ onUnsave={handleUnsave}
+                  /* hiển thị phụ thuộc nhánh của !allowed. E03912 → H03984. */ onOpenDetail={handleOpenDetail}
                 />
               </Animated.View>
             )}
@@ -392,7 +458,7 @@ export default function FavoritesScreen() {
                   </View>
                   <Text style={s.emptyTitle}>Không thể tải phòng yêu thích</Text>
                   <Text style={s.emptySub}>{data.error}</Text>
-                  <PrimaryButton title="Thử lại" onPress={() => void data.store.refresh()} />
+                  <PrimaryButton title="Thử lại" /* «Thử lại» · hiển thị phụ thuộc nhánh của data.error. E03913. */ onPress={() => void data.store.refresh()} />
                 </View>
               ) : searchQuery.trim().length > 0 ? (
                 <View style={s.emptyWrap}>
@@ -405,7 +471,7 @@ export default function FavoritesScreen() {
                   </Text>
                   <AnimatedPressable
                     style={s.secondaryPillBtn}
-                    onPress={() => setSearchQuery('')}
+                    /* hiển thị phụ thuộc nhánh của searchQuery.trim().length > 0 · cập nhật qua setSearchQuery. E03914. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSearchQuery('')}
                   >
                     <Text style={s.linkText}>Xóa từ khóa</Text>
                   </AnimatedPressable>
@@ -420,7 +486,7 @@ export default function FavoritesScreen() {
                     Lưu những phòng bạn quan tâm để dễ dàng xem lại và so sánh.
                   </Text>
                   <View style={{ width: '100%', marginTop: 6 }}>
-                    <PrimaryButton title="Khám phá phòng trọ" onPress={handleDiscover} />
+                    <PrimaryButton title="Khám phá phòng trọ" /* «Khám phá phòng trọ» · hiển thị phụ thuộc nhánh của searchQuery.trim().length > 0 · xét user?.role === 'ROOM_HOST'. E03915 → H03980. */ onPress={handleDiscover} />
                   </View>
                 </View>
               )
@@ -431,7 +497,7 @@ export default function FavoritesScreen() {
               ) : data.moreError ? (
                 <View style={s.footerRetry}>
                   <InlineError message={data.moreError} />
-                  <AnimatedPressable onPress={() => void data.store.loadMore()}>
+                  <AnimatedPressable /* hiển thị phụ thuộc nhánh của data.moreError. E03916. */ onPress={() => void data.store.loadMore()}>
                     <Text style={s.linkText}>Thử tải thêm</Text>
                   </AnimatedPressable>
                 </View>
@@ -452,7 +518,7 @@ export default function FavoritesScreen() {
               <AnimatedPressable
                 disabled={undoBusy}
                 style={s.undoBtn}
-                onPress={handleUndoUnsave}
+                /* khóa khi undoBusy · hiển thị phụ thuộc undoItem && !selectionMode · xét !undoItem || undoBusy · cập nhật qua setUndoBusy, setUndoItem. E03917 → H03982. */ onPress={handleUndoUnsave}
               >
                 {undoBusy ? (
                   <ActivityIndicator size="small" color="#A7F3D0" />
@@ -468,9 +534,9 @@ export default function FavoritesScreen() {
             <CompareSelectionBar
               items={compareItems}
               bottomInset={insets.bottom}
-              onRemove={removeCompare}
-              onClearAll={clearCompare}
-              onOpenCompare={() => router.push('/rooms/compare')}
+              /* hiển thị phụ thuộc selectionMode. E03918. */ onRemove={removeCompare}
+              /* hiển thị phụ thuộc selectionMode. E03919. */ onClearAll={clearCompare}
+              /* hiển thị phụ thuộc selectionMode. E03920. */ onOpenCompare={() => router.push('/rooms/compare')}
             />
           )}
         </View>
@@ -481,12 +547,12 @@ export default function FavoritesScreen() {
         transparent
         visible={sortSheetOpen}
         animationType="fade"
-        onRequestClose={() => setSortSheetOpen(false)}
+        /* cập nhật qua setSortSheetOpen. E03921. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setSortSheetOpen(false)}
       >
         <View style={s.modalOverlay}>
           <Pressable
             style={StyleSheet.absoluteFill}
-            onPress={() => setSortSheetOpen(false)}
+            /* cập nhật qua setSortSheetOpen. E03922. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSortSheetOpen(false)}
           />
           <View style={[s.sortSheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <View style={s.handle} />
@@ -497,7 +563,7 @@ export default function FavoritesScreen() {
                 <AnimatedPressable
                   key={opt.id}
                   style={[s.sortOption, active && s.sortOptionActive]}
-                  onPress={() => {
+                  /* cập nhật qua setSortKey, setSortSheetOpen. E03923 → H04970. */ onPress={() => {
                     void triggerHaptic('selection');
                     setSortKey(opt.id);
                     setSortSheetOpen(false);

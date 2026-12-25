@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-design-system.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «x», «rgb», «lum».
+ * check-design-system.cjs · F00046 · docs/modules/M04.md.
+ */
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -23,6 +29,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  for(const width of [375,768,1024,1440]){
  await page.setViewportSize({width,height:1000});await page.goto('http://127.0.0.1:5176/services');await page.locator('.svc-card').waitFor();
  const layout=await page.evaluate(()=>{
+ /*
+  * Điểm gọi chính gồm «getBoundingClientRect», «document.querySelector».
+  * Nhận «s» từ bên gọi.
+  */
  const x=s=>document.querySelector(s).getBoundingClientRect().left;
  return {header:x('.public-navbar .sidebar-brand-link'),breadcrumb:x('.portal-breadcrumbs'),heading:x('.svc-heading'),footer:x('.public-footer-inner .sidebar-brand-link'),overflow:document.documentElement.scrollWidth>innerWidth};});
  reports.push({width,...layout});assert.ok(Math.max(layout.header,layout.breadcrumb,layout.heading,layout.footer)-Math.min(layout.header,layout.breadcrumb,layout.heading,layout.footer)<2,JSON.stringify(layout));assert.equal(layout.overflow,false,'services overflow '+width);
@@ -41,6 +51,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  }}
  await page.goto('http://127.0.0.1:5176/services');await page.locator('.svc-card').waitFor();
  const contrast=await page.evaluate(()=>{
+ /*
+  * rgb(s) tách các kênh màu từ chuỗi CSS để so sánh độ tương phản.
+  * lum(c) chuẩn hóa ba kênh đầu, chuyển về cường độ tuyến tính rồi cộng theo trọng số độ chói.
+  */
  const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number),lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
  return [...document.querySelectorAll('small,.svc-heading p,.portal-breadcrumbs a,.svc-meta,.svc-description,footer p')].filter(el=>el.getClientRects().length).map(el=>{
  let parent=el,bg;while(parent){bg=rgb(getComputedStyle(parent).backgroundColor);if(bg.length===3||bg[3]===1)break;parent=parent.parentElement;}if(!parent)bg=[255,255,255];

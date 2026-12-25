@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ · phòng.
+ * Phụ thuộc nội bộ gồm «BillingStatusBadge.jsx», «host-management.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Điểm đọc đầu tiên gồm «amountText», «EmailStatusPill», «BillingUnifiedRoomTable».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingUnifiedRoomTable.jsx · F00297 · docs/modules/M02.md.
+ */
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -28,8 +36,19 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingUnifiedRoomTable».
+ * H01294 được tham chiếu từ BillingUnifiedRoomTable.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bill || bill.status === 'DRAFT' || bill.status === 'CANCELLED'», «st === 'SENT'», «st === 'FAILED'».
+ * Nhận «{ bill }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function EmailStatusPill({ bill }) {
   if (!bill || bill.status === 'DRAFT' || bill.status === 'CANCELLED') return null;
   const st = bill.emailStatus || 'NOT_SENT';
@@ -53,6 +72,12 @@ function EmailStatusPill({ bill }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allFilteredRows.length», «!rows.length», «hasActiveFilters».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «encodeURIComponent», «map», «rows.filter», «selectablePageKeys.every», «selectedSet.has», «selectablePageKeys.some».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingUnifiedRoomTable({
   rows = [],
   allFilteredRows = [],
@@ -110,7 +135,7 @@ export default function BillingUnifiedRoomTable({
         </p>
         {hasActiveFilters && (
           <div className="hb-empty-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={onClearFilters}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Đặt lại bộ lọc» · hiển thị phụ thuộc hasActiveFilters. E01474. */ onClick={onClearFilters}>
               Đặt lại bộ lọc
             </button>
           </div>
@@ -129,14 +154,14 @@ export default function BillingUnifiedRoomTable({
             <strong>{money(selectedTotalValue)}</strong>
           </span>
           <div className="hb-bulk-send-actions">
-            <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" onClick={onClearSelection}>
+            <button type="button" className="hb-btn hb-btn-secondary hb-btn-sm" /* «Bỏ chọn» · hiển thị phụ thuộc selectedRows.length > 0. E01475. */ onClick={onClearSelection}>
               Bỏ chọn
             </button>
             <button
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-sm"
               disabled={busy}
-              onClick={() => onOpenConfirmCreate?.(selectedRows)}
+              /* khóa khi busy · hiển thị phụ thuộc selectedRows.length > 0. E01476. */ onClick={() => onOpenConfirmCreate?.(selectedRows)}
             >
               <Eye size={13} aria-hidden="true" />
               <span>Xem trước</span>
@@ -145,7 +170,7 @@ export default function BillingUnifiedRoomTable({
               type="button"
               className="hb-btn hb-btn-primary hb-btn-sm"
               disabled={busy}
-              onClick={() => onOpenConfirmCreate?.(selectedRows)}
+              /* khóa khi busy · hiển thị phụ thuộc selectedRows.length > 0. E01477. */ onClick={() => onOpenConfirmCreate?.(selectedRows)}
             >
               <Send size={13} aria-hidden="true" />
               <span>Tạo &amp; gửi hóa đơn ({selectedRows.length})</span>
@@ -167,7 +192,7 @@ export default function BillingUnifiedRoomTable({
                     if (el) el.indeterminate = somePageSelected;
                   }}
                   disabled={selectablePageKeys.length === 0}
-                  onChange={() => onToggleAll?.(selectablePageKeys, !allPageSelected)}
+                  /* «Chọn tất cả phòng sẵn sàng lập hóa đơn trong trang» · khóa khi selectablePageKeys.length === 0. E01478. */ onChange={() => onToggleAll?.(selectablePageKeys, !allPageSelected)}
                 />
               </th>
               <th scope="col">Phòng</th>
@@ -235,7 +260,7 @@ export default function BillingUnifiedRoomTable({
                             ? 'Phòng đã có hóa đơn trong kỳ này'
                             : row.missingReasons.join(', ') || 'Chưa đủ dữ liệu để phát hành hóa đơn'
                       }
-                      onChange={() => onToggleRow?.(row.rowKey)}
+                      /* khóa khi !row.canSelectToCreate. E01479. */ onChange={() => onToggleRow?.(row.rowKey)}
                     />
                   </td>
 
@@ -287,7 +312,7 @@ export default function BillingUnifiedRoomTable({
                     {elecMissing ? (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                         <span className="hb-mini-status is-warn">Thiếu chỉ số điện</span>
-                        <Link to={elecLink} style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0f766e' }}>
+                        <Link /* «Ghi chỉ số điện →» · Đích theo to · hiển thị phụ thuộc nhánh của elecMissing. E01480. */ to={elecLink} style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0f766e' }}>
                           Ghi chỉ số điện →
                         </Link>
                       </div>
@@ -305,7 +330,7 @@ export default function BillingUnifiedRoomTable({
                     {waterMissing ? (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                         <span className="hb-mini-status is-warn">Thiếu dữ liệu nước</span>
-                        <Link to={waterLink} style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0f766e' }}>
+                        <Link /* «Ghi dữ liệu nước →» · Đích theo to · hiển thị phụ thuộc nhánh của waterMissing. E01481. */ to={waterLink} style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0f766e' }}>
                           Ghi dữ liệu nước →
                         </Link>
                       </div>
@@ -374,7 +399,7 @@ export default function BillingUnifiedRoomTable({
                             type="button"
                             className="hb-btn hb-btn-primary hb-btn-sm"
                             disabled={busy}
-                            onClick={() => onOpenConfirmCreate?.([row])}
+                            /* khóa khi busy · hiển thị phụ thuộc nhánh của row.preparationStatus === 'READY'. E01482. */ onClick={() => onOpenConfirmCreate?.([row])}
                           >
                             <Plus size={13} aria-hidden="true" />
                             <span>Tạo hóa đơn</span>
@@ -383,18 +408,18 @@ export default function BillingUnifiedRoomTable({
                           <button
                             type="button"
                             className="hb-btn hb-btn-tonal hb-btn-sm"
-                            onClick={() => onOpenSchedule?.(c)}
+                            /* hiển thị phụ thuộc nhánh của !c?.schedule && !c?.issue. E01483. */ onClick={() => onOpenSchedule?.(c)}
                           >
                             <CalendarClock size={13} aria-hidden="true" />
                             <span>Đặt chu kỳ</span>
                           </button>
                         ) : elecMissing ? (
-                          <Link className="hb-btn hb-btn-secondary hb-btn-sm" to={elecLink}>
+                          <Link className="hb-btn hb-btn-secondary hb-btn-sm" /* Đích theo to · hiển thị phụ thuộc nhánh của elecMissing. E01484. */ to={elecLink}>
                             <Zap size={13} aria-hidden="true" />
                             <span>Ghi điện</span>
                           </Link>
                         ) : waterMissing ? (
-                          <Link className="hb-btn hb-btn-secondary hb-btn-sm" to={waterLink}>
+                          <Link className="hb-btn hb-btn-secondary hb-btn-sm" /* Đích theo to · hiển thị phụ thuộc nhánh của waterMissing. E01485. */ to={waterLink}>
                             <Droplets size={13} aria-hidden="true" />
                             <span>Ghi nước</span>
                           </Link>
@@ -402,7 +427,7 @@ export default function BillingUnifiedRoomTable({
                           <button
                             type="button"
                             className="hb-btn hb-btn-secondary hb-btn-sm"
-                            onClick={() => onOpenDraft?.(c, 'MAIN', null)}
+                            /* hiển thị phụ thuộc nhánh của c && !c.issue. E01486. */ onClick={() => onOpenDraft?.(c, 'MAIN', null)}
                           >
                             <span>Lưu nháp</span>
                           </button>
@@ -413,7 +438,7 @@ export default function BillingUnifiedRoomTable({
                         <button
                           type="button"
                           className="hb-btn hb-btn-primary hb-btn-sm"
-                          onClick={() => onOpenDetail?.(bill)}
+                          /* hiển thị phụ thuộc nhánh của bill.status === 'DRAFT'. E01487. */ onClick={() => onOpenDetail?.(bill)}
                         >
                           <Eye size={13} aria-hidden="true" />
                           <span>Kiểm tra &amp; phát hành</span>
@@ -426,7 +451,7 @@ export default function BillingUnifiedRoomTable({
                               className={`hb-btn hb-btn-sm ${bill.emailStatus === 'FAILED' ? 'hb-btn-tonal' : 'hb-btn-secondary'}`}
                               disabled={busy}
                               title={bill.emailStatus === 'SENT' ? 'Gửi lại email hóa đơn' : 'Gửi hóa đơn qua email'}
-                              onClick={() => onSendEmail?.(bill)}
+                              /* khóa khi busy · hiển thị phụ thuộc bill.status !== 'CANCELLED'. E01488. */ onClick={() => onSendEmail?.(bill)}
                             >
                               {bill.emailStatus === 'SENT' || bill.emailStatus === 'FAILED' ? (
                                 <RefreshCw size={13} aria-hidden="true" />
@@ -448,7 +473,7 @@ export default function BillingUnifiedRoomTable({
                               className="hb-btn hb-btn-ghost hb-btn-sm"
                               disabled={busy}
                               title="Gửi email nhắc thanh toán công nợ"
-                              onClick={() => onRemindEmail?.(bill)}
+                              /* «Gửi email nhắc thanh toán công nợ» · khóa khi busy · hiển thị phụ thuộc hasDebt. E01489. */ onClick={() => onRemindEmail?.(bill)}
                             >
                               <BellRing size={13} aria-hidden="true" />
                               <span>Nhắc nợ</span>
@@ -457,7 +482,7 @@ export default function BillingUnifiedRoomTable({
                           <button
                             type="button"
                             className="hb-btn hb-btn-secondary hb-btn-sm"
-                            onClick={() => onOpenDetail?.(bill)}
+                            /* hiển thị phụ thuộc nhánh của bill.status === 'DRAFT'. E01490. */ onClick={() => onOpenDetail?.(bill)}
                           >
                             {hasDebt ? <CreditCard size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
                             <span>{hasDebt ? 'Thu tiền' : 'Chi tiết'}</span>
@@ -484,7 +509,7 @@ export default function BillingUnifiedRoomTable({
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-sm"
               disabled={safePage <= 1}
-              onClick={() => onPageChange?.(Math.max(1, safePage - 1))}
+              /* khóa khi safePage <= 1 · hiển thị phụ thuộc totalPages > 1. E01491. */ onClick={() => onPageChange?.(Math.max(1, safePage - 1))}
             >
               <ChevronLeft size={14} aria-hidden="true" />
               <span>Trang trước</span>
@@ -496,7 +521,7 @@ export default function BillingUnifiedRoomTable({
               type="button"
               className="hb-btn hb-btn-secondary hb-btn-sm"
               disabled={safePage >= totalPages}
-              onClick={() => onPageChange?.(Math.min(totalPages, safePage + 1))}
+              /* khóa khi safePage >= totalPages · hiển thị phụ thuộc totalPages > 1. E01492. */ onClick={() => onPageChange?.(Math.min(totalPages, safePage + 1))}
             >
               <span>Trang sau</span>
               <ChevronRight size={14} aria-hidden="true" />

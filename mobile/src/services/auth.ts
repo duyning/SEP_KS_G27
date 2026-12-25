@@ -1,6 +1,14 @@
+/*
+ * Module Tài khoản và phân quyền · Mobile Expo.
+ * Cung cấp các thao tác tài khoản và xác thực cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «account.tsx», «community.tsx», «_layout.tsx», «edit.tsx», «become-host.tsx», «[billId].tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AuthUser», «LoginValues», «RegisterValues», «VerifiedRegisterValues», «AuthField», «AuthFieldErrors», «AuthError».
+ * auth.ts · F01139 · docs/modules/M06.md.
+ */
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực · tài khoản. */
 export interface AuthUser {
   userId: number;
   fullName: string;
@@ -15,15 +23,25 @@ export interface AuthUser {
   preferredArea?: string;
   avatar?: string;
 }
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 export interface LoginValues { email: string; password: string }
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 export interface RegisterValues extends LoginValues {
   fullName: string;
   confirmPassword: string;
 }
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 export interface VerifiedRegisterValues extends RegisterValues { verificationToken: string }
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 export type AuthField = 'email' | 'password' | 'fullName' | 'phoneNumber' | 'confirmPassword' | 'organization' | 'preferredArea' | 'avatar' | 'oldPassword' | 'newPassword' | 'confirmNewPassword';
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 export type AuthFieldErrors = Partial<Record<AuthField, string>>;
+/* Tổ chức phương thức và trạng thái cho tài khoản và xác thực. */
 export class AuthError extends Error {
+  /*
+   * Xử lý «constructor» trong phạm vi tài khoản và xác thực.
+   * Nhận «message: string», «giá trị theo khai báo», «public readonly status = 0», «public readonly fields: AuthFieldErrors = {}» từ bên gọi.
+   */
   constructor(
     message: string,
     public readonly code: 'config' | 'network' | 'timeout' | 'cancelled' | 'response' | 'api' | 'validation' | 'storage' | 'busy',
@@ -32,6 +50,13 @@ export class AuthError extends Error {
   ) { super(message); this.name = 'AuthError'; }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!identifier», «!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) && !/^(?:0|\+84)[35789]\d{8}$/.test(identifier)», «!values.password.trim()».
+ * Nhận «values: LoginValues» từ bên gọi.
+ * Điểm gọi chính gồm «values.email.trim», «test», «values.password.trim».
+ * Điểm gọi trong mã gồm «validateRegister», «login».
+ * H05054 được tham chiếu từ handleSubmit, validateRegister.
+ */
 export function validateLogin(values: LoginValues): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
   const identifier = values.email.trim();
@@ -43,6 +68,13 @@ export function validateLogin(values: LoginValues): AuthFieldErrors {
   else if (values.password.length < 6) errors.password = 'Mật khẩu phải có ít nhất 6 ký tự';
   return errors;
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values.email.trim()», «!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())», «!values.fullName.trim()».
+ * Nhận «values: RegisterValues» từ bên gọi.
+ * Điểm gọi chính gồm «validateLogin», «values.email.trim», «test», «values.fullName.trim».
+ * Điểm gọi trong mã gồm «register».
+ * H05055 được tham chiếu từ handleSubmit, register.
+ */
 export function validateRegister(values: RegisterValues): AuthFieldErrors {
   const errors = validateLogin(values);
   if (!values.email.trim()) errors.email = 'Email không được để trống';
@@ -53,8 +85,17 @@ export function validateRegister(values: RegisterValues): AuthFieldErrors {
   return errors;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và phân quyền. */
 export interface ProfileValues { fullName: string; phoneNumber?: string; organization?: string; preferredArea?: string; avatar?: string }
+/* Khai báo cấu trúc dữ liệu dùng cho mật khẩu. */
 export interface PasswordValues { oldPassword: string; newPassword: string; confirmNewPassword: string }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values.fullName.trim()», «values.fullName.trim().length > 100», «values.phoneNumber && !/^(?:0|\+84)[35789]\d{8}$/.test(values.phoneNumber.trim())».
+ * Nhận «values: ProfileValues» từ bên gọi.
+ * Điểm gọi chính gồm «values.fullName.trim», «test», «values.phoneNumber.trim», «values.organization.trim», «values.preferredArea.trim».
+ * Điểm gọi trong mã gồm «updateProfile».
+ * H05056 được tham chiếu từ save, updateProfile.
+ */
 export function validateProfile(values: ProfileValues): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
   if (!values.fullName.trim()) errors.fullName = 'Họ và tên không được để trống';
@@ -65,6 +106,13 @@ export function validateProfile(values: ProfileValues): AuthFieldErrors {
   if (values.avatar && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(values.avatar) || values.avatar.length > 3495300)) errors.avatar = 'Chọn ảnh JPG, PNG hoặc WebP tối đa 2,5 MB';
   return errors;
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!values.oldPassword.trim()», «!values.newPassword.trim() || values.newPassword.length < 6», «values.newPassword === values.oldPassword».
+ * Nhận «values: PasswordValues», «initialChange = false» từ bên gọi.
+ * Điểm gọi chính gồm «values.oldPassword.trim», «values.newPassword.trim», «test».
+ * Điểm gọi trong mã gồm «changePassword».
+ * H05057 được tham chiếu từ save, changePassword.
+ */
 export function validatePasswordChange(values: PasswordValues, initialChange = false): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
   if (!values.oldPassword.trim()) errors.oldPassword = 'Nhập mật khẩu hiện tại';
@@ -79,6 +127,7 @@ export function validatePasswordChange(values: PasswordValues, initialChange = f
 
 const TOKEN_KEY = 'hlrcs.mobile.access-token';
 let webToken: string | null = null;
+/* Khai báo cấu trúc dữ liệu dùng cho token. */
 export interface TokenStore {
   get(): Promise<string | null>;
   set(token: string): Promise<void>;
@@ -86,21 +135,55 @@ export interface TokenStore {
 }
 // Web sessions deliberately expire when the JS runtime closes. Never use browser storage.
 export const tokenStore: TokenStore = {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'».
+   * Điểm gọi chính gồm «SecureStore.getItemAsync».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H05058 được tham chiếu từ syncOnboarding, logout.
+   */
   async get() { return Platform.OS === 'web' ? webToken : SecureStore.getItemAsync(TOKEN_KEY); },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'».
+   * Nhận «token» từ bên gọi.
+   * Điểm gọi chính gồm «SecureStore.setItemAsync».
+   */
   async set(token) {
     if (Platform.OS === 'web') webToken = token;
     else await SecureStore.setItemAsync(TOKEN_KEY, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   },
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Platform.OS === 'web'».
+   * Điểm gọi chính gồm «SecureStore.deleteItemAsync».
+   */
   async clear() {
     if (Platform.OS === 'web') webToken = null;
     else await SecureStore.deleteItemAsync(TOKEN_KEY);
   },
 };
 
+/*
+ * Tạo hoặc ghi nhận «record» trong phạm vi tài khoản và xác thực.
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «parseUser», «request», «parseSession».
+ * H05061 được tham chiếu từ parseUser, request.
+ */
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+/*
+ * Xử lý «invalidResponse» trong phạm vi tài khoản và xác thực.
+ * Điểm gọi trong mã gồm «parseUser», «request», «parseSession».
+ * H05062 được tham chiếu từ parseUser, request.
+ */
 function invalidResponse(): AuthError { return new AuthError('Phản hồi từ máy chủ không hợp lệ. Vui lòng thử lại.', 'response'); }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «typeof value.phoneNumber === 'string'», «typeof value.googleAccount === 'boolean'».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi chính gồm «record», «value.fullName.trim», «value.email.trim», «includes», «some», «invalidResponse».
+ * Xử lý lỗi qua «invalidResponse».
+ * Điểm gọi trong mã gồm «parseSession», «updateProfile», «me».
+ * H05063 được tham chiếu từ parseSession, updateProfile.
+ */
 function parseUser(value: unknown): AuthUser {
   if (!record(value) || !Number.isSafeInteger(value.userId) || (value.userId as number) <= 0 ||
       typeof value.fullName !== 'string' || !value.fullName.trim() ||
@@ -122,6 +205,13 @@ function parseUser(value: unknown): AuthUser {
     ...(typeof value.avatar === 'string' ? { avatar: value.avatar } : {}),
   };
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «biểu thức tại chỗ».
+ * Điểm gọi chính gồm «process.env.EXPO_PUBLIC_API_URL.trim», «includes», «value.replace».
+ * Xử lý lỗi qua «AuthError», «Error», «catch».
+ * Điểm gọi trong mã gồm «request».
+ * H05064 được tham chiếu từ request.
+ */
 function apiBase(): string {
   const value = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (!value) throw new AuthError('Chưa cấu hình EXPO_PUBLIC_API_URL. Vui lòng liên hệ người quản trị ứng dụng.', 'config');
@@ -133,10 +223,19 @@ function apiBase(): string {
 }
 
 const fields: AuthField[] = ['email', 'password', 'fullName', 'phoneNumber', 'confirmPassword', 'organization', 'preferredArea', 'avatar', 'oldPassword', 'newPassword', 'confirmNewPassword'];
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực · phiên. */
 export interface AuthSessionResponse { user: AuthUser; accessToken: string }
+/* Khai báo cấu trúc dữ liệu dùng cho Google. */
 export interface GoogleBrowserAttempt { id: string; proof: string }
+/* Khai báo cấu trúc dữ liệu dùng cho điện thoại. */
 export interface PhoneChallenge { phoneNumber: string; expiresAt: string; resendAt: string }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «base && /^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/i.test(base)».
+ * Điểm gọi chính gồm «replace», «process.env.EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN.trim», «process.env.EXPO_PUBLIC_API_URL.trim», «test».
+ * Điểm gọi trong mã gồm «googleBrowserBase».
+ * H05065 được tham chiếu từ googleBrowserBase, googleSignInAvailability.
+ */
 export function googleBrowserOrigin(): string | null {
   const base = (process.env.EXPO_PUBLIC_GOOGLE_BROWSER_ORIGIN?.trim() ||
     process.env.EXPO_PUBLIC_API_URL?.trim())?.replace(/\/$/, '');
@@ -145,12 +244,20 @@ export function googleBrowserOrigin(): string | null {
 }
 
 const googleAttemptToken = /^[A-Za-z0-9_-]{43}$/;
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!base».
+ * Điểm gọi chính gồm «googleBrowserOrigin».
+ * Xử lý lỗi qua «AuthError».
+ * Điểm gọi trong mã gồm «startGoogleBrowser», «redeemGoogleBrowser».
+ * H05066 được tham chiếu từ startGoogleBrowser, redeemGoogleBrowser.
+ */
 function googleBrowserBase(): string {
   const base = googleBrowserOrigin();
   if (!base) throw new AuthError('Đăng nhập Google trên Expo Go cần địa chỉ HTTPS của NestHub.', 'config');
   return base;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 export interface AuthApi {
   sendPhoneOtp(phone: string, token: string, signal?: AbortSignal): Promise<PhoneChallenge>;
   verifyPhoneOtp(phone: string, code: string, token: string, signal?: AbortSignal): Promise<void>;
@@ -167,11 +274,30 @@ export interface AuthApi {
   logout(token: string, signal?: AbortSignal): Promise<void>;
 }
 
+/*
+ * Dùng bộ gửi được truyền vào. Tách lỗi phản hồi, hết thời gian, hủy và mất kết nối để màn hình biết khi nào cần báo lỗi hoặc dừng chờ.
+ * Nhận «fetcher: typeof fetch = (...args) => fetch(...args)», «timeoutMs = 15000» từ bên gọi.
+ */
 export function createAuthApi(fetcher: typeof fetch = (...args) => fetch(...args), timeoutMs = 15000): AuthApi {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «signal?.aborted», «controller.signal.aborted», «origin».
+   * Nhận «path: string», «method: string», «body?: unknown», «token?: string», «signal?: AbortSignal», «origin?: string» từ bên gọi.
+   * Điểm gọi chính gồm «apiBase», «abort», «signal.addEventListener», «controller.abort», «fetcher», «catch».
+   * Các lời gọi cập nhật gồm «setTimeout».
+   * Xử lý lỗi qua «AuthError», «Error», «invalidResponse».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «sendPhoneOtp», «verifyPhoneOtp», «updateProfile».
+   * H05068 được tham chiếu từ sendPhoneOtp, verifyPhoneOtp.
+   */
   async function request(path: string, method: string, body?: unknown, token?: string, signal?: AbortSignal, origin?: string): Promise<unknown> {
     const base = origin ?? apiBase();
     const controller = new AbortController();
     let timedOut = false;
+    /*
+     * Điểm gọi chính gồm «controller.abort».
+     * Điểm gọi trong mã gồm «request».
+     * H05069 được tham chiếu từ request.
+     */
     const abort = () => controller.abort();
     if (signal?.aborted) abort();
     signal?.addEventListener('abort', abort, { once: true });
@@ -210,24 +336,61 @@ export function createAuthApi(fetcher: typeof fetch = (...args) => fetch(...args
       signal?.removeEventListener('abort', abort);
     }
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Nhận «data: unknown» từ bên gọi.
+   * Điểm gọi chính gồm «parseUser», «record», «data.accessToken.trim», «test», «invalidResponse».
+   * Xử lý lỗi qua «invalidResponse».
+   * Điểm gọi trong mã gồm «googleLogin», «redeemGoogleBrowser», «login».
+   * H05070 được tham chiếu từ googleLogin, redeemGoogleBrowser.
+   */
   function parseSession(data: unknown): AuthSessionResponse {
     const user = parseUser(data);
     if (!record(data) || typeof data.accessToken !== 'string' || !data.accessToken.trim() || /\s/.test(data.accessToken)) throw invalidResponse();
     return { user, accessToken: data.accessToken };
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Object.keys(errors).length».
+   * Nhận «errors: AuthFieldErrors» từ bên gọi.
+   * Xử lý lỗi qua «AuthError».
+   * Điểm gọi trong mã gồm «updateProfile», «changePassword», «login».
+   * H05071 được tham chiếu từ updateProfile, changePassword.
+   */
   function validate(errors: AuthFieldErrors) {
     if (Object.keys(errors).length) throw new AuthError('Vui lòng kiểm tra thông tin đã nhập.', 'validation', 0, errors);
   }
   return {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+     * Nhận «phone» · điện thoại, «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/profile/phone/send-otp → PhoneVerificationController.send».
+     * Điểm gọi chính gồm «request», «record», «Date.parse», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async sendPhoneOtp(phone, token, signal) {
       const data=await request('/profile/phone/send-otp','POST',{phoneNumber:phone},token,signal);
       if(!record(data)||typeof data.phoneNumber!=='string'||typeof data.expiresAt!=='string'||typeof data.resendAt!=='string'||!Number.isFinite(Date.parse(data.expiresAt))||!Number.isFinite(Date.parse(data.resendAt)))throw invalidResponse();
       return {phoneNumber:data.phoneNumber,expiresAt:data.expiresAt,resendAt:data.resendAt};
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!record(data)||data.verified!==true».
+     * Nhận «phone» · điện thoại, «code» · mã, «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/profile/phone/verify-otp → PhoneVerificationController.verify».
+     * Điểm gọi chính gồm «request», «record», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     */
     async verifyPhoneOtp(phone, code, token, signal) {
       const data=await request('/profile/phone/verify-otp','POST',{phoneNumber:phone,code},token,signal);
       if(!record(data)||data.verified!==true)throw invalidResponse();
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «values.phoneNumber != null», «values.organization != null», «values.preferredArea != null».
+     * Nhận «values», «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «PUT /api/auth/profile → AuthController.updateProfile».
+     * Điểm gọi chính gồm «validate», «validateProfile», «parseUser», «request», «values.fullName.trim», «values.phoneNumber.trim».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async updateProfile(values, token, signal) {
       validate(validateProfile(values));
       return parseUser(await request('/profile', 'PUT', {
@@ -238,41 +401,101 @@ export function createAuthApi(fetcher: typeof fetch = (...args) => fetch(...args
         ...(values.avatar != null ? { avatar: values.avatar } : {}),
       }, token, signal));
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «data !== null».
+     * Nhận «values», «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «PUT /api/auth/change-password → AuthController.changePassword».
+     * Điểm gọi chính gồm «validate», «validatePasswordChange», «request», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     */
     async changePassword(values, token, signal) {
       validate(validatePasswordChange(values));
       const data = await request('/change-password', 'PUT', { oldPassword: values.oldPassword, newPassword: values.newPassword }, token, signal);
       if (data !== null) throw invalidResponse();
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «typeof idToken !== 'string' || !idToken.trim() || idToken.length > 8192 || /\s/.test(idToken)».
+     * Nhận «idToken», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/google → AuthController.googleLogin».
+     * Điểm gọi chính gồm «idToken.trim», «test», «parseSession», «request».
+     * Xử lý lỗi qua «AuthError».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async googleLogin(idToken, signal) {
       if (typeof idToken !== 'string' || !idToken.trim() || idToken.length > 8192 || /\s/.test(idToken)) {
         throw new AuthError('Google không trả về thông tin xác thực hợp lệ. Vui lòng thử lại.', 'validation');
       }
       return parseSession(await request('/google', 'POST', { idToken }, undefined, signal));
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+     * Nhận «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/google/mobile/start → GoogleBrowserSignInController.begin».
+     * Điểm gọi chính gồm «request», «googleBrowserBase», «record», «googleAttemptToken.test», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async startGoogleBrowser(signal) {
       const data = await request('/google/mobile/start', 'POST', undefined, undefined, signal, googleBrowserBase());
       if (!record(data) || typeof data.id !== 'string' || typeof data.proof !== 'string' ||
         !googleAttemptToken.test(data.id) || !googleAttemptToken.test(data.proof)) throw invalidResponse();
       return { id: data.id, proof: data.proof };
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!/^[0-9]{8}$/.test(code)».
+     * Nhận «attempt», «code» · mã, «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/google/mobile/redeem → GoogleBrowserSignInController.redeem».
+     * Điểm gọi chính gồm «test», «parseSession», «request», «googleBrowserBase».
+     * Xử lý lỗi qua «AuthError».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async redeemGoogleBrowser(attempt, code, signal) {
       if (!/^[0-9]{8}$/.test(code)) throw new AuthError('Nhập đủ 8 chữ số của mã xác nhận.', 'validation');
       return parseSession(await request('/google/mobile/redeem', 'POST',
         { id: attempt.id, proof: attempt.proof, code }, undefined, signal, googleBrowserBase()));
     },
+    /*
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/login → AuthController.login».
+     * Nhận «values», «signal» · tín hiệu hủy từ bên gọi.
+     * Điểm gọi chính gồm «validate», «validateLogin», «parseSession», «request», «values.email.trim».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async login(values, signal) {
       validate(validateLogin(values));
       return parseSession(await request('/login', 'POST', { email: values.email.trim(), password: values.password }, undefined, signal));
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!record(data) || !Number.isInteger(data.expiresInSeconds)».
+     * Nhận «email» · địa chỉ thư điện tử, «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/register/otp/send → AuthController.sendRegistrationOtp».
+     * Điểm gọi chính gồm «request», «email.trim», «record», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     * H05080 được tham chiếu từ handleSubmit.
+     */
     async sendRegistrationOtp(email, signal) {
       const data = await request('/register/otp/send', 'POST', { identifier: email.trim() }, undefined, signal);
       if (!record(data) || !Number.isInteger(data.expiresInSeconds)) throw invalidResponse();
     },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!record(data) || typeof data.verificationToken !== 'string' || !data.verificationToken.trim()».
+     * Nhận «email» · địa chỉ thư điện tử, «code» · mã, «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/register/otp/verify → AuthController.verifyRegistrationOtp».
+     * Điểm gọi chính gồm «request», «email.trim», «record», «data.verificationToken.trim», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     * H05081 được tham chiếu từ handleSubmit.
+     */
     async verifyRegistrationOtp(email, code, signal) {
       const data = await request('/register/otp/verify', 'POST', { identifier: email.trim(), code }, undefined, signal);
       if (!record(data) || typeof data.verificationToken !== 'string' || !data.verificationToken.trim()) throw invalidResponse();
       return data.verificationToken;
     },
+    /*
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/register → AuthController.register».
+     * Nhận «values», «signal» · tín hiệu hủy từ bên gọi.
+     * Điểm gọi chính gồm «validate», «validateRegister», «parseSession», «request», «values.fullName.trim», «values.email.trim».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     */
     async register(values, signal) {
       validate(validateRegister(values));
       return parseSession(await request('/register', 'POST', {
@@ -280,7 +503,21 @@ export function createAuthApi(fetcher: typeof fetch = (...args) => fetch(...args
         verificationToken: values.verificationToken, role: 'USER',
       }, undefined, signal));
     },
+    /*
+     * Đường dẫn gửi yêu cầu gồm «GET /api/auth/me → AuthController.getCurrentUser».
+     * Nhận «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Điểm gọi chính gồm «parseUser», «request».
+     * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+     * H05083 · A00022.
+     */
     async me(token, signal) { return parseUser(await request('/me', 'GET', undefined, token, signal)); },
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «data !== null».
+     * Nhận «token», «signal» · tín hiệu hủy từ bên gọi.
+     * Đường dẫn gửi yêu cầu gồm «POST /api/auth/logout → AuthController.logout».
+     * Điểm gọi chính gồm «request», «invalidResponse».
+     * Xử lý lỗi qua «invalidResponse».
+     */
     async logout(token, signal) {
       const data = await request('/logout', 'POST', undefined, token, signal);
       if (data !== null) throw invalidResponse();
@@ -289,12 +526,20 @@ export function createAuthApi(fetcher: typeof fetch = (...args) => fetch(...args
 }
 export const authApi = createAuthApi();
 
+/* Khai báo cấu trúc dữ liệu dùng cho tài khoản và xác thực. */
 export interface AuthSnapshot { user: AuthUser | null; loading: boolean; sessionError: AuthError | null }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «error instanceof AuthError».
+ * Nhận «error: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «submit».
+ * H05085 được tham chiếu từ submit.
+ */
 function asAuthError(error: unknown): AuthError {
   return error instanceof AuthError ? error : new AuthError('Không thể lưu hoặc đọc phiên đăng nhập an toàn. Vui lòng thử lại.', 'storage');
 }
 
 // Independent of React so lifecycle, concurrency and storage failures can be tested directly.
+/* Tổ chức phương thức và trạng thái cho tài khoản và xác thực · phiên. */
 export class AuthSession {
   private state: AuthSnapshot = { user: null, loading: true, sessionError: null };
   private listeners = new Set<() => void>();
@@ -303,26 +548,43 @@ export class AuthSession {
   private submitting = false;
   private controller?: AbortController;
   private storageQueue: Promise<unknown> = Promise.resolve();
+  /*
+   * Xử lý «constructor» trong phạm vi tài khoản và xác thực.
+   * Nhận «private api: AuthApi = authApi», «private store: TokenStore = tokenStore» từ bên gọi.
+   */
   constructor(private api: AuthApi = authApi, private store: TokenStore = tokenStore) {}
   getSnapshot = (): AuthSnapshot => this.state;
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   };
+  /*
+   * Điểm gọi chính gồm «this.listeners.forEach», «listener».
+   * Nhận «next: Partial<AuthSnapshot>» từ bên gọi.
+   */
   private update(next: Partial<AuthSnapshot>) {
     this.state = { ...this.state, ...next };
     this.listeners.forEach(listener => listener());
   }
+  /*
+   * Điểm gọi chính gồm «this.storageQueue.then», «next.catch».
+   * Nhận «operation: () => Promise<T>» từ bên gọi.
+   */
   private storage<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.storageQueue.then(operation);
     this.storageQueue = next.catch(() => undefined);
     return next;
   }
+  /* Điểm gọi chính gồm «this.controller.abort». */
   private begin() {
     this.controller?.abort();
     this.controller = new AbortController();
     return { id: ++this.generation, signal: this.controller.signal };
   }
+  /*
+   * Xử lý «current» trong phạm vi tài khoản và xác thực.
+   * Nhận «id: number» từ bên gọi.
+   */
   private current(id: number) { return this.active && id === this.generation; }
   start = (): void => { this.active = true; void this.retry(); };
   stop = (): void => { this.active = false; ++this.generation; this.controller?.abort(); };
@@ -349,6 +611,12 @@ export class AuthSession {
       if (this.current(id)) this.update({ user: null, sessionError: failure });
     } finally { if (this.current(id)) this.update({ loading: false }); }
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «this.submitting», «!this.active», «failure.status === 401 && this.current(id) && this.state.user».
+   * Nhận «action: (signal: AbortSignal, id: number) => Promise<void>» từ bên gọi.
+   * Điểm gọi chính gồm «this.begin», «this.update», «action», «asAuthError», «this.current», «this.storage».
+   * Xử lý lỗi qua «AuthError», «error», «throw».
+   */
   private async submit(action: (signal: AbortSignal, id: number) => Promise<void>): Promise<void> {
     if (this.submitting) throw new AuthError('Yêu cầu đang được xử lý. Vui lòng chờ.', 'busy');
     if (!this.active) throw new AuthError('Phiên làm việc đã đóng. Vui lòng thử lại.', 'cancelled');
@@ -369,6 +637,12 @@ export class AuthSession {
       if (this.current(id)) this.update({ loading: false });
     }
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!this.current(id)», «this.current(id)».
+   * Nhận «action: (signal: AbortSignal) => Promise<AuthSessionResponse>» từ bên gọi.
+   * Điểm gọi chính gồm «this.submit», «action», «this.current», «this.storage», «this.store.set», «this.store.clear».
+   * Xử lý lỗi qua «AuthError», «catch».
+   */
   private authenticate(action: (signal: AbortSignal) => Promise<AuthSessionResponse>) {
     return this.submit(async (signal, id) => {
       const session = await action(signal);

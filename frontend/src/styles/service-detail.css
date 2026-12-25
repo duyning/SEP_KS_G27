@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ với nhóm bộ chọn như «.svcd-breadcrumb-bar», «.svcd-breadcrumb-inner», «.svcd-breadcrumb-list», «.svcd-bc-sep».
+ * service-detail.css · F00780 · docs/modules/M04.md.
+ */
 /**
  * HL_RCS | Service Detail Page Styles (service-detail.css)
  * Chi tiết dịch vụ – extends home.css design tokens.

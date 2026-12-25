@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho tổng hợp · bài đăng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «CollectedPost.java», «Service.java», «AppException.java», «CollectedPostRepository.java», «AuthService.java».
+ * Được tham chiếu từ «CollectedPostController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CollectedPostService», «feed», «store», «imageUrl», «publish», «delete», «view».
+ * CollectedPostService.java · F01734 · docs/modules/M08.md. Bảng liên quan gồm collected_posts.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -13,11 +21,22 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.*;
 
+/* Cung cấp «CollectedPostService» trong phạm vi tổng hợp · bài đăng · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class CollectedPostService {
     private final CollectedPostRepository repository;
     private final AuthService auth;
 
+    /*
+     * Thao tác chính đi qua «repository.feed», «PageRequest.of», «rows.stream», «rows.size», «page.get».
+     * Đầu vào gồm «published» (boolean), «before» (Long).
+     * Trả về «Feed».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(before != null && before <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CollectedPostController.publicFeed», «CollectedPostController.drafts».
+     * H07692 · collected_posts.
+     */
     @Transactional(readOnly = true)
     public Feed feed(boolean published, Long before) {
         if (before != null && before <= 0) throw new AppException("Con trỏ tải bài không hợp lệ.");
@@ -26,6 +45,14 @@ public class CollectedPostService {
         return new Feed(page, rows.size() > 12 ? page.get(page.size() - 1).id() : null);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «Instant.now», «result.posts», «raw.id», «raw.publishedAt».
+     * Đầu vào gồm «groupUrl» (String), «result» (ScrapeResult).
+     * Trả về «ImportResult».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CollectedPostController.scrape».
+     * H07693 · collected_posts.
+     */
     @Transactional
     public ImportResult store(String groupUrl, ScrapeResult result) {
         var user = auth.getCurrentUser();
@@ -69,6 +96,12 @@ public class CollectedPostService {
         return new ImportResult(imported, skipped, warnings, result.sessionReused());
     }
 
+    /*
+     * Thao tác chính đi qua «value.length», «URI.create», «uri.getHost», «uri.getScheme», «uri.getUserInfo».
+     * Đầu vào gồm «value» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false».
+     * Điểm dừng trong thân hàm gồm «(value == null || value.length() > 2048) → trả về sớm».
+     */
     static boolean imageUrl(String value) {
         if (value == null || value.length() > 2048) return false;
         try {
@@ -79,6 +112,16 @@ public class CollectedPostService {
         } catch (IllegalArgumentException ex) { return false; }
     }
 
+    /*
+     * Thao tác chính đi qua «input.postIds», «repository.lockAll», «rows.size», «ids.size», «rows.stream».
+     * Đầu vào gồm «input» (Selection), «publish» (boolean).
+     * Trả về «int».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(rows.size() != ids.size() || rows.stream().anyMatch(CollectedPost::isDeleted)) → dừng bằng ngoại lệ», «(row.isPublished() == publish) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «CollectedPostController.publish», «CollectedPostController.unpublish».
+     * H07695 · collected_posts.
+     */
     @Transactional
     public int publish(Selection input, boolean publish) {
         var ids = input.postIds().stream().distinct().sorted().toList();
@@ -94,6 +137,15 @@ public class CollectedPostService {
         return rows.size();
     }
 
+    /*
+     * Thao tác chính đi qua «repository.lockAll», «rows.isEmpty», «rows.get», «row.setDeleted», «row.setPublished».
+     * Đầu vào gồm «id» · định danh (long).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(rows.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CollectedPostController.delete».
+     * H07696 · collected_posts.
+     */
     @Transactional
     public void delete(long id) {
         var rows = repository.lockAll(List.of(id));
@@ -104,6 +156,11 @@ public class CollectedPostService {
         // Retain source identity to prevent an explicitly removed post from reappearing on import.
     }
 
+    /*
+     * Thao tác chính đi qua «p.getId», «p.getAuthor», «p.getCaption», «p.getSourceUrl», «p.getGroupUrl».
+     * Đầu vào gồm «p» (CollectedPost).
+     * Trả về «Post».
+     */
     private Post view(CollectedPost p) {
         return new Post(p.getId(), p.getAuthor(), p.getCaption(), p.getSourceUrl(), p.getGroupUrl(),
                 List.copyOf(p.getImages()), p.getSourcePublishedAt(), p.getCollectedAt(), p.isPublished(), p.getPublishedAt());

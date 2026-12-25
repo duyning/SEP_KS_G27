@@ -1,9 +1,22 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «MotionUI.jsx», «brand.js», «host-registration-dialogs.css».
+ * Được tham chiếu từ «HostAccountApplicationForm.jsx», «PropertyReviewStep.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HostTermsModal».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostTermsModal.jsx · F00198 · docs/modules/M04.md.
+ */
 import { ShieldCheck } from 'lucide-react';
 import { Modal } from './PortalUI.jsx';
 import { MotionButton } from './motion/MotionUI.jsx';
 import { BRAND } from '../config/brand.js';
 import '../styles/host-registration-dialogs.css';
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ onClose, onAccept }» từ bên gọi.
+ */
 export default function HostTermsModal({ onClose, onAccept }) {
   return (
     <Modal
@@ -14,7 +27,7 @@ export default function HostTermsModal({ onClose, onAccept }) {
         </span>
       }
       className="hob-terms-modal"
-      onClose={onClose}
+      /* onClose của Modal chuyển tới onClose. E00394. Tra nơi truyền E00328, E02009. */ onClose={onClose}
     >
       <div className="hob-terms-body" role="region" aria-label="Nội dung quy chế" tabIndex={0}>
         <p className="hob-terms-lead">
@@ -51,14 +64,14 @@ export default function HostTermsModal({ onClose, onAccept }) {
       </div>
 
       <footer className="hob-terms-footer">
-        <MotionButton type="button" className="p-button" onClick={onClose}>
+        <MotionButton type="button" className="p-button" /* «Đóng» · điểm xử lý onClose. E00395. Tra nơi truyền E00328, E02009. */ onClick={onClose}>
           Đóng
         </MotionButton>
         {onAccept && (
           <MotionButton
             type="button"
             className="p-button primary"
-            onClick={() => {
+            /* «Tôi đã đọc và đồng ý» · hiển thị phụ thuộc onAccept. E00396. Tra nơi truyền E00329, E02521. */ onClick={() => {
               onAccept();
               onClose();
             }}

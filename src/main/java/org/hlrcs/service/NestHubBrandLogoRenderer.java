@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho «NestHubBrandLogoRenderer».
+ * Điểm đọc đầu tiên gồm «NestHubBrandLogoRenderer», «getLogoPngBytes», «renderLogoPng».
+ * NestHubBrandLogoRenderer.java · F01795 · docs/modules/M04.md.
+ */
 package org.hlrcs.service;
 
 import javax.imageio.ImageIO;
@@ -8,6 +14,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 
+/* Cung cấp «NestHubBrandLogoRenderer» trong phạm vi «NestHubBrandLogoRenderer». */
 /**
  * Renders the official NestHub house-nest logo (matching frontend/src/components/brand/BrandIcon.jsx)
  * to crisp PNG bytes for inline MIME CID embedding in HTML emails.
@@ -17,8 +24,14 @@ public final class NestHubBrandLogoRenderer {
 
     private static volatile byte[] cachedPngBytes;
 
+    /* Khởi tạo «NestHubBrandLogoRenderer» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private NestHubBrandLogoRenderer() {}
 
+    /*
+     * Thao tác chính đi qua «renderLogoPng».
+     * Trả về «byte[]» với các giá trị trực tiếp như «cached», «cachedPngBytes».
+     * Điểm dừng trong thân hàm gồm «(cached != null && cached.length > 0) → trả về sớm».
+     */
     public static byte[] getLogoPngBytes() {
         byte[] cached = cachedPngBytes;
         if (cached != null && cached.length > 0) {
@@ -32,6 +45,13 @@ public final class NestHubBrandLogoRenderer {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «img.createGraphics», «g.setRenderingHint», «g.setColor», «g.fill», «g.scale».
+     * Đầu vào gồm «size» · kích thước (int).
+     * Trả về «byte[]».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «NestHubBrandLogoRenderer.getLogoPngBytes».
+     */
     private static byte[] renderLogoPng(int size) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();

@@ -1,3 +1,10 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của nhắn tin qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «UserRepository.java», «MessagingChanged.java».
+ * Điểm đọc đầu tiên gồm «MessagingTests», «actors», «canonicalConversationAndPrivateAccess», «unreadAndReadReceiptsAreMonotonicAndPerMember», «retriesDoNotDuplicateMessagesAndConflictOnDifferentPayload», «communityContextChecksAuthorVisibilityAndDoesNotLeakHiddenPosts», «validationAndInactiveAccountsAreEnforced».
+ * MessagingTests.java · F01918 · docs/modules/M13.md. Bảng liên quan gồm messaging_attachments, messaging_messages, messaging_conversations, users.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -19,6 +26,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/* Kiểm thử các trường hợp của nhắn tin. */
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:messaging-test;MODE=MySQL;DB_CLOSE_DELAY=-1","community.ai.mode=OFF","community.report-ai.enabled=false"})
 @AutoConfigureMockMvc @ActiveProfiles("test")
 class MessagingTests {
@@ -29,11 +37,13 @@ class MessagingTests {
     @Autowired DirectMessageAttachmentRepository attachments;
     @Autowired JdbcTemplate jdbc;
     String member,host,admin;Integer memberId,hostId;
+    /* Thao tác chính đi qua «jdbc.update», «attachments.deleteAll», «messages.deleteAll», «conversations.deleteAll», «login». H09780 · messaging_attachments, messaging_messages, messaging_conversations. */
     @BeforeEach void actors() throws Exception {
         jdbc.update("update users set status='ACTIVE'");attachments.deleteAll();jdbc.update("update messaging_messages set reply_to_id=null");messages.deleteAll();conversations.deleteAll();
         member=login("user@hlrcs.com","123456");host=login("host@hlrcs.com","123456");admin=login("admin@hlrcs.com","admin123");
         memberId=users.findByEmail("user@hlrcs.com").orElseThrow().getUserId();hostId=users.findByEmail("host@hlrcs.com").orElseThrow().getUserId();
     }
+    /* Thao tác chính đi qua «api», «open», «assertEquals», «conversations.count», «payload». H09781 · messaging_conversations. T00971 đối chiếu qua assertEquals, assertTrue. */
     @Test void canonicalConversationAndPrivateAccess() throws Exception {
         api("GET",BASE,null,null,401);
         long id=open(member,hostId,null);
@@ -45,6 +55,7 @@ class MessagingTests {
         api("POST",BASE,member,Map.of("recipientId",memberId),400);
         api("POST",BASE,member,Map.of("recipientId",999999),404);
     }
+    /* Thao tác chính đi qua «open», «send», «assertEquals», «api», «one.path». T00972 đối chiếu qua assertEquals. */
     @Test void unreadAndReadReceiptsAreMonotonicAndPerMember() throws Exception {
         long id=open(member,hostId,null);
         var one=send(id,member,"Xin chào",null);send(id,member,"Bàn còn không bạn?",null);
@@ -60,6 +71,7 @@ class MessagingTests {
         send(id,host,"Mình còn nhé",null);
         assertEquals(1,api("GET",BASE,member,null,200).path("unreadCount").asInt());
     }
+    /* Thao tác chính đi qua «open», «payload», «api», «assertEquals», «first.path». H09783 · messaging_messages. T00973 đối chiếu qua assertEquals. */
     @Test void retriesDoNotDuplicateMessagesAndConflictOnDifferentPayload() throws Exception {
         long id=open(member,hostId,null);var body=payload("  Hello  ",null);
         var first=api("POST",BASE+"/"+id+"/messages",member,body,200);
@@ -69,6 +81,7 @@ class MessagingTests {
         api("POST",BASE+"/"+id+"/messages",member,changed,409);
         assertEquals(1,api("GET",BASE,host,null,200).path("unreadCount").asInt());
     }
+    /* Thao tác chính đi qua «post», «post.getPostId», «open», «send», «api». H09784 · users, posts, messaging_messages. T00974 đối chiếu qua assertTrue, assertEquals, assertFalse. */
     @Test void communityContextChecksAuthorVisibilityAndDoesNotLeakHiddenPosts() throws Exception {
         var post=post(PostStatus.APPROVED,hostId);var context=Map.of("kind","COMMUNITY_POST","referenceId",post.getPostId());
         long id=open(member,hostId,context);send(id,member,"Mình hỏi về bài này",context);
@@ -89,6 +102,7 @@ class MessagingTests {
         assertFalse(api("GET",BASE+"/"+id+"/messages",host,null,200).path("items").get(0).path("context").path("available").asBoolean());
         assertEquals(1,messages.count());
     }
+    /* Thao tác chính đi qua «open», «api», «payload», «jdbc.update», «assertEquals». H09785 · messaging_messages. T00975 đối chiếu qua assertEquals. */
     @Test void validationAndInactiveAccountsAreEnforced() throws Exception {
         long id=open(member,hostId,null);
         for(String text:List.of(" ","x".repeat(2001),"text\u0000"))api("POST",BASE+"/"+id+"/messages",member,payload(text,null),400);
@@ -102,6 +116,7 @@ class MessagingTests {
         api("GET",BASE,host,null,401);
         assertEquals(0,messages.count());
     }
+    /* Thao tác chính đi qua «open», «send», «api», «assertEquals», «recent.path». T00976 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void historyPaginatesWithoutGapsAndSearchFiltersPeer() throws Exception {
         long id=open(member,hostId,null);
         for(int i=1;i<=55;i++)send(id,member,"Tin nhắn "+i,null);
@@ -114,6 +129,7 @@ class MessagingTests {
         assertTrue(api("GET",BASE+"?q=no-such-peer",member,null,200).path("items").isEmpty());
         assertTrue(api("GET",BASE+"?q=%25",member,null,200).path("items").isEmpty());
     }
+    /* Thao tác chính đi qua «Executors.newFixedThreadPool», «pool.submit», «start.await», «open», «start.countDown». H09787 · messaging_conversations, messaging_messages. T00977 đối chiếu qua assertEquals. */
     @Test void simultaneousOpenAndRetryHaveOneConversationAndMessage() throws Exception {
         var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
         try{
@@ -127,10 +143,12 @@ class MessagingTests {
             assertEquals(1,conversations.count());assertEquals(1,messages.count());
         }finally{pool.shutdownNow();}
     }
+    /* Thao tác chính đi qua «assertTrue», «event.visibleTo», «assertFalse». T00978 đối chiếu qua assertTrue, assertFalse. */
     @Test void realtimeTargetsOnlyParticipants(){
         var event=new MessagingChanged(7L,1,2);
         assertTrue(event.visibleTo(1));assertTrue(event.visibleTo(2));assertFalse(event.visibleTo(3));assertFalse(event.visibleTo(null));
     }
+    /* Thao tác chính đi qua «open», «send», «payload», «body.put», «first.path». T00979 đối chiếu qua assertEquals. */
     @Test void repliesStayInsideTheConversationAndAreIncludedInHistory() throws Exception {
         long id=open(member,hostId,null);var first=send(id,host,"Bàn vẫn còn nhé",null);
         var body=new HashMap<>(payload("Mình lấy nhé",null));body.put("replyToId",first.path("id").asLong());
@@ -143,6 +161,7 @@ class MessagingTests {
         api("POST",BASE+"/"+id+"/messages",member,Map.of("clientMessageId",UUID.randomUUID().toString(),"content","Reply sai","replyToId",foreign.path("id").asLong()),400);
         body.put("replyToId",foreign.path("id").asLong());api("POST",BASE+"/"+id+"/messages",member,body,409);
     }
+    /* Thao tác chính đi qua «open», «png», «video», «payload», «upload». H09790 · messaging_attachments, messaging_messages. T00980 đối chiếu qua assertEquals, assertFalse. Thiết lập phụ thuộc qua MockMvcRequestBuilders.get, org.springframework.test.web.servlet.result.MockMvcResultMatchers.content. */
     @Test void imageVideoMessagesArePrivateAtomicAndIdempotent() throws Exception {
         long id=open(member,hostId,null);var photo=png(0xff003322);var clip=video();
         var body=payload("",null);
@@ -168,6 +187,7 @@ class MessagingTests {
         var reply=api("POST",BASE+"/"+id+"/messages",host,Map.of("clientMessageId",UUID.randomUUID().toString(),"content","Mình xem rồi","replyToId",saved.path("id").asLong()),200);
         assertEquals("Tệp đính kèm",reply.path("replyTo").path("content").asString());
     }
+    /* Thao tác chính đi qua «open», «png», «upload», «payload», «video». H09791 · messaging_messages, messaging_attachments. T00981 đối chiếu qua assertEquals. */
     @Test void invalidAttachmentsAndLimitsNeverCreatePartialMessages() throws Exception {
         long id=open(member,hostId,null);var valid=new org.springframework.mock.web.MockMultipartFile("files","valid.png","image/png",png(0xff003322));
         for(var bad:List.of(new org.springframework.mock.web.MockMultipartFile("files","fake.png","image/png",new byte[]{1,2}),
@@ -180,27 +200,81 @@ class MessagingTests {
         upload(id,member,payload("",null),400,clip,clip);
         assertEquals(0,messages.count());assertEquals(0,attachments.count());
     }
+    /*
+     * Thao tác chính đi qua «image.setRGB», «javax.imageio.ImageIO.write», «bytes.toByteArray».
+     * Đầu vào gồm «color» (int).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «MessagingTests.imageVideoMessagesArePrivateAtomicAndIdempotent», «MessagingTests.invalidAttachmentsAndLimitsNeverCreatePartialMessages».
+     */
     byte[] png(int color)throws Exception{var image=new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB);image.setRGB(0,0,color);var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"png",bytes);return bytes.toByteArray();}
+    /*
+     * Thao tác chính đi qua «org.jcodec.common.io.ByteBufferSeekableByteChannel.writeToByteBuffer», «java.nio.ByteBuffer.allocate», «org.jcodec.api.SequenceEncoder.createWithFps», «org.jcodec.common.model.Rational.R», «encoder.encodeNativeFrame».
+     * Trả về «byte[]» với các giá trị trực tiếp như «bytes».
+     * Điểm gọi trong mã gồm «MessagingTests.imageVideoMessagesArePrivateAtomicAndIdempotent», «MessagingTests.invalidAttachmentsAndLimitsNeverCreatePartialMessages».
+     */
     byte[] video()throws Exception{
         var channel=org.jcodec.common.io.ByteBufferSeekableByteChannel.writeToByteBuffer(java.nio.ByteBuffer.allocate(1024*1024));
         var encoder=org.jcodec.api.SequenceEncoder.createWithFps(channel,org.jcodec.common.model.Rational.R(1,1));
         encoder.encodeNativeFrame(org.jcodec.common.model.Picture.create(32,32,org.jcodec.common.model.ColorSpace.RGB));encoder.finish();
         var buffer=channel.getContents();byte[] bytes=new byte[buffer.remaining()];buffer.get(bytes);return bytes;
     }
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.multipart», «json.writeValueAsBytes», «request.file», «json.readTree», «mvc.perform».
+     * Đầu vào gồm «id» · định danh (long), «token» (String), «details» (Object), «expected» (int), «files» · các tệp (org.springframework.mock.web.MockMultipartFile[]).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «MessagingTests.imageVideoMessagesArePrivateAtomicAndIdempotent», «MessagingTests.invalidAttachmentsAndLimitsNeverCreatePartialMessages».
+     */
     JsonNode upload(long id,String token,Object details,int expected,org.springframework.mock.web.MockMultipartFile... files)throws Exception{
         var request=MockMvcRequestBuilders.multipart(BASE+"/"+id+"/messages")
             .file(new org.springframework.mock.web.MockMultipartFile("details","details.json","application/json",json.writeValueAsBytes(details))).header("Authorization","Bearer "+token);
         for(var file:files)request.file(file);
         return json.readTree(mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
     }
+    /*
+     * Thao tác chính đi qua «posts.save», «Post.builder», «users.findById».
+     * Đầu vào gồm «status» · trạng thái (PostStatus), «author» (Integer).
+     * Trả về «Post».
+     * Điểm gọi trong mã gồm «MessagingTests.communityContextChecksAuthorVisibilityAndDoesNotLeakHiddenPosts».
+     * H09795 · posts, users.
+     */
     Post post(PostStatus status,Integer author){return posts.save(Post.builder().author(users.findById(author).orElseThrow()).postType(PostType.PASS_ITEM).title("Bàn học dùng để kiểm tra chat").description("Bàn gỗ còn tốt, có thể xem trực tiếp tại Tân Xã.").status(status).build());}
+    /*
+     * Thao tác chính đi qua «body.put», «api».
+     * Đầu vào gồm «token» (String), «recipient» (Integer), «context» · ngữ cảnh (Object).
+     * Trả về «long».
+     * Điểm gọi trong mã gồm «MessagingTests.canonicalConversationAndPrivateAccess», «MessagingTests.unreadAndReadReceiptsAreMonotonicAndPerMember», «MessagingTests.retriesDoNotDuplicateMessagesAndConflictOnDifferentPayload».
+     */
     long open(String token,Integer recipient,Object context)throws Exception{
         var body=new HashMap<String,Object>();body.put("recipientId",recipient);if(context!=null)body.put("context",context);
         return api("POST",BASE,token,body,200).path("conversation").path("id").asLong();
     }
+    /*
+     * Thao tác chính đi qua «body.put», «UUID.randomUUID».
+     * Đầu vào gồm «content» (String), «context» · ngữ cảnh (Object).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «body».
+     * Điểm gọi trong mã gồm «MessagingTests.canonicalConversationAndPrivateAccess», «MessagingTests.retriesDoNotDuplicateMessagesAndConflictOnDifferentPayload», «MessagingTests.communityContextChecksAuthorVisibilityAndDoesNotLeakHiddenPosts».
+     */
     Map<String,Object> payload(String content,Object context){var body=new HashMap<String,Object>();body.put("clientMessageId",UUID.randomUUID().toString());body.put("content",content);if(context!=null)body.put("context",context);return body;}
+    /*
+     * Thao tác chính đi qua «api», «payload».
+     * Đầu vào gồm «id» · định danh (long), «token» (String), «content» (String), «context» · ngữ cảnh (Object).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «MessagingTests.unreadAndReadReceiptsAreMonotonicAndPerMember», «MessagingTests.communityContextChecksAuthorVisibilityAndDoesNotLeakHiddenPosts», «MessagingTests.historyPaginatesWithoutGapsAndSearchFiltersPeer».
+     */
     JsonNode send(long id,String token,String content,Object context)throws Exception{return api("POST",BASE+"/"+id+"/messages",token,payload(content,context),200);}
+    /*
+     * Thao tác chính đi qua «api».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «password» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «MessagingTests.actors».
+     */
     String login(String email,String password)throws Exception{return api("POST","/api/auth/login",null,Map.of("email",email,"password",password),200).path("accessToken").asString();}
+    /*
+     * Thao tác chính đi qua «MockMvcRequestBuilders.request», «java.net.URI.create», «req.header», «req.contentType», «json.writeValueAsBytes».
+     * Đầu vào gồm «method» (String), «path» (String), «token» (String), «body» · nội dung gửi (Object), «expected» (int).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «MessagingTests.canonicalConversationAndPrivateAccess», «MessagingTests.unreadAndReadReceiptsAreMonotonicAndPerMember», «MessagingTests.retriesDoNotDuplicateMessagesAndConflictOnDifferentPayload».
+     */
     JsonNode api(String method,String path,String token,Object body,int expected)throws Exception{
         var req=MockMvcRequestBuilders.request(method,java.net.URI.create(path));if(token!=null)req.header("Authorization","Bearer "+token);
         if(body!=null)req.contentType("application/json").content(json.writeValueAsBytes(body));

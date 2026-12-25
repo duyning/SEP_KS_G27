@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 156" fill="none">
+  <!-- Decorative sparkles & action ticks -->
+  <g stroke="#0D9488" stroke-width="1.6" stroke-linecap="round">
+    <path d="M138 22L141 30M148 20L148 29M157 24L153 31" stroke="#F43F5E"/>
+    <path d="M34 54L40 58M31 64L39 65" stroke="#14B8A6"/>
+    <circle cx="52" cy="40" r="3" fill="#FDE047" stroke="none"/>
+    <circle cx="192" cy="80" r="3.5" fill="#99F6E4" stroke="none"/>
+  </g>
+
+  <!-- Left decorative mint leaves -->
+  <g stroke="#0F766E" stroke-width="1.35" stroke-linejoin="round">
+    <path d="M36 144C26 130 25 112 36 104C45 113 46 130 42 144Z" fill="#5EEAD4"/>
+    <path d="M48 144C46 132 52 120 62 117C64 128 60 138 54 144Z" fill="#99F6E4"/>
+  </g>
+
+  <!-- Right decorative mint leaves -->
+  <g stroke="#0F766E" stroke-width="1.35" stroke-linejoin="round">
+    <path d="M184 144C178 124 184 102 198 94C204 108 202 128 194 144Z" fill="#5EEAD4"/>
+    <path d="M170 144C166 132 170 120 179 116C182 126 180 136 176 144Z" fill="#A7F3D0"/>
+  </g>
+
+  <!-- Back teal chat bubble -->
+  <g stroke="#134E4A" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M62 54H136C143 54 148 59 148 66V96C148 103 143 108 136 108H82L64 120V108H62C55 108 50 103 50 96V66C50 59 55 54 62 54Z" fill="#2DD4BF"/>
+    <line x1="68" y1="73" x2="128" y2="73" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+    <line x1="68" y1="86" x2="112" y2="86" stroke="#CCFBF1" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Front white chat bubble -->
+  <g stroke="#134E4A" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M98 84H172C179 84 184 89 184 96V122C184 129 179 134 172 134H168V146L150 134H98C91 134 86 129 86 122V96C86 89 91 84 98 84Z" fill="#FFFFFF"/>
+    <line x1="104" y1="103" x2="164" y2="103" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+    <line x1="104" y1="116" x2="146" y2="116" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Floating Heart Reaction Bubble -->
+  <g stroke="#134E4A" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M166 34C181 34 193 45 193 58C193 71 181 82 166 82C162 82 158 81 154 79L144 84L147 74C142 70 139 64 139 58C139 45 151 34 166 34Z" fill="#FFE4E6"/>
+    <path d="M166 68C166 68 153 60 153 52C153 48 156 45 160 45C163 45 165 47 166 49C167 47 169 45 172 45C176 45 179 48 179 52C179 60 166 68 166 68Z" fill="#F43F5E" stroke="none"/>
+  </g>
+</svg>

@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «PortalUI.jsx», «BillingStatusBadge.jsx», «InvoicePaymentQR.jsx», «RecordPaymentDialog.jsx», «MotionUI.jsx», «host-management.js».
+ * Được tham chiếu từ «RoomBillingDialogs.jsx», «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «formatDateTime», «resolveEmailStatusMeta», «resolveInvoiceTypeMeta», «formatNumberVi», «BillingDetailDrawer», «pendingProofs».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingDetailDrawer.jsx · F00282 · docs/modules/M02.md. Các thao tác có thể đi qua A00315, A00319, A00316, A00327.
+ */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -49,6 +58,12 @@ import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 import '../../styles/invoice-detail-drawer.css';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingDetailDrawer».
+ * H01210 nhận thao tác từ E01314.
+ */
 const amountText = value => money(vndValue(value));
 
 const EMAIL_HISTORY_PAGE_SIZE = 5;
@@ -74,6 +89,13 @@ const TABS = [
   { key: 'history', label: 'Lịch sử' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «Number.isNaN(d.getTime())».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «d.getTime», «d.toLocaleString».
+ * Điểm gọi trong mã gồm «BillingDetailDrawer».
+ * H01211 được tham chiếu từ BillingDetailDrawer.
+ */
 function formatDateTime(value) {
   if (!value) return '—';
   const d = new Date(value);
@@ -87,6 +109,12 @@ function formatDateTime(value) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status».
+ * Nhận «status» · trạng thái từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingDetailDrawer».
+ * H01212 được tham chiếu từ BillingDetailDrawer.
+ */
 function resolveEmailStatusMeta(status) {
   switch (status) {
     case 'SENT':
@@ -100,6 +128,12 @@ function resolveEmailStatusMeta(status) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bill.kind === 'UTILITIES'», «type === 'UTILITIES'», «type === 'LEGACY_COMBINED'».
+ * Nhận «bill» từ bên gọi.
+ * Điểm gọi trong mã gồm «BillingDetailDrawer».
+ * H01213 được tham chiếu từ BillingDetailDrawer.
+ */
 function resolveInvoiceTypeMeta(bill) {
   const type = bill.invoiceType || (bill.kind === 'UTILITIES' ? 'UTILITIES' : 'RENT_AND_SERVICE');
   if (type === 'UTILITIES') {
@@ -111,6 +145,13 @@ function resolveInvoiceTypeMeta(bill) {
   return { type: 'RENT_AND_SERVICE', label: 'Hóa đơn tiền phòng & dịch vụ', Icon: Building2 };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || value === ''», «!Number.isFinite(num)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «String», «format».
+ * Điểm gọi trong mã gồm «BillingDetailDrawer».
+ * H01214 được tham chiếu từ BillingDetailDrawer.
+ */
 function formatNumberVi(value) {
   if (value == null || value === '') return '—';
   const num = Number(value);
@@ -118,6 +159,14 @@ function formatNumberVi(value) {
   return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(num);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isDraft», «totalAmount > 0n && !isDraft», «!detail».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [paymentProofs]», «useMemo [detail?.notificationLogs]», «useEffect [menuOpen]».
+ * Điểm gọi chính gồm «useNavigate», «useId», «useRef», «useState», «vndValue», «billPaidPercent».
+ * Các lời gọi cập nhật gồm «setDraftPreview».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingDetailDrawer({
   bill: initialBill,
   detail,
@@ -144,25 +193,43 @@ export default function BillingDetailDrawer({
 }) {
   const navigate = useNavigate();
   const tabsId = useId();
+  /* Giữ «menuRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const menuRef = useRef(null);
+  /* Giữ «tabRefs» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tabRefs = useRef([]);
 
   const bill = detail?.bill || initialBill;
+  /* Trạng thái «activeTab» được cập nhật qua «setActiveTab». K01319 · Nơi đặt lại gồm handleTabKeyDown. */
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'payment' | 'history'
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». K01320 · Nơi đặt lại gồm onPointerDown, onKeyDown, handleViewContract. */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «issueConfirmOpen» được cập nhật qua «setIssueConfirmOpen». */
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
+  /* Trạng thái «paymentDialogOpen» được cập nhật qua «setPaymentDialogOpen». */
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  /* Trạng thái «cancellingOpen» được cập nhật qua «setCancellingOpen». */
   const [cancellingOpen, setCancellingOpen] = useState(false);
+  /* Trạng thái «cancelReason» được cập nhật qua «setCancelReason». */
   const [cancelReason, setCancelReason] = useState('');
+  /* Trạng thái «rejectingProof» được cập nhật qua «setRejectingProof». */
   const [rejectingProof, setRejectingProof] = useState(null);
+  /* Trạng thái «rejectReason» được cập nhật qua «setRejectReason». */
   const [rejectReason, setRejectReason] = useState('');
+  /* Trạng thái «confirmingProof» được cập nhật qua «setConfirmingProof». */
   const [confirmingProof, setConfirmingProof] = useState(null);
+  /* Trạng thái «confirmAmount» được cập nhật qua «setConfirmAmount». */
   const [confirmAmount, setConfirmAmount] = useState('');
+  /* Trạng thái «confirmDate» được cập nhật qua «setConfirmDate». */
   const [confirmDate, setConfirmDate] = useState('');
+  /* Trạng thái «confirmNote» được cập nhật qua «setConfirmNote». */
   const [confirmNote, setConfirmNote] = useState('');
+  /* Trạng thái «confirmError» được cập nhật qua «setConfirmError». */
   const [confirmError, setConfirmError] = useState('');
+  /* Trạng thái «previewProof» được cập nhật qua «setPreviewProof». */
   const [previewProof, setPreviewProof] = useState(null);
+  /* Trạng thái «draftPreview» được cập nhật qua «setDraftPreview» trong «BillingDetailDrawer». */
   const [draftPreview, setDraftPreview] = useState(null);
+  /* Trạng thái «visibleEmailLogs» được cập nhật qua «setVisibleEmailLogs». */
   const [visibleEmailLogs, setVisibleEmailLogs] = useState(EMAIL_HISTORY_PAGE_SIZE);
 
   const isDraft = bill.status === 'DRAFT';
@@ -179,6 +246,8 @@ export default function BillingDetailDrawer({
   const snap = bill.utilitySnapshot;
 
   const paymentProofs = detail?.paymentProofs || [];
+  /* Tính lại «pendingProofs» khi phụ thuộc thay đổi, gồm «paymentProofs». */
+  /* Điểm gọi chính gồm «paymentProofs.filter». */
   const pendingProofs = useMemo(
     () => paymentProofs.filter(p => p.status === 'PENDING'),
     [paymentProofs]
@@ -187,21 +256,37 @@ export default function BillingDetailDrawer({
   const hasPendingConfirmation = !isDraft && !isCancelled && pendingConfirmCount > 0 && outstanding > 0n;
 
   const payments = detail?.payments || [];
+  /* Tính lại «notificationLogs» khi phụ thuộc thay đổi, gồm «detail.notificationLogs». */
+  /* Điểm gọi chính gồm «sort». */
   const notificationLogs = useMemo(() => {
     const raw = detail?.notificationLogs || [];
     return [...raw].sort((a, b) => new Date(b.sentAt || 0) - new Date(a.sentAt || 0));
   }, [detail?.notificationLogs]);
 
   // Close overflow menu on outside click or Escape
+  /* Hiệu ứng liên quan đến «menuRef.current.contains», «setMenuOpen», «event.stopPropagation» khi phụ thuộc thay đổi, gồm «menuOpen». Hàm trả về phụ trách dọn dẹp. K01337 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!menuOpen) return;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «menuRef.current && !menuRef.current.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «menuRef.current.contains».
+     * Các lời gọi cập nhật gồm «setMenuOpen».
+     */
     const onPointerDown = event => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setMenuOpen(false);
       }
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «event.stopPropagation».
+     * Các lời gọi cập nhật gồm «setMenuOpen».
+     */
     const onKeyDown = event => {
       if (event.key === 'Escape') {
+        /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
         event.stopPropagation();
         setMenuOpen(false);
       }
@@ -215,6 +300,7 @@ export default function BillingDetailDrawer({
   }, [menuOpen]);
 
   // Fetch draft payment preview (read-only)
+  /* Hiệu ứng liên quan đến «setDraftPreview», «catch», «then» khi phụ thuộc thay đổi, gồm «isDraft», «bill.id», «bill.revision». Hàm trả về phụ trách dọn dẹp. K01338 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!isDraft || !bill?.id) {
       setDraftPreview(null);
@@ -232,6 +318,8 @@ export default function BillingDetailDrawer({
     return () => controller.abort();
   }, [isDraft, bill?.id, bill?.revision]);
 
+  /* Tính lại «effectivePaymentQr» khi phụ thuộc thay đổi, gồm «isDraft», «draftPreview», «detail.paymentQr». */
+  /* Các điều kiện ảnh hưởng đến kết quả gồm «isDraft && draftPreview». */
   const effectivePaymentQr = useMemo(() => {
     if (isDraft && draftPreview) {
       return {
@@ -259,6 +347,13 @@ export default function BillingDetailDrawer({
   const isDynamicQr = Boolean(effectivePaymentQr?.qrPayload);
   const canDownloadQr = Boolean(effectivePaymentQr?.qrDataUrl && !isPaid && !isCancelled && outstanding > 0n);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'ArrowRight'», «event.key === 'ArrowLeft'», «event.key === 'Home'».
+   * Nhận «event» · sự kiện, «index» từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «tabRefs.current.nextIndex.focus».
+   * Các lời gọi cập nhật gồm «setActiveTab».
+   * H01221 nhận thao tác từ E01282.
+   */
   const handleTabKeyDown = (event, index) => {
     let nextIndex = null;
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
@@ -266,12 +361,19 @@ export default function BillingDetailDrawer({
     else if (event.key === 'Home') nextIndex = 0;
     else if (event.key === 'End') nextIndex = TABS.length - 1;
     if (nextIndex != null) {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       setActiveTab(TABS[nextIndex].key);
       tabRefs.current[nextIndex]?.focus();
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyId != null», «bill.roomId != null».
+   * Điểm gọi chính gồm «params.set», «String», «onClose», «navigate», «params.toString».
+   * Các lời gọi cập nhật gồm «setMenuOpen».
+   * H01222 nhận thao tác từ E01277.
+   */
   const handleViewContract = () => {
     setMenuOpen(false);
     const params = new URLSearchParams();
@@ -281,6 +383,12 @@ export default function BillingDetailDrawer({
     navigate(`/host/rooms?${params.toString()}`);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!canDownloadQr».
+   * Điểm gọi chính gồm «downloadDataUrlImage», «replace».
+   * Các lời gọi cập nhật gồm «setMenuOpen».
+   * H01223 nhận thao tác từ E01276.
+   */
   const handleDownloadQrImage = () => {
     if (!canDownloadQr) return;
     setMenuOpen(false);
@@ -290,6 +398,11 @@ export default function BillingDetailDrawer({
     );
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy».
+   * Điểm gọi chính gồm «onClose».
+   * H01224 nhận thao tác từ E01283, E01291.
+   */
   const requestClose = () => {
     if (busy) return;
     onClose();
@@ -299,10 +412,17 @@ export default function BillingDetailDrawer({
   const emailRecipient = bill.emailRecipient || bill.contractTenantEmail || detail?.recipient?.email || '';
 
   // Compute structured line items strictly matching invoiceType
+  /* Tính lại «rentItem» khi phụ thuộc thay đổi, gồm «bill.items». */
+  /* Điểm gọi chính gồm «find». */
   const rentItem = useMemo(
     () => (bill.items || []).find(item => item.itemType === 'RENT') || null,
     [bill.items]
   );
+  /* Tính lại «serviceItems» khi phụ thuộc thay đổi, gồm «bill.items», «bill.charges». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «fromItems.length > 0».
+   * Điểm gọi chính gồm «filter», «map».
+   */
   const serviceItems = useMemo(() => {
     const fromItems = (bill.items || []).filter(item => item.itemType === 'CONTRACT_SERVICE');
     if (fromItems.length > 0) return fromItems;
@@ -341,7 +461,7 @@ export default function BillingDetailDrawer({
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         disabled={busy}
-        onClick={() => setMenuOpen(prev => !prev)}
+        /* «Mở menu thao tác hóa đơn» · khóa khi busy · cập nhật qua setMenuOpen. E01272. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMenuOpen(prev => !prev)}
       >
         <MoreVertical size={17} aria-hidden="true" />
       </MotionButton>
@@ -354,7 +474,7 @@ export default function BillingDetailDrawer({
                 type="button"
                 role="menuitem"
                 className="hid-menu-item"
-                onClick={() => {
+                /* hiển thị phụ thuộc onDownloadPdf · cập nhật qua setMenuOpen. E01273. Tra nơi truyền E00718. */ onClick={() => {
                   setMenuOpen(false);
                   onDownloadPdf(bill);
                 }}
@@ -370,7 +490,7 @@ export default function BillingDetailDrawer({
                 role="menuitem"
                 className="hid-menu-item"
                 disabled={busy}
-                onClick={() => {
+                /* khóa khi busy · hiển thị phụ thuộc !isDraft && !isCancelled && onSendEmail · cập nhật qua setMenuOpen. E01274. Tra nơi truyền E00723. Đích có thể có A00315. */ onClick={() => {
                   setMenuOpen(false);
                   onSendEmail(bill);
                 }}
@@ -386,7 +506,7 @@ export default function BillingDetailDrawer({
                 role="menuitem"
                 className="hid-menu-item"
                 disabled={busy}
-                onClick={() => {
+                /* khóa khi busy · hiển thị phụ thuộc !isDraft && !isCancelled && outstanding > 0n && onRemindEmail · cập nhật qua setMenuOpen. E01275. Tra nơi truyền E00724. Đích có thể có A00315. */ onClick={() => {
                   setMenuOpen(false);
                   onRemindEmail(bill);
                 }}
@@ -401,7 +521,7 @@ export default function BillingDetailDrawer({
                 type="button"
                 role="menuitem"
                 className="hid-menu-item"
-                onClick={handleDownloadQrImage}
+                /* hiển thị phụ thuộc canDownloadQr · xét !canDownloadQr · cập nhật qua setMenuOpen. E01276 → H01223. */ onClick={handleDownloadQrImage}
               >
                 <QrCode size={15} aria-hidden="true" />
                 <span>Tải mã QR</span>
@@ -413,7 +533,7 @@ export default function BillingDetailDrawer({
                 type="button"
                 role="menuitem"
                 className="hid-menu-item"
-                onClick={handleViewContract}
+                /* hiển thị phụ thuộc bill.contractId || bill.roomId · xét propertyId != null · cập nhật qua setMenuOpen. E01277 → H01222. Tra nơi truyền E00716. */ onClick={handleViewContract}
               >
                 <FileText size={15} aria-hidden="true" />
                 <span>Xem hợp đồng liên quan</span>
@@ -424,7 +544,7 @@ export default function BillingDetailDrawer({
               type="button"
               role="menuitem"
               className="hid-menu-item"
-              onClick={() => {
+              /* hiển thị phụ thuộc menuOpen · cập nhật qua setMenuOpen, setActiveTab. E01278. */ onClick={() => {
                 setMenuOpen(false);
                 setActiveTab('history');
               }}
@@ -441,7 +561,7 @@ export default function BillingDetailDrawer({
                   role="menuitem"
                   className="hid-menu-item is-danger"
                   disabled={busy}
-                  onClick={() => {
+                  /* khóa khi busy · hiển thị phụ thuộc canCancel · cập nhật qua setMenuOpen, setCancelReason, setCancellingOpen. E01279. */ onClick={() => {
                     setMenuOpen(false);
                     setCancelReason('');
                     setCancellingOpen(true);
@@ -534,7 +654,7 @@ export default function BillingDetailDrawer({
           <button
             type="button"
             className="hid-pending-banner-btn"
-            onClick={() => setActiveTab('payment')}
+            /* hiển thị phụ thuộc hasPendingConfirmation · cập nhật qua setActiveTab. E01280. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab('payment')}
           >
             <Clock size={14} aria-hidden="true" />
             <span>
@@ -567,8 +687,8 @@ export default function BillingDetailDrawer({
               aria-controls={`${tabsId}-panel-${tab.key}`}
               tabIndex={isSelected ? 0 : -1}
               className={`hid-tab-btn ${isSelected ? 'is-active' : ''}`}
-              onClick={() => setActiveTab(tab.key)}
-              onKeyDown={e => handleTabKeyDown(e, index)}
+              /* cập nhật qua setActiveTab. E01281. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab(tab.key)}
+              /* xét event.key === 'ArrowRight' · cập nhật qua setActiveTab. E01282 → H01221. */ onKeyDown={e => handleTabKeyDown(e, index)}
             >
               <span>{tab.label}</span>
               {badgeCount > 0 && (
@@ -586,7 +706,7 @@ export default function BillingDetailDrawer({
   // Sticky Footer (Section 11)
   const footer = (
     <div className="hid-footer-bar">
-      <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} onClick={requestClose}>
+      <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} /* «Đóng» · khóa khi busy · xét busy. E01283 → H01224. Tra nơi truyền E00716. */ onClick={requestClose}>
         Đóng
       </button>
 
@@ -594,7 +714,7 @@ export default function BillingDetailDrawer({
         {isDraft ? (
           <>
             {onEditDraft && (
-              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} onClick={onEditDraft}>
+              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} /* khóa khi busy · hiển thị phụ thuộc onEditDraft. E01284. Tra nơi truyền E00719. */ onClick={onEditDraft}>
                 <Edit3 size={15} aria-hidden="true" />
                 <span>Chỉnh bản nháp</span>
               </button>
@@ -604,7 +724,7 @@ export default function BillingDetailDrawer({
                 type="button"
                 className="hb-btn hb-btn-primary"
                 disabled={busy}
-                onClick={() => setIssueConfirmOpen(true)}
+                /* khóa khi busy · hiển thị phụ thuộc onIssue · cập nhật qua setIssueConfirmOpen. E01285. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIssueConfirmOpen(true)}
               >
                 <Send size={15} aria-hidden="true" />
                 <span>Phát hành hóa đơn</span>
@@ -613,7 +733,7 @@ export default function BillingDetailDrawer({
           </>
         ) : isCancelled ? (
           onDownloadPdf && (
-            <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} onClick={() => onDownloadPdf(bill)}>
+            <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} /* khóa khi busy · hiển thị phụ thuộc onDownloadPdf. E01286. Tra nơi truyền E00718. */ onClick={() => onDownloadPdf(bill)}>
               <Download size={15} aria-hidden="true" />
               <span>Tải hóa đơn</span>
             </button>
@@ -621,7 +741,7 @@ export default function BillingDetailDrawer({
         ) : isPaid ? (
           <>
             {onDownloadPdf && (
-              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} onClick={() => onDownloadPdf(bill)}>
+              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} /* khóa khi busy · hiển thị phụ thuộc onDownloadPdf. E01287. Tra nơi truyền E00718. */ onClick={() => onDownloadPdf(bill)}>
                 <Download size={15} aria-hidden="true" />
                 <span>Tải hóa đơn</span>
               </button>
@@ -630,7 +750,7 @@ export default function BillingDetailDrawer({
               type="button"
               className="hb-btn hb-btn-primary"
               disabled={busy}
-              onClick={() => {
+              /* khóa khi busy · hiển thị phụ thuộc nhánh của isPaid · cập nhật qua setActiveTab. E01288. Tra nơi truyền E00718. */ onClick={() => {
                 if (onDownloadPdf) onDownloadPdf(bill);
                 else setActiveTab('history');
               }}
@@ -642,7 +762,7 @@ export default function BillingDetailDrawer({
         ) : (
           <>
             {onDownloadPdf && (
-              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} onClick={() => onDownloadPdf(bill)}>
+              <button type="button" className="hb-btn hb-btn-secondary" disabled={busy} /* khóa khi busy · hiển thị phụ thuộc onDownloadPdf. E01289. Tra nơi truyền E00718. */ onClick={() => onDownloadPdf(bill)}>
                 <Download size={15} aria-hidden="true" />
                 <span>Tải hóa đơn</span>
               </button>
@@ -651,7 +771,7 @@ export default function BillingDetailDrawer({
               type="button"
               className="hb-btn hb-btn-primary"
               disabled={busy || outstanding <= 0n}
-              onClick={() => setPaymentDialogOpen(true)}
+              /* khóa khi busy || outstanding <= 0n · hiển thị phụ thuộc nhánh của isPaid · cập nhật qua setPaymentDialogOpen. E01290. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPaymentDialogOpen(true)}
             >
               <CreditCard size={15} aria-hidden="true" />
               <span>Ghi nhận thanh toán</span>
@@ -681,7 +801,7 @@ export default function BillingDetailDrawer({
         subtitle={subtitleParts.join(' · ')}
         headerActions={headerActions}
         stickyTop={stickyTop}
-        onClose={requestClose}
+        /* xét busy. E01291 → H01224. Tra nơi truyền E00716. */ onClose={requestClose}
         footer={footer}
       >
         <div className="hid-body-stack">
@@ -695,7 +815,7 @@ export default function BillingDetailDrawer({
                   type="button"
                   className="hb-btn hb-btn-secondary hb-btn-sm"
                   disabled={busy || detailLoading}
-                  onClick={() => onRefreshDetail(bill)}
+                  /* khóa khi busy || detailLoading · hiển thị phụ thuộc onRefreshDetail. E01292. Tra nơi truyền E00717. Đích có thể có A00315. */ onClick={() => onRefreshDetail(bill)}
                 >
                   <RefreshCw size={13} aria-hidden="true" />
                   <span>Thử lại</span>
@@ -929,7 +1049,7 @@ export default function BillingDetailDrawer({
                         type="button"
                         className="hb-btn hb-btn-secondary hb-btn-sm"
                         disabled={busy}
-                        onClick={() => onSendEmail(bill)}
+                        /* khóa khi busy · hiển thị phụ thuộc onSendEmail. E01293. Tra nơi truyền E00723. Đích có thể có A00315. */ onClick={() => onSendEmail(bill)}
                       >
                         {busy ? (
                           <LoaderCircle size={14} className="spin" aria-hidden="true" />
@@ -953,7 +1073,7 @@ export default function BillingDetailDrawer({
                         type="button"
                         className="hb-btn hb-btn-secondary hb-btn-sm"
                         disabled={busy}
-                        onClick={() => onRemindEmail(bill)}
+                        /* khóa khi busy · hiển thị phụ thuộc onRemindEmail && outstanding > 0n. E01294. Tra nơi truyền E00724. Đích có thể có A00315. */ onClick={() => onRemindEmail(bill)}
                       >
                         <Bell size={14} aria-hidden="true" />
                         <span>Gửi nhắc thanh toán</span>
@@ -963,7 +1083,7 @@ export default function BillingDetailDrawer({
                     <button
                       type="button"
                       className="hid-link-btn"
-                      onClick={() => setActiveTab('history')}
+                      /* hiển thị phụ thuộc !isDraft && !isCancelled · cập nhật qua setActiveTab. E01295. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab('history')}
                     >
                       <span>Xem lịch sử gửi</span>
                       <ChevronRight size={14} aria-hidden="true" />
@@ -977,7 +1097,7 @@ export default function BillingDetailDrawer({
                 <button
                   type="button"
                   className="hid-shortcut-card"
-                  onClick={() => setActiveTab('payment')}
+                  /* hiển thị phụ thuộc !isCancelled · cập nhật qua setActiveTab. E01296. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setActiveTab('payment')}
                 >
                   <span className="hid-shortcut-icon" aria-hidden="true">
                     <QrCode size={18} />
@@ -1035,7 +1155,7 @@ export default function BillingDetailDrawer({
                     large
                     loading={detailLoading && !isDraft}
                     error={detailError}
-                    onRetry={onRefreshDetail ? () => onRefreshDetail(bill) : null}
+                    /* hiển thị phụ thuộc nhánh của isCancelled. E01297. */ onRetry={onRefreshDetail ? () => onRefreshDetail(bill) : null}
                   />
 
                   {/* 9.3 TENANT PAYMENT SUBMISSIONS */}
@@ -1108,7 +1228,7 @@ export default function BillingDetailDrawer({
                                   <button
                                     type="button"
                                     className="hb-btn hb-btn-secondary hb-btn-sm"
-                                    onClick={() => setPreviewProof(proof)}
+                                    /* hiển thị phụ thuộc proof.proofImageData · cập nhật qua setPreviewProof. E01298. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreviewProof(proof)}
                                   >
                                     <Eye size={14} aria-hidden="true" />
                                     <span>Xem minh chứng</span>
@@ -1121,7 +1241,7 @@ export default function BillingDetailDrawer({
                                       type="button"
                                       className="hb-btn hb-btn-secondary hb-btn-sm"
                                       disabled={busy}
-                                      onClick={() => {
+                                      /* khóa khi busy · hiển thị phụ thuộc proof.status === 'PENDING' && outstanding > 0n · cập nhật qua setRejectingProof, setRejectReason. E01299. */ onClick={() => {
                                         setRejectingProof(proof);
                                         setRejectReason('');
                                       }}
@@ -1133,7 +1253,7 @@ export default function BillingDetailDrawer({
                                       type="button"
                                       className="hb-btn hb-btn-primary hb-btn-sm"
                                       disabled={busy}
-                                      onClick={() => {
+                                      /* khóa khi busy · hiển thị phụ thuộc proof.status === 'PENDING' && outstanding > 0n · cập nhật qua setConfirmingProof, setConfirmAmount, setConfirmDate. E01300 → H03217, H03218. */ onClick={() => {
                                         const suggested =
                                           vndValue(proof.amount) > outstanding
                                             ? String(outstanding)
@@ -1290,7 +1410,7 @@ export default function BillingDetailDrawer({
                       <button
                         type="button"
                         className="hb-btn hb-btn-secondary hb-btn-sm hid-load-more-btn"
-                        onClick={() => setVisibleEmailLogs(prev => prev + EMAIL_HISTORY_PAGE_SIZE)}
+                        /* «Xem thêm ( mục cũ hơn)» · hiển thị phụ thuộc notificationLogs.length > visibleEmailLogs · cập nhật qua setVisibleEmailLogs. E01301. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setVisibleEmailLogs(prev => prev + EMAIL_HISTORY_PAGE_SIZE)}
                       >
                         Xem thêm ({notificationLogs.length - visibleEmailLogs} mục cũ hơn)
                       </button>
@@ -1362,8 +1482,8 @@ export default function BillingDetailDrawer({
           today={today}
           busy={busy}
           error={error}
-          onClose={() => setPaymentDialogOpen(false)}
-          onSubmit={(body, done) => onPayment(bill.id, body, done)}
+          /* hiển thị phụ thuộc paymentDialogOpen && !isDraft && !isCancelled && outstanding > 0n · cập nhật qua setPaymentDialogOpen. E01302. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPaymentDialogOpen(false)}
+          /* hiển thị phụ thuộc paymentDialogOpen && !isDraft && !isCancelled && outstanding > 0n. E01303. Tra nơi truyền E00725. Đích có thể có A00319. */ onSubmit={(body, done) => onPayment(bill.id, body, done)}
         />
       )}
 
@@ -1371,7 +1491,7 @@ export default function BillingDetailDrawer({
       {issueConfirmOpen && isDraft && (
         <Modal
           title="Xác nhận phát hành hóa đơn?"
-          onClose={() => {
+          /* «Xác nhận phát hành hóa đơn?» · hiển thị phụ thuộc issueConfirmOpen && isDraft · cập nhật qua setIssueConfirmOpen. E01304. */ onClose={() => {
             if (!busy) setIssueConfirmOpen(false);
           }}
           className="hb-confirm-modal"
@@ -1385,7 +1505,7 @@ export default function BillingDetailDrawer({
               type="button"
               className="hb-btn hb-btn-secondary"
               disabled={busy}
-              onClick={() => setIssueConfirmOpen(false)}
+              /* «Quay lại» · khóa khi busy · hiển thị phụ thuộc issueConfirmOpen && isDraft · cập nhật qua setIssueConfirmOpen. E01305. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setIssueConfirmOpen(false)}
             >
               Quay lại
             </button>
@@ -1393,7 +1513,7 @@ export default function BillingDetailDrawer({
               type="button"
               className="hb-btn hb-btn-primary"
               disabled={busy}
-              onClick={() => onIssue(bill, () => setIssueConfirmOpen(false))}
+              /* khóa khi busy · hiển thị phụ thuộc issueConfirmOpen && isDraft · cập nhật qua setIssueConfirmOpen. E01306. Tra nơi truyền E00720. Đích có thể có A00316, A00315. */ onClick={() => onIssue(bill, () => setIssueConfirmOpen(false))}
             >
               {busy ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
               <span>{busy ? 'Đang phát hành…' : 'Xác nhận phát hành'}</span>
@@ -1406,7 +1526,7 @@ export default function BillingDetailDrawer({
       {previewProof && (
         <Modal
           title="Minh chứng thanh toán"
-          onClose={() => setPreviewProof(null)}
+          /* «Minh chứng thanh toán» · hiển thị phụ thuộc previewProof · cập nhật qua setPreviewProof. E01307. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setPreviewProof(null)}
           className="hb-confirm-modal hid-proof-preview-modal"
         >
           <div className="hid-proof-preview-wrap">
@@ -1421,7 +1541,7 @@ export default function BillingDetailDrawer({
             </div>
           </div>
           <div className="hb-confirm-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setPreviewProof(null)}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Đóng» · hiển thị phụ thuộc previewProof · cập nhật qua setPreviewProof. E01308. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setPreviewProof(null)}>
               Đóng
             </button>
           </div>
@@ -1432,7 +1552,7 @@ export default function BillingDetailDrawer({
       {confirmingProof && (
         <Modal
           title="Xác nhận đã nhận tiền thanh toán"
-          onClose={() => setConfirmingProof(null)}
+          /* «Xác nhận đã nhận tiền thanh toán» · hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmingProof. E01309. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setConfirmingProof(null)}
           className="hb-confirm-modal hid-payment-modal"
         >
           <p className="hb-confirm-text">
@@ -1446,7 +1566,7 @@ export default function BillingDetailDrawer({
                 type="text"
                 inputMode="numeric"
                 value={confirmAmount}
-                onChange={e => {
+                /* hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmAmount, setConfirmError. E01310 → H03218. */ onChange={e => {
                   setConfirmAmount(formatVndInput(e.target.value.replace(/[^\d.,\s]/g, '')));
                   setConfirmError('');
                 }}
@@ -1458,7 +1578,7 @@ export default function BillingDetailDrawer({
                 type="date"
                 value={confirmDate}
                 max={today || new Date().toISOString().slice(0, 10)}
-                onChange={e => setConfirmDate(e.target.value)}
+                /* hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmDate. E01311. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setConfirmDate(e.target.value)}
               />
             </label>
             <label className="hid-field is-full">
@@ -1468,7 +1588,7 @@ export default function BillingDetailDrawer({
                 maxLength={400}
                 placeholder="Ví dụ: Đã kiểm tra sao kê tài khoản"
                 value={confirmNote}
-                onChange={e => setConfirmNote(e.target.value)}
+                /* «Ví dụ: Đã kiểm tra sao kê tài khoản» · hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmNote. E01312. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setConfirmNote(e.target.value)}
               />
             </label>
           </div>
@@ -1478,14 +1598,14 @@ export default function BillingDetailDrawer({
             </p>
           )}
           <div className="hb-confirm-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setConfirmingProof(null)}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Hủy» · hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmingProof. E01313. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmingProof(null)}>
               Hủy
             </button>
             <MotionButton
               type="button"
               className="hb-btn hb-btn-primary"
               disabled={busy}
-              onClick={() => {
+              /* «Xác nhận đã nhận tiền» · khóa khi busy · hiển thị phụ thuộc confirmingProof · cập nhật qua setConfirmError, setConfirmingProof. E01314 → H03216, H03217. Tra nơi truyền E00726. Đích có thể có A00327. */ onClick={() => {
                 const digits = vndDigits(confirmAmount);
                 if (!/^\d{1,12}$/.test(digits) || vndValue(digits) <= 0n) {
                   setConfirmError('Số tiền thực nhận phải lớn hơn 0.');
@@ -1516,7 +1636,7 @@ export default function BillingDetailDrawer({
       {rejectingProof && (
         <Modal
           title="Từ chối yêu cầu xác nhận thanh toán?"
-          onClose={() => setRejectingProof(null)}
+          /* «Từ chối yêu cầu xác nhận thanh toán?» · hiển thị phụ thuộc rejectingProof · cập nhật qua setRejectingProof. E01315. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setRejectingProof(null)}
           className="hb-confirm-modal"
         >
           <p className="hb-confirm-text">
@@ -1528,17 +1648,17 @@ export default function BillingDetailDrawer({
             maxLength={400}
             placeholder="Ví dụ: Chưa thấy tiền vào tài khoản, vui lòng kiểm tra lại mã giao dịch…"
             value={rejectReason}
-            onChange={e => setRejectReason(e.target.value)}
+            /* «Ví dụ: Chưa thấy tiền vào tài khoản, vui lòng kiểm tra lại mã giao dịch…» · hiển thị phụ thuộc rejectingProof · cập nhật qua setRejectReason. E01316. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setRejectReason(e.target.value)}
           />
           <div className="hb-confirm-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setRejectingProof(null)}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Hủy» · hiển thị phụ thuộc rejectingProof · cập nhật qua setRejectingProof. E01317. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setRejectingProof(null)}>
               Hủy
             </button>
             <MotionButton
               type="button"
               className="hb-btn hb-btn-primary"
               disabled={busy || !rejectReason.trim()}
-              onClick={() => {
+              /* «Xác nhận từ chối» · khóa khi busy || !rejectReason.trim() · hiển thị phụ thuộc rejectingProof · cập nhật qua setRejectingProof. E01318. Tra nơi truyền E00727. Đích có thể có A00328. */ onClick={() => {
                 const target = rejectingProof;
                 setRejectingProof(null);
                 onRejectProof?.(bill.id, target.id, { reviewNote: rejectReason.trim() });
@@ -1554,7 +1674,7 @@ export default function BillingDetailDrawer({
       {cancellingOpen && (
         <Modal
           title="Xác nhận hủy hóa đơn?"
-          onClose={() => setCancellingOpen(false)}
+          /* «Xác nhận hủy hóa đơn?» · hiển thị phụ thuộc cancellingOpen · cập nhật qua setCancellingOpen. E01319. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setCancellingOpen(false)}
           className="hb-confirm-modal"
         >
           <p className="hb-confirm-text">
@@ -1568,17 +1688,17 @@ export default function BillingDetailDrawer({
             maxLength={400}
             placeholder="Lý do hủy hóa đơn (không bắt buộc)…"
             value={cancelReason}
-            onChange={e => setCancelReason(e.target.value)}
+            /* «Lý do hủy hóa đơn (không bắt buộc)…» · hiển thị phụ thuộc cancellingOpen · cập nhật qua setCancelReason. E01320. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setCancelReason(e.target.value)}
           />
           <div className="hb-confirm-actions">
-            <button type="button" className="hb-btn hb-btn-secondary" onClick={() => setCancellingOpen(false)}>
+            <button type="button" className="hb-btn hb-btn-secondary" /* «Quay lại» · hiển thị phụ thuộc cancellingOpen · cập nhật qua setCancellingOpen. E01321. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setCancellingOpen(false)}>
               Quay lại
             </button>
             <MotionButton
               type="button"
               className="hb-btn hb-btn-danger"
               disabled={busy}
-              onClick={() => {
+              /* «Xác nhận hủy hóa đơn» · khóa khi busy · hiển thị phụ thuộc cancellingOpen · cập nhật qua setCancellingOpen. E01322. Tra nơi truyền E00721. Đích có thể có A00318, A00315. */ onClick={() => {
                 const reason = cancelReason.trim();
                 setCancellingOpen(false);
                 onCancelBill?.(bill, reason || null);

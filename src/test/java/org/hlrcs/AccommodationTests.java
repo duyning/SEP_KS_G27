@@ -1,3 +1,10 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «AppException.java», «RoomRepository.java», «JwtTokenProvider.java», «GeminiAccommodationClient.java», «SearchOrigin.java».
+ * Điểm đọc đầu tiên gồm «AccommodationTests», «setup», «property», «type», «room», «get», «listUrl».
+ * AccommodationTests.java · F01884 · docs/modules/M05.md. Bảng liên quan gồm users, property_registrations, properties, room_types.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -33,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của tìm phòng. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:hlrcs-accommodation-isolated;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=", "spring.datasource.driver-class-name=org.h2.Driver",
@@ -55,18 +63,33 @@ class AccommodationTests {
     private String prefix;
     private User host;
 
+    /* Thao tác chính đi qua «UUID.randomUUID», «users.save», «User.builder». H09264 · users. */
     @BeforeEach void setup() {
         prefix = "public-" + UUID.randomUUID();
         host = users.save(User.builder().email(prefix + "@test.local").passwordHash("unused")
                 .fullName("Public host").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
     }
 
+    /*
+     * Thao tác chính đi qua «registrations.save», «PropertyRegistration.builder», «properties.save», «Property.builder».
+     * Đầu vào gồm «state» (String), «approval» (RegistrationStatus).
+     * Trả về «Property».
+     * Điểm gọi trong mã gồm «AccommodationTests.postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.located».
+     * H09265 · property_registrations, properties.
+     */
     private Property property(String state, RegistrationStatus approval) {
         PropertyRegistration registration = approval == null ? null : registrations.save(PropertyRegistration.builder()
                 .user(host).name(prefix).address("Tân Xã, Hòa Lạc").status(approval).build());
         return properties.save(Property.builder().owner(host).registration(registration).name(prefix)
                 .address("Tân Xã, Hòa Lạc").status(state).build());
     }
+    /*
+     * Thao tác chính đi qua «types.save», «RoomType.builder», «BigDecimal.valueOf», «rooms.save», «Room.builder».
+     * Đầu vào gồm «property» (Property), «price» · đơn giá (int).
+     * Trả về «RoomType» với các giá trị trực tiếp như «result».
+     * Điểm gọi trong mã gồm «AccommodationTests.postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.located».
+     * H09266 · room_types, rooms.
+     */
     private RoomType type(Property property, int price) {
         var result=types.save(RoomType.builder().property(property).roomType("Studio khép kín " + prefix)
                 .price(BigDecimal.valueOf(price)).areaSqm(25F).build());
@@ -74,26 +97,57 @@ class AccommodationTests {
         rooms.save(Room.builder().publicVisible(true).property(property).roomType(result).roomNumber("pub-"+result.getRoomTypeId()).floor("1").status("OCCUPIED").build());
         return result;
     }
+    /*
+     * Thao tác chính đi qua «rooms.save», «Room.builder», «type.getProperty».
+     * Đầu vào gồm «type» · loại (RoomType), «number» (String), «status» · trạng thái (String).
+     * Điểm gọi trong mã gồm «AccommodationTests.postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.located».
+     * H09267 · rooms.
+     */
     private void room(RoomType type, String number, String status) {
         rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type).roomNumber(number).floor("1").status(status).build());
     }
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «request.header», «client.send».
+     * Đầu vào gồm «path» (String), «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «AccommodationTests.list», «AccommodationTests.postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging».
+     */
     private HttpResponse<String> get(String path, String token) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + environment.getProperty("local.server.port") + path));
         if (token != null) request.header("Authorization", "Bearer " + token);
         return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «URLEncoder.encode».
+     * Đầu vào gồm «extra» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «AccommodationTests.list», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.onlyApprovedActiveCompleteAccommodationIsPublicEvenForMembers».
+     */
     private String listUrl(String extra) {
         return "/api/properties/search?q=" + URLEncoder.encode(prefix, StandardCharsets.UTF_8) + extra;
     }
+    /*
+     * Thao tác chính đi qua «get», «listUrl», «assertEquals», «response.statusCode», «response.body».
+     * Đầu vào gồm «extra» (String).
+     * Trả về «JsonNode».
+     * Điểm gọi trong mã gồm «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.mapCoordinatesComeFromApprovedProfileAndRemainOptionalForLegacyData», «AccommodationTests.onlyApprovedActiveCompleteAccommodationIsPublicEvenForMembers».
+     */
     private JsonNode list(String extra) throws Exception {
         var response = get(listUrl(extra), null);
         assertEquals(200, response.statusCode(), response.body());
         return json.readTree(response.body()).path("data");
     }
+    /*
+     * Thao tác chính đi qua «type.getProperty», «type.getRoomTypeId».
+     * Đầu vào gồm «type» · loại (RoomType).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «AccommodationTests.postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy», «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.mapCoordinatesComeFromApprovedProfileAndRemainOptionalForLegacyData».
+     */
     private String detailUrl(RoomType type) {
         return "/api/properties/" + type.getProperty().getPropertyId() + "/room-types/" + type.getRoomTypeId();
     }
 
+    /* Thao tác chính đi qua «property», «listing.getRegistration», «registration.setRegistrationDetails», «registrations.save», «type». H09272 · property_registrations, rooms, users. T00714 đối chiếu qua assertEquals, assertTrue. */
     @Test void postTemplatesUseOwnedPublicVacanciesAndExistingShareLinksReflectOccupancy() throws Exception {
         var listing = property("ACTIVE", RegistrationStatus.APPROVED);
         var registration = listing.getRegistration();
@@ -148,6 +202,7 @@ class AccommodationTests {
         assertEquals(404, get(link, null).statusCode());
     }
 
+    /* Thao tác chính đi qua «located», «type», «origin.getProperty», «room», «property». H09273 · properties. T00715 đối chiếu qua assertEquals, assertTrue. */
     @Test void radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging() throws Exception {
         var outside = located("21.04354");
         var edge = located("21.022533216059187");
@@ -195,6 +250,13 @@ class AccommodationTests {
         assertEquals(400, get("/api/properties/location/reverse?latitude=95&longitude=105.52522", null).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «property», «property.getRegistration», «registration.setRegistrationDetails», «json.writeValueAsString», «registrations.save».
+     * Đầu vào gồm «latitude» (String).
+     * Trả về «RoomType» với các giá trị trực tiếp như «type».
+     * Điểm gọi trong mã gồm «AccommodationTests.radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging», «AccommodationTests.recommendationsClarifyAndReturnOnlyCurrentEligibleRooms».
+     * H09274 · property_registrations.
+     */
     private RoomType located(String latitude) {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         var registration = property.getRegistration();
@@ -205,6 +267,7 @@ class AccommodationTests {
         return type;
     }
 
+    /* Thao tác chính đi qua «located», «property», «partialProperty.setAddress», «properties.save», «partialProperty.getRegistration». H09275 · properties, property_registrations, room_types. T00716 đối chiếu qua assertEquals, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     void recommendationsClarifyAndReturnOnlyCurrentEligibleRooms() throws Exception {
@@ -292,10 +355,22 @@ class AccommodationTests {
         assertEquals(10.0, firstResult.path("match").path("score").asDouble());
     }
 
+    /*
+     * Thao tác chính đi qua «recommend».
+     * Đầu vào gồm «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «AccommodationTests.recommendationsClarifyAndReturnOnlyCurrentEligibleRooms», «AccommodationTests.recommend».
+     */
     private HttpResponse<String> recommend(String token) throws Exception {
         return recommend(token, "Tìm phòng ở Tân Xã");
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «environment.getProperty», «request.header», «client.send».
+     * Đầu vào gồm «token» (String), «description» · mô tả (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «AccommodationTests.recommendationsClarifyAndReturnOnlyCurrentEligibleRooms», «AccommodationTests.recommend».
+     */
     private HttpResponse<String> recommend(String token, String description) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + environment.getProperty("local.server.port")
                 + "/api/properties/recommendations")).header("Content-Type", "application/json");
@@ -304,6 +379,7 @@ class AccommodationTests {
                 .build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «property», «type», «property.getRegistration», «registration.setRegistrationDetails», «json.writeValueAsString». H09278 · property_registrations. T00717 đối chiếu qua assertEquals, assertTrue. */
     @Test void mapCoordinatesComeFromApprovedProfileAndRemainOptionalForLegacyData() throws Exception {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         var type = type(property, 2000000);
@@ -332,6 +408,7 @@ class AccommodationTests {
         }
     }
 
+    /* Thao tác chính đi qua «assertEquals», «get», «environment.getProperty», «HttpRequest.BodyPublishers.ofString», «client.send». H09279 · users. T00718 đối chiếu qua assertEquals. */
     @Test void locationLookupKeepsHostAuthorizationAndValidatesPublicCoordinates() throws Exception {
         assertEquals(400,get("/api/properties/location/nearby?latitude=91&longitude=105",null).statusCode());
         String path="http://127.0.0.1:"+environment.getProperty("local.server.port")+"/api/host/property-registrations/location/resolve";
@@ -342,6 +419,7 @@ class AccommodationTests {
         assertEquals(400,client.send(HttpRequest.newBuilder(URI.create(path)).header("Content-Type","application/json").header("Authorization","Bearer "+jwt.generateTokenFromUser(host)).POST(body).build(),HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
+    /* Thao tác chính đi qua «type», «property», «assertEquals», «get», «detailUrl». H09280 · room_types, users. T00719 đối chiếu qua assertEquals, assertFalse. */
     @Test void onlyApprovedActiveCompleteAccommodationIsPublicEvenForMembers() throws Exception {
         var visible = type(property("ACTIVE", RegistrationStatus.APPROVED), 2000000);
         for (var status : List.of(RegistrationStatus.PENDING, RegistrationStatus.REJECTED, RegistrationStatus.NEEDS_SUPPLEMENT)) {
@@ -375,6 +453,7 @@ class AccommodationTests {
         assertEquals(404, get(detailUrl(visible), null).statusCode());
     }
 
+    /* Thao tác chính đi qua «property», «type», «expected.add», «type.getRoomTypeId», «room». H09281 · room_type_images. T00720 đối chiếu qua expected.add, assertEquals. */
     @Test void databasePaginationIsStableAndCountsVacanciesWithoutDuplicateRows() throws Exception {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         var expected = new ArrayList<Integer>();
@@ -402,6 +481,7 @@ class AccommodationTests {
         assertEquals(8, list("&page=99&size=2").path("totalElements").asInt());
     }
 
+    /* Thao tác chính đi qua «property», «type», «images.save», «RoomTypeImage.builder», «detailUrl». H09282 · room_type_images, properties. T00721 đối chiếu qua assertEquals. */
     @Test void imagesAndSummaryRecheckVisibilityAndCannotReadAnotherTypesImage() throws Exception {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         var type = type(property, 2100000);
@@ -422,6 +502,7 @@ class AccommodationTests {
         assertEquals(0, list("").path("totalElements").asInt());
     }
 
+    /* Thao tác chính đi qua «property», «type», «assertEquals», «list», «get». H09283 · room_types. T00722 đối chiếu qua assertEquals. */
     @Test void filtersAreAppliedBeforePaginationAndInvalidParametersReturn400() throws Exception {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         type(property, 1500000); type(property, 2500000); type(property, 3000000);
@@ -441,6 +522,7 @@ class AccommodationTests {
         assertEquals(401, client.send(post, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
+    /* Thao tác chính đi qua «property», «registrations.findById», «property.getRegistration», «registration.setRegistrationDetails», «registrations.save». H09284 · property_registrations, room_types. T00723 đối chiếu qua assertEquals. */
     @Test void searchFiltersRoomAndSharedAmenitiesBeforeCountingAndPagination() throws Exception {
         var property=property("ACTIVE",RegistrationStatus.APPROVED);
         var registration=registrations.findById(property.getRegistration().getRegistrationId()).orElseThrow();
@@ -461,6 +543,7 @@ class AccommodationTests {
         assertEquals(400,get(listUrl("&availableOnly=invalid"),null).statusCode());
     }
 
+    /* Thao tác chính đi qua «type», «property», «large.setAreaSqm», «types.save», «users.save». H09285 · room_types, users, feedbacks. T00724 đối chiếu qua assertEquals. */
     @Test void searchSortsByActualAreaAndPublicRatings() throws Exception {
         var small=type(property("ACTIVE",RegistrationStatus.APPROVED),2200000);
         var large=type(property("ACTIVE",RegistrationStatus.APPROVED),2500000);large.setAreaSqm(40F);types.save(large);
@@ -473,6 +556,7 @@ class AccommodationTests {
         assertEquals(large.getRoomTypeId().intValue(),list("&sort=rating-desc&size=1&page=1").path("items").get(0).path("roomTypeId").asInt());
     }
 
+    /* Thao tác chính đi qua «property», «registrations.findById», «property.getRegistration», «registration.setRegistrationDetails», «registrations.save». H09286 · property_registrations, property_documents, room_type_images. T00725 đối chiếu qua assertEquals, assertTrue, assertNotEquals. */
     @Test void detailSeparatesPropertyPhotosAndListsOnlyPublicRoomTypesOfThisProperty() throws Exception {
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
         var registration = registrations.findById(property.getRegistration().getRegistrationId()).orElseThrow();
@@ -507,6 +591,7 @@ class AccommodationTests {
         assertFalse(response.body().contains("private.png"));
     }
 
+    /* Thao tác chính đi qua «host.setPhoneNumber», «users.save», «property», «registrations.findById», «property.getRegistration». H09287 · users, property_registrations, room_types. T00726 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void fullDetailUsesActualFeesGalleryReviewsAndPublicRelatedRooms() throws Exception {
         host.setPhoneNumber("0981234567"); users.save(host);
         var property = property("ACTIVE", RegistrationStatus.APPROVED);
@@ -570,6 +655,7 @@ class AccommodationTests {
         assertEquals(404, get(detailUrl(type) + "/details", null).statusCode());
     }
 
+    /* Thao tác chính đi qua «type», «property», «get», «detailUrl», «assertEquals». T00727 đối chiếu qua assertEquals, assertTrue. */
     @Test void fullDetailLeavesMissingFieldsAndReviewsEmptyInsteadOfInventingFacts() throws Exception {
         var type = type(property("ACTIVE", RegistrationStatus.APPROVED), 1500000);
         var response = get(detailUrl(type) + "/details", null);
@@ -584,6 +670,7 @@ class AccommodationTests {
         assertTrue(data.path("publicContact").isNull());
     }
 
+    /* Thao tác chính đi qua «host.setPhoneNumber», «users.save», «property», «type», «registrations.findById». H09289 · users, property_registrations. T00728 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void invalidOrMissingRegistrationContactsNeverExposePrivateAccountPhone() throws Exception {
         host.setPhoneNumber("0981234567"); users.save(host);
         var property = property("ACTIVE", RegistrationStatus.APPROVED);

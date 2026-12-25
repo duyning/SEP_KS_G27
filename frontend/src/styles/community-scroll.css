@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng với nhóm bộ chọn như «.prototype-community».
+ * Được tham chiếu từ «CommunityPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-scroll.css · F00669 · docs/modules/M08.md.
+ */
 .prototype-community .community-feed-load-more {
   display: grid; justify-items: center; gap: 12px; min-height: 84px; padding: 22px 0;
   color: #475569; font-size: 14px; line-height: 1.6;

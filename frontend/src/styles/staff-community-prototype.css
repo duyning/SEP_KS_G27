@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · cộng đồng với nhóm bộ chọn như «.staff-community-prototype».
+ * Được tham chiếu từ «StaffCommunityModerationPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-community-prototype.css · F00792 · docs/modules/M08.md.
+ */
 /* Original staff moderation content styles, scoped; shared Staff shell stays unchanged. */
 .staff-community-prototype {
   --staff-sidebar-w: 260px;

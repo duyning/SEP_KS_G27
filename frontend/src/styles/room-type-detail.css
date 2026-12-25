@@ -1,3 +1,8 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · loại với nhóm bộ chọn như «.portal-modal», «.rt-detail».
+ * room-type-detail.css · F00768 · docs/modules/M05.md.
+ */
 /* Modal details are independent of the list table's column and width rules. */
 .portal-modal.rt-info-modal.rt-detail{--rtd-ink:#1d3540;--rtd-muted:#526571;--rtd-line:#e2e8f0;--rtd-action:#0f766e;display:flex;flex-direction:column;width:calc(100% - 32px);max-width:980px;max-height:calc(100dvh - 40px);padding:0;overflow:hidden;border:1px solid var(--rtd-line);border-radius:16px;background:white;font:14px/1.6 'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:var(--rtd-ink)}
 .portal-modal.rt-info-modal.rt-detail>header{position:static;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:22px 26px;border-bottom:1px solid var(--rtd-line);background:white}

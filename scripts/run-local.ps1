@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. run-local.ps1 · F01249 · docs/modules/M04.md.
+# Thực thi tác vụ chạy local hoặc kiểm tra tích hợp cho «run-local».
 param([string]$JavaHome)
 
 $ErrorActionPreference = 'Stop'

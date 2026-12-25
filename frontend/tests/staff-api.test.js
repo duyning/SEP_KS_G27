@@ -1,9 +1,16 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của vận hành qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «staff.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * staff-api.test.js · F00914 · docs/modules/M04.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { staffApi } from '../src/services/staff.js';
 const original = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, localStorage: globalThis.localStorage };
-globalThis.sessionStorage = { getItem: () => 'staff-token' };
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi vận hành. */ getItem: () => 'staff-token' };
+globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi vận hành. */ getItem: () => null };
 after(() => Object.assign(globalThis, original));
 const detail = { summary: { registrationId: 12, name: 'Real record contract', status: 'PENDING' }, photos: [], documents: [], history: [] };
 test('staff detail and binary files use authenticated implemented routes', async () => {

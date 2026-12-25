@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «citizen-identity-images.js», «rental-contracts.js».
+ * Điểm đọc đầu tiên gồm «valid».
+ * rental-contracts.test.js · F00884 · docs/modules/M03.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validIdentityImages} from '../src/services/citizen-identity-images.js';
@@ -9,6 +16,7 @@ import {
   contractPayload,
   contractText,
   contractToday,
+  contractUtilityRates,
   extractRoomUtilities,
   firstErrorStep,
   newContract,
@@ -22,7 +30,43 @@ import {
   validateContractStep,
 } from '../src/services/rental-contracts.js';
 
+test('Giá sửa chỉ áp dụng cho hợp đồng hiện tại, giữ giá 0 và dùng lại mặc định khi để trống',()=>{
+  const type={electricityPrice:3500,waterPrice:30000,waterCalculationMethod:'PER_PERSON'};
+  const draft=newContract({roomId:1,price:2000000},{},type);
+  assert.equal(draft.electricityPrice,'3500');
+  assert.equal(draft.waterPrice,'30000');
+  const changes={electricityPrice:'4200',waterPrice:'0',waterUnit:'m³'};
+  const rates=contractUtilityRates(type,'METER_BASED',changes);
+  const details={...draft,...rates};
+  const preview=buildContractModel({details,utilities:extractRoomUtilities(type)});
+  const payload=contractPayload(details);
+  assert.equal(preview.electricity.amount,4200);
+  assert.equal(preview.water.amount,0);
+  assert.equal(payload.electricityPrice,4200);
+  assert.equal(payload.waterPrice,0);
+  assert.equal(payload.waterUnit,'người');
+  assert.deepEqual(contractUtilityRates(type,null,{electricityPrice:'',waterPrice:'45000'}),
+    {electricityPrice:'3500',waterPrice:'45000',waterUnit:'người'});
+  assert.equal(newContract({roomId:2},{},type).waterPrice,'30000');
+});
+
+test('Hợp đồng dùng đơn giá và cách tính nước của từng loại phòng trước gợi ý nhà trọ',()=>{
+  const room={roomId:1,price:2000000};
+  const draft=newContract(room,{}, {electricityPrice:3500,waterPrice:30000,waterCalculationMethod:'METER_BASED'});
+  assert.ok(validateContract(draft).initialWaterReading);
+  const rates=contractUtilityRates({electricityPrice:0,waterPrice:80000,waterCalculationMethod:'PER_PERSON'},'METER_BASED');
+  const payload=contractPayload({...draft,...rates,initialWaterReading:'12'});
+  assert.equal(payload.electricityPrice,0);
+  assert.equal(payload.waterPrice,80000);
+  assert.equal(payload.waterUnit,'người');
+  assert.equal(payload.initialWaterReading,null);
+  assert.deepEqual(contractUtilityRates({waterCalculationMethod:'FIXED_PER_ROOM'},'METER_BASED'),
+    {electricityPrice:'',waterPrice:'',waterUnit:'phòng'});
+  assert.equal(contractUtilityRates({},'METER_BASED').waterUnit,'m³');
+});
+
 const officialTerms='1. Trách nhiệm của bên A\n- Tạo mọi điều kiện thuận lợi để bên B thực hiện theo hợp đồng.\n- Cung cấp nguồn điện, nước, wifi cho bên B sử dụng.\n\n2. Trách nhiệm của bên B\n- Thanh toán đầy đủ các khoản tiền theo đúng thỏa thuận.\n\n3. Trách nhiệm chung\n- Hai bên phải tạo điều kiện cho nhau thực hiện hợp đồng.';
+/* Điểm gọi chính gồm «newContract». */
 const valid=()=>({...newContract({roomId:1,price:2200000},{fullName:'Chủ trọ',phoneNumber:'0901234567'}),tenantName:'Nguyễn Văn An',tenantPhone:'0912345678',initialElectricityReading:'1250',terms:officialTerms,reviewed:true});
 
 test('computes and submits the lease end by calendar month, clamping short months',()=>{

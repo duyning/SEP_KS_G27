@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho phòng · bảng tính · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Property.java», «Room.java», «RoomSheetConnection.java», «Service.java», «UserRole.java», «UserStatus.java», «AppException.java».
+ * Được tham chiếu từ «HostRoomSheetController.java», «RoomSheetWebhookController.java», «RegistrationOtp.java», «RoomTypeAmenityId.java», «RoomSheetPoller.java», «RoomSheetSyncTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomSheetSyncService», «Wake», «changed», «State», «Column», «Inspection», «Issue».
+ * RoomSheetSyncService.java · F01844 · docs/modules/M05.md. Bảng liên quan gồm room_sheet_connections, users, properties, rooms.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.entity.Property;
@@ -36,29 +44,45 @@ import java.util.regex.Pattern;
 import static org.hlrcs.service.RoomSheetData.*;
 import static org.hlrcs.service.RoomTenancyService.SheetHistory.*;
 
+/* Cung cấp «RoomSheetSyncService» trong phạm vi phòng · bảng tính · dịch vụ. */
 @Service
 public class RoomSheetSyncService {
     @org.springframework.beans.factory.annotation.Autowired private HostPlanService hostPlans;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher liveEvents;
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Wake». */
     public record Wake() {}
+    /*
+     * Thao tác chính đi qua «realtime.record», «property.getPropertyId», «property.getOwner».
+     * Đầu vào gồm «property» (Property).
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.prepare», «RoomSheetSyncService.activate», «RoomSheetSyncService.disconnect».
+     */
     private void changed(Property property) { realtime.record("sheet.updated",property.getPropertyId(),List.of("user:"+property.getOwner().getUserId())); }
     public static final String WEBHOOK_PATH = "/api/integrations/google-drive/room-sheets";
     private static final Pattern SHEET_LINK = Pattern.compile("https://docs\\.google\\.com/spreadsheets/d/([A-Za-z0-9_-]{10,128})(?:/[^#?]*)?(?:[?#].*)?");
     private static final String MANAGED_HEADING = "TRANG THAI NESTHUB";
     private static final TypeReference<Map<Integer, Baseline>> BASELINES = new TypeReference<>() {};
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «State». */
     public record State(boolean configured, String serviceEmail, String spreadsheetUrl, String proofTab,
                         boolean active, Mapping mapping, Instant lastSyncAt, Instant nextSyncAt, String error, Summary summary,
                         boolean webhookActive) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Column». */
     public record Column(int index, String title) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Inspection». */
     public record Inspection(List<Tab> tabs, List<Column> columns) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Issue». */
     public record Issue(String room, String message) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «LeaseReview». */
     public record LeaseReview(int roomId, String room, LocalDate startDate, LocalDate endDate, String revision) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Summary». */
     public record Summary(int matchedRooms, int importedRooms, int exportedCells, int unlinkedGroups, int unlinkedRows,
                           int issueCount, List<Issue> issues, Integer managementContracts, List<LeaseReview> leaseReviews) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «LocalChange». */
     private record LocalChange(Room room, String status, java.time.LocalDate start, java.time.LocalDate end) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ManagementChange». */
     private record ManagementChange(Room room, RoomSheetManagementData.Draft draft) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý gói sử dụng. */
     private record Plan(List<Cell> writes, List<LocalChange> imports, List<ManagementChange> contracts,
                         List<ManagementChange> identityUpdates, Map<Integer, Baseline> baselines, Summary summary) {}
 
@@ -75,6 +99,11 @@ public class RoomSheetSyncService {
     private final Duration interval;
     private final String webhookUrl;
 
+    /*
+     * Khởi tạo «RoomSheetSyncService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «connections» (RoomSheetConnectionRepository), «rooms» (RoomRepository), «properties» (PropertyRepository), «users» (UserRepository), «auth» (AuthService), «hostRooms» (HostRoomsService), «tenancies» (RoomTenancyService), «rentalContracts» (RentalContractService), «google» (GoogleSheetClient), «json» (ObjectMapper), «interval» (Duration @Value(…)), «webhookUrl» (String @Value(…)).
+     * Thao tác chính đi qua «interval.compareTo», «Duration.ofSeconds», «callbackUrl».
+     */
     public RoomSheetSyncService(RoomSheetConnectionRepository connections, RoomRepository rooms, PropertyRepository properties,
                                UserRepository users, AuthService auth, HostRoomsService hostRooms, RoomTenancyService tenancies,
                                RentalContractService rentalContracts, GoogleSheetClient google,
@@ -94,12 +123,29 @@ public class RoomSheetSyncService {
         this.webhookUrl = callbackUrl(webhookUrl);
     }
 
+    /*
+     * Thao tác chính đi qua «owned», «auth.getCurrentUser», «state», «connections.findById».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «State».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomSheetController.state», «RoomSheetSyncService.state», «RoomSheetSyncService.prepare».
+     * H08842 · room_sheet_connections.
+     */
     @Transactional(readOnly = true)
     public State state(Integer propertyId) {
         owned(propertyId, auth.getCurrentUser().getUserId());
         return state(connections.findById(propertyId).orElse(null));
     }
 
+    /*
+     * Thao tác chính đi qua «hostForUpdate», «google.email», «spreadsheetId», «connections.lock», «connection.getMappingJson».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «spreadsheetUrl» (String).
+     * Trả về «State».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(connection.getMappingJson() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomSheetController.prepare».
+     * H08843 · room_sheet_connections.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public State prepare(Integer propertyId, String spreadsheetUrl) {
         hostForUpdate(propertyId);
@@ -117,6 +163,15 @@ public class RoomSheetSyncService {
         return state(connection);
     }
 
+    /*
+     * Thao tác chính đi qua «owned», «auth.getCurrentUser», «draft», «connections.findById», «verifiedTabs».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «tabId» (Integer), «headerRow» (int).
+     * Trả về «Inspection».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(tabId == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomSheetController.inspect».
+     * H08844 · room_sheet_connections.
+     */
     @Transactional(readOnly = true)
     public Inspection inspect(Integer propertyId, Integer tabId, int headerRow) {
         owned(propertyId, auth.getCurrentUser().getUserId());
@@ -127,6 +182,14 @@ public class RoomSheetSyncService {
         return new Inspection(tabs, headerColumns(connection, tab, headerRow));
     }
 
+    /*
+     * Thao tác chính đi qua «owned», «auth.getCurrentUser», «draft», «connections.findById», «tab».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «mapping» (Mapping).
+     * Trả về «Summary».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostRoomSheetController.preview».
+     * H08845 · room_sheet_connections.
+     */
     @Transactional(readOnly = true)
     public Summary preview(Integer propertyId, Mapping mapping) {
         var property = owned(propertyId, auth.getCurrentUser().getUserId());
@@ -137,6 +200,16 @@ public class RoomSheetSyncService {
         return plan(property, saved, connection.getProofTab(), input, Map.of(), Map.of(), Set.of()).summary();
     }
 
+    /*
+     * Thao tác chính đi qua «hostForUpdate», «draft», «connections.lock», «tab», «verifiedTabs».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «mapping» (Mapping).
+     * Trả về «State».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(preview.matchedRooms() == 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostRoomSheetController.activate».
+     * H08846 · room_sheet_connections.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public State activate(Integer propertyId, Mapping mapping) {
         var property = hostForUpdate(propertyId);
@@ -158,6 +231,13 @@ public class RoomSheetSyncService {
         return state(connection);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «owned», «user.getUserId», «users.findForRegistrationUpdate», «connections.lock».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomSheetController.disconnect».
+     * H08847 · users, room_sheet_connections.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void disconnect(Integer propertyId) {
         var user = auth.getCurrentUser();
@@ -167,22 +247,51 @@ public class RoomSheetSyncService {
         changed(owned(propertyId,user.getUserId()));
     }
 
+    /*
+     * Thao tác chính đi qua «google.configured», «connections.due», «Instant.now», «PageRequest.of».
+     * Trả về «List<Integer>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm dừng trong thân hàm gồm «(!google.configured()) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetPoller.poll».
+     * H08848 · room_sheet_connections.
+     */
     @Transactional(readOnly = true)
     public List<Integer> due() {
         if (!google.configured()) return List.of();
         return connections.due(Instant.now(), PageRequest.of(0, 12));
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «connections.defer», «now.plus».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomSheetPoller.poll».
+     * H08849 · room_sheet_connections.
+     */
     @Transactional
     public void deferAfterFailure(Integer propertyId) {
         var now = Instant.now();
         connections.defer(propertyId, now, now.plus(interval), "Đồng bộ gặp lỗi. NestHub sẽ thử lại ở lượt kế tiếp.");
     }
 
+    /*
+     * Thao tác chính đi qua «wake».
+     * Đầu vào gồm «channelId» (String), «channelToken» (String), «resourceId» (String), «resourceState» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «RoomSheetWebhookController.notify», «RoomSheetSyncService.wake».
+     */
     @Transactional
     public void wake(String channelId, String channelToken, String resourceId, String resourceState) {
         wake(channelId,channelToken,resourceId,resourceState,"");
     }
+    /*
+     * Thao tác chính đi qua «channelId.length», «channelToken.matches», «resourceId.isBlank», «resourceId.length», «Instant.now».
+     * Đầu vào gồm «channelId» (String), «channelToken» (String), «resourceId» (String), «resourceState» (String), «message» (String).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!message.matches(…)) → trả về sớm», «(number.signum() <= 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetWebhookController.notify», «RoomSheetSyncService.wake».
+     * H08851 · room_sheet_connections.
+     */
     @Transactional
     public void wake(String channelId, String channelToken, String resourceId, String resourceState,String message) {
         if (channelId.length() != 36 || !channelToken.matches("[a-f0-9]{64}") || resourceId.isBlank()
@@ -194,6 +303,14 @@ public class RoomSheetSyncService {
         if(connections.wakeNumbered(channelId,channelToken,resourceId,number,now)>0)liveEvents.publishEvent(new Wake());
     }
 
+    /*
+     * Thao tác chính đi qua «hostForUpdate», «connections.lock», «c.getMappingJson», «confirmedLeases.isEmpty», «connection.getLastSyncAt».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «confirmedLeases» (Map<Integer, String>).
+     * Trả về «State».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «HostRoomSheetController.sync».
+     * H08852 · room_sheet_connections.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public State syncNow(Integer propertyId, Map<Integer, String> confirmedLeases) {
         var property = hostForUpdate(propertyId);
@@ -207,6 +324,14 @@ public class RoomSheetSyncService {
         return state(connection);
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «connections.lock», «hostPlans.has», «property.getOwner», «users.findForRegistrationUpdate».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!hostPlans.has(property.getOwner().getUserId(), HostPlanService.Feature.SHEET_SYNC)) → trả về sớm», «(connection == null || connection.getNextSyncAt() == null || connection.getNextSyncAt().isAfter(Instant.now())) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetPoller.poll», «RoomSheetSyncTests.explicitStatusEchoAndSignedWebhookAreIdempotentAndOwnerScoped», «RoomSheetSyncTests.runNext».
+     * H08853 · properties, room_sheet_connections, users.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void poll(Integer propertyId) {
         var property = properties.findById(propertyId).orElse(null);
@@ -231,6 +356,12 @@ public class RoomSheetSyncService {
         synchronize(property, connection, Map.of());
     }
 
+    /*
+     * Thao tác chính đi qua «hostPlans.require», «property.getOwner», «connection.getSummaryJson», «connection.getBaselineJson», «connection.getError».
+     * Đầu vào gồm «property» (Property), «connection» (RoomSheetConnection), «confirmedLeases» (Map<Integer, String>).
+     * Điểm dừng trong thân hàm gồm «(tabs.stream().noneMatch((tab)->tab.title().equals(connection.getProofTab()))) → dừng bằng ngoại lệ», «(!input.equals(current)) → dừng bằng ngoại lệ», «(statusCell) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.syncNow», «RoomSheetSyncService.poll».
+     */
     private void synchronize(Property property, RoomSheetConnection connection, Map<Integer, String> confirmedLeases) {
         hostPlans.require(property.getOwner().getUserId(),HostPlanService.Feature.SHEET_SYNC);
         String previousSummary=connection.getSummaryJson(),previousBaseline=connection.getBaselineJson(),previousError=connection.getError();
@@ -307,6 +438,14 @@ public class RoomSheetSyncService {
         if(!Objects.equals(previousSummary,connection.getSummaryJson())||!Objects.equals(previousBaseline,connection.getBaselineJson())||previousError!=null)changed(property);
     }
 
+    /*
+     * Thao tác chính đi qua «saved.mapping», «rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc», «property.getPropertyId», «property.getOwner», «byKey.computeIfAbsent».
+     * Đầu vào gồm «property» (Property), «saved» (SavedMapping), «salt» (String), «input» (Read), «previous» (Map<Integer, Baseline>), «confirmedLeases» (Map<Integer, String>), «blockedTenantRows» (Set<Integer>).
+     * Trả về «Plan».
+     * Điểm dừng trong thân hàm gồm «(confirmedCount != confirmedLeases.size()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.preview», «RoomSheetSyncService.activate», «RoomSheetSyncService.synchronize».
+     * H08855 · rooms.
+     */
     private Plan plan(Property property, SavedMapping saved, String salt, Read input, Map<Integer, Baseline> previous,
                       Map<Integer, String> confirmedLeases, Set<Integer> blockedTenantRows) {
         var mapping = saved.mapping();
@@ -449,6 +588,12 @@ public class RoomSheetSyncService {
         return new Plan(writes, imports, contracts, identityUpdates, baselines, summary);
     }
 
+    /*
+     * Thao tác chính đi qua «OCCUPIED.equals», «room.getStatus», «room.getLeaseStartDate», «draft.start», «room.getLeaseEndDate».
+     * Đầu vào gồm «room» (Room), «draft» (RoomSheetManagementData.Draft), «issues» (List<Issue>).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.plan».
+     */
     private boolean managementAvailable(Room room, RoomSheetManagementData.Draft draft, List<Issue> issues) {
         if (OCCUPIED.equals(room.getStatus()) && room.getLeaseStartDate() != null
                 && (!room.getLeaseStartDate().equals(draft.start()) || !Objects.equals(room.getLeaseEndDate(), draft.end()))) {
@@ -463,6 +608,12 @@ public class RoomSheetSyncService {
         return true;
     }
 
+    /*
+     * Thao tác chính đi qua «source.cells», «desired.equals», «status», «cell.value», «writes.add».
+     * Đầu vào gồm «writes» (List<Cell>), «mapping» (Mapping), «source» (Source), «desired» (String).
+     * Điểm dừng trong thân hàm gồm «(!Set.of(VACANT, OCCUPIED).contains(desired)) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.plan».
+     */
     private void addWrites(List<Cell> writes, Mapping mapping, Source source, String desired) {
         if (!Set.of(VACANT, OCCUPIED).contains(desired)) return;
         for (var cell : source.cells()) {
@@ -472,6 +623,13 @@ public class RoomSheetSyncService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «saved.mapping», «mapping.columns», «tab.columns», «conflict», «google.columns».
+     * Đầu vào gồm «connection» (RoomSheetConnection), «tab» (Tab), «saved» (SavedMapping).
+     * Trả về «Read».
+     * Điểm dừng trong thân hàm gồm «(mapping.columns().stream().anyMatch((index)->index >= tab.columns())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.preview», «RoomSheetSyncService.activate», «RoomSheetSyncService.synchronize».
+     */
     private Read read(RoomSheetConnection connection, Tab tab, SavedMapping saved) {
         var mapping = saved.mapping();
         if (mapping.columns().stream().anyMatch(index -> index >= tab.columns())) throw conflict("Cột đã ánh xạ không còn tồn tại.");
@@ -479,6 +637,14 @@ public class RoomSheetSyncService {
         return RoomSheetData.read(saved, data, connection.getProofTab());
     }
 
+    /*
+     * Thao tác chính đi qua «mapping.validate», «google.headers», «connection.getSpreadsheetId», «mapping.headerRow», «mapping.columns».
+     * Đầu vào gồm «connection» (RoomSheetConnection), «tab» (Tab), «mapping» (Mapping).
+     * Trả về «SavedMapping».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(header.isBlank() || header.length() > 150) → dừng bằng ngoại lệ», «(mapping.inferred() && !MANAGED_HEADING.equals(fold(expected.get(mapping.outputColumn())))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.preview», «RoomSheetSyncService.activate».
+     */
     private SavedMapping saveHeaders(RoomSheetConnection connection, Tab tab, Mapping mapping) {
         mapping.validate();
         var headers = google.headers(connection.getSpreadsheetId(), tab, mapping.headerRow());
@@ -494,6 +660,12 @@ public class RoomSheetSyncService {
         return new SavedMapping(mapping, expected);
     }
 
+    /*
+     * Thao tác chính đi qua «google.headers», «connection.getSpreadsheetId», «headers.size», «headers.get», «header.isEmpty».
+     * Đầu vào gồm «connection» (RoomSheetConnection), «tab» (Tab), «headerRow» (int).
+     * Trả về «List<Column>» với các giá trị trực tiếp như «results».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.inspect».
+     */
     private List<Column> headerColumns(RoomSheetConnection connection, Tab tab, int headerRow) {
         var headers = google.headers(connection.getSpreadsheetId(), tab, headerRow);
         var results = new ArrayList<Column>();
@@ -504,6 +676,13 @@ public class RoomSheetSyncService {
         return results;
     }
 
+    /*
+     * Thao tác chính đi qua «google.requireEditor», «connection.getSpreadsheetId», «google.tabs», «tabs.stream», «tab.title».
+     * Đầu vào gồm «connection» (RoomSheetConnection).
+     * Trả về «List<Tab>».
+     * Điểm dừng trong thân hàm gồm «(tabs.stream().noneMatch((tab)->tab.title().equals(connection.getProofTab()))) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.inspect», «RoomSheetSyncService.preview», «RoomSheetSyncService.activate».
+     */
     private List<Tab> verifiedTabs(RoomSheetConnection connection) {
         google.requireEditor(connection.getSpreadsheetId());
         var tabs = google.tabs(connection.getSpreadsheetId());
@@ -513,6 +692,14 @@ public class RoomSheetSyncService {
         return tabs.stream().filter(tab -> !tab.title().startsWith("NestHub-")).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «tabs.stream», «entry.id», «entry.title», «entry.rows», «entry.columns».
+     * Đầu vào gồm «tabs» (List<Tab>), «tabId» (int), «headerRow» (int).
+     * Trả về «Tab» với các giá trị trực tiếp như «tab».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(tab.rows() - headerRow > GoogleSheetClient.MAX_DATA_ROWS) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.inspect», «RoomSheetSyncService.preview», «RoomSheetSyncService.activate».
+     */
     private Tab tab(List<Tab> tabs, int tabId, int headerRow) {
         var tab = tabs.stream().filter(entry -> entry.id() == tabId && !entry.title().startsWith("NestHub-")
                         && headerRow >= 1 && headerRow <= 50 && headerRow <= entry.rows() && entry.columns() > 0)
@@ -523,6 +710,12 @@ public class RoomSheetSyncService {
         return tab;
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «webhookUrl.isBlank», «connection.getNextWatchAt», «UUID.randomUUID», «google.watch».
+     * Đầu vào gồm «connection» (RoomSheetConnection).
+     * Điểm dừng trong thân hàm gồm «(webhookUrl.isBlank() || connection.getNextWatchAt() != null && connection.getNextWatchAt().isAfter(now)) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.synchronize».
+     */
     private void renewWatch(RoomSheetConnection connection) {
         var now = Instant.now();
         if (webhookUrl.isBlank() || connection.getNextWatchAt() != null && connection.getNextWatchAt().isAfter(now)) return;
@@ -541,6 +734,13 @@ public class RoomSheetSyncService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «users.findForRegistrationUpdate», «owned», «hostRooms.active».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer).
+     * Trả về «Property» với các giá trị trực tiếp như «property».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.prepare», «RoomSheetSyncService.activate», «RoomSheetSyncService.syncNow».
+     * H08864 · users.
+     */
     private Property hostForUpdate(Integer propertyId) {
         Integer ownerId = auth.getCurrentUser().getUserId();
         users.findForRegistrationUpdate(ownerId).orElseThrow(RoomSheetSyncService::notConnected);
@@ -549,11 +749,25 @@ public class RoomSheetSyncService {
         return property;
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findById», «p.getOwner».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «ownerId» · chủ sở hữu (Integer).
+     * Trả về «Property».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.state», «RoomSheetSyncService.prepare», «RoomSheetSyncService.inspect».
+     * H08865 · properties.
+     */
     private Property owned(Integer propertyId, Integer ownerId) {
         return properties.findById(propertyId).filter(p -> p.getOwner().getUserId().equals(ownerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ của bạn."));
     }
 
+    /*
+     * Thao tác chính đi qua «google.configured», «google.email», «connection.getMappingJson», «json.readValue», «connection.getSummaryJson».
+     * Đầu vào gồm «connection» (RoomSheetConnection).
+     * Trả về «State».
+     * Điểm dừng trong thân hàm gồm «(connection == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «HostRoomSheetController.state», «RoomSheetSyncService.state», «RoomSheetSyncService.prepare».
+     */
     private State state(RoomSheetConnection connection) {
         boolean configured = google.configured();
         String email = configured ? google.email() : null;
@@ -566,21 +780,50 @@ public class RoomSheetSyncService {
                 connection.getError(), summary, connection.getChannelExpiresAt() != null && connection.getChannelExpiresAt().isAfter(Instant.now()));
     }
 
+    /*
+     * Thao tác chính đi qua «connection.getMappingJson», «conflict».
+     * Đầu vào gồm «connection» (RoomSheetConnection).
+     * Trả về «RoomSheetConnection» với các giá trị trực tiếp như «connection».
+     * Điểm dừng trong thân hàm gồm «(connection.getMappingJson() != null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.inspect», «RoomSheetSyncService.preview», «RoomSheetSyncService.activate».
+     */
     private RoomSheetConnection draft(RoomSheetConnection connection) {
         if (connection.getMappingJson() != null) throw conflict("Hãy ngắt kết nối trước khi thiết lập ánh xạ mới.");
         return connection;
     }
 
+    /*
+     * Thao tác chính đi qua «SHEET_LINK.matcher», «link.strip», «match.matches», «match.group».
+     * Đầu vào gồm «link» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!match.matches()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.prepare».
+     */
     static String spreadsheetId(String link) {
         var match = SHEET_LINK.matcher(link.strip());
         if (!match.matches()) throw new BadRequestException("Nhập liên kết Google Sheets dạng docs.google.com/spreadsheets/d/…");
         return match.group(1);
     }
 
+    /*
+     * Thao tác chính đi qua «json.writeValueAsString».
+     * Đầu vào gồm «value» (Object).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.activate», «RoomSheetSyncService.synchronize».
+     */
     private String encode(Object value) {
         return json.writeValueAsString(value);
     }
 
+    /*
+     * Thao tác chính đi qua «url.isBlank», «URI.create», «parsed.getScheme», «parsed.getHost», «parsed.getUserInfo».
+     * Đầu vào gồm «url» · địa chỉ (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalArgumentException».
+     * Điểm dừng trong thân hàm gồm «(url.isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.RoomSheetSyncService».
+     */
     private static String callbackUrl(String url) {
         if (url.isBlank()) return "";
         var parsed = URI.create(url);
@@ -591,10 +834,20 @@ public class RoomSheetSyncService {
         return parsed.toASCIIString();
     }
 
+    /*
+     * Xử lý «notConnected» trong phạm vi phòng · bảng tính · dịch vụ.
+     * Trả về «ResourceNotFoundException».
+     */
     private static ResourceNotFoundException notConnected() {
         return new ResourceNotFoundException("Chưa thiết lập kết nối Google Sheets.");
     }
 
+    /*
+     * Xử lý «conflict» trong phạm vi phòng · bảng tính · dịch vụ.
+     * Đầu vào gồm «message» (String).
+     * Trả về «AppException».
+     * Điểm gọi trong mã gồm «RoomSheetSyncService.prepare», «RoomSheetSyncService.activate», «RoomSheetSyncService.syncNow».
+     */
     private static AppException conflict(String message) {
         return new AppException(message, HttpStatus.CONFLICT);
     }

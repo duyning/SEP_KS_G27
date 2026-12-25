@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «home» với nhóm bộ chọn như «.container», «.section-wrapper», «.section-header», «.section-eyebrow».
+ * home.css · F00682 · docs/modules/M04.md.
+ */
 :root {
   --primary: #0d9488;
   --primary-hover: #0f766e;

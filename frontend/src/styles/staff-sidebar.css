@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành với nhóm bộ chọn như «.portal-app», «.ssb-header», «.ssb-sidebar», «.ssb-brand-link».
+ * Được tham chiếu từ «StaffSidebar.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-sidebar.css · F00802 · docs/modules/M04.md.
+ */
 /* ==========================================================================
    NestHub Staff Portal — Compact Collapsible SaaS Sidebar (.ssb-*)
    ========================================================================== */
@@ -208,16 +214,15 @@
   gap: 4px;
 }
 
-/* Menu Item (40px height, 14px text, 3px left active indicator) */
+/* Let long labels wrap beside pending counts without clipping the text. */
 .ssb-item {
   position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 40px;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 6px 12px;
   border: 0;
   border-radius: var(--ssb-radius);
   background: transparent;
@@ -300,9 +305,9 @@
 .ssb-item-text {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 /* Notification Badges (hidden when 0) */

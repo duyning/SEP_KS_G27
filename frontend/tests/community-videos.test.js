@@ -1,9 +1,24 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community-videos.js».
+ * Điểm đọc đầu tiên gồm «file», «decoded».
+ * community-videos.test.js · F00836 · docs/modules/M08.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_POST_VIDEO_BYTES, validatePostVideos } from '../src/services/community-videos.js';
 
 const header = Uint8Array.from([0, 0, 0, 24, ...Buffer.from('ftypisom'), 0, 0, 0, 0, ...Buffer.from('isommp42')]);
+/*
+ * Xử lý «file» trong phạm vi tệp.
+ * Nhận «name = 'video.mp4'», «bytes = header», «type = 'video/mp4'» từ bên gọi.
+ */
 const file = (name = 'video.mp4', bytes = header, type = 'video/mp4') => new File([bytes], name, { type });
+/*
+ * Chuẩn hóa hoặc chuyển đổi «decoded» trong phạm vi cộng đồng.
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ */
 const decoded = async () => ({ duration: 30, width: 1920, height: 1080 });
 
 test('accepts one MP4 including portrait Full HD, with optional retained video', async () => {

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của xác minh qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «verification-detail.js».
+ * verification-detail.test.js · F00924 · docs/modules/M04.md.
+ */
 import {newestVerificationAttachments} from '../src/services/verification-detail.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {verificationLocation,attachmentSize} from '../src/services/verification-detail.js';

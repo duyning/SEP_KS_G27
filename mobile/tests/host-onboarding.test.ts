@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadTsModule».
+ * host-onboarding.test.ts · F01218 · docs/modules/M04.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «ts.transpileModule», «readFileSync», «runInNewContext».
+ * Nhận «relativePath: string», «customRequire?: (id: string) => unknown» từ bên gọi.
+ */
 function loadTsModule<T>(relativePath: string, customRequire?: (id: string) => unknown): T {
   const url = new URL(relativePath, import.meta.url);
   const code = ts.transpileModule(readFileSync(url, 'utf8'), {

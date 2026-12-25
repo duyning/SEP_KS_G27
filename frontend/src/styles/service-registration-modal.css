@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ · đăng ký với nhóm bộ chọn như «.sr-modal», «.sr-welcome», «.sr-welcome-icon», «.sr-eyebrow».
+ * service-registration-modal.css · F00784 · docs/modules/M04.md.
+ */
 .sr-modal{--sr-ink:#153e38;--sr-muted:#647970;--sr-line:#dfe8e4;--sr-action:#0f766e;color:var(--sr-ink)}
 .sr-modal .modal-container{border:1px solid #e5ece8;border-radius:20px!important;box-shadow:0 24px 90px #092e3340}
 .sr-modal .modal-header{background:#fff;border-bottom:1px solid var(--sr-line)!important}

@@ -1,3 +1,11 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho hợp đồng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «DocumentAiProperties.java», «Service.java», «AppException.java», «PropertyVerificationPrecheck.java».
+ * Được tham chiếu từ «DocumentProcessingOrchestrator.java», «DocumentIntelligenceUnitTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ContractPdfExportService», «PdfExportResult», «exportToPdf», «tryLibreOffice», «resolveLibreOfficeBinary», «renderPdfWithPdfBox», «LoadedFont».
+ * ContractPdfExportService.java · F01424 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.generator;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -25,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+/* Cung cấp «ContractPdfExportService» trong phạm vi hợp đồng · dịch vụ. */
 /**
  * Converts rendered DOCX contracts to PDF.
  * Prefers LibreOffice headless when configured/available for pixel-perfect Word layout,
@@ -34,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 public class ContractPdfExportService {
     private static final Logger log = LoggerFactory.getLogger(ContractPdfExportService.class);
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «PdfExportResult». */
     public record PdfExportResult(byte[] pdfBytes, String renderer) {}
 
     private static final List<String> CANDIDATE_UNICODE_FONTS = List.of(
@@ -48,10 +58,21 @@ public class ContractPdfExportService {
 
     private final DocumentAiProperties properties;
 
+    /*
+     * Khởi tạo «ContractPdfExportService» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «properties» (DocumentAiProperties).
+     */
     public ContractPdfExportService(DocumentAiProperties properties) {
         this.properties = properties;
     }
 
+    /*
+     * Thao tác chính đi qua «tryLibreOffice», «renderPdfWithPdfBox».
+     * Đầu vào gồm «docxBytes» (byte[]), «renderedTextPreview» (String).
+     * Trả về «PdfExportResult».
+     * Điểm dừng trong thân hàm gồm «(libreOfficePdf != null && libreOfficePdf.length > 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «DocumentProcessingOrchestrator.generateContractDocument».
+     */
     public PdfExportResult exportToPdf(byte[] docxBytes, String renderedTextPreview) {
         byte[] libreOfficePdf = tryLibreOffice(docxBytes);
         if (libreOfficePdf != null && libreOfficePdf.length > 0) {
@@ -60,6 +81,13 @@ public class ContractPdfExportService {
         return new PdfExportResult(renderPdfWithPdfBox(renderedTextPreview), "PDFBOX_FALLBACK");
     }
 
+    /*
+     * Thao tác chính đi qua «resolveLibreOfficeBinary», «Files.createTempDirectory», «tempDir.resolve», «Files.write», «tempDir.toAbsolutePath».
+     * Đầu vào gồm «docxBytes» (byte[]).
+     * Trả về «byte[]» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(docxBytes == null || docxBytes.length == 0) → trả về sớm», «(binary == null) → trả về sớm», «(process.exitValue() == 0 && Files.exists(pdfPath)) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.exportToPdf».
+     */
     private byte[] tryLibreOffice(byte[] docxBytes) {
         if (docxBytes == null || docxBytes.length == 0) return null;
         String binary = resolveLibreOfficeBinary();
@@ -108,6 +136,12 @@ public class ContractPdfExportService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «properties.getPdf», «configured.isBlank», «configured.strip».
+     * Trả về «String» với các giá trị trực tiếp như «candidate», «null».
+     * Điểm dừng trong thân hàm gồm «(configured != null && !configured.isBlank() && new File(configured.strip()).isFile()) → trả về sớm», «(new File(candidate).isFile()) → trả về sớm».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.tryLibreOffice».
+     */
     private String resolveLibreOfficeBinary() {
         String configured = properties.getPdf().getLibreofficePath();
         if (configured != null && !configured.isBlank() && new File(configured.strip()).isFile()) {
@@ -126,6 +160,13 @@ public class ContractPdfExportService {
         return null;
     }
 
+    /*
+     * Thao tác chính đi qua «textContent.isBlank», «loadBestFont», «loaded.font», «loaded.unicodeSupported», «pageSize.getWidth».
+     * Đầu vào gồm «textContent» (String).
+     * Trả về «byte[]».
+     * Có nhánh phát sinh «AppException».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.exportToPdf».
+     */
     public byte[] renderPdfWithPdfBox(String textContent) {
         String safeBody = (textContent == null || textContent.isBlank())
                 ? "HỢP ĐỒNG THUÊ PHÒNG TRỌ - NESTHUB"
@@ -175,8 +216,15 @@ public class ContractPdfExportService {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «LoadedFont». */
     private record LoadedFont(PDFont font, boolean unicodeSupported) {}
 
+    /*
+     * Thao tác chính đi qua «file.isFile», «PDType0Font.load».
+     * Đầu vào gồm «doc» (PDDocument).
+     * Trả về «LoadedFont».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.renderPdfWithPdfBox».
+     */
     private static LoadedFont loadBestFont(PDDocument doc) {
         for (String path : CANDIDATE_UNICODE_FONTS) {
             File file = new File(path);
@@ -189,6 +237,11 @@ public class ContractPdfExportService {
         return new LoadedFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), false);
     }
 
+    /*
+     * Thao tác chính đi qua «line.isBlank», «out.add», «line.split», «current.isEmpty», «safeStringWidth».
+     * Đầu vào gồm «line» (String), «font» (PDFont), «fontSize» (float), «maxWidth» (float), «out» (List<String>).
+     * Điểm gọi trong mã gồm «ContractPdfExportService.renderPdfWithPdfBox».
+     */
     private static void wrapLine(String line, PDFont font, float fontSize, float maxWidth, List<String> out) throws IOException {
         if (line.isBlank()) {
             out.add("");
@@ -209,6 +262,12 @@ public class ContractPdfExportService {
         if (!current.isEmpty()) out.add(current.toString());
     }
 
+    /*
+     * Thao tác chính đi qua «font.getStringWidth», «sanitizeForFont», «text.length».
+     * Đầu vào gồm «text» (String), «font» (PDFont), «fontSize» (float).
+     * Trả về «float».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.wrapLine».
+     */
     private static float safeStringWidth(String text, PDFont font, float fontSize) {
         try {
             return font.getStringWidth(sanitizeForFont(text, font)) / 1000f * fontSize;
@@ -217,6 +276,13 @@ public class ContractPdfExportService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «text.length», «text.charAt», «Character.isISOControl», «font.encode», «sb.append».
+     * Đầu vào gồm «text» (String), «font» (PDFont).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(Character.isISOControl(ch)) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.renderPdfWithPdfBox», «ContractPdfExportService.safeStringWidth».
+     */
     private static String sanitizeForFont(String text, PDFont font) {
         StringBuilder sb = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
@@ -232,6 +298,12 @@ public class ContractPdfExportService {
         return sb.toString();
     }
 
+    /*
+     * Thao tác chính đi qua «Normalizer.normalize».
+     * Đầu vào gồm «value» (String).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «ContractPdfExportService.renderPdfWithPdfBox».
+     */
     private static String stripVietnameseDiacritics(String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")

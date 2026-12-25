@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của chủ trọ qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «host-navigation.js».
+ * Điểm đọc đầu tiên gồm «read».
+ * host-sidebar-redesign.test.js · F00854 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,6 +13,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('HOST_NAV_GROUPS matches exact 4-group compact Host Portal menu hierarchy and pinned bottom nav', async () => {
@@ -30,6 +41,7 @@ test('HOST_NAV_GROUPS matches exact 4-group compact Host Portal menu hierarchy a
     [
       ['Bảng điều khiển', '/host'],
       ['Gói sử dụng', '/host/plan'],
+      ['Quảng cáo', '/host/advertisements'],
     ]
   );
 
@@ -169,9 +181,9 @@ test('HostSidebar, useHostSidebarBadges, PortalLayout, HostPropertyPage, and CSS
   assert.match(layout, /persistHostSidebarCollapsed/);
   assert.match(layout, /host-sidebar-collapsed/);
   assert.match(layout, /useHostSidebarBadges/);
-  // Staff & Admin sidebars remain intact in PortalLayout
-  assert.match(layout, /XÁC MINH & KIỂM DUYỆT/);
-  assert.match(layout, /Gói chủ trọ/);
+  // Staff & Admin sidebars remain wired independently in PortalLayout
+  assert.match(layout, /<StaffSidebar/);
+  assert.match(layout, /<AdminSidebar/);
 
   // Real badge hook fetches backend APIs with zero hardcoded positive defaults
   assert.match(badgesHook, /notificationSummary/);

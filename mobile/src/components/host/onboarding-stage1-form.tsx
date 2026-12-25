@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý đăng ký mới.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «profile-ui.tsx», «auth.ts», «host-onboarding-upload.ts», «host-onboarding.ts».
+ * Được tham chiếu từ «become-host.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «OnboardingStage1FormProps», «OnboardingStage1Form», «renderIdentitySlot».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * onboarding-stage1-form.tsx · F01058 · docs/modules/M04.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -23,6 +32,7 @@ import {
 } from '@/services/host-onboarding';
 import { identityPreviewSource } from '@/services/host-onboarding-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký mới. */
 interface OnboardingStage1FormProps {
   user: AuthUser;
   token: string;
@@ -38,6 +48,12 @@ interface OnboardingStage1FormProps {
   onRemoveIdentity: (side: OnboardingIdentitySide) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isPhoneVerified», «!isPhoneVerified», «draft.agreementAccepted».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «renderIdentitySlot».
+ * Trả về cây giao diện cho React render.
+ */
 export function OnboardingStage1Form({
   user,
   token,
@@ -56,6 +72,14 @@ export function OnboardingStage1Form({
   const canPreviewServerFront = Boolean(!front && account?.hasIdentityImage && account?.applicationId && token);
   const canPreviewServerBack = Boolean(!back && account?.hasIdentityBackImage && account?.applicationId && token);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «hasImage», «localAsset», «isBusy».
+   * Nhận «side: OnboardingIdentitySide», «title: string», «localAsset: OnboardingIdentityAsset | null», «hasServerImage: boolean», «canPreviewServer: boolean», «errorText?: string» từ bên gọi.
+   * Điểm gọi chính gồm «Boolean», «identityPreviewSource».
+   * Trả về cây giao diện cho React render.
+   * Điểm gọi trong mã gồm «OnboardingStage1Form».
+   * H04544 được tham chiếu từ OnboardingStage1Form.
+   */
   const renderIdentitySlot = (
     side: OnboardingIdentitySide,
     title: string,
@@ -97,7 +121,7 @@ export function OnboardingStage1Form({
             <AnimatedPressable
               accessibilityLabel={`Xóa ảnh ${title}`}
               style={s.removeImgBtn}
-              onPress={() => onRemoveIdentity(side)}
+              /* hiển thị phụ thuộc nhánh của localAsset. E05071. */ onPress={() => onRemoveIdentity(side)}
             >
               <Feather name="trash-2" size={14} color="#FFFFFF" />
               <Text style={s.removeImgText}>Xóa</Text>
@@ -130,7 +154,7 @@ export function OnboardingStage1Form({
             disabled={Boolean(pickingSide)}
             accessibilityLabel={`Chụp ảnh ${title}`}
             style={s.idActionBtn}
-            onPress={() => onPickIdentity(side, 'camera')}
+            /* khóa khi Boolean(pickingSide). E05072. */ onPress={() => onPickIdentity(side, 'camera')}
           >
             <Feather name="camera" size={15} color={c.primary} />
             <Text style={s.idActionText}>{hasImage ? 'Chụp lại' : 'Chụp ảnh'}</Text>
@@ -141,7 +165,7 @@ export function OnboardingStage1Form({
             disabled={Boolean(pickingSide)}
             accessibilityLabel={`Chọn từ thư viện ${title}`}
             style={s.idActionBtn}
-            onPress={() => onPickIdentity(side, 'library')}
+            /* khóa khi Boolean(pickingSide). E05073. */ onPress={() => onPickIdentity(side, 'library')}
           >
             <Feather name="image" size={15} color={c.primary} />
             <Text style={s.idActionText}>{hasImage ? 'Đổi ảnh' : 'Thư viện'}</Text>
@@ -173,7 +197,7 @@ export function OnboardingStage1Form({
           <AnimatedPressable
             scaleTo={0.97}
             accessibilityLabel="Cập nhật hồ sơ cá nhân"
-            onPress={() => router.push('/account/edit')}
+            /* onPress của AnimatedPressable chuyển tới router.push. E05074. */ onPress={() => router.push('/account/edit')}
           >
             <Text style={s.editLink}>Sửa hồ sơ</Text>
           </AnimatedPressable>
@@ -228,7 +252,7 @@ export function OnboardingStage1Form({
             scaleTo={0.98}
             accessibilityLabel="Xác minh số điện thoại qua OTP"
             style={s.verifyBtn}
-            onPress={onOpenPhoneVerify}
+            /* hiển thị phụ thuộc nhánh của !isPhoneVerified. E05075. Tra nơi truyền E03781. */ onPress={onOpenPhoneVerify}
           >
             <Feather name="smartphone" size={16} color="#FFFFFF" />
             <Text style={s.verifyBtnText}>Xác minh số điện thoại ngay</Text>
@@ -238,7 +262,7 @@ export function OnboardingStage1Form({
             scaleTo={0.98}
             accessibilityLabel="Đổi và xác minh lại số điện thoại"
             style={s.reverifyLink}
-            onPress={onOpenPhoneVerify}
+            /* hiển thị phụ thuộc nhánh của !isPhoneVerified. E05076. Tra nơi truyền E03781. */ onPress={onOpenPhoneVerify}
           >
             <Feather name="refresh-cw" size={13} color={c.primary} />
             <Text style={s.reverifyText}>Đổi / xác minh số khác</Text>
@@ -291,7 +315,7 @@ export function OnboardingStage1Form({
           placeholder="Tùy chọn: Giới thiệu ngắn về nhà trọ, thời gian thuận tiện liên hệ thẩm định..."
           placeholderTextColor={c.textMuted}
           value={draft.introduction}
-          onChangeText={value => onUpdateDraft({ introduction: value })}
+          /* «Tùy chọn: Giới thiệu ngắn về nhà trọ, thời gian thuận tiện liên hệ thẩm định...» · điểm xử lý onUpdateDraft. E05077. Tra nơi truyền E03780. */ onChangeText={value => onUpdateDraft({ introduction: value })}
           maxLength={INTRODUCTION_MAX_LENGTH}
         />
         <InlineError message={errors.introduction} />
@@ -304,7 +328,7 @@ export function OnboardingStage1Form({
           accessibilityState={{ checked: draft.agreementAccepted }}
           accessibilityLabel="Đồng ý điều khoản đối tác NestHub"
           style={s.checkboxRow}
-          onPress={() => onUpdateDraft({ agreementAccepted: !draft.agreementAccepted })}
+          /* onPress của AnimatedPressable chuyển tới onUpdateDraft. E05078. Tra nơi truyền E03780. */ onPress={() => onUpdateDraft({ agreementAccepted: !draft.agreementAccepted })}
         >
           <Feather
             name={draft.agreementAccepted ? 'check-square' : 'square'}

@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «auth-context.tsx», «services-api.ts», «services-marketplace.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «services.tsx», «[serviceId].tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ServiceFilterSheetProps», «ServiceFilterSheet», «ServiceContactSheet», «openUrl», «ServiceRequestSheet», «dateOptions», «handleSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * service-sheets.tsx · F01108 · docs/modules/M04.md. Các thao tác có thể đi qua A00377.
+ */
 import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -49,6 +58,7 @@ const SVC_INK = '#173B33';
 const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · bảng tính. */
 export interface ServiceFilterSheetProps {
   visible: boolean;
   categories: readonly ServiceCategory[];
@@ -59,6 +69,12 @@ export interface ServiceFilterSheetProps {
   onApply: (next: { area: string; categoryId: number | 'all'; sort: ServiceSortKey }) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «reduceMotion», «FadeIn.duration», «FadeOut.duration», «easing».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceFilterSheet({
   visible,
   categories,
@@ -69,21 +85,24 @@ export function ServiceFilterSheet({
   onApply,
 }: ServiceFilterSheetProps) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «area» được cập nhật qua «setArea». */
   const [area, setArea] = useState(currentArea);
+  /* Trạng thái «categoryId» được cập nhật qua «setCategoryId». */
   const [categoryId, setCategoryId] = useState<number | 'all'>(currentCategoryId);
+  /* Trạng thái «sort» được cập nhật qua «setSort». */
   const [sort, setSort] = useState<ServiceSortKey>(currentSort);
 
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="none" /* onRequestClose của Modal chuyển tới onClose. E05910. Tra nơi truyền E03751. */ onRequestClose={onClose}>
       <View style={s.modalRoot}>
         <Animated.View
           entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05911. Tra nơi truyền E03751. */ onPress={onClose} />
         </Animated.View>
 
         <Animated.View
@@ -94,7 +113,7 @@ export function ServiceFilterSheet({
           <View style={s.handleWrap}><View style={s.handle} /></View>
           <View style={s.header}>
             <Text style={s.title}>Bộ lọc dịch vụ</Text>
-            <AnimatedPressable style={s.closeBtn} accessibilityLabel="Đóng bộ lọc" onPress={onClose}>
+            <AnimatedPressable style={s.closeBtn} accessibilityLabel="Đóng bộ lọc" /* onPress của AnimatedPressable chuyển tới onClose. E05912. Tra nơi truyền E03751. */ onPress={onClose}>
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -109,7 +128,7 @@ export function ServiceFilterSheet({
                     key={opt.id}
                     scaleTo={0.96}
                     style={[s.chip, active && s.chipActive]}
-                    onPress={() => {
+                    /* cập nhật qua setArea. E05913 → H04970. */ onPress={() => {
                       void triggerHaptic('selection');
                       setArea(opt.id);
                     }}
@@ -125,7 +144,7 @@ export function ServiceFilterSheet({
               <AnimatedPressable
                 scaleTo={0.96}
                 style={[s.chip, categoryId === 'all' && s.chipActive]}
-                onPress={() => {
+                /* cập nhật qua setCategoryId. E05914 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setCategoryId('all');
                 }}
@@ -139,7 +158,7 @@ export function ServiceFilterSheet({
                     key={cat.categoryId}
                     scaleTo={0.96}
                     style={[s.chip, active && s.chipActive]}
-                    onPress={() => {
+                    /* cập nhật qua setCategoryId. E05915 → H04970. */ onPress={() => {
                       void triggerHaptic('selection');
                       setCategoryId(cat.categoryId);
                     }}
@@ -159,7 +178,7 @@ export function ServiceFilterSheet({
                     key={opt.id}
                     scaleTo={0.96}
                     style={[s.chip, active && s.chipActive]}
-                    onPress={() => {
+                    /* cập nhật qua setSort. E05916 → H04970. */ onPress={() => {
                       void triggerHaptic('selection');
                       setSort(opt.id);
                     }}
@@ -174,7 +193,7 @@ export function ServiceFilterSheet({
           <View style={s.actionsRow}>
             <AnimatedPressable
               style={s.secondaryBtn}
-              onPress={() => {
+              /* cập nhật qua setArea, setCategoryId, setSort. E05917 → H04970. */ onPress={() => {
                 void triggerHaptic('selection');
                 setArea('all');
                 setCategoryId('all');
@@ -185,7 +204,7 @@ export function ServiceFilterSheet({
             </AnimatedPressable>
             <AnimatedPressable
               style={s.primaryBtn}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới triggerHaptic, onApply, onClose. E05918 → H04970. Tra nơi truyền E03752, E03751. */ onPress={() => {
                 void triggerHaptic('selection');
                 onApply({ area, categoryId, sort });
                 onClose();
@@ -200,6 +219,12 @@ export function ServiceFilterSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!service».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «service.contactPhone.replace», «reduceMotion», «FadeIn.duration», «FadeOut.duration», «easing».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceContactSheet({
   service,
   onClose,
@@ -214,6 +239,12 @@ export function ServiceContactSheet({
   const insets = useSafeAreaInsets();
   if (!service) return null;
 
+  /*
+   * Điểm gọi chính gồm «Linking.openURL», «Alert.alert».
+   * Nhận «url: string» từ bên gọi.
+   * Xử lý lỗi qua «catch».
+   * H04923 nhận thao tác từ E05922, E05923.
+   */
   const openUrl = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -225,14 +256,14 @@ export function ServiceContactSheet({
   const normalizedPhone = service.contactPhone?.replace(/[\s.()-]/g, '');
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent animationType="none" /* onRequestClose của Modal chuyển tới onClose. E05919. Tra nơi truyền E03753, E04478. */ onRequestClose={onClose}>
       <View style={s.modalRoot}>
         <Animated.View
           entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05920. Tra nơi truyền E03753, E04478. */ onPress={onClose} />
         </Animated.View>
         <Animated.View
           entering={SlideInDown.duration(230).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
@@ -247,7 +278,7 @@ export function ServiceContactSheet({
                 {service.providerName} · {service.serviceName}
               </Text>
             </View>
-            <AnimatedPressable style={s.closeBtn} onPress={onClose} accessibilityLabel="Đóng">
+            <AnimatedPressable style={s.closeBtn} /* onPress của AnimatedPressable chuyển tới onClose. E05921. Tra nơi truyền E03753, E04478. */ onPress={onClose} accessibilityLabel="Đóng">
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -256,7 +287,7 @@ export function ServiceContactSheet({
             {Boolean(normalizedPhone) && (
               <AnimatedPressable
                 style={s.contactRow}
-                onPress={() => {
+                /* hiển thị phụ thuộc Boolean(normalizedPhone). E05922 → H04970, H04923. */ onPress={() => {
                   void triggerHaptic('light');
                   void openUrl(`tel:${normalizedPhone}`);
                 }}
@@ -273,7 +304,7 @@ export function ServiceContactSheet({
             {Boolean(service.contactEmail) && (
               <AnimatedPressable
                 style={s.contactRow}
-                onPress={() => {
+                /* hiển thị phụ thuộc Boolean(service.contactEmail). E05923 → H04970, H04923. */ onPress={() => {
                   void triggerHaptic('light');
                   void openUrl(`mailto:${service.contactEmail}`);
                 }}
@@ -290,7 +321,7 @@ export function ServiceContactSheet({
             {Boolean(onRequestService) && !isOwner && (
               <AnimatedPressable
                 style={[s.primaryBtn, { marginTop: 4 }]}
-                onPress={() => {
+                /* hiển thị phụ thuộc Boolean(onRequestService) && !isOwner. E05924. Tra nơi truyền E03753, E04478. */ onPress={() => {
                   onClose();
                   onRequestService?.();
                 }}
@@ -306,6 +337,13 @@ export function ServiceContactSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !service», «Platform.OS === 'ios'», «opt.isToday».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo []».
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useAuth», «buildSelectableDates», «useState», «useRef», «reduceMotion».
+ * Trả về cây giao diện cho React render.
+ */
 export function ServiceRequestSheet({
   visible,
   service,
@@ -319,20 +357,38 @@ export function ServiceRequestSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  /* Tính lại «dateOptions» với danh sách phụ thuộc rỗng. */
+  /* Điểm gọi chính gồm «buildSelectableDates». */
   const dateOptions = useMemo(() => buildSelectableDates(undefined, 14), []);
 
+  /* Trạng thái «contactName» được cập nhật qua «setContactName». */
   const [contactName, setContactName] = useState(user?.fullName || '');
+  /* Trạng thái «contactPhone» được cập nhật qua «setContactPhone». */
   const [contactPhone, setContactPhone] = useState(user?.phoneNumber || '');
+  /* Trạng thái «address» · địa chỉ được cập nhật qua «setAddress». */
   const [address, setAddress] = useState('');
+  /* Trạng thái «date» · ngày được cập nhật qua «setDate». */
   const [date, setDate] = useState(dateOptions[1]?.dateStr || dateOptions[0]?.dateStr || '');
+  /* Trạng thái «time» được cập nhật qua «setTime». */
   const [time, setTime] = useState('09:00');
+  /* Trạng thái «description» · mô tả được cập nhật qua «setDescription». */
   const [description, setDescription] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K04996 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError». K04997 · Nơi đặt lại gồm handleSubmit. */
   const [error, setError] = useState<string | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   if (!visible || !service) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || busy», «!valid.ok», «err instanceof Error».
+   * Điểm gọi chính gồm «validateServiceRequestForm», «serviceApi.submitRequest», «triggerHaptic», «onSubmitted».
+   * Các lời gọi cập nhật gồm «setError», «setBusy».
+   * Xử lý lỗi qua «err».
+   * H04926 nhận thao tác từ E05935.
+   */
   const handleSubmit = async () => {
     if (lockRef.current || busy) return;
     const valid = validateServiceRequestForm({
@@ -376,7 +432,7 @@ export function ServiceRequestSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05925. Tra nơi truyền E03755, E04480. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -389,7 +445,7 @@ export function ServiceRequestSheet({
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={() => { if (!busy) onClose(); }} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05926. Tra nơi truyền E03755, E04480. */ onPress={() => { if (!busy) onClose(); }} />
         </Animated.View>
         <Animated.View
           entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
@@ -402,7 +458,7 @@ export function ServiceRequestSheet({
               <Text style={s.title}>Gửi yêu cầu dịch vụ</Text>
               <Text style={s.sub} numberOfLines={1}>{service.serviceName}</Text>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy. E05927. Tra nơi truyền E03755, E04480. */ onPress={onClose}>
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -424,7 +480,7 @@ export function ServiceRequestSheet({
                     key={opt.dateStr}
                     scaleTo={0.95}
                     style={[s.dateChip, active && s.chipActive]}
-                    onPress={() => setDate(opt.dateStr)}
+                    /* cập nhật qua setDate. E05928. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDate(opt.dateStr)}
                   >
                     <Text style={[s.dateChipTop, active && s.chipTextActive]}>
                       {opt.isToday ? 'Hôm nay' : opt.weekdayLabel}
@@ -446,7 +502,7 @@ export function ServiceRequestSheet({
                     key={slot}
                     scaleTo={0.96}
                     style={[s.chip, active && s.chipActive]}
-                    onPress={() => setTime(slot)}
+                    /* cập nhật qua setTime. E05929. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setTime(slot)}
                   >
                     <Text style={[s.chipText, active && s.chipTextActive]}>{slot}</Text>
                   </AnimatedPressable>
@@ -457,7 +513,7 @@ export function ServiceRequestSheet({
             <Text style={s.label}>Họ tên liên hệ *</Text>
             <TextInput
               value={contactName}
-              onChangeText={setContactName}
+              /* «Nhập họ tên của bạn» · cập nhật qua setContactName. E05930. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setContactName}
               maxLength={100}
               placeholder="Nhập họ tên của bạn"
               placeholderTextColor={c.placeholder}
@@ -467,7 +523,7 @@ export function ServiceRequestSheet({
             <Text style={s.label}>Số điện thoại liên hệ *</Text>
             <TextInput
               value={contactPhone}
-              onChangeText={setContactPhone}
+              /* «VD: …» · cập nhật qua setContactPhone. E05931. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setContactPhone}
               keyboardType="phone-pad"
               maxLength={20}
               placeholder="VD: 0912345678"
@@ -478,7 +534,7 @@ export function ServiceRequestSheet({
             <Text style={s.label}>Địa chỉ thực hiện</Text>
             <TextInput
               value={address}
-              onChangeText={setAddress}
+              /* «Số phòng, tên nhà trọ, thôn/xã tại Hòa Lạc» · cập nhật qua setAddress. E05932. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setAddress}
               maxLength={500}
               placeholder="Số phòng, tên nhà trọ, thôn/xã tại Hòa Lạc"
               placeholderTextColor={c.placeholder}
@@ -489,7 +545,7 @@ export function ServiceRequestSheet({
             <TextInput
               multiline
               value={description}
-              onChangeText={setDescription}
+              /* «Mô tả chi tiết nhu cầu của bạn để nhà cung cấp báo giá và chuẩn bị...» · cập nhật qua setDescription. E05933. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setDescription}
               maxLength={2000}
               placeholder="Mô tả chi tiết nhu cầu của bạn để nhà cung cấp báo giá và chuẩn bị..."
               placeholderTextColor={c.placeholder}
@@ -506,13 +562,13 @@ export function ServiceRequestSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable disabled={busy} style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.secondaryBtn} /* khóa khi busy. E05934. Tra nơi truyền E03755, E04480. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy}
               style={[s.primaryBtn, busy && { opacity: 0.7 }]}
-              onPress={handleSubmit}
+              /* khóa khi busy · xét lockRef.current || busy · cập nhật qua setError, setBusy. E05935 → H04926. Tra nơi truyền E03756, E04481. Đích có thể có A00377. */ onPress={handleSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -528,6 +584,12 @@ export function ServiceRequestSheet({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !service», «Platform.OS === 'ios'», «busy».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «useRef», «reduceMotion», «FadeIn.duration», «FadeOut.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function ReportServiceSheet({
   visible,
   service,
@@ -540,15 +602,27 @@ export function ReportServiceSheet({
   onReported: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «reasonPreset» được cập nhật qua «setReasonPreset». */
   const [reasonPreset, setReasonPreset] = useState<string>(SERVICE_REPORT_REASON_PRESETS[0]);
+  /* Trạng thái «details» được cập nhật qua «setDetails». */
   const [details, setDetails] = useState('');
+  /* Trạng thái «images» được cập nhật qua «setImages». K05002 · Nơi đặt lại gồm pickImage. */
   const [images, setImages] = useState<LocalMediaFile[]>([]);
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «handleSubmit». K05003 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmit. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «handleSubmit». K05004 · Nơi đặt lại gồm handleSubmit. */
   const [error, setError] = useState<string | null>(null);
+  /* Giữ «lockRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lockRef = useRef(false);
 
   if (!visible || !service) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «images.length >= 5 || busy», «!perm.granted», «picked.canceled || !picked.assets.length».
+   * Điểm gọi chính gồm «ImagePicker.requestMediaLibraryPermissionsAsync», «Alert.alert», «ImagePicker.launchImageLibraryAsync», «picked.assets.map», «Date.now», «slice».
+   * Các lời gọi cập nhật gồm «setImages».
+   * H04928 nhận thao tác từ E05941.
+   */
   const pickImage = async () => {
     if (images.length >= 5 || busy) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -572,6 +646,13 @@ export function ReportServiceSheet({
     setImages(prev => [...prev, ...added].slice(0, 5));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «lockRef.current || busy», «!valid.ok», «err instanceof Error».
+   * Điểm gọi chính gồm «validateServiceComplaintForm», «serviceApi.submitComplaint», «triggerHaptic», «onReported».
+   * Các lời gọi cập nhật gồm «setError», «setBusy».
+   * Xử lý lỗi qua «err».
+   * H04929 nhận thao tác từ E05944.
+   */
   const handleSubmit = async () => {
     if (lockRef.current || busy) return;
     const valid = validateServiceComplaintForm({
@@ -605,7 +686,7 @@ export function ReportServiceSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => { if (!busy) onClose(); }}
+      /* onRequestClose của Modal chuyển tới onClose. E05936. Tra nơi truyền E04482. */ onRequestClose={() => { if (!busy) onClose(); }}
     >
       <KeyboardAvoidingView
         style={s.modalRoot}
@@ -616,7 +697,7 @@ export function ReportServiceSheet({
           exiting={FadeOut.duration(140).reduceMotion(ReduceMotion.System)}
           style={s.backdrop}
         >
-          <Pressable style={{ flex: 1 }} onPress={() => { if (!busy) onClose(); }} />
+          <Pressable style={{ flex: 1 }} /* onPress của Pressable chuyển tới onClose. E05937. Tra nơi truyền E04482. */ onPress={() => { if (!busy) onClose(); }} />
         </Animated.View>
         <Animated.View
           entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System)}
@@ -629,7 +710,7 @@ export function ReportServiceSheet({
               <Text style={s.title}>Báo cáo dịch vụ</Text>
               <Text style={s.sub} numberOfLines={1}>{service.serviceName}</Text>
             </View>
-            <AnimatedPressable disabled={busy} style={s.closeBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.closeBtn} /* khóa khi busy. E05938. Tra nơi truyền E04482. */ onPress={onClose}>
               <Feather name="x" size={18} color={SVC_INK} />
             </AnimatedPressable>
           </View>
@@ -644,7 +725,7 @@ export function ReportServiceSheet({
                     key={preset}
                     scaleTo={0.96}
                     style={[s.chip, active && s.chipDangerActive]}
-                    onPress={() => setReasonPreset(preset)}
+                    /* cập nhật qua setReasonPreset. E05939. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReasonPreset(preset)}
                   >
                     <Text style={[s.chipText, active && { color: c.error, fontWeight: '700' }]}>
                       {preset}
@@ -659,7 +740,7 @@ export function ReportServiceSheet({
               multiline
               editable={!busy}
               value={details}
-              onChangeText={setDetails}
+              /* «Mô tả cụ thể vấn đề bạn gặp phải để đội ngũ NestHub xác minh...» · cập nhật qua setDetails. E05940. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setDetails}
               maxLength={2800}
               placeholder="Mô tả cụ thể vấn đề bạn gặp phải để đội ngũ NestHub xác minh..."
               placeholderTextColor={c.placeholder}
@@ -670,7 +751,7 @@ export function ReportServiceSheet({
             <View style={s.photoHeaderRow}>
               <Text style={s.label}>Ảnh minh chứng ({images.length}/5)</Text>
               {images.length < 5 && (
-                <AnimatedPressable style={s.addPhotoBtn} onPress={pickImage}>
+                <AnimatedPressable style={s.addPhotoBtn} /* hiển thị phụ thuộc images.length < 5 · xét images.length >= 5 || busy · cập nhật qua setImages. E05941 → H04928. */ onPress={pickImage}>
                   <Feather name="image" size={14} color={SVC_TEAL} />
                   <Text style={s.addPhotoText}>Thêm ảnh</Text>
                 </AnimatedPressable>
@@ -683,7 +764,7 @@ export function ReportServiceSheet({
                     <Image source={{ uri: img.uri }} style={s.photoThumb} contentFit="cover" />
                     <Pressable
                       style={s.removePhotoBtn}
-                      onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
+                      /* hiển thị phụ thuộc images.length > 0 · cập nhật qua setImages. E05942. */ onPress={() => setImages(prev => prev.filter((_, i) => i !== idx))}
                     >
                       <Feather name="x" size={12} color="#FFFFFF" />
                     </Pressable>
@@ -701,13 +782,13 @@ export function ReportServiceSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable disabled={busy} style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.secondaryBtn} /* khóa khi busy. E05943. Tra nơi truyền E04482. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Đóng</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy}
               style={[s.dangerBtn, busy && { opacity: 0.7 }]}
-              onPress={handleSubmit}
+              /* khóa khi busy · xét lockRef.current || busy · cập nhật qua setError, setBusy. E05944 → H04929. Tra nơi truyền E04483. Đích có thể có A00377. */ onPress={handleSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

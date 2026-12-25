@@ -1,3 +1,15 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác chủ trọ cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «HostManagementShell.jsx», «RoomDetailModal.jsx», «RoomTypeDetailModal.jsx», «RoomUtilitiesPage.jsx», «BillingDetailDrawer.jsx», «BillingDraftDrawer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalizeText», «formatShortAddress», «computePropertyCardStats», «computePortfolioSummary», «getRoomVisualState», «parseFloorSortRank», «compareFloorNames».
+ */
+/*
+ * Điểm gọi chính gồm «trim», «toLocaleLowerCase», «replace», «normalize», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «parseFloorSortRank», «formatRoomListFloor», «filterAndSortRooms».
+ * host-management.js · F00569 · docs/modules/M04.md.
+ */
 const normalizeText = value =>
   String(value ?? '')
     .normalize('NFD')
@@ -18,6 +30,13 @@ export const PROPERTY_STATUS_META = {
   REJECTED: { label: 'Chưa được duyệt', detailLabel: 'Hồ sơ chưa được duyệt', tone: 'danger' },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!record», «raw», «parts.length».
+ * Nhận «record» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «filter», «map», «parts.join».
+ * Điểm gọi trong mã gồm «computePropertyCardStats».
+ * H02802 được tham chiếu từ computePropertyCardStats.
+ */
 export function formatShortAddress(record) {
   if (!record) return 'Chưa cập nhật địa chỉ';
   const raw = String(record.address || '').trim();
@@ -26,6 +45,13 @@ export function formatShortAddress(record) {
   return parts.length ? parts.join(', ') : 'Chưa cập nhật địa chỉ';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasRooms», «hasRooms && Number.isInteger(record?.vacantRooms)», «Number.isInteger(record?.occupiedRooms)».
+ * Nhận «record» từ bên gọi.
+ * Điểm gọi chính gồm «includes», «formatShortAddress».
+ * Điểm gọi trong mã gồm «computePortfolioSummary».
+ * H02803 được tham chiếu từ HostPropertyContent, renderRecordActions.
+ */
 export function computePropertyCardStats(record) {
   const hasRooms = Number.isInteger(record?.totalRooms) && record.totalRooms >= 0;
   const totalRooms = hasRooms ? record.totalRooms : null;
@@ -60,6 +86,12 @@ export function computePropertyCardStats(record) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(records)», «record?.displayStatus === 'VISIBLE' || record?.displayStatus === 'APPROVED'», «record?.displayStatus === 'PENDING'».
+ * Nhận «records = []» từ bên gọi.
+ * Điểm gọi chính gồm «computePropertyCardStats».
+ * H02804 được tham chiếu từ HostPropertyContent.
+ */
 export function computePortfolioSummary(records = []) {
   const list = Array.isArray(records) ? records : [];
   let activeProperties = 0;
@@ -108,6 +140,12 @@ export function computePortfolioSummary(records = []) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status==='DEPOSITED'», «status === 'VACANT'», «status === 'OCCUPIED'».
+ * Nhận «room» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase», «String».
+ * H02805 được tham chiếu từ RoomDetailModal, RoomTypeDetailModal.
+ */
 export function getRoomVisualState(room) {
   const status = String(room?.status || '').toUpperCase();
   const unconfirmed = !room?.confirmedAt;
@@ -144,6 +182,13 @@ export function getRoomVisualState(room) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!label || norm === 'chua phan tang'», «norm === 'tang ham' || norm.startsWith('tang ham ')», «match».
+ * Nhận «floor» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «normalizeText», «norm.startsWith», «norm.match», «Number».
+ * Điểm gọi trong mã gồm «compareFloorNames».
+ * H02806 được tham chiếu từ compareFloorNames.
+ */
 export function parseFloorSortRank(floor) {
   const label = String(floor || '').trim();
   const norm = normalizeText(label);
@@ -166,6 +211,13 @@ export function parseFloorSortRank(floor) {
   return { group: 2, number: 1000, normalized: norm };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rankA.group !== rankB.group», «rankA.number !== rankB.number».
+ * Nhận «a», «b» từ bên gọi.
+ * Điểm gọi chính gồm «parseFloorSortRank», «localeCompare», «String».
+ * Điểm gọi trong mã gồm «groupRoomsByFloor», «filterAndSortRooms».
+ * H02807 được tham chiếu từ groupRoomsByFloor, filterAndSortRooms.
+ */
 export function compareFloorNames(a, b) {
   const rankA = parseFloorSortRank(a);
   const rankB = parseFloorSortRank(b);
@@ -174,6 +226,13 @@ export function compareFloorNames(a, b) {
   return String(a || '').localeCompare(String(b || ''), 'vi', { numeric: true });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «/^\d+$/.test(trimmed)».
+ * Nhận «floor» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test».
+ * Điểm gọi trong mã gồm «formatRoomListFloor».
+ * H02808 được tham chiếu từ RoomDetailModal, RoomTypeDetailModal.
+ */
 export function formatFloorHeading(floor) {
   const trimmed = String(floor || '').trim();
   if (!trimmed) return 'Chưa phân tầng';
@@ -181,12 +240,25 @@ export function formatFloorHeading(floor) {
   return trimmed;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «numericFloor».
+ * Nhận «floor» từ bên gọi.
+ * Điểm gọi chính gồm «formatFloorHeading», «String», «match», «normalizeText».
+ * Điểm gọi trong mã gồm «groupRoomsByFloor», «filterAndSortRooms».
+ * H02809 được tham chiếu từ RoomsContent, groupRoomsByFloor.
+ */
 export function formatRoomListFloor(floor) {
   const heading = formatFloorHeading(String(floor ?? ''));
   const numericFloor = normalizeText(heading).match(/^tang\s*0*(\d+)$/);
   return numericFloor ? `Tầng ${numericFloor[1]}` : heading;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bucket», «room?.status==='DEPOSITED'||room?.depositPaid», «room?.status === 'VACANT'».
+ * Nhận «rooms = []» từ bên gọi.
+ * Điểm gọi chính gồm «formatRoomListFloor», «buckets.get», «buckets.set», «bucket.rooms.push», «sort», «buckets.values».
+ * H02810 được tham chiếu từ RoomsContent.
+ */
 export function groupRoomsByFloor(rooms = []) {
   const buckets = new Map();
   for (const room of rooms) {
@@ -219,6 +291,12 @@ export function groupRoomsByFloor(rooms = []) {
     .sort((left, right) => compareFloorNames(left.floor, right.floor));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeFilter !== 'ALL' && String(room.roomTypeId) !== String(typeFilter)», «floor !== 'ALL' && formatRoomListFloor(room.floor) !== formatRoomListFloor(floor)», «status === 'UNCONFIRMED'».
+ * Nhận «rooms = []», «{ search = '', typeFilter = 'ALL', floor = 'ALL', status = 'ALL', sort = 'ASC' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeText», «rooms.filter», «String», «formatRoomListFloor», «haystack.includes», «sort».
+ * H02811 được tham chiếu từ RoomsContent.
+ */
 export function filterAndSortRooms(rooms = [], { search = '', typeFilter = 'ALL', floor = 'ALL', status = 'ALL', sort = 'ASC' } = {}) {
   const query = normalizeText(search);
   const filtered = rooms.filter(room => {
@@ -256,6 +334,12 @@ export function filterAndSortRooms(rooms = [], { search = '', typeFilter = 'ALL'
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «query && !normalizeText(item.roomType).includes(query)», «filter === 'AVAILABLE'», «filter === 'FULL'».
+ * Nhận «types = []», «{ search = '', filter = 'ALL', sort = 'NEWEST' } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeText», «types.filter», «includes», «sort», «Number», «localeCompare».
+ * H02812 được tham chiếu từ RoomTypesContent.
+ */
 export function filterAndSortRoomTypes(types = [], { search = '', filter = 'ALL', sort = 'NEWEST' } = {}) {
   const query = normalizeText(search);
   const filtered = types.filter(item => {
@@ -275,6 +359,12 @@ export function filterAndSortRoomTypes(types = [], { search = '', filter = 'ALL'
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isSafeInteger(Number(pageSize))», «Number.isSafeInteger(Number(page))», «items.length».
+ * Nhận «items = []», «page = 1», «pageSize = ROOM_TABLE_PAGE_SIZE» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «items.slice».
+ * H02813 được tham chiếu từ RoomsContent.
+ */
 export function paginateItems(items = [], page = 1, pageSize = ROOM_TABLE_PAGE_SIZE) {
   const safeSize = Math.max(1, Number.isSafeInteger(Number(pageSize)) ? Number(pageSize) : ROOM_TABLE_PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(items.length / safeSize));
@@ -294,6 +384,11 @@ export function paginateItems(items = [], page = 1, pageSize = ROOM_TABLE_PAGE_S
 // Per-user in-memory workspace state so tab switches retain property selection & filters
 const workspaceMemory = new Map();
 
+/*
+ * Tạo hoặc ghi nhận «createDefaultMemory» trong phạm vi chủ trọ.
+ * Điểm gọi trong mã gồm «getHostWorkspaceMemory».
+ * H02814 được tham chiếu từ getHostWorkspaceMemory.
+ */
 const createDefaultMemory = () => ({
   selectedPropertyId: null,
   propertyQuery: '',
@@ -314,6 +409,13 @@ const createDefaultMemory = () => ({
   },
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!workspaceMemory.has(key)».
+ * Nhận «userId» · tài khoản từ bên gọi.
+ * Điểm gọi chính gồm «String», «workspaceMemory.has», «workspaceMemory.set», «createDefaultMemory», «workspaceMemory.get».
+ * Điểm gọi trong mã gồm «updateHostWorkspaceMemory».
+ * H02815 được tham chiếu từ HostManagementChrome, OperationsLayout.
+ */
 export function getHostWorkspaceMemory(userId) {
   const key = String(userId ?? 'anonymous');
   if (!workspaceMemory.has(key)) {
@@ -322,6 +424,12 @@ export function getHostWorkspaceMemory(userId) {
   return workspaceMemory.get(key);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «patch?.roomTypes», «patch?.rooms».
+ * Nhận «userId» · tài khoản, «patch» từ bên gọi.
+ * Điểm gọi chính gồm «getHostWorkspaceMemory», «workspaceMemory.set», «String».
+ * H02816 được tham chiếu từ handleChange, ElectricityManagementPage.
+ */
 export function updateHostWorkspaceMemory(userId, patch) {
   const current = getHostWorkspaceMemory(userId);
   const next = {
@@ -334,6 +442,11 @@ export function updateHostWorkspaceMemory(userId, patch) {
   return next;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «userId === undefined».
+ * Nhận «userId» · tài khoản từ bên gọi.
+ * Điểm gọi chính gồm «workspaceMemory.clear», «workspaceMemory.delete», «String».
+ */
 export function resetHostWorkspaceMemory(userId) {
   if (userId === undefined) workspaceMemory.clear();
   else workspaceMemory.delete(String(userId));

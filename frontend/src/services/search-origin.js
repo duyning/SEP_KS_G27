@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Cung cấp các thao tác tìm kiếm cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «availability.js», «map-location.js».
+ * Được tham chiếu từ «AccommodationMap.jsx», «AccommodationRecommendations.jsx», «SearchPrototypeCard.jsx», «DetailPrototypeParts.jsx», «PropertyRoomTypes.jsx», «RoomFavoriteCard.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalizeSearchText», «searchCampusForOrigin», «predefinedLocationForOrigin», «matchPredefinedLocations», «parseSearchOrigin», «parseCoordinatePair», «readSearchOrigin».
+ * search-origin.js · F00614 · docs/modules/M04.md.
+ */
 import { AVAILABILITY_FRESHNESS_DAYS } from './availability.js';
 import { roomCoordinates } from './map-location.js';
 
@@ -91,6 +99,12 @@ export const PREDEFINED_LOCATIONS = [
   },
 ];
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize», «String».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «matchPredefinedLocations».
+ * H03370 được tham chiếu từ matchPredefinedLocations.
+ */
 const normalizeSearchText = value =>
   String(value ?? '')
     .normalize('NFD')
@@ -99,11 +113,22 @@ const normalizeSearchText = value =>
     .toLowerCase()
     .trim();
 
+/*
+ * Điểm gọi chính gồm «SEARCH_CAMPUSES.find».
+ * Nhận «origin» từ bên gọi.
+ * H03371 được tham chiếu từ SearchPrototypeCard, RoomPopupCard.
+ */
 export function searchCampusForOrigin(origin) {
   return SEARCH_CAMPUSES.find(campus =>
     campus.origin.originLat === origin?.originLat && campus.origin.originLng === origin?.originLng);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!origin», «exact».
+ * Nhận «origin» từ bên gọi.
+ * Điểm gọi chính gồm «PREDEFINED_LOCATIONS.find».
+ * H03372 được tham chiếu từ SearchPrototypeCard, SearchFilterDrawer.
+ */
 export function predefinedLocationForOrigin(origin) {
   if (!origin) return null;
   const exact = PREDEFINED_LOCATIONS.find(
@@ -117,6 +142,12 @@ export function predefinedLocationForOrigin(origin) {
   ) || null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!query».
+ * Nhận «rawQuery» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeSearchText», «PREDEFINED_LOCATIONS.filter», «join», «map», «haystack.includes».
+ * H03373 được tham chiếu từ SearchLocationFilter.
+ */
 export function matchPredefinedLocations(rawQuery) {
   const query = normalizeSearchText(rawQuery);
   if (!query) return PREDEFINED_LOCATIONS;
@@ -128,6 +159,13 @@ export function matchPredefinedLocations(rawQuery) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «![latitude, longitude].every(value => value != null && number.test(String(value).trim()))», «point».
+ * Nhận «latitude», «longitude» từ bên gọi.
+ * Điểm gọi chính gồm «every», «number.test», «trim», «String», «roomCoordinates», «Number».
+ * Điểm gọi trong mã gồm «parseCoordinatePair», «readSearchOrigin».
+ * H03374 được tham chiếu từ SearchFilterDrawer, handleMapPickLocation.
+ */
 export function parseSearchOrigin(latitude, longitude) {
   const number = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i;
   if (![latitude, longitude].every(value => value != null && number.test(String(value).trim()))) return null;
@@ -135,14 +173,31 @@ export function parseSearchOrigin(latitude, longitude) {
   return point ? { originLat: point[0], originLng: point[1] } : null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!match».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi chính gồm «match», «trim», «String», «parseSearchOrigin».
+ * H03375 được tham chiếu từ SearchLocationFilter.
+ */
 export function parseCoordinatePair(raw) {
   const match = String(raw ?? '').trim().match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*,\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))$/);
   if (!match) return null;
   return parseSearchOrigin(match[1], match[2]);
 }
 
+/*
+ * Điểm gọi chính gồm «parseSearchOrigin», «params.get».
+ * Nhận «params» từ bên gọi.
+ * H03376 được tham chiếu từ AccommodationDetailPage, FavoritesPage.
+ */
 export const readSearchOrigin = params => parseSearchOrigin(params.get('originLat'), params.get('originLng'));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rawValue == null || String(rawValue).trim() === ''», «!/^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)», «!Number.isFinite(km) || km <= 0».
+ * Nhận «rawValue» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «replace», «test», «Number».
+ * H03377 được tham chiếu từ SearchLocationFilter.
+ */
 export function parseRadiusKm(rawValue) {
   if (rawValue == null || String(rawValue).trim() === '') {
     return { valid: true, value: null, error: '' };
@@ -161,12 +216,24 @@ export function parseRadiusKm(rawValue) {
   return { valid: true, value: Math.round(km * 100) / 100, error: '' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(currentRadiusKm) || currentRadiusKm <= 0».
+ * Nhận «currentRadiusKm» từ bên gọi.
+ * Điểm gọi chính gồm «slice», «filter».
+ * H03378 được tham chiếu từ SearchMapWorkspace, SearchPage.
+ */
 export function nextSuggestedRadii(currentRadiusKm) {
   if (!Number.isFinite(currentRadiusKm) || currentRadiusKm <= 0) return [];
   const larger = [2, 3, 5, 10, 20].filter(km => km > currentRadiusKm).slice(0, 2);
   return [...larger, null];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «source».
+ * Nhận «source» từ bên gọi.
+ * Điểm gọi trong mã gồm «describeSelectedLocation».
+ * H03379 được tham chiếu từ handleUseCurrentLocation, handleMapPickLocation.
+ */
 export function defaultLabelForLocationSource(source) {
   switch (source) {
     case LOCATION_SOURCES.CURRENT_LOCATION:
@@ -180,6 +247,12 @@ export function defaultLabelForLocationSource(source) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedLocation», «Number.isFinite(radiusKm) && radiusKm > 0».
+ * Nhận «selectedLocation», «radiusKm» từ bên gọi.
+ * Điểm gọi chính gồm «defaultLabelForLocationSource», «formatRadiusValue».
+ * H03380 được tham chiếu từ SearchLocationFilter.
+ */
 export function describeSelectedLocation(selectedLocation, radiusKm) {
   if (!selectedLocation) return '';
   const name = selectedLocation.label || defaultLabelForLocationSource(selectedLocation.source);
@@ -189,6 +262,11 @@ export function describeSelectedLocation(selectedLocation, radiusKm) {
   return `${name} · Không giới hạn bán kính`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!supported», «isSecureContext === false», «err?.code».
+ * Nhận «err», «{ supported = true, isSecureContext = true } = {}» từ bên gọi.
+ * H03381 được tham chiếu từ SearchMapWorkspace, handleUseCurrentLocation.
+ */
 export function resolveGeolocationError(err, { supported = true, isSecureContext = true } = {}) {
   if (!supported) {
     return 'Trình duyệt hoặc thiết bị của bạn không hỗ trợ định vị. Hãy chọn địa điểm nhanh hoặc ghim trên bản đồ.';
@@ -208,6 +286,12 @@ export function resolveGeolocationError(err, { supported = true, isSecureContext
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!origin», «hash».
+ * Nhận «url» · địa chỉ, «origin» từ bên gọi.
+ * Điểm gọi chính gồm «url.split», «path.split», «params.set».
+ * H03382 nhận thao tác từ E00039, E00040, E01579.
+ */
 export function withSearchOrigin(url, origin) {
   if (!origin) return url;
   const [path, hash] = url.split('#');
@@ -219,8 +303,21 @@ export function withSearchOrigin(url, origin) {
 }
 
 const distanceFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isFinite(value) && value >= 0».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «distanceFormat.format».
+ * H03383 được tham chiếu từ RoomPinPopup, RoomsMap.
+ */
 export const formatDistance = value => Number.isFinite(value) && value >= 0
   ? `${distanceFormat.format(value)} km` : 'Chưa có dữ liệu';
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Number.isFinite(value) && value > 0».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «distanceFormat.format».
+ * Điểm gọi trong mã gồm «describeSelectedLocation».
+ * H03384 được tham chiếu từ SearchFilterDrawer, SearchMapWorkspace.
+ */
 export const formatRadiusValue = value => Number.isFinite(value) && value > 0
   ? `${distanceFormat.format(value)} km` : 'Không giới hạn';
 export const availabilityWarning = `Tình trạng phòng đã quá ${AVAILABILITY_FRESHNESS_DAYS} ngày chưa được xác nhận lại.`;

@@ -1,10 +1,17 @@
+/*
+ * Module Tài khoản và phân quyền · Kiểm thử.
+ * Bao phủ các hành vi của mật khẩu qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «password-recovery.js».
+ * Điểm đọc đầu tiên gồm «getItem».
+ * password-recovery.test.js · F00869 · docs/modules/M06.md.
+ */
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { passwordErrors, passwordRecoveryApi, recoveryIdentifier, recoveryContacts } from '../src/services/password-recovery.js';
 
 const originalFetch = globalThis.fetch;
 const originalSession = globalThis.sessionStorage, originalLocal = globalThis.localStorage;
-beforeEach(() => { globalThis.sessionStorage = { getItem: () => null }; globalThis.localStorage = { getItem: () => null }; });
+beforeEach(() => { globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi mật khẩu. */ getItem: () => null }; globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi mật khẩu. */ getItem: () => null }; });
 afterEach(() => { globalThis.fetch = originalFetch; globalThis.sessionStorage = originalSession; globalThis.localStorage = originalLocal; });
 test('password policy keeps confirmation, current password and bcrypt byte boundaries consistent', () => {
   assert.deepEqual(passwordErrors('NewPass123', 'NewPass123', 'OldPass123'), {});

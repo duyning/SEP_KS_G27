@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Màn hình hoặc route cho vận hành · chủ trọ.
+ * Phụ thuộc nội bộ gồm «HostIdentityImage.jsx», «OperationsLink.jsx», «MotionUI.jsx», «host-applications.js», «host-account-application.css».
+ * Được tham chiếu từ «StaffHostRegistrationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffHostDetailTemplate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffHostDetailTemplate.jsx · F00524 · docs/modules/M04.md.
+ */
 import Link from '../../components/OperationsLink.jsx';
 import { useState } from 'react';
 import { motion } from 'motion/react';
@@ -23,18 +32,26 @@ import {
   X
 } from 'lucide-react';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(a.requestedFields)», «a.status === 'APPROVED'», «!expanded && a.introduction?.length > 300».
+ * Nhận «props» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «useShouldReduceMotion», «useMotionTokens», «a.requestedFields.filter», «includes», «toUpperCase».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffHostDetailTemplate(props) {
   const a = props.application;
+  /* Trạng thái «expanded» được cập nhật qua «setExpanded». K03178 · Ban đầu false. true là mở rộng, false là thu gọn. */
   const [expanded, setExpanded] = useState(false);
+  /* Trạng thái «guidance» được cập nhật qua «setGuidance». */
   const [guidance, setGuidance] = useState(false);
   const reduce = useShouldReduceMotion();
   const { transition } = useMotionTokens();
   const requestedFields = Array.isArray(a.requestedFields) ? a.requestedFields.filter(key=>!['applicantCapacity','rentalExperience','targetCommune','expectedScale'].includes(key)) : [];
 
   return (
-    <div className="sha-page sha-detail" onClick={props.onClick}>
+    <div className="sha-page sha-detail" /* onClick của div chuyển tới props.onClick. E03534. */ onClick={props.onClick}>
       <div className="sha-record-toolbar">
-        <Link className="sha-back" to={props.backHref || '/staff/host-registrations'}>
+        <Link className="sha-back" /* «Danh sách đăng ký» · Đích theo to. E03535. */ to={props.backHref || '/staff/host-registrations'}>
           <ArrowLeft size={15} />
           Danh sách đăng ký
         </Link>
@@ -115,7 +132,7 @@ export default function StaffHostDetailTemplate(props) {
                   className="sha-expand"
                   aria-expanded={expanded}
                   aria-controls="detailIntroduction"
-                  onClick={() => setExpanded((value) => !value)}
+                  /* hiển thị phụ thuộc a.introduction?.length > 300 · cập nhật qua setExpanded. E03536. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setExpanded((value) => !value)}
                 >
                   {expanded ? 'Thu gọn' : 'Xem đầy đủ'}
                 </MotionButton>
@@ -217,7 +234,7 @@ export default function StaffHostDetailTemplate(props) {
               className="sha-guidance-toggle"
               aria-expanded={guidance}
               aria-controls="sha-review-guidance"
-              onClick={() => setGuidance((value) => !value)}
+              /* «Lưu ý khi xét duyệt» · cập nhật qua setGuidance. E03537. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setGuidance((value) => !value)}
             >
               <Info size={16} />
               Lưu ý khi xét duyệt

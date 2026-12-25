@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý nước.
+ * Phụ thuộc nội bộ gồm «UtilityStatusBadge.jsx», «host-management.js», «room-types.js», «rooms.js», «utilities-v2.js».
+ * Được tham chiếu từ «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «WaterPerPersonTable».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * WaterPerPersonTable.jsx · F00437 · docs/modules/M01.md.
+ */
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink, Users } from 'lucide-react';
 import UtilityStatusBadge from './UtilityStatusBadge.jsx';
@@ -6,6 +15,12 @@ import { formatFloorHeading } from '../../services/host-management.js';
 import { money } from '../../services/room-types.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «checked», «isFinal», «isFuture».
+ * Nhận «{ propertyId, rows = [], selectedKeys, editable = true, onToggleRow, onToggleAll, footer = null, }» từ bên gọi.
+ * Điểm gọi chính gồm «map», «rows.filter», «selectableKeys.every», «selectedKeys.has», «selectableKeys.some», «rows.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function WaterPerPersonTable({
   propertyId,
   rows = [],
@@ -35,7 +50,7 @@ export default function WaterPerPersonTable({
                   checked={allSelected}
                   ref={el => { if (el) el.indeterminate = someSelected; }}
                   disabled={!editable || selectableKeys.length === 0}
-                  onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
+                  /* «Chọn tất cả phòng» · khóa khi !editable || selectableKeys.length === 0. E02318. */ onChange={() => onToggleAll?.(selectableKeys, !allSelected)}
                 />
               </th>
               <th>Phòng</th>
@@ -66,7 +81,7 @@ export default function WaterPerPersonTable({
                       aria-label={`Chọn phòng ${row.roomNumber}`}
                       checked={checked}
                       disabled={!canSelect}
-                      onChange={() => onToggleRow?.(key)}
+                      /* khóa khi !canSelect. E02319. */ onChange={() => onToggleRow?.(key)}
                     />
                   </td>
                   <td><div className="ut-room-compact"><strong>P.{row.roomNumber}</strong></div></td>
@@ -87,7 +102,7 @@ export default function WaterPerPersonTable({
                         </span>
                         <Link
                           className="ut-micro-link"
-                          to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}
+                          /* «Hồ sơ đợt thuê» · Đích theo to · hiển thị phụ thuộc nhánh của isIssue || isFuture. E02320. */ to={`/host/rooms?propertyId=${propertyId}&detailRoomId=${row.roomId}`}
                         >
                           Hồ sơ đợt thuê <ExternalLink size={10} />
                         </Link>
@@ -135,7 +150,7 @@ export default function WaterPerPersonTable({
                     className="ut-checkbox"
                     checked={selectedKeys.has(key)}
                     disabled={!canSelect}
-                    onChange={() => onToggleRow?.(key)}
+                    /* khóa khi !canSelect. E02321. */ onChange={() => onToggleRow?.(key)}
                   />
                   <div>
                     <strong>P.{row.roomNumber}</strong>

@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «room-batch.js», «room-types.js».
+ * Được tham chiếu từ «RoomTypeCreateModal.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «useShakeEffect», «triggerShake», «RollingStatBadge», «leaveListItem», «PresencePane», «RoomBatchSetup», «preventEnterSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomBatchSetup.jsx · F00220 · docs/modules/M05.md.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useAnimate, useIsPresent } from 'motion/react';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
@@ -37,11 +46,23 @@ import {
 } from '../services/room-batch.js';
 import { money } from '../services/room-types.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduce || !scope.current».
+ * Hook và phụ thuộc trực tiếp gồm «useCallback [animate, reduce, scope, timing]».
+ * Điểm gọi chính gồm «useAnimate», «useShouldReduceMotion», «useTempoTransition», «animate».
+ * Điểm gọi trong mã gồm «RoomBatchSetup».
+ * H00793 được tham chiếu từ RoomBatchSetup, RoomTypeCreateModal.
+ */
 export function useShakeEffect() {
   const [scope, animate] = useAnimate();
   const reduce = useShouldReduceMotion();
   const timing = useTempoTransition(transition.shake);
 
+  /* Giữ tham chiếu hàm «triggerShake» khi phụ thuộc thay đổi, gồm «animate», «reduce», «scope», «timing». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «reduce || !scope.current».
+   * Điểm gọi chính gồm «animate».
+   */
   const triggerShake = useCallback(() => {
     if (reduce || !scope.current) return;
     const distance = shift.shake;
@@ -55,12 +76,21 @@ export function useShakeEffect() {
   return [scope, triggerShake];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «grew && !reduce && scope.current».
+ * Nhận «{ roomsCount, floorsCount }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [animate, bump, reduce, roomsCount]».
+ * Điểm gọi chính gồm «useAnimate», «useShouldReduceMotion», «useTempoTransition», «useRef», «animate».
+ * Trả về cây giao diện cho React render.
+ */
 function RollingStatBadge({ roomsCount, floorsCount }) {
   const [scope, animate] = useAnimate();
   const reduce = useShouldReduceMotion();
   const bump = useTempoTransition(spring.bounce);
+  /* Giữ «previous» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const previous = useRef(roomsCount);
 
+  /* Hiệu ứng liên quan đến «animate» khi phụ thuộc thay đổi, gồm «animate», «bump», «reduce», «roomsCount». */
   useEffect(() => {
     const grew = roomsCount > previous.current;
     previous.current = roomsCount;
@@ -84,6 +114,13 @@ function RollingStatBadge({ roomsCount, floorsCount }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!element», «element.contains(document.activeElement)».
+ * Nhận «element», «fallbackFocusRef» từ bên gọi.
+ * Điểm gọi chính gồm «element.contains», «neighbor.querySelector», «target.focus».
+ * Điểm gọi trong mã gồm «handleRemoveGroup», «handleRemoveOddChip».
+ * H00796 được tham chiếu từ handleRemoveGroup, handleRemoveOddChip.
+ */
 function leaveListItem(element, fallbackFocusRef) {
   if (!element) return;
   const neighbor = element.nextElementSibling ?? element.previousElementSibling;
@@ -94,6 +131,11 @@ function leaveListItem(element, fallbackFocusRef) {
   element.inert = true;
 }
 
+/*
+ * Điểm gọi chính gồm «useIsPresent».
+ * Nhận «{ children, ...props }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function PresencePane({ children, ...props }) {
   const present = useIsPresent();
   return (
@@ -103,6 +145,13 @@ function PresencePane({ children, ...props }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «oddSubmitted || oddDraft.roomNumber.trim() !== ''», «data.deposit === ''».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useShouldReduceMotion», «useTempoTransition», «useState», «useRef», «useShakeEffect», «parseFloorNumber».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomBatchSetup({
   data,
   groups,
@@ -133,30 +182,62 @@ export default function RoomBatchSetup({
   const popOutTiming = useTempoTransition(transition.popOut);
   const disclosureTiming = useTempoTransition(transition.disclosure);
 
+  /* Trạng thái «touchedGroups» được cập nhật qua «setTouchedGroups». K00687 · Nơi đặt lại gồm markGroupTouched, handleRemoveGroup. */
   const [touchedGroups, setTouchedGroups] = useState({});
+  /* Trạng thái «oddSubmitted» được cập nhật qua «setOddSubmitted». K00688 · Nơi đặt lại gồm handleAddOddRoom. */
   const [oddSubmitted, setOddSubmitted] = useState(false);
+  /* Trạng thái «oddFloorTouched» được cập nhật qua «setOddFloorTouched». */
   const [oddFloorTouched, setOddFloorTouched] = useState(false);
+  /* Trạng thái «oddAddedHint» được cập nhật qua «setOddAddedHint». K00690 · Nơi đặt lại gồm handleAddOddRoom. */
   const [oddAddedHint, setOddAddedHint] = useState('');
+  /* Trạng thái «confirmClearAll» được cập nhật qua «setConfirmClearAll». */
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  /* Trạng thái «confirmFloorKey» được cập nhật qua «setConfirmFloorKey». */
   const [confirmFloorKey, setConfirmFloorKey] = useState(null);
 
+  /* Giữ «addGroupBtnRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const addGroupBtnRef = useRef(null);
+  /* Giữ «oddRoomInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const oddRoomInputRef = useRef(null);
+  /* Giữ «oddAddedTimerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const oddAddedTimerRef = useRef(null);
   const [oddFormScope, shakeOddForm] = useShakeEffect();
 
+  /* Hiệu ứng liên quan đến «clearTimeout» với danh sách phụ thuộc rỗng. K00697 · Có nhánh dọn tài nguyên qua clearTimeout. */
   useEffect(() => () => clearTimeout(oddAddedTimerRef.current), []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Enter'».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault».
+   * H00799 nhận thao tác từ E00634, E00637, E00640.
+   */
   const preventEnterSubmit = event => {
     if (event.key === 'Enter') {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «group.id === groupId».
+   * Nhận «groupId» · nhóm, «field», «value» từ bên gọi.
+   * Điểm gọi chính gồm «prev.map».
+   * Các lời gọi cập nhật gồm «setGroups».
+   * Điểm gọi trong mã gồm «handleStartBlur».
+   * H00800 nhận thao tác từ E00636, E00639, E00642.
+   */
   const updateGroupField = (groupId, field, value) => {
     setGroups(prev => prev.map(group => (group.id === groupId ? { ...group, [field]: value } : group)));
   };
 
+  /*
+   * Đồng bộ hoặc cập nhật «markGroupTouched» trong phạm vi nhóm.
+   * Nhận «groupId» · nhóm, «field» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setTouchedGroups».
+   * Điểm gọi trong mã gồm «handleStartBlur».
+   * H00801 nhận thao tác từ E00635, E00641.
+   */
   const markGroupTouched = (groupId, field) => {
     setTouchedGroups(prev => ({
       ...prev,
@@ -164,6 +245,12 @@ export default function RoomBatchSetup({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «formatted !== group.start».
+   * Nhận «group» từ bên gọi.
+   * Điểm gọi chính gồm «markGroupTouched», «formatRoomSequence», «updateGroupField».
+   * H00802 nhận thao tác từ E00638.
+   */
   const handleStartBlur = group => {
     markGroupTouched(group.id, 'start');
     const formatted = formatRoomSequence(group.start);
@@ -172,11 +259,24 @@ export default function RoomBatchSetup({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «groups.length >= MAX_FLOOR_GROUPS».
+   * Điểm gọi chính gồm «blankRoomGroup».
+   * Các lời gọi cập nhật gồm «setGroups».
+   * H00803 nhận thao tác từ E00647.
+   */
   const handleAddGroup = () => {
     if (groups.length >= MAX_FLOOR_GROUPS) return;
     setGroups(prev => [...prev, blankRoomGroup()]);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «groups.length <= 1».
+   * Nhận «group», «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «blankRoomGroup», «event.currentTarget.closest», «leaveListItem», «prev.filter».
+   * Các lời gọi cập nhật gồm «setGroups», «setTouchedGroups».
+   * H00804 nhận thao tác từ E00643.
+   */
   const handleRemoveGroup = (group, event) => {
     if (groups.length <= 1) {
       setGroups([blankRoomGroup({ id: group.id })]);
@@ -201,6 +301,13 @@ export default function RoomBatchSetup({
     ? liveOddCheck.errors.roomNumber
     : '';
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!check.valid || !check.normalizedRoom».
+   * Điểm gọi chính gồm «validateOddRoomCandidate», «shakeOddForm», «Date.now», «slice», «toString», «clearTimeout».
+   * Các lời gọi cập nhật gồm «setOddSubmitted», «setOddRooms», «setOddDraft», «setOddAddedHint», «setTimeout».
+   * Điểm gọi trong mã gồm «handleOddKeyDown».
+   * H00805 nhận thao tác từ E00653.
+   */
   const handleAddOddRoom = () => {
     setOddSubmitted(true);
     const check = validateOddRoomCandidate(oddDraft, {
@@ -225,19 +332,38 @@ export default function RoomBatchSetup({
     requestAnimationFrame(() => oddRoomInputRef.current?.focus());
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Enter'».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «handleAddOddRoom».
+   * H00806 nhận thao tác từ E00648, E00651.
+   */
   const handleOddKeyDown = event => {
     if (event.key === 'Enter') {
+      /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
       event.preventDefault();
       handleAddOddRoom();
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «event.currentTarget.closest», «leaveListItem», «onRemoveRoom».
+   * Nhận «oddItem», «event» · sự kiện từ bên gọi.
+   * H00807 nhận thao tác từ E00654.
+   */
   const handleRemoveOddChip = (oddItem, event) => {
     const chip = event.currentTarget.closest('[data-odd-chip]');
     leaveListItem(chip, oddRoomInputRef);
     onRemoveRoom(oddItem);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(floorKey)».
+   * Nhận «floorKey» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setExpandedFloors».
+   * H00808 nhận thao tác từ E00659.
+   */
   const toggleFloorAccordion = floorKey => {
     setExpandedFloors(prev => {
       const next = new Set(prev);
@@ -250,6 +376,12 @@ export default function RoomBatchSetup({
   const allFloorsExpanded = reconciled.floorBuckets.length > 0 &&
     reconciled.floorBuckets.every(bucket => expandedFloors.has(bucket.floorKey));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «allFloorsExpanded».
+   * Điểm gọi chính gồm «reconciled.floorBuckets.map».
+   * Các lời gọi cập nhật gồm «setExpandedFloors».
+   * H00809 nhận thao tác từ E00655.
+   */
   const toggleExpandAll = () => {
     if (allFloorsExpanded) {
       setExpandedFloors(new Set());
@@ -303,7 +435,7 @@ export default function RoomBatchSetup({
           type="button"
           className="p-button rtc-s2-edit-btn"
           disabled={busy}
-          onClick={onEdit}
+          /* «Chỉnh sửa» · khóa khi busy. E00630. Tra nơi truyền E00863. */ onClick={onEdit}
         >
           <Pencil size={13} />
           Chỉnh sửa
@@ -322,7 +454,7 @@ export default function RoomBatchSetup({
             <Highlight
               controlledItems
               value={mode}
-              onValueChange={nextMode => { if (nextMode && !busy) setMode(nextMode); }}
+              /* cập nhật qua setMode. E00631. */ onValueChange={nextMode => { if (nextMode && !busy) setMode(nextMode); }}
               transition={selectSpring}
               className="rtc-mode-highlight"
             >
@@ -332,7 +464,7 @@ export default function RoomBatchSetup({
                   className={`rtc-mode-tab ${mode === 'FLOOR' ? 'is-active' : ''}`}
                   aria-pressed={mode === 'FLOOR'}
                   disabled={busy}
-                  onClick={() => setMode('FLOOR')}
+                  /* khóa khi busy · cập nhật qua setMode. E00632. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMode('FLOOR')}
                 >
                   <Layers size={14} />
                   <span>Theo tầng</span>
@@ -347,7 +479,7 @@ export default function RoomBatchSetup({
                   className={`rtc-mode-tab ${mode === 'ODD' ? 'is-active' : ''}`}
                   aria-pressed={mode === 'ODD'}
                   disabled={busy}
-                  onClick={() => setMode('ODD')}
+                  /* khóa khi busy · cập nhật qua setMode. E00633. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMode('ODD')}
                 >
                   <Hash size={14} />
                   <span>Phòng lẻ</span>
@@ -416,9 +548,9 @@ export default function RoomBatchSetup({
                                 value={group.floor}
                                 aria-label={`Tầng nhóm ${index + 1}`}
                                 aria-invalid={showFloorErr}
-                                onKeyDown={preventEnterSubmit}
-                                onBlur={() => markGroupTouched(group.id, 'floor')}
-                                onChange={event => updateGroupField(group.id, 'floor', event.target.value)}
+                                /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét event.key === 'Enter'. E00634 → H00799. */ onKeyDown={preventEnterSubmit}
+                                /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · cập nhật qua setTouchedGroups. E00635 → H00801. */ onBlur={() => markGroupTouched(group.id, 'floor')}
+                                /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét group.id === groupId · cập nhật qua setGroups. E00636 → H00800. */ onChange={event => updateGroupField(group.id, 'floor', event.target.value)}
                               />
                               {meta.floorInfo?.valid && (
                                 <span className="rtc-s2-floor-tag">{meta.floorInfo.label}</span>
@@ -460,9 +592,9 @@ export default function RoomBatchSetup({
                               value={group.start}
                               aria-label={`Phòng bắt đầu nhóm ${index + 1}`}
                               aria-invalid={Boolean(showStartErr || overlapError)}
-                              onKeyDown={preventEnterSubmit}
-                              onBlur={() => handleStartBlur(group)}
-                              onChange={event => updateGroupField(group.id, 'start', event.target.value)}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét event.key === 'Enter'. E00637 → H00799. */ onKeyDown={preventEnterSubmit}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét formatted !== group.start. E00638 → H00802. */ onBlur={() => handleStartBlur(group)}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét group.id === groupId · cập nhật qua setGroups. E00639 → H00800. */ onChange={event => updateGroupField(group.id, 'start', event.target.value)}
                             />
                             {showStartErr && (
                               <small className="rtc-s2-field-err" role="alert">{meta.errors.start}</small>
@@ -482,9 +614,9 @@ export default function RoomBatchSetup({
                               value={group.count}
                               aria-label={`Số lượng phòng nhóm ${index + 1}`}
                               aria-invalid={showCountErr}
-                              onKeyDown={preventEnterSubmit}
-                              onBlur={() => markGroupTouched(group.id, 'count')}
-                              onChange={event => updateGroupField(group.id, 'count', event.target.value)}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét event.key === 'Enter'. E00640 → H00799. */ onKeyDown={preventEnterSubmit}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · cập nhật qua setTouchedGroups. E00641 → H00801. */ onBlur={() => markGroupTouched(group.id, 'count')}
+                              /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét group.id === groupId · cập nhật qua setGroups. E00642 → H00800. */ onChange={event => updateGroupField(group.id, 'count', event.target.value)}
                             />
                             {showCountErr && (
                               <small className="rtc-s2-field-err" role="alert">{meta.errors.count}</small>
@@ -499,7 +631,7 @@ export default function RoomBatchSetup({
                               disabled={busy || (groups.length === 1 && meta.blank)}
                               title={groups.length > 1 ? `Xóa nhóm tầng ${index + 1}` : 'Đặt lại nhóm tầng'}
                               aria-label={groups.length > 1 ? `Xóa nhóm tầng ${index + 1}` : 'Đặt lại nhóm tầng'}
-                              onClick={event => handleRemoveGroup(group, event)}
+                              /* khóa khi busy || (groups.length === 1 && meta.blank) · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét groups.length <= 1 · cập nhật qua setGroups, setTouchedGroups. E00643 → H00804. */ onClick={event => handleRemoveGroup(group, event)}
                             >
                               <Trash2 size={15} />
                             </MotionButton>
@@ -520,7 +652,7 @@ export default function RoomBatchSetup({
                                   type="button"
                                   className="rtc-s2-inline-link"
                                   disabled={busy}
-                                  onClick={() => onRestoreGroupExcluded(group.id)}
+                                  /* «Khôi phục» · khóa khi busy · hiển thị phụ thuộc meta.excludedRooms?.length > 0. E00644. Tra nơi truyền E00866. */ onClick={() => onRestoreGroupExcluded(group.id)}
                                 >
                                   <RotateCcw size={11} />
                                   Khôi phục
@@ -536,7 +668,7 @@ export default function RoomBatchSetup({
                                     type="button"
                                     className="rtc-s2-inline-link"
                                     disabled={busy}
-                                    onClick={() => updateGroupField(group.id, 'start', meta.suggestedStart)}
+                                    /* «Đặt bắt đầu» · khóa khi busy · hiển thị phụ thuộc meta.suggestedStart && meta.suggestedStart !== group.start · xét group.id === groupId · cập nhật qua setGroups. E00645 → H00800. */ onClick={() => updateGroupField(group.id, 'start', meta.suggestedStart)}
                                   >
                                     Đặt bắt đầu {meta.suggestedStart}
                                   </button>
@@ -557,7 +689,7 @@ export default function RoomBatchSetup({
                                 type="button"
                                 className="rtc-s2-inline-fix"
                                 disabled={busy}
-                                onClick={() => updateGroupField(group.id, 'start', meta.suggestedStart)}
+                                /* «Đặt phòng bắt đầu:» · khóa khi busy · hiển thị phụ thuộc meta.suggestedStart · xét group.id === groupId · cập nhật qua setGroups. E00646 → H00800. */ onClick={() => updateGroupField(group.id, 'start', meta.suggestedStart)}
                               >
                                 Đặt phòng bắt đầu: {meta.suggestedStart}
                               </button>
@@ -576,7 +708,7 @@ export default function RoomBatchSetup({
                   type="button"
                   className="p-button rtc-s2-add-group-btn"
                   disabled={busy || groups.length >= MAX_FLOOR_GROUPS}
-                  onClick={handleAddGroup}
+                  /* «Thêm nhóm tầng» · khóa khi busy || groups.length >= MAX_FLOOR_GROUPS · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét groups.length >= MAX_FLOOR_GROUPS · cập nhật qua setGroups. E00647 → H00803. */ onClick={handleAddGroup}
                 >
                   <Plus size={14} />
                   Thêm nhóm tầng
@@ -609,9 +741,9 @@ export default function RoomBatchSetup({
                         value={oddDraft.floor}
                         aria-invalid={Boolean(oddFloorError)}
                         aria-describedby={oddFloorError ? 'rtc-odd-floor-err' : undefined}
-                        onKeyDown={handleOddKeyDown}
-                        onBlur={() => setOddFloorTouched(true)}
-                        onChange={event => {
+                        /* «VD: 1» · khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét event.key === 'Enter'. E00648 → H00806. */ onKeyDown={handleOddKeyDown}
+                        /* «VD: 1» · khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · cập nhật qua setOddFloorTouched. E00649. Setter cục bộ, xem effect khi giá trị đổi. */ onBlur={() => setOddFloorTouched(true)}
+                        /* «VD: 1» · khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · cập nhật qua setOddDraft, setOddSubmitted. E00650. */ onChange={event => {
                           setOddDraft(prev => ({ ...prev, floor: event.target.value }));
                           setOddSubmitted(false);
                         }}
@@ -638,8 +770,8 @@ export default function RoomBatchSetup({
                       value={oddDraft.roomNumber}
                       aria-invalid={Boolean(oddRoomError)}
                       aria-describedby={oddRoomError ? 'rtc-odd-room-err' : undefined}
-                      onKeyDown={handleOddKeyDown}
-                      onChange={event => {
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét event.key === 'Enter'. E00651 → H00806. */ onKeyDown={handleOddKeyDown}
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · cập nhật qua setOddDraft, setOddSubmitted. E00652. */ onChange={event => {
                         setOddDraft(prev => ({ ...prev, roomNumber: event.target.value }));
                         setOddSubmitted(false);
                       }}
@@ -651,7 +783,7 @@ export default function RoomBatchSetup({
                       type="button"
                       className="p-button primary rtc-s2-odd-add-btn"
                       disabled={busy || reconciled.totalRooms >= MAX_BATCH_ROOMS}
-                      onClick={handleAddOddRoom}
+                      /* «Thêm phòng» · khóa khi busy || reconciled.totalRooms >= MAX_BATCH_ROOMS · hiển thị phụ thuộc nhánh của mode === 'FLOOR' · xét !check.valid || !check.normalizedRoom · cập nhật qua setOddSubmitted, setOddRooms, setOddDraft. E00653 → H00805. */ onClick={handleAddOddRoom}
                     >
                       <Plus size={15} />
                       Thêm phòng
@@ -718,7 +850,7 @@ export default function RoomBatchSetup({
                                 type="button"
                                 disabled={busy}
                                 aria-label={`Xóa phòng lẻ ${item.roomNumber}`}
-                                onClick={event => handleRemoveOddChip(item, event)}
+                                /* khóa khi busy · hiển thị phụ thuộc nhánh của oddRooms.length > 0. E00654 → H00807. Tra nơi truyền E00864. */ onClick={event => handleRemoveOddChip(item, event)}
                               >
                                 <X size={12} />
                               </button>
@@ -754,7 +886,7 @@ export default function RoomBatchSetup({
                 type="button"
                 className="p-button rtc-s2-ghost-btn"
                 disabled={busy}
-                onClick={toggleExpandAll}
+                /* khóa khi busy · hiển thị phụ thuộc reconciled.totalRooms > 0 · xét allFloorsExpanded · cập nhật qua setExpandedFloors. E00655 → H00809. */ onClick={toggleExpandAll}
               >
                 <ChevronsUpDown size={13} />
                 {allFloorsExpanded ? 'Thu gọn' : 'Xem tất cả'}
@@ -763,7 +895,7 @@ export default function RoomBatchSetup({
                 type="button"
                 className="p-button rtc-s2-ghost-danger"
                 disabled={busy}
-                onClick={() => { setConfirmClearAll(true); setConfirmFloorKey(null); }}
+                /* «Xóa tất cả» · khóa khi busy · hiển thị phụ thuộc reconciled.totalRooms > 0 · cập nhật qua setConfirmClearAll, setConfirmFloorKey. E00656. */ onClick={() => { setConfirmClearAll(true); setConfirmFloorKey(null); }}
               >
                 <Trash2 size={13} />
                 Xóa tất cả
@@ -785,13 +917,13 @@ export default function RoomBatchSetup({
               <div className="rtc-s2-inline-confirm" role="alertdialog" aria-label="Xác nhận xóa tất cả phòng dự kiến">
                 <span>Xóa toàn bộ <strong>{reconciled.totalRooms} phòng</strong> trong danh sách dự kiến?</span>
                 <div>
-                  <MotionButton type="button" className="p-button" onClick={() => setConfirmClearAll(false)}>
+                  <MotionButton type="button" className="p-button" /* «Giữ lại» · hiển thị phụ thuộc confirmClearAll && reconciled.totalRooms > 0 · cập nhật qua setConfirmClearAll. E00657. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmClearAll(false)}>
                     Giữ lại
                   </MotionButton>
                   <MotionButton
                     type="button"
                     className="p-button rt-delete-confirm"
-                    onClick={() => {
+                    /* «Xóa tất cả» · hiển thị phụ thuộc confirmClearAll && reconciled.totalRooms > 0 · cập nhật qua setConfirmClearAll. E00658. Tra nơi truyền E00867. */ onClick={() => {
                       onClearAll();
                       setConfirmClearAll(false);
                     }}
@@ -828,7 +960,7 @@ export default function RoomBatchSetup({
                       type="button"
                       className="rtc-s2-floor-trigger"
                       aria-expanded={isOpen}
-                      onClick={() => toggleFloorAccordion(bucket.floorKey)}
+                      /* hiển thị phụ thuộc nhánh của reconciled.floorBuckets.length === 0 · xét next.has(floorKey) · cập nhật qua setExpandedFloors. E00659 → H00808. */ onClick={() => toggleFloorAccordion(bucket.floorKey)}
                     >
                       <ChevronDown size={15} className={`rtc-s2-chevron ${isOpen ? 'is-open' : ''}`} />
                       <span className="rtc-s2-floor-heading">
@@ -851,7 +983,7 @@ export default function RoomBatchSetup({
                       disabled={busy}
                       title={`Xóa toàn bộ ${bucket.floor}`}
                       aria-label={`Xóa toàn bộ ${bucket.floor}`}
-                      onClick={() => {
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của reconciled.floorBuckets.length === 0 · cập nhật qua setConfirmClearAll, setConfirmFloorKey. E00660. */ onClick={() => {
                         setConfirmClearAll(false);
                         setConfirmFloorKey(prev => (prev === bucket.floorKey ? null : bucket.floorKey));
                       }}
@@ -873,13 +1005,13 @@ export default function RoomBatchSetup({
                         <div className="rtc-s2-inline-confirm is-compact" role="alertdialog" aria-label={`Xác nhận xóa ${bucket.floor}`}>
                           <span>Xóa toàn bộ <strong>{bucket.count} phòng</strong> thuộc <strong>{bucket.floor}</strong>?</span>
                           <div>
-                            <MotionButton type="button" className="p-button" onClick={() => setConfirmFloorKey(null)}>
+                            <MotionButton type="button" className="p-button" /* «Hủy» · hiển thị phụ thuộc isConfirmingFloor · cập nhật qua setConfirmFloorKey. E00661. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmFloorKey(null)}>
                               Hủy
                             </MotionButton>
                             <MotionButton
                               type="button"
                               className="p-button rt-delete-confirm"
-                              onClick={() => {
+                              /* «Xóa» · hiển thị phụ thuộc isConfirmingFloor · cập nhật qua setConfirmFloorKey. E00662. Tra nơi truyền E00865. */ onClick={() => {
                                 onRemoveFloor(bucket.floorKey);
                                 setConfirmFloorKey(null);
                               }}
@@ -916,7 +1048,7 @@ export default function RoomBatchSetup({
                                   type="button"
                                   disabled={busy}
                                   aria-label={`Xóa phòng ${room.roomNumber}`}
-                                  onClick={() => onRemoveRoom(room)}
+                                  /* khóa khi busy · hiển thị phụ thuộc isOpen. E00663. Tra nơi truyền E00864. */ onClick={() => onRemoveRoom(room)}
                                 >
                                   <X size={12} />
                                 </button>

@@ -1,3 +1,9 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-rental-contracts.cjs» cho hợp đồng, thuê phòng và định danh.
+ * Điểm đọc đầu tiên gồm «reset», «ok», «select», «openWizard», «fillTenant», «savePdf».
+ * check-rental-contracts.cjs · F00099 · docs/modules/M03.md.
+ */
 // All application APIs and scan responses are fixtures. No real documents or SMS are sent.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -15,6 +21,7 @@ const TINY_PNG_DATA_URL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKC
   let rows=[],records={},saveFail=false,contractReadFailure=false,page3Attempts=0;
   let isTenant=false, tenantVerified=false;
   const signingToken='s'.repeat(43), documentHash='b'.repeat(64);
+  /* Điểm gọi chính gồm «map». */
   const reset=()=>{
     rows=[1,2].map(n=>({roomId:n,propertyId:12,roomTypeId:34,roomType:'Studio',roomNumber:`P.10${n}`,floor:'Tầng 1',status:'VACANT',price:2200000,deposit:2200000,customPrice:null,areaSqm:25,amenities:['refrigerator','bed'],confirmedAt:'2026-11-18T10:00:00',leaseStartDate:null,leaseEndDate:null}));
     records={};
@@ -49,6 +56,10 @@ const TINY_PNG_DATA_URL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKC
   const page3RecoveredText='Trang 3 — Phụ lục bàn giao tài sản phòng P.102, mã 0008, ngày 01/12/2026.';
 
   await page.route(base+'/api/**',async route=>{
+    /*
+     * Điểm gọi chính gồm «route.fulfill».
+     * Nhận «data» từ bên gọi.
+     */
     const req=route.request(),p=new URL(req.url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
     if(p==='/api/auth/me')return ok(isTenant
       ? {userId:2,fullName:'Người thuê hiện tại',phoneNumber:'0912345678',role:'USER'}
@@ -160,7 +171,17 @@ const TINY_PNG_DATA_URL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKC
 
   const out=path.resolve(__dirname,'../../target/rental-contract-ui');
   fs.mkdirSync(out,{recursive:true});
+  /*
+   * Điểm gọi chính gồm «page.getByRole».
+   * Nhận «n» từ bên gọi.
+   * Điểm gọi trong mã gồm «openWizard».
+   * H00265 được tham chiếu từ openWizard.
+   */
   const select=n=>page.getByRole('checkbox',{name:`Chọn phòng P.10${n}`,exact:true});
+  /*
+   * Điểm gọi chính gồm «check», «select», «click», «page.getByRole», «fill», «page.locator».
+   * Nhận «count=1» từ bên gọi.
+   */
   const openWizard=async(count=1)=>{
     for(let n=1;n<=count;n++)await select(n).check();
     await page.getByRole('button',{name:`Đổi trạng thái (${count})`,exact:true}).click();
@@ -348,6 +369,10 @@ const TINY_PNG_DATA_URL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKC
   const bulkSave=bulkDialog.getByRole('button',{name:'Lưu & cập nhật 2 phòng',exact:true});
   const partiesStep=bulkDialog.getByRole('button',{name:'Hai bên',exact:true});
   const reviewStep=bulkDialog.getByRole('button',{name:'Điều khoản & duyệt',exact:true});
+  /*
+   * Điểm gọi chính gồm «partiesStep.click», «fill», «page.locator», «reviewStep.click», «check».
+   * Nhận «id» · định danh từ bên gọi.
+   */
   const fillTenant=async id=>{
     await partiesStep.click();
     await page.locator(`#contract-${id}-tenantName`).fill(`Người thuê phòng ${id}`);
@@ -391,6 +416,10 @@ const TINY_PNG_DATA_URL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKC
   const documentRegion=reader.getByRole('region',{name:'Nội dung hợp đồng'});
   const history=reader.getByLabel('Lịch sử hợp đồng',{exact:true});
   const closeReader=reader.getByRole('button',{name:'Đóng hợp đồng',exact:true});
+  /*
+   * Điểm gọi chính gồm «Promise.all», «page.waitForEvent», «click», «reader.getByRole», «assert.equal», «download.suggestedFilename».
+   * Nhận «variant» từ bên gọi.
+   */
   const savePdf=async variant=>{
     const [download]=await Promise.all([
       page.waitForEvent('download',{timeout:20000}),

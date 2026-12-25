@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp thành phần giao diện xử lý «ApplicationInformationCard».
+ * Phụ thuộc nội bộ gồm «ApplicationStatusBadge.jsx», «application-status.js».
+ * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ApplicationInformationCard».
+ * ApplicationInformationCard.jsx · F00369 · docs/modules/M05.md.
+ */
 import { Info } from 'lucide-react';
 import {
   formatApplicationCode,
@@ -6,6 +14,11 @@ import {
 } from '../../services/application-status.js';
 import ApplicationStatusBadge from './ApplicationStatusBadge.jsx';
 
+/*
+ * Điểm gọi chính gồm «getApplicationStatusMeta», «formatApplicationCode», «formatApplicationDate», «join», «filter».
+ * Nhận «{ record }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function ApplicationInformationCard({ record }) {
   const meta = getApplicationStatusMeta(record);
   const code = formatApplicationCode(record?.registrationId);

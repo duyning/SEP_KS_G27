@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «host-management.js».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx», «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityFilters».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityFilters.jsx · F00424 · docs/modules/M01.md.
+ */
 import { Search } from 'lucide-react';
 import { compareFloorNames, formatFloorHeading } from '../../services/host-management.js';
 
@@ -11,6 +20,12 @@ const STATUS_OPTIONS = [
   { value: 'FUTURE_LEASE', label: 'Chưa đến ngày thuê' },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «statusFilter === 'ALL'», «statusFilter === 'RECORDED'», «statusFilter === 'UNRECORDED'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «sort», «sortedFloors.map», «formatFloorHeading», «STATUS_OPTIONS.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityFilters({
   search,
   floor,
@@ -35,7 +50,7 @@ export default function UtilityFilters({
             aria-label="Tìm mã phòng hoặc tên người thuê"
             placeholder="Tìm phòng (VD: P.101)..."
             value={search}
-            onChange={e => onSearchChange(e.target.value)}
+            /* «Tìm mã phòng hoặc tên người thuê» · điểm xử lý onSearchChange. E02261. Tra nơi truyền E02667, E03033. */ onChange={e => onSearchChange(e.target.value)}
           />
         </div>
 
@@ -43,7 +58,7 @@ export default function UtilityFilters({
           className="ut-compact-select"
           aria-label="Lọc theo tầng"
           value={floor}
-          onChange={e => onFloorChange(e.target.value)}
+          /* «Lọc theo tầng» · điểm xử lý onFloorChange. E02262. Tra nơi truyền E02668, E03034. */ onChange={e => onFloorChange(e.target.value)}
         >
           <option value="">Tất cả tầng</option>
           {sortedFloors.map(f => (
@@ -57,7 +72,7 @@ export default function UtilityFilters({
           className="ut-compact-select"
           aria-label="Lọc theo trạng thái"
           value={statusFilter}
-          onChange={e => onStatusFilterChange(e.target.value)}
+          /* «Lọc theo trạng thái» · điểm xử lý onStatusFilterChange. E02263. Tra nơi truyền E02669, E03035. */ onChange={e => onStatusFilterChange(e.target.value)}
         >
           {STATUS_OPTIONS.map(opt => (
             <option key={opt.value} value={opt.value}>
@@ -71,14 +86,14 @@ export default function UtilityFilters({
         <button
           type="button"
           className={`ut-stat-chip is-total ${statusFilter === 'ALL' ? 'is-selected' : ''}`}
-          onClick={() => onStatusFilterChange('ALL')}
+          /* «Tổng:» · điểm xử lý onStatusFilterChange. E02264. Tra nơi truyền E02669, E03035. */ onClick={() => onStatusFilterChange('ALL')}
         >
           Tổng: <strong>{totalCount} phòng</strong>
         </button>
         <button
           type="button"
           className={`ut-stat-chip is-recorded ${statusFilter === 'RECORDED' ? 'is-selected' : ''}`}
-          onClick={() => onStatusFilterChange(statusFilter === 'RECORDED' ? 'ALL' : 'RECORDED')}
+          /* «Đã ghi:» · điểm xử lý onStatusFilterChange. E02265. Tra nơi truyền E02669, E03035. */ onClick={() => onStatusFilterChange(statusFilter === 'RECORDED' ? 'ALL' : 'RECORDED')}
         >
           <span className="ut-chip-dot" aria-hidden="true" />
           Đã ghi: <strong>{recordedCount}</strong>
@@ -86,7 +101,7 @@ export default function UtilityFilters({
         <button
           type="button"
           className={`ut-stat-chip is-unrecorded ${statusFilter === 'UNRECORDED' ? 'is-selected' : ''}`}
-          onClick={() => onStatusFilterChange(statusFilter === 'UNRECORDED' ? 'ALL' : 'UNRECORDED')}
+          /* «Chưa ghi:» · điểm xử lý onStatusFilterChange. E02266. Tra nơi truyền E02669, E03035. */ onClick={() => onStatusFilterChange(statusFilter === 'UNRECORDED' ? 'ALL' : 'UNRECORDED')}
         >
           <span className="ut-chip-dot" aria-hidden="true" />
           Chưa ghi: <strong>{unrecordedCount}</strong>

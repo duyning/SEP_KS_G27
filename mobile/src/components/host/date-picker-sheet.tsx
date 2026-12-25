@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý bảng tính.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «motion.ts», «contract-wizard.ts», «rental-contracts.ts», «room-tenancy.ts».
+ * Được tham chiếu từ «contract-wizard-steps.tsx», «room-tenancy-sheets.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «buildCalendarDays», «DateFieldButton», «IsoDatePickerSheet», «IsoDatePickerContent», «cells», «shiftMonth», «shiftYear».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * date-picker-sheet.tsx · F01048 · docs/modules/M04.md.
+ */
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +20,12 @@ import { isValidIsoDate } from '@/services/room-tenancy';
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
+/*
+ * Điểm gọi chính gồm «Date.UTC», «getUTCDate», «firstDay.getUTCDay», «cells.push», «padStart», «String».
+ * Nhận «year: number», «monthIndex: number» từ bên gọi.
+ * Điểm gọi trong mã gồm «IsoDatePickerContent», «cells».
+ * H04478 được tham chiếu từ IsoDatePickerContent.
+ */
 function buildCalendarDays(year: number, monthIndex: number): (string | null)[] {
   const firstDay = new Date(Date.UTC(year, monthIndex, 1));
   const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -29,6 +44,12 @@ function buildCalendarDays(year: number, monthIndex: number): (string | null)[] 
   return cells;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «required», «formatted», «helper && !error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «formatContractIsoDate», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export function DateFieldButton({
   label,
   value,
@@ -66,7 +87,7 @@ export function DateFieldButton({
           Boolean(error) && s.fieldBtnError,
           disabled && { opacity: 0.55 },
         ]}
-        onPress={onPress}
+        /* khóa khi disabled. E04951. Tra nơi truyền E04911, E04912. */ onPress={onPress}
       >
         <Feather
           name="calendar"
@@ -92,6 +113,11 @@ export function DateFieldButton({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function IsoDatePickerSheet({
   visible,
   title,
@@ -120,12 +146,19 @@ export function IsoDatePickerSheet({
       minDate={minDate}
       maxDate={maxDate}
       allowClear={allowClear}
-      onClose={onClose}
-      onSelect={onSelect}
+      /* «title» · điểm xử lý onClose. E04952. Tra nơi truyền E04926, E04942. */ onClose={onClose}
+      /* «title» · điểm xử lý onSelect. E04953. Tra nơi truyền E04927, E03981. */ onSelect={onSelect}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isValidIsoDate(value)», «maxDate && isValidIsoDate(maxDate) && maxDate < today», «minDate && isValidIsoDate(minDate) && minDate > today».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [cursor.month, cursor.year]».
+ * Điểm gọi chính gồm «useReducedMotionPreference», «contractTodayIso», «isValidIsoDate», «useState», «Number», «anchor.slice».
+ * Trả về cây giao diện cho React render.
+ */
 function IsoDatePickerContent({
   title,
   value,
@@ -153,16 +186,25 @@ function IsoDatePickerContent({
     ? minDate
     : today;
 
+  /* Trạng thái «cursor» được cập nhật qua «setCursor». K04394 · Nơi đặt lại gồm shiftMonth, shiftYear. */
   const [cursor, setCursor] = useState(() => ({
     year: Number(anchor.slice(0, 4)),
     month: Number(anchor.slice(5, 7)) - 1,
   }));
 
+  /* Tính lại «cells» khi phụ thuộc thay đổi, gồm «cursor.month», «cursor.year». */
+  /* Điểm gọi chính gồm «buildCalendarDays». */
   const cells = useMemo(
     () => buildCalendarDays(cursor.year, cursor.month),
     [cursor.month, cursor.year]
   );
 
+  /*
+   * Xử lý «shiftMonth» trong phạm vi bảng tính.
+   * Nhận «delta: number» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setCursor».
+   * H04483 nhận thao tác từ E04958, E04959.
+   */
   const shiftMonth = (delta: number) => {
     setCursor(prev => {
       const total = prev.year * 12 + prev.month + delta;
@@ -172,6 +214,12 @@ function IsoDatePickerContent({
     });
   };
 
+  /*
+   * Xử lý «shiftYear» trong phạm vi bảng tính.
+   * Nhận «delta: number» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setCursor».
+   * H04484 nhận thao tác từ E04957, E04960.
+   */
   const shiftYear = (delta: number) => {
     setCursor(prev => ({
       ...prev,
@@ -179,6 +227,13 @@ function IsoDatePickerContent({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «minDate && isValidIsoDate(minDate) && iso < minDate», «maxDate && isValidIsoDate(maxDate) && iso > maxDate».
+   * Nhận «iso: string» từ bên gọi.
+   * Điểm gọi chính gồm «isValidIsoDate».
+   * Điểm gọi trong mã gồm «IsoDatePickerContent».
+   * H04485 được tham chiếu từ IsoDatePickerContent.
+   */
   const isDisabled = (iso: string): boolean => {
     if (minDate && isValidIsoDate(minDate) && iso < minDate) return true;
     if (maxDate && isValidIsoDate(maxDate) && iso > maxDate) return true;
@@ -188,9 +243,9 @@ function IsoDatePickerContent({
   const todayAllowed = !isDisabled(today);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E04954. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E04955. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -200,7 +255,7 @@ function IsoDatePickerContent({
             <AnimatedPressable
               accessibilityLabel="Đóng chọn ngày"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E04956. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -212,14 +267,14 @@ function IsoDatePickerContent({
               <AnimatedPressable
                 accessibilityLabel="Năm trước"
                 style={s.navBtn}
-                onPress={() => shiftYear(-1)}
+                /* cập nhật qua setCursor. E04957 → H04484. */ onPress={() => shiftYear(-1)}
               >
                 <Feather name="chevrons-left" size={16} color={c.forestInk} />
               </AnimatedPressable>
               <AnimatedPressable
                 accessibilityLabel="Tháng trước"
                 style={s.navBtn}
-                onPress={() => shiftMonth(-1)}
+                /* cập nhật qua setCursor. E04958 → H04483. */ onPress={() => shiftMonth(-1)}
               >
                 <Feather name="chevron-left" size={18} color={c.forestInk} />
               </AnimatedPressable>
@@ -233,14 +288,14 @@ function IsoDatePickerContent({
               <AnimatedPressable
                 accessibilityLabel="Tháng sau"
                 style={s.navBtn}
-                onPress={() => shiftMonth(1)}
+                /* cập nhật qua setCursor. E04959 → H04483. */ onPress={() => shiftMonth(1)}
               >
                 <Feather name="chevron-right" size={18} color={c.forestInk} />
               </AnimatedPressable>
               <AnimatedPressable
                 accessibilityLabel="Năm sau"
                 style={s.navBtn}
-                onPress={() => shiftYear(1)}
+                /* cập nhật qua setCursor. E04960 → H04484. */ onPress={() => shiftYear(1)}
               >
                 <Feather name="chevrons-right" size={16} color={c.forestInk} />
               </AnimatedPressable>
@@ -281,7 +336,7 @@ function IsoDatePickerContent({
                       selected && s.dayCellSelected,
                       disabled && { opacity: 0.28 },
                     ]}
-                    onPress={() => {
+                    /* khóa khi disabled. E04961 → H04970. */ onPress={() => {
                       triggerHaptic('selection');
                       onSelect(iso);
                       onClose();
@@ -308,7 +363,7 @@ function IsoDatePickerContent({
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.clearBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của allowClear && value. E04962. */ onPress={() => {
                   onSelect('');
                   onClose();
                 }}
@@ -321,7 +376,7 @@ function IsoDatePickerContent({
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.todayBtn}
-                onPress={() => {
+                /* hiển thị phụ thuộc todayAllowed. E04963 → H04970. */ onPress={() => {
                   triggerHaptic('selection');
                   onSelect(today);
                   onClose();

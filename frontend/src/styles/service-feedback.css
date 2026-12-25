@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho dịch vụ · đánh giá với nhóm bộ chọn như «.svc-feedback», «.svc-feedback-heading», «.svc-rating-summary», «.svc-rating-filters».
+ * Được tham chiếu từ «ServiceComplaints.jsx», «ServiceRatings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * service-feedback.css · F00781 · docs/modules/M04.md.
+ */
 .svc-feedback,.svc-complaints,.svc-complaint-detail{min-width:0;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;margin-top:24px;overflow-wrap:anywhere}
 .svc-feedback h2,.svc-feedback h3,.svc-complaints h3{margin:0}
 .svc-feedback-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Cung cấp các định danh và thao tác dùng cho «intellij-dev».
+ * Điểm đọc đầu tiên gồm «stop».
+ * intellij-dev.mjs · F00135 · docs/modules/M04.md.
+ */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -8,6 +14,11 @@ if (!Number.isSafeInteger(parentPid) || parentPid <= 0) throw new Error('A paren
 let server;
 let installer;
 let stopping = false;
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «stopping».
+ * Nhận «code» · mã từ bên gọi.
+ * Điểm gọi chính gồm «clearInterval», «installer.kill», «server.close», «process.exit».
+ */
 async function stop(code) {
   if (stopping) return;
   stopping = true;

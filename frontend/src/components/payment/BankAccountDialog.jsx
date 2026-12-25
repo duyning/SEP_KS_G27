@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý ngân hàng · tài khoản.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «BankAccountPreview.jsx», «BankCombobox.jsx», «PropertyAssignmentSection.jsx», «bank-account-helpers.js», «payment-settings.js», «bank-account-dialog.css».
+ * Được tham chiếu từ «BankAccountFormDrawer.jsx», «ReceivingAccountsSection.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «initialValuesFromAccount», «BankAccountDialog», «BankAccountDialogInner», «baseline», «selectedBank», «validationErrors», «isDirty».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BankAccountDialog.jsx · F00356 · docs/modules/M02.md. Các thao tác có thể đi qua A00025, A00113, A00109, A00107.
+ */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -26,6 +35,13 @@ import {
 import { bankAccountsApi } from '../../services/payment-settings.js';
 import '../../styles/bank-account-dialog.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isEdit && initialAccount.setupMethod === 'UPLOADED_QR'», «isEdit».
+ * Nhận «mode», «initialAccount» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «String», «map», «filter».
+ * Điểm gọi trong mã gồm «BankAccountDialogInner», «baseline».
+ * H01479 được tham chiếu từ BankAccountDialogInner.
+ */
 function initialValuesFromAccount(mode, initialAccount) {
   const isEdit = mode === 'edit' && Boolean(initialAccount);
   return {
@@ -45,6 +61,11 @@ function initialValuesFromAccount(mode, initialAccount) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen || typeof document === 'undefined'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «createPortal».
+ */
 export default function BankAccountDialog({
   isOpen = true,
   mode = 'create',
@@ -69,17 +90,25 @@ export default function BankAccountDialog({
       banks={banks}
       banksLoading={banksLoading}
       banksError={banksError}
-      onRetryBanks={onRetryBanks}
+      /* onRetryBanks của BankAccountDialogInner chuyển tới onRetryBanks. E01853. Tra nơi truyền E01931. Đích có thể có A00025. */ onRetryBanks={onRetryBanks}
       properties={properties}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của BankAccountDialogInner chuyển tới onClose. E01854. Tra nơi truyền E01932. */ onClose={onClose}
+      /* onSubmit của BankAccountDialogInner chuyển tới onSubmit. E01855. Tra nơi truyền E01933. Đích có thể có A00113, A00109, A00107. */ onSubmit={onSubmit}
     />,
     document.body
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isUploadedQr», «prev.data || prev.error», «!discardPromptOpen».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [mode, initialAccount]», «useMemo [banks, bankBin]», «useMemo [setupMethod, bankBin, accountNumber, accountHolder, qrImageId]».
+ * Điểm gọi chính gồm «Boolean», «initialValuesFromAccount», «useState», «useRef», «useId», «banks.find».
+ * Các lời gọi cập nhật gồm «setQrPreview».
+ * Trả về cây giao diện cho React render.
+ */
 function BankAccountDialogInner({
   mode,
   initialAccount,
@@ -94,33 +123,56 @@ function BankAccountDialogInner({
   onSubmit,
 }) {
   const isEdit = mode === 'edit' && Boolean(initialAccount);
+  /* Tính lại «baseline» khi phụ thuộc thay đổi, gồm «mode», «initialAccount». */
+  /* Điểm gọi chính gồm «initialValuesFromAccount». */
   const baseline = useMemo(
     () => initialValuesFromAccount(mode, initialAccount),
     [mode, initialAccount]
   );
 
+  /* Trạng thái «setupMethod» được cập nhật qua «setSetupMethod». */
   const [setupMethod, setSetupMethod] = useState(baseline.setupMethod);
+  /* Trạng thái «bankBin» được cập nhật qua «setBankBin». */
   const [bankBin, setBankBin] = useState(baseline.bankBin);
+  /* Trạng thái «accountNumber» được cập nhật qua «setAccountNumber». */
   const [accountNumber, setAccountNumber] = useState(baseline.accountNumber);
+  /* Trạng thái «accountHolder» được cập nhật qua «setAccountHolder». */
   const [accountHolder, setAccountHolder] = useState(baseline.accountHolder);
+  /* Trạng thái «qrImageId» được cập nhật qua «setQrImageId». K01675 · Nơi đặt lại gồm handleQrFileSelected, handleRemoveQrImage. */
   const [qrImageId, setQrImageId] = useState(baseline.qrImageId);
+  /* Trạng thái «qrImagePreviewUrl» được cập nhật qua «setQrImagePreviewUrl». K01676 · Nơi đặt lại gồm handleQrFileSelected, handleRemoveQrImage. */
   const [qrImagePreviewUrl, setQrImagePreviewUrl] = useState(baseline.qrImageDataUrl || baseline.qrImageUrl);
+  /* Trạng thái «qrRecipient» được cập nhật qua «setQrRecipient». K01677 · Nơi đặt lại gồm handleQrFileSelected, handleRemoveQrImage. */
   const [qrRecipient, setQrRecipient] = useState(initialAccount?.qrRecipient || null);
+  /* Trạng thái «qrUploading» được cập nhật qua «setQrUploading». K01678 · Nơi đặt lại gồm handleQrFileSelected. */
   const [qrUploading, setQrUploading] = useState(false);
+  /* Trạng thái «qrUploadError» được cập nhật qua «setQrUploadError». K01679 · Nơi đặt lại gồm handleQrFileSelected, handleRemoveQrImage. */
   const [qrUploadError, setQrUploadError] = useState('');
+  /* Trạng thái «selectedPropertyIds» được cập nhật qua «setSelectedPropertyIds». */
   const [selectedPropertyIds, setSelectedPropertyIds] = useState(baseline.propertyIds);
 
+  /* Trạng thái «confirmChange» được cập nhật qua «setConfirmChange». */
   const [confirmChange, setConfirmChange] = useState(false);
+  /* Trạng thái «currentPassword» được cập nhật qua «setCurrentPassword». */
   const [currentPassword, setCurrentPassword] = useState('');
+  /* Trạng thái «touched» được cập nhật qua «setTouched». K01683 · Nơi đặt lại gồm handleQrFileSelected, handleRemoveQrImage. */
   const [touched, setTouched] = useState({});
+  /* Trạng thái «submittedOnce» được cập nhật qua «setSubmittedOnce». K01684 · Nơi đặt lại gồm handleFormSubmit. */
   const [submittedOnce, setSubmittedOnce] = useState(false);
+  /* Trạng thái «discardPromptOpen» được cập nhật qua «setDiscardPromptOpen». K01685 · Nơi đặt lại gồm requestClose, continueEditing. */
   const [discardPromptOpen, setDiscardPromptOpen] = useState(false);
 
+  /* Trạng thái «qrPreview» được cập nhật qua «setQrPreview» trong «BankAccountDialogInner». K01686 · Nơi đặt lại gồm handleRequestQrPreview. */
   const [qrPreview, setQrPreview] = useState({ loading: false, data: null, error: '' });
+  /* Giữ «qrAbortRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const qrAbortRef = useRef(null);
+  /* Giữ «fileInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fileInputRef = useRef(null);
+  /* Giữ «dialogRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const dialogRef = useRef(null);
+  /* Giữ «discardDialogRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const discardDialogRef = useRef(null);
+  /* Giữ «submitGuardRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submitGuardRef = useRef(false);
   const titleId = useId();
   const descId = useId();
@@ -130,11 +182,15 @@ function BankAccountDialogInner({
   const isUploadedQr = setupMethod === 'UPLOADED_QR';
   const scannedRecipient = isUploadedQr ? qrRecipient : null;
 
+  /* Tính lại «selectedBank» khi phụ thuộc thay đổi, gồm «banks», «bankBin». */
+  /* Điểm gọi chính gồm «banks.find», «String». */
   const selectedBank = useMemo(
     () => banks.find(b => String(b.bin) === String(bankBin)) || null,
     [banks, bankBin]
   );
 
+  /* Tính lại «validationErrors» khi phụ thuộc thay đổi, gồm «setupMethod», «bankBin», «accountNumber», «accountHolder», «qrImageId». */
+  /* Điểm gọi chính gồm «validateBankAccountForm». */
   const validationErrors = useMemo(
     () =>
       validateBankAccountForm({
@@ -156,6 +212,8 @@ function BankAccountDialogInner({
         qrImageId !== baseline.qrImageId)
   );
 
+  /* Tính lại «isDirty» khi phụ thuộc thay đổi, gồm «setupMethod», «bankBin», «accountNumber», «accountHolder», «qrImageId», «selectedPropertyIds», «baseline». */
+  /* Điểm gọi chính gồm «selectedPropertyIds.some», «baseline.propertyIds.includes», «sanitizeAccountNumber». */
   const isDirty = useMemo(() => {
     const propsChanged =
       selectedPropertyIds.length !== baseline.propertyIds.length ||
@@ -183,6 +241,7 @@ function BankAccountDialogInner({
     Object.keys(validationErrors).length === 0 &&
     (!recipientChanged || confirmChange);
 
+  /* Hiệu ứng liên quan đến «setQrPreview» khi phụ thuộc thay đổi, gồm «setupMethod», «bankBin», «accountNumber», «accountHolder». */
   useEffect(() => {
     setQrPreview(prev => (prev.data || prev.error ? { loading: false, data: null, error: '' } : prev));
   }, [setupMethod, bankBin, accountNumber, accountHolder]);
@@ -191,6 +250,12 @@ function BankAccountDialogInner({
     return () => qrAbortRef.current?.abort();
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || qrUploading», «isDirty».
+   * Điểm gọi chính gồm «onClose».
+   * Các lời gọi cập nhật gồm «setDiscardPromptOpen».
+   * H01486 nhận thao tác từ E01856, E01857, E01858.
+   */
   const requestClose = () => {
     if (busy || qrUploading) return;
     if (isDirty) {
@@ -200,6 +265,7 @@ function BankAccountDialogInner({
     onClose?.();
   };
 
+  /* Hiệu ứng liên quan đến «panel.showModal», «panel.close» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01701 · Có nhánh dọn tài nguyên qua panel.close. */
   useLayoutEffect(() => {
     const panel = dialogRef.current;
     const previousOverflow = document.body.style.overflow;
@@ -212,6 +278,7 @@ function BankAccountDialogInner({
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «panel.showModal», «panel.close» khi phụ thuộc thay đổi, gồm «discardPromptOpen». Hàm trả về phụ trách dọn dẹp. K01702 · Có nhánh dọn tài nguyên qua panel.close. */
   useLayoutEffect(() => {
     if (!discardPromptOpen) return undefined;
     const panel = discardDialogRef.current;
@@ -219,11 +286,24 @@ function BankAccountDialogInner({
     return () => panel.close();
   }, [discardPromptOpen]);
 
+  /*
+   * Điểm gọi chính gồm «discardDialogRef.current.close».
+   * Các lời gọi cập nhật gồm «setDiscardPromptOpen».
+   * H01487 nhận thao tác từ E01877, E01878.
+   */
   const continueEditing = () => {
     discardDialogRef.current.close();
     setDiscardPromptOpen(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.target», «!file», «clientError».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «validateQrImageFile», «bankAccountsApi.uploadQr».
+   * Các lời gọi cập nhật gồm «setQrUploadError», «setQrUploading», «setQrImageId», «setQrImagePreviewUrl», «setQrRecipient», «setTouched».
+   * Xử lý lỗi qua «err».
+   * H01488 nhận thao tác từ E01862.
+   */
   const handleQrFileSelected = async event => {
     const file = event.target.files?.[0];
     if (event.target) event.target.value = '';
@@ -250,6 +330,11 @@ function BankAccountDialogInner({
     }
   };
 
+  /*
+   * Xử lý thao tác «handleRemoveQrImage» trong phạm vi mã QR.
+   * Các lời gọi cập nhật gồm «setQrImageId», «setQrImagePreviewUrl», «setQrRecipient», «setQrUploadError», «setTouched».
+   * H01489 nhận thao tác từ E01864.
+   */
   const handleRemoveQrImage = () => {
     setQrImageId('');
     setQrImagePreviewUrl('');
@@ -258,6 +343,13 @@ function BankAccountDialogInner({
     setTouched(prev => ({ ...prev, qrImageId: true }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «isUploadedQr || Object.keys(validationErrors).length > 0 || qrPreview.loading», «!controller.signal.aborted».
+   * Điểm gọi chính gồm «qrAbortRef.current.abort», «bankAccountsApi.draftQrPreview», «sanitizeAccountNumber», «normalizeAccountHolderForSubmit», «baseline.nickname.trim».
+   * Các lời gọi cập nhật gồm «setQrPreview».
+   * Xử lý lỗi qua «err».
+   * H01490 nhận thao tác từ E01875.
+   */
   const handleRequestQrPreview = async () => {
     if (isUploadedQr || Object.keys(validationErrors).length > 0 || qrPreview.loading) return;
     qrAbortRef.current?.abort();
@@ -289,7 +381,15 @@ function BankAccountDialogInner({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!isFormValid || busy || submitGuardRef.current», «isUploadedQr», «isEdit».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «sanitizeAccountNumber», «normalizeAccountHolderForSubmit», «onSubmit», «baseline.nickname.trim», «currentPassword.trim».
+   * Các lời gọi cập nhật gồm «setSubmittedOnce».
+   * H01491 nhận thao tác từ E01859.
+   */
   const handleFormSubmit = async event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     setSubmittedOnce(true);
     if (!isFormValid || busy || submitGuardRef.current) return;
@@ -321,6 +421,12 @@ function BankAccountDialogInner({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «Boolean».
+   * Nhận «field» từ bên gọi.
+   * Điểm gọi trong mã gồm «BankAccountDialogInner».
+   * H01492 được tham chiếu từ BankAccountDialogInner.
+   */
   const showError = field => Boolean((touched[field] || submittedOnce) && validationErrors[field]);
 
   return (
@@ -331,11 +437,12 @@ function BankAccountDialogInner({
       aria-labelledby={titleId}
       aria-describedby={descId}
       className="bad-dialog"
-      onCancel={event => {
+      /* xét busy || qrUploading · cập nhật qua setDiscardPromptOpen. E01856 → H01486. */ onCancel={event => {
+        /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
         event.preventDefault();
         if (event.target === event.currentTarget) requestClose();
       }}
-      onMouseDown={event => {
+      /* xét busy || qrUploading · cập nhật qua setDiscardPromptOpen. E01857 → H01486. */ onMouseDown={event => {
         if (event.target !== event.currentTarget) return;
         const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
         const { clientX, clientY } = event;
@@ -363,7 +470,7 @@ function BankAccountDialogInner({
           aria-label="Đóng hộp thoại"
           title="Đóng"
           disabled={busy || qrUploading}
-          onClick={requestClose}
+          /* «Đóng hộp thoại» · khóa khi busy || qrUploading · xét busy || qrUploading · cập nhật qua setDiscardPromptOpen. E01858 → H01486. */ onClick={requestClose}
         >
           <X size={20} aria-hidden="true" />
         </button>
@@ -381,7 +488,7 @@ function BankAccountDialogInner({
           <form
             id="bankAccountDialogForm"
             className="bad-form-col"
-            onSubmit={handleFormSubmit}
+            /* xét !isFormValid || busy || submitGuardRef.current · cập nhật qua setSubmittedOnce. E01859 → H01491. */ onSubmit={handleFormSubmit}
             noValidate
           >
             {/* Method selector */}
@@ -405,7 +512,7 @@ function BankAccountDialogInner({
                   data-method-tab="MANUAL_ACCOUNT"
                   className={`bad-method-card ${!isUploadedQr ? 'is-active' : ''}`}
                   disabled={busy || qrUploading}
-                  onClick={() => setSetupMethod('MANUAL_ACCOUNT')}
+                  /* khóa khi busy || qrUploading · cập nhật qua setSetupMethod. E01860. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSetupMethod('MANUAL_ACCOUNT')}
                 >
                   <span className="bad-method-ico" aria-hidden="true">
                     <Landmark size={18} />
@@ -423,7 +530,7 @@ function BankAccountDialogInner({
                   data-method-tab="UPLOADED_QR"
                   className={`bad-method-card ${isUploadedQr ? 'is-active' : ''}`}
                   disabled={busy || qrUploading}
-                  onClick={() => setSetupMethod('UPLOADED_QR')}
+                  /* khóa khi busy || qrUploading · cập nhật qua setSetupMethod. E01861. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setSetupMethod('UPLOADED_QR')}
                 >
                   <span className="bad-method-ico" aria-hidden="true">
                     <QrCode size={18} />
@@ -455,7 +562,7 @@ function BankAccountDialogInner({
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="bad-sr-only"
-                  onChange={handleQrFileSelected}
+                  /* khóa khi busy || qrUploading · hiển thị phụ thuộc isUploadedQr · xét event.target · có thể gọi POST /api/host/payment-accounts/qr-upload · cập nhật qua setQrUploadError, setQrUploading, setQrImageId. E01862 → H01488. Đích có thể có A00125. */ onChange={handleQrFileSelected}
                   disabled={busy || qrUploading}
                 />
 
@@ -470,7 +577,7 @@ function BankAccountDialogInner({
                           type="button"
                           className="bad-btn bad-btn-secondary bad-btn-xs"
                           disabled={busy || qrUploading}
-                          onClick={() => fileInputRef.current?.click()}
+                          /* khóa khi busy || qrUploading · hiển thị phụ thuộc nhánh của qrImagePreviewUrl. E01863. */ onClick={() => fileInputRef.current?.click()}
                         >
                           {qrUploading ? <LoaderCircle size={13} className="spin" /> : <RefreshCw size={13} />}
                           <span>{qrUploading ? 'Đang tải…' : 'Thay ảnh QR'}</span>
@@ -479,7 +586,7 @@ function BankAccountDialogInner({
                           type="button"
                           className="bad-btn bad-btn-secondary bad-btn-xs"
                           disabled={busy || qrUploading}
-                          onClick={handleRemoveQrImage}
+                          /* khóa khi busy || qrUploading · hiển thị phụ thuộc nhánh của qrImagePreviewUrl · cập nhật qua setQrImageId, setQrImagePreviewUrl, setQrRecipient. E01864 → H01489. */ onClick={handleRemoveQrImage}
                         >
                           <Trash2 size={13} />
                           <span>Xóa ảnh</span>
@@ -492,7 +599,7 @@ function BankAccountDialogInner({
                     type="button"
                     className={`bad-qr-dropzone ${showError('qrImageId') || qrUploadError ? 'is-invalid' : ''}`}
                     disabled={busy || qrUploading}
-                    onClick={() => fileInputRef.current?.click()}
+                    /* khóa khi busy || qrUploading · hiển thị phụ thuộc nhánh của qrImagePreviewUrl. E01865. */ onClick={() => fileInputRef.current?.click()}
                   >
                     {qrUploading ? (
                       <LoaderCircle size={24} className="spin" aria-hidden="true" />
@@ -556,8 +663,8 @@ function BankAccountDialogInner({
                   invalid={showError('bankBin')}
                   disabled={busy}
                   describedBy={showError('bankBin') ? 'err-bankBin' : undefined}
-                  onRetry={onRetryBanks}
-                  onChange={nextBin => {
+                  /* khóa khi busy. E01866. */ onRetry={onRetryBanks}
+                  /* khóa khi busy · cập nhật qua setBankBin, setTouched. E01867. */ onChange={nextBin => {
                     setBankBin(nextBin);
                     setTouched(prev => ({ ...prev, bankBin: true }));
                   }}
@@ -591,8 +698,8 @@ function BankAccountDialogInner({
                     disabled={busy}
                     aria-invalid={showError('accountNumber') || undefined}
                     aria-describedby={showError('accountNumber') ? 'err-accountNumber' : 'hint-accountNumber'}
-                    onChange={e => setAccountNumber(sanitizeAccountNumber(e.target.value))}
-                    onBlur={() => setTouched(prev => ({ ...prev, accountNumber: true }))}
+                    /* «Nhập số tài khoản ngân hàng» · khóa khi busy · cập nhật qua setAccountNumber. E01868 → H01551. */ onChange={e => setAccountNumber(sanitizeAccountNumber(e.target.value))}
+                    /* «Nhập số tài khoản ngân hàng» · khóa khi busy · cập nhật qua setTouched. E01869. Setter cục bộ, xem effect khi giá trị đổi. */ onBlur={() => setTouched(prev => ({ ...prev, accountNumber: true }))}
                   />
                   {showError('accountNumber') ? (
                     <span id="err-accountNumber" className="bad-error" role="alert">
@@ -625,8 +732,8 @@ function BankAccountDialogInner({
                     disabled={busy}
                     aria-invalid={showError('accountHolder') || undefined}
                     aria-describedby={showError('accountHolder') ? 'err-accountHolder' : 'hint-accountHolder'}
-                    onChange={e => setAccountHolder(e.target.value.toUpperCase())}
-                    onBlur={() => {
+                    /* «NGUYEN VAN A» · khóa khi busy · cập nhật qua setAccountHolder. E01870. */ onChange={e => setAccountHolder(e.target.value.toUpperCase())}
+                    /* «NGUYEN VAN A» · khóa khi busy · cập nhật qua setAccountHolder, setTouched. E01871 → H01553. */ onBlur={() => {
                       setAccountHolder(prev => normalizeAccountHolderForSubmit(prev));
                       setTouched(prev => ({ ...prev, accountHolder: true }));
                     }}
@@ -649,7 +756,7 @@ function BankAccountDialogInner({
               properties={properties}
               selectedIds={selectedPropertyIds}
               editingAccountId={isEdit ? initialAccount.id : null}
-              onChange={setSelectedPropertyIds}
+              /* cập nhật qua setSelectedPropertyIds. E01872. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={setSelectedPropertyIds}
             />
 
             {recipientChanged && (
@@ -667,7 +774,7 @@ function BankAccountDialogInner({
                   <input
                     type="checkbox"
                     checked={confirmChange}
-                    onChange={e => setConfirmChange(e.target.checked)}
+                    /* hiển thị phụ thuộc recipientChanged · cập nhật qua setConfirmChange. E01873. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setConfirmChange(e.target.checked)}
                   />
                   <span>Tôi đã kiểm tra kỹ thông tin và xác nhận thay đổi tài khoản nhận tiền.</span>
                 </label>
@@ -677,7 +784,7 @@ function BankAccountDialogInner({
                   autoComplete="current-password"
                   placeholder="Nhập mật khẩu đăng nhập NestHub (nếu dùng tài khoản mật khẩu)"
                   value={currentPassword}
-                  onChange={e => setCurrentPassword(e.target.value)}
+                  /* «Nhập mật khẩu đăng nhập NestHub (nếu dùng tài khoản mật khẩu)» · hiển thị phụ thuộc recipientChanged · cập nhật qua setCurrentPassword. E01874. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setCurrentPassword(e.target.value)}
                 />
               </div>
             )}
@@ -701,7 +808,7 @@ function BankAccountDialogInner({
             totalProperties={properties.length}
             canGenerateQr={!isUploadedQr && Object.keys(validationErrors).length === 0}
             qrPreview={qrPreview}
-            onRequestQrPreview={handleRequestQrPreview}
+            /* xét isUploadedQr || Object.keys(validationErrors).length > 0 || qrPreview.loading · có thể gọi POST /api/host/payment-accounts/qr-preview · cập nhật qua setQrPreview. E01875 → H01490. Đích có thể có A00123. */ onRequestQrPreview={handleRequestQrPreview}
           />
         </div>
       </div>
@@ -721,7 +828,7 @@ function BankAccountDialogInner({
             type="button"
             className="bad-btn bad-btn-secondary"
             disabled={busy || qrUploading}
-            onClick={requestClose}
+            /* «Hủy» · khóa khi busy || qrUploading · xét busy || qrUploading · cập nhật qua setDiscardPromptOpen. E01876 → H01486. */ onClick={requestClose}
           >
             Hủy
           </button>
@@ -749,7 +856,8 @@ function BankAccountDialogInner({
           aria-modal="true"
           aria-labelledby={discardTitleId}
           aria-describedby={discardDescId}
-          onCancel={event => {
+          /* hiển thị phụ thuộc discardPromptOpen · cập nhật qua setDiscardPromptOpen. E01877 → H01487. */ onCancel={event => {
+            /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
             event.preventDefault();
             continueEditing();
           }}
@@ -762,14 +870,14 @@ function BankAccountDialogInner({
             <button
               type="button"
               className="bad-btn bad-btn-secondary"
-              onClick={continueEditing}
+              /* «Tiếp tục chỉnh sửa» · hiển thị phụ thuộc discardPromptOpen · cập nhật qua setDiscardPromptOpen. E01878 → H01487. */ onClick={continueEditing}
             >
               Tiếp tục chỉnh sửa
             </button>
             <button
               type="button"
               className="bad-btn bad-btn-danger"
-              onClick={() => {
+              /* «Đóng không lưu» · hiển thị phụ thuộc discardPromptOpen. E01879. */ onClick={() => {
                 discardDialogRef.current.close();
                 onClose?.();
               }}

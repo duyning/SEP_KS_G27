@@ -1,10 +1,20 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác bản đồ · tìm kiếm cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts».
+ * Được tham chiếu từ «search-map-sheet.tsx», «search-map-view.native.tsx», «search-map-view.tsx», «room-search-context.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «LatLngPoint», «MapBounds», «MapPropertyGroup», «MapRenderItem», «extractRoomCoordinates», «formatShortPriceTr», «formatMapPinPrice».
+ * map-search.ts · F01169 · docs/modules/M05.md.
+ */
 import type { AccommodationSummary } from './accommodations';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface LatLngPoint {
   latitude: number;
   longitude: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho bản đồ. */
 export interface MapBounds {
   north: number;
   south: number;
@@ -12,6 +22,7 @@ export interface MapBounds {
   west: number;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho bản đồ · nhà trọ · nhóm. */
 export interface MapPropertyGroup {
   id: string;
   point: LatLngPoint;
@@ -29,6 +40,7 @@ export interface MapPropertyGroup {
   priceLabel: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho bản đồ. */
 export type MapRenderItem =
   | {
       kind: 'pin';
@@ -53,6 +65,12 @@ export const HOA_LAC_DEFAULT_CENTER: LatLngPoint = {
   longitude: 105.52522,
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+ * Nhận «room: Pick<AccommodationSummary, 'latitude' | 'longitude'>» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * Điểm gọi trong mã gồm «groupRoomsByPropertyCoordinate», «filterRoomsInMapBounds», «countUnlocatedRooms».
+ */
 /**
  * Extracts validated geographic coordinates from an AccommodationSummary.
  * Never fabricates coordinates from an address or accepts (0, 0).
@@ -74,12 +92,26 @@ export function extractRoomCoordinates(room: Pick<AccommodationSummary, 'latitud
   return { latitude: lat, longitude: lng };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Number.isFinite(price) || price <= 0».
+ * Nhận «price: number» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * Điểm gọi trong mã gồm «formatMapPinPrice», «clusterMapGroups».
+ * H05409 được tham chiếu từ formatMapPinPrice, clusterMapGroups.
+ */
 export function formatShortPriceTr(price: number): string {
   if (!Number.isFinite(price) || price <= 0) return 'Liên hệ';
   const millions = price / 1_000_000;
   return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(millions)} tr`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!validPrices.length», «rooms.length > 1».
+ * Nhận «rooms: readonly AccommodationSummary[]» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «rooms.map», «formatShortPriceTr».
+ * Điểm gọi trong mã gồm «groupRoomsByPropertyCoordinate».
+ * H05410 được tham chiếu từ groupRoomsByPropertyCoordinate.
+ */
 export function formatMapPinPrice(rooms: readonly AccommodationSummary[]): string {
   const validPrices = rooms.map(r => r.price).filter(p => Number.isFinite(p) && p > 0);
   if (!validPrices.length) return 'Liên hệ';
@@ -87,6 +119,11 @@ export function formatMapPinPrice(rooms: readonly AccommodationSummary[]): strin
   return `${rooms.length > 1 ? 'Từ ' : ''}${formatShortPriceTr(minPrice)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!point», «!bucket», «validPrices.length».
+ * Nhận «rooms: readonly AccommodationSummary[]» từ bên gọi.
+ * Điểm gọi chính gồm «extractRoomCoordinates», «point.latitude.toFixed», «point.longitude.toFixed», «bucketMap.get», «bucketMap.set», «bucket.rooms.push».
+ */
 /**
  * Groups filtered room types sharing the same coordinate key (e.g. multiple room types
  * belonging to the same property) into a single map marker so markers never overlap.
@@ -146,6 +183,11 @@ export function groupRoomsByPropertyCoordinate(rooms: readonly AccommodationSumm
   return groups;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!groups.length», «zoom >= 16 || groups.length <= 2», «dLat * dLat + dLng * dLng <= thresholdSq».
+ * Nhận «groups: readonly MapPropertyGroup[]», «zoom = 14» từ bên gọi.
+ * Điểm gọi chính gồm «groups.map», «matched.members.push», «matched.members.reduce», «buckets.push», «buckets.map», «members.flatMap».
+ */
 /**
  * Deterministic distance-based clustering matching the website's zoom-level logic.
  * Expands cleanly into individual property markers at zoom >= 16.
@@ -222,6 +264,12 @@ export function clusterMapGroups(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bounds», «!point».
+ * Nhận «rooms: readonly AccommodationSummary[]», «bounds: MapBounds | null» từ bên gọi.
+ * Điểm gọi chính gồm «rooms.filter», «extractRoomCoordinates».
+ * H05413 được tham chiếu từ SearchMapView.
+ */
 export function filterRoomsInMapBounds(
   rooms: readonly AccommodationSummary[],
   bounds: MapBounds | null
@@ -239,8 +287,18 @@ export function filterRoomsInMapBounds(
   });
 }
 
+/*
+ * Điểm gọi chính gồm «toRad».
+ * Nhận «a: LatLngPoint», «b: LatLngPoint» từ bên gọi.
+ */
 export function haversineKm(a: LatLngPoint, b: LatLngPoint): number {
   const R = 6371;
+  /*
+   * Chuẩn hóa hoặc chuyển đổi «toRad» trong phạm vi bản đồ · tìm kiếm.
+   * Nhận «deg: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «haversineKm».
+   * H05415 được tham chiếu từ haversineKm.
+   */
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(b.latitude - a.latitude);
   const dLng = toRad(b.longitude - a.longitude);
@@ -252,10 +310,23 @@ export function haversineKm(a: LatLngPoint, b: LatLngPoint): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «extractRoomCoordinates(room)».
+ * Nhận «rooms: readonly AccommodationSummary[]» từ bên gọi.
+ * Điểm gọi chính gồm «rooms.reduce», «extractRoomCoordinates».
+ * H05416 được tham chiếu từ SearchMapView.
+ */
 export function countUnlocatedRooms(rooms: readonly AccommodationSummary[]): number {
   return rooms.reduce((count, room) => count + (extractRoomCoordinates(room) ? 0 : 1), 0);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «configured?.trim()», «development», «!url?.hostname || url.username || url.password || !url.pathname.endsWith(path)».
+ * Nhận «configured: string | undefined», «apiBase: string», «development: boolean» từ bên gọi.
+ * Điểm gọi chính gồm «configured.trim», «url.pathname.endsWith».
+ * Xử lý lỗi qua «catch».
+ * H05417 được tham chiếu từ SearchMapView.
+ */
 export function searchMapPageUrl(configured: string | undefined, apiBase: string, development: boolean): string | null {
   const path = '/mobile-property-map.html';
   try {

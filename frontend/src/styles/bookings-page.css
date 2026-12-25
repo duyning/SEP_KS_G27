@@ -1,3 +1,9 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Định nghĩa kiểu hiển thị cho «bookings-page» với nhóm bộ chọn như «.prototype-bookings», «.bookings-filter», «.bookings-list», «.bookings-card».
+ * Được tham chiếu từ «BookingsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * bookings-page.css · F00653 · docs/modules/M11.md.
+ */
 .prototype-bookings .bookings-toolbar {
   flex-direction: row;
   align-items: center;

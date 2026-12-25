@@ -1,13 +1,25 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp các thao tác dịch vụ cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «services.tsx», «[serviceId].tsx», «register.tsx», «reports.tsx», «requests.tsx», «service-card.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ServicePricingType», «ServiceCategoryKind», «ServiceSortKey», «ServiceRequestStatus», «ServiceRegistrationStatus», «ServiceComplaintStatus», «ServiceCategory».
+ */
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · loại. services-marketplace.ts · F01206 · docs/modules/M04.md. */
 export type ServicePricingType = 'FIXED' | 'FROM' | 'NEGOTIABLE';
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export type ServiceCategoryKind = 'all' | 'moving' | 'laundry' | 'cleaning' | 'repair' | 'other';
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export type ServiceSortKey = 'recommended' | 'price-asc' | 'price-desc' | 'name';
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export type ServiceRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · đăng ký. */
 export type ServiceRegistrationStatus =
   | 'PENDING'
   | 'NEEDS_SUPPLEMENT'
   | 'APPROVED'
   | 'REJECTED'
   | 'CANCELLED';
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · khiếu nại. */
 export type ServiceComplaintStatus =
   | 'PENDING'
   | 'NEEDS_EXPLANATION'
@@ -16,11 +28,13 @@ export type ServiceComplaintStatus =
   | 'REMOVED'
   | 'RESOLVED';
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceCategory {
   categoryId: number;
   name: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceListing {
   serviceId: number;
   serviceName: string;
@@ -43,6 +57,7 @@ export interface ServiceListing {
   priceUnit?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceRequestItem {
   requestId: number;
   serviceId: number;
@@ -61,6 +76,7 @@ export interface ServiceRequestItem {
   canAccept: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · đăng ký. */
 export interface ServiceRegistrationInfo {
   registrationId: number;
   serviceId?: number | null;
@@ -86,12 +102,14 @@ export interface ServiceRegistrationInfo {
   documents: { documentId: number; documentName: string }[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · đăng ký. */
 export interface ServiceRegistrationState {
   canRegister: boolean;
   reason: 'ELIGIBLE' | 'HAS_CAPABILITY' | 'APPROVED' | 'IN_REVIEW';
   registration: ServiceRegistrationInfo | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · khiếu nại. */
 export interface ServiceComplaintSummary {
   complaintId: number;
   serviceId: number;
@@ -106,6 +124,7 @@ export interface ServiceComplaintSummary {
   moderationHidden: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · khiếu nại. */
 export interface ServiceComplaintEvent {
   eventId: number;
   actorName: string;
@@ -115,6 +134,7 @@ export interface ServiceComplaintEvent {
   imageUrls: string[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · khiếu nại. */
 export interface ServiceComplaintDetail {
   complaint: ServiceComplaintSummary;
   reporterName?: string | null;
@@ -124,6 +144,7 @@ export interface ServiceComplaintDetail {
   canExplain: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho khởi chạy, giao diện chung và kiểm thử. */
 export interface LocalMediaFile {
   uri: string;
   fileName: string;
@@ -135,7 +156,9 @@ export const SERVICE_IDENTITY_LABELS = {
   idCardFront: 'Mặt trước CCCD',
   idCardBack: 'Mặt sau CCCD',
 } as const;
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · định danh. */
 export type ServiceIdentitySide = keyof typeof SERVICE_IDENTITY_LABELS;
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · định danh. */
 export type ServiceIdentityFiles = Partial<Record<ServiceIdentitySide, LocalMediaFile>>;
 
 export const SERVICE_AREAS: { id: string; label: string }[] = [
@@ -147,6 +170,7 @@ export const SERVICE_AREAS: { id: string; label: string }[] = [
   { id: 'cnc', label: 'Khu Công nghệ cao' },
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceRating {
   ratingId: number;
   authorId: number;
@@ -159,6 +183,7 @@ export interface ServiceRating {
   repliedAt?: string | null;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ. */
 export interface ServiceRatingResults {
   items: ServiceRating[];
   filteredTotal: number;
@@ -311,6 +336,11 @@ export const SERVICE_COMPLAINT_STATUS_META: Record<
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «complaint.status === 'RESOLVED' && complaint.outcome», «complaint.outcome === 'REMOVE'», «complaint.status === 'PENDING' && complaint.responseRequested».
+ * Nhận «complaint: ServiceComplaintSummary» từ bên gọi.
+ * H05754 được tham chiếu từ MyServiceReportsScreen.
+ */
 export function serviceComplaintStatusMeta(complaint: ServiceComplaintSummary) {
   const status = complaint.status === 'RESOLVED' && complaint.outcome
     ? (complaint.outcome === 'REMOVE' ? 'REMOVED' : 'DISMISSED')
@@ -326,6 +356,12 @@ export const SERVICE_REPORT_REASON_PRESETS: readonly string[] = [
   'Lý do khác',
 ];
 
+/*
+ * Điểm gọi chính gồm «trim», «toLowerCase», «replace», «normalize», «String».
+ * Nhận «input?: string | null» từ bên gọi.
+ * Điểm gọi trong mã gồm «serviceCategoryKind», «discoverServices».
+ * H05755 được tham chiếu từ serviceCategoryKind, discoverServices.
+ */
 function foldVi(input?: string | null): string {
   return String(input || '')
     .normalize('NFD')
@@ -335,6 +371,13 @@ function foldVi(input?: string | null): string {
     .trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «/chuyen|van chuyen/.test(value)», «/giat|say/.test(value)».
+ * Nhận «name?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «foldVi», «test».
+ * Điểm gọi trong mã gồm «shortCategoryLabel».
+ * H05756 được tham chiếu từ ServiceDetailScreen, ServiceRegistrationScreen.
+ */
 export function serviceCategoryKind(name?: string | null): ServiceCategoryKind {
   const value = foldVi(name);
   if (!value) return 'other';
@@ -345,12 +388,23 @@ export function serviceCategoryKind(name?: string | null): ServiceCategoryKind {
   return 'other';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «kind === 'repair' && name.length > 18».
+ * Nhận «name: string» từ bên gọi.
+ * Điểm gọi chính gồm «serviceCategoryKind».
+ * H05757 được tham chiếu từ ServiceCategoryGrid.
+ */
 export function shortCategoryLabel(name: string): string {
   const kind = serviceCategoryKind(name);
   if (kind === 'repair' && name.length > 18) return 'Sửa chữa';
   return name;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «row.pricingType === 'NEGOTIABLE'», «row.price == null || !Number.isFinite(row.price)», «row.pricingType === 'FROM'».
+ * Nhận «row: Pick<ServiceListing, 'pricingType' | 'price' | 'priceUnit' | 'pricingLabel'>» từ bên gọi.
+ * Điểm gọi chính gồm «format», «row.priceUnit.trim».
+ */
 /**
  * Formats service price strictly matching backend pricingType + price + priceUnit.
  * - Never invents a unit (kg / lần / giờ) when backend priceUnit is blank.
@@ -369,6 +423,13 @@ export function formatServicePrice(
   return `${prefix}${formatted}đ${unit}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!clean», «!seen.has(key)».
+ * Nhận «row: Pick<ServiceListing, 'serviceArea' | 'customServiceAreas'>» từ bên gọi.
+ * Điểm gọi chính gồm «join», «filter», «raw.split», «replace», «part.trim», «clean.toLowerCase».
+ * Điểm gọi trong mã gồm «formatServiceAreasDisplay».
+ * H05759 được tham chiếu từ ServiceDetailScreen, formatServiceAreasDisplay.
+ */
 export function parseServiceAreaChips(
   row: Pick<ServiceListing, 'serviceArea' | 'customServiceAreas'>
 ): string[] {
@@ -383,6 +444,12 @@ export function parseServiceAreaChips(
   return [...seen.values()];
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «chips.length».
+ * Nhận «row: Pick<ServiceListing, 'serviceArea' | 'customServiceAreas'>» từ bên gọi.
+ * Điểm gọi chính gồm «parseServiceAreaChips», «chips.join».
+ * H05760 được tham chiếu từ ServiceDetailScreen, ServiceCard.
+ */
 export function formatServiceAreasDisplay(
   row: Pick<ServiceListing, 'serviceArea' | 'customServiceAreas'>
 ): string {
@@ -398,6 +465,11 @@ const AREA_SEARCH_TERMS: Record<string, string[]> = {
   cnc: ['cong nghe cao', 'khu cnc', 'tat ca cac khu vuc'],
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «area !== 'all'», «categoryId !== 'all' && row.categoryId !== categoryId», «query».
+ * Nhận «rows: readonly ServiceListing[]», «options: { categoryId?: number | 'all' q?: string area?: string sort?: ServiceSortKey } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «foldVi», «rows.filter», «join», «filter», «haystack.includes», «areaTerms.some».
+ */
 /**
  * Filters & sorts public services identically to website's service-discovery.js.
  */
@@ -461,16 +533,35 @@ export function discoverServices(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «cleaned.startsWith('+84') && cleaned.length === 12».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.replace», «cleaned.startsWith», «cleaned.slice».
+ * Điểm gọi trong mã gồm «validateServiceRequestForm», «validateServiceRegistrationForm».
+ * H05762 được tham chiếu từ validateServiceRequestForm, validateServiceRegistrationForm.
+ */
 export function normalizeVnPhone(raw: string): string {
   const cleaned = raw.replace(/[\s.()-]/g, '');
   if (cleaned.startsWith('+84') && cleaned.length === 12) return `0${cleaned.slice(3)}`;
   return cleaned;
 }
 
+/*
+ * Điểm gọi chính gồm «test», «raw.replace».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateServiceRequestForm», «validateServiceRegistrationForm», «validateRegistrationWizardStep».
+ * H05763 được tham chiếu từ validateServiceRequestForm, validateServiceRegistrationForm.
+ */
 export function isValidVnPhone(raw: string): boolean {
   return /^(?:0|\+84)[35789]\d{8}$/.test(raw.replace(/[\s.()-]/g, ''));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!contactName || contactName.length > 100», «!isValidVnPhone(input.contactPhone)», «description.length < 10 || description.length > 2000».
+ * Nhận «giá trị theo khai báo», «nowMs = Date.now()» từ bên gọi.
+ * Điểm gọi chính gồm «input.contactName.trim», «input.description.trim», «input.address.trim», «isValidVnPhone», «test», «Date.parse».
+ * H05764 được tham chiếu từ handleSubmit.
+ */
 export function validateServiceRequestForm(
   input: {
     contactName: string;
@@ -526,6 +617,12 @@ export function validateServiceRequestForm(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.reasonPreset && params.reasonPreset !== 'Lý do khác'», «combined.length < 10», «combined.length > 3000».
+ * Nhận «params: { reasonPreset: string details: string imageCount: number }» từ bên gọi.
+ * Điểm gọi chính gồm «join», «filter», «params.details.trim».
+ * H05765 được tham chiếu từ handleSubmit.
+ */
 export function validateServiceComplaintForm(params: {
   reasonPreset: string;
   details: string;
@@ -550,6 +647,7 @@ export function validateServiceComplaintForm(params: {
   return { ok: true, content: combined };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho dịch vụ · đăng ký. */
 export interface ServiceRegistrationFormInput {
   applicantName: string;
   categoryId: number | null;
@@ -566,6 +664,12 @@ export interface ServiceRegistrationFormInput {
   imageCount: number;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «applicantName.length < 2 || applicantName.length > 100», «!form.categoryId || !Number.isInteger(form.categoryId) || form.categoryId < 1», «serviceName.length < 3 || serviceName.length > 255».
+ * Nhận «form: ServiceRegistrationFormInput» từ bên gọi.
+ * Điểm gọi chính gồm «form.applicantName.trim», «form.serviceName.trim», «form.description.trim», «form.priceUnit.trim», «form.contactEmail.trim», «form.customAreasText.trim».
+ * H05766 được tham chiếu từ handleFinalSubmit.
+ */
 export function validateServiceRegistrationForm(
   form: ServiceRegistrationFormInput
 ): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string } {
@@ -641,15 +745,33 @@ export function validateServiceRegistrationForm(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!iso», «!Number.isFinite(ts)».
+ * Nhận «iso?: string | null» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «pad», «vn.getUTCHours», «vn.getUTCMinutes», «vn.getUTCDate», «vn.getUTCMonth».
+ * H05767 được tham chiếu từ ServiceRegistrationScreen, MyServiceReportsScreen.
+ */
 export function formatVietnamTimestamp(iso?: string | null): string {
   if (!iso) return '—';
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return '—';
   const vn = new Date(ts + 7 * 60 * 60 * 1000);
+  /*
+   * Điểm gọi chính gồm «padStart», «String».
+   * Nhận «n: number» từ bên gọi.
+   * Điểm gọi trong mã gồm «formatVietnamTimestamp».
+   * H05768 được tham chiếu từ formatVietnamTimestamp.
+   */
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())} · ${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!bytes || !Number.isFinite(bytes) || bytes <= 0», «bytes < 1024», «bytes < 1024 * 1024».
+ * Nhận «bytes?: number | null» từ bên gọi.
+ * Điểm gọi chính gồm «toFixed».
+ * H05769 được tham chiếu từ ServiceRegistrationScreen.
+ */
 export function formatFileSize(bytes?: number | null): string {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
   if (bytes < 1024) return `${bytes} B`;
@@ -657,12 +779,25 @@ export function formatFileSize(bytes?: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!digits».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.replace», «digits.replace».
+ * H05770 nhận thao tác từ E04497.
+ */
 export function formatVndDigits(raw: string): string {
   const digits = raw.replace(/\D/g, '');
   if (!digits) return '';
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isDocument», «!allowed.includes(file.mimeType)», «file.fileSize != null && file.fileSize === 0».
+ * Nhận «file: Pick<LocalMediaFile, 'mimeType' | 'fileSize' | 'fileName'>», «isDocument = false» từ bên gọi.
+ * Điểm gọi chính gồm «allowed.includes».
+ * Điểm gọi trong mã gồm «validateServiceIdentityFile», «validateServiceRatingForm», «validateRegistrationWizardStep».
+ * H05771 được tham chiếu từ pickServiceImages, appendDocuments.
+ */
 export function validateServiceMediaFile(
   file: Pick<LocalMediaFile, 'mimeType' | 'fileSize' | 'fileName'>,
   isDocument = false
@@ -685,6 +820,13 @@ export function validateServiceMediaFile(
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!['image/jpeg', 'image/png'].includes(file.mimeType)».
+ * Nhận «file: LocalMediaFile» từ bên gọi.
+ * Điểm gọi chính gồm «includes», «validateServiceMediaFile».
+ * Điểm gọi trong mã gồm «validateRegistrationWizardStep».
+ * H05772 được tham chiếu từ pickIdentity, validateRegistrationWizardStep.
+ */
 export function validateServiceIdentityFile(file: LocalMediaFile): string | null {
   if (!['image/jpeg', 'image/png'].includes(file.mimeType)) {
     return 'Ảnh CCCD chỉ nhận JPG hoặc PNG.';
@@ -692,6 +834,11 @@ export function validateServiceIdentityFile(file: LocalMediaFile): string | null
   return validateServiceMediaFile(file);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.stars === null || !Number.isInteger(params.stars) || params.stars < 0 || params.stars > 5», «!content», «content.length > 3000».
+ * Nhận «params: { stars: number | null content: string images: readonly LocalMediaFile[] }» từ bên gọi.
+ * Điểm gọi chính gồm «params.content.trim», «validateServiceMediaFile».
+ */
 /**
  * Validates service rating submission strictly matching ServiceRatingController & ServiceRatingService:
  * - Explicitly distinguishes unselected (stars === null) from actively choosing 0 stars (stars === 0).
@@ -722,6 +869,7 @@ export function validateServiceRatingForm(params: {
   return { ok: true, stars: params.stars, content };
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho đăng ký. */
 export interface RegistrationWizardStepErrors {
   applicantName?: string;
   serviceName?: string;
@@ -740,6 +888,12 @@ export interface RegistrationWizardStepErrors {
   documents?: string;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «step === 1», «applicant.length < 2 || applicant.length > 100», «svcName.length < 3 || svcName.length > 255».
+ * Nhận «step: 1 | 2 | 3», «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «form.applicantName.trim», «form.serviceName.trim», «form.description.trim», «includes», «form.priceText.replace», «Number».
+ * H05774 được tham chiếu từ handleNextStep, handleStepperPress.
+ */
 export function validateRegistrationWizardStep(
   step: 1 | 2 | 3,
   form: ServiceRegistrationFormInput & {

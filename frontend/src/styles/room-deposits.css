@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng · đặt cọc với nhóm bộ chọn như «.deposit-page», «.deposit-floors», «.deposit-floor», «.deposit-floor-left».
+ * Được tham chiếu từ «RoomDepositTools.jsx», «RoomDepositPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-deposits.css · F00762 · docs/modules/M02.md.
+ */
 .deposit-page{max-width:1100px;margin:auto;padding:24px 16px;color:#0f172a;font-family:inherit}
 .deposit-page header{padding:24px;background:#eefaf7;border-radius:16px;margin-bottom:20px}
 .deposit-page h1{font-size:clamp(22px,4vw,36px);margin:6px 0 8px}

@@ -1,3 +1,11 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Quản lý dữ liệu hoặc vòng đời React dùng trong lịch xem phòng.
+ * Phụ thuộc nội bộ gồm «auth-context.tsx», «use-realtime-resource.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «index.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «useViewingAppointments», «fetchFirstPage», «refresh», «retry», «loadMore».
+ * use-viewing-appointments.ts · F01137 · docs/modules/M11.md.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth-context';
 import {useRealtimeResource} from './use-realtime-resource';
@@ -13,6 +21,14 @@ import {
 
 const EMPTY_SUMMARY: ViewingSummary = { counts: {}, upcoming: 0, ended: 0 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «allowed && user», «!allowed», «state.ownerKey === ownerKey».
+ * Nhận «options: { status: ViewingStatus | 'ALL' query: string sort: ViewingSortOption }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [allowed, options.query, options.sort, options.status, ownerKey, revision]», «useCallback [allowed]», «useCallback biểu thức tại chỗ».
+ * Điểm gọi chính gồm «useAuth», «canRequestViewing», «useState», «useRef», «fetchFirstPage», «useRealtimeResource».
+ * Các lời gọi cập nhật gồm «setRefreshing», «setRevision», «setState», «setLoadingMore».
+ * H05036 được tham chiếu từ MyViewingAppointmentsScreen.
+ */
 export function useViewingAppointments(options: {
   status: ViewingStatus | 'ALL';
   query: string;
@@ -22,6 +38,7 @@ export function useViewingAppointments(options: {
   const allowed = canRequestViewing(user?.role);
   const ownerKey = allowed && user ? `u:${user.userId}` : 'none';
 
+  /* Trạng thái «state» được cập nhật qua «setState» trong «useViewingAppointments». K05196 · Nơi đặt lại gồm fetchFirstPage, useViewingAppointments. */
   const [state, setState] = useState<{
     ownerKey: string;
     items: ViewingAppointment[];
@@ -46,16 +63,29 @@ export function useViewingAppointments(options: {
     moreError: null,
   });
 
+  /* Trạng thái «refreshing» được cập nhật qua «setRefreshing» trong «useViewingAppointments». K05197 · Ban đầu false. true là đang làm mới, false là đã ra khỏi lượt làm mới. Nơi đặt lại gồm fetchFirstPage, useViewingAppointments. */
   const [refreshing, setRefreshing] = useState(false);
+  /* Trạng thái «loadingMore» được cập nhật qua «setLoadingMore» trong «useViewingAppointments». K05198 · Nơi đặt lại gồm useViewingAppointments. */
   const [loadingMore, setLoadingMore] = useState(false);
+  /* Trạng thái «revision» được cập nhật qua «setRevision» trong «useViewingAppointments». K05199 · Nơi đặt lại gồm useViewingAppointments. */
   const [revision, setRevision] = useState(0);
+  /* Giữ «busyMoreRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const busyMoreRef = useRef(false);
 
+  /* Hiệu ứng liên quan đến «viewingApi.list», «setState», «setRefreshing» khi phụ thuộc thay đổi, gồm «allowed», «options.query», «options.sort», «options.status», «ownerKey», «revision». Hàm trả về phụ trách dọn dẹp. K05201 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!allowed) return;
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «err instanceof Error», «prev.ownerKey === ownerKey».
+     * Điểm gọi chính gồm «viewingApi.list».
+     * Các lời gọi cập nhật gồm «setState», «setRefreshing».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «useViewingAppointments».
+     * H05037 được tham chiếu từ useViewingAppointments.
+     */
     async function fetchFirstPage() {
       try {
         const res = await viewingApi.list(
@@ -132,6 +162,12 @@ export function useViewingAppointments(options: {
 
   const loading = allowed && !current.loaded;
 
+  /* Giữ tham chiếu hàm «refresh» khi phụ thuộc thay đổi, gồm «allowed». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!allowed».
+   * Các lời gọi cập nhật gồm «setRefreshing», «setRevision».
+   * Điểm gọi trong mã gồm «useViewingAppointments».
+   */
   const refresh = useCallback(() => {
     if (!allowed) return;
     setRefreshing(true);
@@ -150,12 +186,23 @@ export function useViewingAppointments(options: {
     })).catch(()=>{});
   },allowed);
 
+  /* Giữ tham chiếu hàm «retry» khi phụ thuộc thay đổi, gồm «allowed». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!allowed».
+   * Các lời gọi cập nhật gồm «setState», «setRevision».
+   */
   const retry = useCallback(() => {
     if (!allowed) return;
     setState(prev => ({ ...prev, loaded: false, error: null }));
     setRevision(r => r + 1);
   }, [allowed]);
 
+  /* Giữ tham chiếu hàm «loadMore» khi phụ thuộc thay đổi, gồm «allowed», «current.hasNext», «current.page», «loading», «loadingMore», «options.query», «options.sort», «options.status». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!allowed || !current.hasNext || loading || loadingMore || busyMoreRef.current», «prev.ownerKey !== ownerKey», «err instanceof Error».
+   * Điểm gọi chính gồm «finally», «catch», «then», «viewingApi.list», «prev.items.map», «res.items.filter».
+   * Các lời gọi cập nhật gồm «setLoadingMore», «setState».
+   */
   const loadMore = useCallback(() => {
     if (!allowed || !current.hasNext || loading || loadingMore || busyMoreRef.current) return;
     busyMoreRef.current = true;

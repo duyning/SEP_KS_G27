@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của tìm phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «SimpleAccommodationQueryTests», «recognizesCommonMonthlyPriceCaps», «readsTheBudgetAndEveryAmenityFromTheExample», «leavesUnclearOrUnsupportedRequestsForGemini».
+ * SimpleAccommodationQueryTests.java · F01993 · docs/modules/M05.md.
+ */
 package org.hlrcs.service;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,7 +16,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/* Kiểm thử các trường hợp của tìm phòng. */
 class SimpleAccommodationQueryTests {
+    /*
+     * Thao tác chính đi qua «SimpleAccommodationQuery.parse», «assertEquals», «result.maxBudget», «assertTrue», «result.amenities».
+     * Đầu vào gồm «description» · mô tả (String), «budget» (String).
+     * T01309 đối chiếu qua assertEquals, assertTrue.
+     */
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "Phòng dưới 2,5 triệu/tháng | 2500000",
@@ -25,6 +37,11 @@ class SimpleAccommodationQueryTests {
         assertTrue(result.amenities().isEmpty());
     }
 
+    /*
+     * Thao tác chính đi qua «SimpleAccommodationQuery.parse», «assertEquals», «BigDecimal.valueOf», «result.maxBudget», «result.amenities».
+     * Đầu vào gồm «description» · mô tả (String).
+     * T01310 đối chiếu qua assertEquals.
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "Phòng dưới 2,5 triệu/tháng, có điều hòa và bình nóng lạnh, có tủ lạnh, có bàn ghế",
@@ -37,6 +54,11 @@ class SimpleAccommodationQueryTests {
         assertEquals(List.of("airConditioner", "waterHeater", "refrigerator", "desk"), result.amenities());
     }
 
+    /*
+     * Thao tác chính đi qua «assertTrue», «SimpleAccommodationQuery.parse».
+     * Đầu vào gồm «description» · mô tả (String).
+     * T01311 đối chiếu qua assertTrue.
+     */
     @ParameterizedTest
     @ValueSource(strings = {
             "Phòng dưới 2,5 triệu không có điều hòa",

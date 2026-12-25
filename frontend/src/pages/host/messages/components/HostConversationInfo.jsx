@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Màn hình hoặc route cho chủ trọ · hội thoại.
+ * Phụ thuộc nội bộ gồm «messaging.js».
+ * Được tham chiếu từ «HostMessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «AccordionSection», «HostConversationInfo», «onOutside», «onEsc», «toggleSection», «handleSaveTitle», «handleConfirmRemove».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostConversationInfo.jsx · F00498 · docs/modules/M13.md. Các thao tác có thể đi qua A00222, A00238, A00242, A00226.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -37,6 +46,11 @@ const CONTRACT_STATUS_META = {
   CLOSED: { label: 'Đã kết thúc', tone: 'neutral' },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «open».
+ * Nhận «{ id, icon: Icon, title, count = null, open, onToggle, children }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle, children }) {
   return (
     <section className={`hmsg-acc ${open ? 'is-open' : ''}`}>
@@ -45,7 +59,7 @@ function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle,
         className="hmsg-acc-trigger"
         aria-expanded={open}
         aria-controls={`hmsg-acc-body-${id}`}
-        onClick={onToggle}
+        /* onClick của button chuyển tới onToggle. E03095. */ onClick={onToggle}
       >
         <span className="hmsg-acc-title">
           <Icon size={14} aria-hidden="true" />
@@ -63,6 +77,14 @@ function AccordionSection({ id, icon: Icon, title, count = null, open, onToggle,
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!menuMemberId», «mode === 'GROUP'», «tenantContact?.contractStatus».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [mode, groupDetail?.summary?.id, directConversation?.id]», «useEffect [menuMemberId]».
+ * Điểm gọi chính gồm «useState», «useRef», «document.addEventListener», «incidents.filter», «includes», «map».
+ * Các lời gọi cập nhật gồm «setMenuMemberId», «setProfileMember», «setConfirmRemoveMember», «setEditingTitle», «setError».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostConversationInfo({
   mode, // 'GROUP' | 'DIRECT'
   groupDetail = null,
@@ -76,6 +98,7 @@ export default function HostConversationInfo({
   onClose,
 }) {
   // Accordion state: Members open by default, others collapsed (per V2 §13)
+  /* Trạng thái «openSections» được cập nhật qua «setOpenSections». K02826 · Nơi đặt lại gồm toggleSection. */
   const [openSections, setOpenSections] = useState({
     members: true,
     pinned: false,
@@ -84,16 +107,25 @@ export default function HostConversationInfo({
     settings: false,
   });
 
+  /* Trạng thái «editingTitle» được cập nhật qua «setEditingTitle» trong «HostConversationInfo». K02827 · Nơi đặt lại gồm handleSaveTitle. */
   const [editingTitle, setEditingTitle] = useState(false);
+  /* Trạng thái «titleDraft» được cập nhật qua «setTitleDraft». */
   const [titleDraft, setTitleDraft] = useState('');
+  /* Trạng thái «menuMemberId» được cập nhật qua «setMenuMemberId» trong «HostConversationInfo». K02829 · Nơi đặt lại gồm onOutside, onEsc. */
   const [menuMemberId, setMenuMemberId] = useState(null);
+  /* Trạng thái «profileMember» được cập nhật qua «setProfileMember» trong «HostConversationInfo». */
   const [profileMember, setProfileMember] = useState(null);
+  /* Trạng thái «confirmRemoveMember» được cập nhật qua «setConfirmRemoveMember» trong «HostConversationInfo». K02831 · Nơi đặt lại gồm handleConfirmRemove. */
   const [confirmRemoveMember, setConfirmRemoveMember] = useState(null);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K02832 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSaveTitle, handleConfirmRemove, handleUnpin. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «error» được cập nhật qua «setError» trong «HostConversationInfo». K02833 · Nơi đặt lại gồm handleSaveTitle, handleConfirmRemove, handleUnpin. */
   const [error, setError] = useState('');
 
+  /* Giữ «panelRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const panelRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setMenuMemberId», «setProfileMember», «setConfirmRemoveMember» khi phụ thuộc thay đổi, gồm «mode», «groupDetail.summary.id», «directConversation.id». */
   useEffect(() => {
     setMenuMemberId(null);
     setProfileMember(null);
@@ -102,11 +134,23 @@ export default function HostConversationInfo({
     setError('');
   }, [mode, groupDetail?.summary?.id, directConversation?.id]);
 
+  /* Hiệu ứng liên quan đến «setMenuMemberId», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «menuMemberId». Hàm trả về phụ trách dọn dẹp. K02836 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!menuMemberId) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!e.target.closest?.('.hmsg-member-menu-wrap')».
+     * Nhận «e» từ bên gọi.
+     * Điểm gọi chính gồm «e.target.closest».
+     * Các lời gọi cập nhật gồm «setMenuMemberId».
+     */
     const onOutside = e => {
       if (!e.target.closest?.('.hmsg-member-menu-wrap')) setMenuMemberId(null);
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «e.key === 'Escape'».
+     * Nhận «e» từ bên gọi.
+     * Các lời gọi cập nhật gồm «setMenuMemberId».
+     */
     const onEsc = e => {
       if (e.key === 'Escape') setMenuMemberId(null);
     };
@@ -118,6 +162,12 @@ export default function HostConversationInfo({
     };
   }, [menuMemberId]);
 
+  /*
+   * Đồng bộ hoặc cập nhật «toggleSection» trong phạm vi chủ trọ · hội thoại.
+   * Nhận «key» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setOpenSections».
+   * H02334 nhận thao tác từ E03100, E03107, E03109.
+   */
   const toggleSection = key =>
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
 
@@ -127,7 +177,16 @@ export default function HostConversationInfo({
     ['PENDING', 'ACKNOWLEDGED', 'IN_PROGRESS'].includes(item.status)
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groupDetail || !titleDraft.trim() || busy».
+   * Nhận «e» từ bên gọi.
+   * Điểm gọi chính gồm «e.preventDefault», «titleDraft.trim», «messagingHubApi.renameGroup», «onGroupMutated».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setEditingTitle».
+   * Xử lý lỗi qua «err».
+   * H02335 nhận thao tác từ E03115.
+   */
   async function handleSaveTitle(e) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     e.preventDefault();
     if (!groupDetail || !titleDraft.trim() || busy) return;
     setBusy(true);
@@ -143,6 +202,13 @@ export default function HostConversationInfo({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groupDetail || !confirmRemoveMember || busy».
+   * Điểm gọi chính gồm «messagingHubApi.removeMember», «onGroupMutated».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setConfirmRemoveMember».
+   * Xử lý lỗi qua «err».
+   * H02336 nhận thao tác từ E03131.
+   */
   async function handleConfirmRemove() {
     if (!groupDetail || !confirmRemoveMember || busy) return;
     setBusy(true);
@@ -158,6 +224,14 @@ export default function HostConversationInfo({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!groupDetail || busy».
+   * Nhận «messageId» · tin nhắn từ bên gọi.
+   * Điểm gọi chính gồm «messagingHubApi.togglePin», «onGroupMutated».
+   * Các lời gọi cập nhật gồm «setBusy», «setError».
+   * Xử lý lỗi qua «err».
+   * H02337 nhận thao tác từ E03108.
+   */
   async function handleUnpin(messageId) {
     if (!groupDetail || busy) return;
     setBusy(true);
@@ -172,6 +246,14 @@ export default function HostConversationInfo({
     }
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'GROUP'».
+   * Nhận «file» · tệp từ bên gọi.
+   * Điểm gọi chính gồm «messagingHubApi.groupAttachment», «messagingApi.attachment», «URL.createObjectURL», «document.createElement», «a.click», «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setTimeout», «setError».
+   * Xử lý lỗi qua «err».
+   * H02338 nhận thao tác từ E03112, E03122.
+   */
   async function handleDownloadFile(file) {
     try {
       const blob =
@@ -200,7 +282,7 @@ export default function HostConversationInfo({
     <aside className="hmsg-info-panel" ref={panelRef} aria-label="Thông tin hội thoại">
       <header className="hmsg-info-header">
         <h3>{mode === 'GROUP' ? 'Thông tin nhóm' : 'Thông tin người thuê'}</h3>
-        <button type="button" className="msg-icon-btn sm" aria-label="Đóng bảng thông tin" onClick={onClose}>
+        <button type="button" className="msg-icon-btn sm" aria-label="Đóng bảng thông tin" /* «Đóng bảng thông tin» · điểm xử lý onClose. E03096. Tra nơi truyền E03092. */ onClick={onClose}>
           <X size={17} />
         </button>
       </header>
@@ -224,7 +306,7 @@ export default function HostConversationInfo({
                 const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                 return (
                   <li key={item.id}>
-                    <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                    <button type="button" /* hiển thị phụ thuộc actionableIncidents.length > 0. E03097. Tra nơi truyền E03089. */ onClick={() => onOpenIncident?.(item.id)}>
                       <span className="hmsg-action-inc-title" title={item.title}>{item.title}</span>
                       <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
                     </button>
@@ -254,7 +336,7 @@ export default function HostConversationInfo({
               )}
               <div className="hmsg-profile-quick-actions">
                 <Link
-                  to={`/host/property?propertyId=${groupDetail.summary.propertyId}`}
+                  /* Đích theo to · hiển thị phụ thuộc mode === 'GROUP' && groupDetail. E03098. */ to={`/host/property?propertyId=${groupDetail.summary.propertyId}`}
                   className="msg-btn msg-btn-sm"
                 >
                   <Building2 size={13} aria-hidden="true" />
@@ -263,7 +345,7 @@ export default function HostConversationInfo({
                 <button
                   type="button"
                   className="msg-btn msg-btn-sm"
-                  onClick={() => setOpenSections(prev => ({ ...prev, members: true }))}
+                  /* hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03099. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpenSections(prev => ({ ...prev, members: true }))}
                 >
                   <Users size={13} aria-hidden="true" />
                   <span>Thành viên</span>
@@ -278,7 +360,7 @@ export default function HostConversationInfo({
               title="Thành viên"
               count={groupDetail.members.length}
               open={openSections.members}
-              onToggle={() => toggleSection('members')}
+              /* «Thành viên» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03100 → H02334. */ onToggle={() => toggleSection('members')}
             >
               <ul className="hmsg-member-list">
                 {groupDetail.members.map(m => {
@@ -307,7 +389,7 @@ export default function HostConversationInfo({
                             aria-label={`Thao tác với ${m.name}`}
                             aria-expanded={menuOpen}
                             aria-haspopup="menu"
-                            onClick={() => setMenuMemberId(menuOpen ? null : m.userId)}
+                            /* hiển thị phụ thuộc m.role !== 'OWNER' · cập nhật qua setMenuMemberId. E03101. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMenuMemberId(menuOpen ? null : m.userId)}
                           >
                             <MoreHorizontal size={15} />
                           </button>
@@ -317,7 +399,7 @@ export default function HostConversationInfo({
                               <button
                                 type="button"
                                 role="menuitem"
-                                onClick={() => {
+                                /* hiển thị phụ thuộc menuOpen · cập nhật qua setMenuMemberId, setProfileMember. E03102. */ onClick={() => {
                                   setMenuMemberId(null);
                                   setProfileMember(m);
                                 }}
@@ -328,7 +410,7 @@ export default function HostConversationInfo({
                               <button
                                 type="button"
                                 role="menuitem"
-                                onClick={() => {
+                                /* hiển thị phụ thuộc menuOpen · cập nhật qua setMenuMemberId. E03103. Tra nơi truyền E03090. Đích có thể có A00222. */ onClick={() => {
                                   setMenuMemberId(null);
                                   onMessageMember?.(m);
                                 }}
@@ -338,8 +420,8 @@ export default function HostConversationInfo({
                               </button>
                               <Link
                                 role="menuitem"
-                                to={`/host/rooms?propertyId=${groupDetail.summary.propertyId}`}
-                                onClick={() => setMenuMemberId(null)}
+                                /* Đích theo to · hiển thị phụ thuộc menuOpen. E03104. */ to={`/host/rooms?propertyId=${groupDetail.summary.propertyId}`}
+                                /* hiển thị phụ thuộc menuOpen · cập nhật qua setMenuMemberId. E03105. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMenuMemberId(null)}
                               >
                                 <ExternalLink size={14} aria-hidden="true" />
                                 <span>Xem hợp đồng</span>
@@ -349,7 +431,7 @@ export default function HostConversationInfo({
                                   type="button"
                                   role="menuitem"
                                   className="is-danger"
-                                  onClick={() => {
+                                  /* hiển thị phụ thuộc isOwner · cập nhật qua setMenuMemberId, setConfirmRemoveMember. E03106. */ onClick={() => {
                                     setMenuMemberId(null);
                                     setConfirmRemoveMember(m);
                                   }}
@@ -390,7 +472,7 @@ export default function HostConversationInfo({
               title="Thông báo được ghim"
               count={groupDetail.pinnedMessages.length}
               open={openSections.pinned}
-              onToggle={() => toggleSection('pinned')}
+              /* «Thông báo được ghim» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03107 → H02334. */ onToggle={() => toggleSection('pinned')}
             >
               {groupDetail.pinnedMessages.length === 0 ? (
                 <p className="hmsg-empty-line">Chưa có thông báo được ghim.</p>
@@ -409,7 +491,7 @@ export default function HostConversationInfo({
                           title="Bỏ ghim thông báo"
                           aria-label="Bỏ ghim thông báo"
                           disabled={busy}
-                          onClick={() => handleUnpin(p.id)}
+                          /* «Bỏ ghim thông báo» · khóa khi busy · hiển thị phụ thuộc isOwner · xét !groupDetail || busy · có thể gọi PATCH /api/messaging/groups/{}/messages/{}/pin · cập nhật qua setBusy, setError. E03108 → H02337. Tra nơi truyền E03091. Đích có thể có A00238. */ onClick={() => handleUnpin(p.id)}
                         >
                           <PinOff size={13} />
                         </button>
@@ -427,7 +509,7 @@ export default function HostConversationInfo({
               title="Báo cáo sự cố"
               count={incidents.length}
               open={openSections.incidents}
-              onToggle={() => toggleSection('incidents')}
+              /* «Báo cáo sự cố» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03109 → H02334. */ onToggle={() => toggleSection('incidents')}
             >
               {incidents.length === 0 ? (
                 <p className="hmsg-empty-line">Chưa có báo cáo sự cố.</p>
@@ -437,7 +519,7 @@ export default function HostConversationInfo({
                     const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                     return (
                       <li key={item.id}>
-                        <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                        <button type="button" /* hiển thị phụ thuộc nhánh của incidents.length === 0. E03110. Tra nơi truyền E03089. */ onClick={() => onOpenIncident?.(item.id)}>
                           <div className="msg-info-inc-top">
                             <span>{INCIDENT_CATEGORY_META[item.category]?.label || 'Sự cố'}</span>
                             <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
@@ -458,7 +540,7 @@ export default function HostConversationInfo({
               title="Ảnh và tệp chia sẻ"
               count={sharedFiles.length}
               open={openSections.files}
-              onToggle={() => toggleSection('files')}
+              /* «Ảnh và tệp chia sẻ» · hiển thị phụ thuộc mode === 'GROUP' && groupDetail · cập nhật qua setOpenSections. E03111 → H02334. */ onToggle={() => toggleSection('files')}
             >
               {sharedFiles.length === 0 ? (
                 <p className="hmsg-empty-line">Chưa có ảnh hoặc tệp chia sẻ.</p>
@@ -466,7 +548,7 @@ export default function HostConversationInfo({
                 <ul className="msg-shared-file-list">
                   {sharedFiles.slice(0, 10).map(file => (
                     <li key={file.id}>
-                      <button type="button" onClick={() => handleDownloadFile(file)}>
+                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setTimeout, setError. E03112 → H02338. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
                         <FileText size={14} aria-hidden="true" />
                         <span>{file.fileName}</span>
                         <Download size={13} aria-hidden="true" />
@@ -484,7 +566,7 @@ export default function HostConversationInfo({
                 icon={Settings}
                 title="Cài đặt nhóm"
                 open={openSections.settings}
-                onToggle={() => toggleSection('settings')}
+                /* «Cài đặt nhóm» · hiển thị phụ thuộc isOwner · cập nhật qua setOpenSections. E03113 → H02334. */ onToggle={() => toggleSection('settings')}
               >
                 {!editingTitle ? (
                   <div className="hmsg-setting-row">
@@ -495,7 +577,7 @@ export default function HostConversationInfo({
                     <button
                       type="button"
                       className="msg-btn msg-btn-sm"
-                      onClick={() => {
+                      /* hiển thị phụ thuộc nhánh của !editingTitle · cập nhật qua setTitleDraft, setEditingTitle. E03114. */ onClick={() => {
                         setTitleDraft(groupDetail.summary.title);
                         setEditingTitle(true);
                       }}
@@ -505,18 +587,18 @@ export default function HostConversationInfo({
                     </button>
                   </div>
                 ) : (
-                  <form className="hmsg-rename-form" onSubmit={handleSaveTitle}>
+                  <form className="hmsg-rename-form" /* hiển thị phụ thuộc nhánh của !editingTitle · xét !groupDetail || !titleDraft.trim() || busy · có thể gọi PATCH /api/messaging/groups/{}/title · cập nhật qua setBusy, setError, setEditingTitle. E03115 → H02335. Tra nơi truyền E03091. Đích có thể có A00240. */ onSubmit={handleSaveTitle}>
                     <input
                       value={titleDraft}
                       maxLength={140}
-                      onChange={e => setTitleDraft(e.target.value)}
+                      /* «Tên nhóm nhà trọ mới» · hiển thị phụ thuộc nhánh của !editingTitle · cập nhật qua setTitleDraft. E03116. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setTitleDraft(e.target.value)}
                       aria-label="Tên nhóm nhà trọ mới"
                       autoFocus
                     />
-                    <button type="submit" className="msg-icon-btn sm is-active" disabled={busy} aria-label="Lưu tên nhóm">
+                    <button /* Gửi biểu mẫu bao ngoài qua handleSaveTitle. Nút bị khóa khi busy. Tra E03115 tại biểu mẫu. */ type="submit" className="msg-icon-btn sm is-active" disabled={busy} aria-label="Lưu tên nhóm">
                       <Check size={14} />
                     </button>
-                    <button type="button" className="msg-icon-btn sm" onClick={() => setEditingTitle(false)} aria-label="Hủy">
+                    <button type="button" className="msg-icon-btn sm" /* «Hủy» · hiển thị phụ thuộc nhánh của !editingTitle · cập nhật qua setEditingTitle. E03117. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setEditingTitle(false)} aria-label="Hủy">
                       <X size={14} />
                     </button>
                   </form>
@@ -568,7 +650,7 @@ export default function HostConversationInfo({
                   </div>
                 </dl>
                 <Link
-                  to={`/host/rooms?propertyId=${tenantContact.propertyId}`}
+                  /* Đích theo to · hiển thị phụ thuộc tenantContact. E03118. */ to={`/host/rooms?propertyId=${tenantContact.propertyId}`}
                   className="msg-btn msg-btn-sm hmsg-full-btn"
                 >
                   <span>Xem hợp đồng</span>
@@ -583,7 +665,7 @@ export default function HostConversationInfo({
               title="Báo cáo sự cố liên quan"
               count={incidents.length}
               open={openSections.incidents}
-              onToggle={() => toggleSection('incidents')}
+              /* «Báo cáo sự cố liên quan» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03119 → H02334. */ onToggle={() => toggleSection('incidents')}
             >
               {incidents.length === 0 ? (
                 <p className="hmsg-empty-line">Chưa có báo cáo sự cố liên quan.</p>
@@ -593,7 +675,7 @@ export default function HostConversationInfo({
                     const st = INCIDENT_STATUS_META[item.status] || { label: item.status, tone: 'neutral' };
                     return (
                       <li key={item.id}>
-                        <button type="button" onClick={() => onOpenIncident?.(item.id)}>
+                        <button type="button" /* hiển thị phụ thuộc nhánh của incidents.length === 0. E03120. Tra nơi truyền E03089. */ onClick={() => onOpenIncident?.(item.id)}>
                           <div className="msg-info-inc-top">
                             <span>{INCIDENT_CATEGORY_META[item.category]?.label || 'Sự cố'}</span>
                             <span className={`msg-pill is-${st.tone}`}>{st.label}</span>
@@ -613,7 +695,7 @@ export default function HostConversationInfo({
               title="Ảnh và tệp chia sẻ"
               count={sharedFiles.length}
               open={openSections.files}
-              onToggle={() => toggleSection('files')}
+              /* «Ảnh và tệp chia sẻ» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03121 → H02334. */ onToggle={() => toggleSection('files')}
             >
               {sharedFiles.length === 0 ? (
                 <p className="hmsg-empty-line">Chưa có ảnh hoặc tệp chia sẻ.</p>
@@ -621,7 +703,7 @@ export default function HostConversationInfo({
                 <ul className="msg-shared-file-list">
                   {sharedFiles.slice(0, 10).map(file => (
                     <li key={file.id}>
-                      <button type="button" onClick={() => handleDownloadFile(file)}>
+                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setTimeout, setError. E03122 → H02338. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
                         <FileText size={14} aria-hidden="true" />
                         <span>{file.fileName}</span>
                         <Download size={13} aria-hidden="true" />
@@ -640,7 +722,7 @@ export default function HostConversationInfo({
         <div
           className="msg-modal-backdrop"
           role="presentation"
-          onClick={e => {
+          /* hiển thị phụ thuộc profileMember && groupDetail · cập nhật qua setProfileMember. E03123. */ onClick={e => {
             if (e.target === e.currentTarget) setProfileMember(null);
           }}
         >
@@ -657,7 +739,7 @@ export default function HostConversationInfo({
                   </p>
                 </div>
               </div>
-              <button type="button" className="msg-icon-btn sm" aria-label="Đóng" onClick={() => setProfileMember(null)}>
+              <button type="button" className="msg-icon-btn sm" aria-label="Đóng" /* «Đóng» · hiển thị phụ thuộc profileMember && groupDetail · cập nhật qua setProfileMember. E03124. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setProfileMember(null)}>
                 <X size={17} />
               </button>
             </header>
@@ -678,9 +760,9 @@ export default function HostConversationInfo({
               </dl>
               <footer className="msg-modal-footer">
                 <Link
-                  to={`/host/rooms?propertyId=${groupDetail.summary.propertyId}`}
+                  /* Đích theo to · hiển thị phụ thuộc profileMember && groupDetail. E03125. */ to={`/host/rooms?propertyId=${groupDetail.summary.propertyId}`}
                   className="msg-btn msg-btn-sm"
-                  onClick={() => setProfileMember(null)}
+                  /* hiển thị phụ thuộc profileMember && groupDetail · cập nhật qua setProfileMember. E03126. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setProfileMember(null)}
                 >
                   <ExternalLink size={14} />
                   <span>Xem hợp đồng</span>
@@ -688,7 +770,7 @@ export default function HostConversationInfo({
                 <button
                   type="button"
                   className="msg-btn msg-btn-primary msg-btn-sm"
-                  onClick={() => {
+                  /* hiển thị phụ thuộc profileMember && groupDetail · cập nhật qua setProfileMember. E03127. Tra nơi truyền E03090. Đích có thể có A00222. */ onClick={() => {
                     const target = profileMember;
                     setProfileMember(null);
                     onMessageMember?.(target);
@@ -708,7 +790,7 @@ export default function HostConversationInfo({
         <div
           className="msg-modal-backdrop"
           role="presentation"
-          onClick={e => {
+          /* hiển thị phụ thuộc confirmRemoveMember · cập nhật qua setConfirmRemoveMember. E03128. */ onClick={e => {
             if (e.target === e.currentTarget && !busy) setConfirmRemoveMember(null);
           }}
         >
@@ -728,7 +810,7 @@ export default function HostConversationInfo({
                 className="msg-icon-btn sm"
                 aria-label="Đóng"
                 disabled={busy}
-                onClick={() => setConfirmRemoveMember(null)}
+                /* «Đóng» · khóa khi busy · hiển thị phụ thuộc confirmRemoveMember · cập nhật qua setConfirmRemoveMember. E03129. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmRemoveMember(null)}
               >
                 <X size={17} />
               </button>
@@ -748,7 +830,7 @@ export default function HostConversationInfo({
                   type="button"
                   className="msg-btn"
                   disabled={busy}
-                  onClick={() => setConfirmRemoveMember(null)}
+                  /* «Hủy» · khóa khi busy · hiển thị phụ thuộc confirmRemoveMember · cập nhật qua setConfirmRemoveMember. E03130. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setConfirmRemoveMember(null)}
                 >
                   Hủy
                 </button>
@@ -756,7 +838,7 @@ export default function HostConversationInfo({
                   type="button"
                   className="msg-btn msg-btn-danger"
                   disabled={busy}
-                  onClick={handleConfirmRemove}
+                  /* khóa khi busy · hiển thị phụ thuộc confirmRemoveMember · xét !groupDetail || !confirmRemoveMember || busy · có thể gọi DELETE /api/messaging/groups/{}/members/{} · cập nhật qua setBusy, setError, setConfirmRemoveMember. E03131 → H02336. Tra nơi truyền E03091. Đích có thể có A00241. */ onClick={handleConfirmRemove}
                 >
                   <UserMinus size={14} />
                   <span>{busy ? 'Đang xử lý…' : 'Xác nhận thu hồi'}</span>

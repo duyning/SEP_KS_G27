@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · phòng · bảng tính với nhóm bộ chọn như «.host-room-sheet», «.sheet-back», «.sheet-title», «.sheet-card».
+ * Được tham chiếu từ «HostRoomSheetPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-room-sheet.css · F00707 · docs/modules/M05.md.
+ */
 .host-room-sheet {
   display: grid;
   gap: 18px;

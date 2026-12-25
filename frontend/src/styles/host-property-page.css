@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ · nhà trọ với nhóm bộ chọn như «.host-property-page», «.hp-welcome», «.hp-welcome-heading», «.hp-welcome-eyebrow».
+ * Được tham chiếu từ «HostPropertyPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-property-page.css · F00699 · docs/modules/M05.md.
+ */
 .host-property-page{min-width:0;display:flex;flex-direction:column}
 .hp-welcome{--hpw-ink:#142b35;--hpw-muted:#526573;--hpw-line:#dce7e9;--hpw-action:#0f766e;max-width:1280px;margin:auto;color:var(--hpw-ink)}
 .hp-welcome-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:28px}

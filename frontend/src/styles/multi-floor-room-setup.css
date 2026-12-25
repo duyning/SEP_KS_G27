@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.ml-page», «.ml-header», «.ml-metrics», «.ml-steps».
+ * Được tham chiếu từ «MultiFloorRoomSetup.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * multi-floor-room-setup.css · F00735 · docs/modules/M05.md.
+ */
 .ml-page {
   --ml-action: var(--hm-primary, #0f766e);
   --ml-ink: var(--hm-text, #0f172a);

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho chủ trọ với nhóm bộ chọn như «.hm-workspace», «.hm-shell», «.host-workspace», «.hm-workspace-stage».
+ * Được tham chiếu từ «HostDrawer.jsx», «RoomBillingPage.jsx», «HostBillingSettingsPage.jsx», «HostManagementWorkspace.jsx», «HostPropertyPage.jsx», «HostRoomTypesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * host-management-saas.css · F00690 · docs/modules/M04.md.
+ */
 /* Unified Modern Property Management SaaS Workspace (NestHub / HL_RCS) */
 
 .hm-workspace,

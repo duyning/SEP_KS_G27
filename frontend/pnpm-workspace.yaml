@@ -1,3 +1,5 @@
+# Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành. pnpm-workspace.yaml · F00028 · docs/modules/M04.md.
+# Khai báo cấu hình triển khai các thành phần của «pnpm-workspace».
 packages:
   - .
 allowBuilds:

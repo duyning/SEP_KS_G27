@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của hợp đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RoomTenancyRepository.java», «JwtTokenProvider.java», «ExternalContractOcrParser.java», «RentalContractService.java».
+ * Điểm đọc đầu tiên gồm «MandatoryContractWorkflowTests», «createHost», «Fixture», «fixture», «callJson», «tinyPng», «postExternalMultipart».
+ * MandatoryContractWorkflowTests.java · F01916 · docs/modules/M03.md. Bảng liên quan gồm users, properties, room_types, room_tenancies.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.*;
@@ -27,6 +34,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/* Kiểm thử các trường hợp của hợp đồng. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.maps.vietmap.enabled=false", "rental.contract.scan.key=", "app.contracts.activation-interval=PT1H"
 })
@@ -48,6 +56,12 @@ class MandatoryContractWorkflowTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.fixture», «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign».
+     * H09756 · users.
+     */
     private User createHost() {
         return users.save(User.builder()
                 .email("mandatory-" + UUID.randomUUID() + "@test.invalid")
@@ -59,8 +73,15 @@ class MandatoryContractWorkflowTests {
                 .build());
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Fixture». */
     private record Fixture(User owner, Property property, RoomType type, List<Room> rooms, String token) {}
 
+    /*
+     * Thao tác chính đi qua «createHost», «properties.save», «Property.builder», «types.save», «RoomType.builder».
+     * Trả về «Fixture».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.rejectsDirectOccupiedTransitionsWithoutContractAcrossAllEndpoints», «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign», «MandatoryContractWorkflowTests.futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly».
+     * H09757 · properties, room_types.
+     */
     private Fixture fixture() {
         var u = createHost();
         var p = properties.save(Property.builder().owner(u).name("Nhà trọ NestHub").address("Thạch Hòa, Hòa Lạc").status("ACTIVE").build());
@@ -71,6 +92,12 @@ class MandatoryContractWorkflowTests {
         return new Fixture(u, p, t, rows, tokens.generateTokenFromUser(u));
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.rejectsDirectOccupiedTransitionsWithoutContractAcrossAllEndpoints», «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign», «MandatoryContractWorkflowTests.futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly».
+     */
     private HttpResponse<String> callJson(String token, String method, String path, Object body) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path));
         if (token != null) req.header("Authorization", "Bearer " + token);
@@ -79,6 +106,11 @@ class MandatoryContractWorkflowTests {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.write», «out.toByteArray».
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign», «MandatoryContractWorkflowTests.futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly», «MandatoryContractWorkflowTests.activatesAContractOnItsStartDateAndPreservesItsExistingTenancy».
+     */
     private byte[] tinyPng() throws Exception {
         var img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
         var out = new ByteArrayOutputStream();
@@ -86,6 +118,12 @@ class MandatoryContractWorkflowTests {
         return out.toByteArray();
     }
 
+    /*
+     * Thao tác chính đi qua «UUID.randomUUID», «out.write», «json.writeValueAsString», «pngFiles.size», «pngFiles.get».
+     * Đầu vào gồm «token» (String), «roomId» · phòng cần xử lý (int), «details» (Map<String, Object>), «pngFiles» (List<byte[]>).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign», «MandatoryContractWorkflowTests.futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly», «MandatoryContractWorkflowTests.activatesAContractOnItsStartDateAndPreservesItsExistingTenancy».
+     */
     private HttpResponse<String> postExternalMultipart(String token, int roomId, Map<String, Object> details, List<byte[]> pngFiles) throws Exception {
         String boundary = "----NestHubExtBoundary" + UUID.randomUUID().toString().replace("-", "");
         var out = new ByteArrayOutputStream();
@@ -106,6 +144,12 @@ class MandatoryContractWorkflowTests {
         return http.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
+    /*
+     * Thao tác chính đi qua «map.put», «start.toString», «end.toString».
+     * Đầu vào gồm «roomId» · phòng cần xử lý (int), «start» (LocalDate), «end» (LocalDate).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «map».
+     * Điểm gọi trong mã gồm «MandatoryContractWorkflowTests.externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign», «MandatoryContractWorkflowTests.futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly», «MandatoryContractWorkflowTests.activatesAContractOnItsStartDateAndPreservesItsExistingTenancy».
+     */
     private Map<String, Object> externalDetails(int roomId, LocalDate start, LocalDate end) {
         var map = new HashMap<String, Object>();
         map.put("roomId", roomId);
@@ -127,6 +171,7 @@ class MandatoryContractWorkflowTests {
         return map;
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «callJson». T00963 đối chiếu qua assertEquals. */
     @Test
     void rejectsDirectOccupiedTransitionsWithoutContractAcrossAllEndpoints() throws Exception {
         var f = fixture();
@@ -168,6 +213,7 @@ class MandatoryContractWorkflowTests {
         assertEquals("VACANT", rooms.findById(room.getRoomId()).orElseThrow().getStatus());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «externalDetails». H09763 · room_tenancies. T00964 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void externalContractUploadArchivesOriginalFilesLinksTenancyAndEnforcesPrivacyAndNoNestHubEsign() throws Exception {
         var f = fixture();
@@ -259,6 +305,7 @@ class MandatoryContractWorkflowTests {
         assertEquals(409, postExternalMultipart(f.token(), room.getRoomId(), details, List.of(tinyPng())).statusCode());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «externalDetails». H09764 · property_registrations, properties. T00965 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void futureStartDateSchedulesContractWithoutMarkingRoomOccupiedEarly() throws Exception {
         var f = fixture();
@@ -290,6 +337,7 @@ class MandatoryContractWorkflowTests {
         assertEquals(f.rooms().get(1).getRoomId(), available.get(0).path("roomId").asInt());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «today.plusDays». H09765 · room_tenancies, rental_contracts. T00966 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void activatesAContractOnItsStartDateAndPreservesItsExistingTenancy() throws Exception {
         var f = fixture();
@@ -335,6 +383,7 @@ class MandatoryContractWorkflowTests {
         assertTrue(summary.path("scheduledStartDate").isNull());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «room.setStatus». T00967 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test
     void legacyOccupiedRoomShowsMissingContractFlagAndSupportsExternalSupplementAndVacancyHistory() throws Exception {
         var f = fixture();
@@ -374,6 +423,7 @@ class MandatoryContractWorkflowTests {
         assertEquals("EXTERNAL_UPLOADED", json.readTree(history.body()).path("data").get(0).path("sourceType").asText());
     }
 
+    /* Thao tác chính đi qua «ExternalContractOcrParser.parse», «assertEquals», «parsed.fields», «parsed.detectedRoomNumber», «assertTrue». T00968 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void ocrParserExtractsVietnameseFieldsDetectsRoomMismatchAndNeverFabricatesMissingData() {
         String transcript = """
@@ -440,6 +490,7 @@ class MandatoryContractWorkflowTests {
         assertTrue(empty.lowConfidenceFields().contains("rent"));
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «doc.addPage», «cs.beginText», «cs.setFont». T00969 đối chiếu qua assertEquals, assertTrue. */
     @Test
     void vlmScanEndpointEnforcesConsentOwnershipAndExtractsPdfTextFallback() throws Exception {
         var f = fixture();

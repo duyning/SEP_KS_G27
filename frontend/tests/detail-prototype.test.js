@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «detail-prototype» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «detail-prototype.js».
+ * detail-prototype.test.js · F00839 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {toDetailPrototype} from '../src/services/detail-prototype.js';

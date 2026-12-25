@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «brand» với nhóm bộ chọn như «.nh-brand-logo», «.nh-brand-svg», «.nh-brand-badge», «.nh-brand-copy».
+ * Được tham chiếu từ «main.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * brand.css · F00655 · docs/modules/M04.md.
+ */
 /* ============================================================================
    NestHub Centralized Brand System Styles
    ============================================================================ */

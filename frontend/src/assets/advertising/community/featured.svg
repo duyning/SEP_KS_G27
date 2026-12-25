@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 156" fill="none">
+  <!-- Subtle campus silhouette & foliage -->
+  <g opacity="0.55">
+    <rect x="148" y="34" width="60" height="86" rx="4" fill="#DDD6FE"/>
+    <rect x="158" y="46" width="14" height="18" rx="2" fill="#FFFFFF"/>
+    <rect x="180" y="46" width="14" height="18" rx="2" fill="#FFFFFF"/>
+    <rect x="158" y="74" width="14" height="18" rx="2" fill="#FFFFFF"/>
+    <rect x="180" y="74" width="14" height="18" rx="2" fill="#FFFFFF"/>
+    <ellipse cx="200" cy="126" rx="18" ry="20" fill="#BBF7D0"/>
+  </g>
+
+  <!-- Friendly chat sparkles between students -->
+  <path d="M114 34L118 28M122 39L129 36M110 26L111 19" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Student 1 (Left, male student with backpack chatting) -->
+  <g stroke="#2E1065" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Backpack behind -->
+    <rect x="40" y="84" width="22" height="46" rx="8" fill="#6366F1"/>
+    <!-- Jacket / hoodie -->
+    <path d="M48 94C48 79 60 72 76 72C91 72 102 82 102 98V150H48V94Z" fill="#FEF3C7"/>
+    <!-- Inner shirt & collar -->
+    <path d="M68 74L78 96L86 74" fill="#FFFFFF"/>
+    <!-- Backpack strap -->
+    <path d="M62 75V148" stroke="#4F46E5" stroke-width="5"/>
+    <!-- Raised chatting hand -->
+    <path d="M98 102L116 86L122 92L104 114" fill="#FEF3C7"/>
+    <path d="M116 86C119 81 126 81 127 86C128 90 124 94 119 94" fill="#FED7AA"/>
+    <!-- Head & hair -->
+    <rect x="70" y="62" width="12" height="12" rx="3" fill="#FDBA74"/>
+    <circle cx="78" cy="52" r="15" fill="#FED7AA"/>
+    <path d="M62 50C62 36 74 30 87 34C94 37 95 45 92 50C88 45 78 44 68 48Z" fill="#3B256B"/>
+    <!-- Eyes & smile -->
+    <circle cx="83" cy="51" r="1.4" fill="#1E1B4B" stroke="none"/>
+    <circle cx="89" cy="51" r="1.4" fill="#1E1B4B" stroke="none"/>
+    <path d="M82 57C85 60 89 59 90 56" stroke="#9A3412" stroke-width="1.3"/>
+  </g>
+
+  <!-- Student 2 (Right, female student holding notebook) -->
+  <g stroke="#2E1065" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Ponytail -->
+    <path d="M174 58C184 62 188 76 182 86C174 84 172 72 170 64" fill="#581C87"/>
+    <!-- Lavender sweater -->
+    <path d="M132 104C132 90 144 82 158 82C173 82 184 92 184 108V150H132V104Z" fill="#C4B5FD"/>
+    <!-- Notebook held in arms -->
+    <rect x="128" y="106" width="26" height="32" rx="3" transform="rotate(-8 128 106)" fill="#4F46E5"/>
+    <line x1="134" y1="114" x2="148" y2="112" stroke="#C7D2FE" stroke-width="2"/>
+    <!-- Hand holding notebook -->
+    <ellipse cx="144" cy="124" rx="6" ry="5" fill="#FED7AA"/>
+    <!-- Neck & Head -->
+    <rect x="152" y="72" width="11" height="12" rx="3" fill="#FDBA74"/>
+    <circle cx="156" cy="62" r="14.5" fill="#FED7AA"/>
+    <!-- Hair bangs -->
+    <path d="M142 60C141 47 152 40 165 44C172 47 174 56 171 64C167 56 155 53 144 58Z" fill="#581C87"/>
+    <!-- Eyes & smile -->
+    <circle cx="149" cy="61" r="1.4" fill="#1E1B4B" stroke="none"/>
+    <circle cx="156" cy="61" r="1.4" fill="#1E1B4B" stroke="none"/>
+    <path d="M149 67C152 70 156 69 157 66" stroke="#9A3412" stroke-width="1.3"/>
+  </g>
+</svg>

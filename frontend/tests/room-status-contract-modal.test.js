@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của phòng · hợp đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «rental-contracts.js».
+ * Điểm đọc đầu tiên gồm «readSrc».
+ * room-status-contract-modal.test.js · F00890 · docs/modules/M03.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +18,10 @@ import {
 } from '../src/services/rental-contracts.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 test('RoomStatusModal completely removes old lease dates, guidance text, optional checkbox, and bypass escape hatch', () => {

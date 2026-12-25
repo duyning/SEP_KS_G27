@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý «RentCycleDetailDrawer».
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «host-billing-helpers.js», «host-management.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «amountText», «RentCycleDetailDrawer».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RentCycleDetailDrawer.jsx · F00305 · docs/modules/M02.md. Các thao tác có thể đi qua A00315.
+ */
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -28,8 +37,20 @@ import {
   formatCycleShort,
 } from './host-billing-helpers.js';
 
+/*
+ * Điểm gọi chính gồm «money», «vndValue».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi trong mã gồm «RentCycleDetailDrawer».
+ * H01314 được tham chiếu từ RentCycleDetailDrawer.
+ */
 const amountText = value => money(vndValue(value));
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!row», «isServiceOnlyPrepaid», «row.floor».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «formatRoomCode», «formatCycleShort», «buildMonthCoverageTimeline», «Boolean», «priorDebtBills.reduce», «vndValue».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RentCycleDetailDrawer({
   row,
   propertyId,
@@ -56,7 +77,7 @@ export default function RentCycleDetailDrawer({
 
   const footer = (
     <div className="hm-drawer-footer-bar">
-      <button type="button" className="hm-btn" disabled={busy} onClick={onClose}>
+      <button type="button" className="hm-btn" disabled={busy} /* «Đóng» · khóa khi busy. E01523. Tra nơi truyền E00705. */ onClick={onClose}>
         Đóng
       </button>
       <div className="hb-drawer-footer-right">
@@ -65,7 +86,7 @@ export default function RentCycleDetailDrawer({
             type="button"
             className="hm-btn"
             disabled={busy}
-            onClick={() => onOpenSchedule?.(c)}
+            /* khóa khi busy · hiển thị phụ thuộc c && !c.issue. E01524. Tra nơi truyền E00706. */ onClick={() => onOpenSchedule?.(c)}
           >
             <CalendarClock size={14} aria-hidden="true" />
             <span>Xem chu kỳ thanh toán</span>
@@ -76,7 +97,7 @@ export default function RentCycleDetailDrawer({
             type="button"
             className="hm-btn hm-btn-primary"
             disabled={busy}
-            onClick={() => onOpenCreate?.([row])}
+            /* khóa khi busy · hiển thị phụ thuộc row.canSelectToCreate. E01525. Tra nơi truyền E00709. */ onClick={() => onOpenCreate?.([row])}
           >
             <Plus size={14} aria-hidden="true" />
             <span>{isServiceOnlyPrepaid ? 'Lập HĐ dịch vụ' : 'Tạo & gửi hóa đơn'}</span>
@@ -93,7 +114,7 @@ export default function RentCycleDetailDrawer({
       kicker={`Kỳ thu tiền phòng & dịch vụ · Tháng ${formatBillingMonth(month)}`}
       title={`Chi tiết kỳ thu ${roomLabel}`}
       subtitle={`${row.floor ? `${formatFloorHeading(row.floor)} · ` : ''}${row.tenantName}`}
-      onClose={onClose}
+      /* onClose của HostDrawer chuyển tới onClose. E01526. Tra nơi truyền E00705. */ onClose={onClose}
       footer={footer}
     >
       <div className="hb-drawer-stack">
@@ -102,7 +123,7 @@ export default function RentCycleDetailDrawer({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <h3 style={{ margin: 0 }}>Phòng &amp; hợp đồng</h3>
             <Link
-              to={`/host/rooms?propertyId=${encodeURIComponent(propertyId)}&detailRoomId=${encodeURIComponent(row.roomId)}`}
+              /* Đích theo to. E01527. */ to={`/host/rooms?propertyId=${encodeURIComponent(propertyId)}&detailRoomId=${encodeURIComponent(row.roomId)}`}
               className="hb-btn hb-btn-ghost hb-btn-sm"
             >
               <ExternalLink size={13} aria-hidden="true" />
@@ -234,7 +255,7 @@ export default function RentCycleDetailDrawer({
               <button
                 type="button"
                 className="hb-btn hb-btn-secondary hb-btn-sm"
-                onClick={() => onOpenDetail?.(bill)}
+                /* hiển thị phụ thuộc bill. E01528. Tra nơi truyền E00707. Đích có thể có A00315. */ onClick={() => onOpenDetail?.(bill)}
               >
                 <Eye size={13} aria-hidden="true" />
                 <span>Mở hóa đơn</span>
@@ -253,7 +274,7 @@ export default function RentCycleDetailDrawer({
               <button
                 type="button"
                 className={`hb-btn hb-btn-sm ${vndValue(cov.outstanding) > 0n ? 'hb-btn-primary' : 'hb-btn-secondary'}`}
-                onClick={() => onOpenDetailById?.(cov.id)}
+                /* hiển thị phụ thuộc !bill && cov. E01529. Tra nơi truyền E00708. Đích có thể có A00315. */ onClick={() => onOpenDetailById?.(cov.id)}
               >
                 {vndValue(cov.outstanding) > 0n ? <CreditCard size={13} /> : <Eye size={13} />}
                 <span>{vndValue(cov.outstanding) > 0n ? 'Thu tiền' : 'Xem hóa đơn'}</span>
@@ -281,7 +302,7 @@ export default function RentCycleDetailDrawer({
                   <button
                     type="button"
                     className="hb-btn hb-btn-primary hb-btn-sm"
-                    onClick={() => onOpenDetail?.(oldBill)}
+                    /* hiển thị phụ thuộc nhánh của priorDebtBills.length > 0. E01530. Tra nơi truyền E00707. Đích có thể có A00315. */ onClick={() => onOpenDetail?.(oldBill)}
                   >
                     <CreditCard size={13} aria-hidden="true" />
                     <span>Thu tiền</span>

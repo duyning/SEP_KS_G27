@@ -1,10 +1,18 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho tài liệu.
+ * Điểm đọc đầu tiên gồm «DocumentPrompts».
+ * DocumentPrompts.java · F01421 · docs/modules/M03.md.
+ */
 package org.hlrcs.document.extraction;
 
+/* Cung cấp «DocumentPrompts» trong phạm vi tài liệu. */
 /**
  * Dedicated strict anti-hallucination prompt catalog (6 specialized prompts).
  * Every prompt enforces strict JSON output, zero fabrication, and explicit null/empty on unreadable fields.
  */
 public final class DocumentPrompts {
+    /* Khởi tạo «DocumentPrompts» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private DocumentPrompts() {}
 
     public static final String IDENTITY_CARD_EXTRACTION = """

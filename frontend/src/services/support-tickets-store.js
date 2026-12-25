@@ -1,3 +1,11 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp các thao tác hỗ trợ cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «support-helpers.js», «mockStaffData.js».
+ * Được tham chiếu từ «HostSupportPage.jsx», «StaffAssistanceRequestDetailPage.jsx», «StaffAssistanceRequestsPage.jsx», «staff-support-management.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «normalizeMessage», «normalizeSupportTicket», «defaultTickets», «loadSupportTickets», «saveSupportTickets», «createHostSupportTicket», «appendSupportReply».
+ * support-tickets-store.js · F00633 · docs/modules/M13.md.
+ */
 import { MOCK_STAFF_ASSISTANCE } from '../fixtures/mockStaffData.js';
 import {
   getCategoryLabel,
@@ -7,6 +15,13 @@ import {
 export const SUPPORT_TICKETS_STORAGE_KEY = 'nesthub.support.tickets.v1';
 export const SUPPORT_TICKETS_EVENT = 'hlrcs:support-tickets-updated';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «roleRaw === 'STAFF' || roleRaw === 'ADMIN'», «role === 'STAFF'», «Array.isArray(msg?.attachments)».
+ * Nhận «msg», «fallbackIndex = 0» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase», «String», «toISOString», «Date.now».
+ * Điểm gọi trong mã gồm «normalizeSupportTicket», «appendSupportReply».
+ * H03511 được tham chiếu từ normalizeSupportTicket, appendSupportReply.
+ */
 function normalizeMessage(msg, fallbackIndex = 0) {
   const roleRaw = String(msg?.role || msg?.senderRole || 'HOST').toUpperCase();
   const role = roleRaw === 'STAFF' || roleRaw === 'ADMIN' ? 'STAFF' : 'HOST';
@@ -26,6 +41,13 @@ function normalizeMessage(msg, fallbackIndex = 0) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «Array.isArray(raw.messages)», «Array.isArray(raw.replies)».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase», «String», «normalizeSupportStatus», «getCategoryLabel», «sourceMessages.map», «normalizeMessage».
+ * Điểm gọi trong mã gồm «createHostSupportTicket», «appendSupportReply», «transitionSupportTicketStatus».
+ * H03512 được tham chiếu từ createHostSupportTicket, appendSupportReply.
+ */
 export function normalizeSupportTicket(raw) {
   if (!raw) return null;
   const statusKey = String(raw.status || 'PENDING').toUpperCase();
@@ -73,10 +95,22 @@ export function normalizeSupportTicket(raw) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «filter», «MOCK_STAFF_ASSISTANCE.map».
+ * Điểm gọi trong mã gồm «loadSupportTickets».
+ * H03513 được tham chiếu từ loadSupportTickets.
+ */
 function defaultTickets() {
   return MOCK_STAFF_ASSISTANCE.map(normalizeSupportTicket).filter(Boolean);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof window === 'undefined'», «!raw», «!Array.isArray(parsed) || parsed.length === 0».
+ * Điểm gọi chính gồm «defaultTickets», «window.localStorage.getItem», «filter», «parsed.map».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «createHostSupportTicket», «appendSupportReply», «transitionSupportTicketStatus».
+ * H03514 nhận thao tác từ E03473.
+ */
 export function loadSupportTickets() {
   if (typeof window === 'undefined') return defaultTickets();
   try {
@@ -90,6 +124,14 @@ export function loadSupportTickets() {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(tickets)», «typeof window !== 'undefined'».
+ * Nhận «tickets» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «map», «window.localStorage.setItem», «window.dispatchEvent».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «createHostSupportTicket», «appendSupportReply», «transitionSupportTicketStatus».
+ * H03515 được tham chiếu từ createHostSupportTicket, appendSupportReply.
+ */
 export function saveSupportTickets(tickets) {
   const normalized = (Array.isArray(tickets) ? tickets : [])
     .map(normalizeSupportTicket)
@@ -108,6 +150,12 @@ export function saveSupportTickets(tickets) {
   return normalized;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hostUser?.userId».
+ * Nhận «{ subject, category, content, propertyId = null, propertyName = '', hostUser = null, }» từ bên gọi.
+ * Điểm gọi chính gồm «loadSupportTickets», «toISOString», «normalizeSupportTicket», «Date.now», «getCategoryLabel», «String».
+ * H03516 được tham chiếu từ handleCreateTicket.
+ */
 export function createHostSupportTicket({
   subject,
   category,
@@ -160,6 +208,13 @@ export function createHostSupportTicket({
   return { ticket: newTicket, tickets: next };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «String(role || 'HOST').toUpperCase() === 'STAFF'», «normalizedRole === 'STAFF'».
+ * Nhận «ticketId», «{ role, author, text }» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «loadSupportTickets», «toISOString», «toUpperCase», «normalizeMessage».
+ * Xử lý lỗi qua «Error».
+ * H03517 được tham chiếu từ handleSendReply.
+ */
 export function appendSupportReply(ticketId, { role, author, text }) {
   const trimmed = String(text || '').trim();
   if (!trimmed) throw new Error('Nội dung phản hồi không được để trống.');
@@ -214,6 +269,13 @@ const WORKFLOW_ACTIONS = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!target», «staffUser && !['STAFF', 'ADMIN'].includes(role)», «item.id !== ticketId».
+ * Nhận «ticketId», «{ nextStatus, staffUser, note = '' }» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase», «String», «includes», «loadSupportTickets», «toISOString», «trim».
+ * Xử lý lỗi qua «Error».
+ * H03518 được tham chiếu từ handleExecuteAction, handleTransitionStatus.
+ */
 export function transitionSupportTicketStatus(
   ticketId,
   { nextStatus, staffUser, note = '' }
@@ -260,6 +322,12 @@ export function transitionSupportTicketStatus(
   return { ticket: updatedTicket, tickets: saved };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «bucket === 'PENDING'», «bucket === 'IN_PROGRESS'».
+ * Nhận «status» · trạng thái từ bên gọi.
+ * Điểm gọi chính gồm «normalizeSupportStatus».
+ * H03519 được tham chiếu từ StaffAssistanceRequestsPage.
+ */
 export function getStaffActionMeta(status) {
   const bucket = normalizeSupportStatus(status).bucket;
   if (bucket === 'PENDING') {
@@ -271,9 +339,21 @@ export function getStaffActionMeta(status) {
   return { label: 'Chi tiết', variant: 'outline' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof window === 'undefined'».
+ * Nhận «callback» từ bên gọi.
+ * Điểm gọi chính gồm «window.addEventListener».
+ * H03520 được tham chiếu từ HostSupportPage, StaffAssistanceRequestDetailPage.
+ */
 export function subscribeSupportTickets(callback) {
   if (typeof window === 'undefined') return () => {};
+  /* Điểm gọi chính gồm «callback», «loadSupportTickets». */
   const onLocal = () => callback(loadSupportTickets());
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === SUPPORT_TICKETS_STORAGE_KEY».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «callback», «loadSupportTickets».
+   */
   const onStorage = event => {
     if (event.key === SUPPORT_TICKETS_STORAGE_KEY) {
       callback(loadSupportTickets());

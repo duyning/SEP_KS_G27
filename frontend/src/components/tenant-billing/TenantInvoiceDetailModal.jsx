@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý người thuê · hóa đơn.
+ * Phụ thuộc nội bộ gồm «PortalUI.jsx», «tenant-billing-helpers.js», «payment-settings.js», «room-billing.js», «room-types.js», «rooms.js».
+ * Được tham chiếu từ «TenantBillsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «TenantInvoiceDetailModal», «handleCopy».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * TenantInvoiceDetailModal.jsx · F00415 · docs/modules/M02.md.
+ */
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -38,6 +47,13 @@ const WATER_MODE_LABELS = {
   FIXED: 'Thu cố định theo phòng',
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isDynamicVietQr», «summary», «loading».
+ * Nhận «{ detail, loading, error, pdfBusy, onClose, onOpenSubmitPayment, onDownloadPdf, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []».
+ * Điểm gọi chính gồm «useState», «resolveInvoiceType», «invoiceTypeMeta», «invoiceStatusMeta», «vndValue», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export default function TenantInvoiceDetailModal({
   detail,
   loading,
@@ -47,6 +63,7 @@ export default function TenantInvoiceDetailModal({
   onOpenSubmitPayment,
   onDownloadPdf,
 }) {
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K02032 · Nơi đặt lại gồm handleCopy. */
   const [copiedKey, setCopiedKey] = useState('');
 
   useEffect(() => {
@@ -57,6 +74,14 @@ export default function TenantInvoiceDetailModal({
     };
   }, []);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value», «curr === key».
+   * Nhận «value», «key» từ bên gọi.
+   * Điểm gọi chính gồm «navigator.clipboard.writeText», «String», «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setCopiedKey».
+   * Xử lý lỗi qua «catch».
+   * H01822 nhận thao tác từ E02223, E02224, E02225.
+   */
   const handleCopy = async (value, key) => {
     if (!value) return;
     try {
@@ -98,7 +123,7 @@ export default function TenantInvoiceDetailModal({
     : 'Chi tiết hóa đơn';
 
   return (
-    <Modal title={modalTitle} onClose={onClose} className="tb-modal tb-detail-modal">
+    <Modal title={modalTitle} /* «modalTitle» · điểm xử lý onClose. E02219. Tra nơi truyền E03450. */ onClose={onClose} className="tb-modal tb-detail-modal">
       {loading ? (
         <div className="tb-modal-scroll">
           <div className="tb-state-card" role="status">
@@ -354,7 +379,7 @@ export default function TenantInvoiceDetailModal({
                                 <button
                                   type="button"
                                   className="tb-btn tb-btn-sm tb-btn-soft"
-                                  onClick={onOpenSubmitPayment}
+                                  /* «Gửi lại yêu cầu xác nhận» · hiển thị phụ thuộc isRejected && canSubmitPayment. E02220. Tra nơi truyền E03451. */ onClick={onOpenSubmitPayment}
                                 >
                                   Gửi lại yêu cầu xác nhận
                                 </button>
@@ -377,7 +402,7 @@ export default function TenantInvoiceDetailModal({
                         {detail.hostContact.contactInfo ? ` · ${detail.hostContact.contactInfo}` : ''}
                       </span>
                       {detail.hostContact.phone && (
-                        <a href={`tel:${detail.hostContact.phone}`}>{detail.hostContact.phone}</a>
+                        <a /* Đích theo href · hiển thị phụ thuộc detail.hostContact.phone. E02221. */ href={`tel:${detail.hostContact.phone}`}>{detail.hostContact.phone}</a>
                       )}
                     </div>
                   </section>
@@ -457,7 +482,7 @@ export default function TenantInvoiceDetailModal({
                           <button
                             type="button"
                             className="tb-btn tb-btn-sm"
-                            onClick={() =>
+                            /* hiển thị phụ thuộc paymentQr?.qrDataUrl && (paymentDisplay ? paymentDisplay.showQr !== false : true). E02222 → H02979. */ onClick={() =>
                               downloadDataUrlImage(
                                 paymentQr.qrDataUrl,
                                 `VietQR-${summary.billCode}-${summary.roomNumber}.png`
@@ -498,7 +523,7 @@ export default function TenantInvoiceDetailModal({
                             <button
                               type="button"
                               className={`tb-copy-btn ${copiedKey === 'account' ? 'is-copied' : ''}`}
-                              onClick={() => handleCopy(paymentQr.accountNumber, 'account')}
+                              /* hiển thị phụ thuộc paymentQr.accountNumber · xét !value · cập nhật qua setCopiedKey. E02223 → H01822. */ onClick={() => handleCopy(paymentQr.accountNumber, 'account')}
                             >
                               {copiedKey === 'account' ? <Check size={12} /> : <Copy size={12} />}
                               <span>{copiedKey === 'account' ? 'Đã chép' : 'Sao chép'}</span>
@@ -516,7 +541,7 @@ export default function TenantInvoiceDetailModal({
                           <button
                             type="button"
                             className={`tb-copy-btn ${copiedKey === 'amount' ? 'is-copied' : ''}`}
-                            onClick={() => handleCopy(String(paymentQr.amount || summary.outstanding), 'amount')}
+                            /* hiển thị phụ thuộc nhánh của !isBankConfigured · xét !value · cập nhật qua setCopiedKey. E02224 → H01822. */ onClick={() => handleCopy(String(paymentQr.amount || summary.outstanding), 'amount')}
                           >
                             {copiedKey === 'amount' ? <Check size={12} /> : <Copy size={12} />}
                             <span>{copiedKey === 'amount' ? 'Đã chép' : 'Sao chép'}</span>
@@ -532,7 +557,7 @@ export default function TenantInvoiceDetailModal({
                             <button
                               type="button"
                               className={`tb-copy-btn ${copiedKey === 'content' ? 'is-copied' : ''}`}
-                              onClick={() => handleCopy(paymentQr.transferContent, 'content')}
+                              /* hiển thị phụ thuộc paymentQr.transferContent · xét !value · cập nhật qua setCopiedKey. E02225 → H01822. */ onClick={() => handleCopy(paymentQr.transferContent, 'content')}
                             >
                               {copiedKey === 'content' ? <Check size={12} /> : <Copy size={12} />}
                               <span>{copiedKey === 'content' ? 'Đã chép' : 'Sao chép'}</span>
@@ -577,7 +602,7 @@ export default function TenantInvoiceDetailModal({
                       <button
                         type="button"
                         className="tb-btn tb-btn-primary"
-                        onClick={onOpenSubmitPayment}
+                        /* hiển thị phụ thuộc canSubmitPayment. E02226. Tra nơi truyền E03451. */ onClick={onOpenSubmitPayment}
                       >
                         <Upload size={16} aria-hidden="true" />
                         <span>Tôi đã thanh toán</span>
@@ -598,19 +623,19 @@ export default function TenantInvoiceDetailModal({
                 type="button"
                 className="tb-btn tb-btn-sm"
                 disabled={pdfBusy}
-                onClick={onDownloadPdf}
+                /* khóa khi pdfBusy · hiển thị phụ thuộc nhánh của detail && summary. E02227. Tra nơi truyền E03452. */ onClick={onDownloadPdf}
               >
                 <Download size={14} aria-hidden="true" />
                 <span>{pdfBusy ? 'Đang tạo PDF…' : 'Tải hóa đơn PDF'}</span>
               </button>
               {detail.hostContact?.phone && (
-                <a className="tb-btn tb-btn-sm" href={`tel:${detail.hostContact.phone}`}>
+                <a className="tb-btn tb-btn-sm" /* Đích theo href · hiển thị phụ thuộc detail.hostContact?.phone. E02228. */ href={`tel:${detail.hostContact.phone}`}>
                   <Phone size={14} aria-hidden="true" />
                   <span>Liên hệ chủ trọ</span>
                 </a>
               )}
             </div>
-            <button type="button" className="tb-btn tb-btn-sm" onClick={onClose}>
+            <button type="button" className="tb-btn tb-btn-sm" /* «Đóng» · hiển thị phụ thuộc nhánh của detail && summary. E02229. Tra nơi truyền E03450. */ onClick={onClose}>
               Đóng
             </button>
           </footer>

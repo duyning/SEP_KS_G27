@@ -1,15 +1,26 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác yêu thích cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «auth.ts», «favorites.ts».
+ * Được tham chiếu từ «favorites-context.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FavoritesSnapshot», «empty», «FavoritesStore», «constructor», «update», «authorize», «failure».
+ * favorites-store.ts · F01150 · docs/modules/M05.md.
+ */
 import { tokenStore } from './auth';
 import { favoritesApi, FavoritesError, type FavoriteItem, type FavoritesApi } from './favorites';
 
+/* Khai báo cấu trúc dữ liệu dùng cho yêu thích. */
 export interface FavoritesSnapshot {
   states: Record<number, number>; pending: Record<number, boolean>; items: FavoriteItem[];
   page: number; totalPages: number; total: number; loaded: boolean;
   loading: boolean; refreshing: boolean; loadingMore: boolean;
   error: string | null; moreError: string | null; mutationError: string | null;
 }
+/* Xử lý «empty» trong phạm vi yêu thích. */
 const empty = (): FavoritesSnapshot => ({ states: {}, pending: {}, items: [], page: -1, totalPages: 0, total: 0, loaded: false, loading: false, refreshing: false, loadingMore: false, error: null, moreError: null, mutationError: null });
 
 // One store per authenticated account. No disk/browser persistence of wishlist data.
+/* Tổ chức phương thức và trạng thái cho yêu thích. */
 export class FavoritesStore {
   private snapshot = empty();
   private listeners = new Set<() => void>();
@@ -22,9 +33,17 @@ export class FavoritesStore {
   private listRequest?: AbortController;
   private stateRequest?: AbortController;
   private mutationRequests = new Set<AbortController>();
+  /*
+   * Xử lý «constructor» trong phạm vi yêu thích.
+   * Nhận «private enabled: boolean», «private api: FavoritesApi = favoritesApi», «private getToken = tokenStore.get», «private onUnauthorized: () => void = () => {}», «readonly accountKey = ''» từ bên gọi.
+   */
   constructor(private enabled: boolean, private api: FavoritesApi = favoritesApi, private getToken = tokenStore.get, private onUnauthorized: () => void = () => {}, readonly accountKey = '') {}
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  /*
+   * Điểm gọi chính gồm «this.listeners.forEach», «listener».
+   * Nhận «values: Partial<FavoritesSnapshot>» từ bên gọi.
+   */
   private update(values: Partial<FavoritesSnapshot>) { this.snapshot = { ...this.snapshot, ...values }; this.listeners.forEach(listener => listener()); }
   start = () => { this.active = true; };
   stop = () => {
@@ -32,6 +51,13 @@ export class FavoritesStore {
     this.mutationRequests.forEach(controller => controller.abort()); this.mutationRequests.clear(); this.listBusy = false;
     this.snapshot = empty(); this.dirtyList = false; this.listNeedsReload = false;
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!this.active || version !== this.generation», «!this.enabled», «!token».
+   * Nhận «version: number» từ bên gọi.
+   * Điểm gọi chính gồm «this.getToken».
+   * Xử lý lỗi qua «FavoritesError».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   */
   private async authorize(version: number) {
     const token = await this.getToken();
     if (!this.active || version !== this.generation) throw new FavoritesError('Yêu cầu đã bị hủy.');
@@ -39,6 +65,11 @@ export class FavoritesStore {
     if (!token) throw new FavoritesError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
     return token;
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «error instanceof FavoritesError && (error.status === 401 || error.status === 403)», «error instanceof Error».
+   * Nhận «error: unknown» từ bên gọi.
+   * Điểm gọi chính gồm «this.onUnauthorized».
+   */
   private failure(error: unknown): string {
     if (error instanceof FavoritesError && (error.status === 401 || error.status === 403)) this.onUnauthorized();
     return error instanceof Error ? error.message : 'Vui lòng kiểm tra kết nối và thử lại.';
@@ -82,11 +113,21 @@ export class FavoritesStore {
       await this.load(true);
     }
   };
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ».
+   * Điểm gọi chính gồm «this.refresh».
+   */
   private flushReload() {
     if (this.active && this.listNeedsReload && !this.listBusy && Object.keys(this.snapshot.pending).length === 0) {
       this.listNeedsReload = false; void this.refresh();
     }
   }
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «append», «controller.signal.aborted», «!append».
+   * Nhận «append: boolean» từ bên gọi.
+   * Điểm gọi chính gồm «this.update», «this.authorize», «this.api.list», «values», «items.map», «items.forEach».
+   * Xử lý lỗi qua «error».
+   */
   private async load(append: boolean) {
     this.listBusy = true;
     const controller = new AbortController(); this.listRequest = controller;

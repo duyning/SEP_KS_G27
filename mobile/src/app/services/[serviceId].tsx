@@ -1,3 +1,11 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Màn hình hoặc route cho «[serviceId]».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «home-feedback-states.tsx», «service-category-grid.tsx», «service-ratings-section.tsx», «service-sheets.tsx», «motion.ts».
+ * Điểm đọc đầu tiên gồm «ExpandableDescription», «ServiceDetailScreen», «load», «handleBack», «requireLoginRedirect», «handleOpenRequest», «handleOpenReport».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * [serviceId].tsx · F00991 · docs/modules/M04.md. Mở qua /services/[serviceId]. Kiểm tra layout và phiên theo màn hình.
+ */
 import { useCallback, useEffect, useState } from 'react';
 import {useRealtimeResource} from '@/hooks/use-realtime-resource';
 import {
@@ -56,7 +64,14 @@ const SVC_MUTED = '#71857B';
 const SVC_BORDER = '#DFE7E0';
 const SVC_BG = '#F7F8F3';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canExpand && !expanded», «expanded».
+ * Nhận «{ text }: { text: string }» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «text.split».
+ * Trả về cây giao diện cho React render.
+ */
 function ExpandableDescription({ text }: { text: string }) {
+  /* Trạng thái «expanded» được cập nhật qua «setExpanded». K04073 · Ban đầu false. true là mở rộng, false là thu gọn. */
   const [expanded, setExpanded] = useState(false);
   const canExpand = text.length > 220 || text.split('\n').length > 5;
   return (
@@ -70,7 +85,7 @@ function ExpandableDescription({ text }: { text: string }) {
       {canExpand && (
         <AnimatedPressable
           style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
-          onPress={() => {
+          /* hiển thị phụ thuộc canExpand · cập nhật qua setExpanded. E04458 → H04970. */ onPress={() => {
             void triggerHaptic('selection');
             setExpanded(prev => !prev);
           }}
@@ -82,6 +97,13 @@ function ExpandableDescription({ text }: { text: string }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «event.type==='foreground'||Number(event.resourceId)===serviceId||event.resourceId==='catalog'», «invalidId», «service?.imageUrls?.length».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [invalidId, revision, serviceId]», «useCallback [serviceId]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «Number», «useSafeAreaInsets», «useWindowDimensions», «useAuth», «useState».
+ * Các lời gọi cập nhật gồm «setRevision».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ServiceDetailScreen() {
   const params = useLocalSearchParams<{ serviceId?: string }>();
   const serviceId = Number(params.serviceId);
@@ -89,29 +111,48 @@ export default function ServiceDetailScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const { user } = useAuth();
 
+  /* Trạng thái «service» được cập nhật qua «setService». K04078 · Nơi đặt lại gồm load. */
   const [service, setService] = useState<ServiceListing | null>(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K04079 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. Nơi đặt lại gồm load. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «error» được cập nhật qua «setError». K04080 · Nơi đặt lại gồm load. */
   const [error, setError] = useState<string | null>(null);
+  /* Trạng thái «revision» được cập nhật qua «setRevision» trong «ServiceDetailScreen». */
   const [revision, setRevision] = useState(0);
   useRealtimeResource(['service.listing.*','service.rating.*'],event=>{if(event.type==='foreground'||Number(event.resourceId)===serviceId||event.resourceId==='catalog')setRevision(value=>value+1);},Number.isSafeInteger(serviceId)&&serviceId>0);
 
+  /* Trạng thái «ratingSummary» được cập nhật qua «setRatingSummary». */
   const [ratingSummary, setRatingSummary] = useState<{
     average: number | null;
     total: number;
   } | null>(null);
+  /* Trạng thái «lightboxUri» được cập nhật qua «setLightboxUri». */
   const [lightboxUri, setLightboxUri] = useState<string | null>(null);
+  /* Trạng thái «menuOpen» được cập nhật qua «setMenuOpen». K04085 · Nơi đặt lại gồm handleOpenReport. */
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Trạng thái «contactOpen» được cập nhật qua «setContactOpen». */
   const [contactOpen, setContactOpen] = useState(false);
+  /* Trạng thái «requestOpen» được cập nhật qua «setRequestOpen». K04087 · Nơi đặt lại gồm handleOpenRequest. */
   const [requestOpen, setRequestOpen] = useState(false);
+  /* Trạng thái «reportOpen» được cập nhật qua «setReportOpen». K04088 · Nơi đặt lại gồm handleOpenReport. */
   const [reportOpen, setReportOpen] = useState(false);
 
   const invalidId = !Number.isSafeInteger(serviceId) || serviceId <= 0;
 
+  /* Hiệu ứng liên quan đến «serviceApi.detail», «setService», «setError» khi phụ thuộc thay đổi, gồm «invalidId», «revision», «serviceId». Hàm trả về phụ trách dọn dẹp. K04089 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (invalidId) return;
     const controller = new AbortController();
     let ignore = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «ignore || controller.signal.aborted», «!ignore && !controller.signal.aborted», «err instanceof Error».
+     * Điểm gọi chính gồm «serviceApi.detail».
+     * Các lời gọi cập nhật gồm «setService», «setError», «setLoading».
+     * Xử lý lỗi qua «err».
+     * Điểm gọi trong mã gồm «ServiceDetailScreen».
+     * H04248 được tham chiếu từ ServiceDetailScreen.
+     */
     async function load() {
       try {
         const res = await serviceApi.detail(serviceId, controller.signal);
@@ -138,6 +179,11 @@ export default function ServiceDetailScreen() {
     };
   }, [invalidId, revision, serviceId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.replace».
+   * H04249 nhận thao tác từ E04459, E04461.
+   */
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/services' as Href);
@@ -145,10 +191,21 @@ export default function ServiceDetailScreen() {
 
   const isOwner = Boolean(user && service && user.userId === service.providerId);
 
+  /* Giữ tham chiếu hàm «requireLoginRedirect» khi phụ thuộc thay đổi, gồm «serviceId». */
+  /*
+   * Điểm gọi chính gồm «router.push», «encodeURIComponent».
+   * Điểm gọi trong mã gồm «handleOpenRequest», «handleOpenReport».
+   */
   const requireLoginRedirect = useCallback(() => {
     router.push(`/login?redirect=${encodeURIComponent(`/services/${serviceId}`)}`);
   }, [serviceId]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «isOwner».
+   * Điểm gọi chính gồm «triggerHaptic», «requireLoginRedirect», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setRequestOpen».
+   * H04251 nhận thao tác từ E04470, E04479.
+   */
   const handleOpenRequest = () => {
     void triggerHaptic('selection');
     if (!user) {
@@ -162,6 +219,12 @@ export default function ServiceDetailScreen() {
     setRequestOpen(true);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!user», «isOwner».
+   * Điểm gọi chính gồm «triggerHaptic», «requireLoginRedirect», «Alert.alert».
+   * Các lời gọi cập nhật gồm «setMenuOpen», «setReportOpen».
+   * H04252 nhận thao tác từ E04473.
+   */
   const handleOpenReport = () => {
     setMenuOpen(false);
     void triggerHaptic('selection');
@@ -199,7 +262,7 @@ export default function ServiceDetailScreen() {
           style={s.headerBtn}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04459 → H04249. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={SVC_INK} />
         </AnimatedPressable>
@@ -211,7 +274,7 @@ export default function ServiceDetailScreen() {
             style={s.headerBtn}
             accessibilityRole="button"
             accessibilityLabel="Tùy chọn dịch vụ"
-            onPress={() => {
+            /* hiển thị phụ thuộc nhánh của service · cập nhật qua setMenuOpen. E04460 → H04970. */ onPress={() => {
               void triggerHaptic('selection');
               setMenuOpen(true);
             }}
@@ -224,7 +287,7 @@ export default function ServiceDetailScreen() {
       </View>
 
       {invalidId ? (
-        <HomeErrorState errorMessage="Mã dịch vụ không hợp lệ." onRetry={handleBack} />
+        <HomeErrorState errorMessage="Mã dịch vụ không hợp lệ." /* hiển thị phụ thuộc nhánh của invalidId · xét router.canGoBack(). E04461 → H04249. */ onRetry={handleBack} />
       ) : loading ? (
         <View style={s.centerBox}>
           <ActivityIndicator size="large" color={SVC_TEAL} />
@@ -233,7 +296,7 @@ export default function ServiceDetailScreen() {
       ) : error || !service ? (
         <HomeErrorState
           errorMessage={error || 'Không tìm thấy dịch vụ công khai.'}
-          onRetry={() => {
+          /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setLoading, setError, setRevision. E04462. */ onRetry={() => {
             setLoading(true);
             setError(null);
             setRevision(r => r + 1);
@@ -257,7 +320,7 @@ export default function ServiceDetailScreen() {
                 {galleryUris.map((uri, idx) => (
                   <Pressable
                     key={`${uri}-${idx}`}
-                    onPress={() => setLightboxUri(uri)}
+                    /* hiển thị phụ thuộc nhánh của galleryUris.length > 0 · cập nhật qua setLightboxUri. E04463. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setLightboxUri(uri)}
                     style={{ width: screenWidth, height: heroHeight }}
                   >
                     <Image source={{ uri }} style={s.galleryImg} contentFit="cover" />
@@ -356,7 +419,7 @@ export default function ServiceDetailScreen() {
                   {Boolean(service.contactPhone) && (
                     <AnimatedPressable
                       style={s.contactPill}
-                      onPress={() =>
+                      /* hiển thị phụ thuộc Boolean(service.contactPhone). E04464. */ onPress={() =>
                         void Linking.openURL(
                           `tel:${service.contactPhone.replace(/[\s.()-]/g, '')}`
                         )
@@ -369,7 +432,7 @@ export default function ServiceDetailScreen() {
                   {Boolean(service.contactEmail) && (
                     <AnimatedPressable
                       style={s.contactPill}
-                      onPress={() => void Linking.openURL(`mailto:${service.contactEmail}`)}
+                      /* hiển thị phụ thuộc Boolean(service.contactEmail). E04465. */ onPress={() => void Linking.openURL(`mailto:${service.contactEmail}`)}
                     >
                       <Feather name="mail" size={14} color={SVC_TEAL} />
                       <Text style={s.contactPillText} numberOfLines={1}>
@@ -408,9 +471,9 @@ export default function ServiceDetailScreen() {
               {/* Ratings Section (0-5 stars + filter + Write Review Bottom Sheet) */}
               <ServiceRatingsSection
                 service={service}
-                onSummaryLoaded={setRatingSummary}
-                onOpenImage={setLightboxUri}
-                onRequireLogin={requireLoginRedirect}
+                /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setRatingSummary. E04466. Setter cục bộ, xem effect khi giá trị đổi. */ onSummaryLoaded={setRatingSummary}
+                /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setLightboxUri. E04467. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenImage={setLightboxUri}
+                /* hiển thị phụ thuộc nhánh của error || !service. E04468 → H04250. */ onRequireLogin={requireLoginRedirect}
               />
             </View>
           </ScrollView>
@@ -426,7 +489,7 @@ export default function ServiceDetailScreen() {
                 style={isOwner ? s.primaryBtnFull : s.outlineFooterBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Liên hệ nhà cung cấp"
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setContactOpen. E04469 → H04970. */ onPress={() => {
                   void triggerHaptic('selection');
                   setContactOpen(true);
                 }}
@@ -443,7 +506,7 @@ export default function ServiceDetailScreen() {
                   style={s.primaryFooterBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Gửi yêu cầu dịch vụ"
-                  onPress={handleOpenRequest}
+                  /* hiển thị phụ thuộc !isOwner · xét !user · cập nhật qua setRequestOpen. E04470 → H04251. */ onPress={handleOpenRequest}
                 >
                   <Feather name="send" size={16} color="#FFFFFF" />
                   <Text style={s.primaryFooterText}>Gửi yêu cầu</Text>
@@ -458,7 +521,7 @@ export default function ServiceDetailScreen() {
             transparent
             statusBarTranslucent
             animationType="none"
-            onRequestClose={() => setMenuOpen(false)}
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setMenuOpen. E04471. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setMenuOpen(false)}
           >
             <View style={s.modalRoot}>
               <Animated.View
@@ -466,7 +529,7 @@ export default function ServiceDetailScreen() {
                 exiting={FadeOut.duration(130).reduceMotion(ReduceMotion.System)}
                 style={s.backdrop}
               >
-                <Pressable style={{ flex: 1 }} onPress={() => setMenuOpen(false)} />
+                <Pressable style={{ flex: 1 }} /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setMenuOpen. E04472. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(false)} />
               </Animated.View>
               <Animated.View
                 entering={SlideInDown.duration(220)
@@ -479,7 +542,7 @@ export default function ServiceDetailScreen() {
                 <Text style={s.menuTitle}>Tùy chọn dịch vụ</Text>
 
                 {!isOwner && (
-                  <AnimatedPressable style={s.menuItem} onPress={handleOpenReport}>
+                  <AnimatedPressable style={s.menuItem} /* hiển thị phụ thuộc !isOwner · xét !user · cập nhật qua setMenuOpen, setReportOpen. E04473 → H04252. */ onPress={handleOpenReport}>
                     <View style={s.menuIconDanger}>
                       <Feather name="flag" size={17} color="#DC4C4C" />
                     </View>
@@ -494,7 +557,7 @@ export default function ServiceDetailScreen() {
 
                 <AnimatedPressable
                   style={s.menuItem}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setMenuOpen. E04474 → H04250. */ onPress={() => {
                     setMenuOpen(false);
                     if (!user) {
                       requireLoginRedirect();
@@ -514,7 +577,7 @@ export default function ServiceDetailScreen() {
 
                 <AnimatedPressable
                   style={s.menuCancelBtn}
-                  onPress={() => setMenuOpen(false)}
+                  /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setMenuOpen. E04475. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setMenuOpen(false)}
                 >
                   <Text style={s.menuCancelText}>Đóng</Text>
                 </AnimatedPressable>
@@ -527,13 +590,13 @@ export default function ServiceDetailScreen() {
             visible={Boolean(lightboxUri)}
             transparent
             animationType="fade"
-            onRequestClose={() => setLightboxUri(null)}
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setLightboxUri. E04476. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setLightboxUri(null)}
           >
             <View style={s.lightboxRoot}>
               <Pressable
                 style={s.lightboxClose}
                 accessibilityLabel="Đóng ảnh"
-                onPress={() => setLightboxUri(null)}
+                /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setLightboxUri. E04477. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setLightboxUri(null)}
               >
                 <Feather name="x" size={24} color="#FFFFFF" />
               </Pressable>
@@ -546,21 +609,21 @@ export default function ServiceDetailScreen() {
           <ServiceContactSheet
             service={contactOpen ? service : null}
             isOwner={isOwner}
-            onClose={() => setContactOpen(false)}
-            onRequestService={handleOpenRequest}
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setContactOpen. E04478. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setContactOpen(false)}
+            /* hiển thị phụ thuộc nhánh của error || !service · xét !user · cập nhật qua setRequestOpen. E04479 → H04251. */ onRequestService={handleOpenRequest}
           />
 
           <ServiceRequestSheet
             visible={requestOpen}
             service={service}
-            onClose={() => setRequestOpen(false)}
-            onSubmitted={() => {
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setRequestOpen. E04480. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setRequestOpen(false)}
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setRequestOpen. E04481. */ onSubmitted={() => {
               setRequestOpen(false);
               Alert.alert(
                 'Đã gửi yêu cầu dịch vụ',
                 'Yêu cầu của bạn đang Chờ phản hồi. Nhà cung cấp sẽ kiểm tra và liên hệ lại với bạn.',
                 [
-                  { text: 'Xem yêu cầu của tôi', onPress: () => router.push('/services/requests' as Href) },
+                  { text: 'Xem yêu cầu của tôi', /* Điểm gọi chính gồm «router.push». */ onPress: () => router.push('/services/requests' as Href) },
                   { text: 'Đóng', style: 'cancel' },
                 ]
               );
@@ -570,14 +633,14 @@ export default function ServiceDetailScreen() {
           <ReportServiceSheet
             visible={reportOpen}
             service={service}
-            onClose={() => setReportOpen(false)}
-            onReported={() => {
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setReportOpen. E04482. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setReportOpen(false)}
+            /* hiển thị phụ thuộc nhánh của error || !service · cập nhật qua setReportOpen. E04483. */ onReported={() => {
               setReportOpen(false);
               Alert.alert(
                 'Đã gửi báo cáo',
                 'Báo cáo của bạn đã được chuyển tới đội ngũ kiểm duyệt NestHub.',
                 [
-                  { text: 'Xem báo cáo của tôi', onPress: () => router.push('/services/reports' as Href) },
+                  { text: 'Xem báo cáo của tôi', /* Điểm gọi chính gồm «router.push». */ onPress: () => router.push('/services/reports' as Href) },
                   { text: 'Đóng', style: 'cancel' },
                 ]
               );

@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · bài đăng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityPostRequest.java», «MediaType.java», «FieldValidationException.java», «PostMediaRepository.java».
+ * Điểm đọc đầu tiên gồm «CommunityPostFormFieldTest», «fields», «photos», «clips».
+ * CommunityPostFormFieldTest.java · F01962 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import jakarta.validation.Validation;
@@ -17,8 +24,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · bài đăng.
+ * Kế thừa «CommunityUnitSupport».
+ */
 /** Tests form requests against real Bean Validation and service/media rules; no HTTP/UI session. */
 class CommunityPostFormFieldTest extends CommunityUnitSupport {
+    /*
+     * Thao tác chính đi qua «JSON.readTree», «Files.readString», «Path.of», «c.get», «inputs.put».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     * Điểm dừng trong thân hàm gồm «(!c.get(…).asBoolean()) → trả về sớm».
+     * T01192 đối chiếu qua assertEquals, assertFalse, assertTrue. Thiết lập phụ thuộc qua mock.
+     */
     @TestFactory List<DynamicTest> fields() throws Exception {
         var data=JSON.readTree(Files.readString(Path.of("target/community-form-frontend.json")));
         for(var c:data) {
@@ -65,6 +82,13 @@ class CommunityPostFormFieldTest extends CommunityUnitSupport {
         }
         return cases;
     }
+    /*
+     * Thao tác chính đi qua «profile.equals», «CommunityMediaUnitTest.image», «profile.startsWith», «spy», «doReturn».
+     * Đầu vào gồm «profile» (String).
+     * Trả về «List<MultipartFile>» với các giá trị trực tiếp như «out».
+     * Điểm dừng trong thân hàm gồm «(profile.equals(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityPostFormFieldTest.fields».
+     */
     static List<MultipartFile> photos(String profile)throws Exception {
         if(profile.equals("none"))return List.of();
         int count=profile.equals("six")?6:profile.equals("seven")?7:1;
@@ -77,6 +101,13 @@ class CommunityPostFormFieldTest extends CommunityUnitSupport {
             out.add(file);
         }return out;
     }
+    /*
+     * Thao tác chính đi qua «profile.equals», «CommunityMediaUnitTest.video», «profile.startsWith», «spy», «doReturn».
+     * Đầu vào gồm «profile» (String).
+     * Trả về «List<MultipartFile>».
+     * Điểm dừng trong thân hàm gồm «(profile.equals(…)) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityPostFormFieldTest.fields».
+     */
     static List<MultipartFile> clips(String profile)throws Exception {
         if(profile.equals("none"))return List.of();
         byte[] data=profile.equals("empty")?new byte[0]:profile.equals("corrupt")?new byte[]{1,2,3}:CommunityMediaUnitTest.video(32,32,profile.equals("duration-limit")?180:profile.equals("duration-over")?181:1);

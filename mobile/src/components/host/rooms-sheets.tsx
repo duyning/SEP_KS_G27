@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-rooms.ts», «host.ts».
+ * Được tham chiếu từ «rooms-screen.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomsFilterValue», «RoomsFilterSheet», «RoomsFilterSheetContent», «RoomsMenuSheet», «BulkRoomStatusSheet», «BulkRoomStatusSheetContent», «handleClose».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * rooms-sheets.tsx · F01084 · docs/modules/M05.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,6 +42,7 @@ import {
 /* 1. Filter Bottom Sheet (Floor, Room Type, Status, Visibility)               */
 /* -------------------------------------------------------------------------- */
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng. */
 export interface RoomsFilterValue {
   floor: string;
   typeId: string;
@@ -40,6 +50,11 @@ export interface RoomsFilterValue {
   visibility: RoomVisibilityFilter;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomsFilterSheet({
   visible,
   value,
@@ -64,12 +79,18 @@ export function RoomsFilterSheet({
       floors={floors}
       roomTypes={roomTypes}
       hasMaintenance={hasMaintenance}
-      onClose={onClose}
-      onApply={onApply}
+      /* onClose của RoomsFilterSheetContent chuyển tới onClose. E05634. Tra nơi truyền E05619. */ onClose={onClose}
+      /* onApply của RoomsFilterSheetContent chuyển tới onApply. E05635. Tra nơi truyền E05620. */ onApply={onApply}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasMaintenance», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «statusOptions.map», «visibilityOptions.map», «roomTypes.map», «String».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomsFilterSheetContent({
   value,
   floors,
@@ -86,6 +107,7 @@ function RoomsFilterSheetContent({
   onApply: (next: RoomsFilterValue) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «draft» được cập nhật qua «setDraft». */
   const [draft, setDraft] = useState<RoomsFilterValue>(value);
 
   const statusOptions: { key: RoomStatusFilter; label: string }[] = [
@@ -102,9 +124,9 @@ function RoomsFilterSheetContent({
   ];
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05636. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05637. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -112,7 +134,7 @@ function RoomsFilterSheetContent({
             <AnimatedPressable
               accessibilityLabel="Đóng bộ lọc phòng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05638. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -135,7 +157,7 @@ function RoomsFilterSheetContent({
                       scaleTo={0.97}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
-                      onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
+                      /* cập nhật qua setDraft. E05639. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, status: opt.key }))}
                       style={[s.chip, active && s.chipActive]}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
@@ -157,7 +179,7 @@ function RoomsFilterSheetContent({
                       scaleTo={0.97}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
-                      onPress={() => setDraft(prev => ({ ...prev, visibility: opt.key }))}
+                      /* cập nhật qua setDraft. E05640. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, visibility: opt.key }))}
                       style={[s.chip, active && s.chipActive]}
                     >
                       <Text style={[s.chipText, active && s.chipTextActive]}>{opt.label}</Text>
@@ -176,7 +198,7 @@ function RoomsFilterSheetContent({
                     scaleTo={0.97}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: draft.typeId === 'ALL' }}
-                    onPress={() => setDraft(prev => ({ ...prev, typeId: 'ALL' }))}
+                    /* hiển thị phụ thuộc roomTypes.length > 0 · cập nhật qua setDraft. E05641. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, typeId: 'ALL' }))}
                     style={[s.chip, draft.typeId === 'ALL' && s.chipActive]}
                   >
                     <Text style={[s.chipText, draft.typeId === 'ALL' && s.chipTextActive]}>
@@ -192,7 +214,7 @@ function RoomsFilterSheetContent({
                         scaleTo={0.97}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: active }}
-                        onPress={() => setDraft(prev => ({ ...prev, typeId: key }))}
+                        /* hiển thị phụ thuộc roomTypes.length > 0 · cập nhật qua setDraft. E05642. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, typeId: key }))}
                         style={[s.chip, active && s.chipActive]}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>
@@ -214,7 +236,7 @@ function RoomsFilterSheetContent({
                     scaleTo={0.97}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: draft.floor === 'ALL' }}
-                    onPress={() => setDraft(prev => ({ ...prev, floor: 'ALL' }))}
+                    /* hiển thị phụ thuộc floors.length > 0 · cập nhật qua setDraft. E05643. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, floor: 'ALL' }))}
                     style={[s.chip, draft.floor === 'ALL' && s.chipActive]}
                   >
                     <Text style={[s.chipText, draft.floor === 'ALL' && s.chipTextActive]}>
@@ -229,7 +251,7 @@ function RoomsFilterSheetContent({
                         scaleTo={0.97}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: active }}
-                        onPress={() => setDraft(prev => ({ ...prev, floor: floorName }))}
+                        /* hiển thị phụ thuộc floors.length > 0 · cập nhật qua setDraft. E05644. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setDraft(prev => ({ ...prev, floor: floorName }))}
                         style={[s.chip, active && s.chipActive]}
                       >
                         <Text style={[s.chipText, active && s.chipTextActive]}>{floorName}</Text>
@@ -246,7 +268,7 @@ function RoomsFilterSheetContent({
               scaleTo={0.98}
               style={s.secondaryBtn}
               accessibilityLabel="Đặt lại bộ lọc"
-              onPress={() =>
+              /* cập nhật qua setDraft. E05645. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() =>
                 setDraft({ floor: 'ALL', typeId: 'ALL', status: 'ALL', visibility: 'ALL' })
               }
             >
@@ -256,7 +278,7 @@ function RoomsFilterSheetContent({
               scaleTo={0.98}
               style={s.primaryBtn}
               accessibilityLabel="Áp dụng bộ lọc"
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onApply, onClose. E05646. */ onPress={() => {
                 onApply(draft);
                 onClose();
               }}
@@ -274,6 +296,12 @@ function RoomsFilterSheetContent({
 /* 2. Overflow Menu Sheet (⋯)                                                  */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «onOpenBilling».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomsMenuSheet({
   visible,
   canManage,
@@ -301,9 +329,9 @@ export function RoomsMenuSheet({
   if (!visible) return null;
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05647. Tra nơi truyền E05621. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05648. Tra nơi truyền E05621. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -311,7 +339,7 @@ export function RoomsMenuSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng menu tùy chọn"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05649. Tra nơi truyền E05621. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -323,7 +351,7 @@ export function RoomsMenuSheet({
               disabled={!hasRooms}
               style={[s.menuOption, !hasRooms && { opacity: 0.45 }]}
               accessibilityLabel="Ghi điện nước"
-              onPress={() => {
+              /* khóa khi !hasRooms. E05650. Tra nơi truyền E05621, E05622. */ onPress={() => {
                 onClose();
                 onOpenUtilities();
               }}
@@ -346,7 +374,7 @@ export function RoomsMenuSheet({
                 disabled={!hasRooms}
                 style={[s.menuOption, !hasRooms && { opacity: 0.45 }]}
                 accessibilityLabel="Hóa đơn và công nợ"
-                onPress={() => {
+                /* khóa khi !hasRooms · hiển thị phụ thuộc nhánh của onOpenBilling. E05651. Tra nơi truyền E05621, E05623. */ onPress={() => {
                   onClose();
                   onOpenBilling();
                 }}
@@ -369,7 +397,7 @@ export function RoomsMenuSheet({
               disabled={!canManage}
               style={[s.menuOption, !canManage && { opacity: 0.45 }]}
               accessibilityLabel="Thiết lập phòng nhiều tầng"
-              onPress={() => {
+              /* khóa khi !canManage. E05652. Tra nơi truyền E05621, E05624. */ onPress={() => {
                 onClose();
                 onOpenMultiFloorSetup();
               }}
@@ -391,7 +419,7 @@ export function RoomsMenuSheet({
               disabled={!canManage || !hasRooms}
               style={[s.menuOption, (!canManage || !hasRooms) && { opacity: 0.45 }]}
               accessibilityLabel="Chọn phòng công khai"
-              onPress={() => {
+              /* khóa khi !canManage || !hasRooms. E05653. Tra nơi truyền E05621, E05625. */ onPress={() => {
                 onClose();
                 onOpenPublication();
               }}
@@ -413,7 +441,7 @@ export function RoomsMenuSheet({
               disabled={!canManage || !hasRooms}
               style={[s.menuOption, (!canManage || !hasRooms) && { opacity: 0.45 }]}
               accessibilityLabel={selectionMode ? 'Thoát chế độ chọn nhiều' : 'Chọn nhiều phòng'}
-              onPress={() => {
+              /* khóa khi !canManage || !hasRooms. E05654. Tra nơi truyền E05621, E05626. */ onPress={() => {
                 onClose();
                 onToggleSelectionMode();
               }}
@@ -442,6 +470,11 @@ export function RoomsMenuSheet({
 /* 3. Bulk Room Status Update Sheet (PATCH /api/host/rooms/status)             */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || propertyId == null || rooms.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function BulkRoomStatusSheet({
   visible,
   propertyId,
@@ -466,12 +499,18 @@ export function BulkRoomStatusSheet({
       rooms={rooms}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      /* onClose của BulkRoomStatusSheetContent chuyển tới onClose. E05655. Tra nơi truyền E05627. */ onClose={onClose}
+      /* onSubmit của BulkRoomStatusSheetContent chuyển tới onSubmit. E05656. Tra nơi truyền E05628. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «rooms.every(r => r.status === 'OCCUPIED')», «rooms.length > 6», «reduced».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «rooms.every», «todayIsoVietnam», «addMonthsIso», «useState», «join».
+ * Trả về cây giao diện cho React render.
+ */
 function BulkRoomStatusSheetContent({
   propertyId,
   rooms,
@@ -495,9 +534,13 @@ function BulkRoomStatusSheetContent({
   const defaultEnd =
     (rooms.length === 1 && rooms[0].leaseEndDate) || addMonthsIso(defaultStart, 6);
 
+  /* Trạng thái «targetStatus» được cập nhật qua «setTargetStatus». */
   const [targetStatus, setTargetStatus] = useState<'VACANT' | 'OCCUPIED'>(initialTarget);
+  /* Trạng thái «leaseStartDate» được cập nhật qua «setLeaseStartDate». */
   const [leaseStartDate, setLeaseStartDate] = useState(defaultStart);
+  /* Trạng thái «leaseEndDate» được cập nhật qua «setLeaseEndDate». */
   const [leaseEndDate, setLeaseEndDate] = useState(defaultEnd);
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K04762 · Nơi đặt lại gồm handlePressSubmit. */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const previewNames =
@@ -506,10 +549,21 @@ function BulkRoomStatusSheetContent({
       .map(r => r.roomNumber)
       .join(', ') + (rooms.length > 6 ? ` và ${rooms.length - 6} phòng khác` : '');
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04772 nhận thao tác từ E05657, E05658, E05659.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «Object.keys(nextErrors).length > 0», «targetStatus === 'OCCUPIED'».
+   * Điểm gọi chính gồm «validateBulkLeaseDates», «leaseStartDate.trim», «leaseEndDate.trim», «onSubmit», «rooms.map».
+   * Các lời gọi cập nhật gồm «setFieldErrors».
+   * H04773 nhận thao tác từ E05666.
+   */
   const handlePressSubmit = () => {
     if (busy) return;
     const nextErrors = validateBulkLeaseDates(targetStatus, leaseStartDate.trim(), leaseEndDate.trim());
@@ -526,12 +580,12 @@ function BulkRoomStatusSheetContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05657 → H04772. */ onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05658 → H04772. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -540,7 +594,7 @@ function BulkRoomStatusSheetContent({
               disabled={busy}
               accessibilityLabel="Đóng đổi trạng thái phòng"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05659 → H04772. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -569,7 +623,7 @@ function BulkRoomStatusSheetContent({
                   accessibilityRole="radio"
                   accessibilityState={{ checked: targetStatus === 'VACANT' }}
                   style={[s.statusChoice, targetStatus === 'VACANT' && s.statusChoiceActive]}
-                  onPress={() => {
+                  /* khóa khi busy · cập nhật qua setTargetStatus, setFieldErrors. E05660. */ onPress={() => {
                     setTargetStatus('VACANT');
                     setFieldErrors({});
                   }}
@@ -595,7 +649,7 @@ function BulkRoomStatusSheetContent({
                   accessibilityRole="radio"
                   accessibilityState={{ checked: targetStatus === 'OCCUPIED' }}
                   style={[s.statusChoice, targetStatus === 'OCCUPIED' && s.statusChoiceActive]}
-                  onPress={() => {
+                  /* khóa khi busy · cập nhật qua setTargetStatus, setFieldErrors. E05661. */ onPress={() => {
                     setTargetStatus('OCCUPIED');
                     setFieldErrors({});
                   }}
@@ -626,7 +680,7 @@ function BulkRoomStatusSheetContent({
                   placeholder="2026-11-20"
                   editable={!busy}
                   error={fieldErrors.leaseStartDate}
-                  onChangeText={val => {
+                  /* «Ngày bắt đầu ở (YYYY-MM-DD)» · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseStartDate, setFieldErrors. E05662. */ onChangeText={val => {
                     setLeaseStartDate(val);
                     setFieldErrors(prev => ({ ...prev, leaseStartDate: '' }));
                   }}
@@ -638,7 +692,7 @@ function BulkRoomStatusSheetContent({
                   placeholder="2027-05-20"
                   editable={!busy}
                   error={fieldErrors.leaseEndDate}
-                  onChangeText={val => {
+                  /* «Ngày kết thúc ở (YYYY-MM-DD)» · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseEndDate, setFieldErrors. E05663. */ onChangeText={val => {
                     setLeaseEndDate(val);
                     setFieldErrors(prev => ({ ...prev, leaseEndDate: '' }));
                   }}
@@ -650,7 +704,7 @@ function BulkRoomStatusSheetContent({
                       scaleTo={0.97}
                       disabled={busy}
                       style={s.presetChip}
-                      onPress={() => {
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseStartDate, setLeaseEndDate, setFieldErrors. E05664 → H05333, H05334. */ onPress={() => {
                         const base = leaseStartDate.trim() || todayIsoVietnam();
                         const end = addMonthsIso(base, months);
                         if (end) {
@@ -687,7 +741,7 @@ function BulkRoomStatusSheetContent({
               scaleTo={0.98}
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05665 → H04772. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -696,7 +750,7 @@ function BulkRoomStatusSheetContent({
               disabled={busy}
               style={[s.primaryBtn, busy && { opacity: 0.85 }]}
               accessibilityState={{ busy, disabled: busy }}
-              onPress={handlePressSubmit}
+              /* khóa khi busy · xét busy · cập nhật qua setFieldErrors. E05666 → H04773. */ onPress={handlePressSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -720,6 +774,11 @@ function BulkRoomStatusSheetContent({
 /* 4. Room Publication Sheet (PUT /api/host/rooms/publication)                 */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !property».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomPublicationSheet({
   visible,
   property,
@@ -744,12 +803,18 @@ export function RoomPublicationSheet({
       rooms={rooms}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onSave={onSave}
+      /* onClose của RoomPublicationSheetContent chuyển tới onClose. E05667. Tra nơi truyền E05629. */ onClose={onClose}
+      /* onSave của RoomPublicationSheetContent chuyển tới onSave. E05668. Tra nơi truyền E05630. */ onSave={onSave}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «allSelected», «checked».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «useState», «map», «rooms.filter», «rooms.map», «publicIds.has».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomPublicationSheetContent({
   property,
   rooms,
@@ -766,6 +831,7 @@ function RoomPublicationSheetContent({
   onSave: (roomIds: number[]) => void;
 }) {
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «publicIds» được cập nhật qua «setPublicIds». K04764 · Nơi đặt lại gồm toggle. */
   const [publicIds, setPublicIds] = useState<Set<number>>(
     () => new Set(rooms.filter(r => r.publicVisible).map(r => r.roomId))
   );
@@ -773,6 +839,13 @@ function RoomPublicationSheetContent({
   const enabled = property.status === 'ACTIVE';
   const allSelected = rooms.length > 0 && publicIds.size === rooms.length;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy || !enabled», «next.has(roomId)».
+   * Nhận «roomId: number» từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setPublicIds».
+   * H04776 nhận thao tác từ E05673.
+   */
   const toggle = (roomId: number) => {
     if (busy || !enabled) return;
     setPublicIds(prev => {
@@ -783,14 +856,19 @@ function RoomPublicationSheetContent({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04777 nhận thao tác từ E05669, E05670, E05671.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05669 → H04777. */ onRequestClose={handleClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05670 → H04777. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[s.sheet, { maxHeight: '88%' }]}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -804,7 +882,7 @@ function RoomPublicationSheetContent({
               disabled={busy}
               accessibilityLabel="Đóng chọn phòng công khai"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05671 → H04777. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -823,7 +901,7 @@ function RoomPublicationSheetContent({
               <AnimatedPressable
                 disabled={busy || !enabled}
                 style={s.pubSelectAllBtn}
-                onPress={() =>
+                /* khóa khi busy || !enabled · hiển thị phụ thuộc rooms.length > 0 · cập nhật qua setPublicIds. E05672. */ onPress={() =>
                   setPublicIds(allSelected ? new Set() : new Set(rooms.map(r => r.roomId)))
                 }
               >
@@ -859,7 +937,7 @@ function RoomPublicationSheetContent({
                   accessibilityState={{ checked }}
                   accessibilityLabel={`Phòng ${room.roomNumber}, ${checked ? 'Công khai' : 'Riêng tư'}`}
                   style={[s.pubRoomRow, checked && s.pubRoomRowActive]}
-                  onPress={() => toggle(room.roomId)}
+                  /* khóa khi busy || !enabled · xét busy || !enabled · cập nhật qua setPublicIds. E05673 → H04776. */ onPress={() => toggle(room.roomId)}
                 >
                   <Feather
                     name={checked ? 'check-square' : 'square'}
@@ -898,7 +976,7 @@ function RoomPublicationSheetContent({
               scaleTo={0.98}
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05674 → H04777. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Đóng</Text>
             </AnimatedPressable>
@@ -907,7 +985,7 @@ function RoomPublicationSheetContent({
               disabled={busy || !enabled || !rooms.length}
               style={[s.primaryBtn, (busy || !enabled || !rooms.length) && { opacity: 0.6 }]}
               accessibilityState={{ busy }}
-              onPress={() => onSave([...publicIds])}
+              /* khóa khi busy || !enabled || !rooms.length. E05675. */ onPress={() => onSave([...publicIds])}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

@@ -1,3 +1,10 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý đặt cọc.
+ * Được tham chiếu từ «RoomDepositDialogs.jsx», «DepositBookingDialog.jsx», «PaymentCheckoutDialog.jsx», «PublicDepositPrimitives.jsx», «RoomDetailDialog.jsx», «RoomDepositPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «depositMoney», «depositRoomName», «getRoomStatusMeta», «depositRoomStatus», «getFloorInfo», «groupRoomsByFloor», «resolveDefaultOpenFloorKey».
+ * public-deposit-helpers.js · F00390 · docs/modules/M02.md.
+ */
 export const DEFAULT_HOLD_SECONDS = 600;
 
 export const TERMINAL_DEPOSIT_STATUSES = new Set([
@@ -52,6 +59,11 @@ export const DEPOSIT_STATUS_META = {
   },
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || value === '' || !Number.isFinite(Number(value))».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «toLocaleString».
+ */
 /**
  * Format VND currency using a non-breaking space before "đ" so number and currency unit never wrap apart.
  */
@@ -62,12 +74,23 @@ export function depositMoney(value) {
   return `${Number(value).toLocaleString('vi-VN')}\u00A0đ`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw», «/^phòng\b/i.test(raw)».
+ * Nhận «number» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test».
+ * H01648 được tham chiếu từ DepositBookingDialog, PaymentCheckoutDialog.
+ */
 export function depositRoomName(number) {
   const raw = String(number ?? '').trim();
   if (!raw) return 'Phòng —';
   return /^phòng\b/i.test(raw) ? raw : `Phòng ${raw}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!room», «room.held», «room.status === 'AVAILABLE'».
+ * Nhận «room» từ bên gọi.
+ * Điểm gọi trong mã gồm «depositRoomStatus».
+ */
 /**
  * Map real backend PublicRoom status + held flag into UI status metadata.
  */
@@ -91,10 +114,21 @@ export function getRoomStatusMeta(room) {
   return { key: 'occupied', label: 'Đã cho thuê', tone: 'muted', bookable: false };
 }
 
+/*
+ * Điểm gọi chính gồm «getRoomStatusMeta».
+ * Nhận «room» từ bên gọi.
+ */
 export function depositRoomStatus(room) {
   return getRoomStatusMeta(room).label;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!floor», «/^tầng/i.test(floor)», «/\d/.test(floor)».
+ * Nhận «room» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «Number», «floor.replace», «test».
+ * Điểm gọi trong mã gồm «groupRoomsByFloor».
+ * H01651 được tham chiếu từ groupRoomsByFloor.
+ */
 export function getFloorInfo(room) {
   const floor = String(room?.floor ?? '').trim();
   if (!floor) return { key: 'other', label: 'Khu vực khác', order: 1000 };
@@ -106,6 +140,12 @@ export function getFloorInfo(room) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(rooms)», «onlyAvailable», «!room».
+ * Nhận «rooms = []», «{ onlyAvailable = false } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «list.filter», «getFloorInfo», «map.has», «map.set», «rooms.push», «map.get».
+ * Điểm gọi trong mã gồm «computePropertyOverview».
+ */
 /**
  * Group rooms by official backend floor field, optionally filtering to available non-held rooms.
  */
@@ -140,6 +180,11 @@ export function groupRoomsByFloor(rooms = [], { onlyAvailable = false } = {}) {
     });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Array.isArray(floorGroups) || floorGroups.length === 0».
+ * Nhận «floorGroups = []» từ bên gọi.
+ * Điểm gọi chính gồm «floorGroups.find».
+ */
 /**
  * Return the key of the first floor that has at least one available room;
  * falls back to the first floor if none currently have available rooms.
@@ -150,6 +195,12 @@ export function resolveDefaultOpenFloorKey(floorGroups = []) {
   return (firstWithAvailable || floorGroups[0]).key;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(rooms)».
+ * Nhận «rooms = []» từ bên gọi.
+ * Điểm gọi chính gồm «groupRoomsByFloor», «list.filter».
+ * H01654 được tham chiếu từ RoomDepositContent.
+ */
 export function computePropertyOverview(rooms = []) {
   const groups = groupRoomsByFloor(rooms, { onlyAvailable: false });
   const list = Array.isArray(rooms) ? rooms : [];
@@ -163,6 +214,11 @@ export function computePropertyOverview(rooms = []) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «trim», «replace», «String».
+ * Nhận «raw» từ bên gọi.
+ * Điểm gọi trong mã gồm «validateBookingForm».
+ */
 /**
  * Normalize Vietnamese phone string by removing spaces, dots, and hyphens.
  */
@@ -170,6 +226,11 @@ export function normalizePhoneInput(raw) {
   return String(raw ?? '').replace(/[\s.-]+/g, '').trim();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cleanName», «cleanName.length < 2», «cleanName.length > 120».
+ * Nhận «{ name, phone }» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «normalizePhoneInput», «test».
+ */
 /**
  * Field-level validation for tenant deposit booking form matching backend rules.
  */
@@ -195,6 +256,11 @@ export function validateBookingForm({ name, phone }) {
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!expiresAt», «!Number.isFinite(deadlineMs)», «totalSeconds > 0».
+ * Nhận «expiresAt», «nowMs = Date.now()», «totalSeconds = DEFAULT_HOLD_SECONDS» từ bên gọi.
+ * Điểm gọi chính gồm «Date.parse», «padStart», «toString».
+ */
 /**
  * Compute live countdown metrics strictly from backend `expiresAt`.
  * Never resets when modal closes/reopens or page reloads.
@@ -236,6 +302,12 @@ export function computeCountdownState(expiresAt, nowMs = Date.now(), totalSecond
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isoValue», «Number.isNaN(date.getTime())».
+ * Nhận «isoValue» từ bên gọi.
+ * Điểm gọi chính gồm «date.getTime», «format».
+ * H01658 được tham chiếu từ PaymentCheckoutDialog.
+ */
 export function formatConfirmedAtVi(isoValue) {
   if (!isoValue) return null;
   const date = new Date(isoValue);
@@ -249,6 +321,14 @@ export function formatConfirmedAtVi(isoValue) {
   }).format(date);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!text», «typeof navigator === 'undefined' || !navigator.clipboard?.writeText».
+ * Nhận «value», «label = 'thông tin'» từ bên gọi.
+ * Điểm gọi chính gồm «String», «navigator.clipboard.writeText».
+ * Xử lý lỗi qua «catch».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * H01659 được tham chiếu từ handleCopy.
+ */
 export async function copyTextSafe(value, label = 'thông tin') {
   const text = String(value ?? '');
   if (!text) return { ok: false, message: `Không có ${label} để sao chép.` };

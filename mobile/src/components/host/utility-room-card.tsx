@@ -1,3 +1,12 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý điện nước · phòng.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «room-utilities.ts».
+ * Được tham chiếu từ «utilities.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityRoomCardProps», «UtilityRoomCard».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * utility-room-card.tsx · F01088 · docs/modules/M01.md.
+ */
 import { Feather } from '@expo/vector-icons';
 import { memo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -21,6 +30,7 @@ import {
   type UtilityRowValidation,
 } from '@/services/room-utilities';
 
+/* Khai báo cấu trúc dữ liệu dùng cho điện nước · phòng. */
 interface UtilityRoomCardProps {
   row: UtilityRow;
   draft: UtilityDraft;
@@ -43,7 +53,7 @@ interface UtilityRoomCardProps {
   onGoNextRoom: () => void;
 }
 
-export const UtilityRoomCard = memo(function UtilityRoomCard({
+export const UtilityRoomCard = memo(/* Các điều kiện ảnh hưởng đến kết quả gồm «edited || !row.saved», «electricityAmount !== null && waterAmount !== null», «preview». Nhận «giá trị theo khai báo» từ bên gọi. Điểm gọi chính gồm «useReducedMotionPreference», «isUtilityRowFinal», «BigInt», «formatMeterUsage», «draft.occupantCount.trim», «String». Trả về cây giao diện cho React render. */ function UtilityRoomCard({
   row,
   draft,
   validation,
@@ -123,7 +133,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
         accessibilityState={{ expanded }}
         accessibilityLabel={`Phòng ${row.roomNumber}, trạng thái ${statusLabel}`}
         style={s.cardHeader}
-        onPress={onToggleExpand}
+        /* onPress của AnimatedPressable chuyển tới onToggleExpand. E05722. Tra nơi truyền E04391. */ onPress={onToggleExpand}
       >
         <View style={{ flex: 1, gap: 5 }}>
           <View style={s.topLine}>
@@ -281,7 +291,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                     <AnimatedPressable
                       scaleTo={0.97}
                       style={s.nextBtn}
-                      onPress={onGoNextRoom}
+                      /* hiển thị phụ thuộc nhánh của hasNextRoom. E05723. Tra nơi truyền E04398. */ onPress={onGoNextRoom}
                     >
                       <Text style={s.nextBtnText}>Phòng tiếp theo</Text>
                       <Feather name="arrow-right" size={14} color="#FFFFFF" />
@@ -295,7 +305,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                   scaleTo={0.98}
                   accessibilityLabel={`Mở điều chỉnh chỉ số đã chốt phòng ${row.roomNumber}`}
                   style={s.unlockBtn}
-                  onPress={onUnlockFinalized}
+                  /* hiển thị phụ thuộc nhánh của editable. E05724. Tra nơi truyền E04396. */ onPress={onUnlockFinalized}
                 >
                   <Feather name="edit-2" size={14} color={c.primary} />
                   <Text style={s.unlockBtnText}>Điều chỉnh chỉ số đã chốt</Text>
@@ -315,7 +325,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                     s.dateTrigger,
                     Boolean(validation.errors.readOn) && s.inputInvalid,
                   ]}
-                  onPress={onOpenDatePicker}
+                  /* khóa khi !canEditInputs · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05725. Tra nơi truyền E04393. */ onPress={onOpenDatePicker}
                 >
                   <View style={s.rowGap}>
                     <Feather name="calendar" size={16} color={c.primary} />
@@ -344,7 +354,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                         Boolean(validation.errors.electricityStart) && s.inputInvalid,
                       ]}
                       value={draft.electricityStart}
-                      onChangeText={val =>
+                      /* «Chưa có mốc» · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05726 → H05707. Tra nơi truyền E04392. */ onChangeText={val =>
                         onChangeField({ electricityStart: sanitizeDecimalInput(val) })
                       }
                       placeholder="Chưa có mốc"
@@ -363,7 +373,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                         Boolean(validation.errors.electricityEnd) && s.inputInvalid,
                       ]}
                       value={draft.electricityEnd}
-                      onChangeText={val =>
+                      /* «Nhập chỉ số mới» · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05727 → H05707. Tra nơi truyền E04392. */ onChangeText={val =>
                         onChangeField({ electricityEnd: sanitizeDecimalInput(val) })
                       }
                       placeholder="Nhập chỉ số mới"
@@ -383,7 +393,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                       Boolean(validation.errors.electricityRate) && s.inputInvalid,
                     ]}
                     value={draft.electricityRate}
-                    onChangeText={val =>
+                    /* «Ví dụ: 3500» · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05728 → H05708. Tra nơi truyền E04392. */ onChangeText={val =>
                       onChangeField({ electricityRate: sanitizeIntegerInput(val) })
                     }
                     placeholder="Ví dụ: 3500"
@@ -419,7 +429,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                         scaleTo={0.97}
                         disabled={!canEditInputs}
                         style={[s.modePill, active && s.modePillActive]}
-                        onPress={() => onChangeField({ waterMode: opt.key })}
+                        /* khóa khi !canEditInputs · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05729. Tra nơi truyền E04392. */ onPress={() => onChangeField({ waterMode: opt.key })}
                       >
                         <Text style={[s.modePillText, active && s.modePillTextActive]}>
                           {opt.shortLabel}
@@ -439,7 +449,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                           Boolean(validation.errors.waterStart) && s.inputInvalid,
                         ]}
                         value={draft.waterStart}
-                        onChangeText={val =>
+                        /* «Chưa có mốc» · hiển thị phụ thuộc nhánh của draft.waterMode === 'METER'. E05730 → H05707. Tra nơi truyền E04392. */ onChangeText={val =>
                           onChangeField({ waterStart: sanitizeDecimalInput(val) })
                         }
                         placeholder="Chưa có mốc"
@@ -458,7 +468,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                           Boolean(validation.errors.waterEnd) && s.inputInvalid,
                         ]}
                         value={draft.waterEnd}
-                        onChangeText={val =>
+                        /* «Nhập chỉ số mới» · hiển thị phụ thuộc nhánh của draft.waterMode === 'METER'. E05731 → H05707. Tra nơi truyền E04392. */ onChangeText={val =>
                           onChangeField({ waterEnd: sanitizeDecimalInput(val) })
                         }
                         placeholder="Nhập chỉ số mới"
@@ -480,7 +490,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                         Boolean(validation.errors.occupantCount) && s.inputInvalid,
                       ]}
                       value={draft.occupantCount}
-                      onChangeText={val =>
+                      /* «String(draft.suggestedOccupants)» · hiển thị phụ thuộc nhánh của draft.waterMode === 'PER_PERSON'. E05732 → H05708. Tra nơi truyền E04392. */ onChangeText={val =>
                         onChangeField({ occupantCount: sanitizeIntegerInput(val, 3) })
                       }
                       placeholder={String(draft.suggestedOccupants)}
@@ -510,7 +520,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                       Boolean(validation.errors.waterRate) && s.inputInvalid,
                     ]}
                     value={draft.waterRate}
-                    onChangeText={val =>
+                    /* «Ví dụ: 30000» · hiển thị phụ thuộc nhánh của isFinal && !unlockedFinalized. E05733 → H05708. Tra nơi truyền E04392. */ onChangeText={val =>
                       onChangeField({ waterRate: sanitizeIntegerInput(val) })
                     }
                     placeholder="Ví dụ: 30000"
@@ -561,7 +571,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                     scaleTo={0.98}
                     style={s.draftActionBtn}
                     accessibilityLabel={`Lưu bản nháp phòng ${row.roomNumber}`}
-                    onPress={onSaveLocalDraft}
+                    /* hiển thị phụ thuộc nhánh của canEditInputs. E05734. Tra nơi truyền E04394. */ onPress={onSaveLocalDraft}
                   >
                     <Feather name="save" size={15} color={c.forestInk} />
                     <Text style={s.draftActionText}>Lưu nháp</Text>
@@ -575,7 +585,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                       !validation.valid && { opacity: 0.45 },
                     ]}
                     accessibilityLabel={`Chốt kỳ phòng ${row.roomNumber}`}
-                    onPress={onRequestFinalize}
+                    /* khóa khi !validation.valid · hiển thị phụ thuộc nhánh của canEditInputs. E05735. Tra nơi truyền E04395. */ onPress={onRequestFinalize}
                   >
                     <Feather name="check-circle" size={15} color="#FFFFFF" />
                     <Text style={s.finalizeBtnText}>Chốt kỳ</Text>
@@ -587,7 +597,7 @@ export const UtilityRoomCard = memo(function UtilityRoomCard({
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.discardLink}
-                  onPress={onDiscardRowEdit}
+                  /* hiển thị phụ thuộc nhánh của edited || unlockedFinalized. E05736. Tra nơi truyền E04397. */ onPress={onDiscardRowEdit}
                 >
                   <Text style={s.discardLinkText}>
                     {unlockedFinalized ? 'Hủy điều chỉnh (khóa lại)' : 'Hoàn tác thay đổi phòng này'}

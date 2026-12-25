@@ -1,3 +1,8 @@
+/*
+ * Module Xem phòng và lịch hẹn · Web React.
+ * Định nghĩa kiểu hiển thị cho «bookings» với nhóm bộ chọn như «.bookings-breadcrumb-bar», «.bookings-breadcrumb-inner», «.bookings-breadcrumb-list», «.bookings-breadcrumb-sep».
+ * bookings.css · F00654 · docs/modules/M11.md.
+ */
 /* ==========================================================================
    MY BOOKINGS / LỊCH XEM PHÒNG CỦA TÔI - HL_RCS
    Kế thừa 100% Design System: Teal (#0f766e), Slate Neutral Scale, Plus Jakarta Sans

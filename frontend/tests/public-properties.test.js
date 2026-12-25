@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «public-properties» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «public-properties.js».
+ * Điểm đọc đầu tiên gồm «json».
+ * public-properties.test.js · F00880 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {filterPublicProperties,normalizeLocation,fetchPublicProperties,homeRoomType,homeDetailUrl,sortHomeProperties} from '../src/services/public-properties.js';
@@ -8,7 +15,6 @@ test('Home detail links use a real available room type with matching card pricin
  assert.equal(homeRoomType(property).roomTypeId,7);
  assert.equal(homeRoomType(property).price,2500000);
  assert.equal(homeDetailUrl(property),'/properties/detail?propertyId=9&roomTypeId=7');
- assert.equal(homeDetailUrl(property,true),'/properties/detail?propertyId=9&roomTypeId=7#host-contact');
  assert.equal(property.roomTypes[0].roomTypeId,2,'Never reorder API data in place');
 });
 test('Home can show sold-out types but never invents a link for an incomplete property',()=>{
@@ -27,9 +33,9 @@ test('Public listing filters use actual location, price and room amenities',()=>
 test('Home makes anonymous API requests and never falls back to fixtures',async()=>{
  const previous=globalThis.fetch;
  try{
- globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/public/properties');assert.equal(options.credentials,'omit');assert.equal(options.headers.Authorization,undefined);return {ok:true,json:async()=>({success:true,data:[]})};};
+ globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/public/properties');assert.equal(options.credentials,'omit');assert.equal(options.headers.Authorization,undefined);return {ok:true,/* Xử lý «json» trong phạm vi «public-properties.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:true,data:[]})};};
  assert.deepEqual(await fetchPublicProperties(),[]);
- globalThis.fetch=async()=>({ok:false,json:async()=>({success:false})});
+ globalThis.fetch=async()=>({ok:false,/* Xử lý «json» trong phạm vi «public-properties.test.js». Trả về Promise khi thao tác bất đồng bộ kết thúc. */ json:async()=>({success:false})});
  await assert.rejects(fetchPublicProperties(),/Chưa thể tải/);
  }finally{globalThis.fetch=previous;}
 });

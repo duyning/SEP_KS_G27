@@ -1,3 +1,8 @@
+/*
+ * Module Tài khoản và phân quyền · Mẫu tham chiếu Web.
+ * Định nghĩa kiểu hiển thị cho «styles» với nhóm bộ chọn như «.auth-wrapper», «.showcase-side», «.showcase-content», «.showcase-header».
+ * styles.css · F00029 · docs/modules/M06.md.
+ */
 :root {
   --primary: #0d9488;
   --primary-hover: #0f766e;

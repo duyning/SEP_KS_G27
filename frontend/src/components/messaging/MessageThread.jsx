@@ -1,3 +1,12 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Cung cấp thành phần giao diện xử lý tin nhắn.
+ * Phụ thuộc nội bộ gồm «CommunityImageViewer.jsx», «IncidentReportMessageCard.jsx», «MessageAttachment.jsx», «messagingState.js», «messaging-media.js», «messaging.js».
+ * Được tham chiếu từ «MessagingDock.jsx», «MessagesPage.jsx», «HostMessagesPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «ReferencePhoto», «MessageReference», «MessageThread», «selectFiles», «markRead», «show», «older».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * MessageThread.jsx · F00352 · docs/modules/M13.md. Các thao tác có thể đi qua A00227, A00223, A00224, A00225.
+ */
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowDown,ArrowLeft,ExternalLink,FileText,ImagePlus,Send,X,Reply,Paperclip,AlertTriangle,Info,Search} from 'lucide-react';
@@ -10,26 +19,52 @@ import {MESSAGE_MEDIA_ACCEPT,validateMessageFiles} from '../../services/messagin
 
 const EMPTY_FILES=[];
 
-function ReferencePhoto({reference}){const photo=useCommunityImage(reference.referenceId,reference.imageId);return photo.url?<img className="msg-reference-image" src={photo.url} alt="" onError={photo.fail}/>:<FileText size={23} aria-hidden="true"/>;}
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «photo.url».
+ * Nhận «{reference}» từ bên gọi.
+ * Điểm gọi chính gồm «useCommunityImage».
+ */
+function ReferencePhoto({reference}){const photo=useCommunityImage(reference.referenceId,reference.imageId);return photo.url?<img className="msg-reference-image" src={photo.url} alt="" /* hiển thị phụ thuộc nhánh của photo.url. E01810. */ onError={photo.fail}/>:<FileText size={23} aria-hidden="true"/>;}
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!reference», «incident», «reference.available&&reference.imageId».
+ * Nhận «{reference,onRemove,onOpenIncident}» từ bên gọi.
+ * Điểm gọi chính gồm «parseIncidentReference».
+ * Trả về cây giao diện cho React render.
+ */
 export function MessageReference({reference,onRemove,onOpenIncident}){
  if(!reference)return null;
  const incident = parseIncidentReference(reference);
  if (incident) {
-  return <IncidentReportMessageCard incident={incident} onOpenDetail={onOpenIncident}/>;
+  return <IncidentReportMessageCard incident={incident} /* onOpenDetail của IncidentReportMessageCard chuyển tới onOpenIncident. E01811. */ onOpenDetail={onOpenIncident}/>;
  }
- return <div className="msg-reference">{reference.available&&reference.imageId?<ReferencePhoto reference={reference}/>:<FileText size={23} aria-hidden="true"/>}<span><small>Bài Community đang trao đổi</small>{reference.available&&reference.url?<Link to={reference.url}>{reference.title}<ExternalLink size={13} aria-hidden="true"/></Link>:<strong>{reference.title}</strong>}{reference.subtitle&&<small>{reference.subtitle}</small>}</span>{onRemove&&<button type="button" aria-label="Bỏ bài đính kèm" onClick={onRemove}><X size={16}/></button>}</div>;
+ return <div className="msg-reference">{reference.available&&reference.imageId?<ReferencePhoto reference={reference}/>:<FileText size={23} aria-hidden="true"/>}<span><small>Bài Community đang trao đổi</small>{reference.available&&reference.url?<Link /* Đích theo to · hiển thị phụ thuộc nhánh của reference.available&&reference.url. E01812. */ to={reference.url}>{reference.title}<ExternalLink size={13} aria-hidden="true"/></Link>:<strong>{reference.title}</strong>}{reference.subtitle&&<small>{reference.subtitle}</small>}</span>{onRemove&&<button type="button" aria-label="Bỏ bài đính kèm" /* «Bỏ bài đính kèm» · hiển thị phụ thuộc onRemove. E01813. */ onClick={onRemove}><X size={16}/></button>}</div>;
 }
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!window.ResizeObserver», «c.signal.aborted», «biểu thức tại chỗ».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect []», «useEffect [id,chat.revision,retry]», «useLayoutEffect [text]».
+ * Điểm gọi chính gồm «useState», «useMessaging», «useRef», «observer.observe», «catch», «then».
+ * Các lời gọi cập nhật gồm «setState», «setNewMessages», «setSearchResults», «setTimeout».
+ * Trả về cây giao diện cho React render.
+ */
 export default function MessageThread({id,onBack,visible=true,onTitle,compact=false,onConversationLoaded,onOpenIncident,canReportIncident=false,canManageIncidents=false,reportPropertyId=null,onOpenReportModal,infoOpen=false,onToggleInfo,peerSubtitle=''}){
+ /* Trạng thái «searchOpen» được cập nhật qua «setSearchOpen». */
  const [searchOpen,setSearchOpen]=useState(false),[searchQ,setSearchQ]=useState(''),[searchResults,setSearchResults]=useState(null);
  const chat=useMessaging(),text=chat.drafts[id]||'',reference=chat.references[id];
  const reply=chat.replies[id],files=chat.files[id]||EMPTY_FILES;
+ /* Trạng thái «checking» được cập nhật qua «setChecking». K01606 · Nơi đặt lại gồm selectFiles. */
  const [checking,setChecking]=useState(false),picker=useRef(null),imagePicker=useRef(null),selection=useRef(0),composer=useRef(null),thread=useRef(null);
+ /* Trạng thái «state» được cập nhật qua «setState» trong «MessageThread». K01612 · Nơi đặt lại gồm markRead, older, send. */
  const [state,setState]=useState({items:[],loading:true}),[error,setError]=useState(''),[sending,setSending]=useState(false),[retry,setRetry]=useState(0),[newMessages,setNewMessages]=useState(false),[olderBusy,setOlderBusy]=useState(false);
+ /* Giữ «viewport» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
  const viewport=useRef(null),textarea=useRef(null),nearEnd=useRef(true),pending=useRef(null),current=useRef(id),readBusy=useRef(false),prepend=useRef(null);
+ /* Giữ «snapshot» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
  const snapshot=useRef(state),alive=useRef(true),requests=useRef(new Set());snapshot.current=state;
  current.current=id;
+ /* Hiệu ứng liên quan đến «observer.observe», «observer.disconnect» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01628 · Có nhánh dọn tài nguyên qua observer.disconnect. */
  useEffect(()=>{if(!window.ResizeObserver)return;const observer=new ResizeObserver(()=>thread.current?.style.setProperty('--msg-composer-height',`${composer.current?.offsetHeight||72}px`));observer.observe(composer.current);return()=>observer.disconnect();},[]);
+ /* Hiệu ứng liên quan đến «catch», «then», «messagingApi.history» khi phụ thuộc thay đổi, gồm «id», «chat.revision», «retry». Hàm trả về phụ trách dọn dẹp. K01629 · Có nhánh dọn tài nguyên qua c.abort. */
  useEffect(()=>{
   const c=new AbortController();
   messagingApi.history(id,null,c.signal).then(data=>{
@@ -45,7 +80,16 @@ export default function MessageThread({id,onBack,visible=true,onTitle,compact=fa
   });});
   return()=>c.abort();
  },[id,chat.revision,retry]);
+ /* Hiệu ứng liên quan đến «Math.min», «Math.max» khi phụ thuộc thay đổi, gồm «text». */
  useLayoutEffect(()=>{if(textarea.current){textarea.current.style.height='auto';const height=textarea.current.scrollHeight;textarea.current.style.height=`${Math.min(132,Math.max(40,height))}px`;textarea.current.style.overflowY=height>132?'auto':'hidden';}},[text]);
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «!added.length», «!alive.current||selection.current!==version», «problem».
+  * Nhận «event» · sự kiện từ bên gọi.
+  * Điểm gọi chính gồm «validateMessageFiles», «chat.setFiles».
+  * Các lời gọi cập nhật gồm «setChecking», «setError».
+  * Xử lý lỗi qua «catch».
+  * H01458 nhận thao tác từ E01834, E01835.
+  */
  async function selectFiles(event){
   const added=[...event.target.files];event.target.value='';if(!added.length)return;
   const version=++selection.current,uploads=[...files,...added];setChecking(true);setError('');
@@ -53,13 +97,29 @@ export default function MessageThread({id,onBack,visible=true,onTitle,compact=fa
   catch{if(alive.current&&selection.current===version)setError('Không đọc được tệp. Vui lòng chọn lại ảnh/video.');}
   finally{if(alive.current&&selection.current===version)setChecking(false);}
  }
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «alive.current&&current.current===id».
+  * Điểm gọi chính gồm «state.items.at», «document.hasFocus», «messagingApi.read», «chat.refresh».
+  * Các lời gọi cập nhật gồm «setState».
+  * Xử lý lỗi qua «catch».
+  * Điểm gọi trong mã gồm «MessageThread», «show».
+  * H01459 nhận thao tác từ E01822, E01829.
+  */
  async function markRead(){
   const last=state.items.at(-1)?.sequence;
   if(!visible||document.hidden||!document.hasFocus()||!nearEnd.current||!last||last<=(state.conversation?.readSequence??0)||readBusy.current)return;
   readBusy.current=true;
   try{const c=await messagingApi.read(id,last);if(alive.current&&current.current===id){setState(v=>({...v,conversation:c}));chat.refresh();}}catch{/* Retry through the next resync; never claim read on failure. */}finally{readBusy.current=false;}
  }
- useEffect(()=>{markRead();const show=()=>markRead();document.addEventListener('visibilitychange',show);window.addEventListener('focus',show);return()=>{document.removeEventListener('visibilitychange',show);window.removeEventListener('focus',show);};},[state.items.at(-1)?.sequence,state.conversation?.readSequence,visible]);
+ /* Hiệu ứng liên quan đến «markRead», «document.addEventListener», «window.addEventListener» khi phụ thuộc thay đổi, gồm «sequence», «state.conversation.readSequence», «visible». Hàm trả về phụ trách dọn dẹp. K01631 · Có nhánh dọn tài nguyên qua document.removeEventListener, window.removeEventListener. */
+ useEffect(()=>{markRead();/* Điểm gọi chính gồm «markRead». */ const show=()=>markRead();document.addEventListener('visibilitychange',show);window.addEventListener('focus',show);return()=>{document.removeEventListener('visibilitychange',show);window.removeEventListener('focus',show);};},[state.items.at(-1)?.sequence,state.conversation?.readSequence,visible]);
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «olderBusy||!state.hasMore», «current.current!==selected||c.signal.aborted», «!c.signal.aborted».
+  * Điểm gọi chính gồm «requests.current.add», «messagingApi.history», «sort», «values», «map», «requests.current.delete».
+  * Các lời gọi cập nhật gồm «setOlderBusy», «setState», «setError».
+  * Xử lý lỗi qua «e».
+  * H01461 nhận thao tác từ E01823.
+  */
  async function older(){
   if(olderBusy||!state.hasMore)return;setOlderBusy(true);const selected=id;
   const c=new AbortController();pending.current=c;requests.current.add(c);
@@ -69,9 +129,20 @@ export default function MessageThread({id,onBack,visible=true,onTitle,compact=fa
   }catch(e){if(!c.signal.aborted)setError(e.message);}finally{requests.current.delete(c);if(alive.current)setOlderBusy(false);}
  }
  useLayoutEffect(()=>{if(prepend.current&&viewport.current){viewport.current.scrollTop=prepend.current.top+viewport.current.scrollHeight-prepend.current.height;prepend.current=null;}},[state.items]);
+ /* Giữ «sendBusy» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
  const sendBusy=useRef(false);
+ /* Hiệu ứng liên quan đến «requests.current.forEach», «c.abort», «requests.current.clear» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01634 · Có nhánh dọn tài nguyên qua c.abort. */
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;selection.current++;requests.current.forEach(c=>c.abort());requests.current.clear();};},[]);
+ /*
+  * Chụp ID hội thoại và nội dung trước khi chờ. Bỏ phản hồi nếu đã chuyển hội thoại, gộp tin khi thành công và giữ bản soạn nếu gửi lỗi. Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «current.current!==selected||c.signal.aborted», «viewport.current».
+  * Nhận «e» từ bên gọi.
+  * Điểm gọi chính gồm «e.preventDefault», «text.trim», «chat.prepare», «requests.current.add», «messagingApi.send», «mergeMessages».
+  * Các lời gọi cập nhật gồm «setSending», «setError», «setState».
+  * Xử lý lỗi qua «e».
+  * H01462 nhận thao tác từ E01830, E01840.
+  */
  async function send(e){
+  /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
   e.preventDefault();if(sendBusy.current||sending||checking||!state.conversation?.peer.active||(!text.trim()&&!files.length)||text.trim().length>2000)return;
   const selected=id,content=text,ref=reference,quoted=reply,uploads=files;
   const payload=chat.prepare(id,text,ref,quoted,uploads);
@@ -84,38 +155,39 @@ export default function MessageThread({id,onBack,visible=true,onTitle,compact=fa
    requestAnimationFrame(()=>{if(viewport.current)viewport.current.scrollTop=viewport.current.scrollHeight;textarea.current?.focus();});
   }catch(e){if(!c.signal.aborted)setError(`${e.message} Nội dung vẫn được giữ để gửi lại.`);}finally{requests.current.delete(c);sendBusy.current=false;if(alive.current&&current.current===selected)setSending(false);}
  }
+ /* Hiệu ứng liên quan đến «searchQ.trim», «setSearchResults», «setTimeout» khi phụ thuộc thay đổi, gồm «id», «searchOpen», «searchQ». Hàm trả về phụ trách dọn dẹp. K01635 · Có nhánh dọn tài nguyên qua clearTimeout, c.abort. */
  useEffect(()=>{if(!searchOpen||!searchQ.trim()){setSearchResults(null);return undefined;}const c=new AbortController();const t=setTimeout(()=>{messagingHubApi.searchDirect(id,searchQ.trim(),c.signal).then(res=>{if(!c.signal.aborted)setSearchResults(res);}).catch(()=>{});},250);return()=>{clearTimeout(t);c.abort();};},[id,searchOpen,searchQ]);
  const lastOwn=state.items.findLast(m=>m.senderId===chat.user.userId);
  return <section className="msg-thread" ref={thread} aria-label={state.conversation?`Trò chuyện với ${state.conversation.peer.name}`:'Cuộc trò chuyện'}>
-  {!compact&&<header className="msg-thread-header">{onBack&&<button className="msg-mobile-back" type="button" aria-label="Quay lại hội thoại" onClick={onBack}><ArrowLeft size={20}/></button>}<span className="msg-avatar" aria-hidden="true">{state.conversation?.peer.name?.charAt(0)}</span><div className="msg-header-copy"><h2>{state.conversation?.peer.name||(state.error?'Không thể mở hội thoại':'Đang tải hội thoại…')}</h2><small>{peerSubtitle||'Hội thoại cá nhân'}</small></div><div className="msg-header-actions"><button type="button" className={`msg-icon-btn ${searchOpen?'is-active':''}`} title="Tìm tin nhắn" aria-label="Tìm tin nhắn" onClick={()=>setSearchOpen(v=>!v)}><Search size={17}/></button>{onToggleInfo&&<button type="button" className={`msg-icon-btn ${infoOpen?'is-active':''}`} title={infoOpen?'Thu gọn thông tin':'Mở thông tin hội thoại'} aria-label={infoOpen?'Thu gọn thông tin':'Mở thông tin hội thoại'} onClick={onToggleInfo}><Info size={17}/></button>}</div></header>}
-  {!compact&&searchOpen&&<div className="msg-inline-search"><Search size={15} aria-hidden="true"/><input type="search" placeholder="Tìm tin nhắn trong hội thoại..." value={searchQ} onChange={e=>setSearchQ(e.target.value)} autoFocus/><button type="button" aria-label="Đóng tìm kiếm" onClick={()=>{setSearchOpen(false);setSearchQ('');setSearchResults(null);}}><X size={15}/></button></div>}
-  {!compact&&searchResults&&<div className="msg-search-results"><div className="msg-search-results-head"><span>Kết quả tìm kiếm ({searchResults.length})</span><button type="button" onClick={()=>{setSearchQ('');setSearchResults(null);}}>Đóng</button></div>{searchResults.length===0?<p className="msg-muted">Không tìm thấy tin nhắn phù hợp.</p>:<ul>{searchResults.map(m=><li key={m.id}><time>{messageDay(m.createdAt)} {messageTime(m.createdAt)}</time><p>{m.content}</p></li>)}</ul>}</div>}
+  {!compact&&<header className="msg-thread-header">{onBack&&<button className="msg-mobile-back" type="button" aria-label="Quay lại hội thoại" /* «Quay lại hội thoại» · hiển thị phụ thuộc onBack. E01814. Tra nơi truyền E02555, E03084. */ onClick={onBack}><ArrowLeft size={20}/></button>}<span className="msg-avatar" aria-hidden="true">{state.conversation?.peer.name?.charAt(0)}</span><div className="msg-header-copy"><h2>{state.conversation?.peer.name||(state.error?'Không thể mở hội thoại':'Đang tải hội thoại…')}</h2><small>{peerSubtitle||'Hội thoại cá nhân'}</small></div><div className="msg-header-actions"><button type="button" className={`msg-icon-btn ${searchOpen?'is-active':''}`} title="Tìm tin nhắn" aria-label="Tìm tin nhắn" /* «Tìm tin nhắn» · hiển thị phụ thuộc !compact · cập nhật qua setSearchOpen. E01815. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setSearchOpen(v=>!v)}><Search size={17}/></button>{onToggleInfo&&<button type="button" className={`msg-icon-btn ${infoOpen?'is-active':''}`} title={infoOpen?'Thu gọn thông tin':'Mở thông tin hội thoại'} aria-label={infoOpen?'Thu gọn thông tin':'Mở thông tin hội thoại'} /* «infoOpen?'Thu gọn thông tin':'Mở thông tin hội thoại'» · hiển thị phụ thuộc onToggleInfo. E01816. Tra nơi truyền E02559, E03087. */ onClick={onToggleInfo}><Info size={17}/></button>}</div></header>}
+  {!compact&&searchOpen&&<div className="msg-inline-search"><Search size={15} aria-hidden="true"/><input type="search" placeholder="Tìm tin nhắn trong hội thoại..." value={searchQ} /* «Tìm tin nhắn trong hội thoại...» · hiển thị phụ thuộc !compact&&searchOpen · cập nhật qua setSearchQ. E01817. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e=>setSearchQ(e.target.value)} autoFocus/><button type="button" aria-label="Đóng tìm kiếm" /* «Đóng tìm kiếm» · hiển thị phụ thuộc !compact&&searchOpen · cập nhật qua setSearchOpen, setSearchQ, setSearchResults. E01818. */ onClick={()=>{setSearchOpen(false);setSearchQ('');setSearchResults(null);}}><X size={15}/></button></div>}
+  {!compact&&searchResults&&<div className="msg-search-results"><div className="msg-search-results-head"><span>Kết quả tìm kiếm ({searchResults.length})</span><button type="button" /* «Đóng» · hiển thị phụ thuộc !compact&&searchResults · cập nhật qua setSearchQ, setSearchResults. E01819. */ onClick={()=>{setSearchQ('');setSearchResults(null);}}>Đóng</button></div>{searchResults.length===0?<p className="msg-muted">Không tìm thấy tin nhắn phù hợp.</p>:<ul>{searchResults.map(m=><li key={m.id}><time>{messageDay(m.createdAt)} {messageTime(m.createdAt)}</time><p>{m.content}</p></li>)}</ul>}</div>}
   {state.conversation?.peer.active===false&&<p className="msg-sync-status">Tài khoản hiện không nhận tin nhắn.</p>}
-  {state.error&&<div className="msg-error" role="alert">{state.error}<button type="button" onClick={()=>setRetry(v=>v+1)}>Thử lại</button></div>}
-  {state.refreshError&&<div className="msg-sync-status" role="status">Chưa đồng bộ được tin nhắn mới. Lịch sử đang có vẫn được giữ.<button type="button" onClick={()=>setRetry(v=>v+1)}>Thử lại</button></div>}
-  <div className="msg-history" ref={viewport} tabIndex={0} aria-label="Lịch sử tin nhắn" onScroll={()=>{const el=viewport.current;nearEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<50;if(nearEnd.current){setNewMessages(false);markRead();}}}>
+  {state.error&&<div className="msg-error" role="alert">{state.error}<button type="button" /* «Thử lại» · hiển thị phụ thuộc state.error · cập nhật qua setRetry. E01820. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setRetry(v=>v+1)}>Thử lại</button></div>}
+  {state.refreshError&&<div className="msg-sync-status" role="status">Chưa đồng bộ được tin nhắn mới. Lịch sử đang có vẫn được giữ.<button type="button" /* «Thử lại» · hiển thị phụ thuộc state.refreshError · cập nhật qua setRetry. E01821. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setRetry(v=>v+1)}>Thử lại</button></div>}
+  <div className="msg-history" ref={viewport} tabIndex={0} aria-label="Lịch sử tin nhắn" /* «Lịch sử tin nhắn» · xét biểu thức tại chỗ · có thể gọi PUT /api/messaging/conversations/{}/read · cập nhật qua setNewMessages, setState. E01822 → H01459. Đích có thể có A00227. */ onScroll={()=>{const el=viewport.current;nearEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<50;if(nearEnd.current){setNewMessages(false);markRead();}}}>
    {state.loading&&<p className="msg-state" role="status">Đang tải tin nhắn…</p>}
-   {state.hasMore&&<button type="button" className="msg-load" disabled={olderBusy} onClick={older}>{olderBusy?'Đang tải…':'Tải tin nhắn cũ hơn'}</button>}
+   {state.hasMore&&<button type="button" className="msg-load" disabled={olderBusy} /* khóa khi olderBusy · hiển thị phụ thuộc state.hasMore · xét olderBusy||!state.hasMore · có thể gọi GET /api/messaging/conversations/{}/messages · cập nhật qua setOlderBusy, setState, setError. E01823 → H01461. Đích có thể có A00223. */ onClick={older}>{olderBusy?'Đang tải…':'Tải tin nhắn cũ hơn'}</button>}
    {!state.loading&&!state.error&&!state.items.length&&<p className="msg-state">Bắt đầu cuộc trò chuyện bằng một lời chào.</p>}
    {state.items.map((m,i)=>{const prev=i>0?state.items[i-1]:null;const showDay=!prev||messageDay(prev.createdAt)!==messageDay(m.createdAt);const own=m.senderId===chat.user.userId;const incident=parseIncidentReference(m.context);const grouped=!showDay&&prev&&prev.senderId===m.senderId&&!parseIncidentReference(prev.context)&&!incident;const hasCustomText=incident?Boolean(m.content&&!isAutoGeneratedIncidentContent(m.content)):Boolean(m.content);return <div key={m.sequence} className={`msg-row-block${grouped?' is-grouped':''}`}>{showDay&&<p className="msg-day">{messageDay(m.createdAt)}</p>}<div className={`msg-line${own?' is-own':''}`}>
     {!own&&!compact&&<span className={`msg-bubble-avatar${grouped?' is-spacer':''}`} aria-hidden="true">{!grouped&&(state.conversation?.peer.name?.charAt(0).toUpperCase()||'?')}</span>}
-    {incident?<div className="msg-inc-stack"><IncidentReportMessageCard incident={incident} createdAt={m.createdAt} canManage={canManageIncidents} onOpenDetail={onOpenIncident} onStatusUpdated={()=>chat.refresh()}/>{hasCustomText&&<div className="msg-bubble"><p>{cleanMessagingText(m.content)}</p><time dateTime={m.createdAt}>{messageTime(m.createdAt)}</time></div>}</div>:<div className="msg-bubble"><MessageReference reference={m.context} onOpenIncident={onOpenIncident}/>
+    {incident?<div className="msg-inc-stack"><IncidentReportMessageCard incident={incident} createdAt={m.createdAt} canManage={canManageIncidents} /* hiển thị phụ thuộc nhánh của incident. E01824. Tra nơi truyền E02557, E03086. */ onOpenDetail={onOpenIncident} /* hiển thị phụ thuộc nhánh của incident. E01825. */ onStatusUpdated={()=>chat.refresh()}/>{hasCustomText&&<div className="msg-bubble"><p>{cleanMessagingText(m.content)}</p><time dateTime={m.createdAt}>{messageTime(m.createdAt)}</time></div>}</div>:<div className="msg-bubble"><MessageReference reference={m.context} /* hiển thị phụ thuộc nhánh của incident. E01826. Tra nơi truyền E02557, E03086. */ onOpenIncident={onOpenIncident}/>
      {m.replyTo&&<blockquote className="msg-quote"><strong>{m.replyTo.senderId===chat.user.userId?'Bạn':m.replyTo.senderName}</strong><span>{m.replyTo.content}</span></blockquote>}
-     {!!m.attachments?.length&&<div className="msg-attachments">{m.attachments.map(file=><MessageAttachment key={file.id} conversationId={id} file={file} onResize={()=>{if(nearEnd.current&&viewport.current)viewport.current.scrollTop=viewport.current.scrollHeight;}}/>)}</div>}
+     {!!m.attachments?.length&&<div className="msg-attachments">{m.attachments.map(file=><MessageAttachment key={file.id} conversationId={id} file={file} /* hiển thị phụ thuộc !!m.attachments?.length. E01827. */ onResize={()=>{if(nearEnd.current&&viewport.current)viewport.current.scrollTop=viewport.current.scrollHeight;}}/>)}</div>}
      {m.content&&<p>{m.content}</p>}<time dateTime={m.createdAt}>{messageTime(m.createdAt)}</time></div>}
-    <button className="msg-reply-action" type="button" aria-label={`Trả lời tin nhắn ${m.sequence}`} title="Trả lời" disabled={sending||!state.conversation?.peer.active} onClick={()=>{chat.setReply(id,{id:m.id,sequence:m.sequence,senderId:m.senderId,senderName:own?'Bạn':state.conversation.peer.name,content:(incident?incident.title:m.content)||'Ảnh/video đính kèm'});textarea.current?.focus();}}><Reply size={16}/></button>
+    <button className="msg-reply-action" type="button" aria-label={`Trả lời tin nhắn ${m.sequence}`} title="Trả lời" disabled={sending||!state.conversation?.peer.active} /* khóa khi sending||!state.conversation?.peer.active. E01828. */ onClick={()=>{chat.setReply(id,{id:m.id,sequence:m.sequence,senderId:m.senderId,senderName:own?'Bạn':state.conversation.peer.name,content:(incident?incident.title:m.content)||'Ảnh/video đính kèm'});textarea.current?.focus();}}><Reply size={16}/></button>
    </div>{own&&m.id===lastOwn?.id&&<p className="msg-receipt">{state.conversation?.peerReadSequence>=m.sequence?'Đã đọc':'Đã gửi'}</p>}</div>;})}
   </div>
   <span className="msg-sr-only" role="status" aria-live="polite">{state.items.at(-1)?.senderId!==chat.user.userId&&state.items.length?`Có tin nhắn từ ${state.conversation?.peer.name||'người đang trò chuyện'}.`:''}</span>
-  {newMessages&&<button className="msg-new" type="button" onClick={()=>{nearEnd.current=true;viewport.current.scrollTop=viewport.current.scrollHeight;setNewMessages(false);markRead();}}><ArrowDown size={15}/>Có tin nhắn mới</button>}
-  <form className="msg-composer" ref={composer} onSubmit={send}>
-   <MessageReference reference={reference} onRemove={()=>chat.setReference(id,null)}/>
-   {reply&&<div className="msg-reply-draft"><Reply size={17}/><span><strong>Trả lời {reply.senderId===chat.user.userId?'chính bạn':reply.senderName}</strong><span>{reply.content}</span></span><button type="button" aria-label="Hủy trả lời" onClick={()=>chat.setReply(id,null)}><X size={17}/></button></div>}
-   {!!files.length&&<div className="msg-file-drafts">{files.map((file,index)=><div key={index}><LocalMessageFile file={file}/><button type="button" aria-label={`Bỏ tệp ${file.name}`} disabled={sending||checking} onClick={()=>chat.setFiles(id,files.filter((_,i)=>i!==index))}><X size={14}/></button></div>)}</div>}
+  {newMessages&&<button className="msg-new" type="button" /* «Có tin nhắn mới» · hiển thị phụ thuộc newMessages · xét biểu thức tại chỗ · có thể gọi PUT /api/messaging/conversations/{}/read · cập nhật qua setNewMessages, setState. E01829 → H01459. Đích có thể có A00227. */ onClick={()=>{nearEnd.current=true;viewport.current.scrollTop=viewport.current.scrollHeight;setNewMessages(false);markRead();}}><ArrowDown size={15}/>Có tin nhắn mới</button>}
+  <form className="msg-composer" ref={composer} /* xét biểu thức tại chỗ · có thể gọi POST /api/messaging/conversations/{}/messages · cập nhật qua setSending, setError, setState. E01830 → H01462. Đích có thể có A00224, A00225. */ onSubmit={send}>
+   <MessageReference reference={reference} /* onRemove của MessageReference chuyển tới chat.setReference. E01831. */ onRemove={()=>chat.setReference(id,null)}/>
+   {reply&&<div className="msg-reply-draft"><Reply size={17}/><span><strong>Trả lời {reply.senderId===chat.user.userId?'chính bạn':reply.senderName}</strong><span>{reply.content}</span></span><button type="button" aria-label="Hủy trả lời" /* «Hủy trả lời» · hiển thị phụ thuộc reply. E01832. */ onClick={()=>chat.setReply(id,null)}><X size={17}/></button></div>}
+   {!!files.length&&<div className="msg-file-drafts">{files.map((file,index)=><div key={index}><LocalMessageFile file={file}/><button type="button" aria-label={`Bỏ tệp ${file.name}`} disabled={sending||checking} /* khóa khi sending||checking · hiển thị phụ thuộc !!files.length. E01833. */ onClick={()=>chat.setFiles(id,files.filter((_,i)=>i!==index))}><X size={14}/></button></div>)}</div>}
    {error&&<p className="msg-error" role="alert">{error}</p>}
-   <input ref={picker} type="file" hidden multiple accept={MESSAGE_MEDIA_ACCEPT} onChange={selectFiles}/>
-   <input ref={imagePicker} type="file" hidden multiple accept="image/jpeg,image/png,image/webp" onChange={selectFiles}/>
-   <div className="msg-compose-row"><button type="button" className="msg-attach-action" aria-label="Đính kèm tệp" title="Đính kèm ảnh hoặc video (JPG/PNG: 5 MB, MP4: 50 MB)" disabled={sending||checking||!state.conversation?.peer.active} onClick={()=>picker.current?.click()}><Paperclip size={18}/></button><button type="button" className="msg-attach-action" aria-label="Gửi hình ảnh" title="Gửi hình ảnh" disabled={sending||checking||!state.conversation?.peer.active} onClick={()=>imagePicker.current?.click()}><ImagePlus size={18}/></button>{!compact&&canReportIncident&&<button type="button" className="msg-attach-action is-warn" aria-label="Báo cáo sự cố" title="Báo cáo sự cố phòng / nhà trọ" disabled={sending||checking} onClick={()=>onOpenReportModal?.(reportPropertyId)}><AlertTriangle size={18}/></button>}<textarea ref={textarea} aria-label="Nội dung tin nhắn" placeholder="Nhập tin nhắn..." maxLength={2000} rows={1} value={text} disabled={!state.conversation||state.conversation.peer.active===false} onChange={e=>chat.setDraft(id,e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send(e);}}}/><button type="submit" aria-label={sending?'Đang gửi tin':'Gửi tin nhắn'} disabled={sending||checking||(!text.trim()&&!files.length)||!state.conversation?.peer.active}><Send size={18}/></button></div>
+   <input ref={picker} type="file" hidden multiple accept={MESSAGE_MEDIA_ACCEPT} /* xét !added.length · cập nhật qua setChecking, setError. E01834 → H01458. */ onChange={selectFiles}/>
+   <input ref={imagePicker} type="file" hidden multiple accept="image/jpeg,image/png,image/webp" /* xét !added.length · cập nhật qua setChecking, setError. E01835 → H01458. */ onChange={selectFiles}/>
+   <div className="msg-compose-row"><button type="button" className="msg-attach-action" aria-label="Đính kèm tệp" title="Đính kèm ảnh hoặc video (JPG/PNG: 5 MB, MP4: 50 MB)" disabled={sending||checking||!state.conversation?.peer.active} /* «Đính kèm tệp» · khóa khi sending||checking||!state.conversation?.peer.active. E01836. */ onClick={()=>picker.current?.click()}><Paperclip size={18}/></button><button type="button" className="msg-attach-action" aria-label="Gửi hình ảnh" title="Gửi hình ảnh" disabled={sending||checking||!state.conversation?.peer.active} /* «Gửi hình ảnh» · khóa khi sending||checking||!state.conversation?.peer.active. E01837. */ onClick={()=>imagePicker.current?.click()}><ImagePlus size={18}/></button>{!compact&&canReportIncident&&<button type="button" className="msg-attach-action is-warn" aria-label="Báo cáo sự cố" title="Báo cáo sự cố phòng / nhà trọ" disabled={sending||checking} /* «Báo cáo sự cố» · khóa khi sending||checking · hiển thị phụ thuộc !compact&&canReportIncident. E01838. Tra nơi truyền E02558. */ onClick={()=>onOpenReportModal?.(reportPropertyId)}><AlertTriangle size={18}/></button>}<textarea ref={textarea} aria-label="Nội dung tin nhắn" placeholder="Nhập tin nhắn..." maxLength={2000} rows={1} value={text} disabled={!state.conversation||state.conversation.peer.active===false} /* «Nội dung tin nhắn» · khóa khi !state.conversation||state.conversation.peer.active===false. E01839. */ onChange={e=>chat.setDraft(id,e.target.value)} /* «Nội dung tin nhắn» · khóa khi !state.conversation||state.conversation.peer.active===false · xét biểu thức tại chỗ · có thể gọi POST /api/messaging/conversations/{}/messages · cập nhật qua setSending, setError, setState. E01840 → H01462. Đích có thể có A00224, A00225. */ onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send(e);}}}/><button /* Gửi biểu mẫu bao ngoài qua send. Nút bị khóa khi sending||checking||(!text.trim()&&!files.length)||!state.conversation?.peer.active. Tra E01830 tại biểu mẫu. */ type="submit" aria-label={sending?'Đang gửi tin':'Gửi tin nhắn'} disabled={sending||checking||(!text.trim()&&!files.length)||!state.conversation?.peer.active}><Send size={18}/></button></div>
    {(sending||checking)&&<span className="msg-upload-status" role="status">{checking?'Đang kiểm tra tệp…':'Đang gửi tin nhắn…'}</span>}
   </form>
  </section>;

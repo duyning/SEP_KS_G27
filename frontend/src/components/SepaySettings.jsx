@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý SePay · cấu hình.
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «SepayLinkGuide.jsx», «Modal.jsx», «ReceivingAccountsSection.jsx», «sepay-helpers.js», «FeatureUpgradeGate.jsx», «room-deposits.js».
+ * Được tham chiếu từ «HostBillingSettingsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SepaySettings», «handleAccountsMutated», «ConnectedSepayBankCard», «ConnectionStatusCard», «ApiTokenManagementCard», «WebhookConfigurationCard», «ChangeConnectedAccountDialog».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SepaySettings.jsx · F00240 · docs/modules/M02.md. Các thao tác có thể đi qua A00345, A00340, A00341, A00344.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
@@ -46,18 +55,30 @@ import {
 } from './payment/sepay-helpers.js';
 import '../styles/sepay-settings.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «location.hash === '#sepay-connection'», «location.hash === '#receiving-accounts' || params.get('section') === 'accounts'», «!targetId».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [location.hash, location.search]», «useCallback []».
+ * Điểm gọi chính gồm «useHostPlan», «useLocation», «plan.has», «useState», «params.get», «window.setTimeout».
+ * Các lời gọi cập nhật gồm «setSepaySyncTick».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SepaySettings() {
   const plan = useHostPlan();
   const location = useLocation();
   const canUseInvoices = plan?.has('E_INVOICE') ?? false;
   const canManageSepay = canUseInvoices || (plan?.has('ROOM_DEPOSIT') ?? false);
 
+  /* Trạng thái «sepayLink» được cập nhật qua «setSepayLink». */
   const [sepayLink, setSepayLink] = useState(null);
+  /* Trạng thái «sepayLoading» được cập nhật qua «setSepayLoading». */
   const [sepayLoading, setSepayLoading] = useState(true);
+  /* Trạng thái «createAccountSignal» được cập nhật qua «setCreateAccountSignal». */
   const [createAccountSignal, setCreateAccountSignal] = useState(0);
+  /* Trạng thái «sepaySyncTick» được cập nhật qua «setSepaySyncTick» trong «SepaySettings». */
   const [sepaySyncTick, setSepaySyncTick] = useState(0);
 
   // Smooth-scroll to anchored section when navigated from deep links or redirected legacy routes
+  /* Hiệu ứng liên quan đến «params.get», «window.setTimeout», «document.getElementById» khi phụ thuộc thay đổi, gồm «location.hash», «location.search». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const targetId =
@@ -73,6 +94,11 @@ export default function SepaySettings() {
     return () => window.clearTimeout(timer);
   }, [location.hash, location.search]);
 
+  /* Giữ tham chiếu hàm «handleAccountsMutated» với danh sách phụ thuộc rỗng. */
+  /*
+   * Xử lý thao tác «handleAccountsMutated» trong phạm vi tài khoản.
+   * Các lời gọi cập nhật gồm «setSepaySyncTick».
+   */
   const handleAccountsMutated = useCallback(() => {
     setSepaySyncTick(value => value + 1);
   }, []);
@@ -89,7 +115,7 @@ export default function SepaySettings() {
         <div className="sp-page-header-actions">
           <a
             className="sp-btn"
-            href={SEPAY_PORTAL_URL}
+            /* Đích theo href. E00948. */ href={SEPAY_PORTAL_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -100,7 +126,7 @@ export default function SepaySettings() {
             <button
               type="button"
               className="sp-btn sp-btn-primary"
-              onClick={() => setCreateAccountSignal(value => value + 1)}
+              /* hiển thị phụ thuộc canUseInvoices · cập nhật qua setCreateAccountSignal. E00949. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setCreateAccountSignal(value => value + 1)}
             >
               <Plus size={16} aria-hidden="true" />
               <span>Thêm tài khoản</span>
@@ -116,17 +142,17 @@ export default function SepaySettings() {
               sepayLink={sepayLink}
               sepayLoading={sepayLoading}
               createSignal={createAccountSignal}
-              onAccountsMutated={handleAccountsMutated}
+              /* hiển thị phụ thuộc canUseInvoices · cập nhật qua setSepaySyncTick. E00950 → H00997. */ onAccountsMutated={handleAccountsMutated}
             />
           )}
           <SepayConnection
             syncTick={sepaySyncTick}
-            onLinkChange={setSepayLink}
-            onLoadingChange={setSepayLoading}
+            /* hiển thị phụ thuộc nhánh của canManageSepay · cập nhật qua setSepayLink. E00951. Setter cục bộ, xem effect khi giá trị đổi. */ onLinkChange={setSepayLink}
+            /* hiển thị phụ thuộc nhánh của canManageSepay · cập nhật qua setSepayLoading. E00952. Setter cục bộ, xem effect khi giá trị đổi. */ onLoadingChange={setSepayLoading}
           />
         </>
       ) : plan?.error ? (
-        <FeatureGateError message={plan.error} onRetry={() => plan.reload?.()} />
+        <FeatureGateError message={plan.error} /* hiển thị phụ thuộc nhánh của plan?.error. E00953. */ onRetry={() => plan.reload?.()} />
       ) : plan?.access ? (
         <FeatureUpgradeGate
           config={SEPAY_FEATURE_GATE_CONFIG}
@@ -139,6 +165,11 @@ export default function SepaySettings() {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «link.accountTail», «typeof link.supportedAccountCount === 'number' && link.supportedAccountCount > 1», «extraCount > 0».
+ * Nhận «{ link }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function ConnectedSepayBankCard({ link }) {
   const maskedNumber = link.accountTail ? `•••• ${link.accountTail}` : '••••';
   const extraCount =
@@ -180,6 +211,12 @@ function ConnectedSepayBankCard({ link }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «hasSyncError», «syncing», «syncedText».
+ * Nhận «{ link, syncing, loadingAccounts, busy, isOffline, onSync, onOpenChangeAccount, }» từ bên gọi.
+ * Điểm gọi chính gồm «formatSepayDateTime», «Boolean», «resolveSepayStatus».
+ * Trả về cây giao diện cho React render.
+ */
 function ConnectionStatusCard({
   link,
   syncing,
@@ -278,7 +315,7 @@ function ConnectionStatusCard({
           type="button"
           className="sp-btn sp-btn-tonal"
           disabled={busy || isOffline}
-          onClick={onSync}
+          /* khóa khi busy || isOffline. E00954. */ onClick={onSync}
         >
           <RefreshCw size={15} className={syncing ? 'sp-spin' : undefined} aria-hidden="true" />
           <span>{syncing ? 'Đang kiểm tra…' : 'Kiểm tra giao dịch'}</span>
@@ -288,7 +325,7 @@ function ConnectionStatusCard({
           type="button"
           className="sp-btn"
           disabled={busy || isOffline}
-          onClick={onOpenChangeAccount}
+          /* khóa khi busy || isOffline. E00955. */ onClick={onOpenChangeAccount}
         >
           {loadingAccounts ? (
             <Loader2 size={15} className="sp-spin" aria-hidden="true" />
@@ -302,6 +339,12 @@ function ConnectionStatusCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «linked», «inspectError», «showToken».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «Boolean», «resolveTokenStatus», «apiToken.trim».
+ * Trả về cây giao diện cho React render.
+ */
 function ApiTokenManagementCard({
   inputRef,
   link,
@@ -347,7 +390,7 @@ function ApiTokenManagementCard({
         </span>
       </div>
 
-      <form className="sp-card-body" onSubmit={onSubmitConnect}>
+      <form className="sp-card-body" /* onSubmit của form chuyển tới onSubmitConnect. E00956. */ onSubmit={onSubmitConnect}>
         <div className="sp-field">
           <label className="sp-field-label" htmlFor="sepay-api-token-input">
             API Token SePay cá nhân
@@ -367,7 +410,7 @@ function ApiTokenManagementCard({
               value={apiToken}
               disabled={busy || isOffline}
               aria-invalid={Boolean(inspectError) || undefined}
-              onChange={event => onChangeToken(event.target.value)}
+              /* «sepayApiToken» · khóa khi busy || isOffline. E00957. */ onChange={event => onChangeToken(event.target.value)}
               placeholder={
                 linked
                   ? 'Nhập API Token SePay mới để cập nhật kết nối'
@@ -378,7 +421,7 @@ function ApiTokenManagementCard({
               type="button"
               className="sp-eye-btn"
               disabled={busy}
-              onClick={onToggleShowToken}
+              /* «showToken ? 'Ẩn API Token' : 'Hiện API Token'» · khóa khi busy. E00958. */ onClick={onToggleShowToken}
               aria-label={showToken ? 'Ẩn API Token' : 'Hiện API Token'}
               title={showToken ? 'Ẩn API Token' : 'Hiện API Token'}
             >
@@ -397,7 +440,7 @@ function ApiTokenManagementCard({
           <ShieldCheck size={15} aria-hidden="true" />
           <span>
             API Token được mã hóa và bảo mật, không hiển thị lại sau khi lưu. Lấy tại{' '}
-            <a href={SEPAY_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+            <a /* «SePay cá nhân» · Đích theo href. E00959. */ href={SEPAY_PORTAL_URL} target="_blank" rel="noopener noreferrer">
               SePay cá nhân
             </a>{' '}
             → Cấu hình Công ty → API Access.
@@ -405,7 +448,7 @@ function ApiTokenManagementCard({
         </p>
 
         <div className="sp-card-actions sp-card-actions-full">
-          <button
+          <button /* Gửi biểu mẫu bao ngoài qua onSubmitConnect. Nút bị khóa khi busy || isOffline || !apiToken.trim(). Tra E00956 tại biểu mẫu. */
             type="submit"
             className="sp-btn sp-btn-primary sp-btn-block"
             disabled={busy || isOffline || !apiToken.trim()}
@@ -428,6 +471,12 @@ function ApiTokenManagementCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «copiedKey === 'url'», «copiedKey === 'key'», «loadingWebhook».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «formatSepayDateTime», «resolveWebhookStatus», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 function WebhookConfigurationCard({
   link,
   webhook,
@@ -488,7 +537,7 @@ function WebhookConfigurationCard({
               <button
                 type="button"
                 className="sp-btn sp-btn-sm"
-                onClick={onHideWebhook}
+                /* «Ẩn thông tin» · hiển thị phụ thuộc webhook. E00960. */ onClick={onHideWebhook}
               >
                 Ẩn thông tin
               </button>
@@ -513,7 +562,7 @@ function WebhookConfigurationCard({
                   type="button"
                   className="sp-btn sp-btn-sm"
                   disabled={busy}
-                  onClick={() => onCopyWebhookValue('url', 'URL webhook', webhook.webhookUrl)}
+                  /* khóa khi busy · hiển thị phụ thuộc webhook. E00961. */ onClick={() => onCopyWebhookValue('url', 'URL webhook', webhook.webhookUrl)}
                 >
                   {copiedKey === 'url' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                   <span>{copiedKey === 'url' ? 'Đã sao chép' : 'Sao chép'}</span>
@@ -538,7 +587,7 @@ function WebhookConfigurationCard({
                   type="button"
                   className="sp-btn sp-btn-sm"
                   disabled={busy}
-                  onClick={() => onCopyWebhookValue('key', 'khóa webhook', webhook.apiKey)}
+                  /* khóa khi busy · hiển thị phụ thuộc webhook. E00962. */ onClick={() => onCopyWebhookValue('key', 'khóa webhook', webhook.apiKey)}
                 >
                   {copiedKey === 'key' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                   <span>{copiedKey === 'key' ? 'Đã sao chép' : 'Sao chép khóa'}</span>
@@ -553,7 +602,7 @@ function WebhookConfigurationCard({
             type="button"
             className="sp-btn sp-btn-block"
             disabled={busy || isOffline}
-            onClick={onLoadWebhook}
+            /* khóa khi busy || isOffline. E00963. */ onClick={onLoadWebhook}
           >
             {loadingWebhook ? (
               <>
@@ -573,6 +622,12 @@ function WebhookConfigurationCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «saving», «accounts.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «accounts.map», «Boolean», «maskAccountNumber».
+ * Trả về cây giao diện cho React render.
+ */
 function ChangeConnectedAccountDialog({
   isOpen,
   accounts,
@@ -600,14 +655,14 @@ function ChangeConnectedAccountDialog({
       closeDisabled={saving}
       closeOnBackdrop={!saving}
       closeOnEscape={!saving}
-      onClose={() => { if (!saving) onClose(); }}
+      /* «Đổi tài khoản kết nối SePay» · điểm xử lý onClose. E00964. */ onClose={() => { if (!saving) onClose(); }}
       footer={
         <div className="sp-dialog-footer">
           <button
             type="button"
             className="sp-btn"
             disabled={saving}
-            onClick={onClose}
+            /* «Hủy» · khóa khi saving. E00965. */ onClick={onClose}
           >
             Hủy
           </button>
@@ -615,7 +670,7 @@ function ChangeConnectedAccountDialog({
             type="button"
             className="sp-btn sp-btn-primary"
             disabled={saving || !selectedAccountId}
-            onClick={onConfirm}
+            /* khóa khi saving || !selectedAccountId. E00966. */ onClick={onConfirm}
           >
             {saving ? (
               <>
@@ -663,7 +718,7 @@ function ChangeConnectedAccountDialog({
                   aria-checked={isSelected}
                   disabled={saving}
                   className={`sp-account-option ${isSelected ? 'is-selected' : ''}`}
-                  onClick={() => onSelectAccount(account.id)}
+                  /* khóa khi saving · hiển thị phụ thuộc nhánh của accounts.length === 0. E00967. */ onClick={() => onSelectAccount(account.id)}
                 >
                   <div className="sp-account-option-left">
                     <span className="sp-radio-indicator" aria-hidden="true" />
@@ -686,6 +741,11 @@ function ChangeConnectedAccountDialog({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen», «disconnecting», «accountTail».
+ * Nhận «{ isOpen, bankName, accountTail, disconnecting, error, onConfirm, onClose }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, error, onConfirm, onClose }) {
   if (!isOpen) return null;
 
@@ -703,14 +763,14 @@ function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, e
       closeDisabled={disconnecting}
       closeOnBackdrop={!disconnecting}
       closeOnEscape={!disconnecting}
-      onClose={() => { if (!disconnecting) onClose(); }}
+      /* «Xác nhận ngắt liên kết SePay» · điểm xử lý onClose. E00968. */ onClose={() => { if (!disconnecting) onClose(); }}
       footer={
         <div className="sp-dialog-footer">
           <button
             type="button"
             className="sp-btn"
             disabled={disconnecting}
-            onClick={onClose}
+            /* «Hủy» · khóa khi disconnecting. E00969. */ onClick={onClose}
           >
             Hủy
           </button>
@@ -718,7 +778,7 @@ function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, e
             type="button"
             className="sp-btn sp-btn-danger"
             disabled={disconnecting}
-            onClick={onConfirm}
+            /* khóa khi disconnecting. E00970. */ onClick={onConfirm}
           >
             {disconnecting ? (
               <>
@@ -763,37 +823,65 @@ function DisconnectSePayDialog({ isOpen, bankName, accountTail, disconnecting, e
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof navigator !== 'undefined'», «syncTick === 0 || !link?.linked || busy», «!controller.signal.aborted».
+ * Nhận «{ syncTick = 0, onLinkChange, onLoadingChange }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [link, onLinkChange]», «useEffect [loading, onLoadingChange]», «useEffect [syncTick]».
+ * Điểm gọi chính gồm «useState», «useRef», «onLinkChange», «onLoadingChange», «catch», «then».
+ * Các lời gọi cập nhật gồm «setLink», «setLoading», «setError».
+ * Trả về cây giao diện cho React render.
+ */
 function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
+  /* Trạng thái «link» được cập nhật qua «setLink» trong «SepayConnection». K00998 · Nơi đặt lại gồm refreshConnection, handleConnectToken, handleConfirmSelectAccount. */
   const [link, setLink] = useState(null);
+  /* Trạng thái «loading» được cập nhật qua «setLoading» trong «SepayConnection». K00999 · Ban đầu true. true là đang chờ dữ liệu, false là đã ra khỏi trạng thái chờ. */
   const [loading, setLoading] = useState(true);
+  /* Trạng thái «reload» được cập nhật qua «setReload». */
   const [reload, setReload] = useState(0);
+  /* Trạng thái «activeTask» được cập nhật qua «setActiveTask». K01001 · Nơi đặt lại gồm runTask. */
   const [activeTask, setActiveTask] = useState(''); // '' | 'sync' | 'connect' | 'accounts' | 'save' | 'webhook' | 'disconnect'
+  /* Trạng thái «error» được cập nhật qua «setError» trong «SepayConnection». K01002 · Nơi đặt lại gồm runTask, handleOpenChangeAccount, handleCopyWebhookValue. */
   const [error, setError] = useState('');
+  /* Trạng thái «message» được cập nhật qua «setMessage». K01003 · Nơi đặt lại gồm runTask, handleConnectToken, handleConfirmSelectAccount. */
   const [message, setMessage] = useState('');
+  /* Trạng thái «isOffline» được cập nhật qua «setIsOffline». K01004 · Nơi đặt lại gồm handleOnline, handleOffline. */
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false
   );
 
   // Token state kept strictly in component memory — never logged or persisted to storage
+  /* Trạng thái «apiToken» được cập nhật qua «setApiToken». K01005 · Nơi đặt lại gồm handleConnectToken, handleConfirmDisconnect. */
   const [apiToken, setApiToken] = useState('');
+  /* Trạng thái «tokenConnectedOk» được cập nhật qua «setTokenConnectedOk». K01006 · Nơi đặt lại gồm handleConnectToken, handleConfirmDisconnect. */
   const [tokenConnectedOk, setTokenConnectedOk] = useState(false);
+  /* Trạng thái «inspectError» được cập nhật qua «setInspectError». K01007 · Nơi đặt lại gồm runTask, handleConnectToken. */
   const [inspectError, setInspectError] = useState('');
+  /* Trạng thái «showToken» được cập nhật qua «setShowToken». K01008 · Nơi đặt lại gồm handleConnectToken, handleConfirmDisconnect. */
   const [showToken, setShowToken] = useState(false);
 
   // Change connected account dialog state
+  /* Trạng thái «accounts» được cập nhật qua «setAccounts». K01009 · Nơi đặt lại gồm handleOpenChangeAccount. */
   const [accounts, setAccounts] = useState([]);
+  /* Trạng thái «accountDialogOpen» được cập nhật qua «setAccountDialogOpen». K01010 · Nơi đặt lại gồm handleOpenChangeAccount, handleConfirmSelectAccount. */
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  /* Trạng thái «selectedAccountId» được cập nhật qua «setSelectedAccountId». K01011 · Nơi đặt lại gồm handleOpenChangeAccount, handleConfirmSelectAccount. */
   const [selectedAccountId, setSelectedAccountId] = useState('');
 
   // Webhook setup state (only loaded on explicit user click)
+  /* Trạng thái «webhook» được cập nhật qua «setWebhook». K01012 · Nơi đặt lại gồm handleConnectToken, handleConfirmSelectAccount, handleLoadWebhook. */
   const [webhook, setWebhook] = useState(null);
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K01013 · Nơi đặt lại gồm handleCopyWebhookValue. */
   const [copiedKey, setCopiedKey] = useState('');
 
   // Disconnect confirmation dialog state
+  /* Trạng thái «disconnectOpen» được cập nhật qua «setDisconnectOpen». K01014 · Nơi đặt lại gồm handleConfirmDisconnect. */
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  /* Trạng thái «dialogError» được cập nhật qua «setDialogError». K01015 · Nơi đặt lại gồm runTask, handleOpenChangeAccount, handleConfirmSelectAccount. */
   const [dialogError, setDialogError] = useState('');
 
+  /* Giữ «tokenInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const tokenInputRef = useRef(null);
+  /* Giữ «taskRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const taskRef = useRef(false);
   const busy = activeTask !== '';
 
@@ -805,6 +893,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     onLoadingChange?.(loading);
   }, [loading, onLoadingChange]);
 
+  /* Hiệu ứng liên quan đến «catch», «then», «depositApi.link» khi phụ thuộc thay đổi, gồm «syncTick». Hàm trả về phụ trách dọn dẹp. K01020 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (syncTick === 0 || !link?.linked || busy) return;
     const controller = new AbortController();
@@ -819,8 +908,17 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     return () => controller.abort();
   }, [syncTick]);
 
+  /* Hiệu ứng liên quan đến «setIsOffline», «window.addEventListener», «window.removeEventListener» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. K01021 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
+    /*
+     * Xử lý thao tác «handleOnline» trong phạm vi SePay · cấu hình.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOnline = () => setIsOffline(false);
+    /*
+     * Xử lý thao tác «handleOffline» trong phạm vi SePay · cấu hình.
+     * Các lời gọi cập nhật gồm «setIsOffline».
+     */
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -831,6 +929,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
   }, []);
 
   // Clear sensitive token & webhook key from memory when leaving screen
+  /* Hiệu ứng liên quan đến «setApiToken», «setWebhook» với danh sách phụ thuộc rỗng. Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     return () => {
       setApiToken('');
@@ -838,6 +937,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     };
   }, []);
 
+  /* Hiệu ứng liên quan đến «setLoading», «setError», «finally» khi phụ thuộc thay đổi, gồm «reload». Hàm trả về phụ trách dọn dẹp. K01023 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -856,11 +956,18 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     return () => controller.abort();
   }, [reload]);
 
+  /* Hiệu ứng liên quan đến «depositApi.link», «setLink», «window.setInterval» khi phụ thuộc thay đổi, gồm «link», «loading», «busy». Hàm trả về phụ trách dọn dẹp. K01024 · Có nhánh dọn tài nguyên qua controller.abort, window.removeEventListener. */
   useEffect(() => {
     if (!link?.linked || loading || busy) return;
     const controller = new AbortController();
     let refreshing = false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «refreshing || taskRef.current || document.hidden», «!controller.signal.aborted», «previous === link».
+     * Điểm gọi chính gồm «depositApi.link».
+     * Các lời gọi cập nhật gồm «setLink».
+     * Xử lý lỗi qua «catch».
+     */
     async function refreshConnection() {
       if (refreshing || taskRef.current || document.hidden) return;
       refreshing = true;
@@ -883,6 +990,15 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     };
   }, [link, loading, busy]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «taskRef.current», «dialogScoped», «tokenScoped».
+   * Nhận «taskName», «work», «{ dialogScoped = false, tokenScoped = false } = {}» từ bên gọi.
+   * Điểm gọi chính gồm «work».
+   * Các lời gọi cập nhật gồm «setActiveTask», «setDialogError», «setInspectError», «setError», «setMessage».
+   * Xử lý lỗi qua «cause».
+   * Điểm gọi trong mã gồm «handleConnectToken», «handleOpenChangeAccount», «handleConfirmSelectAccount».
+   * H01008 được tham chiếu từ handleConnectToken, handleOpenChangeAccount.
+   */
   async function runTask(taskName, work, { dialogScoped = false, tokenScoped = false } = {}) {
     if (taskRef.current) return;
     taskRef.current = true;
@@ -913,12 +1029,21 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     }
   }
 
+  /* Điểm gọi chính gồm «tokenInputRef.current.scrollIntoView», «tokenInputRef.current.focus». H01009 nhận thao tác từ E00976. */
   function focusTokenInput() {
     tokenInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     tokenInputRef.current?.focus();
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!token».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «apiToken.trim», «runTask», «depositApi.connect», «window.dispatchEvent».
+   * Các lời gọi cập nhật gồm «setLink», «setApiToken», «setShowToken», «setInspectError», «setTokenConnectedOk», «setWebhook».
+   * H01010 nhận thao tác từ E00979, E00985.
+   */
   function handleConnectToken(event) {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     const token = apiToken.trim();
     if (!token) return;
@@ -942,6 +1067,12 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «available.length > 0».
+   * Điểm gọi chính gồm «runTask», «depositApi.accounts».
+   * Các lời gọi cập nhật gồm «setAccounts», «setSelectedAccountId», «setDialogError», «setAccountDialogOpen», «setError».
+   * H01011 nhận thao tác từ E00975.
+   */
   function handleOpenChangeAccount() {
     runTask('accounts', async () => {
       const available = await depositApi.accounts();
@@ -956,6 +1087,12 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!selectedAccountId».
+   * Điểm gọi chính gồm «runTask», «depositApi.select», «window.dispatchEvent».
+   * Các lời gọi cập nhật gồm «setLink», «setAccountDialogOpen», «setSelectedAccountId», «setDialogError», «setWebhook», «setMessage».
+   * H01012 nhận thao tác từ E00988.
+   */
   function handleConfirmSelectAccount() {
     if (!selectedAccountId) return;
     runTask(
@@ -974,6 +1111,12 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     );
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!result.syncError», «result.lastSyncedAt».
+   * Điểm gọi chính gồm «runTask», «depositApi.sync».
+   * Các lời gọi cập nhật gồm «setLink», «setMessage».
+   * H01013 nhận thao tác từ E00974.
+   */
   function handleSync() {
     runTask('sync', async () => {
       const result = await depositApi.sync();
@@ -988,6 +1131,11 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     });
   }
 
+  /*
+   * Điểm gọi chính gồm «runTask», «depositApi.setup».
+   * Các lời gọi cập nhật gồm «setWebhook», «setMessage».
+   * H01014 nhận thao tác từ E00980.
+   */
   function handleLoadWebhook() {
     runTask('webhook', async () => {
       const setup = await depositApi.setup();
@@ -996,6 +1144,13 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     });
   }
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «result.ok», «prev === key».
+   * Nhận «key», «label», «value» từ bên gọi.
+   * Điểm gọi chính gồm «copyToClipboardSafe», «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setCopiedKey», «setMessage», «setError».
+   * H01015 nhận thao tác từ E00982.
+   */
   async function handleCopyWebhookValue(key, label, value) {
     const result = await copyToClipboardSafe(value, label);
     if (result.ok) {
@@ -1008,6 +1163,11 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
     }
   }
 
+  /*
+   * Điểm gọi chính gồm «runTask», «depositApi.disconnect», «window.dispatchEvent».
+   * Các lời gọi cập nhật gồm «setLink», «setApiToken», «setShowToken», «setTokenConnectedOk», «setWebhook», «setDisconnectOpen».
+   * H01016 nhận thao tác từ E00990.
+   */
   function handleConfirmDisconnect() {
     runTask(
       'disconnect',
@@ -1052,7 +1212,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
           <button
             type="button"
             className="sp-btn sp-btn-primary"
-            onClick={() => setReload(value => value + 1)}
+            /* cập nhật qua setReload. E00971. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setReload(value => value + 1)}
           >
             <RefreshCw size={15} aria-hidden="true" />
             <span>Thử lại</span>
@@ -1089,7 +1249,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
             type="button"
             className="sp-banner-close"
             aria-label="Đóng thông báo lỗi"
-            onClick={() => setError('')}
+            /* «Đóng thông báo lỗi» · hiển thị phụ thuộc error · cập nhật qua setError. E00972. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setError('')}
           >
             <X size={15} />
           </button>
@@ -1106,7 +1266,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
             type="button"
             className="sp-banner-close"
             aria-label="Đóng thông báo"
-            onClick={() => setMessage('')}
+            /* «Đóng thông báo» · hiển thị phụ thuộc message · cập nhật qua setMessage. E00973. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setMessage('')}
           >
             <X size={15} />
           </button>
@@ -1129,13 +1289,13 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
             inspectError={inspectError}
             busy={busy}
             isOffline={isOffline}
-            onChangeToken={value => {
+            /* hiển thị phụ thuộc nhánh của link.linked · cập nhật qua setApiToken, setTokenConnectedOk, setInspectError. E00977. */ onChangeToken={value => {
               setApiToken(value);
               setTokenConnectedOk(false);
               if (inspectError) setInspectError('');
             }}
-            onToggleShowToken={() => setShowToken(prev => !prev)}
-            onSubmitConnect={handleConnectToken}
+            /* hiển thị phụ thuộc nhánh của link.linked · cập nhật qua setShowToken. E00978. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleShowToken={() => setShowToken(prev => !prev)}
+            /* hiển thị phụ thuộc nhánh của link.linked · xét !token · có thể gọi POST /api/host/sepay/connect · cập nhật qua setLink, setApiToken, setShowToken. E00979 → H01010. Đích có thể có A00341. */ onSubmitConnect={handleConnectToken}
           />
 
           <WebhookConfigurationCard
@@ -1145,9 +1305,9 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
             busy={busy}
             isOffline={isOffline}
             copiedKey={copiedKey}
-            onLoadWebhook={handleLoadWebhook}
-            onHideWebhook={() => setWebhook(null)}
-            onCopyWebhookValue={handleCopyWebhookValue}
+            /* hiển thị phụ thuộc nhánh của link.linked · có thể gọi GET /api/host/sepay/setup · cập nhật qua setWebhook, setMessage. E00980 → H01014. Đích có thể có A00344. */ onLoadWebhook={handleLoadWebhook}
+            /* hiển thị phụ thuộc nhánh của link.linked · cập nhật qua setWebhook. E00981. Setter cục bộ, xem effect khi giá trị đổi. */ onHideWebhook={() => setWebhook(null)}
+            /* hiển thị phụ thuộc nhánh của link.linked · xét result.ok · cập nhật qua setCopiedKey, setMessage, setError. E00982 → H01015. */ onCopyWebhookValue={handleCopyWebhookValue}
           />
         </div>
       ) : (
@@ -1161,13 +1321,13 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
           inspectError={inspectError}
           busy={busy}
           isOffline={isOffline}
-          onChangeToken={value => {
+          /* hiển thị phụ thuộc nhánh của link.linked · cập nhật qua setApiToken, setTokenConnectedOk, setInspectError. E00983. */ onChangeToken={value => {
             setApiToken(value);
             setTokenConnectedOk(false);
             if (inspectError) setInspectError('');
           }}
-          onToggleShowToken={() => setShowToken(prev => !prev)}
-          onSubmitConnect={handleConnectToken}
+          /* hiển thị phụ thuộc nhánh của link.linked · cập nhật qua setShowToken. E00984. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleShowToken={() => setShowToken(prev => !prev)}
+          /* hiển thị phụ thuộc nhánh của link.linked · xét !token · có thể gọi POST /api/host/sepay/connect · cập nhật qua setLink, setApiToken, setShowToken. E00985 → H01010. Đích có thể có A00341. */ onSubmitConnect={handleConnectToken}
         />
       )}
 
@@ -1203,8 +1363,8 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
               loadingAccounts={activeTask === 'accounts'}
               busy={busy}
               isOffline={isOffline}
-              onSync={handleSync}
-              onOpenChangeAccount={handleOpenChangeAccount}
+              /* hiển thị phụ thuộc nhánh của link.linked · xét !result.syncError · có thể gọi POST /api/host/sepay/sync · cập nhật qua setLink, setMessage. E00974 → H01013. Đích có thể có A00345. */ onSync={handleSync}
+              /* hiển thị phụ thuộc nhánh của link.linked · xét available.length > 0 · có thể gọi GET /api/host/sepay/accounts · cập nhật qua setAccounts, setSelectedAccountId, setDialogError. E00975 → H01011. Đích có thể có A00340. */ onOpenChangeAccount={handleOpenChangeAccount}
             />
           </div>
         ) : (
@@ -1224,7 +1384,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
               <button
                 type="button"
                 className="sp-btn sp-btn-primary"
-                onClick={focusTokenInput}
+                /* hiển thị phụ thuộc nhánh của link.linked. E00976 → H01009. */ onClick={focusTokenInput}
               >
                 <KeyRound size={15} aria-hidden="true" />
                 <span>Thiết lập API Token</span>
@@ -1268,7 +1428,7 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
             type="button"
             className="sp-btn sp-btn-danger-outline"
             disabled={busy || isOffline}
-            onClick={() => {
+            /* khóa khi busy || isOffline · hiển thị phụ thuộc link.linked · cập nhật qua setDialogError, setDisconnectOpen. E00986. */ onClick={() => {
               setDialogError('');
               setDisconnectOpen(true);
             }}
@@ -1286,9 +1446,9 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
         selectedAccountId={selectedAccountId}
         saving={activeTask === 'save'}
         error={dialogError}
-        onSelectAccount={setSelectedAccountId}
-        onConfirm={handleConfirmSelectAccount}
-        onClose={() => {
+        /* cập nhật qua setSelectedAccountId. E00987. Setter cục bộ, xem effect khi giá trị đổi. */ onSelectAccount={setSelectedAccountId}
+        /* xét !selectedAccountId · có thể gọi POST /api/host/sepay/account · cập nhật qua setLink, setAccountDialogOpen, setSelectedAccountId. E00988 → H01012. Đích có thể có A00342. */ onConfirm={handleConfirmSelectAccount}
+        /* cập nhật qua setAccountDialogOpen, setSelectedAccountId, setDialogError. E00989. */ onClose={() => {
           setAccountDialogOpen(false);
           setSelectedAccountId('');
           setDialogError('');
@@ -1302,8 +1462,8 @@ function SepayConnection({ syncTick = 0, onLinkChange, onLoadingChange }) {
         accountTail={link.accountTail}
         disconnecting={activeTask === 'disconnect'}
         error={dialogError}
-        onConfirm={handleConfirmDisconnect}
-        onClose={() => {
+        /* có thể gọi DELETE /api/host/sepay · cập nhật qua setLink, setApiToken, setShowToken. E00990 → H01016. Đích có thể có A00346. */ onConfirm={handleConfirmDisconnect}
+        /* cập nhật qua setDisconnectOpen, setDialogError. E00991. */ onClose={() => {
           setDisconnectOpen(false);
           setDialogError('');
         }}

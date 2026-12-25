@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Màn hình hoặc route cho vận hành · nhà trọ · xác minh.
+ * Phụ thuộc nội bộ gồm «OperationsLink.jsx», «PortalUI.jsx», «ReverificationNotice.jsx», «StaffUI.jsx», «SupplementRequestFields.jsx», «VerificationChangeComparison.jsx», «VerificationDetailSections.jsx».
+ * Được tham chiếu từ «PortalScreens.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StatusModeIcon», «StaffPropertyVerificationDetailPage», «decisionConfig», «check», «closePreview», «scrollToTarget», «openFile».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffPropertyVerificationDetailPage.jsx · F00530 · docs/modules/M05.md. Mở qua /staff/verifications/detail, /admin/verifications/detail. STAFF, ADMIN, ADMIN. Các thao tác có thể đi qua A00387, A00388.
+ */
 import Link from '../../components/OperationsLink.jsx';
 import UIField from '../../components/common/Field.jsx';
 import UIButton from '../../components/common/Button.jsx';
@@ -54,6 +63,11 @@ const DETAIL_SECTIONS = [
   { id: 'svd-section-history', label: '4. Lịch sử thẩm định', icon: History },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «mode === 'FINAL_APPROVED'», «mode === 'FINAL_REJECTED'», «mode === 'WAITING_SUPPLEMENT'».
+ * Nhận «{ mode }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function StatusModeIcon({ mode }) {
   if (mode === 'FINAL_APPROVED') return <CheckCircle2 size={18} />;
   if (mode === 'FINAL_REJECTED') return <XCircle size={18} />;
@@ -62,6 +76,13 @@ function StatusModeIcon({ mode }) {
   return <ShieldCheck size={18} />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!state.data || state.loading || !requestedDecisionParam», «matched», «!state.data || state.loading || busy».
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [id]», «useMemo [state.data]», «useEffect [state.data, state.loading, requestedDecisionParam, decisionConfig.decisions, params, setParams]».
+ * Điểm gọi chính gồm «useSearchParams», «params.get», «useStaffLoad», «useToast», «useState», «useRef».
+ * Các lời gọi cập nhật gồm «setPreview», «setDecision», «setSelectedFields», «setFieldNotes», «setFileError», «setFileLoading».
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffPropertyVerificationDetailPage() {
   const [params, setParams] = useSearchParams();
   const id = params.get('id');
@@ -69,19 +90,32 @@ export default function StaffPropertyVerificationDetailPage() {
   const state = useStaffLoad('detail', id);
   const notify = useToast();
 
+  /* Trạng thái «activeSection» được cập nhật qua «setActiveSection». K03220 · Nơi đặt lại gồm scrollToTarget. */
   const [activeSection, setActiveSection] = useState('svd-section-property');
+  /* Trạng thái «preview» được cập nhật qua «setPreview» trong «StaffPropertyVerificationDetailPage». K03221 · Nơi đặt lại gồm closePreview, openFile. */
   const [preview, setPreview] = useState(null);
+  /* Trạng thái «fileError» được cập nhật qua «setFileError» trong «StaffPropertyVerificationDetailPage». K03222 · Nơi đặt lại gồm openFile. */
   const [fileError, setFileError] = useState('');
+  /* Trạng thái «fileLoading» được cập nhật qua «setFileLoading» trong «StaffPropertyVerificationDetailPage». K03223 · Nơi đặt lại gồm openFile. */
   const [fileLoading, setFileLoading] = useState(false);
+  /* Trạng thái «decision» được cập nhật qua «setDecision» trong «StaffPropertyVerificationDetailPage». K03224 · Nơi đặt lại gồm check, openFile, openDecisionModal. */
   const [decision, setDecision] = useState(null);
+  /* Trạng thái «note» được cập nhật qua «setNote» trong «StaffPropertyVerificationDetailPage». K03225 · Nơi đặt lại gồm openDecisionModal, review. */
   const [note, setNote] = useState('');
+  /* Trạng thái «selectedFields» được cập nhật qua «setSelectedFields» trong «StaffPropertyVerificationDetailPage». K03226 · Nơi đặt lại gồm openDecisionModal. */
   const [selectedFields, setSelectedFields] = useState([]);
+  /* Trạng thái «fieldNotes» được cập nhật qua «setFieldNotes» trong «StaffPropertyVerificationDetailPage». K03227 · Nơi đặt lại gồm openDecisionModal, review. */
   const [fieldNotes, setFieldNotes] = useState({});
+  /* Trạng thái «reviewError» được cập nhật qua «setReviewError» trong «StaffPropertyVerificationDetailPage». K03228 · Nơi đặt lại gồm openDecisionModal, review. */
   const [reviewError, setReviewError] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «StaffPropertyVerificationDetailPage». K03229 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm review. */
   const [busy, setBusy] = useState(false);
 
+  /* Giữ «fileRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fileRequest = useRef();
+  /* Giữ «reviewRequest» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const reviewRequest = useRef();
+  /* Giữ «previewUrl» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const previewUrl = useRef();
 
   const reduce = useShouldReduceMotion();
@@ -89,6 +123,7 @@ export default function StaffPropertyVerificationDetailPage() {
   const highlightSpring = useTempoTransition(tokens.spring.highlight);
   const swapTransition = useTempoTransition(tokens.transition.swap);
 
+  /* Hiệu ứng liên quan đến «setPreview», «setDecision», «setSelectedFields» khi phụ thuộc thay đổi, gồm «id». Hàm trả về phụ trách dọn dẹp. K03237 · Có nhánh dọn tài nguyên qua fileRequest.current?.abort, reviewRequest.current?.abort. */
   useEffect(() => {
     setPreview(null);
     setDecision(null);
@@ -104,9 +139,12 @@ export default function StaffPropertyVerificationDetailPage() {
     };
   }, [id]);
 
+  /* Tính lại «decisionConfig» khi phụ thuộc thay đổi, gồm «state.data». */
+  /* Điểm gọi chính gồm «getVerificationDetailActions». */
   const decisionConfig = useMemo(() => getVerificationDetailActions(state.data), [state.data]);
 
   // Support deep-linked action from list row (e.g. ?id=105&decision=REQUEST_SUPPLEMENT) when valid & actionable.
+  /* Hiệu ứng liên quan đến «decisionConfig.decisions.find», «nextParams.delete», «setParams» khi phụ thuộc thay đổi, gồm «state.data», «state.loading», «requestedDecisionParam», «decisionConfig.decisions», «params», «setParams». */
   useEffect(() => {
     if (!state.data || state.loading || !requestedDecisionParam) return;
     const matched = decisionConfig.decisions.find(
@@ -124,10 +162,19 @@ export default function StaffPropertyVerificationDetailPage() {
     }
   }, [state.data, state.loading, requestedDecisionParam, decisionConfig.decisions, params, setParams]);
 
+  /* Hiệu ứng liên quan đến «staffApi.detail», «closePreview», «setDecision» khi phụ thuộc thay đổi, gồm «id», «state.data», «state.loading», «busy». Hàm trả về phụ trách dọn dẹp. K03240 · Có nhánh dọn tài nguyên qua controller.abort, unsubscribe, window.removeEventListener. */
   useEffect(() => {
     if (!state.data || state.loading || busy) return;
     const controller = new AbortController();
     let checking = false;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «checking || document.visibilityState === 'hidden'», «biểu thức tại chỗ», «!controller.signal.aborted && [403, 404].includes(error.status)».
+     * Điểm gọi chính gồm «staffApi.detail», «closePreview», «state.replace», «includes», «state.deny».
+     * Các lời gọi cập nhật gồm «setDecision».
+     * Xử lý lỗi qua «error».
+     * Điểm gọi trong mã gồm «StaffPropertyVerificationDetailPage».
+     * H02566 được tham chiếu từ StaffPropertyVerificationDetailPage.
+     */
     const check = async () => {
       if (checking || document.visibilityState === 'hidden') return;
       checking = true;
@@ -161,12 +208,26 @@ export default function StaffPropertyVerificationDetailPage() {
     };
   }, [id, state.data, state.loading, busy]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «previewUrl.current».
+   * Điểm gọi chính gồm «URL.revokeObjectURL».
+   * Các lời gọi cập nhật gồm «setPreview».
+   * Điểm gọi trong mã gồm «check», «openFile», «review».
+   * H02567 nhận thao tác từ E03572.
+   */
   const closePreview = () => {
     setPreview(null);
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = null;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «element», «reduce».
+   * Nhận «targetId» từ bên gọi.
+   * Điểm gọi chính gồm «document.getElementById», «element.scrollIntoView».
+   * Các lời gọi cập nhật gồm «setActiveSection».
+   * H02568 nhận thao tác từ E03564, E03565, E03568.
+   */
   const scrollToTarget = targetId => {
     setActiveSection(targetId);
     const element = document.getElementById(targetId);
@@ -175,6 +236,14 @@ export default function StaffPropertyVerificationDetailPage() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «controller.signal.aborted», «previewUrl.current», «!controller.signal.aborted».
+   * Nhận «file» · tệp từ bên gọi.
+   * Điểm gọi chính gồm «fileRequest.current.abort», «staffApi.file», «URL.revokeObjectURL», «URL.createObjectURL», «includes», «closePreview».
+   * Các lời gọi cập nhật gồm «setFileLoading», «setFileError», «setPreview», «setDecision».
+   * Xử lý lỗi qua «error».
+   * H02569 nhận thao tác từ E03569, E03570, E03571.
+   */
   const openFile = async file => {
     fileRequest.current?.abort();
     const controller = new AbortController();
@@ -202,6 +271,12 @@ export default function StaffPropertyVerificationDetailPage() {
     }
   };
 
+  /*
+   * Xử lý «openDecisionModal» trong phạm vi vận hành · nhà trọ · xác minh.
+   * Nhận «nextDecision» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setDecision», «setSelectedFields», «setFieldNotes», «setNote», «setReviewError».
+   * H02570 nhận thao tác từ E03566.
+   */
   const openDecisionModal = nextDecision => {
     setDecision(nextDecision);
     setSelectedFields([]);
@@ -210,7 +285,16 @@ export default function StaffPropertyVerificationDetailPage() {
     setReviewError('');
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «reviewRequest.current», «supplement && !selectedFields.length», «supplement».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «event.preventDefault», «filter», «selectedFields.map», «trim», «Boolean», «composeSupplementNote».
+   * Các lời gọi cập nhật gồm «setReviewError», «setBusy», «setDecision», «setNote», «setFieldNotes».
+   * Xử lý lỗi qua «error».
+   * H02571 nhận thao tác từ E03575.
+   */
   const review = async event => {
+    /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
     event.preventDefault();
     if (reviewRequest.current) return;
     const supplement = decision === 'REQUEST_SUPPLEMENT';
@@ -308,7 +392,7 @@ export default function StaffPropertyVerificationDetailPage() {
       <nav className="svd-section-nav" aria-label="Điều hướng nhanh các phần thẩm định">
         <Highlight
           value={activeSection}
-          onValueChange={val => val && scrollToTarget(val)}
+          /* xét element · cập nhật qua setActiveSection. E03564 → H02568. */ onValueChange={val => val && scrollToTarget(val)}
           controlledItems
           transition={highlightSpring}
           className="svd-nav-highlight"
@@ -323,7 +407,7 @@ export default function StaffPropertyVerificationDetailPage() {
                     type="button"
                     className={`svd-nav-btn ${isCurrent ? 'is-active' : ''}`}
                     aria-current={isCurrent ? 'location' : undefined}
-                    onClick={() => scrollToTarget(section.id)}
+                    /* xét element · cập nhật qua setActiveSection. E03565 → H02568. */ onClick={() => scrollToTarget(section.id)}
                   >
                     <Icon size={14} />
                     <span>{summary.hostOnboarding&&section.id==='svd-section-owner'?'2. Đơn đăng ký Chủ trọ':section.label}</span>
@@ -415,7 +499,7 @@ export default function StaffPropertyVerificationDetailPage() {
                                 className={`${btnClass} ${action.recommended ? 'is-recommended' : ''}`}
                                 disabled={action.disabled || busy}
                                 title={action.disabledReason || undefined}
-                                onClick={() => openDecisionModal(action.decision)}
+                                /* «action.disabledReason || undefined» · khóa khi action.disabled || busy · hiển thị phụ thuộc decisionConfig.decisions.length > 0 · cập nhật qua setDecision, setSelectedFields, setFieldNotes. E03566 → H02570. */ onClick={() => openDecisionModal(action.decision)}
                               >
                                 {action.decision === 'APPROVE' && <Check size={16} />}
                                 {action.decision === 'REQUEST_SUPPLEMENT' && <FilePenLine size={16} />}
@@ -442,7 +526,7 @@ export default function StaffPropertyVerificationDetailPage() {
                         {decisionConfig.publicPropertyUrl && (
                           <Link
                             className="svd-public-link"
-                            to={decisionConfig.publicPropertyUrl}
+                            /* Đích theo to · hiển thị phụ thuộc decisionConfig.publicPropertyUrl. E03567. */ to={decisionConfig.publicPropertyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
@@ -455,7 +539,7 @@ export default function StaffPropertyVerificationDetailPage() {
                             key={jump.target}
                             type="button"
                             className="svd-jump-btn"
-                            onClick={() => scrollToTarget(jump.target)}
+                            /* hiển thị phụ thuộc decisionConfig.publicPropertyUrl || decisionConfig.jumpLinks.length > 0 · xét element · cập nhật qua setActiveSection. E03568 → H02568. */ onClick={() => scrollToTarget(jump.target)}
                           >
                             <span>{jump.label}</span>
                             <ArrowUpRight size={14} />
@@ -512,9 +596,9 @@ export default function StaffPropertyVerificationDetailPage() {
             current={form}
             propertyId={summary.targetPropertyId}
           />
-          <VerificationPropertyInfo summary={summary} submission={form} photos={photos} onOpen={openFile} />
-          {summary.hostOnboarding?<VerificationHostApplication application={state.data.hostApplication} summary={summary} submission={form} documents={documents} onOpen={openFile} loading={fileLoading}/>:<VerificationOwnerInfo summary={summary} submission={form}/>}
-          <VerificationDocuments documents={documents} onOpen={openFile} loading={fileLoading} error={fileError} />
+          <VerificationPropertyInfo summary={summary} submission={form} photos={photos} /* xét controller.signal.aborted · có thể gọi GET /api/staff/verifications/{}/files/{} · cập nhật qua setFileLoading, setFileError, setPreview. E03569 → H02569. Đích có thể có A00387. */ onOpen={openFile} />
+          {summary.hostOnboarding?<VerificationHostApplication application={state.data.hostApplication} summary={summary} submission={form} documents={documents} /* hiển thị phụ thuộc nhánh của summary.hostOnboarding · xét controller.signal.aborted · có thể gọi GET /api/staff/verifications/{}/files/{} · cập nhật qua setFileLoading, setFileError, setPreview. E03570 → H02569. Đích có thể có A00387. */ onOpen={openFile} loading={fileLoading}/>:<VerificationOwnerInfo summary={summary} submission={form}/>}
+          <VerificationDocuments documents={documents} /* xét controller.signal.aborted · có thể gọi GET /api/staff/verifications/{}/files/{} · cập nhật qua setFileLoading, setFileError, setPreview. E03571 → H02569. Đích có thể có A00387. */ onOpen={openFile} loading={fileLoading} error={fileError} />
           <VerificationHistory summary={summary} history={history} submissionEvents={state.data.submissionEvents} />
         </div>
 
@@ -523,7 +607,7 @@ export default function StaffPropertyVerificationDetailPage() {
 
       <AnimatePresence>
         {preview && (
-          <Modal title={preview.name} onClose={closePreview}>
+          <Modal title={preview.name} /* «preview.name» · hiển thị phụ thuộc preview · xét previewUrl.current · cập nhật qua setPreview. E03572 → H02567. */ onClose={closePreview}>
             {preview.type === 'application/pdf' ? (
               <iframe
                 className="sw-document-preview"
@@ -534,7 +618,7 @@ export default function StaffPropertyVerificationDetailPage() {
             ) : (
               <img className="sw-image-preview" src={preview.url} alt={preview.name} />
             )}
-            <a className="sw-outline" href={preview.url} download={preview.name}>
+            <a className="sw-outline" /* «Tải tài liệu» · Đích theo href · hiển thị phụ thuộc preview. E03573. */ href={preview.url} download={preview.name}>
               <Download size={16} />
               Tải tài liệu
             </a>
@@ -561,26 +645,26 @@ export default function StaffPropertyVerificationDetailPage() {
                 </span>
               )
             }
-            onClose={() => {
+            /* hiển thị phụ thuộc decision · cập nhật qua setDecision. E03574. */ onClose={() => {
               if (!busy) setDecision(null);
             }}
           >
-            <form onSubmit={review} noValidate aria-busy={busy}>
+            <form /* hiển thị phụ thuộc decision · xét reviewRequest.current · có thể gọi POST /api/staff/verifications/{}/review · cập nhật qua setReviewError, setBusy, setDecision. E03575 → H02571. Đích có thể có A00388. */ onSubmit={review} noValidate aria-busy={busy}>
               {supplement ? (
                 <SupplementRequestFields
                   detail={state.data}
                   selected={selectedFields}
-                  onChange={value => {
+                  /* hiển thị phụ thuộc nhánh của supplement · cập nhật qua setSelectedFields, setReviewError. E03576. */ onChange={value => {
                     setSelectedFields(value);
                     setReviewError('');
                   }}
                   fieldNotes={fieldNotes}
-                  onFieldNoteChange={(key, value) => {
+                  /* hiển thị phụ thuộc nhánh của supplement · cập nhật qua setFieldNotes, setReviewError. E03577. */ onFieldNoteChange={(key, value) => {
                     setFieldNotes(previous => ({ ...previous, [key]: value }));
                     setReviewError('');
                   }}
                   note={note}
-                  onNoteChange={value => {
+                  /* hiển thị phụ thuộc nhánh của supplement · cập nhật qua setNote, setReviewError. E03578. */ onNoteChange={value => {
                     setNote(value);
                     setReviewError('');
                   }}
@@ -622,7 +706,7 @@ export default function StaffPropertyVerificationDetailPage() {
                     }
                     value={note}
                     disabled={busy}
-                    onChange={event => {
+                    /* khóa khi busy · hiển thị phụ thuộc nhánh của supplement · cập nhật qua setNote, setReviewError. E03579. */ onChange={event => {
                       setNote(event.target.value);
                       setReviewError('');
                     }}
@@ -639,7 +723,7 @@ export default function StaffPropertyVerificationDetailPage() {
                 </div>
               )}
               <footer className="sw-review-footer">
-                <MotionButton type="button" className="p-button" disabled={busy} onClick={() => setDecision(null)}>
+                <MotionButton type="button" className="p-button" disabled={busy} /* «Hủy bỏ» · khóa khi busy · hiển thị phụ thuộc decision · cập nhật qua setDecision. E03580. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDecision(null)}>
                   Hủy bỏ
                 </MotionButton>
                 <MotionButton

@@ -1,3 +1,11 @@
+/*
+ * Module Tài khoản và phân quyền · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho mật khẩu · dịch vụ.
+ * Phụ thuộc nội bộ gồm «PasswordResetChallenge.java», «Service.java», «User.java», «UserStatus.java», «AppException.java», «FieldValidationException.java», «PasswordResetChallengeRepository.java».
+ * Được tham chiếu từ «PasswordResetController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PasswordResetService», «Sent», «Verified», «send», «verify», «confirm», «account».
+ * PasswordResetService.java · F01798 · docs/modules/M06.md. Bảng liên quan gồm password_reset_challenges, users. Điểm kích hoạt ngoài HTTP gồm PasswordResetService.deleteExpired.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -22,6 +30,7 @@ import java.time.Instant;
 import java.time.Duration;
 import java.util.*;
 
+/* Cung cấp «PasswordResetService» trong phạm vi mật khẩu · dịch vụ. */
 @Service @RequiredArgsConstructor
 public class PasswordResetService {
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -31,9 +40,21 @@ public class PasswordResetService {
     private final PhoneOtpProvider phoneSender;
     private final PasswordEncoder encoder;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Sent». */
     public record Sent(Instant resendAt, Instant expiresAt, String channel, String message) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Verified». */
     public record Verified(String verificationToken, Instant expiresAt) {}
 
+    /*
+     * Thao tác chính đi qua «contact», «account», «Instant.now», «challenges.findLocked», «key».
+     * Đầu vào gồm «identifier» (String), «expectedUserId» (Integer).
+     * Trả về «Sent».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(challenge.getSentAt() != null && now.isBefore(challenge.getSentAt().plusSeconds(60))) → dừng bằng ngoại lệ», «(challenge.getSends() >= 10) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PasswordResetController.send», «PasswordResetController.sendMine».
+     * H08251 · password_reset_challenges.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Sent send(String identifier, Integer expectedUserId) {
         var contact = contact(identifier);
@@ -75,6 +96,15 @@ public class PasswordResetService {
                 "Nếu thông tin khớp tài khoản đang hoạt động, mã xác minh sẽ được gửi. Dùng SĐT đăng ký hoặc đã xác minh.");
     }
 
+    /*
+     * Thao tác chính đi qua «contact», «account», «challenges.findLocked», «key», «bound».
+     * Đầu vào gồm «identifier» (String), «code» · mã (String), «expectedUserId» (Integer).
+     * Trả về «Verified».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(!bound(challenge, user) || challenge.isVerified() || challenge.getFailedAttempts() >= 5) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PasswordResetController.verify», «PasswordResetController.verifyMine».
+     * H08252 · password_reset_challenges.
+     */
     @Transactional(noRollbackFor = FieldValidationException.class)
     public Verified verify(String identifier, String code, Integer expectedUserId) {
         var contact = contact(identifier);
@@ -93,6 +123,15 @@ public class PasswordResetService {
         return new Verified(token, challenge.getExpiresAt());
     }
 
+    /*
+     * Thao tác chính đi qua «PasswordRules.validate», «contact», «account», «challenges.findLocked», «key».
+     * Đầu vào gồm «identifier» (String), «token» (String), «password» (String), «expectedUserId» (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(encoder.matches(password, user.getPasswordHash())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «PasswordResetController.confirm», «PasswordResetController.confirmMine».
+     * H08253 · password_reset_challenges, users.
+     */
     @Transactional
     public void confirm(String identifier, String token, String password, Integer expectedUserId) {
         PasswordRules.validate(password);
@@ -116,6 +155,15 @@ public class PasswordResetService {
     }
 
     // All paths lock the account before its challenge, including authenticated password changes.
+    /*
+     * Thao tác chính đi qua «contact.phone», «users.findByPhoneNumberIn», «contact.phoneVariants», «users.findAllByEmailIgnoreCase», «contact.identifier».
+     * Đầu vào gồm «contact» (RegistrationContact), «expectedUserId» (Integer).
+     * Trả về «User» với các giá trị trực tiếp như «null», «user».
+     * Có nhánh phát sinh «FieldValidationException».
+     * Điểm dừng trong thân hàm gồm «(expectedUserId != null && (user == null || !expectedUserId.equals(user.getUserId()))) → dừng bằng ngoại lệ», «(user == null || user.getStatus() != UserStatus.ACTIVE) → trả về sớm», «((user.getPhoneVerifiedAt() == null && !phoneRegistration) || !contact.phoneVariants().contains(user.getPhoneNumber())) → trả về sớm».
+     * Điểm gọi trong mã gồm «PasswordResetService.send», «PasswordResetService.verify», «PasswordResetService.confirm».
+     * H08254 · users.
+     */
     private User account(RegistrationContact contact, Integer expectedUserId) {
         var matches = contact.phone() ? users.findByPhoneNumberIn(contact.phoneVariants())
                 : users.findAllByEmailIgnoreCase(contact.identifier());
@@ -134,22 +182,52 @@ public class PasswordResetService {
         return user;
     }
 
+    /*
+     * Thao tác chính đi qua «challenge.getUserId», «user.getUserId», «challenge.getSessionVersion», «user.getSessionVersion», «challenge.getExpiresAt».
+     * Đầu vào gồm «challenge» (PasswordResetChallenge), «user» (User).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «PasswordResetService.verify», «PasswordResetService.confirm».
+     */
     private boolean bound(PasswordResetChallenge challenge, User user) {
         return challenge != null && user != null && Objects.equals(challenge.getUserId(), user.getUserId())
                 && challenge.getSessionVersion() == user.getSessionVersion()
                 && challenge.getExpiresAt().isAfter(Instant.now());
     }
+    /*
+     * Xử lý «invalidCode» trong phạm vi mật khẩu · dịch vụ.
+     * Trả về «FieldValidationException».
+     * Điểm gọi trong mã gồm «PasswordResetService.verify».
+     */
     private static FieldValidationException invalidCode() {
         return new FieldValidationException("code", "Mã OTP không đúng, đã hết hạn hoặc đã dùng. Sau 5 lần sai, hãy yêu cầu mã mới.");
     }
+    /*
+     * Thao tác chính đi qua «RegistrationContact.parse», «value.contains», «value.replaceAll».
+     * Đầu vào gồm «value» (String).
+     * Trả về «RegistrationContact».
+     * Điểm gọi trong mã gồm «PasswordResetService.send», «PasswordResetService.verify», «PasswordResetService.confirm».
+     */
     private static RegistrationContact contact(String value) {
         return RegistrationContact.parse(value == null || value.contains("@") ? value : value.replaceAll("[\\s.()-]", ""));
     }
+    /*
+     * Thao tác chính đi qua «HexFormat.of», «MessageDigest.getInstance», «contact.identifier».
+     * Đầu vào gồm «contact» (RegistrationContact).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «PasswordResetService.send», «PasswordResetService.verify», «PasswordResetService.confirm».
+     */
     private static String key(RegistrationContact contact) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(("password-reset:" + contact.identifier()).getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
+    /*
+     * Thao tác chính đi qua «challenges.deleteExpiredBefore», «Instant.now», «Duration.ofDays».
+     * Thực thi trong transaction do Spring quản lý.
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * H08259 · password_reset_challenges.
+     */
     @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1H") @Transactional
     public void deleteExpired() { challenges.deleteExpiredBefore(Instant.now().minus(Duration.ofDays(1))); }
 }

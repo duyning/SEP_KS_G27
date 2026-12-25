@@ -1,3 +1,9 @@
+/*
+ * Module Thông báo và realtime · Đo hiệu năng bằng HTTP trên H2.
+ * Chạy riêng để so sánh số lần chuẩn bị câu lệnh và độ trễ giữa các API phòng,
+ * bảng điều khiển và thông báo. Không đưa kết quả đo cục bộ vào luồng trả dữ liệu.
+ * RealtimeQueryProbe.java · F01246 · docs/modules/M10.md.
+ */
 import org.hlrcs.HlRcsApplication;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -9,9 +15,25 @@ import java.util.*;
 import java.net.http.*;
 import java.nio.file.*;
 
+/*
+ * Tách bộ đếm JDBC khỏi thống kê Hibernate để nhận ra các lệnh đi ngoài ORM.
+ * Bộ đếm dùng chung cho mọi kết nối nên phép đo cần chạy cô lập.
+ */
 class RealtimeQueryProbe {
  static final java.util.concurrent.atomic.AtomicLong allSql=new java.util.concurrent.atomic.AtomicLong();
+ /*
+  * Hai proxy dùng chung cầu nối này để gọi method trên đối tượng thật với bộ tham số args.
+  * Trả nguyên kết quả hoặc ném lại nguyên nhân bên trong InvocationTargetException để
+  * mã gọi JDBC vẫn nhận đúng loại lỗi từ trình điều khiển.
+  * H06034 được tham chiếu từ RealtimeQueryProbe.counted.
+  */
  static Object invoke(Object target,java.lang.reflect.Method method,Object[] args)throws Throwable{try{return method.invoke(target,args);}catch(java.lang.reflect.InvocationTargetException e){throw e.getCause();}}
+ /*
+  * Bọc nguồn kết nối do Spring cấp. Mỗi lần lấy kết nối, tạo thêm một proxy đếm
+  * prepareStatement và prepareCall trước khi chuyển lời gọi cho JDBC. Chỉ số này đo
+  * số lần chuẩn bị lệnh, kể cả lần thất bại, nên có thể khác số lần truy vấn thành công.
+  * H06035 được tham chiếu từ RealtimeQueryProbe.main.
+  */
  static javax.sql.DataSource counted(javax.sql.DataSource source){
   return (javax.sql.DataSource)java.lang.reflect.Proxy.newProxyInstance(RealtimeQueryProbe.class.getClassLoader(),new Class[]{javax.sql.DataSource.class},(proxy,method,args)->{
    Object result=invoke(source,method,args);
@@ -22,6 +44,12 @@ class RealtimeQueryProbe {
    return result;
   });
  }
+ /*
+  * Điểm chạy độc lập, không đọc args. Tạo dữ liệu mẫu trong H2 và dừng tác vụ định kỳ
+  * để hạn chế truy vấn ngoài phép đo. Sau năm lượt làm nóng mỗi đường dẫn, đặt lại cả
+  * hai bộ đếm trước từng lượt trong 40 lượt đo. Dừng nếu HTTP khác 200 để tránh tính
+  * thời gian trang lỗi. Ghi báo cáo JSON vào đường dẫn cấu hình bởi probe.output.
+  */
  public static void main(String[] args)throws Exception{
   try(var ctx=new SpringApplicationBuilder(HlRcsApplication.class).profiles("test").initializers(context->context.getBeanFactory().addBeanPostProcessor(new org.springframework.beans.factory.config.BeanPostProcessor(){@Override public Object postProcessAfterInitialization(Object bean,String name){return bean instanceof javax.sql.DataSource source?counted(source):bean;}})).run(
    "--server.port=0","--spring.datasource.url=jdbc:h2:mem:realtime-query-probe;MODE=MySQL;DB_CLOSE_DELAY=-1",

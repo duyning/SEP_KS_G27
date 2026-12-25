@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Web React.
+ * Định nghĩa kiểu hiển thị cho cộng đồng · báo cáo với nhóm bộ chọn như «.community-report-dialog», «.report-deleted-banner», «.report-deleted-tag», «.ccr-deleted-comment».
+ * Được tham chiếu từ «CommunityCommentReportDialog.jsx», «CommunityReportDialog.jsx», «CommunityCommentReportsPage.jsx», «CommunityReportsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * community-reports.css · F00668 · docs/modules/M08.md.
+ */
 .community-report-dialog .community-report-post-title { color: #334155; overflow-wrap: anywhere; }
 .report-deleted-banner { padding:12px 14px; margin-bottom:12px; border:1px solid #fecaca; border-radius:10px; background:#fff1f2; color:#7f1d1d; }
 .report-deleted-tag { display:inline-flex; align-items:center; padding:5px 9px; border-radius:7px; background:#fee2e2; color:#991b1b; font-size:13px; font-weight:700; }

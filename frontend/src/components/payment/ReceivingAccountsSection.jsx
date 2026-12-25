@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý tài khoản.
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «PortalUI.jsx», «MotionUI.jsx», «AssignPropertyAccountDialog.jsx», «BankAccountDialog.jsx», «BankLogo.jsx», «bank-account-helpers.js».
+ * Được tham chiếu từ «SepaySettings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «assignedPropertyNames», «formatSpacedMask», «PaymentBankIdentity», «PaymentAccountQr», «AccountRowOverflowMenu», «handleOutside», «handleEsc».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * ReceivingAccountsSection.jsx · F00364 · docs/modules/M02.md. Các thao tác có thể đi qua A00164, A00107, A00025, A00111.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -44,11 +53,24 @@ import {
 } from '../../services/payment-settings.js';
 import '../../styles/payment-settings.css';
 
+/*
+ * Điểm gọi chính gồm «join», «filter», «account.assignedProperties.map».
+ * Nhận «account» từ bên gọi.
+ * Điểm gọi trong mã gồm «ReceivingAccountsSection».
+ * H01524 được tham chiếu từ ReceivingAccountsSection.
+ */
 function assignedPropertyNames(account) {
   return [...new Set(account.assignedProperties?.map(property => property.name).filter(Boolean))]
     .join(' · ');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!masked || masked === '—'», «digits.length >= 4».
+ * Nhận «masked» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «String», «digits.slice».
+ * Điểm gọi trong mã gồm «ReceivingAccountsSection».
+ * H01525 được tham chiếu từ ReceivingAccountsSection.
+ */
 function formatSpacedMask(masked) {
   if (!masked || masked === '—') return 'Chưa có số tài khoản';
   const digits = String(masked).replace(/\D/g, '');
@@ -58,6 +80,11 @@ function formatSpacedMask(masked) {
   return masked;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «account.bankLogoUrl || account.bankCode || account.bankBin», «isUploadedQr».
+ * Nhận «{ account, isSepayMatch = false }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function PaymentBankIdentity({ account, isSepayMatch = false }) {
   const isUploadedQr = account.setupMethod === 'UPLOADED_QR';
   const bankLabel = account.bankShortName || account.bankName || 'Ảnh mã QR nhận tiền';
@@ -87,10 +114,20 @@ function PaymentBankIdentity({ account, isSepayMatch = false }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «qrImageDataUrl», «!controller.signal.aborted», «!image && !preview».
+ * Nhận «{ account }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [id, qrImageDataUrl]».
+ * Điểm gọi chính gồm «useState», «catch», «then», «bankAccountsApi.qrPreview», «image.startsWith», «test».
+ * Các lời gọi cập nhật gồm «setPreview».
+ * Trả về cây giao diện cho React render.
+ */
 function PaymentAccountQr({ account }) {
+  /* Trạng thái «preview» được cập nhật qua «setPreview» trong «PaymentAccountQr». */
   const [preview, setPreview] = useState(null);
   const { id, qrImageDataUrl } = account;
 
+  /* Hiệu ứng liên quan đến «catch», «then», «bankAccountsApi.qrPreview» khi phụ thuộc thay đổi, gồm «id», «qrImageDataUrl». Hàm trả về phụ trách dọn dẹp. K01740 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (qrImageDataUrl) return undefined;
     const controller = new AbortController();
@@ -129,7 +166,7 @@ function PaymentAccountQr({ account }) {
       <button
         type="button"
         className="ps-btn ps-btn-primary"
-        onClick={() => downloadDataUrlImage(image, `ma-qr-nhan-tien-${id}.${extension}`)}
+        /* onClick của button chuyển tới downloadDataUrlImage. E01914 → H02979. */ onClick={() => downloadDataUrlImage(image, `ma-qr-nhan-tien-${id}.${extension}`)}
       >
         <Download size={15} aria-hidden="true" />
         <span>Tải mã QR</span>
@@ -138,6 +175,13 @@ function PaymentAccountQr({ account }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!open», «settingDefault».
+ * Nhận «{ account, hasProperties, settingDefault, onAssign, onSetDefault, onDeactivate, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [open]».
+ * Điểm gọi chính gồm «useState», «useRef», «document.addEventListener», «formatPaymentAccountTitle».
+ * Trả về cây giao diện cho React render.
+ */
 function AccountRowOverflowMenu({
   account,
   hasProperties,
@@ -146,16 +190,30 @@ function AccountRowOverflowMenu({
   onSetDefault,
   onDeactivate,
 }) {
+  /* Trạng thái «open» được cập nhật qua «setOpen». K01741 · Ban đầu false. true là đang mở, false là đang đóng. Nơi đặt lại gồm handleOutside, handleEsc. */
   const [open, setOpen] = useState(false);
+  /* Giữ «wrapRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const wrapRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «wrapRef.current.contains», «setOpen», «document.addEventListener» khi phụ thuộc thay đổi, gồm «open». Hàm trả về phụ trách dọn dẹp. K01743 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
     if (!open) return undefined;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «wrapRef.current && !wrapRef.current.contains(event.target)».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Điểm gọi chính gồm «wrapRef.current.contains».
+     * Các lời gọi cập nhật gồm «setOpen».
+     */
     const handleOutside = event => {
       if (wrapRef.current && !wrapRef.current.contains(event.target)) {
         setOpen(false);
       }
     };
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «event.key === 'Escape'».
+     * Nhận «event» · sự kiện từ bên gọi.
+     * Các lời gọi cập nhật gồm «setOpen».
+     */
     const handleEsc = event => {
       if (event.key === 'Escape') setOpen(false);
     };
@@ -175,7 +233,7 @@ function AccountRowOverflowMenu({
         aria-label={`Thêm thao tác cho ${formatPaymentAccountTitle(account)}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen(prev => !prev)}
+        /* cập nhật qua setOpen. E01915. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setOpen(prev => !prev)}
       >
         <MoreHorizontal size={16} aria-hidden="true" />
       </button>
@@ -186,7 +244,7 @@ function AccountRowOverflowMenu({
               type="button"
               role="menuitem"
               className="up-more-item"
-              onClick={() => {
+              /* hiển thị phụ thuộc hasProperties · cập nhật qua setOpen. E01916. */ onClick={() => {
                 setOpen(false);
                 onAssign();
               }}
@@ -201,7 +259,7 @@ function AccountRowOverflowMenu({
               role="menuitem"
               className="up-more-item"
               disabled={settingDefault}
-              onClick={() => {
+              /* khóa khi settingDefault · hiển thị phụ thuộc !account.defaultAccount · cập nhật qua setOpen. E01917. */ onClick={() => {
                 setOpen(false);
                 onSetDefault();
               }}
@@ -214,7 +272,7 @@ function AccountRowOverflowMenu({
             type="button"
             role="menuitem"
             className="up-more-item is-danger"
-            onClick={() => {
+            /* hiển thị phụ thuộc open · cập nhật qua setOpen. E01918. */ onClick={() => {
               setOpen(false);
               onDeactivate();
             }}
@@ -228,6 +286,15 @@ function AccountRowOverflowMenu({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(list)», «banks.length === 0», «createSignal > 0».
+ * Nhận «{ sepayLink = null, sepayLoading = false, createSignal = 0, onAccountsMutated, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useCallback []», «useEffect [loadBanks, loadAccounts, loadPropertySettings]», «useEffect [loadAccounts, loadPropertySettings]».
+ * Điểm gọi chính gồm «useToast», «useState», «banksApi.list», «bankAccountsApi.list», «propertyPaymentApi.list», «Promise.all».
+ * Các lời gọi cập nhật gồm «setBanksLoading», «setBanksError», «setBanks», «setAccountsLoading», «setAccountsError», «setAccountsData».
+ * Xử lý lỗi qua «err».
+ * Trả về cây giao diện cho React render.
+ */
 export default function ReceivingAccountsSection({
   sepayLink = null,
   sepayLoading = false,
@@ -236,29 +303,56 @@ export default function ReceivingAccountsSection({
 }) {
   const toast = useToast();
 
+  /* Trạng thái «banks» được cập nhật qua «setBanks» trong «ReceivingAccountsSection». */
   const [banks, setBanks] = useState([]);
+  /* Trạng thái «banksLoading» được cập nhật qua «setBanksLoading» trong «ReceivingAccountsSection». */
   const [banksLoading, setBanksLoading] = useState(true);
+  /* Trạng thái «banksError» được cập nhật qua «setBanksError» trong «ReceivingAccountsSection». */
   const [banksError, setBanksError] = useState('');
+  /* Trạng thái «accountsData» được cập nhật qua «setAccountsData» trong «ReceivingAccountsSection». */
   const [accountsData, setAccountsData] = useState(null);
+  /* Trạng thái «accountsLoading» được cập nhật qua «setAccountsLoading» trong «ReceivingAccountsSection». */
   const [accountsLoading, setAccountsLoading] = useState(true);
+  /* Trạng thái «accountsError» được cập nhật qua «setAccountsError» trong «ReceivingAccountsSection». */
   const [accountsError, setAccountsError] = useState('');
 
+  /* Trạng thái «propOverview» được cập nhật qua «setPropOverview» trong «ReceivingAccountsSection». */
   const [propOverview, setPropOverview] = useState(null);
+  /* Trạng thái «propError» được cập nhật qua «setPropError» trong «ReceivingAccountsSection». */
   const [propError, setPropError] = useState('');
 
+  /* Trạng thái «formDrawer» được cập nhật qua «setFormDrawer» trong «ReceivingAccountsSection». K01753 · Nơi đặt lại gồm openEditDrawer, handleSubmitForm. */
   const [formDrawer, setFormDrawer] = useState(null);
+  /* Trạng thái «formBusy» được cập nhật qua «setFormBusy». K01754 · Nơi đặt lại gồm handleSubmitForm. */
   const [formBusy, setFormBusy] = useState(false);
+  /* Trạng thái «formError» được cập nhật qua «setFormError» trong «ReceivingAccountsSection». K01755 · Nơi đặt lại gồm openEditDrawer, handleSubmitForm. */
   const [formError, setFormError] = useState('');
 
+  /* Trạng thái «assignModal» được cập nhật qua «setAssignModal». K01756 · Nơi đặt lại gồm openAssignModal, handleSavePropertyAssignment. */
   const [assignModal, setAssignModal] = useState(null);
+  /* Trạng thái «assignBusy» được cập nhật qua «setAssignBusy». K01757 · Nơi đặt lại gồm handleSavePropertyAssignment. */
   const [assignBusy, setAssignBusy] = useState(false);
+  /* Trạng thái «assignError» được cập nhật qua «setAssignError». K01758 · Nơi đặt lại gồm openAssignModal, handleSavePropertyAssignment. */
   const [assignError, setAssignError] = useState('');
 
+  /* Trạng thái «detailDrawer» được cập nhật qua «setDetailDrawer». K01759 · Nơi đặt lại gồm openDetail. */
   const [detailDrawer, setDetailDrawer] = useState(null);
+  /* Trạng thái «deactivateModal» được cập nhật qua «setDeactivateModal». K01760 · Nơi đặt lại gồm openDeactivateModal, handleConfirmDeactivate. */
   const [deactivateModal, setDeactivateModal] = useState(null);
+  /* Trạng thái «settingDefaultId» được cập nhật qua «setSettingDefaultId». K01761 · Nơi đặt lại gồm handleSetDefault. */
   const [settingDefaultId, setSettingDefaultId] = useState(null);
+  /* Trạng thái «copiedKey» được cập nhật qua «setCopiedKey». K01762 · Nơi đặt lại gồm handleCopy. */
   const [copiedKey, setCopiedKey] = useState('');
 
+  /* Giữ tham chiếu hàm «loadBanks» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «Array.isArray(list)».
+   * Điểm gọi chính gồm «banksApi.list».
+   * Các lời gọi cập nhật gồm «setBanksLoading», «setBanksError», «setBanks».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «ReceivingAccountsSection», «openCreateDrawer», «openEditDrawer».
+   * K01763 · Đường gọi có thể tới A00025.
+   */
   const loadBanks = useCallback(async () => {
     setBanksLoading(true);
     setBanksError('');
@@ -272,6 +366,14 @@ export default function ReceivingAccountsSection({
     }
   }, []);
 
+  /* Giữ tham chiếu hàm «loadAccounts» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «bankAccountsApi.list».
+   * Các lời gọi cập nhật gồm «setAccountsLoading», «setAccountsError», «setAccountsData».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «ReceivingAccountsSection», «refresh», «refreshAccountsAndProperties».
+   * K01764 · Đường gọi có thể tới A00107.
+   */
   const loadAccounts = useCallback(async () => {
     setAccountsLoading(true);
     setAccountsError('');
@@ -285,6 +387,14 @@ export default function ReceivingAccountsSection({
     }
   }, []);
 
+  /* Giữ tham chiếu hàm «loadPropertySettings» với danh sách phụ thuộc rỗng. */
+  /*
+   * Điểm gọi chính gồm «propertyPaymentApi.list».
+   * Các lời gọi cập nhật gồm «setPropError», «setPropOverview».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «ReceivingAccountsSection», «refresh», «refreshAccountsAndProperties».
+   * K01765 · Đường gọi có thể tới A00164.
+   */
   const loadPropertySettings = useCallback(async () => {
     setPropError('');
     try {
@@ -295,33 +405,57 @@ export default function ReceivingAccountsSection({
     }
   }, []);
 
+  /* Hiệu ứng liên quan đến «Promise.all», «loadBanks», «loadAccounts» khi phụ thuộc thay đổi, gồm «loadBanks», «loadAccounts», «loadPropertySettings». */
   useEffect(() => {
     void Promise.all([loadBanks(), loadAccounts(), loadPropertySettings()]);
   }, [loadBanks, loadAccounts, loadPropertySettings]);
 
+  /* Hiệu ứng liên quan đến «Promise.all», «loadAccounts», «loadPropertySettings» khi phụ thuộc thay đổi, gồm «loadAccounts», «loadPropertySettings». Hàm trả về phụ trách dọn dẹp. K01767 · Có nhánh dọn tài nguyên qua window.removeEventListener. */
   useEffect(() => {
+    /* Điểm gọi chính gồm «Promise.all», «loadAccounts», «loadPropertySettings». */
     const refresh = () => void Promise.all([loadAccounts(), loadPropertySettings()]);
     window.addEventListener('hlrcs:sepay-updated', refresh);
     return () => window.removeEventListener('hlrcs:sepay-updated', refresh);
   }, [loadAccounts, loadPropertySettings]);
 
+  /* Giữ tham chiếu hàm «openCreateDrawer» khi phụ thuộc thay đổi, gồm «banks.length», «loadBanks». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «banks.length === 0».
+   * Điểm gọi chính gồm «loadBanks».
+   * Các lời gọi cập nhật gồm «setFormError», «setFormDrawer».
+   * Điểm gọi trong mã gồm «ReceivingAccountsSection».
+   */
   const openCreateDrawer = useCallback(() => {
     if (banks.length === 0) void loadBanks();
     setFormError('');
     setFormDrawer({ mode: 'create', account: null });
   }, [banks.length, loadBanks]);
 
+  /* Hiệu ứng liên quan đến «openCreateDrawer» khi phụ thuộc thay đổi, gồm «createSignal», «openCreateDrawer». */
   useEffect(() => {
     if (createSignal > 0) {
       openCreateDrawer();
     }
   }, [createSignal, openCreateDrawer]);
 
+  /*
+   * Điểm gọi chính gồm «Promise.all», «loadAccounts», «loadPropertySettings», «onAccountsMutated».
+   * Điểm gọi trong mã gồm «handleSavePropertyAssignment», «handleSubmitForm», «handleSetDefault».
+   * H01537 được tham chiếu từ handleSavePropertyAssignment, handleSubmitForm.
+   */
   const refreshAccountsAndProperties = async () => {
     await Promise.all([loadAccounts(), loadPropertySettings()]);
     onAccountsMutated?.();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!value».
+   * Nhận «value», «key» từ bên gọi.
+   * Điểm gọi chính gồm «navigator.clipboard.writeText», «toast», «window.setTimeout».
+   * Các lời gọi cập nhật gồm «setCopiedKey».
+   * Xử lý lỗi qua «catch».
+   * H01538 nhận thao tác từ E01935.
+   */
   const handleCopy = async (value, key) => {
     if (!value) return;
     try {
@@ -334,6 +468,14 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «banks.length === 0».
+   * Nhận «summary» từ bên gọi.
+   * Điểm gọi chính gồm «loadBanks», «bankAccountsApi.detail», «toast».
+   * Các lời gọi cập nhật gồm «setFormError», «setFormDrawer».
+   * Xử lý lỗi qua «err».
+   * H01539 nhận thao tác từ E01925.
+   */
   const openEditDrawer = async summary => {
     if (banks.length === 0) void loadBanks();
     setFormError('');
@@ -345,11 +487,25 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Xử lý «openAssignModal» trong phạm vi tài khoản.
+   * Nhận «{ accountId = null, propertyIds = null } = {}» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setAssignError», «setAssignModal».
+   * H01540 nhận thao tác từ E01919, E01921, E01926.
+   */
   const openAssignModal = ({ accountId = null, propertyIds = null } = {}) => {
     setAssignError('');
     setAssignModal({ accountId, propertyIds });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «assignBusy || !propertyIds?.length || !bankAccountId», «propertyIds.length === 1».
+   * Nhận «{ propertyIds, bankAccountId }» từ bên gọi.
+   * Điểm gọi chính gồm «propertyPaymentApi.updateSingle», «propertyPaymentApi.updateBulk», «toast», «refreshAccountsAndProperties».
+   * Các lời gọi cập nhật gồm «setAssignBusy», «setAssignError», «setAssignModal».
+   * Xử lý lỗi qua «err».
+   * H01541 nhận thao tác từ E01929.
+   */
   const handleSavePropertyAssignment = async ({ propertyIds, bankAccountId }) => {
     if (assignBusy || !propertyIds?.length || !bankAccountId) return;
     setAssignBusy(true);
@@ -384,6 +540,14 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «formBusy», «formDrawer?.mode === 'edit' && formDrawer.account?.id».
+   * Nhận «payload» từ bên gọi.
+   * Điểm gọi chính gồm «bankAccountsApi.update», «toast», «bankAccountsApi.create», «refreshAccountsAndProperties».
+   * Các lời gọi cập nhật gồm «setFormBusy», «setFormError», «setFormDrawer».
+   * Xử lý lỗi qua «err».
+   * H01542 nhận thao tác từ E01933.
+   */
   const handleSubmitForm = async payload => {
     if (formBusy) return;
     setFormBusy(true);
@@ -407,6 +571,14 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «settingDefaultId != null».
+   * Nhận «summary» từ bên gọi.
+   * Điểm gọi chính gồm «bankAccountsApi.setDefault», «toast», «refreshAccountsAndProperties».
+   * Các lời gọi cập nhật gồm «setSettingDefaultId».
+   * Xử lý lỗi qua «err».
+   * H01543 nhận thao tác từ E01927.
+   */
   const handleSetDefault = async summary => {
     if (settingDefaultId != null) return;
     setSettingDefaultId(summary.id);
@@ -421,6 +593,14 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «current === pending».
+   * Nhận «summary» từ bên gọi.
+   * Điểm gọi chính gồm «bankAccountsApi.detail».
+   * Các lời gọi cập nhật gồm «setDetailDrawer».
+   * Xử lý lỗi qua «err».
+   * H01544 nhận thao tác từ E01924.
+   */
   const openDetail = async summary => {
     const pending = { loading: true };
     setDetailDrawer(pending);
@@ -436,6 +616,13 @@ export default function ReceivingAccountsSection({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «hasCustomProps», «otherActive.length > 0», «otherActive[0]».
+   * Nhận «summary» từ bên gọi.
+   * Điểm gọi chính gồm «filter», «some», «String».
+   * Các lời gọi cập nhật gồm «setDeactivateModal».
+   * H01545 nhận thao tác từ E01928.
+   */
   const openDeactivateModal = summary => {
     const otherActive = (accountsData?.accounts || []).filter(
       a => a.status === 'ACTIVE' && a.id !== summary.id
@@ -452,6 +639,13 @@ export default function ReceivingAccountsSection({
     });
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!deactivateModal || deactivateModal.busy», «deactivateModal.mode === 'REPLACE' && deactivateModal.replacementId», «deactivateModal.mode === 'SWITCH_DEFAULT'».
+   * Điểm gọi chính gồm «Number», «bankAccountsApi.deactivate», «toast», «refreshAccountsAndProperties».
+   * Các lời gọi cập nhật gồm «setDeactivateModal».
+   * Xử lý lỗi qua «err».
+   * H01546 nhận thao tác từ E01942.
+   */
   const handleConfirmDeactivate = async () => {
     if (!deactivateModal || deactivateModal.busy) return;
     setDeactivateModal(prev => ({ ...prev, busy: true, error: '' }));
@@ -493,6 +687,12 @@ export default function ReceivingAccountsSection({
 
   // Order assigned active accounts first, then unassigned active, then inactive
   const orderedAccounts = [...accounts].sort((a, b) => {
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «item.status !== 'ACTIVE'», «(item.assignedProperties?.length || 0) > 0».
+     * Nhận «item» từ bên gọi.
+     * Điểm gọi trong mã gồm «ReceivingAccountsSection».
+     * H01547 được tham chiếu từ ReceivingAccountsSection.
+     */
     const rank = item => {
       if (item.status !== 'ACTIVE') return 2;
       return (item.assignedProperties?.length || 0) > 0 ? 0 : 1;
@@ -630,7 +830,7 @@ export default function ReceivingAccountsSection({
           <button
             type="button"
             className="sp-btn sp-btn-sm sp-btn-primary"
-            onClick={() =>
+            /* hiển thị phụ thuộc !accountsLoading && unconfiguredProperties.length > 0 && activeAccounts.length > 0 · cập nhật qua setAssignError, setAssignModal. E01919 → H01540. */ onClick={() =>
               openAssignModal({
                 propertyIds: unconfiguredProperties.map(p => p.propertyId),
               })
@@ -645,7 +845,7 @@ export default function ReceivingAccountsSection({
       {propError && (
         <div className="ps-banner is-warn" role="alert">
           <span>{propError}</span>
-          <button type="button" className="ps-btn ps-btn-sm" onClick={loadPropertySettings}>
+          <button type="button" className="ps-btn ps-btn-sm" /* «Thử lại» · hiển thị phụ thuộc propError · có thể gọi GET /api/host/properties/payment-settings · cập nhật qua setPropError, setPropOverview. E01920 → H01534. Đích có thể có A00164. */ onClick={loadPropertySettings}>
             Thử lại
           </button>
         </div>
@@ -670,7 +870,7 @@ export default function ReceivingAccountsSection({
             <button
               type="button"
               className="sp-btn sp-btn-primary sp-btn-sm"
-              onClick={() => openAssignModal()}
+              /* hiển thị phụ thuộc propertiesList.length > 0 && activeAccounts.length > 0 · cập nhật qua setAssignError, setAssignModal. E01921 → H01540. */ onClick={() => openAssignModal()}
             >
               <Plus size={15} aria-hidden="true" />
               <span>Gán nhà trọ cho tài khoản</span>
@@ -689,7 +889,7 @@ export default function ReceivingAccountsSection({
               <AlertTriangle size={16} aria-hidden="true" />
               <p>{accountsError}</p>
             </div>
-            <button type="button" className="sp-btn sp-btn-sm" onClick={loadAccounts}>
+            <button type="button" className="sp-btn sp-btn-sm" /* «Thử lại» · hiển thị phụ thuộc nhánh của accountsError · có thể gọi GET /api/host/payment-accounts · cập nhật qua setAccountsLoading, setAccountsError, setAccountsData. E01922 → H01533. Đích có thể có A00107. */ onClick={loadAccounts}>
               Thử lại
             </button>
           </div>
@@ -702,7 +902,7 @@ export default function ReceivingAccountsSection({
             <p>
               Thêm tài khoản ngân hàng để gán cho từng nhà trọ nhận tiền đặt cọc và hóa đơn, hoặc liên kết SePay cá nhân bên dưới để tự động đồng bộ tài khoản.
             </p>
-            <MotionButton type="button" className="sp-btn sp-btn-primary" onClick={openCreateDrawer}>
+            <MotionButton type="button" className="sp-btn sp-btn-primary" /* hiển thị phụ thuộc nhánh của orderedAccounts.length === 0 · xét banks.length === 0 · cập nhật qua setFormError, setFormDrawer. E01923 → H01536. Đích có thể có A00025. */ onClick={openCreateDrawer}>
               <Plus size={15} aria-hidden="true" />
               <span>Thêm tài khoản</span>
             </MotionButton>
@@ -821,7 +1021,7 @@ export default function ReceivingAccountsSection({
                     <button
                       type="button"
                       className="up-row-action-btn"
-                      onClick={() => openDetail(acc)}
+                      /* hiển thị phụ thuộc nhánh của orderedAccounts.length === 0 · xét current === pending · có thể gọi GET /api/host/payment-accounts/{} · cập nhật qua setDetailDrawer. E01924 → H01544. Đích có thể có A00111. */ onClick={() => openDetail(acc)}
                     >
                       <Eye size={14} aria-hidden="true" />
                       <span>Chi tiết</span>
@@ -831,7 +1031,7 @@ export default function ReceivingAccountsSection({
                         <button
                           type="button"
                           className="up-row-action-btn"
-                          onClick={() => openEditDrawer(acc)}
+                          /* hiển thị phụ thuộc active · xét banks.length === 0 · có thể gọi GET /api/host/payment-accounts/{} · cập nhật qua setFormError, setFormDrawer. E01925 → H01539. Đích có thể có A00111, A00025. */ onClick={() => openEditDrawer(acc)}
                         >
                           <Edit3 size={14} aria-hidden="true" />
                           <span>Sửa</span>
@@ -840,9 +1040,9 @@ export default function ReceivingAccountsSection({
                           account={acc}
                           hasProperties={propertiesList.length > 0}
                           settingDefault={settingDefaultId === acc.id}
-                          onAssign={() => openAssignModal({ accountId: acc.id })}
-                          onSetDefault={() => handleSetDefault(acc)}
-                          onDeactivate={() => openDeactivateModal(acc)}
+                          /* hiển thị phụ thuộc active · cập nhật qua setAssignError, setAssignModal. E01926 → H01540. */ onAssign={() => openAssignModal({ accountId: acc.id })}
+                          /* hiển thị phụ thuộc active · xét settingDefaultId != null · có thể gọi PATCH /api/host/payment-accounts/{}/default, GET /api/host/payment-accounts · cập nhật qua setSettingDefaultId. E01927 → H01543. Đích có thể có A00115, A00107, A00164. */ onSetDefault={() => handleSetDefault(acc)}
+                          /* hiển thị phụ thuộc active · xét hasCustomProps · cập nhật qua setDeactivateModal. E01928 → H01545. */ onDeactivate={() => openDeactivateModal(acc)}
                         />
                       </>
                     )}
@@ -864,8 +1064,8 @@ export default function ReceivingAccountsSection({
         initialPropertyIds={assignModal?.propertyIds ?? null}
         saving={assignBusy}
         error={assignError}
-        onSave={handleSavePropertyAssignment}
-        onClose={() => {
+        /* xét assignBusy || !propertyIds?.length || !bankAccountId · có thể gọi PUT /api/host/properties/{}/payment-settings, PUT /api/host/properties/payment-settings/bulk · cập nhật qua setAssignBusy, setAssignError, setAssignModal. E01929 → H01541. Đích có thể có A00165, A00166, A00107. */ onSave={handleSavePropertyAssignment}
+        /* cập nhật qua setAssignModal. E01930. */ onClose={() => {
           if (!assignBusy) setAssignModal(null);
         }}
       />
@@ -878,12 +1078,12 @@ export default function ReceivingAccountsSection({
         banks={banks}
         banksLoading={banksLoading}
         banksError={banksError}
-        onRetryBanks={loadBanks}
+        /* xét Array.isArray(list) · cập nhật qua setBanksLoading, setBanksError, setBanks. E01931 → H01532. Đích có thể có A00025. */ onRetryBanks={loadBanks}
         properties={propertiesList}
         busy={formBusy}
         error={formError}
-        onClose={() => setFormDrawer(null)}
-        onSubmit={handleSubmitForm}
+        /* cập nhật qua setFormDrawer. E01932. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setFormDrawer(null)}
+        /* xét formBusy · có thể gọi PUT /api/host/payment-accounts/{}, POST /api/host/payment-accounts · cập nhật qua setFormBusy, setFormError, setFormDrawer. E01933 → H01542. Đích có thể có A00113, A00109, A00107. */ onSubmit={handleSubmitForm}
       />
 
       {/* DETAIL DRAWER */}
@@ -893,7 +1093,7 @@ export default function ReceivingAccountsSection({
           size="md"
           kicker="Chi tiết tài khoản thanh toán"
           title={detailAccount ? formatPaymentAccountTitle(detailAccount) : 'Tài khoản thanh toán'}
-          onClose={() => setDetailDrawer(null)}
+          /* hiển thị phụ thuộc detailDrawer · cập nhật qua setDetailDrawer. E01934. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDetailDrawer(null)}
         >
           {detailDrawer.loading ? (
             <div style={{ display: 'grid', gap: 10 }}>
@@ -932,7 +1132,7 @@ export default function ReceivingAccountsSection({
                         type="button"
                         className="ps-btn ps-btn-sm ps-btn-ghost"
                         aria-label="Sao chép số tài khoản"
-                        onClick={() => handleCopy(detailAccount.accountNumber, 'detail-acc')}
+                        /* «Sao chép số tài khoản» · hiển thị phụ thuộc nhánh của detailAccount.accountNumber · xét !value · cập nhật qua setCopiedKey. E01935 → H01538. */ onClick={() => handleCopy(detailAccount.accountNumber, 'detail-acc')}
                       >
                         {copiedKey === 'detail-acc' ? <Check size={13} /> : <Copy size={13} />}
                       </button>
@@ -997,7 +1197,7 @@ export default function ReceivingAccountsSection({
       {deactivateModal && (
         <Modal
           title="Xác nhận ngừng sử dụng tài khoản"
-          onClose={deactivateModal.busy ? undefined : () => setDeactivateModal(null)}
+          /* «Xác nhận ngừng sử dụng tài khoản» · hiển thị phụ thuộc deactivateModal. E01936. */ onClose={deactivateModal.busy ? undefined : () => setDeactivateModal(null)}
           className="ps-modal"
         >
           <div className="ps-form-stack">
@@ -1035,7 +1235,7 @@ export default function ReceivingAccountsSection({
                       type="radio"
                       name="deactivateMode"
                       checked={deactivateModal.mode === 'REPLACE'}
-                      onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'REPLACE' }))}
+                      /* «deactivateMode» · hiển thị phụ thuộc deactivateModal.otherActive.length > 0 · cập nhật qua setDeactivateModal. E01937. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'REPLACE' }))}
                     />
                     <div style={{ flex: 1 }}>
                       <strong style={{ display: 'block', fontSize: '0.86rem' }}>
@@ -1046,7 +1246,7 @@ export default function ReceivingAccountsSection({
                           className="ps-select"
                           style={{ marginTop: 6 }}
                           value={deactivateModal.replacementId}
-                          onChange={e =>
+                          /* hiển thị phụ thuộc deactivateModal.mode === 'REPLACE' · cập nhật qua setDeactivateModal. E01938. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e =>
                             setDeactivateModal(prev => ({ ...prev, replacementId: e.target.value }))
                           }
                         >
@@ -1067,7 +1267,7 @@ export default function ReceivingAccountsSection({
                     type="radio"
                     name="deactivateMode"
                     checked={deactivateModal.mode === 'SWITCH_DEFAULT'}
-                    onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'SWITCH_DEFAULT' }))}
+                    /* «deactivateMode» · hiển thị phụ thuộc deactivateModal.hasCustomProps · cập nhật qua setDeactivateModal. E01939. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'SWITCH_DEFAULT' }))}
                   />
                   <div>
                     <strong style={{ display: 'block', fontSize: '0.86rem' }}>
@@ -1084,7 +1284,7 @@ export default function ReceivingAccountsSection({
                     type="radio"
                     name="deactivateMode"
                     checked={deactivateModal.mode === 'FORCE'}
-                    onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'FORCE' }))}
+                    /* «deactivateMode» · hiển thị phụ thuộc deactivateModal.hasCustomProps · cập nhật qua setDeactivateModal. E01940. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={() => setDeactivateModal(prev => ({ ...prev, mode: 'FORCE' }))}
                   />
                   <div>
                     <strong style={{ display: 'block', fontSize: '0.86rem' }}>
@@ -1109,7 +1309,7 @@ export default function ReceivingAccountsSection({
                 type="button"
                 className="ps-btn"
                 disabled={deactivateModal.busy}
-                onClick={() => setDeactivateModal(null)}
+                /* «Hủy» · khóa khi deactivateModal.busy · hiển thị phụ thuộc deactivateModal · cập nhật qua setDeactivateModal. E01941. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDeactivateModal(null)}
               >
                 Hủy
               </button>
@@ -1117,7 +1317,7 @@ export default function ReceivingAccountsSection({
                 type="button"
                 className="ps-btn ps-btn-danger"
                 disabled={deactivateModal.busy}
-                onClick={handleConfirmDeactivate}
+                /* khóa khi deactivateModal.busy · hiển thị phụ thuộc deactivateModal · xét !deactivateModal || deactivateModal.busy · có thể gọi PATCH /api/host/payment-accounts/{}/deactivate, GET /api/host/payment-accounts · cập nhật qua setDeactivateModal. E01942 → H01546. Đích có thể có A00117, A00107, A00164. */ onClick={handleConfirmDeactivate}
               >
                 {deactivateModal.busy ? <LoaderCircle size={14} className="spin" /> : <PowerOff size={14} />}
                 <span>Xác nhận ngừng sử dụng</span>

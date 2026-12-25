@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác chủ trọ · phòng · loại cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «host-room-types.ts», «host.ts».
+ * Được tham chiếu từ «room-type.tsx», «contract-wizard-steps.tsx», «room-type-editor-sheets.tsx», «room-type-photo-editor.tsx», «host-type-upload.ts», «host-type-upload.web.ts». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomTypeAmenityGroup», «RoomTypeServiceFeeKey», «RoomTypeServiceFeeMeta», «ExistingRoomTypeImage», «NewRoomTypePhoto», «RoomTypeEditorDraft», «RoomTypeUpdatePayload».
+ * host-room-type-editor.ts · F01161 · docs/modules/M05.md.
+ */
 import type { HostRoomType } from './host';
 import {
   ROOM_AMENITY_LABELS,
@@ -15,6 +23,7 @@ export const ROOM_TYPE_MAX_AMOUNT = 999_999_999;
 export const ALLOWED_ROOM_PHOTO_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const VALID_AMENITY_KEYS = new Set(Object.keys(ROOM_AMENITY_LABELS));
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại · nhóm. */
 export interface RoomTypeAmenityGroup {
   id: 'space' | 'living' | 'kitchenBath';
   title: string;
@@ -61,12 +70,14 @@ export const ROOM_TYPE_AMENITY_GROUPS: readonly RoomTypeAmenityGroup[] = [
   },
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại · dịch vụ · phí. */
 export type RoomTypeServiceFeeKey =
   | 'electricityPrice'
   | 'waterPrice'
   | 'internetPrice'
   | 'servicePrice';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại · dịch vụ · phí. */
 export interface RoomTypeServiceFeeMeta {
   key: RoomTypeServiceFeeKey;
   label: string;
@@ -106,12 +117,14 @@ export const ROOM_TYPE_SERVICE_FEES: readonly RoomTypeServiceFeeMeta[] = [
   },
 ];
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface ExistingRoomTypeImage {
   imageId: number;
   fileName: string;
   markedForDeletion: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface NewRoomTypePhoto {
   id: string;
   uri: string;
@@ -123,6 +136,7 @@ export interface NewRoomTypePhoto {
   error?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeEditorDraft {
   roomType: string;
   areaSqm: string;
@@ -140,6 +154,7 @@ export interface RoomTypeEditorDraft {
   newPhotos: NewRoomTypePhoto[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface RoomTypeUpdatePayload {
   propertyId: number;
   roomType: string;
@@ -157,6 +172,7 @@ export interface RoomTypeUpdatePayload {
   retainedImageIds: number[];
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export type RoomTypeEditorErrorKey =
   | 'roomType'
   | 'areaSqm'
@@ -172,8 +188,10 @@ export type RoomTypeEditorErrorKey =
   | 'servicePrice'
   | 'photos';
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export type RoomTypeEditorErrors = Partial<Record<RoomTypeEditorErrorKey, string>>;
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export interface ActiveRoomTypePhotosSummary {
   retained: ExistingRoomTypeImage[];
   markedRemoved: ExistingRoomTypeImage[];
@@ -185,6 +203,7 @@ export interface ActiveRoomTypePhotosSummary {
   hasErrorPhotos: boolean;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho phòng · loại. */
 export type RoomTypeDeleteEvaluation =
   | {
       status: 'BLOCKED_PERMISSION';
@@ -208,6 +227,12 @@ export type RoomTypeDeleteEvaluation =
       imageCount: number;
     };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «!/^\d+$/.test(trimmed)».
+ * Nhận «rawDigits: string» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «trimmed.replace», «normalized.replace».
+ * Điểm gọi trong mã gồm «formatDepositHint», «formatServiceFeeHint».
+ */
 /**
  * Hermes-safe integer grouping (no Intl.NumberFormat(BigInt) dependency).
  * Preserves exact integer digits without rounding.
@@ -220,6 +245,11 @@ export function formatVndIntegerInput(rawDigits: string): string {
   return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!raw.trim()», «/^\s*-/.test(raw)», «digits».
+ * Nhận «text: string» từ bên gọi.
+ * Điểm gọi chính gồm «String», «raw.trim», «test», «raw.replace», «digits.replace».
+ */
 /**
  * Extracts raw integer digits from a formatted VND text input.
  * Preserves empty string as '' and '0' as '0' without coercing blank to zero.
@@ -237,6 +267,12 @@ export function parseVndDigitsInput(text: string): string {
   return digits.replace(/^0+(?=\d)/, '');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «parts.length <= 1».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «String», «normalized.split», «slice», «join», «parts.slice».
+ * H05286 nhận thao tác từ E04258.
+ */
 export function sanitizeAreaInput(raw: string): string {
   const normalized = String(raw ?? '').replace(/,/g, '.').replace(/[^0-9.]/g, '');
   const parts = normalized.split('.');
@@ -244,16 +280,29 @@ export function sanitizeAreaInput(raw: string): string {
   return `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
 }
 
+/*
+ * Điểm gọi chính gồm «slice», «replace», «String».
+ * Nhận «raw: string» từ bên gọi.
+ * H05287 nhận thao tác từ E04260.
+ */
 export function sanitizeCapacityInput(raw: string): string {
   return String(raw ?? '').replace(/[^0-9]/g, '').slice(0, 2);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «value == null || !Number.isFinite(value)», «integer».
+ * Nhận «value: number | null | undefined», «integer = true» từ bên gọi.
+ * Điểm gọi chính gồm «String».
+ * Điểm gọi trong mã gồm «createRoomTypeEditorDraft».
+ * H05288 được tham chiếu từ createRoomTypeEditorDraft.
+ */
 function numericToDraftString(value: number | null | undefined, integer = true): string {
   if (value == null || !Number.isFinite(value)) return '';
   if (integer) return String(Math.trunc(value));
   return String(value);
 }
 
+/* Tạo hoặc ghi nhận «createEmptyRoomTypeEditorDraft» trong phạm vi phòng · loại. */
 export function createEmptyRoomTypeEditorDraft(): RoomTypeEditorDraft {
   return {
     roomType: '',
@@ -273,6 +322,11 @@ export function createEmptyRoomTypeEditorDraft(): RoomTypeEditorDraft {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «map», «sort», «filter», «VALID_AMENITY_KEYS.has», «numericToDraftString».
+ * Nhận «source: HostRoomType» từ bên gọi.
+ * H05290 được tham chiếu từ RoomTypeEditorContent, handleSave.
+ */
 export function createRoomTypeEditorDraft(source: HostRoomType): RoomTypeEditorDraft {
   const sortedImages = [...(source.images || [])]
     .sort((a, b) => a.imageId - b.imageId)
@@ -304,6 +358,13 @@ export function createRoomTypeEditorDraft(source: HostRoomType): RoomTypeEditorD
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «retained.length > 0», «newPhotos.length > 0».
+ * Nhận «draft: RoomTypeEditorDraft» từ bên gọi.
+ * Điểm gọi chính gồm «sort», «draft.existingImages.filter», «newPhotos.some».
+ * Điểm gọi trong mã gồm «validateRoomTypeEditorDraft».
+ * H05291 được tham chiếu từ RoomTypeEditorContent, RoomTypePhotoEditor.
+ */
 export function activeRoomTypePhotos(draft: RoomTypeEditorDraft): ActiveRoomTypePhotosSummary {
   const retained = draft.existingImages
     .filter(img => !img.markedForDeletion)
@@ -334,12 +395,25 @@ export function activeRoomTypePhotos(draft: RoomTypeEditorDraft): ActiveRoomType
   };
 }
 
+/*
+ * Điểm gọi chính gồm «join», «sort», «keys.filter», «VALID_AMENITY_KEYS.has».
+ * Nhận «keys: readonly string[]» từ bên gọi.
+ * Điểm gọi trong mã gồm «isRoomTypeDraftDirty».
+ * H05292 được tham chiếu từ isRoomTypeDraftDirty.
+ */
 function normalizeAmenitiesKey(keys: readonly string[]): string {
   return Array.from(new Set(keys.filter(key => VALID_AMENITY_KEYS.has(key))))
     .sort()
     .join(',');
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «Number.isFinite(num)».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «replace», «raw.trim», «Number», «String», «num.toFixed».
+ * Điểm gọi trong mã gồm «isRoomTypeDraftDirty».
+ * H05293 được tham chiếu từ isRoomTypeDraftDirty.
+ */
 function normalizeDecimalForComparison(raw: string): string {
   const trimmed = raw.trim().replace(',', '.');
   if (!trimmed) return '';
@@ -347,6 +421,13 @@ function normalizeDecimalForComparison(raw: string): string {
   return Number.isFinite(num) ? String(Number(num.toFixed(2))) : trimmed;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «!/^\d+$/.test(trimmed)».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «test», «String», «Number».
+ * Điểm gọi trong mã gồm «isRoomTypeDraftDirty».
+ * H05294 được tham chiếu từ isRoomTypeDraftDirty.
+ */
 function normalizeOptionalIntForComparison(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -354,6 +435,12 @@ function normalizeOptionalIntForComparison(raw: string): string {
   return String(Number(trimmed));
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «draft.roomType.trim() !== baseline.roomType.trim()», «normalizeDecimalForComparison(draft.areaSqm) !== normalizeDecimalForComparison(baseline.areaSqm)», «biểu thức tại chỗ».
+ * Nhận «draft: RoomTypeEditorDraft», «baseline: RoomTypeEditorDraft» từ bên gọi.
+ * Điểm gọi chính gồm «draft.roomType.trim», «baseline.roomType.trim», «normalizeDecimalForComparison», «normalizeOptionalIntForComparison», «draft.description.trim», «baseline.description.trim».
+ * H05295 được tham chiếu từ RoomTypeEditorContent, handleSave.
+ */
 export function isRoomTypeDraftDirty(
   draft: RoomTypeEditorDraft,
   baseline: RoomTypeEditorDraft
@@ -419,6 +506,13 @@ export function isRoomTypeDraftDirty(
   return false;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «trimmed.startsWith('-')», «!/^\d+$/.test(trimmed)».
+ * Nhận «raw: string», «label: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «trimmed.startsWith», «test», «Number».
+ * Điểm gọi trong mã gồm «validateRoomTypeEditorDraft».
+ * H05296 được tham chiếu từ validateRoomTypeEditorDraft.
+ */
 function validateOptionalNonNegativeVnd(raw: string, label: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
@@ -435,6 +529,13 @@ function validateOptionalNonNegativeVnd(raw: string, label: string): string | un
   return undefined;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «name.length < ROOM_TYPE_MIN_NAME_LENGTH || name.length > ROOM_TYPE_MAX_NAME_LENGTH», «options?.siblingRoomTypes?.length», «duplicated».
+ * Nhận «draft: RoomTypeEditorDraft», «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «draft.roomType.trim», «name.toLowerCase», «options.siblingRoomTypes.some», «toLowerCase», «sibling.roomType.trim», «replace».
+ * Xử lý lỗi qua «catch».
+ * H05297 được tham chiếu từ RoomTypeEditorContent, handleSave.
+ */
 export function validateRoomTypeEditorDraft(
   draft: RoomTypeEditorDraft,
   options?: {
@@ -550,12 +651,24 @@ export function validateRoomTypeEditorDraft(
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed».
+ * Nhận «raw: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «Number».
+ * Điểm gọi trong mã gồm «buildRoomTypeUpdatePayload».
+ * H05298 được tham chiếu từ buildRoomTypeUpdatePayload.
+ */
 function parseOptionalIntValue(raw: string): number | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   return Number(trimmed);
 }
 
+/*
+ * Điểm gọi chính gồm «sort», «map», «draft.existingImages.filter», «draft.amenities.filter», «VALID_AMENITY_KEYS.has», «Number».
+ * Nhận «propertyId: number», «draft: RoomTypeEditorDraft» từ bên gọi.
+ * H05299 được tham chiếu từ handleSave.
+ */
 export function buildRoomTypeUpdatePayload(
   propertyId: number,
   draft: RoomTypeEditorDraft
@@ -590,6 +703,12 @@ export function buildRoomTypeUpdatePayload(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «validPrice», «trimmed.startsWith('-') || !/^\d+$/.test(trimmed)».
+ * Nhận «depositRaw: string», «priceRaw: string» từ bên gọi.
+ * Điểm gọi chính gồm «depositRaw.trim», «test», «priceRaw.trim», «Number», «formatVndIntegerInput», «trimmed.startsWith».
+ * H05300 được tham chiếu từ RoomTypeEditorContent.
+ */
 export function formatDepositHint(
   depositRaw: string,
   priceRaw: string
@@ -617,6 +736,12 @@ export function formatDepositHint(
   return { text: `${formatVndIntegerInput(trimmed)} đ`, tone: 'active' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «trimmed.startsWith('-') || !/^\d+$/.test(trimmed)», «num === 0».
+ * Nhận «raw: string», «unit: string» từ bên gọi.
+ * Điểm gọi chính gồm «raw.trim», «trimmed.startsWith», «test», «Number», «formatVndIntegerInput».
+ * H05301 được tham chiếu từ RoomTypeEditorContent.
+ */
 export function formatServiceFeeHint(
   raw: string,
   unit: string
@@ -638,6 +763,12 @@ export function formatServiceFeeHint(
   return { text: `${formatVndIntegerInput(trimmed)} ${unit}`, tone: 'active' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!keyword», «matchedKeys.length > 0».
+ * Nhận «query: string» từ bên gọi.
+ * Điểm gọi chính gồm «foldVietnamese», «query.trim», «ROOM_TYPE_AMENITY_GROUPS.map», «group.keys.filter», «includes», «filtered.push».
+ * H05302 được tham chiếu từ RoomTypeAmenitiesSheetContent.
+ */
 export function filterAmenityGroups(query: string): RoomTypeAmenityGroup[] {
   const keyword = foldVietnamese(query.trim());
   if (!keyword) {
@@ -656,6 +787,11 @@ export function filterAmenityGroups(query: string): RoomTypeAmenityGroup[] {
   return filtered;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «errors[key]».
+ * Nhận «errors: RoomTypeEditorErrors» từ bên gọi.
+ * H05303 được tham chiếu từ RoomTypeEditorContent, handleSave.
+ */
 export function sectionErrorCounts(errors: RoomTypeEditorErrors): {
   infoErrors: number;
   amenitiesFeesErrors: number;
@@ -689,6 +825,10 @@ export function sectionErrorCounts(errors: RoomTypeEditorErrors): {
   return { infoErrors, amenitiesFeesErrors };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!options.canManage», «inventory?.total != null», «typeof type.totalRooms === 'number' && Number.isSafeInteger(type.totalRooms) && type.totalRooms >= 0».
+ * Nhận «type: Pick<HostRoomType, 'roomTypeId' | 'roomType' | 'images' | 'totalRooms'>», «inventory: RoomTypeInventory | null», «options: { canManage: boolean }» từ bên gọi.
+ */
 /**
  * Evaluates pre-delete eligibility on the client.
  * Note: Backend DELETE /api/host/room-types/{id} remains the final authority
@@ -739,6 +879,11 @@ export function evaluateRoomTypeDeletion(
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «index <= 0», «chosen».
+ * Nhận «newPhotos: readonly NewRoomTypePhoto[]», «photoId: string» từ bên gọi.
+ * Điểm gọi chính gồm «newPhotos.findIndex», «next.splice», «next.unshift».
+ */
 /**
  * Moves a newly added photo to the front of newPhotos.
  * Note: Backend orders saved photos by imageId ASC (retained images first, then newly uploaded photos in upload order).

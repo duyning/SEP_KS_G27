@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho nhà trọ.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «host-ui.tsx», «property-detail-content.tsx», «auth-context.tsx», «host-context.tsx».
+ * Điểm đọc đầu tiên gồm «PropertyDetail», «handleBack».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property.tsx · F00979 · docs/modules/M05.md. Mở qua /host/property. Kiểm tra layout và phiên theo màn hình.
+ */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +17,11 @@ import { ResourceState, h } from '@/components/host/host-ui';
 import { PropertyDetailContent } from '@/components/host/property-detail-content';
 import { authColors as c, authRadius, authSpacing } from '@/components/auth/tokens';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id», «!host.allowed», «record».
+ * Điểm gọi chính gồm «useLocalSearchParams», «useHost», «useAuth», «host.data.properties.records.find», «String».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyDetail() {
   const { id, registrationId } = useLocalSearchParams<{
     id?: string;
@@ -21,6 +34,11 @@ export default function PropertyDetail() {
     id ? String(p.propertyId) === id : String(p.registrationId) === registrationId
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «router.canGoBack()».
+   * Điểm gọi chính gồm «router.canGoBack», «router.back», «router.dismissTo».
+   * H04083 nhận thao tác từ E04159.
+   */
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -36,7 +54,7 @@ export default function PropertyDetail() {
         <AnimatedPressable
           accessibilityLabel="Quay lại"
           style={s.backBtn}
-          onPress={handleBack}
+          /* xét router.canGoBack(). E04159 → H04083. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>

@@ -1,15 +1,34 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-host-registration-banner.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «setup», «ok».
+ * check-host-registration-banner.cjs · F00064 · docs/modules/M04.md.
+ */
 // Test navigation/UI with API fixtures only; do not send real applications.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.HOST_BANNER_TEST_URL||'http://127.0.0.1:5198';
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
  const output=path.resolve(__dirname,'../../target/host-registration-banner');fs.mkdirSync(output,{recursive:true});
+ /*
+  * Các điều kiện ảnh hưởng đến kết quả gồm «role», «p==='/api/auth/me'», «p==='/api/public/properties'».
+  * Nhận «role», «reducedMotion='no-preference'» từ bên gọi.
+  * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra.
+  * Điểm gọi chính gồm «browser.newPage», «page.on», «errors.push», «page.addInitScript», «sessionStorage.setItem», «page.route».
+  * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+  */
  async function setup(role,reducedMotion='no-preference'){
   const page=await browser.newPage({reducedMotion}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   if(role)await page.addInitScript(()=>sessionStorage.setItem('hlrcs_access_token','banner-fixture'));
   await page.route('https://**/*',route=>route.abort());
   await page.route('**/api/**',route=>{
    assert.equal(route.request().method(),'GET','No SMS/application writes');
+   /*
+    * Điểm gọi chính gồm «route.fulfill».
+    * Nhận «data» từ bên gọi.
+    * Điểm gọi trong mã gồm «setup».
+    * H00191 được tham chiếu từ setup.
+    */
    const p=new URL(route.request().url()).pathname,ok=data=>route.fulfill({json:{success:true,data}});
    if(p==='/api/auth/me')return ok({userId:1,fullName:'Người dùng kiểm thử',phoneNumber:'0912345678',email:'test@example.test',role});
    if(p==='/api/public/properties')return ok([]);

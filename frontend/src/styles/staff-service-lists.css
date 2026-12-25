@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · dịch vụ với nhóm bộ chọn như «.staff-report-list», «.staff-report-toolbar», «.staff-report-filters», «.staff-report-count».
+ * Được tham chiếu từ «StaffServiceListUI.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * staff-service-lists.css · F00801 · docs/modules/M04.md.
+ */
 
 .staff-report-list{--sr-teal:#0f766e;--sr-teal-dark:#115e59;--sr-tint:#f0fdfa;--sr-text:#163047;--sr-muted:#64748b;--sr-border:#e2e8f0;--sr-bg:#fff;--sr-soft:#f8fafc;--sr-yellow:#a16207;--sr-yellow-bg:#fef9c3;--sr-blue:#1d4ed8;--sr-blue-bg:#eff6ff;--sr-red:#b91c1c;--sr-red-bg:#fef2f2;--sr-green:#15803d;--sr-green-bg:#f0fdf4;--sr-shadow:#0f766e0d;margin-top:24px;padding:24px;border:1px solid var(--sr-border);border-radius:18px;background:var(--sr-bg);color:var(--sr-text);min-width:0}
 .staff-report-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.staff-report-toolbar h2{font-size:20px;margin:0;font-weight:750}.staff-report-toolbar p{font-size:13px;color:var(--sr-muted);margin:6px 0 0}.staff-report-toolbar .ui-button{display:inline-flex;gap:8px;flex-shrink:0}

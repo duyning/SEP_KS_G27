@@ -1,3 +1,14 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Được tham chiếu từ «HostPlans.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SubscriptionSkeleton».
+ */
+/*
+ * Điểm gọi chính gồm «map».
+ * Trả về cây giao diện cho React render.
+ * SubscriptionSkeleton.jsx · F00406 · docs/modules/M07.md.
+ */
 export default function SubscriptionSkeleton() {
   return (
     <div className="hs-skeleton-cards" role="status" aria-label="Đang tải danh mục gói dịch vụ">

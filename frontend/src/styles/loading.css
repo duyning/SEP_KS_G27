@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «loading» với nhóm bộ chọn như «.gl-screen», «.gl-card», «.gl-orbit», «.gl-ring-svg».
+ * Được tham chiếu từ «main.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * loading.css · F00727 · docs/modules/M04.md.
+ */
 /* ============================================================================
    NestHub — Unified Global Loading System
    Brand Palette: Background #F8FAFC · Primary Teal #0D9488 · Dark Teal #0F766E · Text #0F172A

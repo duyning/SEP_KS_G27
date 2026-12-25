@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng · hợp đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RentalContractRepository.java», «RoomTenancyRepository.java», «JwtTokenProvider.java», «PhoneOtpProvider.java».
+ * Điểm đọc đầu tiên gồm «RentalContractTests», «user», «Fixture», «fixture», «call», «draft», «payload».
+ * RentalContractTests.java · F01931 · docs/modules/M03.md. Bảng liên quan gồm users, properties, room_types, host_applications.
+ */
 package org.hlrcs;
 
 import com.google.zxing.BarcodeFormat;
@@ -40,6 +47,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của thuê phòng · hợp đồng. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
         "app.maps.vietmap.enabled=false","rental.contract.scan.key=","tenant.identity.vlm.key=","tenant.identity.claude.key=","xai.grok.api-key=",
         "app.contract-signing.public-url=https://nesthub.example","app.contract-signing.otp-template=OTP {code}",
@@ -52,22 +60,104 @@ class RentalContractTests {
     @Autowired RoomTenancyRepository billingTenancies;
     @Autowired HostApplicationRepository hostApplications;
     @Autowired HostApplicationIdentityRepository hostIdentities;
+    @Autowired LandlordIdentityScanRepository landlordScans;
     @Autowired PropertyRegistrationRepository propertyRegistrations;
     @Autowired PropertyDocumentRepository propertyDocuments;
     @Autowired ObjectMapper json;@Autowired Environment env;
     @MockitoBean PhoneOtpProvider sms;
     @MockitoBean JavaMailSender mailSender;
     final HttpClient http=HttpClient.newHttpClient();
+    /*
+     * Thao tác chính đi qua «users.save», «User.builder», «UUID.randomUUID».
+     * Đầu vào gồm «role» (UserRole).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «RentalContractTests.fixture», «RentalContractTests.readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner», «RentalContractTests.readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan».
+     * H09954 · users.
+     */
     User user(UserRole role){return users.save(User.builder().email("contract-"+UUID.randomUUID()+"@test.invalid").fullName("Contract fixture").passwordHash("unused-test-only").role(role).status(UserStatus.ACTIVE).build());}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Fixture». */
     record Fixture(User owner,Property property,List<Room> rooms,String token){}
+    /*
+     * Thao tác chính đi qua «user», «properties.save», «Property.builder», «types.save», «RoomType.builder».
+     * Trả về «Fixture».
+     * Điểm gọi trong mã gồm «RentalContractTests.readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner», «RentalContractTests.readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan», «RentalContractTests.tenantScanRequiresRoomOwnershipConsentAndVlmConfiguration».
+     * H09955 · properties, room_types.
+     */
     Fixture fixture(){var u=user(UserRole.ROOM_HOST);var p=properties.save(Property.builder().owner(u).name("Nhà trọ kiểm thử").address("Hòa Lạc").status("ACTIVE").build());var t=types.save(RoomType.builder().property(p).roomType("Studio").price(new BigDecimal("2200000")).build());var rows=List.of("101","102").stream().map(n->rooms.save(Room.builder().property(p).roomType(t).roomNumber(n).floor("Tầng 1").status("VACANT").build())).toList();return new Fixture(u,p,rows,tokens.generateTokenFromUser(u));}
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «req.header», «http.send».
+     * Đầu vào gồm «token» (String), «method» (String), «path» (String), «body» · nội dung gửi (Object).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «RentalContractTests.readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner», «RentalContractTests.readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan», «RentalContractTests.storesSeparateOccupantsAndRejectsDuplicateIdentityWithoutChangingRoom».
+     */
     HttpResponse<String> call(String token,String method,String path,Object body)throws Exception{
         var req=HttpRequest.newBuilder(URI.create("http://localhost:"+env.getProperty("local.server.port")+path));if(token!=null)req.header("Authorization","Bearer "+token);
         if(body!=null)req.header("Content-Type","application/json");
         return http.send(req.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
     }
+    /*
+     * Thao tác chính đi qua «d.putAll», «r.getRoomId».
+     * Đầu vào gồm «r» (Room), «name» · tên (String).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «d».
+     * Điểm gọi trong mã gồm «RentalContractTests.storesSeparateOccupantsAndRejectsDuplicateIdentityWithoutChangingRoom», «RentalContractTests.billingReadsTheLinkedContractScheduleAndRetainsAnExplicitOverride», «RentalContractTests.issuesRentOnItsCycleAndRetainsPartialPaymentsAfterReturn».
+     */
     Map<String,Object> draft(Room r,String name){var d=new HashMap<String,Object>();d.putAll(Map.of("roomId",r.getRoomId(),"template","BASIC","landlordName","Chủ nhà","landlordPhone","0901234567","tenantName",name,"tenantPhone","0912345678","tenantIdentity","012345678901","tenantAddress","Hà Nội","rent",2200000,"deposit",2200000));d.putAll(Map.of("paymentDay",5,"terms","Nội dung thỏa thuận đã được hai bên kiểm tra.","reviewed",true));return d;}
+    /*
+     * Thao tác chính đi qua «p.putAll», «f.property.getPropertyId», «f.rooms.stream».
+     * Đầu vào gồm «f» (Fixture).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «p».
+     * Điểm gọi trong mã gồm «RentalContractTests.storesSeparateOccupantsAndRejectsDuplicateIdentityWithoutChangingRoom», «RentalContractTests.readsLegacyContractAndImportsItOnFirstTenancyChange», «RentalContractTests.invitesByEmailAfterOwnerSignsAndVerifiesBothSignaturesBySmsOtp».
+     */
     Map<String,Object> payload(Fixture f){var p=new HashMap<String,Object>();p.putAll(Map.of("propertyId",f.property.getPropertyId(),"roomIds",f.rooms.stream().map(Room::getRoomId).toList(),"status","OCCUPIED","leaseStartDate","2026-11-18","leaseEndDate","2027-11-18"));return p;}
+
+    /* Thao tác chính đi qua «fixture», «application.setUser», «f.owner», «application.setStatus», «application.setIntroduction». H09959 · host_applications, host_application_identity. T01055 đối chiếu qua assertEquals, assertTrue. */
+    private boolean canOpenTenantBills(String token) throws Exception {
+        var response = call(token, "GET", "/api/tenant/bills/eligibility", null);
+        assertEquals(200, response.statusCode(), response.body());
+        var result = json.readTree(response.body()).path("data");
+        assertTrue(result.isBoolean());
+        return result.asBoolean();
+    }
+
+    @Test void tenantBillingScreenRequiresCurrentMoveInBeforeFirstInvoice() throws Exception {
+        var f = fixture();
+        var room = f.rooms().get(0);
+        var tenant = user(UserRole.USER);
+        tenant.setPhoneNumber("+84972358461");
+        var token = tokens.generateTokenFromUser(users.saveAndFlush(tenant));
+        var today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        assertEquals(401, call(null, "GET", "/api/tenant/bills/eligibility", null).statusCode());
+        assertFalse(canOpenTenantBills(token));
+        var agreement = draft(room, "Người thuê chính");
+        agreement.put("tenantPhone", "0972358461");
+        var result = call(f.token(), "PATCH", "/api/host/rooms/status", Map.of(
+                "propertyId", f.property().getPropertyId(), "roomIds", List.of(room.getRoomId()),
+                "status", "OCCUPIED", "leaseStartDate", today.minusDays(2),
+                "leaseEndDate", today.plusMonths(6), "contracts", List.of(agreement)));
+        assertEquals(200, result.statusCode(), result.body());
+        assertTrue(canOpenTenantBills(token));
+        assertFalse(canOpenTenantBills(f.token()));
+        assertFalse(canOpenTenantBills(tokens.generateTokenFromUser(user(UserRole.USER))));
+        var tenancy = billingTenancies.findByActiveRoomIdAndOwnerId(room.getRoomId(), f.owner().getUserId()).orElseThrow();
+        var contract = contracts.findById(tenancy.getContractId()).orElseThrow();
+        contract.setStatus("SCHEDULED");
+        contracts.saveAndFlush(contract);
+        assertFalse(canOpenTenantBills(token));
+        contract.setStatus("ACTIVE");
+        contract.setEndDate(today.minusDays(1));
+        contracts.saveAndFlush(contract);
+        assertFalse(canOpenTenantBills(token));
+        contract.setEndDate(today.plusMonths(6));
+        contracts.saveAndFlush(contract);
+        tenancy.setContractId(null);
+        billingTenancies.saveAndFlush(tenancy);
+        assertFalse(canOpenTenantBills(token));
+        tenancy.setContractId(contract.getId());
+        tenancy.setActiveRoomId(null);
+        tenancy.setClosedDate(today);
+        billingTenancies.saveAndFlush(tenancy);
+        assertFalse(canOpenTenantBills(token));
+    }
 
     @Test void readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner() throws Exception {
         var f = fixture();
@@ -80,9 +170,9 @@ class RentalContractTests {
         var identity = new HostApplicationIdentity();
         identity.setApplication(application);
         identity.setContentType("image/png");
-        identity.setContent(qrImage("https://example.invalid/unrelated-qr"));
+        identity.setContent(qrImage("000000000001||Nguyễn Văn Mẫu|01021990|Nam|Địa chỉ kiểm thử|15052023"));
         identity.setBackContentType("image/png");
-        identity.setBackContent(qrImage("000000000001||Nguyễn Văn Mẫu|01021990|Nam|Địa chỉ kiểm thử|15052023"));
+        identity.setBackContent(qrImage("000000000009||Nguyễn Văn Khác|01021990|Nam|Địa chỉ khác|15052023"));
         hostIdentities.saveAndFlush(identity);
         String path = "/api/host/rental-contracts/rooms/" + f.rooms().get(0).getRoomId() + "/landlord-identity";
 
@@ -91,7 +181,7 @@ class RentalContractTests {
         assertTrue(json.readTree(unapproved.body()).path("data").isNull());
 
         application.setStatus("APPROVED");
-        hostApplications.saveAndFlush(application);
+        application = hostApplications.saveAndFlush(application);
         var response = call(f.token(), "GET", path, null);
         assertEquals(200, response.statusCode());
         assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
@@ -104,22 +194,51 @@ class RentalContractTests {
         assertTrue(data.path("landlordIdentityPlace").isNull() || data.path("landlordIdentityPlace").isMissingNode());
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ROOM_HOST)), "GET", path, null).statusCode());
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ADMIN)), "GET", path, null).statusCode());
+
+        var saved = landlordScans.findById(f.owner().getUserId()).orElseThrow();
+        assertEquals("000000000001", saved.getIdentityNumber());
+        var hash = saved.getFrontHash();
+        // Distinguish a database hit from a second QR decode, including across rooms.
+        saved.setIssuePlace("Nơi cấp đã lưu");
+        landlordScans.saveAndFlush(saved);
+        identity.setBackContent(identity.getContent());
+        hostIdentities.saveAndFlush(identity);
+        var secondRoom = "/api/host/rental-contracts/rooms/" + f.rooms().get(1).getRoomId() + "/landlord-identity";
+        var reused = call(f.token(), "POST", secondRoom + "?consent=true", null);
+        assertEquals(200, reused.statusCode(), reused.body());
+        assertEquals("Nơi cấp đã lưu", json.readTree(reused.body()).path("data").path("landlordIdentityPlace").asText());
+
+        identity.setContent(qrImage("000000000007||Nguyễn Văn Mới|01021990|Nam|Địa chỉ mới|15052023"));
+        hostIdentities.saveAndFlush(identity);
+        var changed = call(f.token(), "POST", secondRoom + "?consent=true", null);
+        assertEquals("000000000007", json.readTree(changed.body()).path("data").path("landlordIdentity").asText());
+        assertNotEquals(hash, landlordScans.findById(f.owner().getUserId()).orElseThrow().getFrontHash());
+        application.setStatus("PENDING_REVIEW");
+        hostApplications.saveAndFlush(application);
+        assertTrue(json.readTree(call(f.token(), "GET", path, null).body()).path("data").isNull());
     }
 
+    /* Thao tác chính đi qua «fixture», «propertyRegistrations.save», «PropertyRegistration.builder», «f.owner», «propertyDocuments.save». H09960 · property_registrations, property_documents. T01056 đối chiếu qua assertTrue, assertEquals. */
     @Test void readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan() throws Exception {
         var f = fixture();
         var registration = propertyRegistrations.save(PropertyRegistration.builder().user(f.owner()).name("Hồ sơ kiểm thử")
                 .status(RegistrationStatus.PENDING).hostOnboarding(true).build());
         propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD_BACK")
                 .verificationStatus("APPROVED").contentType("image/png")
-                .fileContent(qrImage("000000000002||Trần Văn Mẫu|01021990|Nam|Địa chỉ kiểm thử|15052023")).build());
-        propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD_BACK")
+                .fileContent(qrImage("000000000009||Nguyễn Văn Khác|01021990|Nam|Địa chỉ khác|15052023")).build());
+        propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD")
                 .verificationStatus("APPROVED").archivedAt(java.time.LocalDateTime.now()).contentType("image/png")
                 .fileContent(qrImage("000000000003||Nguyễn Văn Mẫu|01021990|Nam|Địa chỉ cũ|15052023")).build());
         var path = "/api/host/rental-contracts/rooms/" + f.rooms().get(0).getRoomId() + "/landlord-identity";
         assertTrue(json.readTree(call(f.token(), "GET", path, null).body()).path("data").isNull());
         registration.setStatus(RegistrationStatus.APPROVED);
         propertyRegistrations.saveAndFlush(registration);
+        // Neither an active back nor an archived front is a valid source for the contract.
+        assertTrue(json.readTree(call(f.token(), "GET", path, null).body()).path("data").isNull());
+        assertEquals(400, call(f.token(), "POST", path + "?consent=true", null).statusCode());
+        propertyDocuments.save(PropertyDocument.builder().registration(registration).documentType("ID_CARD")
+                .verificationStatus("APPROVED").contentType("image/png")
+                .fileContent(qrImage("000000000002||Trần Văn Mẫu|01021990|Nam|Địa chỉ kiểm thử|15052023")).build());
         var response = call(f.token(), "GET", path, null);
         assertEquals(200, response.statusCode(), response.body());
         assertEquals("000000000002", json.readTree(response.body()).path("data").path("landlordIdentity").asText());
@@ -133,6 +252,12 @@ class RentalContractTests {
         assertEquals("000000000002", card.path("landlordIdentity").asText());
     }
 
+    /*
+     * Thao tác chính đi qua «matrix.getWidth», «matrix.getHeight», «image.setRGB», «matrix.get», «ImageIO.write».
+     * Đầu vào gồm «value» (String).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «RentalContractTests.readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner», «RentalContractTests.readsApprovedOnboardingDocumentsAndRequiresConsentForExternalScan».
+     */
     private byte[] qrImage(String value) throws Exception {
         var matrix = new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 320, 320,
                 Map.of(EncodeHintType.CHARACTER_SET, "UTF-8"));
@@ -148,6 +273,7 @@ class RentalContractTests {
         }
     }
 
+    /* Thao tác chính đi qua «URI.create», «env.getProperty», «json.writeValueAsString», «HttpRequest.newBuilder», «HttpRequest.BodyPublishers.ofString». T01057 đối chiếu qua assertEquals. */
     @Test void signingApiAcceptsOnlyTheConfiguredPublicSigningOrigin() throws Exception {
         var endpoint = URI.create("http://localhost:" + env.getProperty("local.server.port") + "/api/rental-contract-signing/open");
         var signingOrigin = "https://nesthub.example";
@@ -166,6 +292,7 @@ class RentalContractTests {
         assertEquals(403, http.send(viewing, HttpResponse.BodyHandlers.discarding()).statusCode());
     }
 
+    /* Thao tác chính đi qua «URI.create», «env.getProperty», «http.send», «depositPreflight», «HttpResponse.BodyHandlers.discarding». T01058 đối chiếu qua assertEquals. */
     @Test void depositReceiptCorsAllowsTheConfiguredViewingOrigin() throws Exception {
         var endpoint = URI.create("http://localhost:" + env.getProperty("local.server.port") + "/api/public/deposits/test");
         var viewingOrigin = "https://viewing.nesthub.example";
@@ -178,6 +305,12 @@ class RentalContractTests {
         assertEquals(403, rejected.statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «HttpRequest.BodyPublishers.noBody».
+     * Đầu vào gồm «endpoint» (URI), «origin» (String).
+     * Trả về «HttpRequest».
+     * Điểm gọi trong mã gồm «RentalContractTests.depositReceiptCorsAllowsTheConfiguredViewingOrigin».
+     */
     private static HttpRequest depositPreflight(URI endpoint, String origin) {
         return HttpRequest.newBuilder(endpoint).header("Origin", origin)
                 .header("Access-Control-Request-Method", "GET")
@@ -185,6 +318,7 @@ class RentalContractTests {
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «body.write», «ImageIO.write», «assertEquals». T01059 đối chiếu qua assertEquals. */
     @Test void tenantScanRequiresRoomOwnershipConsentAndVlmConfiguration() throws Exception {
         var f = fixture();
         var path = "/api/host/rental-contracts/rooms/" + f.rooms().get(0).getRoomId() + "/tenant-identity";
@@ -202,6 +336,12 @@ class RentalContractTests {
                 consentPath, boundary, body.toByteArray()).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «env.getProperty», «HttpRequest.BodyPublishers.ofByteArray», «http.send».
+     * Đầu vào gồm «token» (String), «path» (String), «boundary» (String), «body» · nội dung gửi (byte[]).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «RentalContractTests.tenantScanRequiresRoomOwnershipConsentAndVlmConfiguration».
+     */
     private HttpResponse<String> submitTenantCard(String token, String path, String boundary, byte[] body) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + env.getProperty("local.server.port") + path))
                 .header("Authorization", "Bearer " + token)
@@ -210,6 +350,7 @@ class RentalContractTests {
         return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «payload», «group.put», «room.getRoomId». T01060 đối chiếu qua assertEquals, assertFalse. */
     @Test void storesSeparateOccupantsAndRejectsDuplicateIdentityWithoutChangingRoom() throws Exception {
         var f = fixture();
         var room = f.rooms().get(0);
@@ -236,6 +377,11 @@ class RentalContractTests {
         assertFalse(occupants.path(1).has("identity"));
     }
 
+    /*
+     * Thao tác chính đi qua «fixture», «f.rooms», «YearMonth.now», «ZoneId.of», «month.atDay».
+     * Đầu vào gồm «paymentCycle» (String).
+     * H09968 · room_tenancies, rental_contracts. T01061 đối chiếu qua assertEquals, assertTrue, assertFalse.
+     */
     @ParameterizedTest
     @ValueSource(strings = {"3", "Mỗi 3 tháng"})
     void billingReadsTheLinkedContractScheduleAndRetainsAnExplicitOverride(String paymentCycle) throws Exception {
@@ -294,6 +440,7 @@ class RentalContractTests {
                 .path("paymentCycle").asText());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «f.property», «YearMonth.now», «ZoneId.of». T01062 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void issuesRentOnItsCycleAndRetainsPartialPaymentsAfterReturn() throws Exception {
         var f = fixture();
         var room = f.rooms().get(0);
@@ -367,6 +514,7 @@ class RentalContractTests {
         assertEquals(2, paid.path("payments").size());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «YearMonth.now», «ZoneId.of», «f.property». T01063 đối chiếu qua assertEquals. */
     @Test void addsOnlyFinalReadingsAndRequiresRefreshingChangedUtilityDraft() throws Exception {
         var f = fixture();
         var room = f.rooms().get(0);
@@ -418,6 +566,7 @@ class RentalContractTests {
         assertEquals(409, call(f.token(), "PUT", api + "/draft", base).statusCode());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «f.property», «YearMonth.now», «ZoneId.of». T01064 đối chiếu qua assertEquals, assertFalse, assertTrue. */
     @Test void previewsLatestMeterReadingsInFutureWithoutWritingThem() throws Exception {
         var f = fixture();
         int roomId = f.rooms().get(0).getRoomId();
@@ -453,6 +602,7 @@ class RentalContractTests {
         assertEquals(404, call(tokens.generateTokenFromUser(user(UserRole.ROOM_HOST)), "GET", preview, null).statusCode());
     }
 
+    /* Thao tác chính đi qua «fixture», «fixture.rooms», «YearMonth.now», «ZoneId.of», «month.minusMonths». T01065 đối chiếu qua assertEquals. */
     @Test void carriesMeterReadingsAcrossMonthsAndHandoverAndProtectsSavedHistory() throws Exception {
         var fixture = fixture();
         int roomId = fixture.rooms().get(0).getRoomId();
@@ -516,6 +666,7 @@ class RentalContractTests {
         assertEquals(404, call(otherOwner, "POST", utilityPath, Map.of("propertyId", propertyId, "month", month, "entries", List.of(finalReading))).statusCode());
     }
 
+    /* Thao tác chính đi qua «fixture», «YearMonth.now», «ZoneId.of», «f.rooms», «call». T01066 đối chiếu qua assertEquals, assertTrue. */
     @Test void rejectsInvalidBatchWithoutSavingAnyRowsAndRecordsFixedWaterFee() throws Exception {
         var f = fixture();
         var month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMonths(1);
@@ -546,6 +697,12 @@ class RentalContractTests {
         assertEquals("70000", saved.path(1).path("saved").path("electricityAmount").asText());
     }
 
+    /*
+     * Thao tác chính đi qua «row.putAll», «on.getDayOfMonth».
+     * Đầu vào gồm «roomId» · phòng cần xử lý (int), «key» (String), «on» (LocalDate), «start» (int), «end» (int), «waterMode» (String).
+     * Trả về «Map<String, Object>» với các giá trị trực tiếp như «row».
+     * Điểm gọi trong mã gồm «RentalContractTests.addsOnlyFinalReadingsAndRequiresRefreshingChangedUtilityDraft», «RentalContractTests.previewsLatestMeterReadingsInFutureWithoutWritingThem», «RentalContractTests.carriesMeterReadingsAcrossMonthsAndHandoverAndProtectsSavedHistory».
+     */
     private Map<String, Object> utilityEntry(int roomId, String key, LocalDate on, int start, int end, String waterMode) {
         var row = new HashMap<String, Object>(Map.of("roomId", roomId, "tenancyKey", key, "readOn", on,
                 "electricityStart", start, "electricityEnd", end, "electricityRate", 3500,
@@ -555,6 +712,7 @@ class RentalContractTests {
         return row;
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «LocalDate.now», «ZoneId.of», «room.getRoomId». H09975 · rental_contracts. T01067 đối chiếu qua assertEquals, assertTrue, assertNotEquals. */
     @Test void managesOccupantsAndRetainsSeparateTenancyHistory() throws Exception {
         var f = fixture();
         var room = f.rooms().get(0);
@@ -615,6 +773,7 @@ class RentalContractTests {
         assertNotEquals(key, json.readTree(next.body()).path("data").path("profile").path("current").path("key").asText());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «room.setStatus», «room.setLeaseStartDate», «LocalDate.parse». H09976 · rental_contracts. T01068 đối chiếu qua assertTrue, assertEquals. */
     @Test void readsLegacyContractAndImportsItOnFirstTenancyChange() throws Exception {
         var f = fixture();
         var room = f.rooms().get(0);
@@ -652,6 +811,7 @@ class RentalContractTests {
         assertEquals(1, history.size());
         assertEquals(2, history.path(0).path("occupants").size());
     }
+    /* Thao tác chính đi qua «fixture», «f.owner», «users.saveAndFlush», «when», «sms.sendMessage». H09977 · users, rental_contracts. T01069 đối chiếu qua assertEquals, assertTrue, verify. Thiết lập phụ thuộc qua when, org.mockito.ArgumentCaptor.forClass. */
     @Test void invitesByEmailAfterOwnerSignsAndVerifiesBothSignaturesBySmsOtp() throws Exception {
         var f = fixture();
         f.owner().setPhoneNumber("0935558001");
@@ -761,6 +921,7 @@ class RentalContractTests {
         assertEquals(signed.path("tenantSignature").path("signedAt"), archived.path("tenantSignature").path("signedAt"));
         assertEquals("Chủ nhà", archived.path("ownerSignature").path("name").asText());
     }
+    /* Thao tác chính đi qua «fixture», «payload», «p.put», «draft», «f.rooms.get». H09978 · rental_contracts. T01070 đối chiếu qua assertEquals, assertNotNull, assertNull. */
     @Test void savesSeparateContractsWithStatusAndKeepsHistoryAfterVacancy()throws Exception{
         var f=fixture();var p=payload(f);p.put("contracts",List.of(draft(f.rooms.get(0),"Người thuê A"),draft(f.rooms.get(1),"Người thuê B")));
         var saved=call(f.token,"PATCH","/api/host/rooms/status",p);assertEquals(200,saved.statusCode(),saved.body());
@@ -774,12 +935,23 @@ class RentalContractTests {
         var history=json.readTree(call(f.token,"GET","/api/host/rental-contracts/rooms/"+id,null).body()).path("data");assertEquals(2,history.size());assertEquals("2028-01-01",history.path(0).path("startDate").asText());assertEquals("CLOSED",history.path(1).path("status").asText());
     }
 
+    /*
+     * Thao tác chính đi qua «message.getText», «line.startsWith», «line.substring», «prefix.length».
+     * Đầu vào gồm «message» (SimpleMailMessage).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «RentalContractTests.invitesByEmailAfterOwnerSignsAndVerifiesBothSignaturesBySmsOtp», «RentalContractTests.olderContractsCanSendToAnEnteredEmailAndKeepLinksAfterSmtpFailure».
+     */
     private String signingTokenFromEmail(SimpleMailMessage message) {
         String prefix = "https://nesthub.example/contracts/sign#";
         return message.getText().lines().filter(line -> line.startsWith(prefix))
                 .map(line -> line.substring(prefix.length())).findFirst().orElseThrow();
     }
 
+    /*
+     * Thao tác chính đi qua «fixture», «fixture.rooms», «payload», «form.put», «room.getRoomId».
+     * Có nhánh phát sinh «MailSendException».
+     * H09980 · rental_contracts. T01071 đối chiếu qua assertEquals, assertArrayEquals, assertTrue.
+     */
     @Test void olderContractsCanSendToAnEnteredEmailAndKeepLinksAfterSmtpFailure() throws Exception {
         var fixture = fixture();
         var room = fixture.rooms().get(0);
@@ -824,6 +996,7 @@ class RentalContractTests {
         assertTrue(shareUrl.startsWith("https://nesthub.example/contracts/sign#"));
         assertEquals(deliveredToken.get(), URI.create(shareUrl).getFragment());
     }
+    /* Thao tác chính đi qua «fixture», «payload», «draft», «f.rooms.get», «p.put». H09981 · rental_contracts. T01072 đối chiếu qua assertEquals, assertTrue. */
     @Test void invalidMissingDuplicateOrMismatchedContractRollsBackEveryRoom()throws Exception{
         var f=fixture();var p=payload(f);var a=draft(f.rooms.get(0),"A");var b=draft(f.rooms.get(1),"B");
         for(var invalid:List.of(List.of(a),List.of(a,a))){p.put("contracts",invalid);assertEquals(400,call(f.token,"PATCH","/api/host/rooms/status",p).statusCode());}
@@ -832,6 +1005,7 @@ class RentalContractTests {
         b.put("roomId",f.rooms.get(1).getRoomId());b.put("rent",-1);assertEquals(400,call(f.token,"PATCH","/api/host/rooms/status",p).statusCode());
         for(var r:f.rooms){assertEquals("VACANT",rooms.findById(r.getRoomId()).orElseThrow().getStatus());assertTrue(contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(r.getRoomId(),f.owner.getUserId()).isEmpty());}
     }
+    /* Thao tác chính đi qua «fixture», «f.rooms.get», «assertEquals», «call», «tokens.generateTokenFromUser». T01073 đối chiếu qua assertEquals, assertFalse. */
     @Test void privacyUsesAuthenticatedOwnerAndContractCanBeAddedToExistingOccupiedRoom()throws Exception{
         var f=fixture();int id=f.rooms.get(0).getRoomId();String path="/api/host/rental-contracts/rooms/"+id;
         assertEquals(401,call(null,"GET",path,null).statusCode());
@@ -853,6 +1027,7 @@ class RentalContractTests {
         var templates=call(f.token,"GET","/api/host/rental-contracts/templates",null);assertEquals(3,json.readTree(templates.body()).path("data").path("templates").size());assertFalse(json.readTree(templates.body()).path("data").path("scanAvailable").asBoolean());
     }
 
+    /* Thao tác chính đi qua «fixture», «f.rooms», «call», «f.token», «assertEquals». T01074 đối chiếu qua assertEquals, assertTrue, assertFalse. */
     @Test void houseRentalTemplateCanBeSelectedAndSavedWithItsOwnFields() throws Exception {
         var f=fixture();
         var room=f.rooms().get(0);
@@ -885,6 +1060,7 @@ class RentalContractTests {
         assertEquals("2026-11-20",stored.path("firstPaymentDate").asText());
         assertEquals(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString(),stored.path("contractDate").asText());
     }
+    /* Thao tác chính đi qua «fixture», «f.rooms.get», «payload», «second.put», «b.getRoomId». H09984 · rental_contracts. T01075 đối chiếu qua assertEquals, assertTrue. */
     @Test void lateConflictRollsBackContractAlreadyFlushedForEarlierRoom()throws Exception{
         var f=fixture();var a=f.rooms.get(0);var b=f.rooms.get(1);var second=payload(f);
         second.put("roomIds",List.of(b.getRoomId()));second.put("contracts",List.of(draft(b,"Existing tenant")));
@@ -895,6 +1071,7 @@ class RentalContractTests {
         assertTrue(contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(a.getRoomId(),f.owner.getUserId()).isEmpty());
         assertEquals(1,contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(b.getRoomId(),f.owner.getUserId()).size());
     }
+    /* Thao tác chính đi qua «fixture», «f.rooms.get», «javax.imageio.ImageIO.write», «bodyOut.write», «pngOut.toByteArray». T01076 đối chiếu qua assertEquals, assertFalse. */
     @Test void scanEndpointVerifiesOwnershipWithoutLazyInitializationError()throws Exception{
         var f=fixture();int id=f.rooms.get(0).getRoomId();
         var img=new java.awt.image.BufferedImage(16,16,java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -925,6 +1102,7 @@ class RentalContractTests {
         var otherRes=http.send(otherReq,HttpResponse.BodyHandlers.ofString());
         assertEquals(404,otherRes.statusCode(),otherRes.body());
     }
+    /* Thao tác chính đi qua «fixture», «f.rooms.get», «draft», «d.put», «payload». T01077 đối chiếu qua assertEquals. */
     @Test void savedScannedTranscriptPreservesExactCharactersAfterSaveAndReload()throws Exception{
         var f=fixture();var room=f.rooms.get(0);
         String exactTranscript=String.join("\n",
@@ -946,8 +1124,14 @@ class RentalContractTests {
         assertEquals(exactTranscript,details.path("terms").asText());
         assertEquals(exactTranscript+"\n\nTrang 2 — Phụ lục giữ nguyên.",details.path("fullScannedTranscript").asText());
     }
+    /* Thao tác chính đi qua «fixture», «f.rooms.get», «draft», «d.put», «payload». T01078 đối chiếu qua assertEquals, assertTrue. */
     @Test void savesOfficialVietnameseTemplateFieldsAndReturnsStandardTemplates()throws Exception{
         var f=fixture();var room=f.rooms.get(0);
+        var type=room.getRoomType();
+        type.setElectricityPrice(BigDecimal.valueOf(3800));
+        type.setWaterPrice(BigDecimal.valueOf(100000));
+        type.setWaterCalculationMethod(PropertyUtilityConfig.WaterCalculationMethod.PER_PERSON);
+        types.save(type);
         var d=draft(room,"Trần Thị B");
         d.put("contractDate","2026-11-18");
         d.put("landlordBirthDate","1980-05-12");
@@ -959,9 +1143,10 @@ class RentalContractTests {
         d.put("tenantIdentityDate","2022-09-10");
         d.put("tenantIdentityPlace","Cục CSQLHC về TTXH");
         d.put("paymentMethod","Chuyển khoản hoặc tiền mặt trước ngày 05 hằng tháng");
-        d.put("electricityPrice",3800);
-        d.put("waterPrice",100000);
-        d.put("waterUnit","người");
+        // Custom rates are specific to this contract. The room type still determines the water unit.
+        d.put("electricityPrice",4200);
+        d.put("waterPrice",35000);
+        d.put("waterUnit","m³");
         d.put("internetPrice",100000);
         d.put("servicePrice",50000);
         var p=payload(f);p.put("roomIds",List.of(room.getRoomId()));p.put("contracts",List.of(d));
@@ -973,9 +1158,23 @@ class RentalContractTests {
         assertEquals("001080012345",details.path("landlordIdentity").asText());
         assertEquals("2004-08-20",details.path("tenantBirthDate").asText());
         assertEquals("Chuyển khoản hoặc tiền mặt trước ngày 05 hằng tháng",details.path("paymentMethod").asText());
-        assertEquals(3800,details.path("electricityPrice").asInt());
-        assertEquals(100000,details.path("waterPrice").asInt());
+        assertEquals(4200,details.path("electricityPrice").asInt());
+        assertEquals(35000,details.path("waterPrice").asInt());
         assertEquals("người",details.path("waterUnit").asText());
+
+        var other=f.rooms.get(1);
+        var second=draft(other,"Nguyễn Văn C");
+        second.put("waterPrice",0);
+        var next=payload(f);
+        next.put("roomIds",List.of(other.getRoomId()));
+        next.put("contracts",List.of(second));
+        var secondSaved=call(f.token,"PATCH","/api/host/rooms/status",next);
+        assertEquals(200,secondSaved.statusCode(),secondSaved.body());
+        var otherList=call(f.token,"GET","/api/host/rental-contracts/rooms/"+other.getRoomId(),null);
+        var otherDetails=json.readTree(otherList.body()).path("data").path(0).path("details");
+        assertEquals(3800,otherDetails.path("electricityPrice").asInt());
+        assertEquals(0,otherDetails.path("waterPrice").asInt(-1));
+        assertEquals(100000,types.findById(type.getRoomTypeId()).orElseThrow().getWaterPrice().intValue());
 
         var templates=call(f.token,"GET","/api/host/rental-contracts/templates",null);
         var basicTerms=json.readTree(templates.body()).path("data").path("templates").path(0).path("terms").asText();

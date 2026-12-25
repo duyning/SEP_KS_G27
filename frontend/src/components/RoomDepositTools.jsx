@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý phòng · đặt cọc.
+ * Phụ thuộc nội bộ gồm «HostPlans.jsx», «Modal.jsx», «RoomListingQRModal.jsx», «realtime.js», «room-deposits.js», «room-deposits.css».
+ * Được tham chiếu từ «HostRoomsPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomDepositTools», «load», «run», «loadQrForHouse», «close».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RoomDepositTools.jsx · F00225 · docs/modules/M02.md. Các thao tác có thể đi qua A00329, A00337, A00336, A00338.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Lock, QrCode } from 'lucide-react';
@@ -9,28 +18,50 @@ import { depositApi, publicViewingUrl } from '../services/room-deposits.js';
 import { subscribeRealtime } from '../services/realtime.js';
 import '../styles/room-deposits.css';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.get('deposits') === '1'», «mode === 'qr'», «mode !== 'orders'».
+ * Nhận «{ houseId }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [params]», «useEffect [houseId, canManageDeposits]», «useEffect []».
+ * Điểm gọi chính gồm «useHostPlan», «plan.has», «useSearchParams», «useState», «params.get», «useRef».
+ * Các lời gọi cập nhật gồm «setMode», «setQr», «setUrl», «setHouseName», «setError», «setRows».
+ * Xử lý lỗi qua «e».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RoomDepositTools({ houseId }) {
   const plan = useHostPlan();
   const canManageDeposits = plan?.has('ROOM_DEPOSIT') ?? false;
   const [params, setParams] = useSearchParams();
+  /* Trạng thái «mode» được cập nhật qua «setMode» trong «RoomDepositTools». K00795 · Nơi đặt lại gồm close. */
   const [mode, setMode] = useState(params.get('deposits') === '1' ? 'orders' : null);
+  /* Trạng thái «rows» được cập nhật qua «setRows» trong «RoomDepositTools». K00796 · Nơi đặt lại gồm load. */
   const [rows, setRows] = useState([]);
+  /* Trạng thái «houseName» được cập nhật qua «setHouseName» trong «RoomDepositTools». */
   const [houseName, setHouseName] = useState('');
+  /* Trạng thái «qr» được cập nhật qua «setQr» trong «RoomDepositTools». */
   const [qr, setQr] = useState('');
+  /* Trạng thái «url» · địa chỉ được cập nhật qua «setUrl» trong «RoomDepositTools». */
   const [url, setUrl] = useState('');
+  /* Trạng thái «error» được cập nhật qua «setError» trong «RoomDepositTools». K00800 · Nơi đặt lại gồm load, run, close. */
   const [error, setError] = useState('');
+  /* Trạng thái «busy» được cập nhật qua «setBusy» trong «RoomDepositTools». K00801 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm run. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «message» được cập nhật qua «setMessage» trong «RoomDepositTools». K00802 · Nơi đặt lại gồm run, close. */
   const [message, setMessage] = useState('');
 
+  /* Giữ «taskRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const taskRef = useRef(false);
+  /* Giữ «qrSeqRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const qrSeqRef = useRef(0);
+  /* Giữ «qrAbortRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const qrAbortRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «params.get», «setMode» khi phụ thuộc thay đổi, gồm «params». */
   useEffect(() => {
     if (params.get('deposits') === '1') setMode('orders');
   }, [params]);
 
   // Invalidate any cached QR/room data whenever the active house changes
+  /* Hiệu ứng liên quan đến «setQr», «setUrl», «setHouseName» khi phụ thuộc thay đổi, gồm «houseId», «canManageDeposits». K00807 · Có nhánh dọn tài nguyên qua qrAbortRef.current?.abort. */
   useEffect(() => {
     qrAbortRef.current?.abort();
     qrSeqRef.current += 1;
@@ -49,9 +80,17 @@ export default function RoomDepositTools({ houseId }) {
     return () => qrAbortRef.current?.abort();
   }, []);
 
+  /* Hiệu ứng liên quan đến «catch», «then», «depositApi.pending» khi phụ thuộc thay đổi, gồm «mode». Hàm trả về phụ trách dọn dẹp. K00809 · Có nhánh dọn tài nguyên qua unsubscribe. */
   useEffect(() => {
     if (mode !== 'orders') return;
     let active = true;
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «active».
+     * Điểm gọi chính gồm «catch», «then», «depositApi.pending».
+     * Các lời gọi cập nhật gồm «setRows», «setError».
+     * Điểm gọi trong mã gồm «RoomDepositTools».
+     * H00867 được tham chiếu từ RoomDepositTools.
+     */
     const load = () =>
       depositApi
         .pending()
@@ -69,6 +108,14 @@ export default function RoomDepositTools({ houseId }) {
     };
   }, [mode]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «taskRef.current».
+   * Nhận «work» từ bên gọi.
+   * Điểm gọi chính gồm «work».
+   * Các lời gọi cập nhật gồm «setBusy», «setError», «setMessage».
+   * Xử lý lỗi qua «e».
+   * H00868 nhận thao tác từ E00766, E00767, E00768.
+   */
   async function run(work) {
     if (taskRef.current) return;
     taskRef.current = true;
@@ -85,6 +132,14 @@ export default function RoomDepositTools({ houseId }) {
     }
   }
 
+  /* Giữ tham chiếu hàm «loadQrForHouse» khi phụ thuộc thay đổi, gồm «houseId», «canManageDeposits». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!houseId || !canManageDeposits», «controller.signal.aborted || seq !== qrSeqRef.current», «typeof result?.name === 'string'».
+   * Điểm gọi chính gồm «qrAbortRef.current.abort», «publicViewingUrl», «depositApi.list», «QRCode.toDataURL».
+   * Các lời gọi cập nhật gồm «setMode», «setBusy», «setError», «setMessage», «setQr», «setUrl».
+   * Xử lý lỗi qua «e».
+   * K00810 · Có nhánh dọn tài nguyên qua qrAbortRef.current?.abort. Đường gọi có thể tới A00329.
+   */
   const loadQrForHouse = useCallback(async () => {
     if (!houseId || !canManageDeposits) return;
     qrAbortRef.current?.abort();
@@ -128,6 +183,12 @@ export default function RoomDepositTools({ houseId }) {
     }
   }, [houseId, canManageDeposits]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «params.has('deposits')».
+   * Điểm gọi chính gồm «qrAbortRef.current.abort», «params.has», «next.delete».
+   * Các lời gọi cập nhật gồm «setMode», «setMessage», «setError», «setParams».
+   * H00870 nhận thao tác từ E00764, E00765.
+   */
   function close() {
     if (busy) return;
     qrAbortRef.current?.abort();
@@ -166,12 +227,12 @@ export default function RoomDepositTools({ houseId }) {
   return (
     <div className="deposit-tools">
       {canManageDeposits ? (
-        <button type="button" className="hm-btn" onClick={loadQrForHouse} disabled={busy || !houseId}>
+        <button type="button" className="hm-btn" /* khóa khi busy || !houseId · hiển thị phụ thuộc nhánh của canManageDeposits · xét !houseId || !canManageDeposits · có thể gọi GET /api/public/houses/{}/viewing-rooms · cập nhật qua setMode, setBusy, setError. E00760 → H00869. Đích có thể có A00329. */ onClick={loadQrForHouse} disabled={busy || !houseId}>
           <QrCode size={16} aria-hidden="true" />
           <span>Mã QR danh sách phòng</span>
         </button>
       ) : plan?.access && (
-        <Link className="hm-btn" to="/host/plan">
+        <Link className="hm-btn" /* «Đặt cọc trực tuyến · Đã khóa» · Đích «/host/plan» · hiển thị phụ thuộc plan?.access. E00761. */ to="/host/plan">
           <Lock size={16} aria-hidden="true" /> Đặt cọc trực tuyến · Đã khóa
         </Link>
       )}
@@ -180,7 +241,7 @@ export default function RoomDepositTools({ houseId }) {
         type="button"
         className="hm-btn"
         disabled={busy}
-        onClick={() => {
+        /* «Đơn cọc chờ xác nhận» · khóa khi busy · cập nhật qua setError, setRows, setMode. E00762. */ onClick={() => {
           setError('');
           setRows([]);
           setMode('orders');
@@ -199,13 +260,13 @@ export default function RoomDepositTools({ houseId }) {
           shareUrl={url}
           loading={busy}
           error={error}
-          onRetry={loadQrForHouse}
-          onClose={close}
+          /* hiển thị phụ thuộc mode === 'qr' && canManageDeposits · xét !houseId || !canManageDeposits · có thể gọi GET /api/public/houses/{}/viewing-rooms · cập nhật qua setMode, setBusy, setError. E00763 → H00869. Đích có thể có A00329. */ onRetry={loadQrForHouse}
+          /* hiển thị phụ thuộc mode === 'qr' && canManageDeposits · xét busy · cập nhật qua setMode, setMessage, setError. E00764 → H00870. */ onClose={close}
         />
       )}
 
       {mode === 'orders' && (
-        <Modal title="Đơn đặt cọc" onClose={close} closeDisabled={busy} maxWidth="640px">
+        <Modal title="Đơn đặt cọc" /* «Đơn đặt cọc» · hiển thị phụ thuộc mode === 'orders' · xét busy · cập nhật qua setMode, setMessage, setError. E00765 → H00870. */ onClose={close} closeDisabled={busy} maxWidth="640px">
           <div className="deposit-form" aria-busy={busy}>
             {error && <p role="alert">{error}</p>}
             {message && <p role="status">{message}</p>}
@@ -229,7 +290,7 @@ export default function RoomDepositTools({ houseId }) {
                 {row.status === 'PAID' && !row.handoverCompleted && (
                   <button
                     disabled={busy}
-                    onClick={() =>
+                    /* «Hoàn tất sau khi bàn giao / lập hợp đồng» · khóa khi busy · hiển thị phụ thuộc row.status === 'PAID' && !row.handoverCompleted · xét taskRef.current · có thể gọi POST /api/host/deposits/{}/handover, GET /api/host/deposits · cập nhật qua setRows, setMessage, setBusy. E00766 → H00868, H03291. Đích có thể có A00337, A00336. */ onClick={() =>
                       run(async () => {
                         await depositApi.handover(row.id);
                         setRows(await depositApi.pending());
@@ -244,7 +305,7 @@ export default function RoomDepositTools({ houseId }) {
                   <>
                     <button
                       disabled={busy}
-                      onClick={() => {
+                      /* «Xác nhận đã nhận tiền» · khóa khi busy · hiển thị phụ thuộc row.status === 'PENDING_CASH_CONFIRM' · xét taskRef.current · có thể gọi POST /api/host/deposits/{}/cash, GET /api/host/deposits · cập nhật qua setRows, setBusy, setError. E00767 → H00868, H03290. Đích có thể có A00338, A00336. */ onClick={() => {
                         if (
                           window.confirm(
                             `Bạn đã thực nhận đủ ${Number(row.amount).toLocaleString('vi-VN')}đ tiền mặt từ ${row.tenantName}?`
@@ -263,7 +324,7 @@ export default function RoomDepositTools({ houseId }) {
                       type="button"
                       className="deposit-secondary"
                       disabled={busy}
-                      onClick={() => {
+                      /* «Chưa nhận tiền / hủy đơn» · khóa khi busy · hiển thị phụ thuộc row.status === 'PENDING_CASH_CONFIRM' · xét taskRef.current · có thể gọi POST /api/host/deposits/{}/cash, GET /api/host/deposits · cập nhật qua setRows, setMessage, setBusy. E00768 → H00868, H03290. Đích có thể có A00338, A00336. */ onClick={() => {
                         const notice = row.tenantEmail
                           ? 'Khách sẽ nhận thông báo qua email.'
                           : 'Đơn chưa có email, vui lòng liên hệ khách qua số điện thoại.';

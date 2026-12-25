@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Định nghĩa kiểu hiển thị cho hóa đơn với nhóm bộ chọn như «.hb-drawer-detail», «.hb-drawer-draft», «.hb-drawer-schedule», «.portal-modal».
+ * Được tham chiếu từ «BillingDetailDrawer.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * invoice-detail-drawer.css · F00724 · docs/modules/M02.md.
+ */
 /* ==========================================================================
    NESTHUB — REDESIGNED HOST INVOICE DETAIL DRAWER
    Modern Property Management SaaS · Teal #0D9488 · Crisp Surfaces · Tabular Nums

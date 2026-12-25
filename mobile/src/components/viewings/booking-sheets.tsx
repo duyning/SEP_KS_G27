@@ -1,3 +1,12 @@
+/*
+ * Module Xem phòng và lịch hẹn · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «booking-sheets».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «booking-date-time-picker.tsx», «motion.ts», «accommodations.ts», «viewing-appointments.ts».
+ * Được tham chiếu từ «[bookingId].tsx», «book.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BookingConfirmationSheetProps», «BookingConfirmationSheet», «SummaryRow», «CancelAppointmentSheetProps», «CancelAppointmentSheet», «RescheduleAppointmentSheetProps», «RescheduleAppointmentSheet».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * booking-sheets.tsx · F01116 · docs/modules/M11.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -45,6 +54,7 @@ const BOOK_INK = '#173B33';
 const BOOK_MUTED = '#71857B';
 const BOOK_BORDER = '#DFE7E0';
 
+/* Khai báo cấu trúc dữ liệu dùng cho bảng tính. */
 export interface BookingConfirmationSheetProps {
   visible: boolean;
   isUpdate: boolean;
@@ -63,6 +73,12 @@ export interface BookingConfirmationSheetProps {
   onConfirm: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «isUpdate», «uri».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «resolveImageUrl», «reduceMotion», «FadeIn.duration», «FadeOut.duration», «easing».
+ * Trả về cây giao diện cho React render.
+ */
 export function BookingConfirmationSheet({
   visible,
   isUpdate,
@@ -91,7 +107,7 @@ export function BookingConfirmationSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onEdit. E05979. Tra nơi truyền E04572. */ onRequestClose={() => {
         if (!busy) onEdit();
       }}
     >
@@ -103,7 +119,7 @@ export function BookingConfirmationSheet({
         >
           <Pressable
             style={{ flex: 1 }}
-            onPress={() => {
+            /* onPress của Pressable chuyển tới onEdit. E05980. Tra nơi truyền E04572. */ onPress={() => {
               if (!busy) onEdit();
             }}
           />
@@ -128,7 +144,7 @@ export function BookingConfirmationSheet({
               disabled={busy}
               style={s.closeBtn}
               accessibilityLabel="Quay lại chỉnh sửa"
-              onPress={onEdit}
+              /* khóa khi busy. E05981. Tra nơi truyền E04572. */ onPress={onEdit}
             >
               <Feather name="x" size={18} color={BOOK_INK} />
             </AnimatedPressable>
@@ -191,14 +207,14 @@ export function BookingConfirmationSheet({
             <AnimatedPressable
               disabled={busy}
               style={s.secondaryBtn}
-              onPress={onEdit}
+              /* khóa khi busy. E05982. Tra nơi truyền E04572. */ onPress={onEdit}
             >
               <Text style={s.secondaryBtnText}>Chỉnh sửa</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy}
               style={[s.primaryBtn, busy && s.primaryBtnBusy]}
-              onPress={onConfirm}
+              /* khóa khi busy. E05983. Tra nơi truyền E04573. */ onPress={onConfirm}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -220,6 +236,10 @@ export function BookingConfirmationSheet({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ */
 function SummaryRow({
   icon,
   label,
@@ -238,6 +258,7 @@ function SummaryRow({
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho bảng tính. */
 export interface CancelAppointmentSheetProps {
   visible: boolean;
   appointment: ViewingAppointment | null;
@@ -247,6 +268,12 @@ export interface CancelAppointmentSheetProps {
   onConfirmCancel: (reason: string) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !appointment», «selectedPreset && selectedPreset !== 'Lý do khác'», «customReason.trim()».
+ * Nhận «{ visible, appointment, busy, error, onClose, onConfirmCancel, }: CancelAppointmentSheetProps» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «useState», «customReason.trim», «reduceMotion», «FadeIn.duration», «FadeOut.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function CancelAppointmentSheet({
   visible,
   appointment,
@@ -256,7 +283,9 @@ export function CancelAppointmentSheet({
   onConfirmCancel,
 }: CancelAppointmentSheetProps) {
   const insets = useSafeAreaInsets();
+  /* Trạng thái «selectedPreset» được cập nhật qua «setSelectedPreset». */
   const [selectedPreset, setSelectedPreset] = useState<string>('');
+  /* Trạng thái «customReason» được cập nhật qua «setCustomReason». */
   const [customReason, setCustomReason] = useState('');
 
   if (!visible || !appointment) return null;
@@ -274,7 +303,7 @@ export function CancelAppointmentSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05984. Tra nơi truyền E04553. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -289,7 +318,7 @@ export function CancelAppointmentSheet({
         >
           <Pressable
             style={{ flex: 1 }}
-            onPress={() => {
+            /* onPress của Pressable chuyển tới onClose. E05985. Tra nơi truyền E04553. */ onPress={() => {
               if (!busy) onClose();
             }}
           />
@@ -312,7 +341,7 @@ export function CancelAppointmentSheet({
               disabled={busy}
               style={s.closeBtn}
               accessibilityLabel="Đóng xác nhận hủy"
-              onPress={onClose}
+              /* khóa khi busy. E05986. Tra nơi truyền E04553. */ onPress={onClose}
             >
               <Feather name="x" size={18} color={BOOK_INK} />
             </AnimatedPressable>
@@ -342,7 +371,7 @@ export function CancelAppointmentSheet({
                     disabled={busy}
                     scaleTo={0.96}
                     style={[s.presetChip, active && s.presetChipActive]}
-                    onPress={() => {
+                    /* khóa khi busy · cập nhật qua setSelectedPreset. E05987 → H04970. */ onPress={() => {
                       void triggerHaptic('selection');
                       setSelectedPreset(active ? '' : preset);
                     }}
@@ -359,7 +388,7 @@ export function CancelAppointmentSheet({
               multiline
               editable={!busy}
               value={customReason}
-              onChangeText={setCustomReason}
+              /* «Ghi chú thêm cho chủ trọ (tùy chọn)...» · cập nhật qua setCustomReason. E05988. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setCustomReason}
               maxLength={CANCEL_REASON_LIMIT}
               placeholder="Ghi chú thêm cho chủ trọ (tùy chọn)..."
               placeholderTextColor={c.placeholder}
@@ -377,13 +406,13 @@ export function CancelAppointmentSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable disabled={busy} style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.secondaryBtn} /* khóa khi busy. E05989. Tra nơi truyền E04553. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Giữ lịch</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy}
               style={[s.dangerBtn, busy && { opacity: 0.7 }]}
-              onPress={() => onConfirmCancel(effectiveReason)}
+              /* khóa khi busy. E05990. Tra nơi truyền E04554. */ onPress={() => onConfirmCancel(effectiveReason)}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -401,6 +430,7 @@ export function CancelAppointmentSheet({
   );
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho bảng tính. */
 export interface RescheduleAppointmentSheetProps {
   visible: boolean;
   appointment: ViewingAppointment | null;
@@ -410,6 +440,12 @@ export interface RescheduleAppointmentSheetProps {
   onSubmit: (payload: CreateViewingPayload) => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || !appointment», «Platform.OS === 'ios'», «busy».
+ * Nhận «{ visible, appointment, busy, error, onClose, onSubmit, }: RescheduleAppointmentSheetProps» từ bên gọi.
+ * Điểm gọi chính gồm «useSafeAreaInsets», «appointment.scheduledDate.slice», «useState», «reduceMotion», «FadeIn.duration», «FadeOut.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function RescheduleAppointmentSheet({
   visible,
   appointment,
@@ -422,13 +458,24 @@ export function RescheduleAppointmentSheet({
   const initialDate = appointment?.scheduledDate?.slice(0, 10) || '';
   const initialTime = appointment?.scheduledDate?.slice(11, 16) || '';
 
+  /* Trạng thái «date» · ngày được cập nhật qua «setDate». K05062 · Nơi đặt lại gồm handleSelectDate. */
   const [date, setDate] = useState(initialDate);
+  /* Trạng thái «time» được cập nhật qua «setTime». K05063 · Nơi đặt lại gồm handleSelectDate. */
   const [time, setTime] = useState(initialTime);
+  /* Trạng thái «note» được cập nhật qua «setNote». */
   const [note, setNote] = useState(appointment?.note || '');
+  /* Trạng thái «localError» được cập nhật qua «setLocalError». K05065 · Nơi đặt lại gồm handleSelectDate, handleSave. */
   const [localError, setLocalError] = useState<string | null>(null);
 
   if (!visible || !appointment) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «time && !isValidDateTimeSlot(nextDate, time)».
+   * Nhận «nextDate: string» từ bên gọi.
+   * Điểm gọi chính gồm «isValidDateTimeSlot».
+   * Các lời gọi cập nhật gồm «setDate», «setLocalError», «setTime».
+   * H04966 nhận thao tác từ E05994.
+   */
   const handleSelectDate = (nextDate: string) => {
     setDate(nextDate);
     setLocalError(null);
@@ -437,6 +484,12 @@ export function RescheduleAppointmentSheet({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!validated.ok».
+   * Điểm gọi chính gồm «validateViewingForm», «onSubmit».
+   * Các lời gọi cập nhật gồm «setLocalError».
+   * H04967 nhận thao tác từ E05998.
+   */
   const handleSave = () => {
     const validated = validateViewingForm({
       date,
@@ -466,7 +519,7 @@ export function RescheduleAppointmentSheet({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={() => {
+      /* onRequestClose của Modal chuyển tới onClose. E05991. Tra nơi truyền E04555. */ onRequestClose={() => {
         if (!busy) onClose();
       }}
     >
@@ -481,7 +534,7 @@ export function RescheduleAppointmentSheet({
         >
           <Pressable
             style={{ flex: 1 }}
-            onPress={() => {
+            /* onPress của Pressable chuyển tới onClose. E05992. Tra nơi truyền E04555. */ onPress={() => {
               if (!busy) onClose();
             }}
           />
@@ -509,7 +562,7 @@ export function RescheduleAppointmentSheet({
               disabled={busy}
               style={s.closeBtn}
               accessibilityLabel="Đóng đổi lịch"
-              onPress={onClose}
+              /* khóa khi busy. E05993. Tra nơi truyền E04555. */ onPress={onClose}
             >
               <Feather name="x" size={18} color={BOOK_INK} />
             </AnimatedPressable>
@@ -522,12 +575,12 @@ export function RescheduleAppointmentSheet({
           >
             <HorizontalDatePicker
               selectedDate={date}
-              onSelectDate={handleSelectDate}
+              /* xét time && !isValidDateTimeSlot(nextDate, time) · cập nhật qua setDate, setLocalError, setTime. E05994 → H04966. */ onSelectDate={handleSelectDate}
             />
             <TimeSlotGrid
               selectedDate={date}
               selectedTime={time}
-              onSelectTime={t => {
+              /* cập nhật qua setTime, setLocalError. E05995. */ onSelectTime={t => {
                 setTime(t);
                 setLocalError(null);
               }}
@@ -538,7 +591,7 @@ export function RescheduleAppointmentSheet({
                 multiline
                 editable={!busy}
                 value={note}
-                onChangeText={setNote}
+                /* «Ví dụ: Mình xin dời sang chiều để thuận tiện hơn...» · cập nhật qua setNote. E05996. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeText={setNote}
                 maxLength={1000}
                 placeholder="Ví dụ: Mình xin dời sang chiều để thuận tiện hơn..."
                 placeholderTextColor={c.placeholder}
@@ -556,13 +609,13 @@ export function RescheduleAppointmentSheet({
           </ScrollView>
 
           <View style={s.actionsRow}>
-            <AnimatedPressable disabled={busy} style={s.secondaryBtn} onPress={onClose}>
+            <AnimatedPressable disabled={busy} style={s.secondaryBtn} /* khóa khi busy. E05997. Tra nơi truyền E04555. */ onPress={onClose}>
               <Text style={s.secondaryBtnText}>Đóng</Text>
             </AnimatedPressable>
             <AnimatedPressable
               disabled={busy || !date || !time}
               style={[s.primaryBtn, (busy || !date || !time) && s.primaryBtnBusy]}
-              onPress={handleSave}
+              /* khóa khi busy || !date || !time · xét !validated.ok · cập nhật qua setLocalError. E05998 → H04967. Tra nơi truyền E04556. */ onPress={handleSave}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />

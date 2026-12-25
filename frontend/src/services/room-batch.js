@@ -1,9 +1,22 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Cung cấp các thao tác phòng cho component, hook hoặc màn hình gọi đến.
+ * Được tham chiếu từ «RoomBatchSetup.jsx», «RoomTypeCreateModal.jsx», «room-type-excel.js», «room-batch.test.js». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «blankRoomGroup», «formatFloorLabel», «parseFloorNumber», «normalizeFloorValue», «extractFloorOrder», «compareFloors», «formatRoomSequence».
+ * room-batch.js · F00602 · docs/modules/M05.md.
+ */
 export const MAX_BATCH_ROOMS = 200;
 export const MAX_FLOOR_GROUPS = 20;
 export const DEFAULT_START_SEQUENCE = '01';
 
 let groupUidCounter = 1;
 
+/*
+ * Xử lý «blankRoomGroup» trong phạm vi phòng · nhóm.
+ * Nhận «overrides = {}» từ bên gọi.
+ * Điểm gọi trong mã gồm «removeFloorFromBatch».
+ * H03168 được tham chiếu từ handleAddGroup, handleRemoveGroup.
+ */
 export const blankRoomGroup = (overrides = {}) => ({
   id: overrides.id || `fg-${groupUidCounter++}`,
   floor: '',
@@ -12,10 +25,23 @@ export const blankRoomGroup = (overrides = {}) => ({
   ...overrides,
 });
 
+/*
+ * Điểm gọi chính gồm «Number».
+ * Nhận «floorNumber» từ bên gọi.
+ * Điểm gọi trong mã gồm «parseFloorNumber», «normalizeFloorValue».
+ * H03169 được tham chiếu từ parseFloorNumber, normalizeFloorValue.
+ */
 export function formatFloorLabel(floorNumber) {
   return `Tầng ${Number(floorNumber)}`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «/^-\d+$/.test(trimmed)», «!/^\d+$/.test(trimmed)».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «Number», «formatFloorLabel».
+ * Điểm gọi trong mã gồm «inspectFloorGroup», «nextAvailableStartForFloor», «validateOddRoomCandidate».
+ * H03170 được tham chiếu từ RoomBatchSetup, inspectFloorGroup.
+ */
 export function parseFloorNumber(value) {
   const trimmed = String(value ?? '').trim();
   if (!trimmed) {
@@ -41,6 +67,13 @@ export function parseFloorNumber(value) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!trimmed», «/^\d+$/.test(trimmed) && Number(trimmed) <= 999», «match && Number(match[1]) <= 999».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «Number», «formatFloorLabel», «trimmed.match».
+ * Điểm gọi trong mã gồm «extractFloorOrder», «reconcileRoomBatch», «removeFloorFromBatch».
+ * H03171 được tham chiếu từ RoomTypeCreateModal, extractFloorOrder.
+ */
 export function normalizeFloorValue(value) {
   const trimmed = String(value ?? '').trim();
   if (!trimmed) return '';
@@ -54,6 +87,13 @@ export function normalizeFloorValue(value) {
   return trimmed;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «match».
+ * Nhận «floorLabel» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFloorValue», «normalized.match», «Number».
+ * Điểm gọi trong mã gồm «compareFloors».
+ * H03172 được tham chiếu từ compareFloors.
+ */
 export function extractFloorOrder(floorLabel) {
   const normalized = normalizeFloorValue(floorLabel);
   const match = normalized.match(/^Tầng\s+(\d+)$/u);
@@ -63,6 +103,13 @@ export function extractFloorOrder(floorLabel) {
   return { isNumeric: false, order: Number.MAX_SAFE_INTEGER, label: normalized };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «a.isNumeric && b.isNumeric», «a.isNumeric», «b.isNumeric».
+ * Nhận «floorA», «floorB» từ bên gọi.
+ * Điểm gọi chính gồm «extractFloorOrder», «a.label.localeCompare».
+ * Điểm gọi trong mã gồm «reconcileRoomBatch».
+ * H03173 được tham chiếu từ reconcileRoomBatch.
+ */
 export function compareFloors(floorA, floorB) {
   const a = extractFloorOrder(floorA);
   const b = extractFloorOrder(floorB);
@@ -72,6 +119,13 @@ export function compareFloors(floorA, floorB) {
   return a.label.localeCompare(b.label, 'vi', { numeric: true });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!/^\d+$/.test(trimmed)», «!Number.isSafeInteger(num) || num < 1».
+ * Nhận «value» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String», «test», «Number», «padStart».
+ * Điểm gọi trong mã gồm «nextAvailableStartForFloor».
+ * H03174 được tham chiếu từ handleStartBlur, nextAvailableStartForFloor.
+ */
 export function formatRoomSequence(value) {
   const trimmed = String(value ?? '').trim();
   if (!/^\d+$/.test(trimmed)) return trimmed;
@@ -80,17 +134,37 @@ export function formatRoomSequence(value) {
   return String(num).padStart(2, '0');
 }
 
+/*
+ * Điểm gọi chính gồm «String», «Number», «padStart», «toUpperCase».
+ * Nhận «floorNumber», «sequenceNumber» từ bên gọi.
+ * Điểm gọi trong mã gồm «inspectFloorGroup», «nextAvailableStartForFloor».
+ * H03175 được tham chiếu từ inspectFloorGroup, nextAvailableStartForFloor.
+ */
 export function buildFloorRoomNumber(floorNumber, sequenceNumber) {
   const floorPart = String(Number(floorNumber));
   const seqPart = String(Number(sequenceNumber)).padStart(2, '0');
   return `${floorPart}${seqPart}`.toUpperCase();
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!group».
+ * Nhận «group» từ bên gọi.
+ * Điểm gọi chính gồm «trim», «String».
+ * Điểm gọi trong mã gồm «inspectFloorGroup», «reconcileRoomBatch», «removeFloorFromBatch».
+ * H03176 được tham chiếu từ inspectFloorGroup, reconcileRoomBatch.
+ */
 export function isBlankFloorGroup(group) {
   if (!group) return true;
   return String(group.floor ?? '').trim() === '' && String(group.count ?? '').trim() === '';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!floorInfo.valid», «!rawStart», «/^-\d+$/.test(rawStart) || (/^\d+$/.test(rawStart) && Number(rawStart) < 1)».
+ * Nhận «group» từ bên gọi.
+ * Điểm gọi chính gồm «isBlankFloorGroup», «parseFloorNumber», «trim», «String», «test», «Number».
+ * Điểm gọi trong mã gồm «nextAvailableStartForFloor», «generateRoomDrafts», «reconcileRoomBatch».
+ * H03177 được tham chiếu từ nextAvailableStartForFloor, generateRoomDrafts.
+ */
 export function inspectFloorGroup(group) {
   const errors = {};
   const blank = isBlankFloorGroup(group);
@@ -176,6 +250,13 @@ export function inspectFloorGroup(group) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!floorInfo.valid», «num», «ignoreGroupId && group.id === ignoreGroupId».
+ * Nhận «floorInput», «{ groups = [], oddRooms = [], existingRoomNumbers = [], ignoreGroupId = null } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «parseFloorNumber», «filter», «existingRoomNumbers.map», «toUpperCase», «trim», «String».
+ * Điểm gọi trong mã gồm «reconcileRoomBatch».
+ * H03178 được tham chiếu từ reconcileRoomBatch.
+ */
 export function nextAvailableStartForFloor(floorInput, { groups = [], oddRooms = [], existingRoomNumbers = [], ignoreGroupId = null } = {}) {
   const floorInfo = parseFloorNumber(floorInput);
   if (!floorInfo.valid) return DEFAULT_START_SEQUENCE;
@@ -201,6 +282,12 @@ export function nextAvailableStartForFloor(floorInput, { groups = [], oddRooms =
   return DEFAULT_START_SEQUENCE;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!floorInfo.valid», «!normalizedNumber», «!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,29}$/u.test(normalizedNumber)».
+ * Nhận «draft», «{ currentRows = [], existingRoomNumbers = [] } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «parseFloorNumber», «trim», «String», «rawNumber.toUpperCase», «test», «filter».
+ * H03179 được tham chiếu từ RoomBatchSetup, handleAddOddRoom.
+ */
 export function validateOddRoomCandidate(draft, { currentRows = [], existingRoomNumbers = [] } = {}) {
   const errors = {};
   const floorInfo = parseFloorNumber(draft?.floor);
@@ -242,6 +329,13 @@ export function validateOddRoomCandidate(draft, { currentRows = [], existingRoom
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Array.isArray(rows) || !rows.length || rows.length > MAX_BATCH_ROOMS», «!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,29}$/u.test(number)», «existing.has(number)».
+ * Nhận «rows», «existingNumbers = []» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «existingNumbers.map», «toUpperCase», «trim», «String», «forEach».
+ * Điểm gọi trong mã gồm «reconcileRoomBatch».
+ * H03180 được tham chiếu từ reconcileRoomBatch, parseRoomTypeWorkbook.
+ */
 export function validateRoomDrafts(rows, existingNumbers = []) {
   const errors = { rows: {}, list: '' };
   if (!Array.isArray(rows) || !rows.length || rows.length > MAX_BATCH_ROOMS) {
@@ -279,6 +373,11 @@ export function validateRoomDrafts(rows, existingNumbers = []) {
   return errors;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!Array.isArray(groups) || !groups.length || groups.length > MAX_FLOOR_GROUPS», «!info.valid», «seen.has(room.roomNumber)».
+ * Nhận «groups», «existingNumbers = []» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «existingNumbers.map», «toUpperCase», «trim», «String», «groups.forEach».
+ */
 export function generateRoomDrafts(groups, existingNumbers = []) {
   const errors = { groups: {}, list: '' };
   if (!Array.isArray(groups) || !groups.length || groups.length > MAX_FLOOR_GROUPS) {
@@ -335,6 +434,12 @@ export function generateRoomDrafts(groups, existingNumbers = []) {
 
 const COMPACT_PREVIEW_LIMIT = 9;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «info.blank», «!info.valid», «excludedSet.has(room.roomNumber)».
+ * Nhận «{ groups = [], oddRooms = [], excludedAutoRooms = [], existingRoomNumbers = [], } = {}» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «existingRoomNumbers.map», «toUpperCase», «trim», «String», «excludedAutoRooms.map».
+ * H03182 được tham chiếu từ RoomTypeCreateModal.
+ */
 export function reconcileRoomBatch({
   groups = [],
   oddRooms = [],
@@ -516,6 +621,12 @@ export function reconcileRoomBatch({
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof targetRoom === 'string'», «!key», «generatedByGroups».
+ * Nhận «state», «targetRoom» từ bên gọi.
+ * Điểm gọi chính gồm «toUpperCase», «trim», «String», «filter», «some», «inspectFloorGroup».
+ * H03183 được tham chiếu từ handleRemoveRoom.
+ */
 export function removeRoomFromBatch(state, targetRoom) {
   const key = String(typeof targetRoom === 'string' ? targetRoom : targetRoom?.roomNumber ?? '').trim().toUpperCase();
   if (!key) return state;
@@ -541,6 +652,12 @@ export function removeRoomFromBatch(state, targetRoom) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!group», «!info.valid».
+ * Nhận «state», «groupId» · nhóm từ bên gọi.
+ * Điểm gọi chính gồm «find», «inspectFloorGroup», «info.generatedRooms.map», «filter», «groupKeys.has», «toUpperCase».
+ * H03184 được tham chiếu từ handleRestoreGroupExcluded.
+ */
 export function restoreExcludedForGroup(state, groupId) {
   const group = (state.groups || []).find(item => item.id === groupId);
   if (!group) return state;
@@ -556,6 +673,12 @@ export function restoreExcludedForGroup(state, groupId) {
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isBlankFloorGroup(group)», «remainingGroups.length > 0», «info.valid».
+ * Nhận «state», «floorLabel» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFloorValue», «filter», «isBlankFloorGroup», «parseFloorNumber», «blankRoomGroup», «inspectFloorGroup».
+ * H03185 được tham chiếu từ handleRemoveFloor.
+ */
 export function removeFloorFromBatch(state, floorLabel) {
   const normalizedTarget = normalizeFloorValue(floorLabel);
   const nextOddRooms = (state.oddRooms || []).filter(
@@ -587,6 +710,11 @@ export function removeFloorFromBatch(state, floorLabel) {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «rows.map», «toUpperCase», «trim», «String».
+ * Nhận «rows» từ bên gọi.
+ * H03186 được tham chiếu từ submit.
+ */
 export const roomBatchPayload = rows => ({
   rooms: rows.map(room => ({
     roomNumber: String(room.roomNumber ?? '').trim().toUpperCase(),

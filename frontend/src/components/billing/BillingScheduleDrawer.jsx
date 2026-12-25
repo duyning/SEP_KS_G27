@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý hóa đơn và công nợ.
+ * Phụ thuộc nội bộ gồm «HostDrawer.jsx», «host-management.js», «room-billing.js», «rooms.js».
+ * Được tham chiếu từ «RoomBillingDialogs.jsx», «RoomBillingPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingScheduleDrawer».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * BillingScheduleDrawer.jsx · F00293 · docs/modules/M02.md.
+ */
 import { Link } from 'react-router-dom';
 import { CalendarClock, Info } from 'lucide-react';
 import HostDrawer from '../HostDrawer.jsx';
@@ -5,6 +14,12 @@ import { describeCycle, describeDueDayRule, formatBillingMonth } from '../../ser
 import { formatFloorHeading } from '../../services/host-management.js';
 import { leaseDateLabel } from '../../services/rooms.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «floor», «schedule?.fromContract», «schedule».
+ * Nhận «{ candidate, month, propertyId, onClose }» từ bên gọi.
+ * Điểm gọi chính gồm «describeDueDayRule», «encodeURIComponent», «formatBillingMonth», «formatFloorHeading», «describeCycle», «leaseDateLabel».
+ * Trả về cây giao diện cho React render.
+ */
 export default function BillingScheduleDrawer({ candidate, month, propertyId, onClose }) {
   const { floor, roomId, roomNumber, schedule, tenantName } = candidate;
   const monthEndRule = schedule && describeDueDayRule(schedule.dueDay);
@@ -17,11 +32,11 @@ export default function BillingScheduleDrawer({ candidate, month, propertyId, on
       kicker={`Hồ sơ đợt thuê · Kỳ ${formatBillingMonth(month)}`}
       title="Chu kỳ thanh toán"
       subtitle={`Phòng ${roomNumber}${floor ? ` · ${formatFloorHeading(floor)}` : ''} · ${tenantName}`}
-      onClose={onClose}
+      /* «Chu kỳ thanh toán» · điểm xử lý onClose. E01425. Tra nơi truyền E00711. */ onClose={onClose}
       footer={
         <div className="hm-drawer-footer-bar">
-          <button type="button" className="hm-btn" onClick={onClose}>Đóng</button>
-          <Link to={roomPath} className="hm-btn hm-btn-primary">Xem hợp đồng</Link>
+          <button type="button" className="hm-btn" /* «Đóng» · điểm xử lý onClose. E01426. Tra nơi truyền E00711. */ onClick={onClose}>Đóng</button>
+          <Link /* «Xem hợp đồng» · Đích theo to. E01427. */ to={roomPath} className="hm-btn hm-btn-primary">Xem hợp đồng</Link>
         </div>
       }
     >

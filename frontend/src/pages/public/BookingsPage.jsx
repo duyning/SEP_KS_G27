@@ -68,7 +68,7 @@ function BookingDetail({ id, close, onSaved, initialCancel = false, initialResch
 
   if (editing && data && user) return <ViewingRequestForm item={{ ...data, roomTypeName: data.roomType }}
     user={user} pending={newSchedule ? null : data} onSaved={onSaved} onClose={closeEditor} onViewSaved={closeEditor} />;
-  return <Modal className="viewing-dialog" title="Lịch xem phòng" onClose={() => { if (!cancelling.current && !busy) close(); }}>
+  return <Modal className="viewing-dialog" title={`Lịch xem phòng #${id}`} onClose={() => { if (!cancelling.current && !busy) close(); }}>
     {data ? <><ViewingDetails item={data} showAccommodationLink onContactChange={setContactPhone} />
       {data.status === 'PENDING' && confirming && <form className="viewing-decision" onSubmit={cancel}>
         <p><strong>Xác nhận hủy lịch xem phòng?</strong> Chủ trọ sẽ nhận được thông báo.</p>

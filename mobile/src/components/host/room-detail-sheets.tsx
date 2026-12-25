@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý phòng.
+ * Phụ thuộc nội bộ gồm «auth-input.tsx», «inline-error.tsx», «tokens.ts», «animated-pressable.tsx», «motion.ts», «host-room-types.ts», «host-rooms.ts».
+ * Được tham chiếu từ «room.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomDetailMenuSheet», «DeleteRoomConfirmModal», «handleCancel», «RoomStatusUpdateSheet», «RoomStatusUpdateSheetContent», «handleClose», «handleConfirmSubmit».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * room-detail-sheets.tsx · F01073 · docs/modules/M05.md.
+ */
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -35,6 +44,12 @@ import {
 /* 1. Header Overflow Menu Sheet (⋯) — Includes Delete Room                    */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «onOpenUtilities».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «canDeleteRoom».
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomDetailMenuSheet({
   visible,
   room,
@@ -60,9 +75,9 @@ export function RoomDetailMenuSheet({
   const deletion = canDeleteRoom(room, canManage);
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* onRequestClose của Modal chuyển tới onClose. E05291. Tra nơi truyền E04343. */ onRequestClose={onClose}>
       <View style={s.backdrop}>
-        <Pressable style={s.backdropTap} onPress={onClose} />
+        <Pressable style={s.backdropTap} /* onPress của Pressable chuyển tới onClose. E05292. Tra nơi truyền E04343. */ onPress={onClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -70,7 +85,7 @@ export function RoomDetailMenuSheet({
             <AnimatedPressable
               accessibilityLabel="Đóng menu tùy chọn"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05293. Tra nơi truyền E04343. */ onPress={onClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -82,7 +97,7 @@ export function RoomDetailMenuSheet({
                 scaleTo={0.98}
                 style={s.menuOption}
                 accessibilityLabel={`Ghi điện nước phòng ${room.roomNumber}`}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của onOpenUtilities. E05294. Tra nơi truyền E04343, E04344. */ onPress={() => {
                   onClose();
                   onOpenUtilities();
                 }}
@@ -105,7 +120,7 @@ export function RoomDetailMenuSheet({
                 scaleTo={0.98}
                 style={s.menuOption}
                 accessibilityLabel={`Hóa đơn và công nợ phòng ${room.roomNumber}`}
-                onPress={() => {
+                /* hiển thị phụ thuộc nhánh của onOpenBilling. E05295. Tra nơi truyền E04343, E04345. */ onPress={() => {
                   onClose();
                   onOpenBilling();
                 }}
@@ -127,7 +142,7 @@ export function RoomDetailMenuSheet({
               scaleTo={0.98}
               style={s.menuOption}
               accessibilityLabel={`Xem loại phòng ${room.roomType}`}
-              onPress={() => {
+              /* onPress của AnimatedPressable chuyển tới onClose, onOpenRoomType. E05296. Tra nơi truyền E04343, E04346. */ onPress={() => {
                 onClose();
                 onOpenRoomType();
               }}
@@ -154,7 +169,7 @@ export function RoomDetailMenuSheet({
               ]}
               accessibilityLabel={`Xóa phòng ${room.roomNumber}`}
               accessibilityState={{ disabled: !deletion.allowed }}
-              onPress={() => {
+              /* khóa khi !deletion.allowed. E05297. Tra nơi truyền E04343, E04347. */ onPress={() => {
                 if (!deletion.allowed) return;
                 onClose();
                 onRequestDelete();
@@ -183,6 +198,12 @@ export function RoomDetailMenuSheet({
 /* 2. Delete Room Confirmation Dialog (with Room Code + Hủy + Error handling) */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible», «reduced», «busy».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference».
+ * Trả về cây giao diện cho React render.
+ */
 export function DeleteRoomConfirmModal({
   visible,
   room,
@@ -201,12 +222,17 @@ export function DeleteRoomConfirmModal({
   const reduced = useReducedMotionPreference();
   if (!visible) return null;
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onCancel».
+   * H04628 nhận thao tác từ E05298, E05299.
+   */
   const handleCancel = () => {
     if (!busy) onCancel();
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleCancel}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05298 → H04628. Tra nơi truyền E04348. */ onRequestClose={handleCancel}>
       <View style={s.dialogBackdrop}>
         <View style={s.dialogCard}>
           <View style={s.dialogIconCircle}>
@@ -225,7 +251,7 @@ export function DeleteRoomConfirmModal({
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
               accessibilityLabel="Hủy xóa phòng"
-              onPress={handleCancel}
+              /* khóa khi busy · xét !busy. E05299 → H04628. Tra nơi truyền E04348. */ onPress={handleCancel}
             >
               <Text style={s.secondaryBtnText}>Hủy</Text>
             </AnimatedPressable>
@@ -236,7 +262,7 @@ export function DeleteRoomConfirmModal({
               style={[s.dangerBtn, busy && { opacity: 0.85 }]}
               accessibilityLabel={`Xác nhận xóa phòng ${room.roomNumber}`}
               accessibilityState={{ busy, disabled: busy }}
-              onPress={onConfirm}
+              /* khóa khi busy. E05300. Tra nơi truyền E04349. */ onPress={onConfirm}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -256,6 +282,11 @@ export function DeleteRoomConfirmModal({
 /* 3. Update Room Status Bottom Sheet (Respects Active Contract Constraint)   */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomStatusUpdateSheet({
   visible,
   room,
@@ -286,13 +317,19 @@ export function RoomStatusUpdateSheet({
       activeContract={activeContract}
       busy={busy}
       error={error}
-      onClose={onClose}
-      onOpenContract={onOpenContract}
-      onSubmit={onSubmit}
+      /* onClose của RoomStatusUpdateSheetContent chuyển tới onClose. E05301. Tra nơi truyền E04350. */ onClose={onClose}
+      /* onOpenContract của RoomStatusUpdateSheetContent chuyển tới onOpenContract. E05302. Tra nơi truyền E04351. */ onOpenContract={onOpenContract}
+      /* onSubmit của RoomStatusUpdateSheetContent chuyển tới onSubmit. E05303. Tra nơi truyền E04352. */ onSubmit={onSubmit}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «room.status === 'OCCUPIED'», «reduced», «Platform.OS === 'ios'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «roomRentalStatusMeta», «roomConfirmationPresentation», «Boolean», «todayIsoVietnam», «addMonthsIso».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomStatusUpdateSheetContent({
   room,
   activeContract,
@@ -324,15 +361,30 @@ function RoomStatusUpdateSheetContent({
   const defaultStart = room.leaseStartDate || todayIsoVietnam();
   const defaultEnd = room.leaseEndDate || addMonthsIso(defaultStart, 6);
 
+  /* Trạng thái «targetStatus» được cập nhật qua «setTargetStatus». */
   const [targetStatus, setTargetStatus] = useState<'VACANT' | 'OCCUPIED'>(initialTarget);
+  /* Trạng thái «leaseStartDate» được cập nhật qua «setLeaseStartDate». */
   const [leaseStartDate, setLeaseStartDate] = useState(defaultStart);
+  /* Trạng thái «leaseEndDate» được cập nhật qua «setLeaseEndDate». */
   const [leaseEndDate, setLeaseEndDate] = useState(defaultEnd);
+  /* Trạng thái «fieldErrors» được cập nhật qua «setFieldErrors». K04577 · Nơi đặt lại gồm handleConfirmSubmit. */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!busy».
+   * Điểm gọi chính gồm «onClose».
+   * H04631 nhận thao tác từ E05304, E05305, E05306.
+   */
   const handleClose = () => {
     if (!busy) onClose();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «isContractBound», «Object.keys(nextErrors).length > 0».
+   * Điểm gọi chính gồm «onSubmit», «validateBulkLeaseDates», «leaseStartDate.trim», «leaseEndDate.trim».
+   * Các lời gọi cập nhật gồm «setFieldErrors».
+   * H04632 nhận thao tác từ E05314.
+   */
   const handleConfirmSubmit = () => {
     if (busy) return;
     if (isContractBound) {
@@ -361,12 +413,12 @@ function RoomStatusUpdateSheetContent({
   };
 
   return (
-    <Modal transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={handleClose}>
+    <Modal transparent animationType={reduced ? 'none' : 'fade'} /* xét !busy. E05304 → H04631. */ onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={s.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={s.backdropTap} onPress={handleClose} />
+        <Pressable style={s.backdropTap} /* xét !busy. E05305 → H04631. */ onPress={handleClose} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}>
           <View style={s.handle} />
           <View style={s.sheetHeader}>
@@ -375,7 +427,7 @@ function RoomStatusUpdateSheetContent({
               disabled={busy}
               accessibilityLabel="Đóng cập nhật tình trạng"
               style={[s.closeBtn, busy && { opacity: 0.4 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05306 → H04631. */ onPress={handleClose}
             >
               <Feather name="x" size={20} color={c.forestInk} />
             </AnimatedPressable>
@@ -416,7 +468,7 @@ function RoomStatusUpdateSheetContent({
                   disabled={busy}
                   style={s.openContractBtn}
                   accessibilityLabel="Xem hợp đồng hiện tại"
-                  onPress={() => {
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của isContractBound. E05307. */ onPress={() => {
                     onClose();
                     onOpenContract();
                   }}
@@ -440,7 +492,7 @@ function RoomStatusUpdateSheetContent({
                         s.statusChoice,
                         targetStatus === 'VACANT' && s.statusChoiceActive,
                       ]}
-                      onPress={() => {
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của isContractBound · cập nhật qua setTargetStatus, setFieldErrors. E05308. */ onPress={() => {
                         setTargetStatus('VACANT');
                         setFieldErrors({});
                       }}
@@ -469,7 +521,7 @@ function RoomStatusUpdateSheetContent({
                         s.statusChoice,
                         targetStatus === 'OCCUPIED' && s.statusChoiceActive,
                       ]}
-                      onPress={() => {
+                      /* khóa khi busy · hiển thị phụ thuộc nhánh của isContractBound · cập nhật qua setTargetStatus, setFieldErrors. E05309. */ onPress={() => {
                         setTargetStatus('OCCUPIED');
                         setFieldErrors({});
                       }}
@@ -500,7 +552,7 @@ function RoomStatusUpdateSheetContent({
                       placeholder="2026-11-20"
                       editable={!busy}
                       error={fieldErrors.leaseStartDate}
-                      onChangeText={val => {
+                      /* «Ngày bắt đầu ở (YYYY-MM-DD)» · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseStartDate, setFieldErrors. E05310. */ onChangeText={val => {
                         setLeaseStartDate(val);
                         setFieldErrors(prev => ({ ...prev, leaseStartDate: '' }));
                       }}
@@ -512,7 +564,7 @@ function RoomStatusUpdateSheetContent({
                       placeholder="2027-05-20"
                       editable={!busy}
                       error={fieldErrors.leaseEndDate}
-                      onChangeText={val => {
+                      /* «Ngày kết thúc ở (YYYY-MM-DD)» · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseEndDate, setFieldErrors. E05311. */ onChangeText={val => {
                         setLeaseEndDate(val);
                         setFieldErrors(prev => ({ ...prev, leaseEndDate: '' }));
                       }}
@@ -524,7 +576,7 @@ function RoomStatusUpdateSheetContent({
                           scaleTo={0.97}
                           disabled={busy}
                           style={s.presetChip}
-                          onPress={() => {
+                          /* khóa khi busy · hiển thị phụ thuộc nhánh của targetStatus === 'OCCUPIED' · cập nhật qua setLeaseStartDate, setLeaseEndDate, setFieldErrors. E05312 → H05333, H05334. */ onPress={() => {
                             const base = leaseStartDate.trim() || todayIsoVietnam();
                             const end = addMonthsIso(base, months);
                             if (end) {
@@ -559,7 +611,7 @@ function RoomStatusUpdateSheetContent({
               scaleTo={0.98}
               disabled={busy}
               style={[s.secondaryBtn, busy && { opacity: 0.5 }]}
-              onPress={handleClose}
+              /* khóa khi busy · xét !busy. E05313 → H04631. */ onPress={handleClose}
             >
               <Text style={s.secondaryBtnText}>Đóng</Text>
             </AnimatedPressable>
@@ -569,7 +621,7 @@ function RoomStatusUpdateSheetContent({
               disabled={busy}
               style={[s.primaryBtn, busy && { opacity: 0.85 }]}
               accessibilityState={{ busy, disabled: busy }}
-              onPress={handleConfirmSubmit}
+              /* khóa khi busy · xét busy · cập nhật qua setFieldErrors. E05314 → H04632. */ onPress={handleConfirmSubmit}
             >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -597,6 +649,11 @@ function RoomStatusUpdateSheetContent({
 /* 4. Rental Contract Reader Modal (Xem hợp đồng)                              */
 /* -------------------------------------------------------------------------- */
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!visible || contracts.length === 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomContractReaderModal({
   visible,
   roomNumber,
@@ -613,11 +670,17 @@ export function RoomContractReaderModal({
     <RoomContractReaderContent
       roomNumber={roomNumber}
       contracts={contracts}
-      onClose={onClose}
+      /* onClose của RoomContractReaderContent chuyển tới onClose. E05315. Tra nơi truyền E04353. */ onClose={onClose}
     />
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «reduced», «current.propertyName», «isActive».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useReducedMotionPreference», «selectDisplayContract», «useState», «contracts.find», «contracts.map», «formatIsoDateVi».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomContractReaderContent({
   roomNumber,
   contracts,
@@ -629,6 +692,7 @@ function RoomContractReaderContent({
 }) {
   const reduced = useReducedMotionPreference();
   const initial = selectDisplayContract(contracts) || contracts[0];
+  /* Trạng thái «selectedId» được cập nhật qua «setSelectedId». */
   const [selectedId, setSelectedId] = useState<number>(initial.id);
 
   const current = contracts.find(c => c.id === selectedId) || initial;
@@ -636,7 +700,7 @@ function RoomContractReaderContent({
   const isActive = current.status === 'ACTIVE';
 
   return (
-    <Modal animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
+    <Modal animationType={reduced ? 'none' : 'slide'} /* onRequestClose của Modal chuyển tới onClose. E05316. */ onRequestClose={onClose}>
       <SafeAreaProvider>
         <SafeAreaView style={s.readerScreen} edges={['top', 'bottom', 'left', 'right']}>
           <View style={s.readerHeader}>
@@ -650,7 +714,7 @@ function RoomContractReaderContent({
             <AnimatedPressable
               accessibilityLabel="Đóng hợp đồng"
               style={s.closeBtn}
-              onPress={onClose}
+              /* onPress của AnimatedPressable chuyển tới onClose. E05317. */ onPress={onClose}
             >
               <Feather name="x" size={22} color={c.forestInk} />
             </AnimatedPressable>
@@ -673,7 +737,7 @@ function RoomContractReaderContent({
                       accessibilityRole="radio"
                       accessibilityState={{ checked: active }}
                       style={[s.historyChip, active && s.historyChipActive]}
-                      onPress={() => setSelectedId(record.id)}
+                      /* hiển thị phụ thuộc contracts.length > 1 · cập nhật qua setSelectedId. E05318. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setSelectedId(record.id)}
                     >
                       <Text style={[s.historyChipText, active && s.historyChipTextActive]}>
                         {record.details.tenantName || `HĐ #${record.id}`} ·{' '}
@@ -803,6 +867,10 @@ function RoomContractReaderContent({
   );
 }
 
+/*
+ * Trả về cây giao diện cho React render.
+ * Nhận «{ label, value }: { label: string value: string }» từ bên gọi.
+ */
 function ContractKv({ label, value }: { label: string; value: string }) {
   return (
     <View style={s.contractKvRow}>

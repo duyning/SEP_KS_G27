@@ -1,3 +1,9 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Kiểm thử.
+ * Bao phủ các hành vi của người thuê · nhắn tin qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «read», «runDeduplication».
+ * tenant-messaging-center.test.js · F00922 · docs/modules/M13.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,11 +12,20 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
+/*
+ * Điểm gọi chính gồm «fs.readFileSync», «path.join».
+ * Nhận «rel» từ bên gọi.
+ */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
 // Extract pure deduplication function logic by reading and evaluating or importing a dedicated helper;
 // since MessagesPage.jsx has JSX/CSS imports, verify its exact deduplication semantics directly via unit fixture
 // mirrored from buildTenantConversationLists and structural contract checks.
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «conv.peer?.id != null», «lc?.landlordId == null», «lc.roomNumber».
+ * Nhận «landlordContacts = []», «directItems = []», «filter = 'ALL'», «searchQ = ''» từ bên gọi.
+ * Điểm gọi chính gồm «directById.set», «directByPeerId.set», «grouped.get», «grouped.set», «existing.roomParts.includes», «existing.roomParts.push».
+ */
 function runDeduplication(landlordContacts = [], directItems = [], filter = 'ALL', searchQ = '') {
   const directById = new Map();
   const directByPeerId = new Map();

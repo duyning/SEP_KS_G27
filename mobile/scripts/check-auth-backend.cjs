@@ -1,3 +1,9 @@
+/*
+ * Module Tài khoản và phân quyền · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-auth-backend.cjs» cho tài khoản và phân quyền.
+ * Điểm đọc đầu tiên gồm «require».
+ * check-auth-backend.cjs · F00931 · docs/modules/M06.md.
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -11,6 +17,10 @@ const moduleState = { exports: {} };
 const source = fs.readFileSync(path.resolve(__dirname, '../src/services/auth.ts'), 'utf8');
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
   module: moduleState, exports: moduleState.exports,
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === 'react-native'».
+   * Nhận «name» · tên từ bên gọi.
+   */
   require: name => name === 'react-native' ? { Platform: { OS: 'web' } } : {},
   process: { env: { EXPO_PUBLIC_API_URL: base } }, URL, AbortController, setTimeout, clearTimeout, fetch,
 });

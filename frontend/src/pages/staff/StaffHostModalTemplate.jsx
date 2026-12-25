@@ -1,3 +1,12 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Màn hình hoặc route cho vận hành · chủ trọ.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «StaffHostShell.jsx».
+ * Được tham chiếu từ «StaffHostRegistrationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «StaffHostModalTemplate».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * StaffHostModalTemplate.jsx · F00526 · docs/modules/M04.md. Các thao tác có thể đi qua A00105.
+ */
 import { MotionButton } from '../../components/motion/MotionUI.jsx';
 import { HostApplicationStatus } from './StaffHostShell.jsx';
 import { Check, ClipboardPen, LoaderCircle, ShieldCheck, X, XCircle } from 'lucide-react';
@@ -47,6 +56,11 @@ const configurations = {
   }
 };
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!config», «totalCharacters > 2000», «error».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export default function StaffHostModalTemplate({
   modal,
   application,
@@ -92,8 +106,8 @@ export default function StaffHostModalTemplate({
     <div
       id={config.container}
       className={`staff-modal-overlay hr-decision-modal tone-${config.tone}`}
-      onClick={onClick}
-      onChange={onChange}
+      /* onClick của div chuyển tới onClick. E03544. Tra nơi truyền E03553. Đích có thể có A00105. */ onClick={onClick}
+      /* onChange của div chuyển tới onChange. E03545. Tra nơi truyền E03554. */ onChange={onChange}
       aria-busy={busy}
     >
       <div className="staff-modal-box">

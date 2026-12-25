@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «compile», «require».
+ * room-setup.test.ts · F01230 · docs/modules/M05.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +13,10 @@ import { runInNewContext } from 'node:vm';
 
 const ts = createRequire(import.meta.url)('typescript');
 
+/*
+ * Điểm gọi chính gồm «runInNewContext», «ts.transpileModule», «readFileSync».
+ * Nhận «file: string», «bindings: Record<string, unknown>» từ bên gọi.
+ */
 function compile(file: string, bindings: Record<string, unknown>) {
   const module = { exports: {} };
   runInNewContext(
@@ -23,18 +33,28 @@ function compile(file: string, bindings: Record<string, unknown>) {
 }
 
 const hostModels = compile('../src/services/host.ts', {
+  /* Kiểm tra điều kiện «require» trong phạm vi phòng. */
   require: () => ({}),
 }) as typeof import('../src/services/host');
 
 const roomTypesHelper = compile('../src/services/host-room-types.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => (name === './host' ? hostModels : {}),
 }) as typeof import('../src/services/host-room-types');
 
 const propReg = compile('../src/services/property-registration.ts', {
+  /* Kiểm tra điều kiện «require» trong phạm vi phòng. */
   require: () => ({}),
 }) as typeof import('../src/services/property-registration');
 
 const setup = compile('../src/services/room-setup.ts', {
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «name === './host'», «name === './host-room-types'», «name === './property-registration'».
+   * Nhận «name: string» từ bên gọi.
+   */
   require: (name: string) => {
     if (name === './host') return hostModels;
     if (name === './host-room-types') return roomTypesHelper;

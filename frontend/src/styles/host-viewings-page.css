@@ -1,129 +1,1185 @@
-.host-viewings-page { min-width: 0; }
-.host-viewings-state { box-sizing: border-box; max-width: 520px; margin: 40px auto; padding: 60px 24px; text-align: center; background: #fff; border: 1px solid #dce4ef; border-radius: 18px; box-shadow: 0 3px 5px #0f172a12; }
-.host-viewings-state-icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; background: #fffbeb; color: #0f766e; font-size: 30px; }
-.host-viewings-page .host-viewings-state h2 { margin: 0 0 14px; color: #0f172a; font-size: 22px; line-height: 1.4; font-weight: 800; }
-.host-viewings-page .host-viewings-state p { margin: 0 0 26px; color: #64748b; font-size: 14px; line-height: 1.6; }
-.host-viewings-register { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; padding: 10px 24px; border-radius: 10px; color: white; background: #10b981; font-size: 14px; line-height: 1.5; font-weight: 700; text-decoration: none; }
-.host-viewings-register:hover { background: #059669; }
-.host-viewings-register:focus-visible { outline: 3px solid #0f766e; outline-offset: 4px; }
-.host-viewings-route > .host-footer { margin-left: var(--p-sidebar-width); }
-@media (min-width: 1600px) {
-  .host-viewings-state { max-width: 650px; margin-top: 64px; padding: 75px 30px; }
-  .host-viewings-state-icon { width: 80px; height: 80px; font-size: 38px; margin-bottom: 24px; }
-  .host-viewings-page .host-viewings-state h2 { font-size: 28px; margin-bottom: 14px; }
-  .host-viewings-page .host-viewings-state p { font-size: 18px; margin-bottom: 30px; }
-  .host-viewings-register { min-height: 52px; font-size: 18px; padding: 12px 24px; }
-}
-@media (max-width: 900px) { .host-viewings-route > .host-footer { margin-left: 0; padding: 18px 24px; } }
-@media (max-width: 600px) {
-  .host-viewings-state { margin: 24px auto; padding: 40px 20px; border-radius: 14px; }
-  .host-viewings-page .host-viewings-state h2 { font-size: 22px; }
-  .host-viewings-register { width: 100%; }
-  .host-viewings-route > .host-footer { padding: 18px 16px; font-size: 11px; }
+/* ==========================================================================
+   NestHub Host Portal — Lịch xem phòng & Yêu cầu xem phòng (.hvp-*)
+   Modern SaaS Dashboard styling đồng bộ Design System NestHub.
+   ========================================================================== */
+
+.host-viewings-page {
+  --hvp-primary: #0f766e;
+  --hvp-primary-hover: #115e59;
+  --hvp-primary-light: #e6f5f1;
+  --hvp-bg: #f5f7fa;
+  --hvp-surface: #ffffff;
+  --hvp-border: #e2e8f0;
+  --hvp-ink: #0f172a;
+  --hvp-muted: #64748b;
+  --hvp-success: #059669;
+  --hvp-warning: #d97706;
+  --hvp-danger: #dc2626;
+
+  width: 100%;
+  min-width: 0;
+  color: var(--hvp-ink);
+  font-size: 14px;
 }
 
-.host-viewings-table-scroll { overflow-x: auto; }
-.host-viewings-table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: start; }
-.host-viewings-table :is(th, td) { padding: 8px 12px; text-align: start; border-top: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-.host-viewings-table th { background: #f8fafc; color: #475569; font-size: .8125rem; }
-.host-viewings-table td small { display: block; color: #475569; }
-.host-viewings-table td .p-button { min-height: 36px; white-space: nowrap; }
-.host-viewings-table .p-badge.warning { background: #fffbeb; color: #854d0e; border-color: #fde68a; }
-.host-viewings-table .p-badge.danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
-.host-viewings-table-scroll:focus-visible { outline: 2px solid #0f766e; outline-offset: -2px; }
-.host-viewings-availability, .host-viewings-empty { margin: 0; padding: 10px 14px; background: #f0fdfa; color: #134e4a; }
-.host-viewings-availability p { margin: 0; }
-.host-viewings-availability button { margin-top: 6px; }
-@media (max-width: 600px) {
-  .host-viewings-table td .p-button { min-height: 44px; }
-  .host-viewings-table :is(th, td):last-child { position: sticky; right: 0; background: #fff; }
-  .host-viewings-table th:last-child { background: #f8fafc; }
+.host-viewings-page *,
+.host-viewings-page *::before,
+.host-viewings-page *::after {
+  box-sizing: border-box;
 }
-.host-calendar-layout { display: grid; gap: 16px; min-width: 0; }
-.host-calendar-panel {
+
+.host-viewings-route > .host-footer {
+  margin-left: var(--p-sidebar-width);
+}
+
+/* Pending Registration Empty State (giữ tương thích) */
+.host-viewings-state {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 48px 24px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid var(--hvp-border);
+  border-radius: 14px;
+}
+
+.host-viewings-state-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+}
+
+.host-viewings-state h2 {
+  margin: 0 0 10px;
+  color: var(--hvp-ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.host-viewings-state p {
+  margin: 0 0 22px;
+  color: var(--hvp-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.host-viewings-register {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 8px;
+  background: var(--hvp-primary);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.host-viewings-register:hover {
+  background: var(--hvp-primary-hover);
+}
+
+/* Main Vertical Stack */
+.hvp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
   min-width: 0;
-  padding: clamp(12px, 2vw, 20px);
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 2px 8px #0f172a08;
 }
-.host-calendar-heading, .host-calendar-month, .host-calendar-legend,
-.host-calendar-filters, .host-calendar-batch {
+
+.hvp-card {
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid var(--hvp-border);
+  background: var(--hvp-surface);
+}
+
+/* Section Title Row */
+.hvp-section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hvp-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+  flex-shrink: 0;
+}
+
+.hvp-section-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--hvp-ink);
+}
+
+.hvp-section-desc {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--hvp-muted);
+  line-height: 1.4;
+}
+
+/* ==========================================================================
+   Card 1 — Lịch xem phòng & Seamless 7-Column Calendar Grid
+   ========================================================================== */
+.hvp-cal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.hvp-cal-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hvp-cal-property-filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.hvp-select-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--hvp-muted);
+  pointer-events: none;
+}
+
+.hvp-cal-property-select {
+  min-width: 220px;
+  max-width: 300px;
+  padding-left: 36px !important;
+}
+
+/* Calendar Navigation Group (đồng nhất height 40px) */
+.hvp-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hvp-month-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hvp-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--hvp-border);
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.hvp-nav-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--hvp-ink);
+}
+
+.hvp-nav-btn:focus-visible {
+  outline: 2px solid var(--hvp-primary);
+  outline-offset: 2px;
+}
+
+.hvp-icon-btn {
+  width: 40px;
+  padding: 0;
+}
+
+.hvp-month-display {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 158px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--hvp-border);
+  background: #f8fafc;
+  color: var(--hvp-ink);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hvp-month-display svg {
+  color: var(--hvp-primary);
+  flex-shrink: 0;
+}
+
+/* Seamless 7-Column Calendar Grid (border 1px liền mạch, không có khoảng cách lớn) */
+.hvp-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--hvp-border);
+  border-left: 1px solid var(--hvp-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.hvp-cal-weekday {
+  padding: 10px 8px;
+  background: var(--hvp-primary-light);
+  color: #115e59;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  border-right: 1px solid #cce7df;
+  border-bottom: 1px solid #cce7df;
+}
+
+.hvp-weekday-short {
+  display: none;
+  text-decoration: none;
+}
+
+.hvp-cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 8px 10px;
+  border: 0;
+  border-right: 1px solid var(--hvp-border);
+  border-bottom: 1px solid var(--hvp-border);
+  background: #ffffff;
+  color: #334155;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.hvp-cal-day:hover {
+  background: #f0fdfa;
+}
+
+.hvp-cal-day:focus-visible {
+  outline: 2px solid var(--hvp-primary);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+/* Ngày ngoài tháng */
+.hvp-cal-day.is-outside {
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+.hvp-cal-day.is-outside:hover {
+  background: #f1f5f9;
+}
+
+/* Ngày hôm nay (phân biệt rõ với ngày đang chọn) */
+.hvp-cal-day.is-today:not(.is-selected) {
+  box-shadow: inset 0 0 0 1.5px var(--hvp-primary);
+  background: #f7fdfb;
+}
+
+.hvp-cal-day.is-today:not(.is-selected) .hvp-cal-day-num {
+  color: var(--hvp-primary);
+  font-weight: 700;
+}
+
+/* Ngày đang được chọn */
+.hvp-cal-day.is-selected {
+  background: var(--hvp-primary);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #ffffff;
+  z-index: 1;
+}
+
+.hvp-cal-day.is-selected:hover {
+  background: var(--hvp-primary-hover);
+}
+
+.hvp-cal-day-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.hvp-cal-day-num {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.hvp-today-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+  line-height: 1.4;
+}
+
+.hvp-cal-day.is-selected .hvp-today-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.hvp-cal-day-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  max-width: 100%;
+}
+
+.hvp-cal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hvp-primary);
+  flex-shrink: 0;
+}
+
+.hvp-cal-day.is-selected .hvp-cal-dot {
+  background: #ffffff;
+}
+
+.hvp-cal-count-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hvp-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hvp-cal-day.is-selected .hvp-cal-count-label {
+  color: #e6f5f1;
+}
+
+.hvp-cal-count-compact {
+  display: none;
+}
+
+/* Chú thích lịch gọn gàng phía dưới */
+.hvp-cal-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--hvp-muted);
+}
+
+.hvp-cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hvp-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hvp-primary);
+  flex-shrink: 0;
+}
+
+.hvp-legend-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.hvp-legend-box.is-selected {
+  background: var(--hvp-primary);
+}
+
+.hvp-legend-box.is-outside {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+/* ==========================================================================
+   Card 2 — Yêu cầu xem phòng, Bộ lọc, Giờ rảnh & Bảng dữ liệu
+   ========================================================================== */
+.hvp-requests-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.hvp-requests-heading-inline {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-.host-calendar-heading { margin-bottom: 12px; }
-.host-calendar-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.125rem; }
-.host-calendar-heading h2 svg { color: #0f766e; flex-shrink: 0; }
-.host-calendar-month { margin-inline-start: auto; }
-.host-calendar-legend { padding: 0; margin: 0 0 12px; list-style: none; font-size: .8125rem; color: #334155; }
-.host-calendar-legend li { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-.host-calendar-dot { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 50%; flex-shrink: 0; }
-.host-calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 1px;
-  background: #e2e8f0;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  overflow: hidden;
+
+.hvp-date-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.host-calendar-weekday { text-align: center; padding: 8px 2px; background: #ecfdf5; color: #134e4a; font-size: .8125rem; font-weight: 700; }
-.host-calendar-weekday abbr { display: none; text-decoration: none; }
-.host-calendar-grid button {
-  min-height: 48px;
+
+/* Unified Controls (height 42px) */
+.hvp-input,
+.hvp-select {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--hvp-border);
+  background: #ffffff;
+  color: var(--hvp-ink);
+  font: inherit;
+  font-size: 13.5px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.hvp-input:focus,
+.hvp-select:focus {
+  outline: none;
+  border-color: var(--hvp-primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.hvp-input.is-invalid {
+  border-color: var(--hvp-danger);
+}
+
+/* Search & Filter Toolbar (Desktop Horizontal) */
+.hvp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hvp-search-wrap {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.hvp-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--hvp-muted);
+  pointer-events: none;
+}
+
+.hvp-search-input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.hvp-filter-select {
+  flex: 0 0 auto;
+  min-width: 185px;
+  max-width: 240px;
+}
+
+/* Availability Time Filter Bar */
+.hvp-availability-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--hvp-border);
+  background: #f8fafc;
+  margin-bottom: 12px;
+}
+
+.hvp-time-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hvp-time-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hvp-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.hvp-time-input {
+  min-width: 136px;
+}
+
+.hvp-availability-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Buttons (40-44px height) */
+.hvp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.hvp-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.hvp-btn-primary {
+  background: var(--hvp-primary);
+  border-color: var(--hvp-primary);
+  color: #ffffff;
+}
+
+.hvp-btn-primary:hover:not(:disabled) {
+  background: var(--hvp-primary-hover);
+  border-color: var(--hvp-primary-hover);
+}
+
+.hvp-btn-secondary {
+  background: #ffffff;
+  border-color: var(--hvp-border);
+  color: #334155;
+}
+
+.hvp-btn-secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--hvp-ink);
+}
+
+.hvp-btn-sm {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* Validation & Summary Hints */
+.hvp-inline-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.hvp-inline-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--hvp-muted);
+}
+
+.hvp-availability-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 6px 8px;
-  border: 0;
-  background: #fff;
-  color: #0f172a;
-  text-align: start;
-  font: inherit;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  color: #115e59;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hvp-inline-link {
+  color: var(--hvp-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+/* Data Table */
+.hvp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--hvp-border);
+  border-radius: 10px;
+}
+
+.hvp-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  text-align: left;
+  background: #ffffff;
+}
+
+.hvp-table thead th {
+  padding: 11px 14px;
+  background: #f8fafc;
+  color: var(--hvp-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hvp-border);
+}
+
+.hvp-table tbody td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  font-size: 14px;
+  color: var(--hvp-ink);
+}
+
+.hvp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.hvp-table tbody tr:hover {
+  background: #fafcfd;
+}
+
+.hvp-th-check,
+.hvp-td-check {
+  width: 48px;
+  text-align: center;
+}
+
+.hvp-td-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--hvp-primary);
   cursor: pointer;
 }
-.host-calendar-grid button.outside { color: #64748b; background: #f8fafc; }
-.host-calendar-grid button[aria-current="date"] { font-weight: 800; text-decoration: underline; }
-.host-calendar-grid button:hover, .host-calendar-grid button[aria-pressed="true"] { background: #f0fdfa; }
-.host-calendar-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #0f766e; border-radius: 5px; color: #134e4a; font-weight: 750; }
-.host-calendar-grid button:focus-visible { outline: 2px solid #0f766e; outline-offset: -3px; }
-.host-calendar-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-.host-calendar-date { padding: 5px 10px; border-radius: 999px; background: #ccfbf1; color: #115e59; font-size: .8125rem; }
-.host-calendar-heading > .p-button { margin-inline-start: auto; }
-.host-calendar-filters, .host-calendar-batch { align-items: end; margin-block: 12px; }
-.host-calendar-filters label, .host-calendar-batch label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; color: #334155; }
-.host-calendar-search { flex: 1 1 200px; }
-.host-calendar-search > span { display: flex; align-items: center; gap: 6px; }
-.host-calendar-search input { width: 100%; }
-.host-calendar-panel :is(select, input[type="search"], input[type="time"]) {
-  min-width: 0;
-  max-width: 100%;
-  min-height: 42px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 6px 9px;
-  background: #fff;
+
+.hvp-th-action,
+.hvp-td-action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hvp-renter-name {
+  font-weight: 600;
+  color: var(--hvp-ink);
+}
+
+.hvp-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hvp-phone-link:hover {
+  color: var(--hvp-primary);
+}
+
+.hvp-muted {
+  color: #94a3b8;
+}
+
+.hvp-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #f1f5f9;
   color: #0f172a;
-  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.host-calendar-batch { padding: 10px; background: #f8fafc; border-radius: 8px; }
-.host-calendar-review-list { max-height: 12rem; overflow-y: auto; padding-inline-start: 1.5rem; }
-.host-calendar-panel .host-viewings-table { min-width: 650px; }
-.host-calendar-panel .host-viewings-table th { background: #ecfdf5; }
-.host-calendar-panel input[type="checkbox"] { inline-size: 18px; block-size: 18px; accent-color: #0f766e; }
-@media (max-width: 600px) {
-  .host-calendar-month { margin-inline-start: 0; }
-  .host-calendar-weekday > span { display: none; }
-  .host-calendar-weekday abbr { display: inline; }
-  .host-calendar-grid button { flex-direction: column; justify-content: center; padding: 4px 2px; font-size: .8125rem; }
-  .host-calendar-dot { inline-size: 5px; block-size: 5px; }
-  .host-calendar-markers { justify-content: center; gap: 2px; }
+
+.hvp-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
-.host-availability-hint { padding: 12px 16px; border-radius: 12px; background: var(--p-primary-light, #f0fdfa); line-height: 1.6; overflow-wrap: anywhere; }
-.host-availability-confirm { display: flex; gap: 12px; align-items: flex-start; padding: 16px 0; line-height: 1.6; cursor: pointer; }
-.host-availability-confirm input { flex: 0 0 auto; width: 20px; height: 20px; margin-top: 3px; accent-color: var(--p-primary, #0f766e); }
+
+.hvp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hvp-status-pill.tone-warning {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.hvp-status-pill.tone-success {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.hvp-status-pill.tone-teal {
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+  border: 1px solid #99f6e4;
+}
+
+.hvp-status-pill.tone-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.hvp-offer-note {
+  font-size: 11.5px;
+  color: var(--hvp-muted);
+}
+
+/* Centered Modern Empty State */
+.hvp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 20px;
+  border-radius: 10px;
+  border: 1px dashed var(--hvp-border);
+  background: #fafcfd;
+  gap: 10px;
+}
+
+.hvp-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--hvp-primary-light);
+  color: var(--hvp-primary);
+}
+
+.hvp-empty-state h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hvp-ink);
+}
+
+.hvp-empty-state p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 13.5px;
+  color: var(--hvp-muted);
+  line-height: 1.55;
+}
+
+/* Error Card */
+.hvp-error-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 40px 24px;
+  gap: 10px;
+}
+
+.hvp-error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: var(--hvp-danger);
+}
+
+.hvp-error-card h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--hvp-ink);
+}
+
+.hvp-error-card p {
+  margin: 0 0 8px;
+  color: var(--hvp-muted);
+  max-width: 420px;
+}
+
+/* Skeleton Loaders */
+.hvp-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hvp-skeleton-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hvp-skeleton-line,
+.hvp-skeleton-cell,
+.hvp-skeleton-row {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: hvp-shimmer 1.4s ease infinite;
+}
+
+.hvp-skeleton-line.lg {
+  width: 220px;
+  height: 22px;
+}
+
+.hvp-skeleton-line.md {
+  width: 160px;
+  height: 20px;
+}
+
+.hvp-skeleton-line.sm {
+  width: 110px;
+  height: 20px;
+}
+
+.hvp-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hvp-skeleton-cell {
+  height: 54px;
+}
+
+.hvp-skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hvp-skeleton-row {
+  height: 52px;
+}
+
+@keyframes hvp-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Modal Helpers (giữ tương thích ViewingDecision & Confirm modal) */
+.host-viewings-availability {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f0fdfa;
+  color: #115e59;
+  font-size: 13px;
+}
+
+.host-viewings-availability p {
+  margin: 0;
+}
+
+.host-calendar-review-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding-inline-start: 1.5rem;
+}
+
+.host-availability-confirm {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px 0;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.host-availability-confirm input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--hvp-primary);
+}
+
+/* ==========================================================================
+   Responsive — Tablet & Mobile
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .hvp-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .hvp-search-wrap {
+    flex: 1 1 100%;
+  }
+
+  .hvp-filter-select {
+    flex: 1 1 200px;
+    max-width: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .host-viewings-route > .host-footer {
+    margin-left: 0;
+    padding: 18px 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .hvp-card {
+    padding: 16px;
+  }
+
+  .hvp-section-title {
+    font-size: 18px;
+  }
+
+  .hvp-cal-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hvp-cal-property-filter,
+  .hvp-cal-property-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .hvp-cal-nav {
+    justify-content: space-between;
+  }
+
+  .hvp-weekday-full {
+    display: none;
+  }
+
+  .hvp-weekday-short {
+    display: inline;
+  }
+
+  .hvp-cal-day {
+    min-height: 50px;
+    padding: 6px 5px;
+    align-items: center;
+  }
+
+  .hvp-cal-day-top {
+    justify-content: center;
+  }
+
+  .hvp-today-badge {
+    display: none;
+  }
+
+  .hvp-cal-count-label {
+    display: none;
+  }
+
+  .hvp-cal-count-compact {
+    display: inline;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--hvp-primary);
+  }
+
+  .hvp-cal-day.is-selected .hvp-cal-count-compact {
+    color: #ffffff;
+  }
+
+  .hvp-availability-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hvp-time-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .hvp-time-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hvp-availability-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .hvp-availability-actions .hvp-btn {
+    width: 100%;
+  }
+
+  /* Bảng chuyển thành Compact Cards trên Mobile — không tràn ngang */
+  .hvp-table-wrap {
+    border: 0;
+    overflow: visible;
+  }
+
+  .hvp-table {
+    min-width: 0;
+    background: transparent;
+  }
+
+  .hvp-table thead {
+    display: none;
+  }
+
+  .hvp-table,
+  .hvp-table tbody,
+  .hvp-table tr,
+  .hvp-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .hvp-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hvp-table tbody tr {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--hvp-border);
+    background: #ffffff;
+  }
+
+  .hvp-table tbody td {
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .hvp-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--hvp-muted);
+    margin-bottom: 2px;
+  }
+
+  .hvp-td-action .hvp-btn {
+    width: 100%;
+    height: 40px;
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host-viewings-page * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

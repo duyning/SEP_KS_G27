@@ -1,3 +1,9 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Web React.
+ * Định nghĩa kiểu hiển thị cho phòng với nhóm bộ chọn như «.comparison-select», «.comparison-hint», «.prototype-home», «.nh-cbar-anchor».
+ * Được tham chiếu từ «FavoritesPage.jsx», «RoomComparisonPage.jsx», «SearchPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * room-comparison.css · F00761 · docs/modules/M05.md.
+ */
 /* ==========================================================================
    NestHub | Sticky Compare Bar & Redesigned Room Comparison Screen
    ========================================================================== */

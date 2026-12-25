@@ -1,10 +1,17 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của «community» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «community.js».
+ * Điểm đọc đầu tiên gồm «getItem», «reply».
+ * community.test.js · F00837 · docs/modules/M08.md.
+ */
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { canReportCommunityPost, communityApi, editPostPrice, formatPostPrice, hasPostDraftChanges, isOwnCommunityPost, parsePostPrice, postPayload, validatePost } from '../src/services/community.js';
 
 const original = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, localStorage: globalThis.localStorage };
-globalThis.sessionStorage = { getItem: () => 'user-token' };
-globalThis.localStorage = { getItem: () => null };
+globalThis.sessionStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi «community.test.js». */ getItem: () => 'user-token' };
+globalThis.localStorage = { /* Đọc hoặc tra cứu «getItem» trong phạm vi «community.test.js». */ getItem: () => null };
 after(() => Object.assign(globalThis, original));
 const valid = { type: 'ROOM_TRANSFER', title: 'Nhượng phòng gần Đại học FPT', content: 'Phòng khép kín có ban công, sạch sẽ và đầy đủ tiện nghi.', price: '2.200.000', location: 'Tân Xã, Hòa Lạc', authorName: 'Nguyễn Văn An', authorPhone: '0912 345 678' };
 test('post ownership uses account identity independently of filters or contact information', () => {
@@ -46,6 +53,10 @@ test('social contacts are optional, validated and included in edits and payloads
   assert.ok(validatePost({ ...valid, authorPhone: '', ...links }).authorPhone);
 });
 const saved = { ...postPayload(valid), id: 12, status: 'PENDING', createdAt: '2026-10-27T09:00:00', decisionNote: null };
+/*
+ * Xử lý «reply» trong phạm vi «community.test.js».
+ * Nhận «data» từ bên gọi.
+ */
 const reply = data => new Response(JSON.stringify({ success: true, data }));
 
 test('reply and edit calls preserve the targeted post and comment IDs', async () => {

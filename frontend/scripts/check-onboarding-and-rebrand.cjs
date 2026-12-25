@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-onboarding-and-rebrand.cjs» cho khởi chạy, giao diện chung và kiểm thử.
+ * Điểm đọc đầu tiên gồm «assert», «apiOk», «stubCommonApis», «assertNoOldBrand», «run», «getUserMedia».
+ * check-onboarding-and-rebrand.cjs · F00077 · docs/modules/M04.md.
+ */
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -11,14 +17,36 @@ const TINY_PNG_BUFFER = Buffer.from(
   'base64'
 );
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!cond».
+ * Nhận «cond», «msg» từ bên gọi.
+ * Xử lý lỗi qua «Error».
+ * Điểm gọi trong mã gồm «assertNoOldBrand», «run».
+ * H00224 được tham chiếu từ assertNoOldBrand, run.
+ */
 function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
+/*
+ * Xử lý «apiOk» trong phạm vi đăng ký mới.
+ * Nhận «data» từ bên gọi.
+ * Điểm gọi trong mã gồm «stubCommonApis», «run».
+ * H00225 được tham chiếu từ stubCommonApis, run.
+ */
 function apiOk(data) {
   return { status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data }) };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «url.includes('/api/auth/me') || url.includes('/api/host-onboarding/current')», «url.includes('/api/host/registration-eligibility')», «url.includes('/api/host/dashboard')».
+ * Nhận «page» · trang kết quả từ bên gọi.
+ * Dùng đường dẫn API làm dữ liệu của kịch bản kiểm tra. «GET /api/host-onboarding/current → HostOnboardingController.current», «GET /api/host/registration-eligibility», «GET /api/host/dashboard → HostDashboardController.dashboard», «GET /api/staff/dashboard → StaffController.dashboard», «GET /api/admin».
+ * Điểm gọi chính gồm «page.route», «route.abort», «url», «route.request», «url.includes», «route.fallback».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «run».
+ * H00226 được tham chiếu từ run.
+ */
 async function stubCommonApis(page) {
   await page.route('https://**', (route) => route.abort());
   await page.route('**/api/**', async (route) => {
@@ -50,6 +78,14 @@ async function stubCommonApis(page) {
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «badMatch».
+ * Nhận «page» · trang kết quả, «label» từ bên gọi.
+ * Điểm gọi chính gồm «page.evaluate», «match», «assert».
+ * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+ * Điểm gọi trong mã gồm «run».
+ * H00227 được tham chiếu từ run.
+ */
 async function assertNoOldBrand(page, label) {
   const result = await page.evaluate(() => {
     const title = document.title;
@@ -60,6 +96,11 @@ async function assertNoOldBrand(page, label) {
   assert(!result.bad, `[${label}] Found old brand "${result.bad}" (title="${result.title}")`);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «status === 'NEEDS_SUPPLEMENT'», «status === 'PENDING'», «status === 'APPROVED'».
+ * Điểm gọi chính gồm «fs.mkdirSync», «Promise.all», «fetch», «assert», «htmlRes.text», «manRes.json».
+ * Các lời gọi cập nhật gồm «setInputFiles».
+ */
 async function run() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
@@ -88,6 +129,7 @@ async function run() {
         Object.defineProperty(navigator, 'mediaDevices', {
           configurable: true,
           value: {
+            /* Điểm gọi chính gồm «Promise.reject». */
             getUserMedia: () => Promise.reject(Object.assign(new Error('Denied'), { name: 'NotAllowedError' }))
           }
         });

@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Cung cấp các định danh và thao tác dùng cho hóa đơn và công nợ · dịch vụ.
+ * Phụ thuộc nội bộ gồm «RentalContractRequest.java», «RoomBillingRequest.java», «BankAccount.java», «RoomBill.java», «RoomBillItem.java», «RoomTenancy.java», «RoomUtilityMeterBaseline.java».
+ * Được tham chiếu từ «BillingTestDataRunner.java», «BillingSeedAndEmailAllowlistTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BillingTestDataService», «Mode», «EnvironmentInfo», «ScenarioRecord», «VerificationReport», «ExecutionReport», «inspectAndAssertSafeEnvironment».
+ * BillingTestDataService.java · F01721 · docs/modules/M02.md. Bảng liên quan gồm rental_contracts, room_tenancies, room_bills, users.
+ */
 package org.hlrcs.seed;
 
 import com.google.zxing.BarcodeFormat;
@@ -46,6 +54,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.List;
 
+/* Cung cấp «BillingTestDataService» trong phạm vi hóa đơn và công nợ · dịch vụ. */
 /**
  * Safe, repeatable, transactional Reset + Comprehensive Seed + Verification service
  * for NestHub Billing, Contracts, Electricity, Water, Debt, and Manual Payment Testing.
@@ -61,11 +70,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BillingTestDataService {
 
+    /* Tập giá trị được dùng cho «Mode» trong các phép so sánh hoặc chuyển trạng thái. */
     public enum Mode {
+        /* DRY_RUN — xem trước thao tác. */
         DRY_RUN,
+        /* RESET_ONLY — chỉ đặt lại. */
         RESET_ONLY,
+        /* SEED_ONLY — chỉ tạo dữ liệu mẫu. */
         SEED_ONLY,
+        /* RESET_AND_SEED — đặt lại rồi tạo mẫu. */
         RESET_AND_SEED,
+        /* VERIFY_DATA — kiểm tra dữ liệu. */
         VERIFY_DATA
     }
 
@@ -125,8 +140,10 @@ public class BillingTestDataService {
             "user_capabilities"
     );
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «EnvironmentInfo». */
     public record EnvironmentInfo(String activeProfiles, String jdbcUrl, String databaseName, String productName) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ScenarioRecord». */
     public record ScenarioRecord(
             String code,
             Integer propertyId,
@@ -149,6 +166,7 @@ public class BillingTestDataService {
             String expectedResult
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý xác minh · báo cáo. */
     public record VerificationReport(
             boolean passed,
             Map<String, Long> preservedCounts,
@@ -157,6 +175,7 @@ public class BillingTestDataService {
             List<String> violations
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý báo cáo. */
     public record ExecutionReport(
             Mode mode,
             LocalDate referenceDate,
@@ -197,6 +216,13 @@ public class BillingTestDataService {
     private final InvoicePaymentSnapshotService snapshotService;
     private final PaymentAccountResolver paymentAccountResolver;
 
+    /*
+     * Thao tác chính đi qua «env.getActiveProfiles», «activeProfiles.isBlank», «env.getDefaultProfiles», «dataSource.getConnection», «conn.getMetaData».
+     * Trả về «EnvironmentInfo».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(!isLocalhost || looksLikeProd) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute».
+     */
     public EnvironmentInfo inspectAndAssertSafeEnvironment() {
         String activeProfiles = String.join(",", env.getActiveProfiles());
         if (activeProfiles.isBlank()) {
@@ -233,6 +259,12 @@ public class BillingTestDataService {
         return new EnvironmentInfo(activeProfiles, jdbcUrl, dbName, product);
     }
 
+    /*
+     * Thao tác chính đi qua «jdbc.queryForObject».
+     * Đầu vào gồm «tableName» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «true», «false».
+     * Điểm gọi trong mã gồm «BillingTestDataService.countTable», «BillingTestDataService.execute», «BillingTestDataService.resetBusinessTablesInternal».
+     */
     private boolean tableExists(String tableName) {
         try {
             jdbc.queryForObject("SELECT COUNT(*) FROM " + tableName + " WHERE 1=0", Long.class);
@@ -242,12 +274,25 @@ public class BillingTestDataService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «tableExists», «jdbc.queryForObject».
+     * Đầu vào gồm «tableName» (String).
+     * Trả về «long».
+     * Điểm dừng trong thân hàm gồm «(!tableExists(tableName)) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingTestDataService.snapshotCounts».
+     */
     private long countTable(String tableName) {
         if (!tableExists(tableName)) return -1L;
         Long c = jdbc.queryForObject("SELECT COUNT(*) FROM " + tableName, Long.class);
         return c != null ? c : 0L;
     }
 
+    /*
+     * Thao tác chính đi qua «countTable», «map.put».
+     * Đầu vào gồm «tables» (List<String>).
+     * Trả về «Map<String, Long>» với các giá trị trực tiếp như «map».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute», «BillingTestDataService.verifyIntegrity», «BillingTestDataService.verifyPreservedOnly».
+     */
     public Map<String, Long> snapshotCounts(List<String> tables) {
         var map = new LinkedHashMap<String, Long>();
         for (String t : tables) {
@@ -257,6 +302,15 @@ public class BillingTestDataService {
         return map;
     }
 
+    /*
+     * Thao tác chính đi qua «inspectAndAssertSafeEnvironment», «LocalDate.now», «snapshotCounts», «tableExists», «jdbc.queryForObject».
+     * Đầu vào gồm «mode» (Mode), «referenceDate» (LocalDate).
+     * Trả về «ExecutionReport».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm dừng trong thân hàm gồm «(mode == Mode.DRY_RUN) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingTestDataRunner.run», «BillingSeedAndEmailAllowlistTests.resetSeedIdempotencyAndIntegrityVerificationOnIsolatedTestDb».
+     * H07453 · rental_contracts, room_tenancies, room_bills.
+     */
     @Transactional
     public ExecutionReport execute(Mode mode, LocalDate referenceDate) {
         EnvironmentInfo envInfo = inspectAndAssertSafeEnvironment();
@@ -309,6 +363,10 @@ public class BillingTestDataService {
                 preservedBefore, preservedAfter, skippedSeed, scenarios, verification);
     }
 
+    /*
+     * Thao tác chính đi qua «tableExists», «jdbc.update».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute».
+     */
     private void resetBusinessTablesInternal() {
         for (String table : RESET_TABLES_ORDERED) {
             if (tableExists(table)) {
@@ -322,6 +380,13 @@ public class BillingTestDataService {
         jdbc.update("UPDATE rooms SET status = 'VACANT', lease_start_date = NULL, lease_end_date = NULL");
     }
 
+    /*
+     * Thao tác chính đi qua «users.findByEmail», «users.save», «User.builder», «passwordEncoder.encode».
+     * Đầu vào gồm «email» · địa chỉ thư điện tử (String), «fullName» · họ tên (String), «fallbackPhone» (String).
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07455 · users.
+     */
     private User ensureTestTenant(String email, String fullName, String fallbackPhone) {
         return users.findByEmail(email).orElseGet(() -> users.save(User.builder()
                 .email(email)
@@ -333,6 +398,12 @@ public class BillingTestDataService {
                 .build()));
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findAll», «p.getOwner», «p.getStatus».
+     * Trả về «User».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07456 · properties.
+     */
     private User resolvePrimaryHost() {
         return properties.findAll().stream()
                 .filter(p -> p.getOwner() != null && "ACTIVE".equalsIgnoreCase(p.getStatus()))
@@ -345,6 +416,15 @@ public class BillingTestDataService {
                         .orElseThrow(() -> new IllegalStateException("Không tìm thấy nhà trọ nào trong database để seed.")));
     }
 
+    /*
+     * Thao tác chính đi qua «YearMonth.from», «resolvePrimaryHost», «ensureTestTenant», «tenant1.getPhoneNumber», «tenant2.getPhoneNumber».
+     * Đầu vào gồm «refDate» (LocalDate).
+     * Trả về «List<ScenarioRecord>» với các giá trị trực tiếp như «scenarios».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(hostProps.isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute».
+     * H07457 · properties, bank_accounts, property_payment_settings.
+     */
     private List<ScenarioRecord> seedComprehensiveDataInternal(LocalDate refDate) {
         YearMonth curYm = YearMonth.from(refDate);
         User host = resolvePrimaryHost();
@@ -999,6 +1079,12 @@ public class BillingTestDataService {
         return scenarios;
     }
 
+    /*
+     * Thao tác chính đi qua «snapshotCounts», «preservedBefore.get», «preservedAfter.get», «violations.add», «passed.add».
+     * Đầu vào gồm «preservedBefore» (Map<String, Long>).
+     * Trả về «VerificationReport».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute».
+     */
     private VerificationReport verifyIntegrity(Map<String, Long> preservedBefore) {
         var passed = new ArrayList<String>();
         var violations = new ArrayList<String>();
@@ -1098,6 +1184,12 @@ public class BillingTestDataService {
         return new VerificationReport(violations.isEmpty(), preservedAfter, businessAfter, passed, violations);
     }
 
+    /*
+     * Thao tác chính đi qua «snapshotCounts», «preservedBefore.get», «preservedAfter.get», «violations.add», «passed.add».
+     * Đầu vào gồm «preservedBefore» (Map<String, Long>).
+     * Trả về «VerificationReport».
+     * Điểm gọi trong mã gồm «BillingTestDataService.execute».
+     */
     private VerificationReport verifyPreservedOnly(Map<String, Long> preservedBefore) {
         var passed = new ArrayList<String>();
         var violations = new ArrayList<String>();
@@ -1113,7 +1205,13 @@ public class BillingTestDataService {
         return new VerificationReport(violations.isEmpty(), preservedAfter, businessAfter, passed, violations);
     }
 
+    /*
+     * Thao tác chính đi qua «jdbc.query», «rs.getLong», «rs.getObject», «rs.getString», «rs.getBigDecimal».
+     * Trả về «long» với các giá trị trực tiếp như «violations».
+     * Điểm gọi trong mã gồm «BillingTestDataService.verifyIntegrity».
+     */
     private long countElectricityContinuityViolations() {
+        /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý chỉ số. */
         record ReadingPoint(Long tenancyId, LocalDate month, String status, BigDecimal startVal, BigDecimal endVal) {}
         List<ReadingPoint> rows = jdbc.query(
                 "SELECT tenancy_id, billing_month, electricity_status, electricity_start, electricity_end "
@@ -1146,6 +1244,12 @@ public class BillingTestDataService {
         return violations;
     }
 
+    /*
+     * Thao tác chính đi qua «jdbc.queryForObject».
+     * Đầu vào gồm «sql» (String).
+     * Trả về «long».
+     * Điểm gọi trong mã gồm «BillingTestDataService.verifyIntegrity».
+     */
     private long scalarLong(String sql) {
         Long val = jdbc.queryForObject(sql, Long.class);
         return val != null ? val : 0L;
@@ -1153,11 +1257,20 @@ public class BillingTestDataService {
 
     // ---- Domain Seed Helpers ----
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hợp đồng · đợt thuê. */
     private record ContractTenancyPair(RentalContract contract, RoomTenancy tenancy) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý dịch vụ. */
     private record ServiceItemSpec(String code, String name, String method, int cycleMonths,
                                    LocalDate from, LocalDate through, BigDecimal qty, BigDecimal unitPrice, BigDecimal amount) {}
 
+    /*
+     * Thao tác chính đi qua «room.getRoomType».
+     * Đầu vào gồm «room» (Room).
+     * Trả về «BigDecimal».
+     * Điểm dừng trong thân hàm gồm «(room.getRoomType() != null && room.getRoomType().getPrice() != null && room.getRoomType().getPrice().signum() > 0) → trả về sớm».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     */
     private BigDecimal roomPrice(Room room) {
         if (room.getRoomType() != null && room.getRoomType().getPrice() != null && room.getRoomType().getPrice().signum() > 0) {
             return room.getRoomType().getPrice().setScale(0, RoundingMode.HALF_UP);
@@ -1165,6 +1278,13 @@ public class BillingTestDataService {
         return new BigDecimal("2200000");
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «host.getFullName», «host.getPhoneNumber», «startDate.toString», «extraOccupants.size».
+     * Đầu vào gồm «host» (User), «prop» (Property), «room» (Room), «tenantUser» (User), «tenantName» (String), «tenantPhone» (String), «tenantEmail» (String), «startDate» · ngày bắt đầu (LocalDate), «endDate» · ngày kết thúc (LocalDate), «monthlyRent» (BigDecimal), «cycleMonths» (Integer), «dueDay» (Integer), «firstDueDate» (LocalDate), «services» (List<RentalContractRequest.ContractServiceItem>), «extraOccupants» (List<String[]>), «elecPrice» (BigDecimal), «waterPrice» (BigDecimal), «waterUnit» (String), «attachSamplePdf» (boolean).
+     * Trả về «ContractTenancyPair».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07463 · rental_contracts, rental_contract_documents, room_tenancies.
+     */
     private ContractTenancyPair seedActiveContract(
             User host, Property prop, Room room, User tenantUser,
             String tenantName, String tenantPhone, String tenantEmail,
@@ -1246,6 +1366,13 @@ public class BillingTestDataService {
         return new ContractTenancyPair(contract, tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «room.getRoomId», «host.getFullName», «host.getPhoneNumber», «startDate.toString», «startDate.plusDays».
+     * Đầu vào gồm «host» (User), «prop» (Property), «room» (Room), «tenantUser» (User), «tenantName» (String), «tenantPhone» (String), «tenantEmail» (String), «startDate» · ngày bắt đầu (LocalDate), «endDate» · ngày kết thúc (LocalDate), «closedDate» (LocalDate), «monthlyRent» (BigDecimal), «cycleMonths» (int), «dueDay» (int).
+     * Trả về «ContractTenancyPair».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07464 · rental_contracts, room_tenancies, rooms.
+     */
     private ContractTenancyPair seedClosedHistoricalContract(
             User host, Property prop, Room room, User tenantUser,
             String tenantName, String tenantPhone, String tenantEmail,
@@ -1299,6 +1426,12 @@ public class BillingTestDataService {
         return new ContractTenancyPair(contract, tenancy);
     }
 
+    /*
+     * Thao tác chính đi qua «cfg.setPropertyId», «cfg.setOwnerId», «cfg.setElectricityUnitPrice», «cfg.setWaterCalculationMethod», «cfg.setWaterUnitPrice».
+     * Đầu vào gồm «propertyId» · nhà trọ (Integer), «ownerId» · chủ sở hữu (Integer), «elecPrice» (BigDecimal), «waterMethod» (PropertyUtilityConfig.WaterCalculationMethod), «waterPrice» (BigDecimal), «effectiveFrom» (LocalDate).
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07465 · property_utility_configs.
+     */
     private void saveUtilityConfig(Integer propertyId, Integer ownerId, BigDecimal elecPrice,
                                    PropertyUtilityConfig.WaterCalculationMethod waterMethod,
                                    BigDecimal waterPrice, LocalDate effectiveFrom) {
@@ -1312,6 +1445,13 @@ public class BillingTestDataService {
         utilityConfigs.saveAndFlush(cfg);
     }
 
+    /*
+     * Thao tác chính đi qua «r.setTenancyId», «tenancy.getId», «r.setRoomId», «room.getRoomId», «r.setOwnerId».
+     * Đầu vào gồm «host» (User), «room» (Room), «tenancy» (RoomTenancy), «ym» (YearMonth), «periodStart» (LocalDate), «readOn» (LocalDate), «eStart» (BigDecimal), «eEnd» (BigDecimal), «eRate» (BigDecimal), «eStatus» (ReadingStatus), «wMode» (WaterMode), «wStart» (BigDecimal), «wEnd» (BigDecimal), «wRate» (BigDecimal), «occupants» (Integer), «wStatus» (ReadingStatus).
+     * Trả về «RoomUtilityReading».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07466 · room_utility_readings.
+     */
     private RoomUtilityReading saveUtilityReading(
             User host, Room room, RoomTenancy tenancy, YearMonth ym, LocalDate periodStart, LocalDate readOn,
             BigDecimal eStart, BigDecimal eEnd, BigDecimal eRate, ReadingStatus eStatus,
@@ -1367,6 +1507,13 @@ public class BillingTestDataService {
         return utilityReadings.saveAndFlush(r);
     }
 
+    /*
+     * Thao tác chính đi qua «bill.setOwnerId», «host.getUserId», «bill.setPropertyId», «prop.getPropertyId», «bill.setRoomId».
+     * Đầu vào gồm «host» (User), «prop» (Property), «room» (Room), «tenancy» (RoomTenancy), «contract» (RentalContract), «tenantUser» (User), «tenantName» (String), «tenantEmail» (String), «ym» (YearMonth), «dueDate» (LocalDate), «rentFrom» (LocalDate), «rentThrough» (LocalDate), «cycleMonths» (int), «monthlyRent» (BigDecimal), «rentAmount» (BigDecimal), «services» (List<ServiceItemSpec>), «emailStatus» (EmailStatus), «draftOnly» (boolean).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «bill».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07467 · room_bills, room_bill_items.
+     */
     private RoomBill createIssuedRentServiceBill(
             User host, Property prop, Room room, RoomTenancy tenancy, RentalContract contract, User tenantUser,
             String tenantName, String tenantEmail, YearMonth ym, LocalDate dueDate,
@@ -1468,6 +1615,13 @@ public class BillingTestDataService {
         return bill;
     }
 
+    /*
+     * Thao tác chính đi qua «bill.setOwnerId», «host.getUserId», «bill.setPropertyId», «prop.getPropertyId», «bill.setRoomId».
+     * Đầu vào gồm «host» (User), «prop» (Property), «room» (Room), «tenancy» (RoomTenancy), «contract» (RentalContract), «tenantUser» (User), «tenantName» (String), «tenantEmail» (String), «ym» (YearMonth), «dueDate» (LocalDate), «reading» (RoomUtilityReading), «takeElec» (boolean), «takeWater» (boolean), «emailStatus» (EmailStatus).
+     * Trả về «RoomBill» với các giá trị trực tiếp như «bill».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07468 · room_bills, room_bill_items.
+     */
     private RoomBill createIssuedUtilityBill(
             User host, Property prop, Room room, RoomTenancy tenancy, RentalContract contract, User tenantUser,
             String tenantName, String tenantEmail, YearMonth ym, LocalDate dueDate,
@@ -1560,6 +1714,12 @@ public class BillingTestDataService {
         return bill;
     }
 
+    /*
+     * Thao tác chính đi qua «Instant.now», «p.setBillId», «bill.getId», «p.setRequestKey», «UUID.randomUUID».
+     * Đầu vào gồm «host» (User), «bill» (RoomBill), «amount» · số tiền (BigDecimal), «paidOn» (LocalDate), «method» (RoomBillPayment.Method), «note» (String).
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07469 · room_bill_payments, room_bills.
+     */
     private void recordSeedPayment(User host, RoomBill bill, BigDecimal amount, LocalDate paidOn,
                                    RoomBillPayment.Method method, String note) {
         Instant now = Instant.now();
@@ -1580,6 +1740,12 @@ public class BillingTestDataService {
         bills.saveAndFlush(bill);
     }
 
+    /*
+     * Thao tác chính đi qua «proof.setBillId», «bill.getId», «proof.setTenantUserId», «tenant.getUserId», «bill.getOwnerId».
+     * Đầu vào gồm «bill» (RoomBill), «tenant» (User), «amount» · số tiền (BigDecimal), «paidOn» (LocalDate), «note» (String), «status» · trạng thái (RoomBillPaymentProof.Status), «reviewerId» (Integer), «reviewNote» (String).
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     * H07470 · room_bill_payment_proofs.
+     */
     private void createSeedProof(RoomBill bill, User tenant, BigDecimal amount, LocalDate paidOn, String note,
                                  RoomBillPaymentProof.Status status, Integer reviewerId, String reviewNote) {
         var proof = new RoomBillPaymentProof();
@@ -1597,6 +1763,13 @@ public class BillingTestDataService {
         proofs.saveAndFlush(proof);
     }
 
+    /*
+     * Thao tác chính đi qua «hints.put», «img.createGraphics», «g.setColor», «g.fillRect», «g.setFont».
+     * Đầu vào gồm «landlordId» (Integer), «qrText» (String), «bannerLabel» (String), «filename» (String), «now» (Instant).
+     * Trả về «PaymentQrAsset».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedComprehensiveDataInternal».
+     */
     /**
      * Generates a non-banking TEST QR PNG image (encoding plain warning text, NEVER EMVCo/NAPAS bank transfer data)
      * with visible "TEST QR - KHONG CHUYEN TIEN" label for safe upload/preview/email inline CID testing.
@@ -1644,6 +1817,12 @@ public class BillingTestDataService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «title.replaceAll», «safe.length», «content.getBytes».
+     * Đầu vào gồm «title» · tiêu đề (String).
+     * Trả về «byte[]».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedActiveContract».
+     */
     private static byte[] minimalSamplePdf(String title) {
         String safe = title.replaceAll("[^A-Za-z0-9 ._-]", "");
         String content = "%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
@@ -1655,6 +1834,13 @@ public class BillingTestDataService {
         return content.getBytes(StandardCharsets.ISO_8859_1);
     }
 
+    /*
+     * Thao tác chính đi qua «MessageDigest.getInstance», «sb.append», «sb.toString».
+     * Đầu vào gồm «bytes» (byte[]).
+     * Trả về «String».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm gọi trong mã gồm «BillingTestDataService.seedActiveContract», «BillingTestDataService.createTestQrAsset».
+     */
     private static String sha256Hex(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);

@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm · bản đồ · bảng tính.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «favorite-header-button.tsx», «animated-pressable.tsx», «motion.ts», «accommodations.ts», «map-search.ts», «room-search.ts».
+ * Được tham chiếu từ «explore.tsx», «search-map-view.native.tsx», «search-map-view.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «MapSheetSnap», «SearchMapSheetProps», «RoomRowCard», «SearchMapSheet», «cycleSnap», «handleDragStart», «handleDragEnd».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * search-map-sheet.tsx · F01099 · docs/modules/M05.md.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,8 +37,10 @@ import {
 import type { MapPropertyGroup } from '@/services/map-search';
 import { formatDistanceKm } from '@/services/room-search';
 
+/* Khai báo cấu trúc dữ liệu dùng cho bản đồ · bảng tính. */
 export type MapSheetSnap = 'collapsed' | 'partial' | 'expanded';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tìm kiếm · bản đồ · bảng tính. */
 export interface SearchMapSheetProps {
   groups: readonly MapPropertyGroup[];
   selectedGroup: MapPropertyGroup | null;
@@ -49,6 +60,12 @@ export interface SearchMapSheetProps {
 
 const FALLBACK_IMAGE = require('@/assets/images/room-fallback.jpg');
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «uri && !imgErr», «isVacant», «isFavorite».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState», «resolveImageUrl», «formatExactPriceVND».
+ * Trả về cây giao diện cho React render.
+ */
 function RoomRowCard({
   item,
   isFavorite,
@@ -64,6 +81,7 @@ function RoomRowCard({
   onToggleFavorite: (roomTypeId: number) => void;
   onOpenDetail: (item: AccommodationSummary) => void;
 }) {
+  /* Trạng thái «imgErr» được cập nhật qua «setImgErr». */
   const [imgErr, setImgErr] = useState(false);
   const uri = resolveImageUrl(item.imageUrl);
   const isVacant = (item.availableRooms ?? 0) > 0;
@@ -73,7 +91,7 @@ function RoomRowCard({
       scaleTo={0.985}
       style={s.roomRow}
       accessibilityLabel={`Xem chi tiết ${item.roomTypeName}, ${formatExactPriceVND(item.price)}`}
-      onPress={() => onOpenDetail(item)}
+      /* onPress của AnimatedPressable chuyển tới onOpenDetail. E05810. */ onPress={() => onOpenDetail(item)}
     >
       <View style={s.thumbWrap}>
         <Image
@@ -81,7 +99,7 @@ function RoomRowCard({
           style={s.thumb}
           contentFit="cover"
           recyclingKey={`map-room-${item.roomTypeId}`}
-          onError={() => setImgErr(true)}
+          /* cập nhật qua setImgErr. E05811. Setter cục bộ, xem effect khi giá trị đổi. */ onError={() => setImgErr(true)}
         />
         <View style={[s.thumbBadge, !isVacant && s.thumbBadgeMuted]}>
           <Text style={[s.thumbBadgeText, !isVacant && { color: c.textSecondary }]}>
@@ -100,7 +118,8 @@ function RoomRowCard({
               disabled={favoritePending}
               accessibilityLabel={isFavorite ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
               style={s.miniHeart}
-              onPress={e => {
+              /* khóa khi favoritePending · hiển thị phụ thuộc canFavorite. E05812 → H04970. */ onPress={e => {
+                /* Chặn sự kiện lan lên phần tử cha để tránh chạy thêm thao tác của vùng bao ngoài. */
                 e.stopPropagation();
                 void triggerHaptic('selection');
                 onToggleFavorite(item.roomTypeId);
@@ -138,6 +157,13 @@ function RoomRowCard({
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «selectedGroup && snap === 'collapsed'», «activeSnap === 'collapsed'», «activeSnap === 'expanded'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [activeSnap, onSnapChange]», «useEffect [animHeight, reduced, targetHeight]».
+ * Điểm gọi chính gồm «useWindowDimensions», «useReducedMotionPreference», «useState», «useRef», «onSnapChange», «useSharedValue».
+ * Trả về cây giao diện cho React render.
+ */
 export function SearchMapSheet({
   groups,
   selectedGroup,
@@ -156,7 +182,9 @@ export function SearchMapSheet({
 }: SearchMapSheetProps) {
   const { height: winHeight } = useWindowDimensions();
   const reduced = useReducedMotionPreference();
+  /* Trạng thái «snap» được cập nhật qua «setSnap». K04910 · Nơi đặt lại gồm cycleSnap, handleDragEnd. */
   const [snap, setSnap] = useState<MapSheetSnap>('partial');
+  /* Giữ «dragStartY» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const dragStartY = useRef(0);
 
   const collapsedH = 78;
@@ -180,6 +208,7 @@ export function SearchMapSheet({
 
   const animHeight = useSharedValue(partialH);
 
+  /* Hiệu ứng liên quan đến «withTiming», «withSpring» khi phụ thuộc thay đổi, gồm «animHeight», «reduced», «targetHeight». */
   useEffect(() => {
     if (reduced) {
       animHeight.value = withTiming(targetHeight, { duration: 0 });
@@ -192,6 +221,12 @@ export function SearchMapSheet({
     height: animHeight.value,
   }));
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedGroup && prev === 'collapsed'», «selectedGroup», «current === 'expanded'».
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setSnap».
+   * H04873 nhận thao tác từ E05817.
+   */
   const cycleSnap = () => {
     void triggerHaptic('selection');
     setSnap(prev => {
@@ -207,10 +242,22 @@ export function SearchMapSheet({
     });
   };
 
+  /*
+   * Xử lý thao tác «handleDragStart» trong phạm vi tìm kiếm · bản đồ · bảng tính.
+   * Nhận «e: GestureResponderEvent» từ bên gọi.
+   * H04874 nhận thao tác từ E05814.
+   */
   const handleDragStart = (e: GestureResponderEvent) => {
     dragStartY.current = e.nativeEvent.pageY;
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «dy < -28», «prev === 'collapsed'», «dy > 28».
+   * Nhận «e: GestureResponderEvent» từ bên gọi.
+   * Điểm gọi chính gồm «triggerHaptic».
+   * Các lời gọi cập nhật gồm «setSnap».
+   * H04875 nhận thao tác từ E05815.
+   */
   const handleDragEnd = (e: GestureResponderEvent) => {
     const dy = e.nativeEvent.pageY - dragStartY.current;
     if (dy < -28) {
@@ -232,9 +279,9 @@ export function SearchMapSheet({
       {/* Drag Handle & Header */}
       <View
         style={s.dragZone}
-        onStartShouldSetResponder={() => true}
-        onResponderGrant={handleDragStart}
-        onResponderRelease={handleDragEnd}
+        /* onStartShouldSetResponder của View chuyển tới xử lý nội tuyến. E05813. */ onStartShouldSetResponder={() => true}
+        /* onResponderGrant của View chuyển tới handleDragStart. E05814 → H04874. */ onResponderGrant={handleDragStart}
+        /* xét dy < -28 · cập nhật qua setSnap. E05815 → H04875. */ onResponderRelease={handleDragEnd}
       >
         <View style={s.handle} />
         <View style={s.headerRow}>
@@ -243,7 +290,7 @@ export function SearchMapSheet({
               <AnimatedPressable
                 accessibilityLabel="Quay lại danh sách trên bản đồ"
                 style={s.backPill}
-                onPress={() => onSelectGroup(null)}
+                /* hiển thị phụ thuộc nhánh của selectedGroup. E05816. Tra nơi truyền E05838, E05845. */ onPress={() => onSelectGroup(null)}
               >
                 <Feather name="arrow-left" size={15} color={c.forestInk} />
               </AnimatedPressable>
@@ -285,7 +332,7 @@ export function SearchMapSheet({
           <AnimatedPressable
             accessibilityLabel={activeSnap === 'expanded' ? 'Thu gọn bảng bản đồ' : 'Mở rộng bảng bản đồ'}
             style={s.snapBtn}
-            onPress={cycleSnap}
+            /* xét selectedGroup && prev === 'collapsed' · cập nhật qua setSnap. E05817 → H04873. */ onPress={cycleSnap}
           >
             <Feather
               name={activeSnap === 'expanded' ? 'chevron-down' : 'chevron-up'}
@@ -316,8 +363,8 @@ export function SearchMapSheet({
                   isFavorite={Boolean(favorites[room.roomTypeId])}
                   favoritePending={Boolean(pendingFavorites[room.roomTypeId])}
                   canFavorite={canFavorite}
-                  onToggleFavorite={onToggleFavorite}
-                  onOpenDetail={onOpenDetail}
+                  /* hiển thị phụ thuộc nhánh của selectedGroup. E05818. Tra nơi truyền E05839, E05846. */ onToggleFavorite={onToggleFavorite}
+                  /* hiển thị phụ thuộc nhánh của selectedGroup. E05819. Tra nơi truyền E05840, E05847. */ onOpenDetail={onOpenDetail}
                 />
               ))}
             </>
@@ -336,11 +383,11 @@ export function SearchMapSheet({
               </Text>
               <View style={s.emptyActions}>
                 {boundsActive && (
-                  <AnimatedPressable style={s.secondaryPill} onPress={onClearBounds}>
+                  <AnimatedPressable style={s.secondaryPill} /* hiển thị phụ thuộc boundsActive. E05820. Tra nơi truyền E05841, E05848. */ onPress={onClearBounds}>
                     <Text style={s.secondaryPillText}>Bỏ giới hạn vùng</Text>
                   </AnimatedPressable>
                 )}
-                <AnimatedPressable style={s.primaryPill} onPress={onSwitchToList}>
+                <AnimatedPressable style={s.primaryPill} /* hiển thị phụ thuộc nhánh của groups.length === 0. E05821. Tra nơi truyền E05842, E05849. */ onPress={onSwitchToList}>
                   <Text style={s.primaryPillText}>Xem dạng danh sách</Text>
                 </AnimatedPressable>
               </View>
@@ -348,7 +395,7 @@ export function SearchMapSheet({
           ) : (
             <>
               {unlocatedCount > 0 && (
-                <AnimatedPressable style={s.unlocatedBanner} onPress={onSwitchToList}>
+                <AnimatedPressable style={s.unlocatedBanner} /* hiển thị phụ thuộc unlocatedCount > 0. E05822. Tra nơi truyền E05842, E05849. */ onPress={onSwitchToList}>
                   <Feather name="info" size={14} color={c.primary} />
                   <Text style={s.unlocatedText}>
                     Còn {unlocatedCount} loại phòng thiếu tọa độ — xem đầy đủ ở Danh sách
@@ -362,7 +409,7 @@ export function SearchMapSheet({
                   key={group.id}
                   scaleTo={0.985}
                   style={s.propertySummaryCard}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của groups.length === 0. E05823 → H04970. Tra nơi truyền E05838, E05845. */ onPress={() => {
                     void triggerHaptic('selection');
                     onSelectGroup(group.id);
                   }}

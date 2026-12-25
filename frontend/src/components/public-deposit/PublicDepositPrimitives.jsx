@@ -1,6 +1,19 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý đặt cọc.
+ * Phụ thuộc nội bộ gồm «public-deposit-helpers.js».
+ * Được tham chiếu từ «DepositBookingDialog.jsx», «PaymentCheckoutDialog.jsx», «RoomDetailDialog.jsx», «RoomDepositPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RoomStatusBadge», «BookingStepper», «PaymentStatusPill».
+ * PublicDepositPrimitives.jsx · F00388 · docs/modules/M02.md.
+ */
 import { Check, CheckCircle2, Clock, DoorClosed, DoorOpen, Lock } from 'lucide-react';
 import { getRoomStatusMeta } from './public-deposit-helpers.js';
 
+/*
+ * Điểm gọi chính gồm «getRoomStatusMeta».
+ * Nhận «{ room, statusMeta = null }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function RoomStatusBadge({ room, statusMeta = null }) {
   const meta = statusMeta || getRoomStatusMeta(room);
 
@@ -17,6 +30,12 @@ export function RoomStatusBadge({ room, statusMeta = null }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «canEdit», «isDone», «isActive».
+ * Nhận «{ currentStep = 1, onEditInformation }» từ bên gọi.
+ * Điểm gọi chính gồm «steps.map», «Boolean».
+ * Trả về cây giao diện cho React render.
+ */
 export function BookingStepper({ currentStep = 1, onEditInformation }) {
   const steps = [
     { id: 1, label: 'Thông tin' },
@@ -56,6 +75,11 @@ export function BookingStepper({ currentStep = 1, onEditInformation }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!meta».
+ * Nhận «{ meta }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 export function PaymentStatusPill({ meta }) {
   if (!meta) return null;
   return (

@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho hợp đồng.
+ * Phụ thuộc nội bộ gồm «BadRequestException.java».
+ * Điểm đọc đầu tiên gồm «ContractPdfCompiler», «CompiledPdf», «compile», «appendImagePage», «optimizeForOcr», «OptimizedImage».
+ * ContractPdfCompiler.java · F01758 · docs/modules/M03.md.
+ */
 package org.hlrcs.service;
 
 import org.apache.pdfbox.Loader;
@@ -25,21 +32,31 @@ import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
 
+/* Cung cấp «ContractPdfCompiler» trong phạm vi hợp đồng. */
 /**
  * Compiles uploaded contract images (JPG/PNG) and/or PDFs in exact page order into a single
  * clean, archive-ready A4 PDF document using Apache PDFBox.
  */
 public final class ContractPdfCompiler {
     private static final float PAGE_MARGIN_PT = 18f;
-    private static final int MAX_OCR_IMAGE_DIMENSION = 1600;
-    private static final int MAX_OCR_IMAGE_BYTES = 750_000;
+    static final int MAX_OCR_IMAGE_DIMENSION = 1600;
+    static final int MAX_OCR_IMAGE_BYTES = 750_000;
 
+    /* Khởi tạo «ContractPdfCompiler» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private ContractPdfCompiler() {
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «CompiledPdf». */
     public record CompiledPdf(String fileName, byte[] bytes, int totalPages) {
     }
 
+    /*
+     * Thao tác chính đi qua «files.isEmpty», «roomNumber.isBlank», «roomNumber.trim», «output.getDocumentInformation», «info.setTitle».
+     * Đầu vào gồm «roomNumber» (String), «files» · các tệp (List<RentalContractScanService.ValidatedFile>).
+     * Trả về «CompiledPdf».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(files == null || files.isEmpty()) → dừng bằng ngoại lệ», «(output.getNumberOfPages() < 1) → dừng bằng ngoại lệ», «(output.getNumberOfPages() > RentalContractScanService.MAX_TOTAL_PAGES) → dừng bằng ngoại lệ».
+     */
     public static CompiledPdf compile(String roomNumber, List<RentalContractScanService.ValidatedFile> files) {
         if (files == null || files.isEmpty()) {
             throw new BadRequestException("Cần ít nhất 1 tệp ảnh hoặc PDF để tạo bản PDF hợp đồng.");
@@ -92,6 +109,13 @@ public final class ContractPdfCompiler {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.read», «vf.bytes», «img.getWidth», «img.getHeight», «vf.name».
+     * Đầu vào gồm «output» (PDDocument), «vf» (RentalContractScanService.ValidatedFile).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(img == null || img.getWidth() <= 0 || img.getHeight() <= 0) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «ContractPdfCompiler.compile».
+     */
     private static void appendImagePage(PDDocument output, RentalContractScanService.ValidatedFile vf) throws IOException {
         BufferedImage img = ImageIO.read(new ByteArrayInputStream(vf.bytes()));
         if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0) {
@@ -126,6 +150,12 @@ public final class ContractPdfCompiler {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «ImageIO.read», «src.getWidth», «src.getHeight», «scaled.createGraphics», «g.setColor».
+     * Đầu vào gồm «mimeType» (String), «originalBytes» (byte[]).
+     * Trả về «OptimizedImage».
+     * Điểm dừng trong thân hàm gồm «(originalBytes == null || originalBytes.length == 0 || ….equals(mimeType)) → trả về sớm», «(src == null) → trả về sớm», «(maxDim <= MAX_OCR_IMAGE_DIMENSION && originalBytes.length <= MAX_OCR_IMAGE_BYTES) → trả về sớm».
+     */
     /**
      * Downscales very large phone camera images (>2000px) to speed up OCR and prevent Gemini timeouts/failures,
      * while preserving text crispness and NEVER mutating the original archived bytes.
@@ -180,6 +210,7 @@ public final class ContractPdfCompiler {
         }
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «OptimizedImage». */
     public record OptimizedImage(String mimeType, byte[] bytes) {
     }
 }

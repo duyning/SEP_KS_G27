@@ -1,3 +1,12 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «compare-selection-bar».
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx», «accommodations.ts», «room-comparison.ts».
+ * Được tham chiếu từ «favorites.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CompareSelectionBarProps», «CompareSelectionBar».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * compare-selection-bar.tsx · F01025 · docs/modules/M05.md.
+ */
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather } from '@expo/vector-icons';
@@ -9,6 +18,7 @@ import { MAX_COMPARE_ROOMS, type CompareRoomRef } from '@/services/room-comparis
 
 const FALLBACK_IMAGE = require('@/assets/images/room-fallback.jpg');
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface CompareSelectionBarProps {
   items: readonly CompareRoomRef[];
   bottomInset: number;
@@ -17,6 +27,12 @@ export interface CompareSelectionBarProps {
   onOpenCompare: () => void;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!slot», «uri», «ready».
+ * Nhận «{ items, bottomInset, onRemove, onClearAll, onOpenCompare, }: CompareSelectionBarProps» từ bên gọi.
+ * Điểm gọi chính gồm «reduceMotion», «FadeInDown.duration», «FadeOutDown.duration», «slots.map», «resolveImageUrl».
+ * Trả về cây giao diện cho React render.
+ */
 /**
  * Sticky Compare Bar shown during Compare Selection mode on Saved Rooms screen.
  * Displays X/4 count, 4 thumbnail slots (filled with remove X + empty dashed +),
@@ -45,7 +61,7 @@ export function CompareSelectionBar({
         {items.length > 0 && (
           <AnimatedPressable
             accessibilityLabel="Bỏ chọn tất cả phòng so sánh"
-            onPress={onClearAll}
+            /* hiển thị phụ thuộc items.length > 0. E04705. Tra nơi truyền E03919. */ onPress={onClearAll}
           >
             <Text style={s.clearText}>Bỏ chọn tất cả</Text>
           </AnimatedPressable>
@@ -72,7 +88,7 @@ export function CompareSelectionBar({
               <AnimatedPressable
                 accessibilityLabel={`Bỏ chọn ${slot.roomTypeName}`}
                 style={s.slotRemove}
-                onPress={() => onRemove(slot.roomTypeId)}
+                /* onPress của AnimatedPressable chuyển tới onRemove. E04706. Tra nơi truyền E03918. */ onPress={() => onRemove(slot.roomTypeId)}
               >
                 <Feather name="x" size={11} color="#FFFFFF" />
               </AnimatedPressable>
@@ -88,7 +104,7 @@ export function CompareSelectionBar({
               : 'Cần chọn ít nhất 2 phòng để so sánh'
           }
           style={[s.ctaBtn, !ready && s.ctaBtnDisabled]}
-          onPress={onOpenCompare}
+          /* khóa khi !ready. E04707. Tra nơi truyền E03920. */ onPress={onOpenCompare}
         >
           <Text style={s.ctaText} numberOfLines={1}>
             {ready ? `So sánh ${items.length} phòng` : 'Chọn ≥ 2 phòng'}

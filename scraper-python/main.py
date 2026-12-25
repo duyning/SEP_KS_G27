@@ -1,3 +1,8 @@
+# Module Cộng đồng và kiểm duyệt · Dịch vụ thu thập bài đăng. main.py · F01243 · docs/modules/M08.md.
+# Cung cấp các định danh và thao tác dùng cho «main».
+# Phụ thuộc nội bộ gồm «auth.py».
+# Được tham chiếu từ «test_scraper.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «lifespan», «internal_access», «ScrapeRequest», «parse_time», «extract_post_identity», «_find_first», «_extract_media_uri».
 import asyncio
 import json
 import os
@@ -15,6 +20,10 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 import auth
 
 
+# Xử lý «lifespan» trong phạm vi «main.py».
+# Đầu vào gồm «app».
+# Điểm gọi trong thân hàm gồm «auth.cancel_login».
+# Decorator áp dụng gồm «asynccontextmanager».
 @asynccontextmanager
 async def lifespan(app):
     try:
@@ -29,6 +38,11 @@ lock = auth.account_lock
 SESSION_PATH = os.getenv("FB_SESSION_FILE", "data/facebook-session.json")
 
 
+# Xử lý «internal_access» trong phạm vi «main.py».
+# Đầu vào gồm «request», «call_next».
+# Điểm gọi trong thân hàm gồm «os.getenv», «secrets.compare_digest», «request.headers.get», «JSONResponse», «call_next».
+# Decorator áp dụng gồm «app.middleware».
+# Trả kết quả về bên gọi.
 @app.middleware("http")
 async def internal_access(request: Request, call_next):
     token = os.getenv("SCRAPER_API_TOKEN", "")
@@ -37,9 +51,16 @@ async def internal_access(request: Request, call_next):
     return await call_next(request)
 
 
+# Tổ chức dữ liệu và phương thức cho «main.py».
 class ScrapeRequest(BaseModel):
     groupUrl: str
 
+    # Xử lý «valid_group» trong phạm vi nhóm.
+    # Đầu vào gồm «value».
+    # Điểm gọi trong thân hàm gồm «re.fullmatch», «ValueError», «rstrip», «value.split».
+    # Decorator áp dụng gồm «field_validator», «classmethod».
+    # Có nhánh phát sinh «ValueError».
+    # Trả kết quả về bên gọi.
     @field_validator("groupUrl")
     @classmethod
     def valid_group(cls, value):
@@ -67,6 +88,10 @@ COMMENT_KEYS = {"feedback", "comments", "comment_list_renderer", "display_commen
 SKIP_IMAGE_KEYS = COMMENT_KEYS | {"actors", "actor", "owner", "profile_picture"}
 
 
+# Chuẩn hóa hoặc chuyển đổi «parse_time» trong phạm vi «main.py».
+# Đầu vào gồm «value», «now».
+# Điểm gọi trong thân hàm gồm «strip», «re.sub», «str», «value.lower», «re.fullmatch», «datetime.fromtimestamp».
+# Trả kết quả về bên gọi.
 def parse_time(value, now):
     if not value:
         return None
@@ -159,6 +184,10 @@ def parse_time(value, now):
     return None
 
 
+# Xử lý «extract_post_identity» trong phạm vi bài đăng · định danh.
+# Đầu vào gồm «raw_url», «fallback_group».
+# Điểm gọi trong thân hàm gồm «urlparse», «re.search», «match.group», «parse_qs», «isdigit», «group_match.group».
+# Trả kết quả về bên gọi.
 def extract_post_identity(raw_url: str, fallback_group: str):
     if not raw_url:
         return None, None
@@ -182,6 +211,10 @@ def extract_post_identity(raw_url: str, fallback_group: str):
     return None, None
 
 
+# Xử lý «_find_first» trong phạm vi «main.py».
+# Đầu vào gồm «obj», «key», «predicate».
+# Điểm gọi trong thân hàm gồm «isinstance», «predicate», «obj.items», «_find_first».
+# Trả kết quả về bên gọi.
 def _find_first(obj, key, predicate=None):
     if isinstance(obj, dict):
         if key in obj and (predicate is None or predicate(obj[key])):
@@ -200,6 +233,10 @@ def _find_first(obj, key, predicate=None):
     return None
 
 
+# Xử lý «_extract_media_uri» trong phạm vi «main.py».
+# Đầu vào gồm «media».
+# Điểm gọi trong thân hàm gồm «isinstance», «media.get», «img_obj.get», «uri.startswith», «renderer.get», «get».
+# Trả kết quả về bên gọi.
 def _extract_media_uri(media: dict):
     if not isinstance(media, dict):
         return None
@@ -223,6 +260,10 @@ def _extract_media_uri(media: dict):
     return None
 
 
+# Xử lý «merge_images» trong phạm vi «main.py».
+# Đầu vào gồm «*groups».
+# Điểm gọi trong thân hàm gồm «isinstance», «url.startswith», «urlparse», «found.setdefault», «list», «found.values».
+# Trả kết quả về bên gọi.
 def merge_images(*groups):
     """Keep every distinct photo; prefer the first rendition for the same CDN path."""
     found = {}
@@ -237,6 +278,10 @@ def merge_images(*groups):
     return list(found.values())
 
 
+# Xử lý «_collect_images_from_node» trong phạm vi «main.py».
+# Đầu vào gồm «obj», «urls».
+# Điểm gọi trong thân hàm gồm «isinstance», «obj.get», «_extract_media_uri», «urls.append», «obj.items», «_collect_images_from_node».
+# Trả kết quả về bên gọi.
 def _collect_images_from_node(obj, urls=None):
     """Trích xuất toàn bộ ảnh từ bài đơn ảnh, album nhiều ảnh (all_subattachments) và bài chia sẻ."""
     if urls is None:
@@ -262,9 +307,16 @@ def _collect_images_from_node(obj, urls=None):
     return urls
 
 
+# Xử lý «_extract_stories_from_json» trong phạm vi «main.py».
+# Đầu vào gồm «payload», «group_slug».
+# Điểm gọi trong thân hàm gồm «walk».
+# Trả kết quả về bên gọi.
 def _extract_stories_from_json(payload, group_slug: str):
     stories = []
 
+    # Xử lý «walk» trong phạm vi «main.py».
+    # Đầu vào gồm «node».
+    # Điểm gọi trong thân hàm gồm «isinstance», «node.get», «post_id.isdigit», «_find_first», «msg_obj.get», «get».
     def walk(node):
         if isinstance(node, dict):
             post_id = node.get("post_id")
@@ -326,6 +378,11 @@ def _extract_stories_from_json(payload, group_slug: str):
     return stories
 
 
+# Xử lý «collect» trong phạm vi «main.py».
+# Đầu vào gồm «req».
+# Điểm gọi trong thân hàm gồm «datetime.now», «timedelta», «split», «req.groupUrl.rstrip», «resolve», «Path».
+# Có nhánh phát sinh «HTTPException».
+# Trả kết quả về bên gọi.
 async def collect(req):
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=24)
@@ -343,6 +400,9 @@ async def collect(req):
     old_post_ids = set()
     pending_tasks = set()
 
+    # Tạo hoặc ghi nhận «register_story» trong phạm vi «main.py».
+    # Đầu vào gồm «item».
+    # Điểm gọi trong thân hàm gồm «item.get», «seen_all_ids.add», «datetime.fromtimestamp», «old_post_ids.discard», «strip», «posts.get».
     def register_story(item: dict):
         pid = item.get("id")
         ts = item.get("created_ts")
@@ -379,6 +439,9 @@ async def collect(req):
         elif pub_dt < cutoff and pid not in posts:
             old_post_ids.add(pid)
 
+    # Chuẩn hóa hoặc chuyển đổi «parse_json_blob» trong phạm vi «main.py».
+    # Đầu vào gồm «raw_text».
+    # Điểm gọi trong thân hàm gồm «raw_text.splitlines», «line.strip», «line.startswith», «len», «json.loads», «_extract_stories_from_json».
     def parse_json_blob(raw_text: str):
         for line in raw_text.splitlines():
             line = line.strip()
@@ -404,6 +467,9 @@ async def collect(req):
             page = await context.new_page()
             page.set_default_timeout(12000)
 
+            # Xử lý thao tác «handle_response» trong phạm vi «main.py».
+            # Đầu vào gồm «response».
+            # Điểm gọi trong thân hàm gồm «response.text», «parse_json_blob».
             async def handle_response(response):
                 if "/api/graphql/" not in response.url or response.request.method != "POST":
                     return
@@ -413,6 +479,9 @@ async def collect(req):
                 except Exception:
                     pass
 
+            # Xử lý thao tác «on_response» trong phạm vi «main.py».
+            # Đầu vào gồm «response».
+            # Điểm gọi trong thân hàm gồm «asyncio.create_task», «handle_response», «pending_tasks.add», «task.add_done_callback».
             def on_response(response):
                 task = asyncio.create_task(handle_response(response))
                 pending_tasks.add(task)
@@ -449,6 +518,8 @@ async def collect(req):
             dom_images_by_pid = {}
             dom_fallback_rows = {}
 
+            # Xử lý «scan_dom_articles» trong phạm vi quét tài liệu.
+            # Điểm gọi trong thân hàm gồm «evaluate_all», «page.locator», «extract_post_identity», «row.get», «merge_images», «dom_images_by_pid.get».
             async def scan_dom_articles():
                 rows = await page.locator('[role="feed"] [role="article"]').evaluate_all('''articles => {
                     const isCommentNode = (el) => !!(
@@ -559,26 +630,46 @@ async def collect(req):
             await browser.close()
 
 
+# Xử lý «health» trong phạm vi «main.py».
+# Decorator áp dụng gồm «app.get».
+# Trả kết quả về bên gọi.
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
+# Xử lý «login» trong phạm vi «main.py».
+# Điểm gọi trong thân hàm gồm «auth.start_login».
+# Decorator áp dụng gồm «app.post».
+# Trả kết quả về bên gọi.
 @app.post("/auth/login")
 async def login():
     return auth.start_login(SESSION_PATH)
 
 
+# Xử lý «login_status» trong phạm vi «main.py».
+# Decorator áp dụng gồm «app.get».
+# Trả kết quả về bên gọi.
 @app.get("/auth/status")
 async def login_status():
     return auth.login_status
 
 
+# Gỡ hoặc kết thúc «cancel_login» trong phạm vi «main.py».
+# Điểm gọi trong thân hàm gồm «auth.cancel_login».
+# Decorator áp dụng gồm «app.post».
+# Trả kết quả về bên gọi.
 @app.post("/auth/cancel")
 async def cancel_login():
     return await auth.cancel_login()
 
 
+# Xử lý «scrape» trong phạm vi «main.py».
+# Đầu vào gồm «req».
+# Điểm gọi trong thân hàm gồm «lock.locked», «auth.login_pending», «HTTPException», «asyncio.wait_for», «collect».
+# Decorator áp dụng gồm «app.post».
+# Có nhánh phát sinh «HTTPException».
+# Trả kết quả về bên gọi.
 @app.post("/scrape")
 async def scrape(req: ScrapeRequest):
     if lock.locked() or auth.login_pending():

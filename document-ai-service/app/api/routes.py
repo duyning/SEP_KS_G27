@@ -1,3 +1,8 @@
+# Module Hợp đồng, thuê phòng và định danh · Dịch vụ xử lý tài liệu. routes.py · F00008 · docs/modules/M03.md.
+# Cung cấp các định danh và thao tác dùng cho «routes».
+# Phụ thuộc nội bộ gồm «config.py», «analyzer.py», «engine.py», «pipeline.py», «checker.py», «parser.py», «document_schemas.py».
+# Được tham chiếu từ «main.py». Tra cứu thêm trong tài liệu đường gọi hàm.
+# Điểm đọc đầu tiên gồm «verify_service_token», «_read_upload_bytes», «_quality», «_ocr_lines», «_render_pdf_pages_to_bgr», «health», «check_quality».
 from __future__ import annotations
 
 import base64
@@ -30,6 +35,10 @@ logger = logging.getLogger("document-ai-service.routes")
 router = APIRouter()
 
 
+# Kiểm tra điều kiện «verify_service_token» trong phạm vi dịch vụ · token.
+# Đầu vào gồm «authorization».
+# Điểm gọi trong thân hàm gồm «settings.api_token.strip», «authorization.startswith», «HTTPException», «strip», «authorization.removeprefix», «compare_digest».
+# Có nhánh phát sinh «HTTPException».
 def verify_service_token(authorization: str | None = Header(default=None)) -> None:
     expected = settings.api_token.strip()
     if not expected:
@@ -41,6 +50,11 @@ def verify_service_token(authorization: str | None = Header(default=None)) -> No
         raise HTTPException(status_code=403, detail="Invalid service bearer token")
 
 
+# Xử lý «_read_upload_bytes» trong phạm vi «routes.py».
+# Đầu vào gồm «file».
+# Điểm gọi trong thân hàm gồm «file.read», «HTTPException», «len».
+# Có nhánh phát sinh «HTTPException».
+# Kết quả theo kiểu «bytes».
 async def _read_upload_bytes(file: UploadFile) -> bytes:
     max_bytes = settings.max_file_bytes
     raw = await file.read(max_bytes + 1)
@@ -54,6 +68,10 @@ async def _read_upload_bytes(file: UploadFile) -> bytes:
     return raw
 
 
+# Xử lý «_quality» trong phạm vi «routes.py».
+# Đầu vào gồm «image», «is_identity_card», «rendered_pdf».
+# Điểm gọi trong thân hàm gồm «assess_image_quality», «ImageQualityDto», «round».
+# Kết quả theo kiểu «ImageQualityDto».
 def _quality(image: np.ndarray, *, is_identity_card: bool = False, rendered_pdf: bool = False) -> ImageQualityDto:
     report = assess_image_quality(image, is_identity_card=is_identity_card, rendered_pdf=rendered_pdf)
     return ImageQualityDto(
@@ -72,6 +90,9 @@ def _quality(image: np.ndarray, *, is_identity_card: bool = False, rendered_pdf:
     )
 
 
+# Xử lý «_ocr_lines» trong phạm vi nhận dạng ký tự.
+# Đầu vào gồm «ocr_result», «page».
+# Điểm gọi trong thân hàm gồm «OcrLineDto», «ocr_result.get».
 def _ocr_lines(ocr_result: dict[str, Any], page: int) -> list[OcrLineDto]:
     return [
         OcrLineDto(text=line["text"], confidence=line["confidence"], bbox=line["boundingBox"], page=page)
@@ -79,6 +100,10 @@ def _ocr_lines(ocr_result: dict[str, Any], page: int) -> list[OcrLineDto]:
     ]
 
 
+# Xử lý «_render_pdf_pages_to_bgr» trong phạm vi «routes.py».
+# Đầu vào gồm «pdf_bytes», «pages_remaining».
+# Điểm gọi trong thân hàm gồm «HTTPException», «pdfium.PdfDocument», «len», «range», «page.render», «pages.append».
+# Có nhánh phát sinh «HTTPException».
 def _render_pdf_pages_to_bgr(pdf_bytes: bytes, pages_remaining: int) -> list[np.ndarray]:
     try:
         import pypdfium2 as pdfium  # type: ignore
@@ -113,6 +138,10 @@ def _render_pdf_pages_to_bgr(pdf_bytes: bytes, pages_remaining: int) -> list[np.
     return pages
 
 
+# Xử lý «health» trong phạm vi «routes.py».
+# Điểm gọi trong thân hàm gồm «HealthResponse».
+# Decorator áp dụng gồm «router.get».
+# Kết quả theo kiểu «HealthResponse».
 @router.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(
@@ -129,6 +158,12 @@ def health() -> HealthResponse:
     )
 
 
+# Kiểm tra điều kiện «check_quality» trong phạm vi «routes.py».
+# Đầu vào gồm «file».
+# Điểm gọi trong thân hàm gồm «_read_upload_bytes», «decode_image_bytes», «HTTPException», «str», «_quality».
+# Decorator áp dụng gồm «router.post».
+# Có nhánh phát sinh «HTTPException».
+# Kết quả theo kiểu «ImageQualityDto».
 @router.post(
     "/v1/quality/check",
     response_model=ImageQualityDto,
@@ -143,6 +178,12 @@ async def check_quality(file: UploadFile = File(...)) -> ImageQualityDto:
     return _quality(image)
 
 
+# Xử lý «scan_identity_card» trong phạm vi quét tài liệu · định danh.
+# Đầu vào gồm «file», «side», «includeQrCrop».
+# Điểm gọi trong thân hàm gồm «time.perf_counter», «side.upper», «HTTPException», «_read_upload_bytes», «decode_image_bytes», «str».
+# Decorator áp dụng gồm «router.post».
+# Có nhánh phát sinh «HTTPException».
+# Kết quả theo kiểu «IdentityScanServiceResponse».
 @router.post(
     "/v1/identity/scan",
     response_model=IdentityScanServiceResponse,
@@ -208,6 +249,12 @@ async def scan_identity_card(
     )
 
 
+# Xử lý «analyze_contract» trong phạm vi hợp đồng.
+# Đầu vào gồm «files», «enableLayout».
+# Điểm gọi trong thân hàm gồm «time.perf_counter», «HTTPException», «len», «_read_upload_bytes», «lower», «filename.endswith».
+# Decorator áp dụng gồm «router.post».
+# Có nhánh phát sinh «HTTPException».
+# Kết quả theo kiểu «ContractAnalyzeServiceResponse».
 @router.post(
     "/v1/contracts/analyze",
     response_model=ContractAnalyzeServiceResponse,

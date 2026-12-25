@@ -1,7 +1,23 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý nhà trọ.
+ * Phụ thuộc nội bộ gồm «bank-account-helpers.js».
+ * Được tham chiếu từ «BankAccountDialog.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «propertyConfigBadge», «PropertyAssignmentSection», «selectedSet», «filteredProperties», «replacedProperties», «toggleProperty», «selectAllVisible».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * PropertyAssignmentSection.jsx · F00362 · docs/modules/M02.md.
+ */
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Building2, Check, Search } from 'lucide-react';
 import { detectReplacedProperties, normalizeVietnamese } from './bank-account-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «prop.resolutionStatus === 'INVALID_CUSTOM_INACTIVE'», «!prop.useDefaultAccount && prop.effectiveAccount», «editingAccountId != null && Number(prop.customBankAccountId) === Number(editingAccountId)».
+ * Nhận «prop», «editingAccountId» từ bên gọi.
+ * Điểm gọi chính gồm «Number».
+ * Điểm gọi trong mã gồm «PropertyAssignmentSection».
+ * H01507 được tham chiếu từ PropertyAssignmentSection.
+ */
 function propertyConfigBadge(prop, editingAccountId) {
   if (prop.resolutionStatus === 'INVALID_CUSTOM_INACTIVE') {
     return { label: 'TK riêng đã ngừng dùng', tone: 'danger' };
@@ -21,15 +37,30 @@ function propertyConfigBadge(prop, editingAccountId) {
   return { label: 'Chưa thiết lập', tone: 'neutral' };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!q», «properties.length === 0», «filteredProperties.length === 0».
+ * Nhận «{ properties = [], selectedIds = [], editingAccountId = null, onChange, }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [selectedIds]», «useMemo [properties, search]», «useMemo [selectedIds, properties, editingAccountId]».
+ * Điểm gọi chính gồm «useState», «normalizeVietnamese», «properties.filter», «includes», «detectReplacedProperties», «filteredProperties.every».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyAssignmentSection({
   properties = [],
   selectedIds = [],
   editingAccountId = null,
   onChange,
 }) {
+  /* Trạng thái «search» được cập nhật qua «setSearch». */
   const [search, setSearch] = useState('');
+  /* Tính lại «selectedSet» khi phụ thuộc thay đổi, gồm «selectedIds». */
+  /* Đọc hoặc tra cứu «selectedSet» trong phạm vi nhà trọ. */
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  /* Tính lại «filteredProperties» khi phụ thuộc thay đổi, gồm «properties», «search». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!q».
+   * Điểm gọi chính gồm «normalizeVietnamese», «properties.filter», «includes».
+   */
   const filteredProperties = useMemo(() => {
     const q = normalizeVietnamese(search);
     if (!q) return properties;
@@ -38,11 +69,19 @@ export default function PropertyAssignmentSection({
     );
   }, [properties, search]);
 
+  /* Tính lại «replacedProperties» khi phụ thuộc thay đổi, gồm «selectedIds», «properties», «editingAccountId». */
+  /* Điểm gọi chính gồm «detectReplacedProperties». */
   const replacedProperties = useMemo(
     () => detectReplacedProperties(selectedIds, properties, editingAccountId),
     [selectedIds, properties, editingAccountId]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedSet.has(propertyId)».
+   * Nhận «propertyId» · nhà trọ từ bên gọi.
+   * Điểm gọi chính gồm «selectedSet.has», «onChange», «selectedIds.filter».
+   * H01512 nhận thao tác từ E01902.
+   */
   const toggleProperty = propertyId => {
     if (selectedSet.has(propertyId)) {
       onChange(selectedIds.filter(id => id !== propertyId));
@@ -51,12 +90,14 @@ export default function PropertyAssignmentSection({
     }
   };
 
+  /* Điểm gọi chính gồm «filteredProperties.forEach», «next.add», «onChange». H01513 nhận thao tác từ E01900. */
   const selectAllVisible = () => {
     const next = new Set(selectedIds);
     filteredProperties.forEach(p => next.add(p.propertyId));
     onChange([...next]);
   };
 
+  /* Điểm gọi chính gồm «onChange». H01514 nhận thao tác từ E01901. */
   const clearAll = () => {
     onChange([]);
   };
@@ -94,7 +135,7 @@ export default function PropertyAssignmentSection({
                   placeholder="Tìm nhanh nhà trọ..."
                   aria-label="Tìm nhà trọ áp dụng"
                   value={search}
-                  onChange={e => setSearch(e.target.value)}
+                  /* «Tìm nhà trọ áp dụng» · hiển thị phụ thuộc properties.length >= 4 · cập nhật qua setSearch. E01899. Setter cục bộ, xem effect khi giá trị đổi. */ onChange={e => setSearch(e.target.value)}
                 />
               </div>
             )}
@@ -103,7 +144,7 @@ export default function PropertyAssignmentSection({
                 type="button"
                 className="bad-link-btn"
                 disabled={filteredProperties.length === 0 || filteredProperties.every(p => selectedSet.has(p.propertyId))}
-                onClick={selectAllVisible}
+                /* «Chọn tất cả» · khóa khi filteredProperties.length === 0 || filteredProperties.every(p => selectedSet.has(p.propertyId)) · hiển thị phụ thuộc nhánh của properties.length === 0. E01900 → H01513. Tra nơi truyền E01872. */ onClick={selectAllVisible}
               >
                 Chọn tất cả
               </button>
@@ -112,7 +153,7 @@ export default function PropertyAssignmentSection({
                 type="button"
                 className="bad-link-btn"
                 disabled={selectedIds.length === 0}
-                onClick={clearAll}
+                /* «Bỏ chọn tất cả» · khóa khi selectedIds.length === 0 · hiển thị phụ thuộc nhánh của properties.length === 0. E01901 → H01514. Tra nơi truyền E01872. */ onClick={clearAll}
               >
                 Bỏ chọn tất cả
               </button>
@@ -135,7 +176,7 @@ export default function PropertyAssignmentSection({
                       type="checkbox"
                       className="bad-sr-only"
                       checked={checked}
-                      onChange={() => toggleProperty(prop.propertyId)}
+                      /* hiển thị phụ thuộc nhánh của filteredProperties.length === 0 · xét selectedSet.has(propertyId). E01902 → H01512. Tra nơi truyền E01872. */ onChange={() => toggleProperty(prop.propertyId)}
                     />
                     <span className={`bad-checkbox-visual ${checked ? 'is-checked' : ''}`} aria-hidden="true">
                       {checked && <Check size={12} strokeWidth={3} />}

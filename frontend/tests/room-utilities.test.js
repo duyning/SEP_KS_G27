@@ -1,3 +1,9 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Kiểm thử.
+ * Bao phủ các hành vi của phòng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «room-utilities.js».
+ * room-utilities.test.js · F00893 · docs/modules/M01.md.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {

@@ -1,3 +1,10 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Kiểm thử.
+ * Bao phủ các hành vi của thuê phòng · hợp đồng qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «RentalContract.java», «User.java», «UserRole.java», «UserStatus.java», «RentalContractRepository.java», «UserRepository.java», «JwtTokenProvider.java».
+ * Điểm đọc đầu tiên gồm «RentalContractLocalSigningTests», «saveContractForLocalSigning», «localLinkOpensAndSupportsOtpOnTheSameMachineWithoutSendingAnInvite», «localEmailInvitationCanOnlyBeIssuedAndOpenedOnTheLocalFrontend», «post».
+ * RentalContractLocalSigningTests.java · F01930 · docs/modules/M03.md. Bảng liên quan gồm users, rental_contracts.
+ */
 package org.hlrcs;
 
 import org.hlrcs.entity.RentalContract;
@@ -38,6 +45,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/* Kiểm thử các trường hợp của thuê phòng · hợp đồng. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.maps.vietmap.enabled=false", "app.contract-signing.public-url=http://localhost:5173",
         "app.contract-signing.otp-template=OTP {code}", "app.registration.mail-from=local@nesthub.example",
@@ -58,6 +66,13 @@ class RentalContractLocalSigningTests {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
+    /*
+     * Thao tác chính đi qua «users.saveAndFlush», «User.builder», «contract.setRoomId», «contract.setOwnerId», «owner.getUserId».
+     * Đầu vào gồm «ownerEmail» (String), «roomId» · phòng cần xử lý (int).
+     * Trả về «User» với các giá trị trực tiếp như «owner».
+     * Điểm gọi trong mã gồm «RentalContractLocalSigningTests.localLinkOpensAndSupportsOtpOnTheSameMachineWithoutSendingAnInvite», «RentalContractLocalSigningTests.localEmailInvitationCanOnlyBeIssuedAndOpenedOnTheLocalFrontend».
+     * H09950 · users, rental_contracts.
+     */
     private User saveContractForLocalSigning(String ownerEmail, int roomId) {
         var owner = users.saveAndFlush(User.builder().email(ownerEmail).fullName("Chủ trọ kiểm thử")
                 .passwordHash("test-only").role(UserRole.ROOM_HOST).status(UserStatus.ACTIVE).build());
@@ -77,6 +92,7 @@ class RentalContractLocalSigningTests {
         return owner;
     }
 
+    /* Thao tác chính đi qua «saveContractForLocalSigning», «contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc», «owner.getUserId», «jwt.generateTokenFromUser», «assertEquals». H09951 · rental_contracts. T01053 đối chiếu qua assertEquals, verifyNoInteractions, assertTrue. Thiết lập phụ thuộc qua when. */
     @Test
     void localLinkOpensAndSupportsOtpOnTheSameMachineWithoutSendingAnInvite() throws Exception {
         var owner = saveContractForLocalSigning("local-signing@test.invalid", 701);
@@ -116,6 +132,7 @@ class RentalContractLocalSigningTests {
         assertNull(contracts.findById(contractId).orElseThrow().getSigningLinkSentAt());
     }
 
+    /* Thao tác chính đi qua «saveContractForLocalSigning», «contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc», «owner.getUserId», «jwt.generateTokenFromUser», «assertEquals». H09952 · rental_contracts. T01054 đối chiếu qua assertEquals, verifyNoInteractions, verify. Thiết lập phụ thuộc qua org.mockito.ArgumentCaptor.forClass. */
     @Test
     void localEmailInvitationCanOnlyBeIssuedAndOpenedOnTheLocalFrontend() throws Exception {
         var owner = saveContractForLocalSigning("local-email@test.invalid", 702);
@@ -154,6 +171,12 @@ class RentalContractLocalSigningTests {
         assertEquals(200, post(GUEST + "/open", Map.of("token", URI.create(share).getFragment()), VITE_ORIGIN, null).statusCode());
     }
 
+    /*
+     * Thao tác chính đi qua «HttpRequest.newBuilder», «URI.create», «request.header», «http.send», «request.POST».
+     * Đầu vào gồm «path» (String), «body» · nội dung gửi (Object), «origin» (String), «token» (String).
+     * Trả về «HttpResponse<String>».
+     * Điểm gọi trong mã gồm «RentalContractLocalSigningTests.localLinkOpensAndSupportsOtpOnTheSameMachineWithoutSendingAnInvite», «RentalContractLocalSigningTests.localEmailInvitationCanOnlyBeIssuedAndOpenedOnTheLocalFrontend».
+     */
     private HttpResponse<String> post(String path, Object body, String origin, String token) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         if (origin != null) request.header("Origin", origin);

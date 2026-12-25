@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho ngân hàng · tài khoản · dịch vụ.
+ * Phụ thuộc nội bộ gồm «BankAccount.java», «Service.java», «AppException.java», «BadRequestException.java», «ResourceNotFoundException.java», «VietQrGenerator.java», «VietQrPayloadGenerator.java».
+ * Được tham chiếu từ «HostBankAccountController.java», «DynamicVietQrAndEmailRedesignTests.java», «TenantBillingRedesignE2ETests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «BankAccountService», «AssignedPropertyBrief», «BankAccountSummary», «BankAccountDetail», «SummaryMetrics», «ListResponse», «CreateRequest».
+ * BankAccountService.java · F01729 · docs/modules/M02.md. Bảng liên quan gồm properties, property_payment_settings, banks, invoice_payment_snapshots.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +28,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/* Cung cấp «BankAccountService» trong phạm vi ngân hàng · tài khoản · dịch vụ. */
 /**
  * Multi-tenant landlord payment account management service (Manual Payment Confirmation model).
  * Supports MANUAL_ACCOUNT (bank details entered directly) and UPLOADED_QR (landlord-uploaded QR image).
@@ -45,8 +54,10 @@ public class BankAccountService {
     private final PaymentAuditService audit;
     private final PasswordEncoder passwordEncoder;
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý nhà trọ. */
     public record AssignedPropertyBrief(Integer propertyId, String name, String mode) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý ngân hàng · tài khoản. */
     public record BankAccountSummary(
             Long id,
             SetupMethod setupMethod,
@@ -70,6 +81,7 @@ public class BankAccountService {
             Instant updatedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý ngân hàng · tài khoản. */
     public record BankAccountDetail(
             Long id,
             SetupMethod setupMethod,
@@ -97,6 +109,7 @@ public class BankAccountService {
             Instant updatedAt
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «SummaryMetrics». */
     public record SummaryMetrics(
             int totalAccounts,
             int activeAccounts,
@@ -105,11 +118,13 @@ public class BankAccountService {
             int propertiesWithInvalidAccount
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «ListResponse». */
     public record ListResponse(
             SummaryMetrics summary,
             List<BankAccountSummary> accounts
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «CreateRequest». */
     public record CreateRequest(
             SetupMethod setupMethod,
             String bankBin,
@@ -123,6 +138,7 @@ public class BankAccountService {
             List<Integer> propertyIds
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «UpdateRequest». */
     public record UpdateRequest(
             SetupMethod setupMethod,
             String bankBin,
@@ -138,6 +154,7 @@ public class BankAccountService {
             String currentPassword
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DeactivateRequest». */
     public record DeactivateRequest(
             Long replacementBankAccountId,
             Boolean switchAssignedToDefault,
@@ -145,6 +162,7 @@ public class BankAccountService {
             String currentPassword
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «DeactivateResponse». */
     public record DeactivateResponse(
             BankAccountSummary account,
             int reassignedPropertiesCount,
@@ -152,6 +170,7 @@ public class BankAccountService {
             String warningMessage
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý mã QR. */
     public record StaticQrPreviewRequest(
             String bankBin,
             String accountNumber,
@@ -159,6 +178,7 @@ public class BankAccountService {
             String nickname
     ) {}
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý mã QR. */
     public record StaticQrPreview(
             Long accountId,
             SetupMethod setupMethod,
@@ -175,6 +195,13 @@ public class BankAccountService {
             String note
     ) {}
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «accounts.findByLandlordIdOrderByDefaultAccountDescStatusAscCreatedAtDesc», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «propertySettings.findByLandlordId», «Collectors.toMap».
+     * Trả về «ListResponse».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostBankAccountController.list».
+     * H07547 · properties, property_payment_settings, banks.
+     */
     @Transactional(readOnly = true)
     public ListResponse listMyAccounts() {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -229,6 +256,14 @@ public class BankAccountService {
         return new ListResponse(metrics, summaries);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwned», «acc.getBankBin», «banks.findByBin», «resolveAssignedPropertiesForAccount».
+     * Đầu vào gồm «accountId» (Long).
+     * Trả về «BankAccountDetail».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «HostBankAccountController.detail».
+     * H07548 · banks, invoice_payment_snapshots.
+     */
     @Transactional(readOnly = true)
     public BankAccountDetail getMyAccountDetail(Long accountId) {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -240,6 +275,15 @@ public class BankAccountService {
         return toDetail(acc, bank, assigned, unpaid, referenced);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «lockLandlord», «current.getUserId», «req.setupMethod», «normalizeNickname».
+     * Đầu vào gồm «req» (CreateRequest).
+     * Trả về «BankAccountDetail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(req == null) → dừng bằng ngoại lệ», «(accounts.existsByLandlordIdAndBankBinAndAccountNumber(landlordId, bankBin, cleanAccountNumber)) → dừng bằng ngoại lệ», «(bankBin != null && !bankBin.equals(decodedQr.bankBin())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.create», «DynamicVietQrAndEmailRedesignTests.uploadedVietQrRebuildsDynamicQrStrippingFixedAmountAndDetectsConflicts», «DynamicVietQrAndEmailRedesignTests.nonVietQrUploadedImageFallsBackToStaticWarningWithoutFabricatingBankData».
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BankAccountDetail createAccount(CreateRequest req) {
         if (req == null) throw new BadRequestException("Thiếu thông tin tài khoản nhận tiền.");
@@ -363,6 +407,16 @@ public class BankAccountService {
         return toDetail(acc, bank, resolveAssignedPropertiesForAccount(landlordId, acc.getId()), 0L, false);
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «lockLandlord», «current.getUserId», «requireOwned», «acc.isActive».
+     * Đầu vào gồm «accountId» (Long), «req» (UpdateRequest).
+     * Trả về «BankAccountDetail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(req == null) → dừng bằng ngoại lệ», «(!acc.isActive()) → dừng bằng ngoại lệ», «(bankBin != null && !bankBin.equals(decodedQr.bankBin())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.update».
+     * H07550 · invoice_payment_snapshots.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BankAccountDetail updateAccount(Long accountId, UpdateRequest req) {
         if (req == null) throw new BadRequestException("Thiếu thông tin cập nhật tài khoản nhận tiền.");
@@ -502,6 +556,16 @@ public class BankAccountService {
                 snapshots.existsByBankAccountId(acc.getId()));
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «lockLandlord», «current.getUserId», «requireOwned», «acc.isActive».
+     * Đầu vào gồm «accountId» (Long).
+     * Trả về «BankAccountSummary».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(!acc.isActive()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.setDefault».
+     * H07551 · banks, invoice_payment_snapshots.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BankAccountSummary setDefaultAccount(Long accountId) {
         User current = auth.getCurrentUser();
@@ -526,6 +590,16 @@ public class BankAccountService {
                 snapshots.countUnpaidInvoicesByBankAccountId(acc.getId()));
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «lockLandlord», «current.getUserId», «requireOwned», «acc.isActive».
+     * Đầu vào gồm «accountId» (Long), «req» (DeactivateRequest).
+     * Trả về «DeactivateResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «BadRequestException», «AppException».
+     * Điểm dừng trong thân hàm gồm «(req.replacementBankAccountId().equals(acc.getId())) → dừng bằng ngoại lệ», «(!replacement.isActive()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.deactivate», «HostBankAccountController.softDelete».
+     * H07552 · banks, invoice_payment_snapshots, property_payment_settings.
+     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DeactivateResponse deactivateAccount(Long accountId, DeactivateRequest req) {
         User current = auth.getCurrentUser();
@@ -614,6 +688,16 @@ public class BankAccountService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «requireOwned», «acc.getBankBin», «banks.findByBin», «bank.getBankCode».
+     * Đầu vào gồm «accountId» (Long).
+     * Trả về «StaticQrPreview».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(dataUrl == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.qrPreview».
+     * H07553 · banks.
+     */
     @Transactional(readOnly = true)
     public StaticQrPreview generateStaticQrPreview(Long accountId) {
         Integer landlordId = auth.getCurrentUser().getUserId();
@@ -669,6 +753,15 @@ public class BankAccountService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «auth.getCurrentUser», «validateSupportedBank», «req.bankBin», «validateAccountNumber», «req.accountNumber».
+     * Đầu vào gồm «req» (StaticQrPreviewRequest).
+     * Trả về «StaticQrPreview».
+     * Thực thi trong transaction chỉ đọc.
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(req == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «HostBankAccountController.draftQrPreview».
+     */
     @Transactional(readOnly = true)
     public StaticQrPreview generateDraftStaticQrPreview(StaticQrPreviewRequest req) {
         if (req == null) throw new BadRequestException("Thiếu thông tin tài khoản để tạo mã QR xem trước.");
@@ -700,16 +793,37 @@ public class BankAccountService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «accounts.findByIdAndLandlordId».
+     * Đầu vào gồm «accountId» (Long), «landlordId» (Integer).
+     * Trả về «BankAccount».
+     * Điểm gọi trong mã gồm «BankAccountService.getMyAccountDetail», «BankAccountService.updateAccount», «BankAccountService.setDefaultAccount».
+     */
     private BankAccount requireOwned(Long accountId, Integer landlordId) {
         return accounts.findByIdAndLandlordId(accountId, landlordId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản nhận tiền thuộc quyền quản lý của bạn."));
     }
 
+    /*
+     * Thao tác chính đi qua «users.findForRegistrationUpdate».
+     * Đầu vào gồm «landlordId» (Integer).
+     * Trả về «Integer» với các giá trị trực tiếp như «landlordId».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.setDefaultAccount».
+     * H07556 · users.
+     */
     private Integer lockLandlord(Integer landlordId) {
         users.findForRegistrationUpdate(landlordId).orElseThrow();
         return landlordId;
     }
 
+    /*
+     * Thao tác chính đi qua «bankBinOrCode.isBlank», «bankDirectory.findSupportedBankByBinOrCode».
+     * Đầu vào gồm «bankBinOrCode» (String).
+     * Trả về «Bank».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(bankBinOrCode == null || bankBinOrCode.isBlank()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.generateDraftStaticQrPreview».
+     */
     private Bank validateSupportedBank(String bankBinOrCode) {
         if (bankBinOrCode == null || bankBinOrCode.isBlank()) {
             throw new BadRequestException("Vui lòng chọn ngân hàng nhận tiền.");
@@ -719,6 +833,14 @@ public class BankAccountService {
                 .orElseThrow(() -> new BadRequestException("Ngân hàng đã chọn không tồn tại trong danh mục hỗ trợ VietQR."));
     }
 
+    /*
+     * Thao tác chính đi qua «VietQrPayloadGenerator.normalizeAccountNumber», «clean.isBlank», «clean.matches».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «clean».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(clean.isBlank()) → dừng bằng ngoại lệ», «(!clean.matches(…)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.generateDraftStaticQrPreview».
+     */
     private String validateAccountNumber(String raw) {
         String clean = VietQrPayloadGenerator.normalizeAccountNumber(raw);
         if (clean.isBlank()) {
@@ -730,6 +852,14 @@ public class BankAccountService {
         return clean;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.trim», «clean.length», «clean.toUpperCase».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.trim().isBlank()) → dừng bằng ngoại lệ», «(clean.length() < 2 || clean.length() > 150) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.generateDraftStaticQrPreview».
+     */
     private String validateAccountHolder(String raw) {
         if (raw == null || raw.trim().isBlank()) {
             throw new BadRequestException("Tên chủ tài khoản không được để trống.");
@@ -741,6 +871,14 @@ public class BankAccountService {
         return clean.toUpperCase(Locale.ROOT);
     }
 
+    /*
+     * Thao tác chính đi qua «raw.isBlank», «raw.trim», «clean.length».
+     * Đầu vào gồm «raw» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «clean».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(raw == null || raw.isBlank()) → trả về sớm», «(clean.length() > 100) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.generateDraftStaticQrPreview».
+     */
     private String normalizeNickname(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String clean = raw.trim();
@@ -750,11 +888,24 @@ public class BankAccountService {
         return clean;
     }
 
+    /*
+     * Thao tác chính đi qua «raw.trim», «clean.length», «clean.substring».
+     * Đầu vào gồm «raw» (String), «max» (int).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     */
     private static String trimMax(String raw, int max) {
         String clean = raw.trim().replaceAll("\\s+", " ");
         return clean.length() > max ? clean.substring(0, max) : clean;
     }
 
+    /*
+     * Thao tác chính đi qua «Boolean.TRUE.equals», «currentPassword.isBlank», «verifyPasswordIfApplicable».
+     * Đầu vào gồm «current» (User), «confirmed» (Boolean), «currentPassword» (String).
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!Boolean.TRUE.equals(confirmed) && (currentPassword == null || currentPassword.isBlank())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.updateAccount».
+     */
     private void verifyStepUpForSensitiveChange(User current, Boolean confirmed, String currentPassword) {
         if (!Boolean.TRUE.equals(confirmed) && (currentPassword == null || currentPassword.isBlank())) {
             throw new BadRequestException("Vui lòng xác nhận lại thông tin khi thay đổi tài khoản nhận tiền.");
@@ -764,6 +915,13 @@ public class BankAccountService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «current.getPasswordHash», «hash.startsWith», «passwordEncoder.matches».
+     * Đầu vào gồm «current» (User), «rawPassword» (String).
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(hash != null && hash.startsWith(…) && !passwordEncoder.matches(rawPassword, hash)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.deactivateAccount», «BankAccountService.verifyStepUpForSensitiveChange».
+     */
     private void verifyPasswordIfApplicable(User current, String rawPassword) {
         String hash = current.getPasswordHash();
         if (hash != null && hash.startsWith("$2") && !passwordEncoder.matches(rawPassword, hash)) {
@@ -771,6 +929,12 @@ public class BankAccountService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «accounts.findByLandlordIdOrderByDefaultAccountDescStatusAscCreatedAtDesc», «excludeId.equals», «item.getId», «item.isDefaultAccount», «item.getDefaultGuard».
+     * Đầu vào gồm «landlordId» (Integer), «excludeId» (Long), «now» (Instant).
+     * Điểm dừng trong thân hàm gồm «(excludeId != null && excludeId.equals(item.getId())) → bỏ qua lượt này».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.setDefaultAccount».
+     */
     private void clearExistingDefaults(Integer landlordId, Long excludeId, Instant now) {
         List<BankAccount> existing = accounts.findByLandlordIdOrderByDefaultAccountDescStatusAscCreatedAtDesc(landlordId);
         boolean changed = false;
@@ -789,6 +953,15 @@ public class BankAccountService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «propertyIds.isEmpty», «propertyIds.stream», «properties.findByOwner_UserIdOrderByPropertyIdAsc», «Collectors.toMap», «owned.get».
+     * Đầu vào gồm «landlordId» (Integer), «propertyIds» (List<Integer>).
+     * Trả về «List<Property>» với các giá trị trực tiếp như «matched».
+     * Có nhánh phát sinh «AppException».
+     * Điểm dừng trong thân hàm gồm «(propertyIds == null || propertyIds.isEmpty()) → trả về sớm», «(p == null) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     * H07565 · properties.
+     */
     private List<Property> resolveOwnedProperties(Integer landlordId, List<Integer> propertyIds) {
         if (propertyIds == null || propertyIds.isEmpty()) return List.of();
         List<Integer> distinct = propertyIds.stream().filter(Objects::nonNull).distinct().toList();
@@ -805,6 +978,12 @@ public class BankAccountService {
         return matched;
     }
 
+    /*
+     * Thao tác chính đi qua «propertySettings.findByPropertyId», «prop.getPropertyId», «created.setPropertyId», «created.setLandlordId», «created.setCreatedAt».
+     * Đầu vào gồm «landlordId» (Integer), «accountId» (Long), «targetProperties» (List<Property>), «now» (Instant).
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     * H07566 · property_payment_settings.
+     */
     private void assignAccountToProperties(Integer landlordId, Long accountId, List<Property> targetProperties, Instant now) {
         for (Property prop : targetProperties) {
             PropertyPaymentSetting setting = propertySettings.findByPropertyId(prop.getPropertyId())
@@ -824,6 +1003,13 @@ public class BankAccountService {
         propertySettings.flush();
     }
 
+    /*
+     * Thao tác chính đi qua «properties.findByOwner_UserIdOrderByPropertyIdAsc», «accountResolver.resolveForProperty», «prop.getPropertyId», «resolved.isValid», «accountId.equals».
+     * Đầu vào gồm «landlordId» (Integer), «accountId» (Long).
+     * Trả về «List<AssignedPropertyBrief>» với các giá trị trực tiếp như «list».
+     * Điểm gọi trong mã gồm «BankAccountService.getMyAccountDetail», «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     * H07567 · properties.
+     */
     private List<AssignedPropertyBrief> resolveAssignedPropertiesForAccount(Integer landlordId, Long accountId) {
         List<Property> myProperties = properties.findByOwner_UserIdOrderByPropertyIdAsc(landlordId);
         List<AssignedPropertyBrief> list = new ArrayList<>();
@@ -837,6 +1023,12 @@ public class BankAccountService {
         return list;
     }
 
+    /*
+     * Thao tác chính đi qua «acc.isUploadedQr», «acc.getNickname», «bank.getShortName», «acc.getBankName», «acc.getAccountNumber».
+     * Đầu vào gồm «acc» (BankAccount), «bank» (Bank).
+     * Trả về «String».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount», «BankAccountService.setDefaultAccount».
+     */
     private static String describeForAudit(BankAccount acc, Bank bank) {
         if (acc.isUploadedQr()) {
             String label = acc.getNickname() != null ? acc.getNickname()
@@ -849,6 +1041,12 @@ public class BankAccountService {
         return bankLabel + " (" + BankAccount.maskAccountNumber(acc.getAccountNumber()) + ")";
     }
 
+    /*
+     * Thao tác chính đi qua «readQrRecipient», «acc.getBankBin», «bank.getBankCode», «acc.getBankCode», «bank.getName».
+     * Đầu vào gồm «acc» (BankAccount), «bank» (Bank), «assigned» (List<AssignedPropertyBrief>), «unpaidCount» (long).
+     * Trả về «BankAccountSummary».
+     * Điểm gọi trong mã gồm «BankAccountService.listMyAccounts», «BankAccountService.setDefaultAccount», «BankAccountService.deactivateAccount».
+     */
     private BankAccountSummary toSummary(BankAccount acc, Bank bank,
                                          List<AssignedPropertyBrief> assigned, long unpaidCount) {
         var recipient = readQrRecipient(acc);
@@ -896,6 +1094,12 @@ public class BankAccountService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «bank.getBankCode», «acc.getBankCode», «bank.getName», «acc.getBankName», «bank.getShortName».
+     * Đầu vào gồm «acc» (BankAccount), «bank» (Bank), «assigned» (List<AssignedPropertyBrief>), «unpaidCount» (long), «referenced» (boolean).
+     * Trả về «BankAccountDetail».
+     * Điểm gọi trong mã gồm «BankAccountService.getMyAccountDetail», «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     */
     private BankAccountDetail toDetail(BankAccount acc, Bank bank,
                                        List<AssignedPropertyBrief> assigned, long unpaidCount, boolean referenced) {
         String bankCode = bank != null ? bank.getBankCode() : acc.getBankCode();
@@ -933,6 +1137,14 @@ public class BankAccountService {
         );
     }
 
+    /*
+     * Thao tác chính đi qua «acc.isUploadedQr», «sepayConnections.findById», «acc.getLandlordId», «acc.isSepaySupported», «SepayLinkService.matches».
+     * Đầu vào gồm «acc» (BankAccount), «resolvedBankCode» (String).
+     * Trả về «boolean» với các giá trị trực tiếp như «false», «true».
+     * Điểm dừng trong thân hàm gồm «(acc == null || acc.isUploadedQr()) → trả về sớm», «(conn == null) → trả về sớm», «(acc.isSepaySupported()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankAccountService.toSummary», «BankAccountService.toDetail».
+     * H07571 · sepay_connections.
+     */
     private boolean isSepaySupportedForAccount(BankAccount acc, String resolvedBankCode) {
         if (acc == null || acc.isUploadedQr()) return false;
         var conn = sepayConnections.findById(acc.getLandlordId()).filter(SepayLinkService::linked).orElse(null);
@@ -941,6 +1153,13 @@ public class BankAccountService {
         return SepayLinkService.matches(conn, acc.getBankBin(), resolvedBankCode, acc.getAccountNumber());
     }
 
+    /*
+     * Thao tác chính đi qua «acc.isUploadedQr», «acc.getAccountNumber», «sepayConnections.findById», «SepayLinkService.matches», «acc.getBankBin».
+     * Đầu vào gồm «acc» (BankAccount), «landlordId» (Integer), «now» (Instant).
+     * Điểm dừng trong thân hàm gồm «(acc == null || acc.isUploadedQr() || acc.getAccountNumber() == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankAccountService.createAccount», «BankAccountService.updateAccount».
+     * H07572 · sepay_connections.
+     */
     private void attachSepayMatchIfPresent(BankAccount acc, Integer landlordId, Instant now) {
         if (acc == null || acc.isUploadedQr() || acc.getAccountNumber() == null) return;
         var conn = sepayConnections.findById(landlordId).filter(SepayLinkService::linked).orElse(null);
@@ -952,12 +1171,27 @@ public class BankAccountService {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «acc.getAccountNumber», «depositLogs.countByOwnerIdAndAccountNumberAndStatusIn».
+     * Đầu vào gồm «landlordId» (Integer), «acc» (BankAccount).
+     * Trả về «long» với các giá trị trực tiếp như «0L».
+     * Điểm dừng trong thân hàm gồm «(acc == null || acc.getAccountNumber() == null || acc.getAccountNumber().isBlank()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankAccountService.deactivateAccount», «BankAccountService.toSummary», «BankAccountService.toDetail».
+     * H07573 · deposit_logs.
+     */
     private long countActiveTransferDeposits(Integer landlordId, BankAccount acc) {
         if (acc == null || acc.getAccountNumber() == null || acc.getAccountNumber().isBlank()) return 0L;
         return depositLogs.countByOwnerIdAndAccountNumberAndStatusIn(
                 landlordId, acc.getAccountNumber(), List.of("WAITING_TRANSFER"));
     }
 
+    /*
+     * Thao tác chính đi qua «account.isUploadedQr», «qrAssetService.getRecipient», «account.getQrImageId», «account.getLandlordId».
+     * Đầu vào gồm «account» (BankAccount).
+     * Trả về «PaymentQrAssetService.QrRecipient» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(!account.isUploadedQr()) → trả về sớm».
+     * Điểm gọi trong mã gồm «BankAccountService.toSummary», «BankAccountService.toDetail».
+     */
     private PaymentQrAssetService.QrRecipient readQrRecipient(BankAccount account) {
         if (!account.isUploadedQr()) return null;
         return qrAssetService.getRecipient(account.getQrImageId(), account.getLandlordId()).orElse(null);

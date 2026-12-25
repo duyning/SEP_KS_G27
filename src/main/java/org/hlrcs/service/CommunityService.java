@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · dịch vụ.
+ * Phụ thuộc nội bộ gồm «CommunityPostRequest.java», «CommunityReviewRequest.java», «CommunityPostResponse.java», «Service.java», «CommentRepository.java», «CommunityScanRepository.java», «ModerationLogRepository.java».
+ * Được tham chiếu từ «CommunityController.java», «CommunityModerationController.java», «CommunityCommentReportService.java», «CommunityFeedService.java», «CommunityReportService.java», «CommunityAutoBacklogTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityService», «notificationPublisher», «reportLookup», «published», «mine», «submit», «resubmit».
+ * CommunityService.java · F01755 · docs/modules/M08.md. Bảng liên quan gồm posts, community_scans, moderation_logs, comments.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +29,7 @@ import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 
+/* Cung cấp «CommunityService» trong phạm vi cộng đồng · dịch vụ. */
 @Service
 @RequiredArgsConstructor
 public class CommunityService {
@@ -28,12 +37,20 @@ public class CommunityService {
     private java.util.function.Consumer<CommunityRealtimeEvent> liveEvents = event -> {};
     private java.util.function.Consumer<CommunityReportArchive.Deleting> archiveEvents = event -> {};
     private org.hlrcs.repository.ReportRepository reportRepository;
+    /*
+     * Xử lý «notificationPublisher» trong phạm vi thông báo.
+     * Đầu vào gồm «publisher» (org.springframework.context.ApplicationEventPublisher).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     void notificationPublisher(org.springframework.context.ApplicationEventPublisher publisher) {
         notificationEvents = publisher::publishEvent;
         liveEvents = publisher::publishEvent;
         archiveEvents = publisher::publishEvent;
     }
+    /*
+     * Xử lý «reportLookup» trong phạm vi báo cáo.
+     * Đầu vào gồm «reportRepository» (org.hlrcs.repository.ReportRepository).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     void reportLookup(org.hlrcs.repository.ReportRepository reportRepository) {
         this.reportRepository = reportRepository;
@@ -49,27 +66,63 @@ public class CommunityService {
     private final CommunityScanRepository scans;
     private final CommunityAutoModeration autoModeration;
 
+    /*
+     * Thao tác chính đi qua «responses», «posts.findByStatusOrderByCreatedAtDescPostIdDesc».
+     * Trả về «List<CommunityPostResponse>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityController.published».
+     * H07881 · posts.
+     */
     @Transactional(readOnly = true)
     public List<CommunityPostResponse> published() {
         // No client-supplied status can broaden the public feed.
         return responses(posts.findByStatusOrderByCreatedAtDescPostIdDesc(PostStatus.APPROVED), false);
     }
 
+    /*
+     * Thao tác chính đi qua «responses», «posts.findByAuthor_UserIdOrderByCreatedAtDescPostIdDesc», «auth.getCurrentUser».
+     * Trả về «List<CommunityPostResponse>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityController.mine».
+     * H07882 · posts.
+     */
     @Transactional(readOnly = true)
     public List<CommunityPostResponse> mine() {
         return responses(posts.findByAuthor_UserIdOrderByCreatedAtDescPostIdDesc(auth.getCurrentUser().getUserId()), true);
     }
 
+    /*
+     * Thao tác chính đi qua «submit».
+     * Đầu vào gồm «request» · yêu cầu (CommunityPostRequest).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CommunityController.submit», «CommunityController.submitWithImages», «CommunityService.submit».
+     */
     @Transactional
     public CommunityPostResponse submit(CommunityPostRequest request) {
         return submit(request, List.of());
     }
 
+    /*
+     * Thao tác chính đi qua «submit».
+     * Đầu vào gồm «request» · yêu cầu (CommunityPostRequest), «photos» (List<org.springframework.web.multipart.MultipartFile>).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CommunityController.submit», «CommunityController.submitWithImages», «CommunityService.submit».
+     */
     @Transactional
     public CommunityPostResponse submit(CommunityPostRequest request, List<org.springframework.web.multipart.MultipartFile> photos) {
         return submit(request, photos, List.of());
     }
 
+    /*
+     * Thao tác chính đi qua «Post.builder», «auth.getCurrentUser», «apply», «posts.saveAndFlush», «images.replace».
+     * Đầu vào gồm «request» · yêu cầu (CommunityPostRequest), «photos» (List<org.springframework.web.multipart.MultipartFile>), «clips» (List<org.springframework.web.multipart.MultipartFile>).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CommunityController.submit», «CommunityController.submitWithImages», «CommunityService.submit».
+     * H07885 · posts.
+     */
     @Transactional
     public CommunityPostResponse submit(CommunityPostRequest request, List<org.springframework.web.multipart.MultipartFile> photos,
                                         List<org.springframework.web.multipart.MultipartFile> clips) {
@@ -83,16 +136,40 @@ public class CommunityService {
         return response(post, true);
     }
 
+    /*
+     * Thao tác chính đi qua «resubmit».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (CommunityPostRequest).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CommunityController.resubmit», «CommunityController.resubmitWithImages», «CommunityService.resubmit».
+     */
     @Transactional
     public CommunityPostResponse resubmit(Integer id, CommunityPostRequest request) {
         return resubmit(id, request, List.of());
     }
 
+    /*
+     * Thao tác chính đi qua «resubmit».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (CommunityPostRequest), «photos» (List<org.springframework.web.multipart.MultipartFile>).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Điểm gọi trong mã gồm «CommunityController.resubmit», «CommunityController.resubmitWithImages», «CommunityService.resubmit».
+     */
     @Transactional
     public CommunityPostResponse resubmit(Integer id, CommunityPostRequest request, List<org.springframework.web.multipart.MultipartFile> photos) {
         return resubmit(id, request, photos, List.of());
     }
 
+    /*
+     * Thao tác chính đi qua «locked», «post.getAuthor», «auth.getCurrentUser», «post.getStatus», «hasRevisionChanges».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (CommunityPostRequest), «photos» (List<org.springframework.web.multipart.MultipartFile>), «clips» (List<org.springframework.web.multipart.MultipartFile>).
+     * Trả về «CommunityPostResponse».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «ResourceNotFoundException», «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!post.getAuthor().getUserId().equals(auth.getCurrentUser().getUserId())) → dừng bằng ngoại lệ», «(post.getStatus() != PostStatus.NEED_CHANGES) → dừng bằng ngoại lệ», «(!hasRevisionChanges(post, request, photos, clips)) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityController.resubmit», «CommunityController.resubmitWithImages», «CommunityService.resubmit».
+     * H07888 · posts.
+     */
     @Transactional
     public CommunityPostResponse resubmit(Integer id, CommunityPostRequest request, List<org.springframework.web.multipart.MultipartFile> photos,
                                           List<org.springframework.web.multipart.MultipartFile> clips) {
@@ -100,6 +177,7 @@ public class CommunityService {
         if (!post.getAuthor().getUserId().equals(auth.getCurrentUser().getUserId())) {
             throw new ResourceNotFoundException("Không tìm thấy bài viết của bạn.");
         }
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước post.setStatus phía dưới. */
         if (post.getStatus() != PostStatus.NEED_CHANGES) {
             throw new AppException("Chỉ được sửa và gửi lại bài đang được yêu cầu chỉnh sửa.", HttpStatus.CONFLICT);
         }
@@ -119,6 +197,15 @@ public class CommunityService {
         return response(posts.saveAndFlush(post), true);
     }
 
+    /*
+     * Thao tác chính đi qua «locked», «post.getAuthor», «auth.getCurrentUser», «archiveEvents.accept», «response».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «ResourceNotFoundException».
+     * Điểm dừng trong thân hàm gồm «(!post.getAuthor().getUserId().equals(auth.getCurrentUser().getUserId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityController.delete».
+     * H07889 · posts, community_scans.
+     */
     @Transactional
     public void delete(Integer id) {
         Post post = locked(id);
@@ -141,11 +228,26 @@ public class CommunityService {
         posts.flush();
     }
 
+    /*
+     * Thao tác chính đi qua «responses», «posts.findAllByOrderByCreatedAtDescPostIdDesc».
+     * Trả về «List<CommunityPostResponse>».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityModerationController.list».
+     * H07890 · posts.
+     */
     @Transactional(readOnly = true)
     public List<CommunityPostResponse> moderationList() {
         return responses(posts.findAllByOrderByCreatedAtDescPostIdDesc(), true);
     }
 
+    /*
+     * Thao tác chính đi qua «posts.findById», «logs.findByTargetTypeAndTargetIdOrderByCreatedAtDesc», «autoModeration.settings», «aiSettings.mode», «aiSettings.configured».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Detail».
+     * Thực thi trong transaction chỉ đọc.
+     * Điểm gọi trong mã gồm «CommunityModerationController.detail», «CommunityService.review», «CommunityAutoBacklogTests.disabledOrUnconfiguredAiDoesNotExposeExistingScanInReviewDetail».
+     * H07891 · posts, moderation_logs, community_scans.
+     */
     @Transactional(readOnly = true)
     public Detail detail(Integer id) {
         Post post = posts.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài viết."));
@@ -166,6 +268,16 @@ public class CommunityService {
         return new Detail(response(post, true), post.getAuthor().getFullName(), history, post.revision(), current);
     }
 
+    /*
+     * Thao tác chính đi qua «request.decision», «request.note», «locked», «request.revision», «post.getStatus».
+     * Đầu vào gồm «id» · định danh (Integer), «request» · yêu cầu (CommunityReviewRequest).
+     * Trả về «Detail».
+     * Thực thi trong transaction do Spring quản lý.
+     * Có nhánh phát sinh «FieldValidationException», «AppException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(!request.decision().equals(…) && request.note().length() < 10) → dừng bằng ngoại lệ», «(post.getStatus() != PostStatus.PENDING || post.revision() != expectedRevision) → dừng bằng ngoại lệ», «(post.getAuthor().getUserId().equals(reviewer.getUserId())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityModerationController.review».
+     * H07892 · posts, moderation_logs.
+     */
     @Transactional
     public Detail review(Integer id, CommunityReviewRequest request) {
         if (!request.decision().equals("APPROVE") && request.note().length() < 10) {
@@ -173,6 +285,7 @@ public class CommunityService {
         }
         Post post = locked(id);
         int expectedRevision = request.revision() == null ? 0 : request.revision();
+        /* Ràng buộc về trạng thái hiện tại. Nếu nhánh này chạy, ngoại lệ ngăn bước post.setStatus phía dưới. */
         if (post.getStatus() != PostStatus.PENDING || post.revision() != expectedRevision) {
             throw new AppException("Bài viết không còn chờ duyệt. Vui lòng tải lại trạng thái mới nhất.", HttpStatus.CONFLICT);
         }
@@ -198,10 +311,24 @@ public class CommunityService {
         return detail(id);
     }
 
+    /*
+     * Thao tác chính đi qua «posts.findForReview».
+     * Đầu vào gồm «id» · định danh (Integer).
+     * Trả về «Post».
+     * Điểm gọi trong mã gồm «CommunityService.resubmit», «CommunityService.delete», «CommunityService.review».
+     * H07893 · posts.
+     */
     private Post locked(Integer id) {
         return posts.findForReview(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bài viết."));
     }
 
+    /*
+     * Thao tác chính đi qua «photos.isEmpty», «clips.isEmpty», «post.getPostType», «post.getPrice», «request.price».
+     * Đầu vào gồm «post» (Post), «request» · yêu cầu (CommunityPostRequest), «photos» (List<org.springframework.web.multipart.MultipartFile>), «clips» (List<org.springframework.web.multipart.MultipartFile>).
+     * Trả về «boolean» với các giá trị trực tiếp như «true».
+     * Điểm dừng trong thân hàm gồm «(photos != null && !photos.isEmpty() || clips != null && !clips.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityService.resubmit».
+     */
     private boolean hasRevisionChanges(Post post, CommunityPostRequest request,
                                        List<org.springframework.web.multipart.MultipartFile> photos,
                                        List<org.springframework.web.multipart.MultipartFile> clips) {
@@ -222,10 +349,23 @@ public class CommunityService {
         return retainedChanged(request.retainedImageIds(), imageIds) || retainedChanged(request.retainedVideoIds(), videoIds);
     }
 
+    /*
+     * Thao tác chính đi qua «requested.size», «existing.size».
+     * Đầu vào gồm «requested» (List<Integer>), «existing» (List<Integer>).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «CommunityService.hasRevisionChanges».
+     */
     private boolean retainedChanged(List<Integer> requested, List<Integer> existing) {
         return requested != null && (requested.size() != existing.size() || !new HashSet<>(requested).equals(new HashSet<>(existing)));
     }
 
+    /*
+     * Thao tác chính đi qua «request.price», «request.type», «post.setPostType», «post.setTitle», «request.title».
+     * Đầu vào gồm «post» (Post), «request» · yêu cầu (CommunityPostRequest).
+     * Có nhánh phát sinh «FieldValidationException», «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(request.price() != null && request.price().signum() == 0 && !….equals(request.type())) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityService.submit», «CommunityService.resubmit».
+     */
     private void apply(Post post, CommunityPostRequest request) {
         if (request.price() != null && request.price().signum() == 0 && !"SECOND_HAND".equals(request.type())) {
             throw new FieldValidationException("price", "Giá thuê phải lớn hơn 0; để trống nếu thỏa thuận.");
@@ -249,11 +389,26 @@ public class CommunityService {
         post.setZaloUrl(request.zaloUrl());
     }
 
+    /*
+     * Thao tác chính đi qua «reportedPostIds», «post.getPostId», «response», «comments.countVisibleByPost».
+     * Đầu vào gồm «post» (Post), «privateView» (boolean).
+     * Trả về «CommunityPostResponse».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit», «CommunityCommentReportService.detail», «CommunityReportService.submit».
+     * H07897 · comments.
+     */
     CommunityPostResponse response(Post post, boolean privateView) {
         boolean reported = reportedPostIds(List.of(post)).contains(post.getPostId());
         return response(post, privateView, comments.countVisibleByPost(post.getPostId()), reported);
     }
 
+    /*
+     * Thao tác chính đi qua «values.isEmpty», «comments.countForPosts», «values.stream», «java.util.stream.Collectors.toMap», «reportedPostIds».
+     * Đầu vào gồm «values» (List<Post>), «privateView» (boolean).
+     * Trả về «List<CommunityPostResponse>».
+     * Điểm dừng trong thân hàm gồm «(values.isEmpty()) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityFeedService.one», «CommunityFeedService.page», «CommunityService.published».
+     * H07898 · comments.
+     */
     List<CommunityPostResponse> responses(List<Post> values, boolean privateView) {
         if (values.isEmpty()) return List.of();
         var counts = comments.countForPosts(values.stream().map(Post::getPostId).toList()).stream()
@@ -262,6 +417,14 @@ public class CommunityService {
         return values.stream().map(post -> response(post, privateView, counts.getOrDefault(post.getPostId(), 0L), reportedIds.contains(post.getPostId()))).toList();
     }
 
+    /*
+     * Thao tác chính đi qua «values.isEmpty», «java.util.Set.of», «auth.getCurrentUserOrNull», «java.util.Set.copyOf», «reportRepository.findReportedTargetIds».
+     * Đầu vào gồm «values» (List<Post>).
+     * Trả về «java.util.Set<Integer>».
+     * Điểm dừng trong thân hàm gồm «(reportRepository == null || values.isEmpty()) → trả về sớm», «(viewer == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityService.response», «CommunityService.responses».
+     * H07899 · reports.
+     */
     private java.util.Set<Integer> reportedPostIds(List<Post> values) {
         if (reportRepository == null || values.isEmpty()) return java.util.Set.of();
         var viewer = auth.getCurrentUserOrNull();
@@ -270,6 +433,12 @@ public class CommunityService {
                 org.hlrcs.entity.enums.ReportTargetType.POST, viewer.getUserId(), values.stream().map(Post::getPostId).toList()));
     }
 
+    /*
+     * Thao tác chính đi qua «post.getPostType», «post.getPostId», «post.getAuthor», «post.getTitle», «post.getDescription».
+     * Đầu vào gồm «post» (Post), «privateView» (boolean), «commentCount» (long), «reportedByMe» (boolean).
+     * Trả về «CommunityPostResponse».
+     * Điểm gọi trong mã gồm «CommunityCommentReportService.submit», «CommunityCommentReportService.detail», «CommunityReportService.submit».
+     */
     private CommunityPostResponse response(Post post, boolean privateView, long commentCount, boolean reportedByMe) {
         String type = switch (post.getPostType()) {
             case PASS_ROOM -> "ROOM_TRANSFER";

@@ -1,3 +1,10 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · bài đăng.
+ * Phụ thuộc nội bộ gồm «FieldValidationException.java».
+ * Điểm đọc đầu tiên gồm «CommunityPostFormatting», «validate», «readText», «invalid».
+ * CommunityPostFormatting.java · F01746 · docs/modules/M08.md.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.exception.FieldValidationException;
@@ -9,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
 
+/* Cung cấp «CommunityPostFormatting» trong phạm vi cộng đồng · bài đăng. */
 final class CommunityPostFormatting {
     private static final Set<String> BLOCKS = Set.of("paragraph", "bulletList", "orderedList");
     private static final Map<String, Set<String>> CHILDREN = Map.of(
@@ -19,8 +27,15 @@ final class CommunityPostFormatting {
             "listItem", BLOCKS
     );
 
+    /* Khởi tạo «CommunityPostFormatting» và nhận cấu hình hoặc phụ thuộc qua tham số. */
     private CommunityPostFormatting() {}
 
+    /*
+     * Thao tác chính đi qua «format.isEmpty», «format.equals», «format.matches», «json.readTree», «doc.path».
+     * Đầu vào gồm «json» (ObjectMapper), «format» (String), «content» (String).
+     * Trả về «String» với các giá trị trực tiếp như «null», «format».
+     * Điểm dừng trong thân hàm gồm «(format.isEmpty() || format.equals(…)) → trả về sớm», «(format.matches(…)) → trả về sớm», «(doc == null || !….equals(doc.path(…).asString())) → dừng bằng ngoại lệ».
+     */
     static String validate(ObjectMapper json, String format, String content) {
         if (format.isEmpty() || format.equals("default:normal:")) return null;
         if (format.matches("(?:default|serif|mono):(?:small|normal|large):b?i?u?")) return format;
@@ -35,6 +50,13 @@ final class CommunityPostFormatting {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «node.isObject», «invalid», «node.path», «type.equals», «text.isTextual».
+     * Đầu vào gồm «node» (JsonNode), «depth» (int).
+     * Trả về «String».
+     * Điểm dừng trong thân hàm gồm «(!node.isObject() || depth > 24) → dừng bằng ngoại lệ», «(type.equals(…)) → trả về sớm», «(!text.isTextual() || text.asString().isEmpty()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityPostFormatting.validate», «CommunityPostFormatting.readText».
+     */
     private static String readText(JsonNode node, int depth) {
         if (!node.isObject() || depth > 24) throw invalid();
         String type = node.path("type").asString();
@@ -68,6 +90,11 @@ final class CommunityPostFormatting {
         return text.toString();
     }
 
+    /*
+     * Xử lý «invalid» trong phạm vi cộng đồng · bài đăng.
+     * Trả về «FieldValidationException».
+     * Điểm gọi trong mã gồm «CommunityPostFormatting.validate», «CommunityPostFormatting.readText».
+     */
     private static FieldValidationException invalid() {
         return new FieldValidationException("contentFormat", "Định dạng nội dung không hợp lệ.");
     }

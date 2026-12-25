@@ -1,11 +1,21 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Cung cấp các thao tác phòng · tìm kiếm cho component, hook hoặc màn hình gọi đến.
+ * Phụ thuộc nội bộ gồm «accommodations.ts».
+ * Được tham chiếu từ «explore.tsx», «filter-bottom-sheet.tsx», «tenant-home.tsx», «search-map-sheet.tsx», «search-room-card.tsx», «room-search-context.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «FilterOption», «LandmarkOption», «defaultFilters», «validOrigin», «positiveFinite», «normalizeFilters», «filterGroupCount».
+ * room-search.ts · F01193 · docs/modules/M05.md.
+ */
 import type { AccommodationSummary, SearchFilters, SearchSortOption } from './accommodations';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface FilterOption<T extends string = string> {
   id: T;
   label: string;
   subtitle?: string;
 }
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 export interface LandmarkOption {
   id: string;
   label: string;
@@ -100,6 +110,7 @@ export const MIN_CAPACITY_OPTIONS = [
   { value: 4, label: '4+ người' },
 ] as const;
 
+/* Xử lý «defaultFilters» trong phạm vi phòng · tìm kiếm. H05601 được tham chiếu từ handleResetFilters, handleReset. */
 export const defaultFilters = (): SearchFilters => ({
   price: 'all',
   type: 'all',
@@ -109,6 +120,13 @@ export const defaultFilters = (): SearchFilters => ({
   sort: 'recommended',
 });
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «biểu thức tại chỗ», «value.originLabel?.trim()».
+ * Nhận «value: SearchFilters» từ bên gọi.
+ * Điểm gọi chính gồm «Number», «value.originLat.toFixed», «value.originLng.toFixed», «value.originLabel.trim», «slice».
+ * Điểm gọi trong mã gồm «normalizeFilters».
+ * H05602 được tham chiếu từ normalizeFilters.
+ */
 function validOrigin(value: SearchFilters): { originLat: number; originLng: number; originLabel?: string } | null {
   if (
     typeof value.originLat === 'number' &&
@@ -127,11 +145,24 @@ function validOrigin(value: SearchFilters): { originLat: number; originLng: numb
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value !== 'number' || !Number.isFinite(value) || value <= 0».
+ * Nhận «value: unknown» từ bên gọi.
+ * Điểm gọi trong mã gồm «normalizeFilters».
+ * H05603 được tham chiếu từ normalizeFilters.
+ */
 function positiveFinite(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined;
   return Math.round(value);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «sortValid», «biểu thức tại chỗ», «minPrice != null && maxPrice != null && minPrice > maxPrice».
+ * Nhận «value: SearchFilters» từ bên gọi.
+ * Điểm gọi chính gồm «validOrigin», «SORT_OPTIONS.some», «Boolean», «Number», «value.radiusKm.toFixed», «positiveFinite».
+ * Điểm gọi trong mã gồm «filterGroupCount», «applyCategory», «toServerSearchFilters».
+ * H05604 nhận thao tác từ E03729, E04722, E04723.
+ */
 export function normalizeFilters(value: SearchFilters): SearchFilters {
   const origin = validOrigin(value);
   const rawSort = value.sort;
@@ -185,6 +216,11 @@ export function normalizeFilters(value: SearchFilters): SearchFilters {
   return normalized;
 }
 
+/*
+ * Điểm gọi chính gồm «normalizeFilters», «Number», «Boolean».
+ * Nhận «value: SearchFilters» từ bên gọi.
+ * H05605 được tham chiếu từ ExploreScreen, FilterBottomSheet.
+ */
 export function filterGroupCount(value: SearchFilters): number {
   const f = normalizeFilters(value);
   const hasPrice = f.price !== 'all' || f.minPrice != null || f.maxPrice != null;
@@ -202,6 +238,12 @@ export function filterGroupCount(value: SearchFilters): number {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «id === 'con-phong'».
+ * Nhận «filters: SearchFilters», «id: string» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFilters».
+ * H05606 được tham chiếu từ handleSelectCategory.
+ */
 export function applyCategory(filters: SearchFilters, id: string): SearchFilters {
   return normalizeFilters(
     id === 'con-phong'
@@ -210,6 +252,11 @@ export function applyCategory(filters: SearchFilters, id: string): SearchFilters
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.price && filters.price !== 'all'», «min == null && max == null», «min == null && max != null && max < 1_500_000».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * Điểm gọi trong mã gồm «toServerSearchFilters».
+ */
 /**
  * Maps custom min/max price to the tightest enclosing backend preset when possible,
  * preserving exact backend filtering while allowing custom client refinement.
@@ -226,6 +273,13 @@ export function deriveServerPricePreset(filters: SearchFilters): string {
   return 'all';
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «f.originLat != null && f.originLng != null», «f.radiusKm != null».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFilters», «filters.q.trim», «deriveServerPricePreset».
+ * Điểm gọi trong mã gồm «searchKey».
+ * H05608 được tham chiếu từ FilterBottomSheet, searchKey.
+ */
 export function toServerSearchFilters(filters: SearchFilters): SearchFilters {
   const f = normalizeFilters(filters);
   return {
@@ -246,10 +300,21 @@ export function toServerSearchFilters(filters: SearchFilters): SearchFilters {
   };
 }
 
+/*
+ * Điểm gọi chính gồm «toServerSearchFilters».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * H05609 được tham chiếu từ useListings.
+ */
 export function searchKey(filters: SearchFilters): string {
   return JSON.stringify(toServerSearchFilters(filters));
 }
 
+/*
+ * Điểm gọi chính gồm «normalizeFilters», «Boolean».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * Điểm gọi trong mã gồm «applyLocalRefinements».
+ * H05610 được tham chiếu từ FilterBottomSheet, useListings.
+ */
 export function hasLocalRefinements(filters: SearchFilters): boolean {
   const f = normalizeFilters(filters);
   return Boolean(
@@ -261,6 +326,11 @@ export function hasLocalRefinements(filters: SearchFilters): boolean {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!hasLocalRefinements(f)», «f.verifiedOnly && item.verificationStatus !== 'APPROVED'», «f.minPrice != null && (!Number.isFinite(item.price) || item.price < f.minPrice)».
+ * Nhận «items: AccommodationSummary[]», «filters: SearchFilters» từ bên gọi.
+ * Điểm gọi chính gồm «normalizeFilters», «hasLocalRefinements», «items.filter».
+ */
 /**
  * Applies client-side refinements for criteria not yet exposed as discrete backend query params
  * (custom numeric price range, min area, min capacity, explicit verified status guard).
@@ -281,6 +351,11 @@ export function applyLocalRefinements(
   });
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.originLat == null || filters.originLng == null».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * H05612 được tham chiếu từ ExploreScreen.
+ */
 export function isFptNearbyActive(filters: SearchFilters): boolean {
   if (filters.originLat == null || filters.originLng == null) return false;
   return (
@@ -289,6 +364,12 @@ export function isFptNearbyActive(filters: SearchFilters): boolean {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «typeof value !== 'number' || !Number.isFinite(value) || value < 0», «value < 1».
+ * Nhận «value?: number | null» từ bên gọi.
+ * Điểm gọi chính gồm «format».
+ * H05613 được tham chiếu từ SearchMapSheet, SearchRoomCardInner.
+ */
 export function formatDistanceKm(value?: number | null): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
   if (value < 1) {
@@ -297,6 +378,12 @@ export function formatDistanceKm(value?: number | null): string | null {
   return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)} km`;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «filters.location && filters.location !== 'all'», «loc», «filters.originLat != null && filters.originLng != null».
+ * Nhận «filters: SearchFilters» từ bên gọi.
+ * Điểm gọi chính gồm «LOCATIONS.find», «parts.push», «parts.join».
+ * H05614 được tham chiếu từ ExploreScreen.
+ */
 export function getActiveAreaSubtitle(filters: SearchFilters): string {
   const parts: string[] = [];
   if (filters.location && filters.location !== 'all') {
@@ -310,10 +397,21 @@ export function getActiveAreaSubtitle(filters: SearchFilters): string {
   return parts.length > 0 ? parts.join(' · ') : 'Hòa Lạc, Hà Nội';
 }
 
+/*
+ * Điểm gọi chính gồm «includes», «filter», «filters.amenities.split».
+ * Nhận «filters: SearchFilters», «key: string» từ bên gọi.
+ * H05615 được tham chiếu từ ExploreScreen.
+ */
 export function hasAmenityFilter(filters: SearchFilters, key: string): boolean {
   return (filters.amenities?.split(',').filter(Boolean) || []).includes(key);
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «current.includes(key)».
+ * Nhận «filters: SearchFilters», «key: string» từ bên gọi.
+ * Điểm gọi chính gồm «filter», «filters.amenities.split», «current.includes», «current.filter», «normalizeFilters», «next.join».
+ * H05616 được tham chiếu từ onRemove, onPress.
+ */
 export function toggleAmenityInFilters(filters: SearchFilters, key: string): SearchFilters {
   const current = filters.amenities?.split(',').filter(Boolean) || [];
   const next = current.includes(key)

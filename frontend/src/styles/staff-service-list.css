@@ -1,3 +1,8 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho vận hành · dịch vụ với nhóm bộ chọn như «.sa-page», «.sa-list-page», «.sa-category-summary», «.sa-list-count».
+ * staff-service-list.css · F00800 · docs/modules/M04.md.
+ */
 /* Match the community moderation list without changing service detail/review forms. */
 .sa-page.sa-list-page {max-width:none;padding:0 0 24px;font-size:14px;line-height:1.5}
 .sa-list-page .sa-page-heading {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}

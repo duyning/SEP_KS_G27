@@ -1,6 +1,21 @@
+/*
+ * Module Điện, nước và phí dịch vụ · Web React.
+ * Cung cấp thành phần giao diện xử lý điện nước.
+ * Phụ thuộc nội bộ gồm «utilities-v2.js».
+ * Được tham chiếu từ «ElectricityManagementPage.jsx», «WaterManagementPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «UtilityPeriodBanner».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * UtilityPeriodBanner.jsx · F00428 · docs/modules/M01.md.
+ */
 import { Calendar, CalendarDays, ChevronDown, Home } from 'lucide-react';
 import { formatUtilityMonth, monthDateRangeLabel } from '../../services/utilities-v2.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isElec», «p.status !== 'ACTIVE'».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «monthDateRangeLabel», «formatUtilityMonth», «String», «properties.map».
+ * Trả về cây giao diện cho React render.
+ */
 export default function UtilityPeriodBanner({
   kind = 'electricity', // 'electricity' | 'water'
   month,
@@ -32,7 +47,7 @@ export default function UtilityPeriodBanner({
               value={month}
               min="1900-01"
               max="9998-12"
-              onChange={e => e.target.value && onMonthChange?.(e.target.value)}
+              /* «isElec ? 'Chọn kỳ ghi điện' : 'Chọn kỳ ghi nước'» · điểm xử lý onMonthChange. E02283. Tra nơi truyền E02665, E03030. */ onChange={e => e.target.value && onMonthChange?.(e.target.value)}
             />
           </label>
         </div>
@@ -51,7 +66,7 @@ export default function UtilityPeriodBanner({
             <select
               aria-label="Chọn nhà trọ"
               value={String(propertyId ?? '')}
-              onChange={e => onPropertyChange?.(e.target.value)}
+              /* «Chọn nhà trọ» · điểm xử lý onPropertyChange. E02284. Tra nơi truyền E02666, E03031. */ onChange={e => onPropertyChange?.(e.target.value)}
             >
               {properties.map(p => (
                 <option key={p.propertyId} value={String(p.propertyId)}>

@@ -1,3 +1,10 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý «animated-icon».
+ * Phụ thuộc nội bộ gồm «animated-icon.module.css».
+ * Điểm đọc đầu tiên gồm «AnimatedSplashOverlay», «AnimatedIcon».
+ * animated-icon.web.tsx · F01000 · docs/modules/M04.md.
+ */
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
@@ -5,6 +12,7 @@ import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 import classes from './animated-icon.module.css';
 const DURATION = 300;
 
+/* Cung cấp «AnimatedSplashOverlay» trong phạm vi «animated-icon.web.tsx». */
 export function AnimatedSplashOverlay() {
   return null;
 }
@@ -54,6 +62,10 @@ const glowKeyframe = new Keyframe({
   },
 });
 
+/*
+ * Điểm gọi chính gồm «glowKeyframe.duration», «require», «keyframe.duration», «logoKeyframe.duration».
+ * Trả về cây giao diện cho React render.
+ */
 export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>

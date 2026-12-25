@@ -1,3 +1,9 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Kiểm thử.
+ * Bao phủ các hành vi của «community» qua các ca kiểm thử trong tệp.
+ * Điểm đọc đầu tiên gồm «loadCommunity», «require», «getApiBase».
+ * community.test.ts · F01215 · docs/modules/M08.md.
+ */
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +14,10 @@ import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
+/*
+ * Điểm gọi chính gồm «readFileSync», «ts.transpileModule», «runInNewContext».
+ * Nhận «env: Record<string, string | undefined> = {}» từ bên gọi.
+ */
 function loadCommunity(env: Record<string, string | undefined> = {}) {
   const src = readFileSync(new URL('../src/services/community.ts', import.meta.url), 'utf8');
   const transpiled = ts.transpileModule(src, {
@@ -17,9 +27,14 @@ function loadCommunity(env: Record<string, string | undefined> = {}) {
   runInNewContext(transpiled, {
     module: mod,
     exports: mod.exports,
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «id === './accommodations'».
+     * Nhận «id: string» từ bên gọi.
+     * Xử lý lỗi qua «Error».
+     */
     require: (id: string) => {
       if (id === './accommodations') {
-        return { getApiBase: () => 'https://api.nesthub.test' };
+        return { /* Đọc hoặc tra cứu «getApiBase» trong phạm vi «community.test.ts». */ getApiBase: () => 'https://api.nesthub.test' };
       }
       throw new Error(`Unexpected require: ${id}`);
     },

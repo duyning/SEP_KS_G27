@@ -1,3 +1,11 @@
+/*
+ * Module Nhà trọ, phòng và tìm kiếm · Mobile Expo.
+ * Màn hình hoặc route cho nhà trọ.
+ * Phụ thuộc nội bộ gồm «inline-error.tsx», «primary-button.tsx», «tokens.ts», «animated-pressable.tsx», «property-change-editors.tsx», «property-change-overview.tsx», «property-change-review.tsx».
+ * Điểm đọc đầu tiên gồm «ChangeView», «PropertyChangeScreen», «matchedRecord», «scrollToTop», «loadSnapshot», «diff», «sections».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * property-change.tsx · F00976 · docs/modules/M05.md. Mở qua /host/property-change. Kiểm tra layout và phiên theo màn hình.
+ */
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -67,12 +75,20 @@ import {
 } from '@/services/property-registration';
 import { checkRegistrationAsset } from '@/services/registration-upload';
 
+/* Khai báo cấu trúc dữ liệu dùng cho nhà trọ, phòng và tìm kiếm. */
 type ChangeView =
   | 'overview'
   | PropertyChangeSectionId
   | 'review'
   | 'status';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «params.propertyId», «propertyIdNum», «initialStatusOnly».
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [host.data.properties, propertyIdNum, registrationIdNum]», «useEffect [host.allowed, registrationIdNum, userId, reloadTick, view]», «useEffect [view, guideVisible]».
+ * Điểm gọi chính gồm «useLocalSearchParams», «Number», «useAuth», «useHost», «useLoading», «host.data.properties.records.find».
+ * Các lời gọi cập nhật gồm «setGuideVisible», «setView».
+ * Trả về cây giao diện cho React render.
+ */
 export default function PropertyChangeScreen() {
   const params = useLocalSearchParams<{
     registrationId?: string;
@@ -87,6 +103,11 @@ export default function PropertyChangeScreen() {
   const host = useHost();
   const { withLoading } = useLoading();
 
+  /* Tính lại «matchedRecord» khi phụ thuộc thay đổi, gồm «host.data.properties», «propertyIdNum», «registrationIdNum». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «propertyIdNum».
+   * Điểm gọi chính gồm «host.data.properties.records.find».
+   */
   const matchedRecord = useMemo(
     () =>
       host.data.properties?.records.find(item =>
@@ -98,40 +119,69 @@ export default function PropertyChangeScreen() {
     [host.data.properties, propertyIdNum, registrationIdNum]
   );
 
+  /* Trạng thái «view» được cập nhật qua «setView» trong «PropertyChangeScreen». K03724 · Nơi đặt lại gồm handleBack, handleOpenReview, handleSubmitRequest. */
   const [view, setView] = useState<ChangeView>(initialStatusOnly ? 'status' : 'overview');
+  /* Trạng thái «loading» được cập nhật qua «setLoading». K03725 · Nơi đặt lại gồm loadSnapshot. */
   const [loading, setLoading] = useState(!initialStatusOnly);
+  /* Trạng thái «loadError» được cập nhật qua «setLoadError». K03726 · Nơi đặt lại gồm loadSnapshot. */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /* Trạng thái «token» được cập nhật qua «setToken». K03727 · Nơi đặt lại gồm loadSnapshot. */
   const [token, setToken] = useState('');
+  /* Trạng thái «snapshot» được cập nhật qua «setSnapshot». K03728 · Nơi đặt lại gồm loadSnapshot. */
   const [snapshot, setSnapshot] = useState<PropertyEditSnapshot | null>(null);
 
   // Separate baseline (Current Property Data) vs working draft (Change Request Draft)
+  /* Trạng thái «baseline» được cập nhật qua «setBaseline». K03729 · Nơi đặt lại gồm loadSnapshot. */
   const [baseline, setBaseline] = useState<RegistrationValues>(() => registrationValues());
+  /* Trạng thái «draft» được cập nhật qua «setDraft». K03730 · Nơi đặt lại gồm loadSnapshot, handleUndoSection. */
   const [draft, setDraft] = useState<RegistrationValues>(() => registrationValues());
+  /* Trạng thái «retainedPhotoIds» được cập nhật qua «setRetainedPhotoIds». K03731 · Nơi đặt lại gồm loadSnapshot, handleUndoSection. */
   const [retainedPhotoIds, setRetainedPhotoIds] = useState<number[]>([]);
+  /* Trạng thái «newPhotos» được cập nhật qua «setNewPhotos». K03732 · Nơi đặt lại gồm loadSnapshot, handlePickPhotos, handleUndoSection. */
   const [newPhotos, setNewPhotos] = useState<RegistrationAsset[]>([]);
+  /* Trạng thái «replacementDocs» được cập nhật qua «setReplacementDocs». K03733 · Nơi đặt lại gồm loadSnapshot, handlePickDocument, handleUndoSection. */
   const [replacementDocs, setReplacementDocs] = useState<PropertyChangeReplacementDocs>({});
+  /* Trạng thái «changeReason» được cập nhật qua «setChangeReason». K03734 · Nơi đặt lại gồm loadSnapshot. */
   const [changeReason, setChangeReason] = useState('');
 
+  /* Trạng thái «hasSavedDraft» được cập nhật qua «setHasSavedDraft». K03735 · Nơi đặt lại gồm loadSnapshot, handleSaveDraft, handleSubmitRequest. */
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
+  /* Trạng thái «errors» được cập nhật qua «setErrors». K03736 · Nơi đặt lại gồm loadSnapshot, handlePickPhotos, handlePickDocument. */
   const [errors, setErrors] = useState<RegistrationErrors>({});
+  /* Trạng thái «globalError» được cập nhật qua «setGlobalError». K03737 · Nơi đặt lại gồm loadSnapshot, handleBack, handleSaveDraft. */
   const [globalError, setGlobalError] = useState<string | null>(null);
+  /* Trạng thái «conflictBanner» được cập nhật qua «setConflictBanner». K03738 · Nơi đặt lại gồm loadSnapshot, handleSubmitRequest. */
   const [conflictBanner, setConflictBanner] = useState<string | null>(null);
+  /* Trạng thái «infoNotice» được cập nhật qua «setInfoNotice». K03739 · Nơi đặt lại gồm loadSnapshot, handleSaveDraft. */
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
+  /* Trạng thái «guideVisible» được cập nhật qua «setGuideVisible» trong «PropertyChangeScreen». */
   const [guideVisible, setGuideVisible] = useState(false);
+  /* Trạng thái «busy» được cập nhật qua «setBusy». K03741 · Ban đầu false. true là đang thực hiện thao tác, false là đã sẵn sàng nhận thao tác. Nơi đặt lại gồm handleSubmitRequest. */
   const [busy, setBusy] = useState(false);
+  /* Trạng thái «refreshingStatus» được cập nhật qua «setRefreshingStatus». K03742 · Nơi đặt lại gồm handleRefreshStatus. */
   const [refreshingStatus, setRefreshingStatus] = useState(false);
+  /* Trạng thái «submittedResult» được cập nhật qua «setSubmittedResult». K03743 · Nơi đặt lại gồm handleSubmitRequest. */
   const [submittedResult, setSubmittedResult] = useState<PropertyChangeSubmitResult | null>(null);
+  /* Trạng thái «reloadTick» được cập nhật qua «setReloadTick». */
   const [reloadTick, setReloadTick] = useState(0);
 
+  /* Giữ «scrollRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  /* Giữ «submitLock» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const submitLock = useRef(false);
   const userId = user?.userId ?? null;
 
+  /*
+   * Điểm gọi chính gồm «scrollRef.current.scrollTo».
+   * Điểm gọi trong mã gồm «PropertyChangeScreen», «handleBack», «handleOpenReview».
+   * H04057 nhận thao tác từ E04067, E04085, E04087.
+   */
   const scrollToTop = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
   // Load edit snapshot when not in read-only status mode
+  /* Hiệu ứng liên quan đến «setLoading», «setLoadError», «setConflictBanner» khi phụ thuộc thay đổi, gồm «host.allowed», «registrationIdNum», «userId», «reloadTick», «view». Hàm trả về phụ trách dọn dẹp. K03747 · Có nhánh dọn tài nguyên qua controller.abort. */
   useEffect(() => {
     if (!host.allowed || !registrationIdNum || view === 'status') {
       return;
@@ -140,6 +190,14 @@ export default function PropertyChangeScreen() {
     let ignore = false;
     const controller = new AbortController();
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «!authToken», «ignore», «userId».
+     * Điểm gọi chính gồm «tokenStore.get», «fetchPropertyEditSnapshot», «snapshotToFormValues», «readPropertyChangeDraft», «parsePropertyChangeDraft», «catch».
+     * Các lời gọi cập nhật gồm «setLoading», «setLoadError», «setConflictBanner», «setToken», «setSnapshot», «setBaseline».
+     * Xử lý lỗi qua «Error», «catch», «cause».
+     * Điểm gọi trong mã gồm «PropertyChangeScreen».
+     * H04058 được tham chiếu từ PropertyChangeScreen.
+     */
     async function loadSnapshot() {
       setLoading(true);
       setLoadError(null);
@@ -216,6 +274,7 @@ export default function PropertyChangeScreen() {
   }, [host.allowed, registrationIdNum, userId, reloadTick, view]);
 
   // Android hardware back navigates sub-views back to overview before leaving screen
+  /* Hiệu ứng liên quan đến «BackHandler.addEventListener», «setGuideVisible», «setView» khi phụ thuộc thay đổi, gồm «view», «guideVisible». Hàm trả về phụ trách dọn dẹp. */
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (guideVisible) {
@@ -232,6 +291,8 @@ export default function PropertyChangeScreen() {
     return () => sub.remove();
   }, [view, guideVisible]);
 
+  /* Tính lại «diff» khi phụ thuộc thay đổi, gồm «baseline», «draft», «snapshot», «retainedPhotoIds», «newPhotos», «replacementDocs». */
+  /* Điểm gọi chính gồm «computePropertyChangeDiff». */
   const diff = useMemo(
     () =>
       computePropertyChangeDiff({
@@ -246,6 +307,11 @@ export default function PropertyChangeScreen() {
     [baseline, draft, snapshot, retainedPhotoIds, newPhotos, replacementDocs]
   );
 
+  /* Tính lại «sections» khi phụ thuộc thay đổi, gồm «snapshot», «baseline», «draft», «retainedPhotoIds», «newPhotos», «replacementDocs». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «snapshot».
+   * Điểm gọi chính gồm «evaluateChangeSections».
+   */
   const sections = useMemo(
     () =>
       snapshot
@@ -263,6 +329,12 @@ export default function PropertyChangeScreen() {
     [snapshot, baseline, draft, retainedPhotoIds, newPhotos, replacementDocs]
   );
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «view !== 'overview' && view !== 'status'», «router.canGoBack()».
+   * Điểm gọi chính gồm «scrollToTop», «router.canGoBack», «router.back», «router.replace».
+   * Các lời gọi cập nhật gồm «setView», «setGlobalError».
+   * H04061 nhận thao tác từ E04062.
+   */
   const handleBack = () => {
     if (view !== 'overview' && view !== 'status') {
       setView('overview');
@@ -277,6 +349,13 @@ export default function PropertyChangeScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!userId || !snapshot || busy».
+   * Điểm gọi chính gồm «serializePropertyChangeDraft», «writePropertyChangeDraft».
+   * Các lời gọi cập nhật gồm «setHasSavedDraft», «setInfoNotice», «setGlobalError».
+   * Xử lý lỗi qua «catch».
+   * H04062 nhận thao tác từ E04066, E04089.
+   */
   const handleSaveDraft = async () => {
     if (!userId || !snapshot || busy) return;
     try {
@@ -299,6 +378,14 @@ export default function PropertyChangeScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «remaining <= 0», «source === 'camera'».
+   * Nhận «source: 'camera' | 'library'» từ bên gọi.
+   * Điểm gọi chính gồm «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchCameraAsync», «ImagePicker.launchImageLibraryAsync», «result.assets.slice», «checked.push».
+   * Các lời gọi cập nhật gồm «setErrors», «setGlobalError», «setNewPhotos».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04063 nhận thao tác từ E04075.
+   */
   const handlePickPhotos = async (source: 'camera' | 'library') => {
     if (busy) return;
     const remaining = 10 - (retainedPhotoIds.length + newPhotos.length);
@@ -351,6 +438,14 @@ export default function PropertyChangeScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «busy», «source === 'file'», «result.canceled || !result.assets?.length».
+   * Nhận «key: ChangeDocumentKey», «source: 'file' | 'camera' | 'library'» từ bên gọi.
+   * Điểm gọi chính gồm «DocumentPicker.getDocumentAsync», «ImagePicker.requestCameraPermissionsAsync», «ImagePicker.requestMediaLibraryPermissionsAsync», «ImagePicker.launchCameraAsync», «ImagePicker.launchImageLibraryAsync», «checkRegistrationAsset».
+   * Các lời gọi cập nhật gồm «setGlobalError», «setReplacementDocs», «setErrors».
+   * Xử lý lỗi qua «Error», «cause».
+   * H04064 nhận thao tác từ E04080.
+   */
   const handlePickDocument = async (
     key: ChangeDocumentKey,
     source: 'file' | 'camera' | 'library'
@@ -401,6 +496,13 @@ export default function PropertyChangeScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «section === 'basic'», «section === 'location'», «section === 'amenities'».
+   * Nhận «section: PropertyChangeSectionId» từ bên gọi.
+   * Điểm gọi chính gồm «snapshot.photos.map».
+   * Các lời gọi cập nhật gồm «setDraft», «setRetainedPhotoIds», «setNewPhotos», «setReplacementDocs», «setErrors», «setGlobalError».
+   * H04065 nhận thao tác từ E04069, E04072, E04074.
+   */
   const handleUndoSection = (section: PropertyChangeSectionId) => {
     if (section === 'basic') {
       setDraft(prev => ({
@@ -438,6 +540,12 @@ export default function PropertyChangeScreen() {
     setGlobalError(null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!snapshot», «!diff.hasAnyChange».
+   * Điểm gọi chính gồm «scrollToTop».
+   * Các lời gọi cập nhật gồm «setGlobalError», «setView».
+   * H04066 nhận thao tác từ E04090.
+   */
   const handleOpenReview = () => {
     if (!snapshot) return;
     if (!diff.hasAnyChange) {
@@ -449,6 +557,14 @@ export default function PropertyChangeScreen() {
     scrollToTop();
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!snapshot || submitLock.current || busy», «!check.valid», «check.noChangeError».
+   * Điểm gọi chính gồm «validatePropertyChangeSubmission», «scrollToTop», «withLoading», «tokenStore.get», «submitPropertyChangeRequest», «catch».
+   * Các lời gọi cập nhật gồm «setErrors», «setGlobalError», «setView», «setBusy», «setConflictBanner», «setSubmittedResult».
+   * Xử lý lỗi qua «Error», «cause».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * H04067 nhận thao tác từ E04093.
+   */
   const handleSubmitRequest = async () => {
     if (!snapshot || submitLock.current || busy) return;
 
@@ -535,6 +651,12 @@ export default function PropertyChangeScreen() {
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «refreshingStatus».
+   * Điểm gọi chính gồm «host.store.refresh».
+   * Các lời gọi cập nhật gồm «setRefreshingStatus».
+   * H04068 nhận thao tác từ E04086.
+   */
   const handleRefreshStatus = async () => {
     if (refreshingStatus) return;
     setRefreshingStatus(true);
@@ -586,6 +708,11 @@ export default function PropertyChangeScreen() {
   const activeFieldNotes =
     matchedRecord?.changeRequest?.fieldNotes || matchedRecord?.fieldNotes || {};
 
+  /* Tính lại «currentSectionErrors» khi phụ thuộc thay đổi, gồm «snapshot», «view», «errors», «draft», «retainedPhotoIds», «newPhotos», «replacementDocs». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!snapshot || view === 'overview' || view === 'review' || view === 'status'».
+   * Điểm gọi chính gồm «validatePropertyChangeSection».
+   */
   const currentSectionErrors = useMemo(() => {
     if (
       !snapshot ||
@@ -618,7 +745,7 @@ export default function PropertyChangeScreen() {
         <AnimatedPressable
           accessibilityLabel="Quay lại"
           style={s.iconBtn}
-          onPress={handleBack}
+          /* xét view !== 'overview' && view !== 'status' · cập nhật qua setView, setGlobalError. E04062 → H04061. */ onPress={handleBack}
         >
           <Feather name="arrow-left" size={20} color={c.forestInk} />
         </AnimatedPressable>
@@ -635,7 +762,7 @@ export default function PropertyChangeScreen() {
         <AnimatedPressable
           accessibilityLabel="Hướng dẫn đề nghị thay đổi thông tin"
           style={s.iconBtn}
-          onPress={() => setGuideVisible(true)}
+          /* cập nhật qua setGuideVisible. E04063. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuideVisible(true)}
         >
           <Feather name="help-circle" size={19} color={c.primary} />
         </AnimatedPressable>
@@ -649,7 +776,7 @@ export default function PropertyChangeScreen() {
             <Text style={s.noticeDesc}>
               Chỉ chủ nhà trọ sở hữu hồ sơ này mới có quyền tạo hoặc xem đề nghị thay đổi thông tin.
             </Text>
-            <PrimaryButton title="Quay lại" onPress={() => router.back()} />
+            <PrimaryButton title="Quay lại" /* «Quay lại» · hiển thị phụ thuộc nhánh của !host.allowed. E04064. */ onPress={() => router.back()} />
           </View>
         </View>
       ) : loading ? (
@@ -660,7 +787,7 @@ export default function PropertyChangeScreen() {
             <InlineError message={loadError} />
             <PrimaryButton
               title="Thử tải lại"
-              onPress={() => setReloadTick(prev => prev + 1)}
+              /* «Thử tải lại» · hiển thị phụ thuộc nhánh của loadError && view !== 'status' · cập nhật qua setReloadTick. E04065. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setReloadTick(prev => prev + 1)}
             />
           </View>
         </View>
@@ -686,7 +813,7 @@ export default function PropertyChangeScreen() {
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.conflictBtn}
-                  onPress={() => {
+                  /* hiển thị phụ thuộc nhánh của conflictBanner · xét !userId || !snapshot || busy · cập nhật qua setReloadTick, setHasSavedDraft, setInfoNotice. E04066 → H04062. */ onPress={() => {
                     void handleSaveDraft().then(() => setReloadTick(prev => prev + 1));
                   }}
                 >
@@ -710,7 +837,7 @@ export default function PropertyChangeScreen() {
                 snapshot={snapshot}
                 sections={sections}
                 hasLocalDraft={hasSavedDraft}
-                onSelectSection={sectionId => {
+                /* hiển thị phụ thuộc nhánh của view === 'overview' && snapshot · cập nhật qua setGlobalError, setView. E04067 → H04057. */ onSelectSection={sectionId => {
                   setGlobalError(null);
                   setView(sectionId);
                   scrollToTop();
@@ -725,12 +852,12 @@ export default function PropertyChangeScreen() {
                 errors={currentSectionErrors}
                 hasChanges={diff.changedSections.includes('basic')}
                 busy={busy}
-                onUpdate={(key, val) => {
+                /* hiển thị phụ thuộc nhánh của view === 'basic' && snapshot · cập nhật qua setDraft, setErrors, setGlobalError. E04068. */ onUpdate={(key, val) => {
                   setDraft(prev => ({ ...prev, [key]: val }));
                   setErrors(prev => ({ ...prev, [key]: undefined }));
                   setGlobalError(null);
                 }}
-                onUndo={() => handleUndoSection('basic')}
+                /* hiển thị phụ thuộc nhánh của view === 'basic' && snapshot · xét section === 'basic' · cập nhật qua setDraft, setRetainedPhotoIds, setNewPhotos. E04069 → H04065. */ onUndo={() => handleUndoSection('basic')}
               />
             ) : null}
 
@@ -742,12 +869,12 @@ export default function PropertyChangeScreen() {
                 errors={currentSectionErrors}
                 hasChanges={diff.changedSections.includes('location')}
                 busy={busy}
-                onUpdate={(key, val) => {
+                /* hiển thị phụ thuộc nhánh của view === 'location' && snapshot · cập nhật qua setDraft, setErrors, setGlobalError. E04070. */ onUpdate={(key, val) => {
                   setDraft(prev => ({ ...prev, [key]: val }));
                   setErrors(prev => ({ ...prev, [key]: undefined }));
                   setGlobalError(null);
                 }}
-                onPatch={patch => {
+                /* hiển thị phụ thuộc nhánh của view === 'location' && snapshot · cập nhật qua setDraft, setErrors, setGlobalError. E04071. */ onPatch={patch => {
                   setDraft(prev => ({ ...prev, ...patch }));
                   setErrors(prev => ({
                     ...prev,
@@ -758,7 +885,7 @@ export default function PropertyChangeScreen() {
                   }));
                   setGlobalError(null);
                 }}
-                onUndo={() => handleUndoSection('location')}
+                /* hiển thị phụ thuộc nhánh của view === 'location' && snapshot · xét section === 'basic' · cập nhật qua setDraft, setRetainedPhotoIds, setNewPhotos. E04072 → H04065. */ onUndo={() => handleUndoSection('location')}
               />
             ) : null}
 
@@ -769,12 +896,12 @@ export default function PropertyChangeScreen() {
                 errors={currentSectionErrors}
                 hasChanges={diff.changedSections.includes('amenities')}
                 busy={busy}
-                onUpdate={(key, val) => {
+                /* hiển thị phụ thuộc nhánh của view === 'amenities' && snapshot · cập nhật qua setDraft, setErrors, setGlobalError. E04073. */ onUpdate={(key, val) => {
                   setDraft(prev => ({ ...prev, [key]: val }));
                   setErrors(prev => ({ ...prev, [key]: undefined }));
                   setGlobalError(null);
                 }}
-                onUndo={() => handleUndoSection('amenities')}
+                /* hiển thị phụ thuộc nhánh của view === 'amenities' && snapshot · xét section === 'basic' · cập nhật qua setDraft, setRetainedPhotoIds, setNewPhotos. E04074 → H04065. */ onUndo={() => handleUndoSection('amenities')}
               />
             ) : null}
 
@@ -788,20 +915,20 @@ export default function PropertyChangeScreen() {
                 error={currentSectionErrors.photos}
                 hasChanges={diff.changedSections.includes('photos')}
                 busy={busy}
-                onPickPhotos={source => {
+                /* hiển thị phụ thuộc nhánh của view === 'photos' && snapshot · xét busy · cập nhật qua setErrors, setGlobalError, setNewPhotos. E04075 → H04063. */ onPickPhotos={source => {
                   void handlePickPhotos(source);
                 }}
-                onToggleRetain={docId => {
+                /* hiển thị phụ thuộc nhánh của view === 'photos' && snapshot · cập nhật qua setRetainedPhotoIds, setErrors. E04076. */ onToggleRetain={docId => {
                   setRetainedPhotoIds(prev =>
                     prev.includes(docId) ? prev.filter(id => id !== docId) : [...prev, docId]
                   );
                   setErrors(prev => ({ ...prev, photos: undefined }));
                 }}
-                onRemoveNewPhoto={idx => {
+                /* hiển thị phụ thuộc nhánh của view === 'photos' && snapshot · cập nhật qua setNewPhotos, setErrors. E04077. */ onRemoveNewPhoto={idx => {
                   setNewPhotos(prev => prev.filter((_, i) => i !== idx));
                   setErrors(prev => ({ ...prev, photos: undefined }));
                 }}
-                onPromoteNewPhoto={idx => {
+                /* hiển thị phụ thuộc nhánh của view === 'photos' && snapshot · cập nhật qua setNewPhotos. E04078. */ onPromoteNewPhoto={idx => {
                   if (idx <= 0) return;
                   setNewPhotos(prev => {
                     const next = [...prev];
@@ -810,7 +937,7 @@ export default function PropertyChangeScreen() {
                     return next;
                   });
                 }}
-                onUndo={() => handleUndoSection('photos')}
+                /* hiển thị phụ thuộc nhánh của view === 'photos' && snapshot · xét section === 'basic' · cập nhật qua setDraft, setRetainedPhotoIds, setNewPhotos. E04079 → H04065. */ onUndo={() => handleUndoSection('photos')}
               />
             ) : null}
 
@@ -822,14 +949,14 @@ export default function PropertyChangeScreen() {
                 errors={currentSectionErrors}
                 hasChanges={diff.changedSections.includes('documents')}
                 busy={busy}
-                onPickDocument={(key, source) => {
+                /* hiển thị phụ thuộc nhánh của view === 'documents' && snapshot · xét busy · cập nhật qua setGlobalError, setReplacementDocs, setErrors. E04080 → H04064. */ onPickDocument={(key, source) => {
                   void handlePickDocument(key, source);
                 }}
-                onClearReplacement={key => {
+                /* hiển thị phụ thuộc nhánh của view === 'documents' && snapshot · cập nhật qua setReplacementDocs, setErrors. E04081. */ onClearReplacement={key => {
                   setReplacementDocs(prev => ({ ...prev, [key]: null }));
                   setErrors(prev => ({ ...prev, [key]: undefined }));
                 }}
-                onUndo={() => handleUndoSection('documents')}
+                /* hiển thị phụ thuộc nhánh của view === 'documents' && snapshot · xét section === 'basic' · cập nhật qua setDraft, setRetainedPhotoIds, setNewPhotos. E04082 → H04065. */ onUndo={() => handleUndoSection('documents')}
               />
             ) : null}
 
@@ -843,15 +970,15 @@ export default function PropertyChangeScreen() {
                 newPhotos={newPhotos}
                 token={token}
                 changeReason={changeReason}
-                onChangeReason={setChangeReason}
+                /* hiển thị phụ thuộc nhánh của view === 'review' && snapshot · cập nhật qua setChangeReason. E04083. Setter cục bộ, xem effect khi giá trị đổi. */ onChangeReason={setChangeReason}
                 termsAccepted={draft.termsAccepted}
-                onToggleTerms={() => {
+                /* hiển thị phụ thuộc nhánh của view === 'review' && snapshot · cập nhật qua setDraft, setErrors, setGlobalError. E04084. */ onToggleTerms={() => {
                   setDraft(prev => ({ ...prev, termsAccepted: !prev.termsAccepted }));
                   setErrors(prev => ({ ...prev, termsAccepted: undefined }));
                   setGlobalError(null);
                 }}
                 termsError={errors.termsAccepted}
-                onEditSection={sectionId => {
+                /* hiển thị phụ thuộc nhánh của view === 'review' && snapshot · cập nhật qua setView. E04085 → H04057. */ onEditSection={sectionId => {
                   setView(sectionId);
                   scrollToTop();
                 }}
@@ -871,15 +998,15 @@ export default function PropertyChangeScreen() {
                   matchedRecord?.reverificationRequired || diff.reverificationReasons.length > 0
                 }
                 refreshing={refreshingStatus}
-                onRefresh={() => {
+                /* hiển thị phụ thuộc nhánh của view === 'status' · xét refreshingStatus · cập nhật qua setRefreshingStatus. E04086 → H04068. */ onRefresh={() => {
                   void handleRefreshStatus();
                 }}
-                onEditAgain={() => {
+                /* hiển thị phụ thuộc nhánh của view === 'status' · cập nhật qua setView, setReloadTick. E04087 → H04057. */ onEditAgain={() => {
                   setView('overview');
                   setReloadTick(prev => prev + 1);
                   scrollToTop();
                 }}
-                onBackToProperty={() => {
+                /* hiển thị phụ thuộc nhánh của view === 'status'. E04088. */ onBackToProperty={() => {
                   if (router.canGoBack()) router.back();
                   else router.replace('/home');
                 }}
@@ -895,7 +1022,7 @@ export default function PropertyChangeScreen() {
                 disabled={busy}
                 accessibilityLabel="Lưu bản nháp"
                 style={s.footerSecondary}
-                onPress={() => {
+                /* khóa khi busy · hiển thị phụ thuộc nhánh của view === 'overview' && snapshot · xét !userId || !snapshot || busy · cập nhật qua setHasSavedDraft, setInfoNotice, setGlobalError. E04089 → H04062. */ onPress={() => {
                   void handleSaveDraft();
                 }}
               >
@@ -909,7 +1036,7 @@ export default function PropertyChangeScreen() {
                       : 'Kiểm tra thay đổi'
                   }
                   disabled={busy}
-                  onPress={handleOpenReview}
+                  /* khóa khi busy · hiển thị phụ thuộc nhánh của view === 'overview' && snapshot · xét !snapshot · cập nhật qua setGlobalError, setView. E04090 → H04066. */ onPress={handleOpenReview}
                 />
               </View>
             </View>
@@ -921,7 +1048,7 @@ export default function PropertyChangeScreen() {
                 <PrimaryButton
                   title="Xong — Về tổng quan"
                   disabled={busy}
-                  onPress={() => {
+                  /* «Xong — Về tổng quan» · khóa khi busy · hiển thị phụ thuộc nhánh của view !== 'overview' && view !== 'review' && view !== 'status' · cập nhật qua setView, setGlobalError. E04091 → H04057. */ onPress={() => {
                     setView('overview');
                     setGlobalError(null);
                     scrollToTop();
@@ -937,7 +1064,7 @@ export default function PropertyChangeScreen() {
                 scaleTo={0.98}
                 disabled={busy}
                 style={s.footerSecondary}
-                onPress={() => {
+                /* khóa khi busy · hiển thị phụ thuộc nhánh của view === 'review' && snapshot · cập nhật qua setView. E04092 → H04057. */ onPress={() => {
                   setView('overview');
                   scrollToTop();
                 }}
@@ -949,7 +1076,7 @@ export default function PropertyChangeScreen() {
                   title="Gửi yêu cầu xét duyệt"
                   loading={busy}
                   disabled={busy || !diff.hasAnyChange}
-                  onPress={() => {
+                  /* «Gửi yêu cầu xét duyệt» · khóa khi busy || !diff.hasAnyChange · hiển thị phụ thuộc nhánh của view === 'review' && snapshot · xét !snapshot || submitLock.current || busy · cập nhật qua setErrors, setGlobalError, setView. E04093 → H04067. */ onPress={() => {
                     void handleSubmitRequest();
                   }}
                 />
@@ -961,15 +1088,15 @@ export default function PropertyChangeScreen() {
 
       {/* Compact Guide Modal */}
       {guideVisible ? (
-        <Modal transparent animationType="fade" onRequestClose={() => setGuideVisible(false)}>
+        <Modal transparent animationType="fade" /* hiển thị phụ thuộc nhánh của guideVisible · cập nhật qua setGuideVisible. E04094. Setter cục bộ, xem effect khi giá trị đổi. */ onRequestClose={() => setGuideVisible(false)}>
           <View style={s.guideBackdrop}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setGuideVisible(false)} />
+            <Pressable style={StyleSheet.absoluteFill} /* hiển thị phụ thuộc nhánh của guideVisible · cập nhật qua setGuideVisible. E04095. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuideVisible(false)} />
             <View style={s.guideCard}>
               <View style={s.guideHead}>
                 <Text style={s.guideTitle}>Hướng dẫn đề nghị thay đổi</Text>
                 <AnimatedPressable
                   accessibilityLabel="Đóng hướng dẫn"
-                  onPress={() => setGuideVisible(false)}
+                  /* hiển thị phụ thuộc nhánh của guideVisible · cập nhật qua setGuideVisible. E04096. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuideVisible(false)}
                 >
                   <Feather name="x" size={20} color={c.forestInk} />
                 </AnimatedPressable>
@@ -986,7 +1113,7 @@ export default function PropertyChangeScreen() {
                 3. Nếu thay đổi địa chỉ, tọa độ bản đồ, người quản lý, giấy phép kinh doanh hoặc
                 CCCD, nhà trọ sẽ tạm ẩn để tái xác minh.
               </Text>
-              <PrimaryButton title="Đã hiểu" onPress={() => setGuideVisible(false)} />
+              <PrimaryButton title="Đã hiểu" /* «Đã hiểu» · hiển thị phụ thuộc nhánh của guideVisible · cập nhật qua setGuideVisible. E04097. Setter cục bộ, xem effect khi giá trị đổi. */ onPress={() => setGuideVisible(false)} />
             </View>
           </View>
         </Modal>

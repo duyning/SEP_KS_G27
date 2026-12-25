@@ -1,3 +1,11 @@
+/*
+ * Module Cộng đồng và kiểm duyệt · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho cộng đồng · kiểm duyệt.
+ * Phụ thuộc nội bộ gồm «CommunityPostResponse.java», «CommunityScan.java», «Post.java», «PostMedia.java», «Service.java», «PostStatus.java», «BadRequestException.java».
+ * Được tham chiếu từ «CommunityModerationController.java», «CommunityService.java», «CommunityAutoBacklogTests.java», «CommunityTests.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «CommunityAutoModeration», «notificationPublisher», «Mode», «Settings», «settings», «changeMode», «enqueue».
+ * CommunityAutoModeration.java · F01735 · docs/modules/M08.md. Bảng liên quan gồm community_scans, posts, post_media. Điểm kích hoạt ngoài HTTP gồm CommunityAutoModeration.processNext.
+ */
 package org.hlrcs.service;
 
 import org.hlrcs.dto.response.CommunityPostResponse.Scan;
@@ -26,17 +34,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/* Cung cấp «CommunityAutoModeration» trong phạm vi cộng đồng · kiểm duyệt. */
 @Service
 public class CommunityAutoModeration {
     private java.util.function.Consumer<CommunityNotificationEvent> notificationEvents = event -> {};
     private java.util.function.Consumer<CommunityRealtimeEvent> liveEvents = event -> {};
+    /*
+     * Xử lý «notificationPublisher» trong phạm vi thông báo.
+     * Đầu vào gồm «publisher» (org.springframework.context.ApplicationEventPublisher).
+     */
     @org.springframework.beans.factory.annotation.Autowired
     void notificationPublisher(org.springframework.context.ApplicationEventPublisher publisher) {
         notificationEvents = publisher::publishEvent;
         liveEvents = publisher::publishEvent;
     }
 
+    /* Tập giá trị được dùng cho «Mode» trong các phép so sánh hoặc chuyển trạng thái. */
+    /* Mode · OFF — tắt · ASSIST — chế độ hỗ trợ · AUTO — chế độ tự động. */
     public enum Mode { OFF, ASSIST, AUTO }
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý cấu hình. */
     public record Settings(Mode mode, boolean configured) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(CommunityAutoModeration.class);
@@ -54,6 +70,10 @@ public class CommunityAutoModeration {
     private int backlogCursor;
     private int backlogThrough;
 
+    /*
+     * Khởi tạo «CommunityAutoModeration» và nhận cấu hình hoặc phụ thuộc qua tham số.
+     * Đầu vào gồm «jobs» (CommunityScanRepository), «posts» (PostRepository), «media» (PostMediaRepository), «scanner» (GeminiCommunityScanner), «json» (ObjectMapper), «txManager» (PlatformTransactionManager), «mode» (Mode @Value(…)).
+     */
     public CommunityAutoModeration(CommunityScanRepository jobs, PostRepository posts, PostMediaRepository media,
                                    GeminiCommunityScanner scanner, ObjectMapper json, PlatformTransactionManager txManager,
                                    @Value("${community.ai.mode:OFF}") Mode mode) {
@@ -67,10 +87,23 @@ public class CommunityAutoModeration {
         this.backlogRequested = mode == Mode.AUTO;
     }
 
+    /*
+     * Thao tác chính đi qua «scanner.configured».
+     * Trả về «Settings».
+     * Điểm gọi trong mã gồm «CommunityModerationController.autoModerationSettings», «CommunityAutoModeration.changeMode», «CommunityService.detail».
+     */
     public Settings settings() {
         return new Settings(mode, scanner.configured());
     }
 
+    /*
+     * Thao tác chính đi qua «scanner.configured», «tx.executeWithoutResult», «liveEvents.accept», «settings».
+     * Đầu vào gồm «next» (Mode).
+     * Trả về «Settings».
+     * Có nhánh phát sinh «BadRequestException».
+     * Điểm dừng trong thân hàm gồm «(next == null) → dừng bằng ngoại lệ», «(next != Mode.OFF && !scanner.configured()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «CommunityModerationController.changeAutoModeration», «CommunityAutoBacklogTests.isolateQueue», «CommunityAutoBacklogTests.stop».
+     */
     public Settings changeMode(Mode next) {
         if (next == null) throw new BadRequestException("Vui lòng chọn chế độ kiểm duyệt AI.");
         if (next != Mode.OFF && !scanner.configured()) throw new BadRequestException("Máy chủ chưa cấu hình khóa Gemini.");
@@ -86,6 +119,12 @@ public class CommunityAutoModeration {
     }
 
     // Runs inside the submission transaction so the worker only sees committed posts and attachments.
+    /*
+     * Thao tác chính đi qua «jobs.save», «CommunityScan.builder», «post.getPostId», «post.revision», «scanner.configured».
+     * Đầu vào gồm «post» (Post).
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.queueBacklogBatch», «CommunityService.submit», «CommunityService.resubmit».
+     * H07702 · community_scans.
+     */
     public void enqueue(Post post) {
         Mode selected = mode;
         if (selected != Mode.OFF) {
@@ -95,6 +134,12 @@ public class CommunityAutoModeration {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «job.getFindings», «json.readValue», «job.getState», «job.getFinishedAt».
+     * Đầu vào gồm «job» (CommunityScan).
+     * Trả về «Scan».
+     * Điểm gọi trong mã gồm «CommunityService.detail».
+     */
     public Scan view(CommunityScan job) {
         List<ScanFinding> findings = job.getFindings() == null ? List.of()
                 : json.readValue(job.getFindings(), new TypeReference<List<ScanFinding>>() {});
@@ -102,6 +147,13 @@ public class CommunityAutoModeration {
         return new Scan(state, findings, job.getFinishedAt());
     }
 
+    /*
+     * Thao tác chính đi qua «scanner.configured», «LocalDateTime.now», «tx.executeWithoutResult», «jobs.expire», «now.minusMinutes».
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm dừng trong thân hàm gồm «(mode == Mode.OFF || !scanner.configured()) → trả về sớm», «(mode == Mode.OFF) → trả về sớm», «(work == null) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityAutoBacklogTests.autoProcessesPostsSubmittedWhileOffWithoutDuplicateJobs», «CommunityAutoBacklogTests.assistClearIsRescannedAndOnlyFreshResultCanDecide», «CommunityAutoBacklogTests.backlogSkipsOtherStatusesAndUsesOnlyCurrentRevision».
+     * H07704 · community_scans.
+     */
     @Scheduled(fixedDelayString = "${community.ai.poll-ms:2500}")
     public void processNext() {
         if (mode == Mode.OFF || !scanner.configured()) return;
@@ -141,6 +193,12 @@ public class CommunityAutoModeration {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «tx.execute», «posts.latestPostId», «queueBacklogBatch».
+     * Điểm dừng trong thân hàm gồm «(backlogCursor >= backlogThrough) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.processNext».
+     * H07705 · posts.
+     */
     private void prepareBacklog() {
         if (backlogRequested) {
             Integer latest = tx.execute(status -> posts.latestPostId());
@@ -154,6 +212,13 @@ public class CommunityAutoModeration {
         if (next != null) backlogCursor = next;
     }
 
+    /*
+     * Thao tác chính đi qua «posts.pendingBacklogIds», «org.springframework.data.domain.PageRequest.of», «ids.isEmpty», «posts.findForReview», «post.getStatus».
+     * Trả về «int» với các giá trị trực tiếp như «backlogThrough», «cursor».
+     * Điểm dừng trong thân hàm gồm «(ids.isEmpty()) → trả về sớm», «(existing != null && existing.getState() == State.RUNNING) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.prepareBacklog».
+     * H07706 · posts, community_scans.
+     */
     private int queueBacklogBatch() {
         var ids = posts.pendingBacklogIds(PostStatus.PENDING, backlogCursor, backlogThrough,
                 org.springframework.data.domain.PageRequest.of(0, 25));
@@ -185,6 +250,13 @@ public class CommunityAutoModeration {
         return cursor;
     }
 
+    /*
+     * Thao tác chính đi qua «LocalDateTime.now», «jobs.findFirstByStateOrderByIdAsc», «posts.findForReview», «queued.getPostId», «jobs.lockById».
+     * Trả về «Work» với các giá trị trực tiếp như «null».
+     * Điểm dừng trong thân hàm gồm «(queued == null) → trả về sớm», «(job == null || job.getState() != State.QUEUED) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.processNext».
+     * H07707 · community_scans, posts, post_media.
+     */
     private Work claim() {
         LocalDateTime now = LocalDateTime.now();
         var queued = jobs.findFirstByStateOrderByIdAsc(State.QUEUED).orElse(null);
@@ -206,6 +278,13 @@ public class CommunityAutoModeration {
                 mode == Mode.AUTO && job.isAutoEligible(), context, media.findByPost_PostIdOrderByMediaIdAsc(post.getPostId()));
     }
 
+    /*
+     * Thao tác chính đi qua «posts.findForReview», «work.postId», «jobs.lockById», «work.id», «job.getState».
+     * Đầu vào gồm «work» (Work), «findings» (List<ScanFinding>), «result» (State).
+     * Điểm dừng trong thân hàm gồm «(job == null || job.getState() != State.RUNNING) → trả về sớm», «(!work.auto() || mode != Mode.AUTO || work.generation() != modeGeneration || !pendingRevision(post, work.revision())) → trả về sớm».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.processNext».
+     * H07708 · posts, community_scans.
+     */
     private void finish(Work work, List<ScanFinding> findings, State result) {
         Post post = posts.findForReview(work.postId()).orElse(null);
         CommunityScan job = jobs.lockById(work.id()).orElse(null);
@@ -227,6 +306,11 @@ public class CommunityAutoModeration {
         }
     }
 
+    /*
+     * Thao tác chính đi qua «post.setStatus», «post.setReviewer», «post.setReviewedAt», «job.getFinishedAt», «post.setReviewNote».
+     * Đầu vào gồm «post» (Post), «job» (CommunityScan), «decision» (PostStatus), «note» (String).
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.finish».
+     */
     private void decide(Post post, CommunityScan job, PostStatus decision, String note) {
         post.setStatus(decision);
         post.setReviewer(null);
@@ -238,15 +322,28 @@ public class CommunityAutoModeration {
         liveEvents.accept(CommunityRealtimeEvent.post(post, false));
     }
 
+    /*
+     * Thao tác chính đi qua «post.getStatus», «post.revision».
+     * Đầu vào gồm «post» (Post), «revision» (int).
+     * Trả về «boolean».
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.claim», «CommunityAutoModeration.finish».
+     */
     private static boolean pendingRevision(Post post, int revision) {
         return post != null && post.getStatus() == PostStatus.PENDING && post.revision() == revision;
     }
 
+    /*
+     * Thao tác chính đi qua «findings.add».
+     * Đầu vào gồm «findings» (List<ScanFinding>), «finding» (ScanFinding).
+     * Điểm gọi trong mã gồm «CommunityAutoModeration.processNext».
+     */
     private static void addFinding(List<ScanFinding> findings, ScanFinding finding) {
         if (finding != null) findings.add(finding);
     }
 
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Work». */
     private record Work(Integer id, Integer postId, int revision, long generation, boolean auto, String context,
                         List<PostMedia> attachments) {}
+    /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý bài đăng. */
     private record PostContext(String category, String title, String description) {}
 }

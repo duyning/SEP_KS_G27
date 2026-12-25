@@ -1,3 +1,11 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Backend Spring Boot.
+ * Chứa xử lý nghiệp vụ và điều phối phụ thuộc cho SePay · đặt cọc · dịch vụ.
+ * Phụ thuộc nội bộ gồm «Service.java», «DepositLogRepository.java», «RoomBillRepository.java», «SepayConnectionRepository.java», «HostPlanService.java», «RoomDepositService.java», «SepayBillingAccountBridge.java».
+ * Được tham chiếu từ «RoomDepositController.java». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SepayDepositSyncService», «scheduledSync», «sync».
+ * SepayDepositSyncService.java · F01849 · docs/modules/M02.md. Bảng liên quan gồm sepay_connections, room_bills, deposit_logs. Điểm kích hoạt ngoài HTTP gồm SepayDepositSyncService.scheduledSync.
+ */
 package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
@@ -8,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+/* Cung cấp «SepayDepositSyncService» trong phạm vi SePay · đặt cọc · dịch vụ. */
 /** Read-only provider polling complements personal webhooks and reconciles missed deliveries across all SePay-linked accounts. */
 @Service @RequiredArgsConstructor
 public class SepayDepositSyncService {
@@ -21,6 +30,12 @@ public class SepayDepositSyncService {
     @Value("${app.sepay.poll-enabled:true}") private boolean pollingEnabled;
     private final Set<Integer> running=ConcurrentHashMap.newKeySet();
 
+    /*
+     * Thao tác chính đi qua «connections.due», «java.time.Instant.now», «org.springframework.data.domain.PageRequest.of», «sync».
+     * Spring gọi định kỳ theo cấu hình trong @Scheduled.
+     * Điểm dừng trong thân hàm gồm «(!pollingEnabled) → trả về sớm».
+     * H08940 · sepay_connections.
+     */
     @Scheduled(fixedDelayString="${app.sepay.poll-delay-ms:15000}",initialDelay=15000)
     public void scheduledSync() {
         if(!pollingEnabled)return;
@@ -28,6 +43,15 @@ public class SepayDepositSyncService {
             try { sync(owner); } catch(Exception ignored) { /* Per-owner failures must not block other owners. */ }
         }
     }
+    /*
+     * Thao tác chính đi qua «hostPlans.has», «bills.hasOutstandingInvoices», «orders.existsByOwnerIdAndPaymentMethodAndCreatedAtAfter», «java.time.Instant.now», «connections.defer».
+     * Đầu vào gồm «owner» (int).
+     * Trả về «Object».
+     * Có nhánh phát sinh «IllegalStateException».
+     * Điểm dừng trong thân hàm gồm «(!running.add(owner)) → trả về sớm», «(primary == null) → trả về sớm», «(!response.path(…).isArray() || response.path(…).path(…).path(…).isMissingNode()) → dừng bằng ngoại lệ».
+     * Điểm gọi trong mã gồm «RoomDepositController.sync», «SepayDepositSyncService.scheduledSync».
+     * H08941 · room_bills, deposit_logs, sepay_connections.
+     */
     public Object sync(int owner) {
         if(!hostPlans.has(owner,HostPlanService.Feature.ROOM_DEPOSIT)&&!hostPlans.has(owner,HostPlanService.Feature.E_INVOICE)&&!bills.hasOutstandingInvoices(owner)&&!orders.existsByOwnerIdAndPaymentMethodAndCreatedAtAfter(owner,"SEPAY_TRANSFER",java.time.Instant.now().minusSeconds(86400))){connections.defer(owner,java.time.Instant.now().plusSeconds(3600));return sepay.summary(owner);}
         if(!running.add(owner))return sepay.summary(owner);

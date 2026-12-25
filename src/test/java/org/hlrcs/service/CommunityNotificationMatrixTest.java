@@ -1,3 +1,10 @@
+/*
+ * Module Thông báo và realtime · Kiểm thử.
+ * Bao phủ các hành vi của cộng đồng · thông báo qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «CommunityNotificationRepository.java», «AuthService.java».
+ * Điểm đọc đầu tiên gồm «CommunityNotificationMatrixTest», «F», «notificationCases».
+ * CommunityNotificationMatrixTest.java · F01960 · docs/modules/M10.md. Bảng liên quan gồm community_notifications, posts.
+ */
 package org.hlrcs.service;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.enums.*;
@@ -10,12 +17,26 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
+/*
+ * Kiểm thử các trường hợp của cộng đồng · thông báo.
+ * Kế thừa «CommunityUnitSupport».
+ */
 class CommunityNotificationMatrixTest extends CommunityUnitSupport {
+    /* Cung cấp «F» trong phạm vi «F». */
     static class F {
         CommunityNotificationRepository notices=mock(CommunityNotificationRepository.class);PostRepository posts=mock(PostRepository.class);CommentRepository comments=mock(CommentRepository.class);AuthService auth=mock(AuthService.class);ApplicationEventPublisher events=mock(ApplicationEventPublisher.class);
         CommunityNotificationService s=new CommunityNotificationService(notices,posts,comments,auth,events);User u=user(1,UserRole.USER);Post p=post();CommunityNotification n=CommunityNotification.builder().notificationId(30).recipient(u).postId(10).postTitle("Title").kind("COMMENT").build();
+        /*
+         * Khởi tạo «F» và nhận cấu hình hoặc phụ thuộc qua tham số.
+         * Thao tác chính đi qua «when», «auth.getCurrentUser», «notices.findByNotificationIdAndRecipient_UserId», «Optional.of», «posts.findById».
+         * H10223 · community_notifications, posts.
+         */
         F(){when(auth.getCurrentUser()).thenReturn(u);when(notices.findByNotificationIdAndRecipient_UserId(30,1)).thenReturn(Optional.of(n));when(posts.findById(10)).thenReturn(Optional.of(p));}
     }
+    /*
+     * Thao tác chính đi qua «UserRole.values», «add», «f.u.setRole», «when», «f.notices.existsByRecipient_UserIdAndEventKey».
+     * Trả về «List<DynamicTest>» với các giá trị trực tiếp như «cases».
+     */
     List<DynamicTest> notificationCases(){
         for(UserRole role:UserRole.values())for(boolean duplicate:List.of(false,true))add("CommunityNotificationService.record","Normal","recipientRole="+role+", duplicate="+duplicate,"Only USER/ROOM_HOST receives one notification per event key",()->{
             F f=new F();f.u.setRole(role);when(f.notices.existsByRecipient_UserIdAndEventKey(1,"key")).thenReturn(duplicate);f.s.record(new CommunityNotificationEvent(f.u,f.p,null,"Actor","COMMENT",null,"key"));

@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Kiểm thử.
+ * Bao phủ các hành vi của «application-status» qua các ca kiểm thử trong tệp.
+ * Phụ thuộc nội bộ gồm «application-status.js».
+ * application-status.test.js · F00821 · docs/modules/M04.md.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

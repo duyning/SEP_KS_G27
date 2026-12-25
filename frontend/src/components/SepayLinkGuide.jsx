@@ -1,3 +1,12 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Web React.
+ * Cung cấp thành phần giao diện xử lý SePay.
+ * Phụ thuộc nội bộ gồm «Modal.jsx», «sepay-link-guide.css».
+ * Được tham chiếu từ «SepaySettings.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «SetupGuideStepper», «GuideImagePreviewModal», «SetupGuideDetailModal», «SepayLinkGuide», «handleToggle».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * SepayLinkGuide.jsx · F00239 · docs/modules/M02.md.
+ */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -45,6 +54,12 @@ const GUIDE_STEPS = [
   },
 ];
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «compact».
+ * Nhận «{ compact = false }» từ bên gọi.
+ * Điểm gọi chính gồm «GUIDE_STEPS.map».
+ * Trả về cây giao diện cho React render.
+ */
 function SetupGuideStepper({ compact = false }) {
   return (
     <ol className={`sg-stepper ${compact ? 'is-compact' : ''}`}>
@@ -61,7 +76,7 @@ function SetupGuideStepper({ compact = false }) {
             {step.link && (
               <a
                 className="sg-step-link"
-                href={step.link.href}
+                /* Đích theo href · hiển thị phụ thuộc step.link. E00924. */ href={step.link.href}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -76,9 +91,19 @@ function SetupGuideStepper({ compact = false }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «isOpen», «!isOpen».
+ * Nhận «{ isOpen, onClose }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [isOpen]».
+ * Điểm gọi chính gồm «useState».
+ * Các lời gọi cập nhật gồm «setZoom».
+ * Trả về cây giao diện cho React render.
+ */
 function GuideImagePreviewModal({ isOpen, onClose }) {
+  /* Trạng thái «zoom» được cập nhật qua «setZoom» trong «GuideImagePreviewModal». */
   const [zoom, setZoom] = useState(1);
 
+  /* Hiệu ứng liên quan đến «setZoom» khi phụ thuộc thay đổi, gồm «isOpen». */
   useEffect(() => {
     if (isOpen) setZoom(1);
   }, [isOpen]);
@@ -99,7 +124,7 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
       }
       maxWidth="1100px"
       className="sg-modal sg-image-modal"
-      onClose={onClose}
+      /* «Ảnh minh họa hướng dẫn thiết lập SePay» · điểm xử lý onClose. E00925. */ onClose={onClose}
       footer={
         <div className="sg-modal-footer">
           <div className="sg-zoom-controls" role="group" aria-label="Điều chỉnh phóng to hình ảnh">
@@ -107,7 +132,7 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
               type="button"
               className="sg-btn sg-btn-sm"
               disabled={!canZoomOut}
-              onClick={() => setZoom(z => Math.max(1, Number((z - 0.25).toFixed(2))))}
+              /* «Thu nhỏ ảnh» · khóa khi !canZoomOut · cập nhật qua setZoom. E00926. */ onClick={() => setZoom(z => Math.max(1, Number((z - 0.25).toFixed(2))))}
               aria-label="Thu nhỏ ảnh"
               title="Thu nhỏ"
             >
@@ -120,7 +145,7 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
               type="button"
               className="sg-btn sg-btn-sm"
               disabled={!canZoomIn}
-              onClick={() => setZoom(z => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
+              /* «Phóng to ảnh» · khóa khi !canZoomIn · cập nhật qua setZoom. E00927. */ onClick={() => setZoom(z => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
               aria-label="Phóng to ảnh"
               title="Phóng to"
             >
@@ -130,7 +155,7 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
               <button
                 type="button"
                 className="sg-btn sg-btn-sm"
-                onClick={() => setZoom(1)}
+                /* «Đặt lại kích thước mặc định» · hiển thị phụ thuộc zoom !== 1 · cập nhật qua setZoom. E00928. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setZoom(1)}
                 aria-label="Đặt lại kích thước mặc định"
                 title="Đặt lại 100%"
               >
@@ -142,7 +167,7 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
           <div className="sg-modal-actions">
             <a
               className="sg-btn sg-btn-sm"
-              href={guideImage}
+              /* Đích theo href. E00929. */ href={guideImage}
               download="nesthub-huong-dan-sepay.png"
             >
               <Download size={15} aria-hidden="true" />
@@ -150,14 +175,14 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
             </a>
             <a
               className="sg-btn sg-btn-sm"
-              href={guideImage}
+              /* Đích theo href. E00930. */ href={guideImage}
               target="_blank"
               rel="noopener noreferrer"
             >
               <span>Mở tab mới</span>
               <ExternalLink size={14} aria-hidden="true" />
             </a>
-            <button type="button" className="sg-btn sg-btn-primary sg-btn-sm" onClick={onClose}>
+            <button type="button" className="sg-btn sg-btn-primary sg-btn-sm" /* «Đóng» · điểm xử lý onClose. E00931. */ onClick={onClose}>
               Đóng
             </button>
           </div>
@@ -178,6 +203,11 @@ function GuideImagePreviewModal({ isOpen, onClose }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!isOpen».
+ * Nhận «{ isOpen, onOpenImagePreview, onClose }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
   if (!isOpen) return null;
 
@@ -192,12 +222,12 @@ function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
       }
       maxWidth="880px"
       className="sg-modal"
-      onClose={onClose}
+      /* «Hướng dẫn chi tiết liên kết SePay» · điểm xử lý onClose. E00932. */ onClose={onClose}
       footer={
         <div className="sg-modal-footer">
           <a
             className="sg-doc-link"
-            href={SEPAY_DOCS_URL}
+            /* Đích theo href. E00933. */ href={SEPAY_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -207,13 +237,13 @@ function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
           <div className="sg-modal-actions">
             <a
               className="sg-btn sg-btn-sm"
-              href={guideImage}
+              /* Đích theo href. E00934. */ href={guideImage}
               download="nesthub-huong-dan-sepay.png"
             >
               <Download size={15} aria-hidden="true" />
               <span>Tải ảnh</span>
             </a>
-            <button type="button" className="sg-btn sg-btn-primary sg-btn-sm" onClick={onClose}>
+            <button type="button" className="sg-btn sg-btn-primary sg-btn-sm" /* «Đóng» · điểm xử lý onClose. E00935. */ onClick={onClose}>
               Đóng
             </button>
           </div>
@@ -232,7 +262,7 @@ function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
             <button
               type="button"
               className="sg-btn sg-btn-tonal sg-btn-sm"
-              onClick={onOpenImagePreview}
+              /* onClick của button chuyển tới onOpenImagePreview. E00936. */ onClick={onOpenImagePreview}
             >
               <Maximize2 size={14} aria-hidden="true" />
               <span>Phóng to ảnh</span>
@@ -241,7 +271,7 @@ function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
           <button
             type="button"
             className="sg-preview-thumb-btn"
-            onClick={onOpenImagePreview}
+            /* «Phóng to ảnh minh họa hướng dẫn SePay» · điểm xử lý onOpenImagePreview. E00937. */ onClick={onOpenImagePreview}
             aria-label="Phóng to ảnh minh họa hướng dẫn SePay"
           >
             <img
@@ -258,20 +288,38 @@ function SetupGuideDetailModal({ isOpen, onOpenImagePreview, onClose }) {
   );
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!userToggledRef.current», «linked», «expanded».
+ * Nhận «{ linked = true }» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [linked]».
+ * Điểm gọi chính gồm «useState», «useRef», «useId».
+ * Các lời gọi cập nhật gồm «setExpanded».
+ * Trả về cây giao diện cho React render.
+ */
 export default function SepayLinkGuide({ linked = true }) {
+  /* Trạng thái «expanded» được cập nhật qua «setExpanded» trong «SepayLinkGuide». K00984 · Nơi đặt lại gồm handleToggle. */
   const [expanded, setExpanded] = useState(!linked);
+  /* Trạng thái «detailModalOpen» được cập nhật qua «setDetailModalOpen». */
   const [detailModalOpen, setDetailModalOpen] = useState(false);
+  /* Trạng thái «imageModalOpen» được cập nhật qua «setImageModalOpen». */
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  /* Giữ «userToggledRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const userToggledRef = useRef(false);
   const contentId = useId();
 
   // Keep default expand/collapse synchronized with real connection status until the user manually toggles
+  /* Hiệu ứng liên quan đến «setExpanded» khi phụ thuộc thay đổi, gồm «linked». */
   useEffect(() => {
     if (!userToggledRef.current) {
       setExpanded(!linked);
     }
   }, [linked]);
 
+  /*
+   * Xử lý thao tác «handleToggle» trong phạm vi SePay.
+   * Các lời gọi cập nhật gồm «setExpanded».
+   * H00995 nhận thao tác từ E00938, E00940.
+   */
   function handleToggle() {
     userToggledRef.current = true;
     setExpanded(prev => !prev);
@@ -285,7 +333,7 @@ export default function SepayLinkGuide({ linked = true }) {
           className="sg-header-toggle"
           aria-expanded={expanded}
           aria-controls={contentId}
-          onClick={handleToggle}
+          /* cập nhật qua setExpanded. E00938 → H00995. */ onClick={handleToggle}
         >
           <span className="sg-icon-badge" aria-hidden="true">
             <BookOpen size={20} />
@@ -305,7 +353,7 @@ export default function SepayLinkGuide({ linked = true }) {
             <button
               type="button"
               className="sg-btn sg-btn-sm"
-              onClick={() => setDetailModalOpen(true)}
+              /* hiển thị phụ thuộc expanded · cập nhật qua setDetailModalOpen. E00939. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setDetailModalOpen(true)}
             >
               <Maximize2 size={14} aria-hidden="true" />
               <span>Xem chi tiết</span>
@@ -318,7 +366,7 @@ export default function SepayLinkGuide({ linked = true }) {
             aria-label={expanded ? 'Thu gọn hướng dẫn' : 'Xem hướng dẫn'}
             aria-expanded={expanded}
             aria-controls={contentId}
-            onClick={handleToggle}
+            /* «expanded ? 'Thu gọn hướng dẫn' : 'Xem hướng dẫn'» · cập nhật qua setExpanded. E00940 → H00995. */ onClick={handleToggle}
           >
             <ChevronDown
               size={18}
@@ -337,7 +385,7 @@ export default function SepayLinkGuide({ linked = true }) {
             <button
               type="button"
               className="sg-preview-thumb-btn"
-              onClick={() => setImageModalOpen(true)}
+              /* «Phóng to ảnh minh họa hướng dẫn SePay» · cập nhật qua setImageModalOpen. E00941. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setImageModalOpen(true)}
               aria-label="Phóng to ảnh minh họa hướng dẫn SePay"
             >
               <img
@@ -357,14 +405,14 @@ export default function SepayLinkGuide({ linked = true }) {
               <button
                 type="button"
                 className="sg-btn sg-btn-sm"
-                onClick={() => setImageModalOpen(true)}
+                /* cập nhật qua setImageModalOpen. E00942. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setImageModalOpen(true)}
               >
                 <Maximize2 size={14} aria-hidden="true" />
                 <span>Xem ảnh lớn</span>
               </button>
               <a
                 className="sg-btn sg-btn-sm"
-                href={guideImage}
+                /* Đích theo href. E00943. */ href={guideImage}
                 download="nesthub-huong-dan-sepay.png"
               >
                 <Download size={14} aria-hidden="true" />
@@ -374,7 +422,7 @@ export default function SepayLinkGuide({ linked = true }) {
 
             <a
               className="sg-doc-link"
-              href={SEPAY_DOCS_URL}
+              /* Đích theo href. E00944. */ href={SEPAY_DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -387,16 +435,16 @@ export default function SepayLinkGuide({ linked = true }) {
 
       <SetupGuideDetailModal
         isOpen={detailModalOpen}
-        onOpenImagePreview={() => {
+        /* cập nhật qua setDetailModalOpen, setImageModalOpen. E00945. */ onOpenImagePreview={() => {
           setDetailModalOpen(false);
           setImageModalOpen(true);
         }}
-        onClose={() => setDetailModalOpen(false)}
+        /* cập nhật qua setDetailModalOpen. E00946. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setDetailModalOpen(false)}
       />
 
       <GuideImagePreviewModal
         isOpen={imageModalOpen}
-        onClose={() => setImageModalOpen(false)}
+        /* cập nhật qua setImageModalOpen. E00947. Setter cục bộ, xem effect khi giá trị đổi. */ onClose={() => setImageModalOpen(false)}
       />
     </section>
   );

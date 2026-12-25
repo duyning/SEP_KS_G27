@@ -1,3 +1,9 @@
+/*
+ * Module Thanh toán, hóa đơn và đặt cọc · Cấu hình và vận hành.
+ * Kiểm tra các tình huống trong «check-room-billing.cjs» cho thanh toán, hóa đơn và đặt cọc.
+ * Điểm đọc đầu tiên gồm «reset», «ok».
+ * check-room-billing.cjs · F00100 · docs/modules/M02.md.
+ */
 // All application APIs are fixtures. No real backend writes occur.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -33,6 +39,7 @@ const base = process.env.ROOM_BULK_TEST_URL || 'http://127.0.0.1:5198';
     ];
 
     let state = null;
+    /* Xử lý «reset» trong phạm vi phòng · hóa đơn và công nợ. */
     const reset = () => {
       state = {
         nextBillId: 2,
@@ -94,6 +101,10 @@ const base = process.env.ROOM_BULK_TEST_URL || 'http://127.0.0.1:5198';
       const req = route.request();
       const url = new URL(req.url());
       const p = url.pathname;
+      /*
+       * Điểm gọi chính gồm «route.fulfill».
+       * Nhận «data» từ bên gọi.
+       */
       const ok = data => route.fulfill({ json: { success: true, data } });
 
       if (p === '/api/auth/me') return ok({ userId: 1, fullName: 'Chủ trọ', phoneNumber: '0901234567', email: 'host@test', role: 'ROOM_HOST' });

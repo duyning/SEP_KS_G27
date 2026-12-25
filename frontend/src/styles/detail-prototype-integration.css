@@ -1,3 +1,9 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Web React.
+ * Định nghĩa kiểu hiển thị cho «detail-prototype-integration» với nhóm bộ chọn như «.prototype-detail».
+ * Được tham chiếu từ «AccommodationDetailPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * detail-prototype-integration.css · F00672 · docs/modules/M04.md.
+ */
 /* API and accessible React controls inside the original detail layout. */
 .prototype-detail .property-gallery-title {font-size:18px;margin:0 0 16px;color:var(--text-main,#0f172a)}
 .prototype-detail .selected-room-type h2 {font-size:22px;margin:0 0 8px;line-height:1.4}

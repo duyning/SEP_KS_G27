@@ -1,8 +1,18 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý chủ trọ · gói sử dụng.
+ * Phụ thuộc nội bộ gồm «payment-helpers.js», «subscription-helpers.js», «auth.js», «realtime.js».
+ * Được tham chiếu từ «HostPlans.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «storageKeyFor», «readStoredPending», «writeStoredPending», «clearStoredPending», «useHostPlanCheckout», «readOrder», «clearUrlCheckoutParams».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * HostPlanCheckout.jsx · F00400 · docs/modules/M07.md.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CheckCircle2, Clock, X } from 'lucide-react';
 import { request } from '../../services/auth.js';
-import {subscribeRealtime} from '../../services/realtime.js';
+import { subscribeRealtime } from '../../services/realtime.js';
+import { useAutoPaymentStatus } from '../../hooks/useAutoPaymentStatus.js';
 import { formatVndPrice } from './subscription-helpers.js';
 import {
   isOrderPendingAndValid,
@@ -11,12 +21,25 @@ import {
 } from './payment-helpers.js';
 
 const basePath = '/api/host/plan-purchases';
-const MANUAL_CHECK_COOLDOWN_MS = 2500;
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «userId».
+ * Nhận «userId» · tài khoản từ bên gọi.
+ * Điểm gọi trong mã gồm «readStoredPending», «writeStoredPending», «clearStoredPending».
+ * H01740 được tham chiếu từ readStoredPending, writeStoredPending.
+ */
 function storageKeyFor(userId) {
   return userId ? `nesthub-host-plan-pending:${userId}` : null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!key || typeof sessionStorage === 'undefined'», «!raw», «parsed && /^\d{1,15}$/.test(String(parsed.orderCode || ''))».
+ * Nhận «userId» · tài khoản từ bên gọi.
+ * Điểm gọi chính gồm «storageKeyFor», «sessionStorage.getItem», «test», «String».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «useHostPlanCheckout».
+ * H01741 được tham chiếu từ useHostPlanCheckout.
+ */
 function readStoredPending(userId) {
   const key = storageKeyFor(userId);
   if (!key || typeof sessionStorage === 'undefined') return null;
@@ -33,6 +56,14 @@ function readStoredPending(userId) {
   return null;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!key || typeof sessionStorage === 'undefined'».
+ * Nhận «userId» · tài khoản, «orderCode», «planId» từ bên gọi.
+ * Điểm gọi chính gồm «storageKeyFor», «sessionStorage.setItem», «String».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «useHostPlanCheckout», «readOrder», «confirmAndPay».
+ * H01742 được tham chiếu từ useHostPlanCheckout, readOrder.
+ */
 function writeStoredPending(userId, orderCode, planId) {
   const key = storageKeyFor(userId);
   if (!key || typeof sessionStorage === 'undefined') return;
@@ -43,6 +74,14 @@ function writeStoredPending(userId, orderCode, planId) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!key || typeof sessionStorage === 'undefined'».
+ * Nhận «userId» · tài khoản từ bên gọi.
+ * Điểm gọi chính gồm «storageKeyFor», «sessionStorage.removeItem».
+ * Xử lý lỗi qua «catch».
+ * Điểm gọi trong mã gồm «useHostPlanCheckout», «readOrder», «openForPlan».
+ * H01743 được tham chiếu từ useHostPlanCheckout, readOrder.
+ */
 function clearStoredPending(userId) {
   const key = storageKeyFor(userId);
   if (!key || typeof sessionStorage === 'undefined') return;
@@ -53,6 +92,16 @@ function clearStoredPending(userId) {
   }
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «/^\d{1,15}$/.test(urlOrderCodeRaw)», «!eligible», «!eligible || !urlCode || !returnedFromPayOs || autoOpenedReturnRef.current».
+ * Nhận «eligible», «reload», «userId = null», «onOrderConfirmed = null» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useEffect [userId]», «useEffect [eligible]», «useEffect [eligible, urlCode, returnedFromPayOs]».
+ * Đường dẫn gửi yêu cầu gồm «GET /api/host/plan-purchases/checkout → HostPlanPurchaseController.checkout», «POST /api/host/plan-purchases → HostPlanPurchaseController.start», «GET /api/host/plan-purchases/{orderCode} → HostPlanPurchaseController.status».
+ * Điểm gọi chính gồm «useSearchParams», «params.get», «test», «Boolean», «useState», «readStoredPending».
+ * Các lời gọi cập nhật gồm «setStoredPending», «setEnabled», «setModalMode», «setModalOpen», «setParams», «setLoadingPlanId».
+ * Xử lý lỗi qua «cause».
+ * H01744 được tham chiếu từ HostPlanPage.
+ */
 export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConfirmed = null) {
   const [params, setParams] = useSearchParams();
   const urlOrderCodeRaw = params.get('checkout') || params.get('orderCode') || '';
@@ -61,24 +110,35 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     params.get('orderCode') || params.get('status') || params.get('cancel') || params.get('code')
   );
 
+  /* Trạng thái «enabled» · cờ kích hoạt được cập nhật qua «setEnabled» trong «useHostPlanCheckout». K01958 · Nơi đặt lại gồm useHostPlanCheckout. */
   const [enabled, setEnabled] = useState(false);
+  /* Trạng thái «storedPending» được cập nhật qua «setStoredPending» trong «useHostPlanCheckout». K01959 · Nơi đặt lại gồm useHostPlanCheckout, readOrder. */
   const [storedPending, setStoredPending] = useState(() => readStoredPending(userId));
+  /* Trạng thái «order» được cập nhật qua «setOrder» trong «useHostPlanCheckout». K01960 · Nơi đặt lại gồm readOrder, useHostPlanCheckout. */
   const [order, setOrder] = useState(null);
+  /* Trạng thái «selectedPlan» được cập nhật qua «setSelectedPlan» trong «useHostPlanCheckout». K01961 · Nơi đặt lại gồm useHostPlanCheckout. */
   const [selectedPlan, setSelectedPlan] = useState(null);
+  /* Trạng thái «modalOpen» được cập nhật qua «setModalOpen» trong «useHostPlanCheckout». K01962 · Nơi đặt lại gồm useHostPlanCheckout. */
   const [modalOpen, setModalOpen] = useState(false);
+  /* Trạng thái «modalMode» được cập nhật qua «setModalMode» trong «useHostPlanCheckout». K01963 · Nơi đặt lại gồm useHostPlanCheckout. */
   const [modalMode, setModalMode] = useState('order'); // 'order' | 'conflict'
+  /* Trạng thái «loadingPlanId» được cập nhật qua «setLoadingPlanId» trong «useHostPlanCheckout». K01964 · Nơi đặt lại gồm useHostPlanCheckout. */
   const [loadingPlanId, setLoadingPlanId] = useState(null);
-  const [manualChecking, setManualChecking] = useState(false);
-  const [checkFeedback, setCheckFeedback] = useState('');
+  /* Trạng thái «error» được cập nhật qua «setError» trong «useHostPlanCheckout». K01967 · Nơi đặt lại gồm readOrder, useHostPlanCheckout. */
   const [error, setError] = useState('');
 
+  /* Giữ «creatingRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const creatingRef = useRef(null);
-  const manualCheckRef = useRef(false);
-  const lastManualCheckAtRef = useRef(0);
+  /* Giữ «expiryCheckRef» giữa các lần render để tránh gọi xác minh hết hạn lặp lại cùng một đơn. */
+  const expiryCheckRef = useRef(false);
+  /* Giữ «activeCodeRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const activeCodeRef = useRef('');
+  /* Giữ «autoOpenedReturnRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const autoOpenedReturnRef = useRef(false);
+  /* Giữ «lastReloadedPaidRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const lastReloadedPaidRef = useRef(null);
 
+  /* Hiệu ứng liên quan đến «setStoredPending», «readStoredPending» khi phụ thuộc thay đổi, gồm «userId». */
   useEffect(() => {
     setStoredPending(readStoredPending(userId));
   }, [userId]);
@@ -87,6 +147,7 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   activeCodeRef.current = activeCode;
 
   // Check if payOS checkout is enabled on backend
+  /* Hiệu ứng liên quan đến «catch», «then», «request» khi phụ thuộc thay đổi, gồm «eligible». Hàm trả về phụ trách dọn dẹp. K01975 · Có nhánh dọn tài nguyên qua controller.abort, creatingRef.current?.abort. */
   useEffect(() => {
     if (!eligible) return;
     const controller = new AbortController();
@@ -100,6 +161,7 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   }, [eligible]);
 
   // Auto-open modal once when returning from payOS redirect URL (?orderCode=...)
+  /* Hiệu ứng liên quan đến «setModalMode», «setModalOpen» khi phụ thuộc thay đổi, gồm «eligible», «urlCode», «returnedFromPayOs». */
   useEffect(() => {
     if (!eligible || !urlCode || !returnedFromPayOs || autoOpenedReturnRef.current) return;
     autoOpenedReturnRef.current = true;
@@ -108,12 +170,22 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   }, [eligible, urlCode, returnedFromPayOs]);
 
   // Read once, then reconcile only on a committed payment event or foreground.
+  /* Hiệu ứng liên quan đến «request», «setOrder», «setError» khi phụ thuộc thay đổi, gồm «eligible», «activeCode», «reload», «onOrderConfirmed», «userId». Hàm trả về phụ trách dọn dẹp. K01977 · Có nhánh dọn tài nguyên qua controller.abort, unsubscribe. */
   useEffect(() => {
     if (!eligible || !activeCode) return;
     const controller = new AbortController();
     const polledCode = activeCode;
     let reading=false;
 
+    /*
+     * Các điều kiện ảnh hưởng đến kết quả gồm «reading||controller.signal.aborted», «controller.signal.aborted || activeCodeRef.current !== polledCode», «result.status === 'OPEN'».
+     * Đường dẫn gửi yêu cầu gồm «GET /api/host/plan-purchases/{orderCode} → HostPlanPurchaseController.status».
+     * Điểm gọi chính gồm «request», «writeStoredPending», «clearStoredPending», «reload», «onOrderConfirmed».
+     * Các lời gọi cập nhật gồm «setOrder», «setError», «setStoredPending», «setCheckFeedback».
+     * Xử lý lỗi qua «cause».
+     * Điểm gọi trong mã gồm «useHostPlanCheckout».
+     * H01745 được tham chiếu từ useHostPlanCheckout.
+     */
     async function readOrder() {
       if(reading||controller.signal.aborted)return;reading=true;
       try {
@@ -126,7 +198,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
         } else {
           clearStoredPending(userId);
           setStoredPending(null);
-          setCheckFeedback('');
           if (result.status === 'PAID' && lastReloadedPaidRef.current !== result.orderCode) {
             lastReloadedPaidRef.current = result.orderCode;
             reload?.();
@@ -153,6 +224,12 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     };
   }, [eligible, activeCode, reload, onOrderConfirmed, userId]);
 
+  /* Giữ tham chiếu hàm «clearUrlCheckoutParams» khi phụ thuộc thay đổi, gồm «setParams». */
+  /*
+   * Điểm gọi chính gồm «next.delete».
+   * Các lời gọi cập nhật gồm «setParams».
+   * Điểm gọi trong mã gồm «useHostPlanCheckout», «openForPlan», «retryNewOrder».
+   */
   const clearUrlCheckoutParams = useCallback(() => {
     setParams(previous => {
       const next = new URLSearchParams(previous);
@@ -169,13 +246,23 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   const hasValidPending = isOrderPendingAndValid(currentOrder);
 
   // Create/fetch payOS order for a plan (double-submit guarded; backend idempotently reuses OPEN order for same plan)
+  /* Giữ tham chiếu hàm «confirmAndPay» khi phụ thuộc thay đổi, gồm «enabled», «eligible», «userId», «setParams». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «creatingRef.current || !enabled || !eligible || !plan», «controller.signal.aborted», «created.status === 'OPEN'».
+   * Nhận «plan» từ bên gọi.
+   * Đường dẫn gửi yêu cầu gồm «POST /api/host/plan-purchases → HostPlanPurchaseController.start».
+   * Điểm gọi chính gồm «request», «writeStoredPending», «String», «next.set».
+   * Các lời gọi cập nhật gồm «setLoadingPlanId», «setError», «setCheckFeedback», «setOrder», «setStoredPending», «setModalMode».
+   * Xử lý lỗi qua «cause».
+   * Trả về Promise khi thao tác bất đồng bộ kết thúc.
+   * Điểm gọi trong mã gồm «useHostPlanCheckout», «openForPlan», «retryNewOrder».
+   */
   const confirmAndPay = useCallback(async (plan) => {
     if (creatingRef.current || !enabled || !eligible || !plan) return;
     const controller = new AbortController();
     creatingRef.current = controller;
     setLoadingPlanId(plan.id);
     setError('');
-    setCheckFeedback('');
     try {
       const created = await request('', {
         basePath,
@@ -210,10 +297,16 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   // 1) Same plan Pending -> reopen existing order immediately (zero duplicate)
   // 2) Different plan Pending -> open unified modal in conflict mode (never auto-cancel)
   // 3) No Pending -> open unified modal and initialize order directly in Right Column
+  /* Giữ tham chiếu hàm «openForPlan» khi phụ thuộc thay đổi, gồm «enabled», «eligible», «hasValidPending», «currentOrder», «storedPending.planId», «userId», «clearUrlCheckoutParams», «confirmAndPay». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!enabled || !eligible || !plan», «hasValidPending», «matchesPlanOrder(currentOrder, plan, storedPending?.planId)».
+   * Nhận «plan» từ bên gọi.
+   * Điểm gọi chính gồm «matchesPlanOrder», «clearStoredPending», «clearUrlCheckoutParams», «confirmAndPay».
+   * Các lời gọi cập nhật gồm «setError», «setCheckFeedback», «setSelectedPlan», «setModalMode», «setModalOpen», «setOrder».
+   */
   const openForPlan = useCallback((plan) => {
     if (!enabled || !eligible || !plan) return;
     setError('');
-    setCheckFeedback('');
     setSelectedPlan(plan);
 
     if (hasValidPending) {
@@ -250,34 +343,27 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   ]);
 
   // Reopen / switch modal to existing Pending order (synchronizing both Left and Right columns)
+  /* Giữ tham chiếu hàm «resumePending» với danh sách phụ thuộc rỗng. */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «matchingPlan».
+   * Nhận «matchingPlan = null» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setError», «setCheckFeedback», «setSelectedPlan», «setModalMode», «setModalOpen».
+   */
   const resumePending = useCallback((matchingPlan = null) => {
     setError('');
-    setCheckFeedback('');
     if (matchingPlan) setSelectedPlan(matchingPlan);
     setModalMode('order');
     setModalOpen(true);
   }, []);
 
-  // Manual status check ("Đã thanh toán, kiểm tra ngay") with cooldown & stale-order protection
-  const checkStatusNow = useCallback(async () => {
-    const code = activeCodeRef.current;
-    if (!eligible || !code || manualCheckRef.current) return;
-    const now = Date.now();
-    if (now - lastManualCheckAtRef.current < MANUAL_CHECK_COOLDOWN_MS) {
-      setCheckFeedback('Hệ thống vừa kiểm tra trạng thái. Vui lòng đợi vài giây rồi thử lại.');
-      return;
-    }
-    manualCheckRef.current = true;
-    lastManualCheckAtRef.current = now;
-    setManualChecking(true);
-    setError('');
-    setCheckFeedback('');
-    try {
-      const fresh = await request(`/${code}`, { basePath });
-      if (activeCodeRef.current !== code) return;
+  // Xử lý cập nhật trạng thái đơn hàng từ polling tự động hoặc realtime (dùng chung một nguồn sự thật từ backend)
+  const applyFetchedOrder = useCallback(
+    (fresh) => {
+      if (!fresh || String(fresh.orderCode) !== String(activeCodeRef.current)) return;
       setOrder(fresh);
+      setError('');
       if (fresh.status === 'OPEN') {
-        setCheckFeedback('Chưa nhận được xác nhận thanh toán từ payOS. Hệ thống vẫn đang tự động theo dõi.');
+        writeStoredPending(userId, fresh.orderCode, storedPending?.planId ?? null);
       } else {
         clearStoredPending(userId);
         setStoredPending(null);
@@ -287,15 +373,49 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
           onOrderConfirmed?.();
         }
       }
-    } catch (cause) {
-      if (activeCodeRef.current === code) {
-        setError(cause.message || 'Chưa thể kiểm tra trạng thái đơn hàng lúc này.');
+    },
+    [userId, storedPending?.planId, reload, onOrderConfirmed]
+  );
+
+  // Polling tự động thông minh (mỗi 4 giây khi modal đang mở và đơn đang OPEN, tạm dừng khi ẩn tab, dừng khi kết thúc)
+  const shouldAutoPoll = Boolean(
+    eligible &&
+      modalOpen &&
+      activeCode &&
+      (!currentOrder || currentOrder.status === 'OPEN')
+  );
+  const { networkWarning } = useAutoPaymentStatus({
+    enabled: shouldAutoPoll,
+    orderKey: activeCode,
+    fetchStatus: (signal) => request(`/${activeCode}`, { basePath, signal }),
+    isTerminal: (res) => Boolean(res && res.status !== 'OPEN'),
+    onStatusUpdate: applyFetchedOrder,
+    onError: (cause) => {
+      if (cause?.status === 404) {
+        clearStoredPending(userId);
+        setStoredPending(null);
+        setOrder(null);
       }
+    },
+    intervalMs: 4000,
+    maxBackoffMs: 15000,
+    immediate: false,
+  });
+
+  // Tự động xác minh trạng thái cuối cùng với backend khi đồng hồ đếm ngược chạm 00:00 (không phải nút bấm thủ công)
+  const verifyStatusOnce = useCallback(async () => {
+    const code = activeCodeRef.current;
+    if (!eligible || !code || expiryCheckRef.current) return;
+    expiryCheckRef.current = true;
+    try {
+      const fresh = await request(`/${code}`, { basePath });
+      applyFetchedOrder(fresh);
+    } catch {
+      // Lỗi mạng thoáng qua sẽ được polling tự động kiểm tra lại ở chu kỳ tiếp theo
     } finally {
-      manualCheckRef.current = false;
-      setManualChecking(false);
+      expiryCheckRef.current = false;
     }
-  }, [eligible, userId, reload, onOrderConfirmed]);
+  }, [eligible, applyFetchedOrder]);
 
   // Retry after backend-confirmed EXPIRED / CANCELLED / FAILED
   const retryNewOrder = useCallback(async (plan) => {
@@ -303,7 +423,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     clearStoredPending(userId);
     setStoredPending(null);
     setOrder(null);
-    setCheckFeedback('');
     clearUrlCheckoutParams();
     setModalMode('order');
     await confirmAndPay(plan);
@@ -314,7 +433,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     if (creatingRef.current) return;
     setModalOpen(false);
     setError('');
-    setCheckFeedback('');
     if (!isOrderPendingAndValid(currentOrder)) {
       setOrder(null);
       clearStoredPending(userId);
@@ -329,7 +447,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     setOrder(null);
     setSelectedPlan(null);
     setError('');
-    setCheckFeedback('');
     clearStoredPending(userId);
     setStoredPending(null);
     clearUrlCheckoutParams();
@@ -342,7 +459,6 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     setModalOpen(false);
     setOrder(null);
     setError('');
-    setCheckFeedback('');
     clearStoredPending(userId);
     setStoredPending(null);
     clearUrlCheckoutParams();
@@ -354,6 +470,11 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
       ? currentOrder
       : null;
 
+  /* Giữ tham chiếu hàm «isPlanPending» khi phụ thuộc thay đổi, gồm «hasValidPending», «currentOrder», «storedPending.planId». */
+  /*
+   * Điểm gọi chính gồm «matchesPlanOrder».
+   * Nhận «plan» từ bên gọi.
+   */
   const isPlanPending = useCallback(
     (plan) => hasValidPending && matchesPlanOrder(currentOrder, plan, storedPending?.planId),
     [hasValidPending, currentOrder, storedPending?.planId]
@@ -369,8 +490,7 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     checking: Boolean(eligible && activeCode && !currentOrder && !error),
     creating: loadingPlanId != null,
     loadingPlanId,
-    manualChecking,
-    checkFeedback,
+    networkWarning,
     error,
     hasValidPending,
     isPlanPending,
@@ -378,7 +498,7 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
     buy: openForPlan,
     confirmAndPay,
     resumePending,
-    checkStatusNow,
+    verifyStatusOnce,
     retryNewOrder,
     closeModal,
     finishSuccess,
@@ -386,6 +506,12 @@ export function useHostPlanCheckout(eligible, reload, userId = null, onOrderConf
   };
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «modalOpen», «!order && !checking», «checking && !order».
+ * Nhận «{ order, checking, modalOpen, canResumeFromPlanCard, onResume, onDismiss, }» từ bên gọi.
+ * Điểm gọi chính gồm «isOrderPendingAndValid», «formatVndPrice».
+ * Trả về cây giao diện cho React render.
+ */
 export default function HostPlanCheckout({
   order,
   checking,
@@ -411,7 +537,7 @@ export default function HostPlanCheckout({
     if (canResumeFromPlanCard) return null;
     return (
       <div className="hs-pending-banner-actions">
-        <button type="button" className="hs-btn hs-btn-secondary hs-btn-sm" onClick={onResume}>
+        <button type="button" className="hs-btn hs-btn-secondary hs-btn-sm" /* onClick của button chuyển tới onResume. E02167. Tra nơi truyền E00373. */ onClick={onResume}>
           <span>Tiếp tục thanh toán gói {order.planName}</span>
           <ArrowRight size={14} aria-hidden="true" />
         </button>
@@ -451,7 +577,7 @@ export default function HostPlanCheckout({
         <button
           type="button"
           className="hs-btn hs-btn-secondary hs-btn-sm"
-          onClick={onResume}
+          /* onClick của button chuyển tới onResume. E02168. Tra nơi truyền E00373. */ onClick={onResume}
         >
           <span>Xem chi tiết đơn</span>
           <ArrowRight size={14} aria-hidden="true" />
@@ -462,7 +588,7 @@ export default function HostPlanCheckout({
           className="hs-pending-close"
           aria-label="Đóng thông báo đơn hàng"
           title="Đóng thông báo"
-          onClick={onDismiss}
+          /* «Đóng thông báo đơn hàng» · điểm xử lý onDismiss. E02169. Tra nơi truyền E00374. */ onClick={onDismiss}
         >
           <X size={15} aria-hidden="true" />
         </button>

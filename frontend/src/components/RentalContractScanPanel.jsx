@@ -1,3 +1,12 @@
+/*
+ * Module Hợp đồng, thuê phòng và định danh · Web React.
+ * Cung cấp thành phần giao diện xử lý thuê phòng · hợp đồng · quét tài liệu.
+ * Phụ thuộc nội bộ gồm «MotionUI.jsx», «rental-contract-scan.js», «rental-contracts.js».
+ * Được tham chiếu từ «RentalContractEditor.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «RentalContractScanPanel», «activePage», «totalBytes», «confirmedCount», «fullTranscript», «segments», «patchSession».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RentalContractScanPanel.jsx · F00218 · docs/modules/M03.md. Các thao tác có thể đi qua A00302, A00303.
+ */
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {
   AlertTriangle,
@@ -41,6 +50,14 @@ import {
   validateScanQueue,
 } from '../services/rental-contract-scan.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «scanStep===3&&segments.length>0», «prev&&prev.size>0», «valid.size>0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Hook và phụ thuộc trực tiếp gồm «useMemo [pages,activePageId]», «useMemo [files]», «useMemo [pages]».
+ * Điểm gọi chính gồm «useState», «useRef», «Boolean», «pages.find», «pages.some», «files.reduce».
+ * Các lời gọi cập nhật gồm «setSpanError», «setConfirmError», «setShowOriginalOcr», «setPendingRescanId», «setSelectedSegIds».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RentalContractScanPanel({
   roomId,
   roomNumber,
@@ -53,23 +70,40 @@ export default function RentalContractScanPanel({
   onWorkingChange,
   onVerifyActiveChange,
 }){
+  /* Trạng thái «dragging» được cập nhật qua «setDragging». */
   const [dragging,setDragging]=useState(false);
+  /* Trạng thái «queueError» được cập nhật qua «setQueueError». K00644 · Nơi đặt lại gồm handleIncomingFiles, handleMoveFile, handleRemoveFile. */
   const [queueError,setQueueError]=useState('');
+  /* Trạng thái «scanError» được cập nhật qua «setScanError». K00645 · Nơi đặt lại gồm handleIncomingFiles, startScan. */
   const [scanError,setScanError]=useState('');
+  /* Trạng thái «progress» được cập nhật qua «setProgress». K00646 · Nơi đặt lại gồm startScan. */
   const [progress,setProgress]=useState(null); // { phase, current, total, label }
+  /* Trạng thái «zoom» được cập nhật qua «setZoom». K00647 · Nơi đặt lại gồm startScan. */
   const [zoom,setZoom]=useState(100);
+  /* Trạng thái «mobilePane» được cập nhật qua «setMobilePane». K00648 · Nơi đặt lại gồm startScan, jumpToToken. */
   const [mobilePane,setMobilePane]=useState('image'); // 'image' | 'text'
+  /* Trạng thái «showOriginalOcr» được cập nhật qua «setShowOriginalOcr» trong «RentalContractScanPanel». */
   const [showOriginalOcr,setShowOriginalOcr]=useState(false);
+  /* Trạng thái «spanError» được cập nhật qua «setSpanError» trong «RentalContractScanPanel». K00650 · Nơi đặt lại gồm executeSinglePageScan, handleTextEdit, handleResolveSpan. */
   const [spanError,setSpanError]=useState('');
+  /* Trạng thái «confirmError» được cập nhật qua «setConfirmError» trong «RentalContractScanPanel». K00651 · Nơi đặt lại gồm executeSinglePageScan, handleReplacePageFile, handleTextEdit. */
   const [confirmError,setConfirmError]=useState('');
+  /* Trạng thái «pendingRescanId» được cập nhật qua «setPendingRescanId» trong «RentalContractScanPanel». K00652 · Nơi đặt lại gồm executeSinglePageScan, requestRescanActivePage. */
   const [pendingRescanId,setPendingRescanId]=useState(null);
+  /* Trạng thái «applyMode» được cập nhật qua «setApplyMode». */
   const [applyMode,setApplyMode]=useState('all'); // 'all' | 'segments'
+  /* Trạng thái «selectedSegIds» được cập nhật qua «setSelectedSegIds» trong «RentalContractScanPanel». K00654 · Nơi đặt lại gồm toggleSegment. */
   const [selectedSegIds,setSelectedSegIds]=useState(null);
+  /* Trạng thái «confirmOverwrite» được cập nhật qua «setConfirmOverwrite». K00655 · Nơi đặt lại gồm startScan, toggleSegment, handleApplyClick. */
   const [confirmOverwrite,setConfirmOverwrite]=useState(false);
 
+  /* Giữ «fileInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const fileInputRef=useRef(null);
+  /* Giữ «replaceInputRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const replaceInputRef=useRef(null);
+  /* Giữ «textareaRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const textareaRef=useRef(null);
+  /* Giữ «abortRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const abortRef=useRef(null);
 
   const scanStep=session?.step||1;
@@ -78,17 +112,27 @@ export default function RentalContractScanPanel({
   const pages=session?.pages||[];
   const activePageId=session?.activePageId||(pages[0]?.pageId||null);
 
+  /* Tính lại «activePage» khi phụ thuộc thay đổi, gồm «pages», «activePageId». */
+  /* Điểm gọi chính gồm «pages.find». */
   const activePage=useMemo(
     ()=>pages.find(p=>p.pageId===activePageId)||pages[0]||null,
     [pages,activePageId]
   );
 
   const busy=Boolean(progress)||pages.some(p=>p.rescanning);
+  /* Tính lại «totalBytes» khi phụ thuộc thay đổi, gồm «files». */
+  /* Điểm gọi chính gồm «files.reduce». */
   const totalBytes=useMemo(()=>files.reduce((sum,f)=>sum+f.size,0),[files]);
+  /* Tính lại «confirmedCount» khi phụ thuộc thay đổi, gồm «pages». */
+  /* Điểm gọi chính gồm «pages.filter». */
   const confirmedCount=useMemo(()=>pages.filter(p=>p.confirmed).length,[pages]);
   const allPagesConfirmed=pages.length>0&&confirmedCount===pages.length;
 
+  /* Tính lại «fullTranscript» khi phụ thuộc thay đổi, gồm «pages». */
+  /* Điểm gọi chính gồm «buildFullTranscript». */
   const fullTranscript=useMemo(()=>buildFullTranscript(pages),[pages]);
+  /* Tính lại «segments» khi phụ thuộc thay đổi, gồm «pages». */
+  /* Điểm gọi chính gồm «extractSelectableSegments». */
   const segments=useMemo(()=>extractSelectableSegments(pages),[pages]);
 
   useEffect(()=>{
@@ -100,6 +144,7 @@ export default function RentalContractScanPanel({
     abortRef.current?.abort();
   },[]);
 
+  /* Hiệu ứng liên quan đến «setSpanError», «setConfirmError», «setShowOriginalOcr» khi phụ thuộc thay đổi, gồm «activePageId». */
   useEffect(()=>{
     setSpanError('');
     setConfirmError('');
@@ -107,6 +152,7 @@ export default function RentalContractScanPanel({
     setPendingRescanId(null);
   },[activePageId]);
 
+  /* Hiệu ứng liên quan đến «setSelectedSegIds», «filter», «segments.some» khi phụ thuộc thay đổi, gồm «scanStep», «segments». */
   useEffect(()=>{
     if(scanStep===3&&segments.length>0){
       setSelectedSegIds(prev=>{
@@ -119,10 +165,23 @@ export default function RentalContractScanPanel({
     }
   },[scanStep,segments]);
 
+  /*
+   * Điểm gọi chính gồm «onSessionChange».
+   * Nhận «patch» từ bên gọi.
+   * Điểm gọi trong mã gồm «handleIncomingFiles», «handleMoveFile», «handleRemoveFile».
+   * H00776 nhận thao tác từ E00589, E00598, E00600.
+   */
   const patchSession=patch=>{
     onSessionChange?.(prev=>({...prev,...patch}));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!list.length», «!error».
+   * Nhận «incoming» từ bên gọi.
+   * Điểm gọi chính gồm «mergeFileQueue», «patchSession».
+   * Các lời gọi cập nhật gồm «setQueueError», «setScanError».
+   * H00777 nhận thao tác từ E00592, E00593.
+   */
   const handleIncomingFiles=incoming=>{
     const list=Array.from(incoming||[]);
     if(!list.length)return;
@@ -134,16 +193,35 @@ export default function RentalContractScanPanel({
     }
   };
 
+  /*
+   * Điểm gọi chính gồm «patchSession», «moveFileInQueue».
+   * Nhận «index», «delta» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setQueueError».
+   * H00778 nhận thao tác từ E00595, E00596.
+   */
   const handleMoveFile=(index,delta)=>{
     setQueueError('');
     patchSession({files:moveFileInQueue(files,index,delta)});
   };
 
+  /*
+   * Điểm gọi chính gồm «patchSession», «removeFileFromQueue».
+   * Nhận «index» từ bên gọi.
+   * Các lời gọi cập nhật gồm «setQueueError».
+   * H00779 nhận thao tác từ E00597.
+   */
   const handleRemoveFile=index=>{
     setQueueError('');
     patchSession({files:removeFileFromQueue(files,index)});
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «invalid», «!consent», «controller.signal.aborted».
+   * Điểm gọi chính gồm «validateScanQueue», «onWorkingChange», «rentalContractsApi.inspectScan», «rentalContractsApi.scanPage», «scannedPages.push», «createPageState».
+   * Các lời gọi cập nhật gồm «setQueueError», «setScanError», «setConfirmOverwrite», «setProgress», «setZoom», «setMobilePane».
+   * Xử lý lỗi qua «err».
+   * H00780 nhận thao tác từ E00599.
+   */
   const startScan=async()=>{
     const invalid=validateScanQueue(files);
     if(invalid){setQueueError(invalid);return;}
@@ -239,6 +317,15 @@ export default function RentalContractScanPanel({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!targetPage», «!fileToSend», «replacementFile».
+   * Nhận «targetPage», «replacementFile=null» từ bên gọi.
+   * Điểm gọi chính gồm «onWorkingChange», «patchSession», «pages.map», «rentalContractsApi.scanPage», «onSessionChange», «replaceSinglePage».
+   * Các lời gọi cập nhật gồm «setConfirmError», «setSpanError», «setPendingRescanId».
+   * Xử lý lỗi qua «err».
+   * Điểm gọi trong mã gồm «requestRescanActivePage», «handleReplacePageFile».
+   * H00781 nhận thao tác từ E00611.
+   */
   const executeSinglePageScan=async(targetPage,replacementFile=null)=>{
     if(!targetPage)return;
     const fileToSend=replacementFile||files[targetPage.fileIndex];
@@ -292,6 +379,12 @@ export default function RentalContractScanPanel({
     }
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage||busy», «wasModified».
+   * Điểm gọi chính gồm «executeSinglePageScan».
+   * Các lời gọi cập nhật gồm «setPendingRescanId».
+   * H00782 nhận thao tác từ E00608.
+   */
   const requestRescanActivePage=()=>{
     if(!activePage||busy)return;
     const wasModified=activePage.editedText!==activePage.originalText||activePage.confirmed;
@@ -302,6 +395,13 @@ export default function RentalContractScanPanel({
     executeSinglePageScan(activePage,null);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!file||!activePage», «!SCAN_LIMITS.allowedTypes.includes(file.type)||!file.size||file.size>SCAN_LIMITS.maxFileBytes».
+   * Nhận «event» · sự kiện từ bên gọi.
+   * Điểm gọi chính gồm «SCAN_LIMITS.allowedTypes.includes», «executeSinglePageScan».
+   * Các lời gọi cập nhật gồm «setConfirmError».
+   * H00783 nhận thao tác từ E00607.
+   */
   const handleReplacePageFile=event=>{
     const file=event.target.files?.[0];
     event.target.value='';
@@ -313,6 +413,14 @@ export default function RentalContractScanPanel({
     executeSinglePageScan(activePage,file);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage», «p.pageId===activePage.pageId».
+   * Nhận «nextText» từ bên gọi.
+   * Điểm gọi chính gồm «onSessionChange», «map», «updatePageText».
+   * Các lời gọi cập nhật gồm «setSpanError», «setConfirmError».
+   * Điểm gọi trong mã gồm «handleRestoreOriginal».
+   * H00784 nhận thao tác từ E00617.
+   */
   const handleTextEdit=nextText=>{
     if(!activePage)return;
     setSpanError('');
@@ -323,11 +431,23 @@ export default function RentalContractScanPanel({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage».
+   * Điểm gọi chính gồm «handleTextEdit».
+   * H00785 nhận thao tác từ E00616.
+   */
   const handleRestoreOriginal=()=>{
     if(!activePage)return;
     handleTextEdit(activePage.originalText);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage», «error», «p.pageId===activePage.pageId».
+   * Nhận «code» · mã từ bên gọi.
+   * Điểm gọi chính gồm «resolveUncertainSpan», «jumpToToken», «activePage.uncertainSpans.find», «onSessionChange», «map».
+   * Các lời gọi cập nhật gồm «setSpanError», «setConfirmError».
+   * H00786 nhận thao tác từ E00614.
+   */
   const handleResolveSpan=code=>{
     if(!activePage)return;
     const {page:updated,error}=resolveUncertainSpan(activePage,code);
@@ -344,6 +464,13 @@ export default function RentalContractScanPanel({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage», «error», «p.pageId===activePage.pageId».
+   * Nhận «checked» từ bên gọi.
+   * Điểm gọi chính gồm «onSessionChange», «map».
+   * Các lời gọi cập nhật gồm «setPageConfirmed», «setConfirmError».
+   * H00787 nhận thao tác từ E00618.
+   */
   const handleToggleConfirmPage=checked=>{
     if(!activePage)return;
     const {page:updated,error}=setPageConfirmed(activePage,checked);
@@ -358,6 +485,14 @@ export default function RentalContractScanPanel({
     }));
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!activePage», «!el».
+   * Nhận «line», «token=…» từ bên gọi.
+   * Điểm gọi chính gồm «requestAnimationFrame», «findLineSelectionRange», «el.focus», «el.setSelectionRange», «activePage.editedText.split».
+   * Các lời gọi cập nhật gồm «setMobilePane».
+   * Điểm gọi trong mã gồm «handleResolveSpan».
+   * H00788 nhận thao tác từ E00613, E00615.
+   */
   const jumpToToken=(line,token='')=>{
     if(!activePage)return;
     setMobilePane('text');
@@ -372,11 +507,23 @@ export default function RentalContractScanPanel({
     });
   };
 
+  /* Tính lại «textToApply» khi phụ thuộc thay đổi, gồm «applyMode», «fullTranscript», «segments», «selectedSegIds». */
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «applyMode==='all'».
+   * Điểm gọi chính gồm «assembleSelectedSegments».
+   */
   const textToApply=useMemo(()=>{
     if(applyMode==='all')return fullTranscript;
     return assembleSelectedSegments(segments,selectedSegIds||new Set());
   },[applyMode,fullTranscript,segments,selectedSegIds]);
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «next.has(id)».
+   * Nhận «id» · định danh từ bên gọi.
+   * Điểm gọi chính gồm «next.has», «next.delete», «next.add».
+   * Các lời gọi cập nhật gồm «setSelectedSegIds», «setConfirmOverwrite».
+   * H00790 nhận thao tác từ E00624.
+   */
   const toggleSegment=id=>{
     setSelectedSegIds(prev=>{
       const next=new Set(prev||[]);
@@ -387,6 +534,12 @@ export default function RentalContractScanPanel({
     setConfirmOverwrite(false);
   };
 
+  /*
+   * Các điều kiện ảnh hưởng đến kết quả gồm «!textToApply.trim()», «currentTerms?.trim()&&!confirmOverwrite».
+   * Điểm gọi chính gồm «textToApply.trim», «currentTerms.trim», «slice», «join», «files.map», «onApply».
+   * Các lời gọi cập nhật gồm «setConfirmOverwrite».
+   * H00791 nhận thao tác từ E00626, E00628.
+   */
   const handleApplyClick=()=>{
     if(!textToApply.trim())return;
     if(currentTerms?.trim()&&!confirmOverwrite){
@@ -422,7 +575,7 @@ export default function RentalContractScanPanel({
               className={`rc-scan-step-btn ${isActive?'is-active':''} ${isComplete?'is-complete':''}`}
               aria-current={isActive?'step':undefined}
               disabled={disabled}
-              onClick={()=>{
+              /* khóa khi disabled · cập nhật qua setConfirmOverwrite. E00589 → H00776. Tra nơi truyền E00550. */ onClick={()=>{
                 setConfirmOverwrite(false);
                 patchSession({step:item.id});
               }}
@@ -441,9 +594,10 @@ export default function RentalContractScanPanel({
         <div className="rc-scan-stage">
           <div
             className={`rc-dropzone ${dragging?'is-dragging':''}`}
-            onDragOver={e=>{e.preventDefault();if(!busy)setDragging(true);}}
-            onDragLeave={()=>setDragging(false)}
-            onDrop={e=>{
+            /* hiển thị phụ thuộc scanStep===1 · cập nhật qua setDragging. E00590. */ onDragOver={e=>{e.preventDefault();if(!busy)setDragging(true);}}
+            /* hiển thị phụ thuộc scanStep===1 · cập nhật qua setDragging. E00591. Setter cục bộ, xem effect khi giá trị đổi. */ onDragLeave={()=>setDragging(false)}
+            /* hiển thị phụ thuộc scanStep===1 · xét !list.length · cập nhật qua setDragging, setQueueError, setScanError. E00592 → H00777. */ onDrop={e=>{
+              /* Chặn hành vi mặc định của trình duyệt để phần xử lý bên dưới tự quyết định kết quả. */
               e.preventDefault();
               setDragging(false);
               if(!busy)handleIncomingFiles(e.dataTransfer?.files);
@@ -462,7 +616,7 @@ export default function RentalContractScanPanel({
               multiple
               disabled={busy}
               accept="image/jpeg,image/png,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={e=>{
+              /* khóa khi busy · hiển thị phụ thuộc scanStep===1 · xét !list.length · cập nhật qua setQueueError, setScanError. E00593 → H00777. */ onChange={e=>{
                 handleIncomingFiles(e.target.files);
                 e.target.value='';
               }}
@@ -471,7 +625,7 @@ export default function RentalContractScanPanel({
               type="button"
               className="p-button"
               disabled={busy}
-              onClick={()=>fileInputRef.current?.click()}
+              /* khóa khi busy · hiển thị phụ thuộc scanStep===1. E00594. */ onClick={()=>fileInputRef.current?.click()}
             >
               <Upload size={15} aria-hidden="true"/>
               <span>Chọn ảnh, PDF hoặc Word</span>
@@ -501,7 +655,7 @@ export default function RentalContractScanPanel({
                       title="Đưa lên trước"
                       aria-label={`Đưa tệp ${file.name} lên trước`}
                       disabled={busy||idx===0}
-                      onClick={()=>handleMoveFile(idx,-1)}
+                      /* khóa khi busy||idx===0 · hiển thị phụ thuộc files.length>0 · cập nhật qua setQueueError. E00595 → H00778. */ onClick={()=>handleMoveFile(idx,-1)}
                     >
                       <ArrowUp size={14}/>
                     </button>
@@ -511,7 +665,7 @@ export default function RentalContractScanPanel({
                       title="Đưa xuống sau"
                       aria-label={`Đưa tệp ${file.name} xuống sau`}
                       disabled={busy||idx===files.length-1}
-                      onClick={()=>handleMoveFile(idx,1)}
+                      /* khóa khi busy||idx===files.length-1 · hiển thị phụ thuộc files.length>0 · cập nhật qua setQueueError. E00596 → H00778. */ onClick={()=>handleMoveFile(idx,1)}
                     >
                       <ArrowDown size={14}/>
                     </button>
@@ -521,7 +675,7 @@ export default function RentalContractScanPanel({
                       title="Gỡ tệp"
                       aria-label={`Gỡ tệp ${file.name}`}
                       disabled={busy}
-                      onClick={()=>handleRemoveFile(idx)}
+                      /* khóa khi busy · hiển thị phụ thuộc files.length>0 · cập nhật qua setQueueError. E00597 → H00779. */ onClick={()=>handleRemoveFile(idx)}
                     >
                       <Trash2 size={14}/>
                     </button>
@@ -537,7 +691,7 @@ export default function RentalContractScanPanel({
               type="checkbox"
               checked={consent}
               disabled={busy}
-              onChange={e=>{
+              /* khóa khi busy · hiển thị phụ thuộc scanStep===1 · cập nhật qua setScanError. E00598 → H00776. Tra nơi truyền E00550. */ onChange={e=>{
                 setScanError('');
                 patchSession({consent:e.target.checked});
               }}
@@ -578,7 +732,7 @@ export default function RentalContractScanPanel({
               type="button"
               className="p-button primary"
               disabled={busy||!files.length||!consent}
-              onClick={startScan}
+              /* khóa khi busy||!files.length||!consent · hiển thị phụ thuộc scanStep===1 · xét invalid · có thể gọi POST /api/host/rental-contracts/scan/inspect, POST /api/host/rental-contracts/scan/page · cập nhật qua setQueueError, setScanError, setConfirmOverwrite. E00599 → H00780. Tra nơi truyền E00552, E00809. Đích có thể có A00302, A00303. */ onClick={startScan}
             >
               {busy?<LoaderCircle size={15} className="spin"/>:<ScanLine size={15}/>}
               <span>{busy?'Đang quét từng trang…':'Quét và chép nguyên văn'}</span>
@@ -587,7 +741,7 @@ export default function RentalContractScanPanel({
               <MotionButton
                 type="button"
                 className="p-button"
-                onClick={()=>patchSession({step:2})}
+                /* «Quay lại đối chiếu ( / trang)» · hiển thị phụ thuộc pages.length>0&&!busy. E00600 → H00776. Tra nơi truyền E00550. */ onClick={()=>patchSession({step:2})}
               >
                 Quay lại đối chiếu ({confirmedCount}/{pages.length} trang)
               </MotionButton>
@@ -616,7 +770,7 @@ export default function RentalContractScanPanel({
                     role="tab"
                     aria-selected={active}
                     className={`rc-page-tab ${active?'is-active':''} ${tone}`}
-                    onClick={()=>patchSession({activePageId:p.pageId})}
+                    /* hiển thị phụ thuộc scanStep===2&&activePage. E00601 → H00776. Tra nơi truyền E00550. */ onClick={()=>patchSession({activePageId:p.pageId})}
                   >
                     <span>Trang {p.pageNumber}</span>
                     {p.confirmed&&<Check size={12} aria-hidden="true"/>}
@@ -633,14 +787,14 @@ export default function RentalContractScanPanel({
             <button
               type="button"
               aria-pressed={mobilePane==='image'}
-              onClick={()=>setMobilePane('image')}
+              /* «Ảnh gốc (Trang / )» · hiển thị phụ thuộc scanStep===2&&activePage · cập nhật qua setMobilePane. E00602. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setMobilePane('image')}
             >
               <ImageIcon size={14} aria-hidden="true"/> Ảnh gốc (Trang {activePage.pageNumber}/{pages.length})
             </button>
             <button
               type="button"
               aria-pressed={mobilePane==='text'}
-              onClick={()=>setMobilePane('text')}
+              /* «Văn bản (Trang / )» · hiển thị phụ thuộc scanStep===2&&activePage · cập nhật qua setMobilePane. E00603. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setMobilePane('text')}
             >
               <FileText size={14} aria-hidden="true"/> Văn bản (Trang {activePage.pageNumber}/{pages.length})
             </button>
@@ -655,15 +809,15 @@ export default function RentalContractScanPanel({
                   <small>{activePage.fileName} (Trang nguồn {activePage.sourcePageIndex})</small>
                 </div>
                 <div className="rc-zoom-controls" aria-label="Phóng to thu nhỏ trang gốc">
-                  <button type="button" className="rc-icon-btn" title="Thu nhỏ" aria-label="Thu nhỏ" disabled={zoom<=75} onClick={()=>setZoom(z=>Math.max(75,z-25))}>
+                  <button type="button" className="rc-icon-btn" title="Thu nhỏ" aria-label="Thu nhỏ" disabled={zoom<=75} /* «Thu nhỏ» · khóa khi zoom<=75 · hiển thị phụ thuộc scanStep===2&&activePage · cập nhật qua setZoom. E00604. */ onClick={()=>setZoom(z=>Math.max(75,z-25))}>
                     <ZoomOut size={14}/>
                   </button>
                   <span className="rc-zoom-val">{zoom}%</span>
-                  <button type="button" className="rc-icon-btn" title="Phóng to" aria-label="Phóng to" disabled={zoom>=225} onClick={()=>setZoom(z=>Math.min(225,z+25))}>
+                  <button type="button" className="rc-icon-btn" title="Phóng to" aria-label="Phóng to" disabled={zoom>=225} /* «Phóng to» · khóa khi zoom>=225 · hiển thị phụ thuộc scanStep===2&&activePage · cập nhật qua setZoom. E00605. */ onClick={()=>setZoom(z=>Math.min(225,z+25))}>
                     <ZoomIn size={14}/>
                   </button>
                   {zoom!==100&&(
-                    <button type="button" className="rc-icon-btn" title="Đặt lại 100%" aria-label="Đặt lại tỷ lệ 100%" onClick={()=>setZoom(100)}>
+                    <button type="button" className="rc-icon-btn" title="Đặt lại 100%" aria-label="Đặt lại tỷ lệ 100%" /* «Đặt lại tỷ lệ 100%» · hiển thị phụ thuộc zoom!==100 · cập nhật qua setZoom. E00606. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setZoom(100)}>
                       <RotateCcw size={13}/>
                     </button>
                   )}
@@ -688,13 +842,13 @@ export default function RentalContractScanPanel({
                   type="file"
                   className="rm-sr-only"
                   accept="image/jpeg,image/png,application/pdf"
-                  onChange={handleReplacePageFile}
+                  /* hiển thị phụ thuộc scanStep===2&&activePage · xét !file||!activePage · có thể gọi POST /api/host/rental-contracts/scan/page · cập nhật qua setConfirmError. E00607 → H00783. Đích có thể có A00303. */ onChange={handleReplacePageFile}
                 />
                 <MotionButton
                   type="button"
                   className="p-button rc-btn-compact"
                   disabled={busy}
-                  onClick={requestRescanActivePage}
+                  /* khóa khi busy · hiển thị phụ thuộc scanStep===2&&activePage · xét !activePage||busy · có thể gọi POST /api/host/rental-contracts/scan/page · cập nhật qua setPendingRescanId. E00608 → H00782. Đích có thể có A00303. */ onClick={requestRescanActivePage}
                 >
                   {activePage.rescanning?<LoaderCircle size={14} className="spin"/>:<RefreshCw size={14}/>}
                   <span>Quét lại trang này</span>
@@ -703,7 +857,7 @@ export default function RentalContractScanPanel({
                   type="button"
                   className="p-button rc-btn-compact"
                   disabled={busy}
-                  onClick={()=>replaceInputRef.current?.click()}
+                  /* khóa khi busy · hiển thị phụ thuộc scanStep===2&&activePage. E00609. */ onClick={()=>replaceInputRef.current?.click()}
                 >
                   <Upload size={14}/>
                   <span>Thay ảnh trang này</span>
@@ -717,8 +871,8 @@ export default function RentalContractScanPanel({
                     <span>Trang {activePage.pageNumber} đã được chỉnh sửa hoặc xác nhận. Quét lại chỉ ghi đè trang này, các trang khác giữ nguyên.</span>
                   </div>
                   <div className="rc-inline-actions">
-                    <MotionButton type="button" className="p-button rc-btn-compact" onClick={()=>setPendingRescanId(null)}>Hủy</MotionButton>
-                    <MotionButton type="button" className="p-button primary rc-btn-compact" onClick={()=>executeSinglePageScan(activePage,null)}>Xác nhận quét lại</MotionButton>
+                    <MotionButton type="button" className="p-button rc-btn-compact" /* «Hủy» · hiển thị phụ thuộc pendingRescanId===activePage.pageId · cập nhật qua setPendingRescanId. E00610. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setPendingRescanId(null)}>Hủy</MotionButton>
+                    <MotionButton type="button" className="p-button primary rc-btn-compact" /* «Xác nhận quét lại» · hiển thị phụ thuộc pendingRescanId===activePage.pageId · xét !targetPage · có thể gọi POST /api/host/rental-contracts/scan/page · cập nhật qua setConfirmError, setSpanError, setPendingRescanId. E00611 → H00781. Tra nơi truyền E00552, E00809. Đích có thể có A00303. */ onClick={()=>executeSinglePageScan(activePage,null)}>Xác nhận quét lại</MotionButton>
                   </div>
                 </div>
               )}
@@ -747,7 +901,7 @@ export default function RentalContractScanPanel({
                   <MotionButton
                     type="button"
                     className="p-button rc-btn-compact"
-                    onClick={()=>setShowOriginalOcr(v=>!v)}
+                    /* hiển thị phụ thuộc activePage.editedText!==activePage.originalText · cập nhật qua setShowOriginalOcr. E00612. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setShowOriginalOcr(v=>!v)}
                   >
                     <Eye size={13}/>
                     <span>{showOriginalOcr?'Ẩn bản OCR gốc':'Xem bản OCR gốc'}</span>
@@ -793,7 +947,7 @@ export default function RentalContractScanPanel({
                             <button
                               type="button"
                               className="rc-text-link"
-                              onClick={()=>jumpToToken(span.line,`⟦KHÔNG ĐỌC RÕ:${span.code}⟧`)}
+                              /* «Nhảy tới dòng» · hiển thị phụ thuộc activePage.uncertainSpans.length>0 · xét !activePage · cập nhật qua setMobilePane. E00613 → H00788. */ onClick={()=>jumpToToken(span.line,`⟦KHÔNG ĐỌC RÕ:${span.code}⟧`)}
                             >
                               Nhảy tới dòng {span.line}
                             </button>
@@ -803,7 +957,7 @@ export default function RentalContractScanPanel({
                               <MotionButton
                                 type="button"
                                 className="p-button rc-btn-compact"
-                                onClick={()=>handleResolveSpan(span.code)}
+                                /* «Đánh dấu đã xử lý» · hiển thị phụ thuộc nhánh của span.resolved · xét !activePage · cập nhật qua setSpanError, setConfirmError. E00614 → H00786. Tra nơi truyền E00550. */ onClick={()=>handleResolveSpan(span.code)}
                                 title={markerStillPresent?'Thay ký hiệu trong ô văn bản trước khi đánh dấu đã xử lý':'Đánh dấu đã đối chiếu vị trí này'}
                               >
                                 Đánh dấu đã xử lý
@@ -831,7 +985,7 @@ export default function RentalContractScanPanel({
                         type="button"
                         className="rc-reminder-chip"
                         title={`${rem.label} — Dòng ${rem.line}`}
-                        onClick={()=>jumpToToken(rem.line,rem.value)}
+                        /* hiển thị phụ thuộc activePage.reviewReminders.length>0 · xét !activePage · cập nhật qua setMobilePane. E00615 → H00788. */ onClick={()=>jumpToToken(rem.line,rem.value)}
                       >
                         <span className="rc-chip-line">D{rem.line}</span>
                         <code>{rem.value}</code>
@@ -845,7 +999,7 @@ export default function RentalContractScanPanel({
                 <div className="rc-original-ocr-box">
                   <div className="rc-original-ocr-head">
                     <strong>Bản chép OCR ban đầu (chỉ đọc)</strong>
-                    <button type="button" className="rc-text-link" onClick={handleRestoreOriginal}>
+                    <button type="button" className="rc-text-link" /* «Khôi phục bản OCR ban đầu» · hiển thị phụ thuộc showOriginalOcr · xét !activePage. E00616 → H00785. */ onClick={handleRestoreOriginal}>
                       Khôi phục bản OCR ban đầu
                     </button>
                   </div>
@@ -867,7 +1021,7 @@ export default function RentalContractScanPanel({
                   autoCapitalize="off"
                   disabled={busy}
                   value={activePage.editedText}
-                  onChange={e=>handleTextEdit(e.target.value)}
+                  /* khóa khi busy · hiển thị phụ thuộc scanStep===2&&activePage · xét !activePage · cập nhật qua setSpanError, setConfirmError. E00617 → H00784. Tra nơi truyền E00550. */ onChange={e=>handleTextEdit(e.target.value)}
                 />
                 <small>
                   {activePage.editedText.length.toLocaleString('vi-VN')} ký tự ·{' '}
@@ -882,7 +1036,7 @@ export default function RentalContractScanPanel({
                     type="checkbox"
                     checked={activePage.confirmed}
                     disabled={busy||(!activePage.confirmed&&!activeConfirmCheck.ok)}
-                    onChange={e=>handleToggleConfirmPage(e.target.checked)}
+                    /* khóa khi busy||(!activePage.confirmed&&!activeConfirmCheck.ok) · hiển thị phụ thuộc scanStep===2&&activePage · xét !activePage · cập nhật qua setPageConfirmed, setConfirmError. E00618 → H00787. Tra nơi truyền E00550. */ onChange={e=>handleToggleConfirmPage(e.target.checked)}
                   />
                   <span>
                     <strong>Tôi đã đối chiếu nguyên văn Trang {activePage.pageNumber} với trang gốc</strong>
@@ -903,7 +1057,7 @@ export default function RentalContractScanPanel({
                 type="button"
                 className="p-button"
                 disabled={busy||activeIndex<=0}
-                onClick={()=>patchSession({activePageId:pages[activeIndex-1].pageId})}
+                /* «Trang trước» · khóa khi busy||activeIndex<=0 · hiển thị phụ thuộc scanStep===2&&activePage. E00619 → H00776. Tra nơi truyền E00550. */ onClick={()=>patchSession({activePageId:pages[activeIndex-1].pageId})}
               >
                 Trang trước
               </MotionButton>
@@ -911,7 +1065,7 @@ export default function RentalContractScanPanel({
                 type="button"
                 className="p-button"
                 disabled={busy||activeIndex<0||activeIndex>=pages.length-1}
-                onClick={()=>patchSession({activePageId:pages[activeIndex+1].pageId})}
+                /* «Trang sau» · khóa khi busy||activeIndex<0||activeIndex>=pages.length-1 · hiển thị phụ thuộc scanStep===2&&activePage. E00620 → H00776. Tra nơi truyền E00550. */ onClick={()=>patchSession({activePageId:pages[activeIndex+1].pageId})}
               >
                 Trang sau
               </MotionButton>
@@ -921,7 +1075,7 @@ export default function RentalContractScanPanel({
               className="p-button primary"
               disabled={busy||!allPagesConfirmed}
               title={!allPagesConfirmed?'Xác nhận đối chiếu đầy đủ các trang trước khi sang bước Áp dụng':undefined}
-              onClick={()=>{
+              /* khóa khi busy||!allPagesConfirmed · hiển thị phụ thuộc scanStep===2&&activePage · cập nhật qua setConfirmOverwrite. E00621 → H00776. Tra nơi truyền E00550. */ onClick={()=>{
                 setConfirmOverwrite(false);
                 patchSession({step:3});
               }}
@@ -949,7 +1103,7 @@ export default function RentalContractScanPanel({
                 type="radio"
                 name={`apply-mode-${roomId}`}
                 checked={applyMode==='all'}
-                onChange={()=>{setApplyMode('all');setConfirmOverwrite(false);}}
+                /* hiển thị phụ thuộc scanStep===3 · cập nhật qua setApplyMode, setConfirmOverwrite. E00622. */ onChange={()=>{setApplyMode('all');setConfirmOverwrite(false);}}
               />
               <div>
                 <strong>Áp dụng toàn bộ bản chép đã đối chiếu</strong>
@@ -961,7 +1115,7 @@ export default function RentalContractScanPanel({
                 type="radio"
                 name={`apply-mode-${roomId}`}
                 checked={applyMode==='segments'}
-                onChange={()=>{setApplyMode('segments');setConfirmOverwrite(false);}}
+                /* hiển thị phụ thuộc scanStep===3 · cập nhật qua setApplyMode, setConfirmOverwrite. E00623. */ onChange={()=>{setApplyMode('segments');setConfirmOverwrite(false);}}
               />
               <div>
                 <strong>Chọn các đoạn cần đưa vào ô điều khoản</strong>
@@ -976,7 +1130,7 @@ export default function RentalContractScanPanel({
                 const checked=Boolean(selectedSegIds?.has(seg.id));
                 return (
                   <label key={seg.id} className={`rc-segment-item ${checked?'is-checked':''}`}>
-                    <input type="checkbox" checked={checked} onChange={()=>toggleSegment(seg.id)}/>
+                    <input type="checkbox" checked={checked} /* hiển thị phụ thuộc applyMode==='segments' · xét next.has(id) · cập nhật qua setSelectedSegIds, setConfirmOverwrite. E00624 → H00790. */ onChange={()=>toggleSegment(seg.id)}/>
                     <div>
                       <span className="rc-pill is-room">Trang {seg.pageNumber}</span>
                       <pre>{seg.text}</pre>
@@ -1012,10 +1166,10 @@ export default function RentalContractScanPanel({
                 </div>
               </div>
               <div className="rc-inline-actions">
-                <MotionButton type="button" className="p-button rc-btn-compact" onClick={()=>setConfirmOverwrite(false)}>
+                <MotionButton type="button" className="p-button rc-btn-compact" /* «Hủy» · hiển thị phụ thuộc confirmOverwrite · cập nhật qua setConfirmOverwrite. E00625. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={()=>setConfirmOverwrite(false)}>
                   Hủy
                 </MotionButton>
-                <MotionButton type="button" className="p-button primary rc-btn-compact" onClick={handleApplyClick}>
+                <MotionButton type="button" className="p-button primary rc-btn-compact" /* «Xác nhận áp dụng văn bản» · hiển thị phụ thuộc confirmOverwrite · xét !textToApply.trim() · cập nhật qua setConfirmOverwrite. E00626 → H00791. Tra nơi truyền E00551. */ onClick={handleApplyClick}>
                   Xác nhận áp dụng văn bản
                 </MotionButton>
               </div>
@@ -1023,7 +1177,7 @@ export default function RentalContractScanPanel({
           )}
 
           <div className="rc-scan-stage-actions">
-            <MotionButton type="button" className="p-button" onClick={()=>patchSession({step:2})}>
+            <MotionButton type="button" className="p-button" /* «Quay lại đối chiếu» · hiển thị phụ thuộc scanStep===3. E00627 → H00776. Tra nơi truyền E00550. */ onClick={()=>patchSession({step:2})}>
               Quay lại đối chiếu
             </MotionButton>
             {!confirmOverwrite&&(
@@ -1031,7 +1185,7 @@ export default function RentalContractScanPanel({
                 type="button"
                 className="p-button primary"
                 disabled={!textToApply.trim()}
-                onClick={handleApplyClick}
+                /* khóa khi !textToApply.trim() · hiển thị phụ thuộc !confirmOverwrite · xét !textToApply.trim() · cập nhật qua setConfirmOverwrite. E00628 → H00791. Tra nơi truyền E00551. */ onClick={handleApplyClick}
               >
                 <CheckCircle2 size={15}/>
                 <span>Áp dụng văn bản cho phòng {roomNumber}</span>

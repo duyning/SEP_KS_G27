@@ -1,3 +1,12 @@
+/*
+ * Module Gói chủ trọ và quản trị · Web React.
+ * Cung cấp thành phần giao diện xử lý gói sử dụng.
+ * Phụ thuộc nội bộ gồm «admin-plan-helpers.js», «Modal.jsx», «subscription-helpers.js».
+ * Được tham chiếu từ «AdminHostPlansPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «PlanModeIcon», «RevokeSubscriptionDialog».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * RevokeSubscriptionDialog.jsx · F00279 · docs/modules/M07.md. Các thao tác có thể đi qua A00157.
+ */
 import {
   AlertCircle,
   AlertTriangle,
@@ -12,12 +21,23 @@ import Modal from '../common/Modal.jsx';
 import { SUBSCRIPTION_FEATURE_META } from '../subscription/subscription-helpers.js';
 import { formatHostValidity, initialsOf } from './admin-plan-helpers.js';
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «type === 'LEGACY'», «type === 'PAID'».
+ * Nhận «{ type }» từ bên gọi.
+ * Trả về cây giao diện cho React render.
+ */
 function PlanModeIcon({ type }) {
   if (type === 'LEGACY') return <ShieldCheck size={15} aria-hidden="true" />;
   if (type === 'PAID') return <Package size={15} aria-hidden="true" />;
   return <Layers size={15} aria-hidden="true" />;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «!host», «isLegacy», «busy».
+ * Nhận «{ host, busy, serverError, onConfirm, onClose, }» từ bên gọi.
+ * Điểm gọi chính gồm «formatHostValidity», «filter», «map», «initialsOf», «activeFeatureLabels.join».
+ * Trả về cây giao diện cho React render.
+ */
 export default function RevokeSubscriptionDialog({
   host,
   busy,
@@ -40,14 +60,14 @@ export default function RevokeSubscriptionDialog({
       maxWidth="490px"
       className="ahp-modal ahp-revoke-modal"
       closeDisabled={busy}
-      onClose={() => { if (!busy) onClose(); }}
+      /* onClose của Modal chuyển tới onClose. E01262. Tra nơi truyền E02652. */ onClose={() => { if (!busy) onClose(); }}
       footer={
         <div className="ahp-modal-footer">
           <button
             type="button"
             className="ahp-btn ahp-btn-secondary"
             disabled={busy}
-            onClick={onClose}
+            /* «Hủy bỏ» · khóa khi busy. E01263. Tra nơi truyền E02652. */ onClick={onClose}
           >
             Hủy bỏ
           </button>
@@ -55,7 +75,7 @@ export default function RevokeSubscriptionDialog({
             type="button"
             className="ahp-btn ahp-btn-danger"
             disabled={busy}
-            onClick={() => onConfirm(host)}
+            /* khóa khi busy. E01264. Tra nơi truyền E02651. Đích có thể có A00157. */ onClick={() => onConfirm(host)}
           >
             {busy && <Loader2 size={15} className="ahp-spin" aria-hidden="true" />}
             <span>{busy ? 'Đang thu hồi…' : 'Xác nhận thu hồi'}</span>

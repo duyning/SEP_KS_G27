@@ -1,9 +1,19 @@
+/*
+ * Module Khởi chạy, giao diện chung và kiểm thử · Mobile Expo.
+ * Cung cấp thành phần giao diện xử lý tìm kiếm.
+ * Phụ thuộc nội bộ gồm «tokens.ts», «animated-pressable.tsx».
+ * Được tham chiếu từ «community.tsx», «explore.tsx», «tenant-home.tsx». Tra cứu thêm trong tài liệu đường gọi hàm.
+ * Điểm đọc đầu tiên gồm «HomeSearchBarProps», «HomeSearchBar».
+ * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
+ * home-search-bar.tsx · F01037 · docs/modules/M04.md.
+ */
 import { useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { authColors, authSpacing } from '@/components/auth/tokens';
 import { AnimatedPressable } from './animated-pressable';
 
+/* Khai báo cấu trúc dữ liệu dùng cho tìm kiếm. */
 interface HomeSearchBarProps {
   query: string;
   onChangeQuery: (text: string) => void;
@@ -14,6 +24,12 @@ interface HomeSearchBarProps {
   compact?: boolean;
 }
 
+/*
+ * Các điều kiện ảnh hưởng đến kết quả gồm «activeFilterCount > 0».
+ * Nhận «giá trị theo khai báo» từ bên gọi.
+ * Điểm gọi chính gồm «useState».
+ * Trả về cây giao diện cho React render.
+ */
 export function HomeSearchBar({
   query,
   onChangeQuery,
@@ -23,15 +39,16 @@ export function HomeSearchBar({
   placeholder = 'Tên phòng, nhà trọ, địa chỉ...',
   compact = false,
 }: HomeSearchBarProps) {
+  /* Trạng thái «focused» được cập nhật qua «setFocused». */
   const [focused, setFocused] = useState(false);
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
       <View style={[styles.inputCard, compact && styles.inputCardCompact, focused && { borderColor: authColors.primary }]}>
         <Feather name="search" size={18} color={authColors.textMuted} style={styles.searchIcon} />
         <TextInput
-          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} value={query}
-          onChangeText={onChangeQuery}
-          onSubmitEditing={onSubmitSearch}
+          /* «placeholder» · cập nhật qua setFocused. E04751. Setter cục bộ, xem effect khi giá trị đổi. */ onFocus={() => setFocused(true)} /* «placeholder» · cập nhật qua setFocused. E04752. Setter cục bộ, xem effect khi giá trị đổi. */ onBlur={() => setFocused(false)} value={query}
+          /* «placeholder» · điểm xử lý onChangeQuery. E04753. Tra nơi truyền E03679, E03712. */ onChangeText={onChangeQuery}
+          /* «placeholder» · điểm xử lý onSubmitSearch. E04754. Tra nơi truyền E03680, E03713. */ onSubmitEditing={onSubmitSearch}
           placeholder={placeholder}
           placeholderTextColor={authColors.placeholder}
           returnKeyType="search"
@@ -43,7 +60,7 @@ export function HomeSearchBar({
         />
         {query.length > 0 && (
           <AnimatedPressable
-            onPress={() => onChangeQuery('')}
+            /* hiển thị phụ thuộc query.length > 0. E04755. Tra nơi truyền E03679, E03712. */ onPress={() => onChangeQuery('')}
             style={styles.clearButton}
             accessibilityLabel="Xóa tìm kiếm"
           >
@@ -53,7 +70,7 @@ export function HomeSearchBar({
       </View>
 
       <AnimatedPressable
-        onPress={onOpenFilter}
+        /* onPress của AnimatedPressable chuyển tới onOpenFilter. E04756. Tra nơi truyền E03681, E03714. */ onPress={onOpenFilter}
         style={[styles.filterButton, compact && styles.filterButtonCompact, activeFilterCount > 0 && styles.filterButtonActive]}
         accessibilityLabel="Mở bộ lọc tìm kiếm"
       >
