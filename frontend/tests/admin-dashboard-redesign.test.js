@@ -69,7 +69,7 @@ test('buildDonutSegments handles total === 0 and empty roles safely without NaN'
   }
 });
 
-test('admin pages keep the sidebar and render content without a breadcrumb trail', async () => {
+test('admin, staff and host pages keep their sidebars without a breadcrumb trail', async () => {
   const { createServer } = await import('vite');
   const { createElement: h } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
@@ -79,7 +79,9 @@ test('admin pages keep the sidebar and render content without a breadcrumb trail
     const { default: PortalLayout } = await server.ssrLoadModule('/src/layouts/PortalLayout.jsx');
     const { AuthProvider } = await server.ssrLoadModule('/src/context/AuthContext.jsx');
     const { screens } = await server.ssrLoadModule('/src/routing/screens.js');
-    const pages = screens.filter(screen => screen.portal === 'admin');
+    const { hostFeatureForPath } = await server.ssrLoadModule('/src/components/subscription/subscription-helpers.js');
+    const portals = { admin: 'Admin Portal', host: 'Room Host Portal', staff: 'Staff Portal' };
+    const pages = screens.filter(screen => Object.hasOwn(portals, screen.portal));
     assert.ok(pages.some(screen => screen.path === '/admin/host-plans'));
     for (const screen of pages) {
       const queries = screen.path === '/admin' ? ['', '?view=accounts', '?view=activity'] : [''];
@@ -88,8 +90,8 @@ test('admin pages keep the sidebar and render content without a breadcrumb trail
         const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [url] },
           h(AuthProvider, null, h(PortalLayout, { screen }, h('article', null, screen.title)))));
         assert.doesNotMatch(html, /aria-label="Đường dẫn"/, url);
-        assert.match(html, /aria-label="Điều hướng Admin Portal"/, url);
-        assert.match(html, /<main\b[^>]*><article>/, url);
+        assert.ok(html.includes(`aria-label="Điều hướng ${portals[screen.portal]}"`), url);
+        if (!hostFeatureForPath(screen.path)) assert.match(html, /<main\b[^>]*><article>/, url);
       }
     }
   } finally {

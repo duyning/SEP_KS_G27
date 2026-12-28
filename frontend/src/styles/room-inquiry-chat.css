@@ -1,0 +1,641 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Định nghĩa giao diện cho:
+ * - Nút "Nhắn tin" trên trang chi tiết phòng trọ.
+ * - Thẻ xem trước phòng đang đính kèm ("Phòng đang đính kèm · Chưa gửi") trong composer.
+ * - Gợi ý câu hỏi nhanh (QuickQuestionChips).
+ * - Thẻ tin nhắn phòng trọ (RoomMessageCard) dùng chung cho Người thuê & Chủ trọ.
+ * - Thanh quay lại phòng & nhãn khách hỏi phòng trong Host Portal.
+ */
+
+/* 1. Nút "Nhắn tin với chủ trọ" trên trang chi tiết phòng */
+.prototype-detail .rtd-contact .rtd-message-host-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #0F766E;
+  border-radius: 12px;
+  background: #0F766E;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.prototype-detail .rtd-contact .rtd-message-host-btn:hover:not(:disabled) {
+  background: #115E59;
+  border-color: #115E59;
+}
+.prototype-detail .rtd-contact .rtd-message-host-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.prototype-detail .rtd-contact .rtd-contact-owner-manage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #99F6E4;
+  border-radius: 12px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-weight: 700;
+  text-decoration: none;
+}
+.prototype-detail .rtd-contact .rtd-contact-owner-manage:hover {
+  background: #E6F5F1;
+}
+.prototype-detail .btn-mobile-message {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #0F766E;
+  border-radius: 10px;
+  background: #0F766E;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 2. Thanh quay lại phòng trong header khung trò chuyện */
+.ric-back-to-room {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid #CCFBF1;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ric-back-to-room:hover {
+  background: #E6F5F1;
+  border-color: #0D9488;
+}
+
+/* 3. Thẻ "Phòng đang đính kèm · Chưa gửi" trong khu vực soạn tin */
+.ric-composer-preview {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  border: 1px solid #0D9488;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ric-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ric-preview-labels {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ric-preview-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F766E;
+}
+.ric-preview-unsent-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ric-preview-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+.ric-preview-remove:hover {
+  background: #CCFBF1;
+  color: #0F172A;
+}
+.ric-preview-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ric-preview-thumb {
+  width: 72px;
+  height: 54px;
+  flex: none;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #E2E8F0;
+  color: #64748B;
+  display: grid;
+  place-items: center;
+}
+.ric-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ric-preview-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ric-preview-room-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ric-preview-prop-name {
+  font-size: 12px;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ric-preview-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  color: #64748B;
+}
+.ric-preview-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ric-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 2px;
+}
+.ric-preview-price {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F766E;
+}
+.ric-preview-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0F766E;
+  text-decoration: none;
+}
+.ric-preview-link:hover {
+  text-decoration: underline;
+}
+
+/* 4. Gợi ý câu hỏi nhanh (Quick Question Chips) */
+.ric-quick-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ric-quick-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748B;
+  margin-right: 2px;
+}
+.ric-quick-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ric-quick-chip:hover:not(:disabled) {
+  background: #F0FDFA;
+  border-color: #0F766E;
+  color: #0F766E;
+}
+
+/* 5. RoomMessageCard dạng NGANG NHỎ GỌN trong lịch sử trò chuyện (Shared Host & Tenant) */
+.ric-msg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(360px, 84%);
+  min-width: 0;
+}
+
+.rhc-bubble {
+  width: 100%;
+  max-width: 356px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  color: #0F172A;
+}
+
+.rhc-bubble.is-own {
+  border-color: #0F766E;
+}
+
+.rhc-bubble.is-compact {
+  max-width: 318px;
+}
+
+.rhc-bubble.is-unavailable {
+  opacity: 0.9;
+}
+
+.rhc-card-link,
+.rhc-card-static {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.rhc-card-link:hover {
+  background: #F8FAFC;
+}
+
+.rhc-thumb {
+  flex: none;
+  width: 86px;
+  height: 76px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #F1F5F9;
+  color: #64748B;
+  display: grid;
+  place-items: center;
+}
+
+.rhc-bubble.is-compact .rhc-thumb {
+  width: 78px;
+  height: 68px;
+}
+
+.rhc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rhc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rhc-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rhc-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rhc-open-icon {
+  flex: none;
+  color: #0F766E;
+}
+
+.rhc-property {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rhc-meta {
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rhc-price-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.rhc-price {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0F766E;
+}
+
+.rhc-status-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rhc-status-tag.is-warn { background: #FEF3C7; color: #B45309; }
+.rhc-status-tag.is-info { background: #DBEAFE; color: #1D4ED8; }
+.rhc-status-tag.is-danger { background: #FEE2E2; color: #B91C1C; }
+
+.rhc-unavailable-bar {
+  padding: 5px 12px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-top: 1px solid #FEE2E2;
+}
+
+.rhc-message-part {
+  padding: 9px 13px;
+  background: #EDF1F5;
+  color: #0F172A;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rhc-bubble.is-own .rhc-message-part {
+  background: #0F766E;
+  color: #FFFFFF;
+}
+
+.rhc-message-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rhc-message-time {
+  align-self: flex-end;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+/* Hành động nhanh phía trên composer cho Chủ trọ + Input pill & Emoji */
+.msg-host-quick-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.msg-quick-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.msg-quick-action-btn:hover:not(:disabled) {
+  background: #F0FDFA;
+  border-color: #0F766E;
+  color: #0F766E;
+}
+
+.msg-input-pill,
+.fc-input-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 1px 5px 1px 0;
+  border: 1px solid #CBD5E1;
+  border-radius: 22px;
+  background: #F8FAFC;
+}
+.msg-input-pill:focus-within,
+.fc-input-pill:focus-within {
+  border-color: var(--ui-primary, #0F766E);
+  box-shadow: 0 0 0 1px var(--ui-primary, #0F766E);
+  background: #FFFFFF;
+}
+:root .msg-compose-row .msg-input-pill > textarea,
+:root .msg-compose-row .msg-input-pill > textarea:focus,
+:root .fc-compose-row .fc-input-pill > textarea {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 10px 0 10px 14px;
+  line-height: 20px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* Hiển thị viền focus trên khung chung. Giữ viền bàn phím riêng của nút biểu cảm. */
+@layer service-foundations {
+  :root .msg-compose-row .msg-input-pill > textarea:focus-visible,
+  :root .fc-compose-row .fc-input-pill > textarea:focus-visible {
+    outline: none !important;
+  }
+}
+
+:is(.hmsg-workspace, .tm-workspace) .msg-compose-row:has(> .msg-input-pill) > button {
+  margin-bottom: 2px;
+}
+
+.msg-emoji-wrap {
+  position: relative;
+  flex: none;
+}
+.msg-emoji-btn {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #64748B;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.msg-emoji-btn:hover:not(:disabled),
+.msg-emoji-btn.is-active {
+  background: #E6F7F4;
+  color: #0F766E;
+}
+.msg-emoji-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  z-index: 20;
+}
+.msg-emoji-popover button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+}
+.msg-emoji-popover button:hover {
+  background: #F0FDFA;
+}
+
+.msg-compose-row > .msg-send-round {
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+}
+
+/* 6. Nhãn "Hỏi phòng" trong danh sách hội thoại Host & Tenant */
+.ric-inquiry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #E6F5F1;
+  color: #0F766E;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ric-inquiry-room-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0F766E;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 7. Bản nháp hội thoại mới (chưa từng nhắn tin với chủ trọ) */
+.ric-draft-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 20px;
+  gap: 8px;
+  color: #475569;
+  margin: auto 0;
+}
+.ric-draft-welcome-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #E6F5F1;
+  color: #0F766E;
+  display: grid;
+  place-items: center;
+}
+.ric-draft-welcome h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+  color: #0F172A;
+}
+.ric-draft-welcome p {
+  margin: 0;
+  max-width: 400px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 767px) {
+  .ric-msg-stack {
+    max-width: 92%;
+  }
+  .ric-preview-thumb {
+    width: 60px;
+    height: 46px;
+  }
+  .ric-back-to-room span {
+    display: none;
+  }
+}

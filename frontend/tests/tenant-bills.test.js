@@ -100,6 +100,15 @@ test('proof image signature validation verifies magic bytes, MIME, and 5MB cap',
   assert.equal(validateProofImageSignature(pngHeader, 'image/png', 6 * 1024 * 1024).valid, false);
 });
 
+test('the public menu and direct bills route share the tenant contract check', () => {
+  const layout = readSrc('src/layouts/PortalLayout.jsx');
+  const navbar = readSrc('src/components/layout/PublicNavbar.jsx');
+
+  assert.match(layout, /<TenantBillingProvider billsPage=\{screen\.kind === 'tenantBills'\}>[\s\S]*?<PublicNavbar \/>[\s\S]*?<\/TenantBillingProvider>/);
+  assert.match(navbar, /const canViewBills = useTenantBillingAccess\(\)/);
+  assert.match(navbar, /\{canViewBills && \(\s*<li>\s*<NavLink [^>]*to="\/my-bills"/);
+});
+
 test('tenant bills CSS and components enforce centered 55/45 modal, zero !important hacks, and renamed menu', () => {
   const css = readSrc('src/styles/tenant-bills.css');
   const navbar = readSrc('src/components/layout/PublicNavbar.jsx');

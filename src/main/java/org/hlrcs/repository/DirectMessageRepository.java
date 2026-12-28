@@ -32,6 +32,11 @@ public interface DirectMessageRepository extends JpaRepository<DirectMessage,Lon
      */
     Optional<DirectMessage> findFirstByConversation_IdOrderBySequenceNumberDesc(Long id);
     /*
+     * Tra cứu tin nhắn hỏi phòng gần nhất (ROOM_CARD hoặc PROPERTY_CARD) trong hội thoại
+     * để hiển thị ngữ cảnh phòng đang quan tâm trong danh sách hội thoại của chủ trọ.
+     */
+    Optional<DirectMessage> findFirstByConversation_IdAndContextKindInOrderBySequenceNumberDesc(Long id, Collection<String> contextKinds);
+    /*
      * Xử lý «history» trong phạm vi tin nhắn.
      * Đầu vào gồm «id» · định danh (Long), «before» (long), «page» · trang kết quả (Pageable).
      * Trả về «List<DirectMessage>».

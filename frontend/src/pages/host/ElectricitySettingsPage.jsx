@@ -12,7 +12,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
-  ChevronRight,
   History,
   Info,
   LoaderCircle,
@@ -233,15 +232,6 @@ export default function ElectricitySettingsPage() {
 
   return (
     <div className="ut-page is-settings">
-      {/* Breadcrumb */}
-      <nav className="ut-breadcrumb" aria-label="Đường dẫn">
-        <Link /* «Điện» · Đích theo to. E02695 → H03528. */ to={utilitiesPath('electricity', { propertyId: activePropertyId, month: returnMonth || undefined })}>
-          Điện
-        </Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Cấu hình giá điện</span>
-      </nav>
-
       {/* Main 2-column configuration card matching reference */}
       <section className="ut-ref-settings-card">
         <header className="ut-ref-settings-head">

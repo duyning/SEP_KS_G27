@@ -13,7 +13,6 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
-  ChevronRight,
   Clock3,
   FileSearch,
   Info,
@@ -392,26 +391,6 @@ export default function PropertyApplicationStatusPage({
 
   return (
     <div className="pas-root" data-status={status}>
-      {/* BREADCRUMB */}
-      <nav className="pas-breadcrumb" aria-label="Đường dẫn trang">
-        <Link /* «Quản lý nhà trọ» · Đích «/host/property». E01962. */ to="/host/property">Quản lý nhà trọ</Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        {onRegisterAnother ? (
-          <button
-            type="button"
-            className="pas-breadcrumb-link"
-            /* khóa khi checkingNew || propertyQuotaReached · hiển thị phụ thuộc nhánh của onRegisterAnother · xét checkingNew || propertyQuotaReached · có thể gọi GET /api/host/property-registrations/eligibility · cập nhật qua setCheckingNew, setRegisterAnotherError. E01963 → H01585. Tra nơi truyền E02018, E02735. Đích có thể có A00271. */ onClick={handleRegisterAnotherClick}
-            disabled={checkingNew || propertyQuotaReached}
-          >
-            {propertyQuotaReached ? 'Đã đạt hạn mức nhà trọ' : 'Đăng ký nhà trọ'}
-          </button>
-        ) : (
-          <Link /* «Đăng ký nhà trọ» · Đích «/host/property/new?mode=create» · hiển thị phụ thuộc nhánh của onRegisterAnother. E01964. */ to="/host/property/new?mode=create">Đăng ký nhà trọ</Link>
-        )}
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Theo dõi hồ sơ</span>
-      </nav>
-
       {/* PAGE HEADER */}
       <header className="pas-page-header">
         <div className="pas-page-header-copy">

@@ -5,7 +5,9 @@ import { BrandIcon, BRAND } from '../brand/index.js';
 import { CommunitySupportLinks } from '../CommunityFooter.jsx';
 import HostRegistrationBanner from '../HostRegistrationBanner.jsx';
 import NotificationBell from '../NotificationBell.jsx';
+import ChatInboxDropdown from '../chat/ChatInboxDropdown.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useTenantBillingAccess } from '../../context/TenantBillingAccess.jsx';
 import { useFavorites } from '../../context/FavoritesContext.jsx';
 import { useToast } from '../PortalUI.jsx';
 import { landingFor, roleLabels } from '../../routing/screens.js';
@@ -18,6 +20,7 @@ const links = [
 
 export default function PublicNavbar() {
   const { user, logout } = useAuth();
+  const canViewBills = useTenantBillingAccess();
   const savedCount = useFavorites()?.total ?? 0;
   const notify = useToast();
   const navigate = useNavigate();
@@ -98,7 +101,7 @@ export default function PublicNavbar() {
                   </NavLink>
                 </li>
               ))}
-              {user && (
+              {canViewBills && (
                 <li>
                   <NavLink className="nav-item" to="/my-bills" onClick={closeMenu}>
                     Hóa đơn &amp; thanh toán
@@ -125,6 +128,7 @@ export default function PublicNavbar() {
           </nav>
 
           <div className="nav-actions site-nav-actions">
+            {user && !['ADMIN', 'STAFF'].includes(user.role) && <ChatInboxDropdown portal="public" />}
             {user && <NotificationBell />}
             <NavLink className="btn-wishlist-top site-favorite" to="/favorites"
               aria-label={`Phòng yêu thích, ${savedCount} phòng đã lưu`} title="Phòng yêu thích" onClick={closeMenu}>

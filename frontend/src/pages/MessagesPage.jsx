@@ -7,8 +7,8 @@
  * Sự kiện UI và điều kiện tại từng điểm gắn được liệt kê trong docs/UI_EVENT_MAPPING.md.
  * MessagesPage.jsx · F00469 · docs/modules/M13.md. Mở qua /messages. USER, ROOM_HOST, STAFF, ADMIN. Các thao tác có thể đi qua A00222.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -30,8 +30,10 @@ import IncidentDetailDrawer from '../components/messaging/IncidentDetailDrawer.j
 import TenantConversationSidebar from './tenant/messages/components/TenantConversationSidebar.jsx';
 import TenantConversationDetails from './tenant/messages/components/TenantConversationDetails.jsx';
 import MyIncidentReportsDrawer from './tenant/messages/components/MyIncidentReportsDrawer.jsx';
+import { buildInquiryDraftKey, roomCardToReference } from '../components/messaging/room-inquiry-helpers.js';
 import '../styles/messaging.css';
 import '../styles/tenant-messages.css';
+import '../styles/room-inquiry-chat.css';
 
 const IN_PROGRESS_STATUSES = new Set(['ACKNOWLEDGED', 'IN_PROGRESS', 'WAITING_CONFIRMATION']);
 
@@ -141,12 +143,17 @@ export function buildTenantConversationLists(landlordContacts = [], directItems 
  */
 export default function MessagesPage() {
   const chat = useMessaging();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
   const selectedConvId = Number(params.get('conversation')) || null;
   const selectedGroupId = Number(params.get('group')) || null;
   const paramIncidentId = Number(params.get('incident')) || null;
   const inviteToken = params.get('invite') || '';
+  const queryPropertyId = Number(params.get('propertyId')) || null;
+  const queryRoomTypeId = Number(params.get('roomTypeId')) || null;
+  const queryReturnUrl = params.get('returnUrl') || '';
 
   /* Trạng thái «filter» được cập nhật qua «setFilter». */
   const [filter, setFilter] = useState('ALL');
@@ -198,11 +205,74 @@ export default function MessagesPage() {
   const [banner, setBanner] = useState({ tone: '', text: '' });
   /* Trạng thái «openingLandlordId» được cập nhật qua «setOpeningLandlordId». K02357 · Nơi đặt lại gồm handleOpenLandlord. */
   const [openingLandlordId, setOpeningLandlordId] = useState(null);
+  /* Trạng thái hỏi phòng dạng bản nháp (khi chưa có conversationId với chủ trọ). */
+  const [draftInquiry, setDraftInquiry] = useState(null);
+  const [returnToRoomUrl, setReturnToRoomUrl] = useState('');
 
   /* Giữ «openedRecipientRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const openedRecipientRef = useRef('');
   /* Giữ «acceptedInviteRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const acceptedInviteRef = useRef('');
+  const consumedInquiryRef = useRef(null);
+
+  // Đọc chat mới nhất nhưng không chạy lại thao tác điều hướng khi setReference cập nhật chat.
+  const applyPreparedRoomInquiry = useEffectEvent(
+    (prepared, propertyId, roomTypeId, returnUrl) => {
+      if (!prepared?.roomCard) return;
+      const safeReturn =
+        typeof returnUrl === 'string' && returnUrl.startsWith('/')
+          ? returnUrl
+          : prepared.roomCard.publicDetailUrl || '';
+      setReturnToRoomUrl(safeReturn);
+      const ref = roomCardToReference(prepared.roomCard);
+
+      if (prepared.conversationId) {
+        setDraftInquiry(null);
+        if (ref) chat.setReference(prepared.conversationId, ref);
+        navigate(`/messages?conversation=${prepared.conversationId}`, { replace: true, state: null });
+      } else {
+        const draftKey = buildInquiryDraftKey(chat.user?.userId, prepared.host?.id, null);
+        if (ref) chat.setReference(draftKey, ref);
+        setDraftInquiry({
+          host: prepared.host,
+          propertyId: Number(propertyId),
+          roomTypeId: roomTypeId ? Number(roomTypeId) : null,
+          roomCard: prepared.roomCard,
+          returnUrl: safeReturn,
+        });
+        navigate('/messages', { replace: true, state: null });
+      }
+    }
+  );
+
+  const incoming = location.state?.roomInquiry;
+  useEffect(() => {
+    // Mỗi lần mở từ trang chi tiết phòng chỉ dùng dữ liệu đã chuẩn bị một lần.
+    if (incoming?.prepared) {
+      if (consumedInquiryRef.current === location.key) return;
+      consumedInquiryRef.current = location.key;
+      applyPreparedRoomInquiry(incoming.prepared, incoming.propertyId, incoming.roomTypeId, incoming.returnUrl);
+      return;
+    }
+
+    // Sau đăng nhập, khôi phục từ URL và hủy yêu cầu nếu người dùng rời trang.
+    if (!queryPropertyId) return;
+    const c = new AbortController();
+    messagingApi
+      .prepareRoomInquiry(queryPropertyId, queryRoomTypeId, c.signal)
+      .then(prepared => {
+        if (!c.signal.aborted) {
+          applyPreparedRoomInquiry(prepared, queryPropertyId, queryRoomTypeId, queryReturnUrl);
+        }
+      })
+      .catch(err => {
+        if (!c.signal.aborted) {
+          setBanner({ tone: 'danger', text: err.message || 'Không thể mở khung nhắn tin về phòng này.' });
+          navigate('/messages', { replace: true, state: null });
+        }
+      });
+    return () => c.abort();
+  }, [location.key, incoming, queryPropertyId, queryRoomTypeId, queryReturnUrl, navigate]);
 
   useEffect(() => {
     document.title = 'Tin nhắn | NestHub';
@@ -474,8 +544,8 @@ export default function MessagesPage() {
     ? `Chủ trọ · ${matchedLandlordForDirect.propertyName}${matchedLandlordForDirect.roomNumber ? ` · Phòng ${matchedLandlordForDirect.roomNumber}` : ''}`
     : 'Hội thoại cá nhân';
 
-  const hasSelection = Boolean(selectedConvId || selectedGroupId);
-  const showRightPanel = infoOpen && hasSelection;
+  const hasSelection = Boolean(selectedConvId || selectedGroupId || draftInquiry);
+  const showRightPanel = infoOpen && Boolean(selectedConvId || selectedGroupId);
 
   return (
     <main className={`tm-page${hasSelection ? ' has-selection' : ''}`}>
@@ -534,8 +604,8 @@ export default function MessagesPage() {
           directError={directInbox.error}
           openingLandlordId={openingLandlordId}
           /* xét convId · có thể gọi POST /api/messaging/conversations · cập nhật qua setParams, setOpeningLandlordId, setBanner. E02547 → H02047. Đích có thể có A00222. */ onOpenLandlord={handleOpenLandlord}
-          /* cập nhật qua setParams. E02548. */ onSelectGroup={gid => setParams({ group: String(gid) })}
-          /* cập nhật qua setParams. E02549. */ onSelectConversation={cid => setParams({ conversation: String(cid) })}
+          /* cập nhật qua setParams. E02548. */ onSelectGroup={gid => { setDraftInquiry(null); setReturnToRoomUrl(''); setParams({ group: String(gid) }); }}
+          /* cập nhật qua setParams. E02549. */ onSelectConversation={cid => { setDraftInquiry(null); setReturnToRoomUrl(''); setParams({ conversation: String(cid) }); }}
         />
 
         {/* Column 2: Chat Workspace */}
@@ -558,6 +628,7 @@ export default function MessagesPage() {
               key={`tenant-conv-${selectedConvId}`}
               id={selectedConvId}
               peerSubtitle={directPeerSubtitle}
+              returnToRoomUrl={returnToRoomUrl}
               /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setParams. E02555. Setter cục bộ, xem effect khi giá trị đổi. */ onBack={() => setParams({})}
               /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setDirectConv. E02556. Setter cục bộ, xem effect khi giá trị đổi. */ onConversationLoaded={setDirectConv}
               /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setOpenIncidentId. E02557. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}
@@ -566,6 +637,23 @@ export default function MessagesPage() {
               /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setReportModal. E02558. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenReportModal={propId => setReportModal({ open: true, propertyId: propId })}
               infoOpen={infoOpen}
               /* hiển thị phụ thuộc nhánh của selectedConvId · cập nhật qua setInfoOpen. E02559. Setter cục bộ, xem effect khi giá trị đổi. */ onToggleInfo={() => setInfoOpen(v => !v)}
+            />
+          ) : draftInquiry ? (
+            <MessageThread
+              key={`tenant-draft-${draftInquiry.host?.id || 'new'}`}
+              id={null}
+              draftInquiry={draftInquiry}
+              peerSubtitle={`Chủ trọ · ${draftInquiry.roomCard?.propertyName || 'Hỏi thông tin phòng'}`}
+              returnToRoomUrl={returnToRoomUrl || draftInquiry.returnUrl || ''}
+              onBack={() => { setDraftInquiry(null); setReturnToRoomUrl(''); }}
+              onInquiryCreated={sent => {
+                setDraftInquiry(null);
+                if (sent?.conversation?.id) {
+                  setParams({ conversation: String(sent.conversation.id) }, { replace: true });
+                }
+                refreshAll();
+              }}
+              canReportIncident={false}
             />
           ) : (
             <section className="tm-welcome">

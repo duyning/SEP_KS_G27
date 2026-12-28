@@ -8,12 +8,11 @@
  * RoomBillingPage.jsx · F00222 · docs/modules/M02.md. Các thao tác có thể đi qua A00315, A00326, A00313, A00314.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Building2,
-  ChevronRight,
   Clock,
   LoaderCircle,
   Zap,
@@ -903,18 +902,6 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   const content = (
     <section className="hb-page" aria-label="Hóa đơn và công nợ">
-      {!standalone && (
-        <nav className="hb-breadcrumb" aria-label="Điều hướng phân cấp">
-          <Link /* «Quản lý nhà trọ» · Đích theo to · hiển thị phụ thuộc !standalone. E00664. */ to={`/host/rooms?propertyId=${propertyId}`} className="hb-crumb-link">
-            Quản lý nhà trọ
-          </Link>
-          <ChevronRight size={14} aria-hidden="true" />
-          <span aria-current="page" className="hb-crumb-current">
-            Hóa đơn &amp; công nợ
-          </span>
-        </nav>
-      )}
-
       {/* 1. PAGE HEADER (Export only — bulk create CTA lives cleanly at table level) */}
       <BillingPageHeader
         canExport={Boolean(selectedMonth && bills.length > 0)}

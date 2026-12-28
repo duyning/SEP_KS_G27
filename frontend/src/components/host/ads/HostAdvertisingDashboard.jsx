@@ -55,6 +55,7 @@ export default function HostAdvertisingDashboard() {
 
   // Dữ liệu ảnh & đường dẫn tin đăng công khai cho từng nhà trọ / loại phòng
   const [propertyMetaMap, setPropertyMetaMap] = useState({});
+  const [propertyMetaLoaded, setPropertyMetaLoaded] = useState(false);
   const [hostBlobThumbs, setHostBlobThumbs] = useState({});
 
   // Trạng thái tab, bộ lọc riêng từng tab, tìm kiếm nhanh & phân trang
@@ -69,7 +70,15 @@ export default function HostAdvertisingDashboard() {
   const [busyCampaignId, setBusyCampaignId] = useState(null);
   const [pauseTarget, setPauseTarget] = useState(null);
   const [checkoutConfig, setCheckoutConfig] = useState(null);
-  const [detailState, setDetailState] = useState({ open: false, loading: false, data: null });
+  const [detailState, setDetailState] = useState({
+    open: false,
+    loading: false,
+    campaignId: null,
+    data: null,
+    error: '',
+  });
+  const detailRequestVersionRef = useRef(0);
+  const detailAbortRef = useRef(null);
 
   // Đồng hồ dùng chung toàn trang (cập nhật mỗi 60 giây để tính lại thanh tiến trình & phát hiện hết hạn)
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -134,6 +143,7 @@ export default function HostAdvertisingDashboard() {
             defaultDetailUrl: homeDetailUrl(p),
             roomTypeUrls,
             roomTypeImages,
+            eligible: true,
           };
         }
       }
@@ -148,6 +158,7 @@ export default function HostAdvertisingDashboard() {
             defaultDetailUrl: null,
             roomTypeUrls: {},
             roomTypeImages: {},
+            eligible: Boolean(rec.verified && !rec.reverificationRequired && rec.displayStatus === 'ACTIVE'),
           };
         } else if (!meta[rec.propertyId].address && rec.address) {
           meta[rec.propertyId].address = rec.address;
@@ -170,6 +181,7 @@ export default function HostAdvertisingDashboard() {
       }
 
       setPropertyMetaMap(meta);
+      setPropertyMetaLoaded(true);
     });
 
     return () => {
@@ -211,21 +223,32 @@ export default function HostAdvertisingDashboard() {
     }
   }, [campaigns, nowMs, loadDashboardData]);
 
-  // Hỗ trợ mở thẳng modal chi tiết từ thông báo (?campaignId=...)
+  // Hỗ trợ mở thẳng modal chi tiết từ thông báo (?campaignId=...) kèm chống race condition khi chuyển chiến dịch liên tục
   const queryCampaignId = searchParams.get('campaignId');
-  const openCampaignDetail = useCallback(
-    async campaignId => {
-      setDetailState({ open: true, loading: true, data: null });
-      try {
-        const data = await advertisementApi.getMyCampaignDetail(campaignId);
-        setDetailState({ open: true, loading: false, data });
-      } catch (err) {
-        setDetailState({ open: false, loading: false, data: null });
-        notify?.(err.message || 'Không thể tải chi tiết chiến dịch.', 'error');
-      }
-    },
-    [notify]
-  );
+  const openCampaignDetail = useCallback(async campaignId => {
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const version = ++detailRequestVersionRef.current;
+
+    setDetailState({ open: true, loading: true, campaignId, data: null, error: '' });
+    try {
+      const data = await advertisementApi.getMyCampaignDetail(campaignId, controller.signal);
+      if (controller.signal.aborted || version !== detailRequestVersionRef.current) return;
+      setDetailState({ open: true, loading: false, campaignId, data, error: '' });
+    } catch (err) {
+      if (controller.signal.aborted || version !== detailRequestVersionRef.current) return;
+      setDetailState({
+        open: true,
+        loading: false,
+        campaignId,
+        data: null,
+        error: err.message || 'Không thể tải thông tin chiến dịch.',
+      });
+    }
+  }, []);
+
+  useEffect(() => () => detailAbortRef.current?.abort(), []);
 
   useEffect(() => {
     if (queryCampaignId && !Number.isNaN(Number(queryCampaignId))) {
@@ -234,7 +257,9 @@ export default function HostAdvertisingDashboard() {
   }, [queryCampaignId, openCampaignDetail]);
 
   const closeCampaignDetail = () => {
-    setDetailState({ open: false, loading: false, data: null });
+    detailAbortRef.current?.abort();
+    detailRequestVersionRef.current += 1;
+    setDetailState({ open: false, loading: false, campaignId: null, data: null, error: '' });
     if (queryCampaignId) {
       const next = new URLSearchParams(searchParams);
       next.delete('campaignId');
@@ -636,12 +661,24 @@ export default function HostAdvertisingDashboard() {
       <AdvertisingCampaignDetailModal
         open={detailState.open}
         loading={detailState.loading}
+        error={detailState.error}
         detailData={detailState.data}
         nowMs={nowMs}
         thumbnailUrl={detailThumb}
         propertyAddress={detailAddress}
+        targetEligible={
+          !propertyMetaLoaded ||
+          !detailCampaign ||
+          propertyMetaMap[detailCampaign.targetId]?.eligible === true
+        }
+        actionBusy={detailCampaign != null && busyCampaignId === detailCampaign.campaignId}
         onClose={closeCampaignDetail}
+        onRetry={() => {
+          if (detailState.campaignId) void openCampaignDetail(detailState.campaignId);
+        }}
         onRenew={openRenewModal}
+        onResume={c => void handleResume(c)}
+        onReAdvertise={openReAdvertiseModal}
       />
 
       {/* HỘP THOẠI XÁC NHẬN TẠM DỪNG */}

@@ -11,19 +11,26 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Home,
-  MessageSquarePlus,
   Search,
+  SlidersHorizontal,
+  SquarePen,
   UserRound,
   Users,
   X,
 } from 'lucide-react';
 import { cleanMessagingText, messageTime } from '../../../../services/messaging.js';
 
-const FILTERS = [
+const PRIMARY_FILTERS = [
   { key: 'ALL', label: 'Tất cả' },
-  { key: 'DIRECT', label: 'Cá nhân' },
-  { key: 'GROUP', label: 'Nhóm' },
   { key: 'UNREAD', label: 'Chưa đọc' },
+  { key: 'GROUP', label: 'Nhóm' },
+];
+
+const ADVANCED_FILTERS = [
+  { key: 'ALL', label: 'Tất cả hội thoại' },
+  { key: 'INQUIRY', label: 'Khách hỏi phòng' },
+  { key: 'DIRECT', label: 'Người thuê' },
+  { key: 'GROUP', label: 'Nhóm nhà trọ' },
 ];
 
 /*
@@ -44,7 +51,10 @@ export default function HostConversationSidebar({
   groups = [],
   tenantContacts = [],
   allTenantContacts = [],
+  inquiryConversations = [],
   otherConversations = [],
+  totalConversations = 0,
+  totalUnread = 0,
   selectedGroupId,
   selectedConvId,
   loading = false,
@@ -57,8 +67,26 @@ export default function HostConversationSidebar({
   const [pickerOpen, setPickerOpen] = useState(false);
   /* Trạng thái «pickerQ» được cập nhật qua «setPickerQ». */
   const [pickerQ, setPickerQ] = useState('');
+  const [advFilterOpen, setAdvFilterOpen] = useState(false);
   /* Giữ «pickerRef» giữa các lần render, thay đổi current không tự yêu cầu vẽ lại. */
   const pickerRef = useRef(null);
+  const advFilterRef = useRef(null);
+
+  useEffect(() => {
+    if (!advFilterOpen) return undefined;
+    const onOutside = e => {
+      if (!advFilterRef.current?.contains(e.target)) setAdvFilterOpen(false);
+    };
+    const onEsc = e => {
+      if (e.key === 'Escape') setAdvFilterOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [advFilterOpen]);
 
   /* Hiệu ứng liên quan đến «setPickerOpen», «document.addEventListener», «document.removeEventListener» khi phụ thuộc thay đổi, gồm «pickerOpen». Hàm trả về phụ trách dọn dẹp. K02840 · Có nhánh dọn tài nguyên qua document.removeEventListener. */
   useEffect(() => {
@@ -89,10 +117,14 @@ export default function HostConversationSidebar({
   }, [pickerOpen]);
 
   const showGroups = filter === 'ALL' || filter === 'GROUP' || filter === 'UNREAD';
+  const showInquiry = filter === 'ALL' || filter === 'INQUIRY' || filter === 'UNREAD';
   const showDirect = filter === 'ALL' || filter === 'DIRECT' || filter === 'UNREAD';
+  const activeAdvancedLabel =
+    filter === 'INQUIRY' ? 'Khách hỏi phòng' : filter === 'DIRECT' ? 'Người thuê' : '';
 
   const hasAnyItem =
     (showGroups && groups.length > 0) ||
+    (showInquiry && inquiryConversations.length > 0) ||
     (showDirect && (tenantContacts.length > 0 || otherConversations.length > 0));
 
   const pickerMatches = allTenantContacts.filter(c => {
@@ -107,7 +139,12 @@ export default function HostConversationSidebar({
     <aside className="hmsg-sidebar" aria-label="Danh sách hội thoại chủ trọ">
       <div className="hmsg-sidebar-top">
         <div className="hmsg-sidebar-title-row" ref={pickerRef}>
-          <h2>Hội thoại</h2>
+          <div className="hmsg-sidebar-heading">
+            <h2>Hội thoại</h2>
+            <span className="hmsg-count-pill" aria-label={`${totalConversations} hội thoại`}>
+              {totalConversations}
+            </span>
+          </div>
           {allTenantContacts.length > 0 && (
             <div className="hmsg-new-chat-wrap">
               <button
@@ -121,7 +158,7 @@ export default function HostConversationSidebar({
                   setPickerQ('');
                 }}
               >
-                <MessageSquarePlus size={16} />
+                <SquarePen size={16} />
               </button>
               {pickerOpen && (
                 <div className="hmsg-new-chat-popover" role="dialog" aria-label="Chọn người thuê để nhắn tin">
@@ -176,10 +213,10 @@ export default function HostConversationSidebar({
           <Search size={15} aria-hidden="true" />
           <input
             type="search"
-            placeholder="Tìm người thuê, phòng hoặc nhóm..."
+            placeholder="Tìm người, phòng hoặc nhóm..."
             value={searchQ}
             /* «Tìm kiếm người thuê hoặc nhóm» · điểm xử lý onSearchChange. E03136. Tra nơi truyền E03074. */ onChange={e => onSearchChange(e.target.value)}
-            aria-label="Tìm kiếm người thuê hoặc nhóm"
+            aria-label="Tìm người, phòng hoặc nhóm"
           />
           {searchQ && (
             <button type="button" aria-label="Xóa từ khóa tìm kiếm" /* «Xóa từ khóa tìm kiếm» · hiển thị phụ thuộc searchQ. E03137. Tra nơi truyền E03074. */ onClick={() => onSearchChange('')}>
@@ -206,23 +243,117 @@ export default function HostConversationSidebar({
           </label>
         )}
 
-        <div className="hmsg-filter-tabs" role="tablist" aria-label="Bộ lọc hội thoại">
-          {FILTERS.map(f => (
+        <div className="hmsg-filter-row" ref={advFilterRef}>
+          <div className="hmsg-filter-pills" role="tablist" aria-label="Bộ lọc hội thoại">
+            {PRIMARY_FILTERS.map(f => (
+              <button
+                key={f.key}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.key}
+                className={`hmsg-filter-pill${filter === f.key ? ' is-active' : ''}`}
+                /* onClick của button chuyển tới onFilterChange. E03139. Tra nơi truyền E03076. */ onClick={() => onFilterChange(f.key)}
+              >
+                <span>{f.label}</span>
+                {f.key === 'UNREAD' && totalUnread > 0 && (
+                  <span className="hmsg-pill-count">{totalUnread > 99 ? '99+' : totalUnread}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="hmsg-adv-filter-wrap">
             <button
-              key={f.key}
               type="button"
-              role="tab"
-              aria-selected={filter === f.key}
-              className={filter === f.key ? 'is-active' : ''}
-              /* onClick của button chuyển tới onFilterChange. E03139. Tra nơi truyền E03076. */ onClick={() => onFilterChange(f.key)}
+              className={`hmsg-adv-filter-btn${advFilterOpen || activeAdvancedLabel ? ' is-active' : ''}`}
+              aria-label="Bộ lọc nâng cao"
+              title="Bộ lọc nâng cao"
+              aria-expanded={advFilterOpen}
+              onClick={() => setAdvFilterOpen(v => !v)}
             >
-              {f.label}
+              <SlidersHorizontal size={15} aria-hidden="true" />
             </button>
-          ))}
+            {advFilterOpen && (
+              <div className="hmsg-adv-filter-menu" role="menu" aria-label="Bộ lọc theo đối tượng">
+                {ADVANCED_FILTERS.map(opt => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={filter === opt.key}
+                    className={filter === opt.key ? 'is-active' : ''}
+                    onClick={() => {
+                      onFilterChange(opt.key);
+                      setAdvFilterOpen(false);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
+        {activeAdvancedLabel && (
+          <div className="hmsg-active-filter-chip">
+            <span>Đang lọc: <strong>{activeAdvancedLabel}</strong></span>
+            <button type="button" aria-label="Xóa bộ lọc nâng cao" onClick={() => onFilterChange('ALL')}>
+              <X size={13} />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="hmsg-sidebar-scroll">
+        {/* KHÁCH HỎI PHÒNG (từ chi tiết nhà trọ/loại phòng) */}
+        {showInquiry && inquiryConversations.length > 0 && (
+          <section className="hmsg-section" aria-label="Khách hỏi phòng">
+            <h3 className="hmsg-section-label">
+              <Home size={12} aria-hidden="true" /> KHÁCH HỎI PHÒNG ({inquiryConversations.length})
+            </h3>
+            <ul className="hmsg-list">
+              {inquiryConversations.map(conv => {
+                const active = selectedConvId === conv.id;
+                return (
+                  <li key={`inquiry-${conv.id}`}>
+                    <button
+                      type="button"
+                      className={`hmsg-item ${active ? 'is-active' : ''} ${conv.unreadCount > 0 ? 'is-unread' : ''}`}
+                      onClick={() => onSelectConversation(conv.id)}
+                    >
+                      <span className="hmsg-avatar is-user" aria-hidden="true">
+                        {conv.peer?.name?.charAt(0).toUpperCase() || '?'}
+                      </span>
+                      <div className="hmsg-item-body">
+                        <div className="hmsg-item-row">
+                          <strong title={conv.peer?.name || ''}>{conv.peer?.name || 'Khách quan tâm'}</strong>
+                          <time>{messageTime(conv.updatedAt)}</time>
+                        </div>
+                        {conv.inquiryRoomLabel && (
+                          <div className="hmsg-item-sub">
+                            <span className="ric-inquiry-room-sub" title={conv.inquiryRoomLabel}>
+                              {conv.inquiryRoomLabel}
+                            </span>
+                          </div>
+                        )}
+                        <div className="hmsg-item-row">
+                          <span className="hmsg-item-preview" title={cleanMessagingText(conv.lastMessage) || ''}>
+                            {cleanMessagingText(conv.lastMessage) || 'Quan tâm đến phòng trọ'}
+                          </span>
+                          {conv.unreadCount > 0 && (
+                            <span className="hmsg-unread-badge">
+                              {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         {/* NHÓM NHÀ TRỌ */}
         {showGroups && groups.length > 0 && (
           <section className="hmsg-section" aria-label="Nhóm nhà trọ">

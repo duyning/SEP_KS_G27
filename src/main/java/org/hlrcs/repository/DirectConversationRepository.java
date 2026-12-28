@@ -26,6 +26,11 @@ public interface DirectConversationRepository extends JpaRepository<DirectConver
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<DirectConversation> findByLowUser_UserIdAndHighUser_UserId(Integer low,Integer high);
     /*
+     * Tra cứu chỉ đọc hội thoại giữa cặp người dùng (không khóa ghi, dùng khi chuẩn bị bản nháp hỏi phòng).
+     */
+    @Query("select c from DirectConversation c where c.lowUser.userId=:low and c.highUser.userId=:high")
+    Optional<DirectConversation> findByPairReadOnly(Integer low,Integer high);
+    /*
      * Xử lý «lock» trong phạm vi hội thoại.
      * Đầu vào gồm «id» · định danh (Long).
      * Trả về «Optional<DirectConversation>».

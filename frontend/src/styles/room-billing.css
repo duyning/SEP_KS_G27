@@ -77,35 +77,6 @@
 }
 
 /* 1. BREADCRUMB */
-.hb-breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--hb-text-muted);
-}
-
-.hb-crumb-link {
-  color: var(--hb-text-body);
-  font-weight: 500;
-  text-decoration: none;
-  padding: 2px 4px;
-  border-radius: 6px;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.hb-crumb-link:hover {
-  color: var(--hb-primary-dark);
-  background: var(--hb-primary-soft);
-}
-
-.hb-crumb-current {
-  color: var(--hb-text);
-  font-weight: 600;
-}
-
-/* 2. HEADER CARD */
 .hb-header-card {
   display: flex;
   align-items: center;

@@ -1,0 +1,715 @@
+/*
+ * Module Nhắn tin, sự cố và hỗ trợ · Web React.
+ * Stylesheet dành riêng cho NavbarMessageButton và MessagesDropdown (phong cách Messenger · NestHub Teal).
+ * - Không sử dụng backdrop tối, không khóa cuộn trang nền.
+ * - Hỗ trợ Desktop (420px), Tablet (380px) và Mobile (bottom sheet / panel toàn chiều rộng).
+ */
+
+/* ===== 1. Navbar Message Button (42x42px, bo góc 12px) ===== */
+.msgdd-trigger-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.msgdd-trigger-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 12px !important;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.msgdd-trigger-btn:hover {
+  background: #F0FDFA !important;
+  color: #0F766E !important;
+  border-color: #99F6E4 !important;
+}
+
+.msgdd-trigger-btn.is-open,
+.msgdd-trigger-btn.is-route-active {
+  background: #CCFBF1 !important;
+  color: #0F766E !important;
+  border-color: #5EEAD4 !important;
+}
+
+.msgdd-trigger-btn:focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: 2px;
+}
+
+.msgdd-nav-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #FFFFFF;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+}
+
+/* ===== 2. Dropdown Popover Container (Portal vào document.body) ===== */
+.msgdd-portal-panel {
+  position: fixed;
+  z-index: 1050;
+  width: 424px;
+  max-width: calc(100vw - 24px);
+  max-height: min(650px, calc(100dvh - 100px));
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  animation: msgdd-enter 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.msgdd-portal-panel * {
+  box-sizing: border-box;
+}
+
+@keyframes msgdd-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===== 3. Header Dropdown ===== */
+.msgdd-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 16px 12px;
+}
+
+.msgdd-head.is-subview {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.msgdd-head h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #0F172A;
+}
+
+.msgdd-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msgdd-icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.msgdd-icon-btn:hover {
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.msgdd-icon-btn:focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: 2px;
+}
+
+.msgdd-mobile-close {
+  display: none;
+}
+
+/* ===== 4. Thanh tìm kiếm ===== */
+.msgdd-search-wrap {
+  flex-shrink: 0;
+  padding: 0 16px 12px;
+}
+
+.msgdd-search-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  background: #F1F5F9;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #64748B;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.msgdd-search-box:focus-within {
+  background: #FFFFFF;
+  border-color: #0F766E;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.msgdd-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: #0F172A;
+}
+
+.msgdd-search-box input::placeholder {
+  color: #64748B;
+}
+
+.msgdd-search-clear {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #E2E8F0;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.msgdd-search-clear:hover {
+  background: #CBD5E1;
+  color: #0F172A;
+}
+
+/* ===== 5. Bộ lọc hội thoại dạng Pill (không bao giờ cắt chữ) ===== */
+.msgdd-tabs-wrap {
+  flex-shrink: 0;
+  padding: 0 16px 12px;
+}
+
+.msgdd-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 1px;
+}
+
+.msgdd-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.msgdd-tab {
+  flex: 0 0 auto;
+  height: 33px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.msgdd-tab:hover:not(.is-active) {
+  background: #E2E8F0;
+  color: #0F172A;
+}
+
+.msgdd-tab.is-active {
+  background: #0F766E;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.msgdd-tab:focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: 2px;
+}
+
+/* Thanh thông báo mất kết nối */
+.msgdd-reconnect-bar {
+  flex-shrink: 0;
+  margin: 0 16px 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ===== 6. Danh sách hội thoại (cuộn độc lập) ===== */
+.msgdd-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 8px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+.msgdd-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.msgdd-list::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+
+.msgdd-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.msgdd-item {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.msgdd-item.is-contact {
+  min-height: 64px;
+}
+
+.msgdd-item:hover {
+  background: #F0FDFA;
+}
+
+.msgdd-item.is-unread {
+  background: #F4FCFA;
+}
+
+.msgdd-item.is-unread:hover {
+  background: #E6F7F4;
+}
+
+.msgdd-item.is-open-box {
+  background: #E6F7F4;
+}
+
+.msgdd-item:focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: -2px;
+}
+
+.msgdd-avatar-wrap {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 50px;
+}
+
+.msgdd-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #E6F5F1;
+  color: #0F766E;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.msgdd-avatar.is-group {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.msgdd-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.msgdd-online-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #16A34A;
+  border: 2px solid #FFFFFF;
+}
+
+.msgdd-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.msgdd-item-top,
+.msgdd-item-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msgdd-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msgdd-item.is-unread .msgdd-item-name {
+  font-weight: 700;
+}
+
+.msgdd-item-time {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.msgdd-item.is-unread .msgdd-item-time {
+  color: #0F766E;
+  font-weight: 600;
+}
+
+.msgdd-item-context {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.32;
+  color: #0F766E;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msgdd-item-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.38;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msgdd-item.is-unread .msgdd-item-preview {
+  color: #0F172A;
+  font-weight: 600;
+}
+
+.msgdd-item-badge {
+  flex: none;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #0F766E;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.msgdd-item-spinner {
+  flex: none;
+  color: #0F766E;
+}
+
+/* Nút tải thêm / trạng thái đang tải thêm */
+.msgdd-load-more {
+  padding: 8px 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+/* ===== 7. Skeleton & Trạng thái trống / Lỗi ===== */
+.msgdd-skeleton-list {
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msgdd-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.msgdd-skel-avatar {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: msgdd-shimmer 1.4s ease-in-out infinite;
+}
+
+.msgdd-skel-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.msgdd-skel-bar {
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: msgdd-shimmer 1.4s ease-in-out infinite;
+}
+
+.msgdd-skel-bar.is-title {
+  width: 55%;
+  height: 13px;
+}
+
+.msgdd-skel-bar.is-sub {
+  width: 42%;
+}
+
+.msgdd-skel-bar.is-msg {
+  width: 82%;
+}
+
+@keyframes msgdd-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.msgdd-empty {
+  padding: 42px 24px;
+  text-align: center;
+  color: #64748B;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.msgdd-empty svg {
+  color: #94A3B8;
+}
+
+.msgdd-empty.is-success svg {
+  color: #0F766E;
+}
+
+.msgdd-empty.is-error svg {
+  color: #DC2626;
+}
+
+.msgdd-empty strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.msgdd-empty p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #64748B;
+  max-width: 290px;
+}
+
+.msgdd-retry-btn {
+  margin-top: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #0F766E;
+  background: #FFFFFF;
+  color: #0F766E;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.msgdd-retry-btn:hover {
+  background: #F0FDFA;
+}
+
+/* Panel Tin nhắn mới */
+.msgdd-new-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ===== 8. Footer Dropdown cố định ===== */
+.msgdd-footer {
+  flex-shrink: 0;
+  border-top: 1px solid #E2E8F0;
+  background: #FFFFFF;
+}
+
+.msgdd-footer-link {
+  width: 100%;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.msgdd-footer-link:hover {
+  background: #F0FDFA;
+  color: #115E59;
+}
+
+.msgdd-footer-link:focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: -2px;
+}
+
+/* ===== 9. Responsive Tablet & Mobile ===== */
+@media (max-width: 1024px) {
+  .msgdd-portal-panel {
+    width: 380px;
+  }
+}
+
+@media (max-width: 767px) {
+  .msgdd-portal-panel {
+    top: auto !important;
+    right: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 100vw;
+    max-width: 100vw;
+    height: min(88dvh, 680px);
+    max-height: 88dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.2);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .msgdd-mobile-close {
+    display: inline-flex;
+  }
+
+  .msgdd-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .msgdd-tab {
+    height: 36px;
+    padding: 0 14px;
+  }
+
+  .msgdd-footer-link {
+    height: 50px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msgdd-portal-panel,
+  .msgdd-skel-avatar,
+  .msgdd-skel-bar {
+    animation: none;
+  }
+}

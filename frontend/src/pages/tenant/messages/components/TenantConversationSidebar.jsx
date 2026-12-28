@@ -254,9 +254,19 @@ export default function TenantConversationSidebar({
                       </span>
                       <div className="tm-item-body">
                         <div className="tm-item-row">
-                          <strong title={conv.peer?.name || ''}>{conv.peer?.name || 'Người dùng'}</strong>
+                          <span className="tm-item-name-wrap">
+                            <strong title={conv.peer?.name || ''}>{conv.peer?.name || 'Người dùng'}</strong>
+                            {conv.hasRoomInquiry && <span className="ric-inquiry-pill">Hỏi phòng</span>}
+                          </span>
                           <time>{messageTime(conv.updatedAt)}</time>
                         </div>
+                        {conv.inquiryRoomLabel && (
+                          <div className="tm-item-sub">
+                            <span className="ric-inquiry-room-sub" title={conv.inquiryRoomLabel}>
+                              {conv.inquiryRoomLabel}
+                            </span>
+                          </div>
+                        )}
                         <div className="tm-item-row">
                           <span className="tm-item-preview" title={cleanMessagingText(conv.lastMessage) || ''}>
                             {cleanMessagingText(conv.lastMessage) || 'Hội thoại cá nhân'}

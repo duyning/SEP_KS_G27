@@ -8,14 +8,15 @@
  * HostMessagesPage.jsx · F00497 · docs/modules/M13.md. Mở qua /host/messages. ROOM_HOST, ADMIN. Các thao tác có thể đi qua A00222.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
-  BellDot,
   Building2,
+  Calendar,
+  Clock,
+  MapPin,
   MessageSquare,
   ShieldAlert,
-  Users,
   X,
 } from 'lucide-react';
 import { useMessaging } from '../../../context/messagingState.js';
@@ -26,8 +27,10 @@ import IncidentDetailDrawer from '../../../components/messaging/IncidentDetailDr
 import HostIncidentsPanel from '../../../components/messaging/HostIncidentsPanel.jsx';
 import HostConversationSidebar from './components/HostConversationSidebar.jsx';
 import HostConversationInfo from './components/HostConversationInfo.jsx';
+import { partitionHostDirectConversations } from '../../../components/messaging/room-inquiry-helpers.js';
 import '../../../styles/messaging.css';
 import '../../../styles/host-messages.css';
+import '../../../styles/room-inquiry-chat.css';
 
 /*
  * Các điều kiện ảnh hưởng đến kết quả gồm «params.get('tab') === 'incidents'», «typeof window !== 'undefined'», «paramIncidentId».
@@ -38,10 +41,12 @@ import '../../../styles/host-messages.css';
  */
 export default function HostMessagesPage() {
   const chat = useMessaging();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
   const selectedConvId = Number(params.get('conversation')) || null;
   const selectedGroupId = Number(params.get('group')) || null;
+  const activeMode = selectedGroupId ? 'GROUP' : selectedConvId ? 'DIRECT' : null;
   const activeTab = params.get('tab') === 'incidents' ? 'incidents' : 'chat';
   const paramIncidentId = Number(params.get('incident')) || null;
   const paramPropertyId = Number(params.get('propertyId')) || null;
@@ -83,6 +88,9 @@ export default function HostMessagesPage() {
   const [directAttachments, setDirectAttachments] = useState([]);
   /* Trạng thái «panelIncidents» được cập nhật qua «setPanelIncidents» trong «HostMessagesPage». */
   const [panelIncidents, setPanelIncidents] = useState([]);
+  /* Danh sách phòng đã trao đổi trong hội thoại đang chọn (mới nhất đứng đầu) */
+  const [discussedRooms, setDiscussedRooms] = useState([]);
+  const [selectedRoomKey, setSelectedRoomKey] = useState('');
 
   // Drawer & banners
   /* Trạng thái «openIncidentId» được cập nhật qua «setOpenIncidentId» trong «HostMessagesPage». */
@@ -195,6 +203,8 @@ export default function HostMessagesPage() {
     if (!selectedConvId || activeTab !== 'chat') {
       setDirectConv(null);
       setDirectAttachments([]);
+      setDiscussedRooms([]);
+      setSelectedRoomKey('');
       return undefined;
     }
     const c = new AbortController();
@@ -301,21 +311,18 @@ export default function HostMessagesPage() {
       });
   }, [hub.hostTenantContacts, directById, directByPeerId, selectedPropertyId, filter, qLower]);
 
-  // Other 1-to-1 conversations
-  /* Tính lại «otherConversations» khi phụ thuộc thay đổi, gồm «directInbox.items», «hub.hostTenantContacts», «selectedPropertyId», «filter». */
-  /*
-   * Các điều kiện ảnh hưởng đến kết quả gồm «selectedPropertyId», «conv.peer?.id && activeTenantIds.has(conv.peer.id)», «filter === 'UNREAD' && !(conv.unreadCount > 0)».
-   * Điểm gọi chính gồm «map», «directInbox.items.filter», «activeTenantIds.has».
-   */
-  const otherConversations = useMemo(() => {
-    if (selectedPropertyId) return [];
-    const activeTenantIds = new Set((hub.hostTenantContacts || []).map(c => c.tenantId));
-    return directInbox.items.filter(conv => {
-      if (conv.peer?.id && activeTenantIds.has(conv.peer.id)) return false;
-      if (filter === 'UNREAD' && !(conv.unreadCount > 0)) return false;
-      return true;
-    });
-  }, [directInbox.items, hub.hostTenantContacts, selectedPropertyId, filter]);
+  // Phân tách hội thoại 1-1: Khách hỏi phòng (có ROOM_CARD/PROPERTY_CARD) và Hội thoại khác
+  const { inquiryConversations, otherConversations } = useMemo(
+    () =>
+      partitionHostDirectConversations(
+        directInbox.items,
+        hub.hostTenantContacts,
+        selectedPropertyId,
+        filter,
+        searchQ
+      ),
+    [directInbox.items, hub.hostTenantContacts, selectedPropertyId, filter, searchQ]
+  );
 
   // Active tenant contact metadata for currently selected 1-to-1 conversation
   /* Tính lại «activeTenantContact» khi phụ thuộc thay đổi, gồm «selectedConvId», «directConv», «directById», «hub.hostTenantContacts». */
@@ -438,58 +445,81 @@ export default function HostMessagesPage() {
     chat.refresh();
   }, [chat]);
 
-  const hasSelection = Boolean(selectedGroupId || selectedConvId);
-  const activeMode = selectedGroupId ? 'GROUP' : selectedConvId ? 'DIRECT' : null;
+  // MessageThread theo dõi callback này để cập nhật danh sách khi tin nhắn thay đổi.
+  const handleRoomCardsLoaded = useCallback(rooms => {
+    setDiscussedRooms(rooms);
+    setSelectedRoomKey(prev => {
+      if (prev && rooms.some(r => `${r.propertyId || 0}:${r.roomTypeId || 0}` === prev)) {
+        return prev;
+      }
+      return rooms[0] ? `${rooms[0].propertyId || 0}:${rooms[0].roomTypeId || 0}` : '';
+    });
+  }, []);
+
+  const activeRoomCard = useMemo(() => {
+    if (!discussedRooms.length) return null;
+    if (selectedRoomKey) {
+      const match = discussedRooms.find(r => `${r.propertyId || 0}:${r.roomTypeId || 0}` === selectedRoomKey);
+      if (match) return match;
+    }
+    return discussedRooms[0];
+  }, [discussedRooms, selectedRoomKey]);
+
+  // Các hành động nhanh phía trên composer cho Chủ trọ khi hội thoại liên quan tới phòng đang hỏi
+  const hostRoomQuickActions = useMemo(() => {
+    if (activeMode !== 'DIRECT' || !activeRoomCard) return [];
+    const actions = [
+      {
+        id: 'suggest-time',
+        icon: Clock,
+        label: 'Gợi ý giờ xem',
+        onClick: insertText => {
+          insertText(
+            `Chào bạn, bạn có thể qua xem ${activeRoomCard.roomTypeName || 'phòng'} vào sáng (9h–11h) hoặc chiều (15h–18h) hôm nay/ngày mai nhé.`
+          );
+        },
+      },
+    ];
+    if (activeRoomCard.location) {
+      actions.push({
+        id: 'send-location',
+        icon: MapPin,
+        label: 'Gửi vị trí',
+        onClick: insertText => {
+          insertText(
+            `Địa chỉ ${activeRoomCard.propertyName || 'nhà trọ'}: ${activeRoomCard.location}. Bạn tới nơi nhắn hoặc gọi mình ra đón nhé.`
+          );
+        },
+      });
+    }
+    if (activeRoomCard.available !== false) {
+      actions.push({
+        id: 'schedule-viewing',
+        icon: Calendar,
+        label: 'Hẹn xem phòng',
+        onClick: () => {
+          const propQuery = activeRoomCard.propertyId ? `?propertyId=${activeRoomCard.propertyId}` : '';
+          navigate(`/host/viewings${propQuery}`);
+        },
+      });
+    }
+    return actions;
+  }, [activeMode, activeRoomCard, navigate]);
+
+  const hasSelection = Boolean(activeMode);
+  const activeDirectConv = selectedConvId ? (directConv || directById.get(selectedConvId)) : null;
   const peerSubtitle = activeTenantContact
-    ? `${activeTenantContact.roomNumber ? `Phòng ${activeTenantContact.roomNumber}` : 'Phòng'} · ${activeTenantContact.propertyName}`
+    ? `Người thuê · ${activeTenantContact.roomNumber ? `Phòng ${activeTenantContact.roomNumber}` : 'Phòng'}`
+    : activeDirectConv?.hasRoomInquiry
+    ? 'Khách hỏi phòng'
     : 'Hội thoại cá nhân';
 
   return (
     <div className={`hmsg-page ${hasSelection ? 'has-selection' : ''}`}>
-      {/* Compact Header & Inline Statistics Bar (no duplicated H1 — Host Topbar already shows "Tin nhắn & hỗ trợ") */}
-      <div className="hmsg-subbar">
+      {/* Header hành động tinh gọn (đã loại bỏ thanh thống kê lớn để tối ưu diện tích 3 cột) */}
+      <div className="hmsg-subbar is-compact">
         <div className="hmsg-subbar-left">
-          <p className="hmsg-subbar-desc">Kết nối và hỗ trợ người thuê của bạn.</p>
-          <div className="hmsg-stats-bar" aria-label="Thống kê nhanh">
-            <span className="hmsg-stat-chip">
-              <MessageSquare size={13} aria-hidden="true" />
-              <span>Hội thoại</span>
-              <strong>{kpiStats.conversations}</strong>
-            </span>
-            <button
-              type="button"
-              className={`hmsg-stat-chip is-clickable ${kpiStats.unread > 0 ? 'is-warn' : ''}`}
-              /* cập nhật qua setParams, setFilter. E03068. */ onClick={() => {
-                if (activeTab === 'incidents') setParams({});
-                setFilter('UNREAD');
-              }}
-            >
-              <BellDot size={13} aria-hidden="true" />
-              <span>Chưa đọc</span>
-              <strong>{kpiStats.unread}</strong>
-            </button>
-            <button
-              type="button"
-              className="hmsg-stat-chip is-clickable"
-              /* cập nhật qua setParams, setFilter. E03069. */ onClick={() => {
-                if (activeTab === 'incidents') setParams({});
-                setFilter('GROUP');
-              }}
-            >
-              <Users size={13} aria-hidden="true" />
-              <span>Nhóm nhà trọ</span>
-              <strong>{kpiStats.groups}</strong>
-            </button>
-            <button
-              type="button"
-              className={`hmsg-stat-chip is-clickable ${kpiStats.pendingIncidents > 0 ? 'is-danger' : ''}`}
-              /* cập nhật qua setParams. E03070. Setter cục bộ, xem effect khi giá trị đổi. */ onClick={() => setParams({ tab: 'incidents' })}
-            >
-              <ShieldAlert size={13} aria-hidden="true" />
-              <span>Sự cố chờ xử lý</span>
-              <strong>{kpiStats.pendingIncidents}</strong>
-            </button>
-          </div>
+          <p className="hmsg-subbar-desc">Trao đổi trực tiếp với khách hỏi phòng, người thuê và nhóm nhà trọ.</p>
         </div>
 
         <div className="hmsg-subbar-actions">
@@ -547,7 +577,10 @@ export default function HostMessagesPage() {
             groups={filteredGroups}
             tenantContacts={filteredTenantContacts}
             allTenantContacts={hub.hostTenantContacts || []}
+            inquiryConversations={inquiryConversations}
             otherConversations={otherConversations}
+            totalConversations={kpiStats.conversations}
+            totalUnread={kpiStats.unread}
             selectedGroupId={selectedGroupId}
             selectedConvId={selectedConvId}
             loading={hubLoading || directInbox.loading}
@@ -576,8 +609,10 @@ export default function HostMessagesPage() {
                 key={`host-dm-${selectedConvId}`}
                 id={selectedConvId}
                 peerSubtitle={peerSubtitle}
+                quickActions={hostRoomQuickActions}
                 /* hiển thị phụ thuộc nhánh của activeMode === 'DIRECT' · cập nhật qua setParams. E03084 → H02325. */ onBack={clearSelection}
                 /* hiển thị phụ thuộc nhánh của activeMode === 'DIRECT' · cập nhật qua setDirectConv. E03085. Setter cục bộ, xem effect khi giá trị đổi. */ onConversationLoaded={conv => setDirectConv(conv)}
+                onRoomCardsLoaded={handleRoomCardsLoaded}
                 /* hiển thị phụ thuộc nhánh của activeMode === 'DIRECT' · cập nhật qua setOpenIncidentId. E03086. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}
                 canReportIncident={false}
                 canManageIncidents={true}
@@ -611,6 +646,11 @@ export default function HostMessagesPage() {
                 groupDetail={groupDetail}
                 directConversation={directConv || directById.get(selectedConvId)}
                 tenantContact={activeTenantContact}
+                activeRoomCard={activeRoomCard}
+                discussedRooms={discussedRooms}
+                onSelectRoomCard={room =>
+                  setSelectedRoomKey(`${room.propertyId || 0}:${room.roomTypeId || 0}`)
+                }
                 directAttachments={directAttachments}
                 incidents={panelIncidents}
                 /* hiển thị phụ thuộc infoOpen && hasSelection · cập nhật qua setOpenIncidentId. E03089. Setter cục bộ, xem effect khi giá trị đổi. */ onOpenIncident={id => setOpenIncidentId(id)}

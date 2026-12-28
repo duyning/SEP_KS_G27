@@ -38,6 +38,8 @@ public class DirectMessage {
     @Column(length=40) private String contextKind;
     /* Lưu giá trị «contextReferenceId» trong cột «context_reference_id». */
     private Integer contextReferenceId;
+    /* Lưu snapshot thông tin phòng/nhà trọ dạng JSON tại thời điểm gửi trong cột «room_card_json». */
+    @Column(name="room_card_json",columnDefinition="TEXT") private String roomCardJson;
     /* Liên kết «DirectMessage» bằng cột «reply_to_id». */
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="reply_to_id") private DirectMessage replyTo;
     /* Lưu thời điểm tạo trong cột «created_at». Cột được khai báo không nhận NULL. */

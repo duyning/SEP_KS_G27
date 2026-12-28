@@ -1,6 +1,6 @@
 /*
  * Module Nhà trọ, phòng và tìm kiếm · Web React.
- * Định nghĩa kiểu hiển thị cho nhà trọ với nhóm bộ chọn như «.pas-root», «.pas-breadcrumb», «.pas-breadcrumb-link», «.pas-page-header».
+ * Định nghĩa kiểu hiển thị cho nhà trọ với nhóm bộ chọn như «.pas-root», «.pas-page-header».
  * Được tham chiếu từ «PropertyApplicationStatusPage.jsx». Tra cứu thêm trong tài liệu đường gọi hàm.
  * property-application-status.css · F00748 · docs/modules/M05.md.
  */
@@ -54,41 +54,8 @@
 }
 
 /* =========================================
-   1. BREADCRUMB & PAGE HEADER
+   1. PAGE HEADER
    ========================================= */
-.pas-breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-  font-size: 13px;
-  color: var(--pas-muted);
-}
-
-.pas-breadcrumb a,
-.pas-breadcrumb-link {
-  color: var(--pas-muted);
-  font-weight: 600;
-  text-decoration: none;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.16s ease;
-}
-
-.pas-breadcrumb a:hover,
-.pas-breadcrumb-link:hover {
-  color: var(--pas-primary-dark);
-}
-
-.pas-breadcrumb [aria-current='page'] {
-  color: var(--pas-text);
-  font-weight: 700;
-}
-
 .pas-page-header {
   display: flex;
   align-items: flex-start;

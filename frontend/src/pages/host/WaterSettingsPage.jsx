@@ -12,7 +12,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
-  ChevronRight,
   Droplet,
   History,
   Info,
@@ -252,15 +251,6 @@ export default function WaterSettingsPage() {
 
   return (
     <div className="ut-page is-settings">
-      {/* Breadcrumb: Nước / Cấu hình thu nước */}
-      <nav className="ut-breadcrumb" aria-label="Đường dẫn">
-        <Link /* «Nước» · Đích theo to. E03057 → H03528. */ to={utilitiesPath('water', { propertyId: activePropertyId, month: returnMonth || undefined })}>
-          Nước
-        </Link>
-        <ChevronRight size={14} aria-hidden="true" />
-        <span aria-current="page">Cấu hình thu nước</span>
-      </nav>
-
       {/* Single wide 2-column card matching reference bottom-left screen */}
       <section className="ut-ref-settings-card">
         <header className="ut-ref-settings-head">

@@ -31,6 +31,11 @@ function MemberBell({user,to,className}){
   return()=>{window.removeEventListener('hlrcs:community-notifications',changed);window.removeEventListener('hlrcs:notifications',changed);};
  },[]);
  useEffect(()=>{
+  const onOtherDropdown=event=>{if(event.detail?.source&&event.detail.source!=='notifications')setOpen(false);};
+  window.addEventListener('nesthub:header-dropdown-open',onOtherDropdown);
+  return()=>window.removeEventListener('nesthub:header-dropdown-open',onOtherDropdown);
+ },[]);
+ useEffect(()=>{
   if(!open)return;
   const outside=event=>{if(!root.current?.contains(event.target))setOpen(false);};
   const escape=event=>{if(event.key==='Escape'){setOpen(false);trigger.current?.focus();}};
@@ -39,7 +44,7 @@ function MemberBell({user,to,className}){
  },[open]);
  const label=`Thông báo${data?`, ${data.total} chưa đọc`:''}`;
  return <div className="cn-bell" ref={root} onBlur={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
-  <button ref={trigger} type="button" className={`${className} cn-bell-trigger${location.pathname===to?' notification-bell-active':''}`} aria-label={label} title={label} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>setOpen(value=>!value)}>
+  <button ref={trigger} type="button" className={`${className} cn-bell-trigger${location.pathname===to?' notification-bell-active':''}`} aria-label={label} title={label} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>{const next=!open;if(next)window.dispatchEvent(new CustomEvent('nesthub:header-dropdown-open',{detail:{source:'notifications'}}));setOpen(next);}}>
    <Bell size={21} aria-hidden="true"/>{data?.total>0&&<span className="cn-count" aria-hidden="true">{data.total>99?'99+':data.total}</span>}
   </button>
   <span className="notification-sr-only" role="status" aria-live="polite" aria-atomic="true">{data?label:''}</span>

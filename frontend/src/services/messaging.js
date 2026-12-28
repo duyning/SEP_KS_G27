@@ -92,6 +92,30 @@ export const messagingApi = {
    */
   read: (id, through, signal) =>
     call(`/conversations/${id}/read`, { method: 'PUT', body: { through }, signal }),
+  /*
+   * Kiểm tra quyền nhắn tin tại trang chi tiết nhà trọ (ẩn nút Nhắn tin nếu là chủ sở hữu).
+   */
+  roomInquiryEligibility: (propertyId, roomTypeId, signal) => {
+    const qs = new URLSearchParams({ propertyId: String(propertyId) });
+    if (roomTypeId) qs.set('roomTypeId', String(roomTypeId));
+    return call(`/room-inquiry/eligibility?${qs.toString()}`, { signal });
+  },
+  /*
+   * Chuẩn bị ngữ cảnh hỏi phòng (chỉ đọc, không tạo hội thoại rỗng, không tự gửi tin).
+   */
+  prepareRoomInquiry: (propertyId, roomTypeId, signal) =>
+    call('/room-inquiry', {
+      method: 'POST',
+      body: { propertyId: Number(propertyId), roomTypeId: roomTypeId ? Number(roomTypeId) : null },
+      signal,
+    }),
+  /*
+   * Gửi tin nhắn đầu tiên từ bản nháp hỏi phòng (khi chưa có conversationId).
+   */
+  sendFirstRoomInquiry: (payload, signal, files = []) => {
+    const body = files.length ? buildMultipart(payload, files, 'files') : payload;
+    return call('/room-inquiry/send', { method: 'POST', body, signal });
+  },
 };
 
 export const messagingHubApi = {
@@ -374,6 +398,34 @@ export function parseIncidentReference(reference) {
     status: parts[2] || 'PENDING',
     priority: parts[3] || 'MEDIUM',
     roomLabel: parts[4] || '',
+  };
+}
+
+/**
+ * Nhận diện ngữ cảnh thẻ phòng / nhà trọ đính kèm trong tin nhắn trực tiếp (ROOM_CARD / PROPERTY_CARD).
+ */
+export function parseRoomCardReference(reference) {
+  if (!reference) return null;
+  if (reference.kind !== 'ROOM_CARD' && reference.kind !== 'PROPERTY_CARD') return null;
+  if (reference.roomCard) return reference.roomCard;
+  return {
+    kind: reference.kind,
+    propertyId: reference.kind === 'PROPERTY_CARD' ? reference.referenceId : null,
+    roomTypeId: reference.kind === 'ROOM_CARD' ? reference.referenceId : null,
+    propertyName: reference.subtitle || 'Nhà trọ',
+    roomTypeName: reference.title || 'Phòng trọ',
+    thumbnailUrl: null,
+    price: null,
+    priceUnit: 'đ/tháng',
+    areaSqm: null,
+    location: '',
+    availableRooms: 0,
+    liveStatus: reference.available ? 'AVAILABLE' : 'UNAVAILABLE',
+    liveStatusLabel: reference.available ? '' : 'Phòng không còn được hiển thị',
+    currentPrice: null,
+    targetUrl: reference.url || null,
+    publicDetailUrl: reference.url || null,
+    available: Boolean(reference.available),
   };
 }
 

@@ -10,6 +10,7 @@ package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.entity.*;
+import org.hlrcs.entity.enums.UserRole;
 import org.hlrcs.entity.enums.UserStatus;
 import org.hlrcs.exception.*;
 import org.hlrcs.repository.*;
@@ -31,20 +32,42 @@ public class MessagingService {
     private final ApplicationEventPublisher events;
     private final List<MessagingContextResolver> resolvers;
     private final MessagingMediaService media;
+    private final RoomInquirySnapshotHelper roomInquiryHelper;
+    private final NoticeService notices;
 
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Context». */
     public record Context(String kind,Integer referenceId) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Reference». */
-    public record Reference(String kind,Integer referenceId,String title,String url,boolean available,Integer imageId,String subtitle) {}
+    public record Reference(String kind,Integer referenceId,String title,String url,boolean available,Integer imageId,String subtitle,RoomInquirySnapshotHelper.RoomCardView roomCard) {
+        public Reference(String kind,Integer referenceId,String title,String url,boolean available,Integer imageId,String subtitle) {
+            this(kind,referenceId,title,url,available,imageId,subtitle,null);
+        }
+    }
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Peer». */
-    public record Peer(Integer id,String name,boolean active) {}
+    public record Peer(Integer id,String name,boolean active,String avatar,String role) {
+        public Peer(Integer id,String name,boolean active) {
+            this(id,name,active,null,null);
+        }
+    }
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Reply». */
     public record Reply(Long id,long sequence,Integer senderId,String senderName,String content) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý tin nhắn. */
     public record Message(Long id,long sequence,Integer senderId,String clientMessageId,String content,LocalDateTime createdAt,Reference context,Reply replyTo,List<MessagingMediaService.Attachment> attachments) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý hội thoại. */
     public record Conversation(Long id,Peer peer,long unreadCount,long lastSequence,long readSequence,long peerReadSequence,
-                               String lastMessage,LocalDateTime updatedAt) {}
+                               String lastMessage,LocalDateTime updatedAt,
+                               boolean hasRoomInquiry,String inquiryRoomLabel,Integer inquiryPropertyId,
+                               Integer lastMessageSenderId) {
+        public Conversation(Long id,Peer peer,long unreadCount,long lastSequence,long readSequence,long peerReadSequence,
+                            String lastMessage,LocalDateTime updatedAt) {
+            this(id,peer,unreadCount,lastSequence,readSequence,peerReadSequence,lastMessage,updatedAt,false,null,null,null);
+        }
+        public Conversation(Long id,Peer peer,long unreadCount,long lastSequence,long readSequence,long peerReadSequence,
+                            String lastMessage,LocalDateTime updatedAt,
+                            boolean hasRoomInquiry,String inquiryRoomLabel,Integer inquiryPropertyId) {
+            this(id,peer,unreadCount,lastSequence,readSequence,peerReadSequence,lastMessage,updatedAt,hasRoomInquiry,inquiryRoomLabel,inquiryPropertyId,null);
+        }
+    }
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Opened». */
     public record Opened(Conversation conversation,Reference context) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Inbox». */
@@ -109,9 +132,60 @@ public class MessagingService {
      */
     private Conversation view(DirectConversation c,Integer id) {
         User other=peer(c,id);
-        return new Conversation(c.getId(),new Peer(other.getUserId(),other.getFullName()==null?"Tài khoản":other.getFullName(),other.getStatus()==UserStatus.ACTIVE),
+        var lastOpt=messages.findFirstByConversation_IdOrderBySequenceNumberDesc(c.getId());
+        var latestInquiryOpt=messages.findFirstByConversation_IdAndContextKindInOrderBySequenceNumberDesc(
+                c.getId(), RoomInquirySnapshotHelper.INQUIRY_KINDS);
+        boolean hasRoomInquiry=latestInquiryOpt.isPresent();
+        String inquiryRoomLabel=null;
+        Integer inquiryPropertyId=null;
+        if(latestInquiryOpt.isPresent()){
+            var snap=roomInquiryHelper.parseSnapshot(latestInquiryOpt.get().getRoomCardJson());
+            if(snap!=null){
+                inquiryPropertyId=snap.propertyId();
+                if(snap.roomTypeName()!=null&&!snap.roomTypeName().isBlank()&&snap.propertyName()!=null&&!snap.propertyName().equals(snap.roomTypeName())){
+                    inquiryRoomLabel=snap.roomTypeName()+" · "+snap.propertyName();
+                }else{
+                    inquiryRoomLabel=snap.roomTypeName()!=null?snap.roomTypeName():snap.propertyName();
+                }
+            }
+        }
+        Integer lastSenderId=lastOpt.map(m->m.getSender().getUserId()).orElse(null);
+        String lastPreview=lastOpt.map(m->{
+            if(m.getContent()!=null&&!m.getContent().isBlank())return m.getContent();
+            var atts=media.metadata(m.getId());
+            if(!atts.isEmpty()){
+                long imageCount=atts.stream().filter(a->"IMAGE".equalsIgnoreCase(a.type())).count();
+                if(imageCount==atts.size()){
+                    return imageCount==1?"Đã gửi một hình ảnh":"Đã gửi "+imageCount+" hình ảnh";
+                }
+                return atts.size()==1?"Đã gửi một tệp đính kèm":"Đã gửi "+atts.size()+" tệp đính kèm";
+            }
+            if(roomInquiryHelper.isInquiryKind(m.getContextKind())){
+                var snap=roomInquiryHelper.parseSnapshot(m.getRoomCardJson());
+                String roomLabel=snap!=null&&snap.roomTypeName()!=null&&!snap.roomTypeName().isBlank()
+                        ?snap.roomTypeName():(snap!=null&&snap.propertyName()!=null?snap.propertyName():"phòng trọ");
+                boolean startsWithRoom=roomLabel.toLowerCase(Locale.ROOT).startsWith("phòng");
+                return startsWithRoom?("Đã gửi thông tin "+roomLabel):("Đã gửi thông tin phòng "+roomLabel);
+            }
+            return "Đã gửi một tệp đính kèm";
+        }).orElse("Chưa có tin nhắn");
+        return new Conversation(c.getId(),
+                new Peer(other.getUserId(),other.getFullName()==null?"Tài khoản":other.getFullName(),
+                        other.getStatus()==UserStatus.ACTIVE,other.getAvatar(),
+                        other.getRole()!=null?other.getRole().name():null),
                 messages.unreadIn(c.getId(),id,read(c,id)),c.getLastSequence(),read(c,id),read(c,other.getUserId()),
-                messages.findFirstByConversation_IdOrderBySequenceNumberDesc(c.getId()).map(m->m.getContent().isEmpty()?"Đã gửi tệp đính kèm":m.getContent()).orElse("Chưa có tin nhắn"),c.getUpdatedAt());
+                lastPreview,c.getUpdatedAt(),hasRoomInquiry,inquiryRoomLabel,inquiryPropertyId,lastSenderId);
+    }
+    Conversation conversationView(DirectConversation c,Integer id){return view(c,id);}
+    DirectConversation findOrCreateCanonical(User user,User other){
+        int low=Math.min(user.getUserId(),other.getUserId()),high=Math.max(user.getUserId(),other.getUserId());
+        // Tuần tự hóa tạo hội thoại trên cùng bản ghi người dùng để tránh tạo trùng khi gửi đồng thời.
+        users.findForRegistrationUpdate(low).orElseThrow(()->new ResourceNotFoundException("Không thể mở hội thoại."));
+        return conversations.findByLowUser_UserIdAndHighUser_UserId(low,high).orElseGet(()->{
+            LocalDateTime now=LocalDateTime.now();
+            return conversations.save(DirectConversation.builder().lowUser(low==user.getUserId()?user:other)
+                    .highUser(high==user.getUserId()?user:other).createdAt(now).updatedAt(now).build());
+        });
     }
     /*
      * Thao tác chính đi qua «context.referenceId», «resolvers.stream», «r.kind», «context.kind».
@@ -124,6 +198,10 @@ public class MessagingService {
     private Reference reference(Context context,Integer viewer,Integer peer,boolean sending) {
         if(context==null)return null;
         if(context.referenceId()==null||context.referenceId()<1)throw new BadRequestException("Tham chiếu không hợp lệ.");
+        if(roomInquiryHelper.isInquiryKind(context.kind())){
+            var resolved=roomInquiryHelper.resolveForSend(context.kind(),context.referenceId(),viewer,peer);
+            return roomInquiryHelper.toReference(resolved.view());
+        }
         return resolvers.stream().filter(r->r.kind().equals(context.kind())).findFirst()
                 .orElseThrow(()->new BadRequestException("Loại tham chiếu chưa được hỗ trợ.")).resolve(context.referenceId(),viewer,peer,sending);
     }
@@ -137,8 +215,16 @@ public class MessagingService {
         var parent=m.getReplyTo();
         var reply=parent==null?null:new Reply(parent.getId(),parent.getSequenceNumber(),parent.getSender().getUserId(),parent.getSender().getFullName(),
                 parent.getContent().isEmpty()?"Tệp đính kèm":parent.getContent().substring(0,Math.min(180,parent.getContent().length())));
+        Reference ref;
+        if(m.getContextKind()==null){
+            ref=null;
+        }else if(roomInquiryHelper.isInquiryKind(m.getContextKind())){
+            ref=roomInquiryHelper.buildReferenceFromMessage(m.getContextKind(),m.getContextReferenceId(),m.getRoomCardJson(),viewer);
+        }else{
+            ref=reference(new Context(m.getContextKind(),m.getContextReferenceId()),viewer,other,false);
+        }
         return new Message(m.getId(),m.getSequenceNumber(),m.getSender().getUserId(),m.getClientMessageId(),m.getContent(),m.getCreatedAt(),
-                reference(m.getContextKind()==null?null:new Context(m.getContextKind(),m.getContextReferenceId()),viewer,other,false),reply,media.metadata(m.getId()));
+                ref,reply,media.metadata(m.getId()));
     }
     /*
      * Thao tác chính đi qua «events.publishEvent», «c.getId», «c.getLowUser», «c.getHighUser».
@@ -184,13 +270,47 @@ public class MessagingService {
      * Điểm gọi trong mã gồm «MessagingController.inbox».
      * H08226 · messaging_conversations, messaging_messages.
      */
+    private static String normalizeVietnameseSearch(String input) {
+        if(input==null||input.isBlank())return "";
+        String decomposed=java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFD);
+        StringBuilder sb=new StringBuilder(decomposed.length());
+        for(int i=0;i<decomposed.length();i++){
+            char ch=decomposed.charAt(i);
+            if(Character.getType(ch)==Character.NON_SPACING_MARK)continue;
+            if(ch=='đ'||ch=='Đ')sb.append('d');
+            else sb.append(Character.toLowerCase(ch));
+        }
+        return sb.toString().trim();
+    }
+
     @Transactional(readOnly=true)
     public Inbox inbox(int page,String query) {
         User user=viewer();
         if(page<0||page>100000||query==null||query.length()>100)throw new BadRequestException("Bộ lọc không hợp lệ.");
-        String term="%"+query.strip().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%";
-        var rows=conversations.inbox(user.getUserId(),term,PageRequest.of(page,20));
-        return new Inbox(rows.stream().map(c->view(c,user.getUserId())).toList(),rows.hasNext(),messages.unread(user.getUserId()));
+        String clean=query.strip();
+        if(clean.isEmpty()){
+            var rows=conversations.inbox(user.getUserId(),"%",PageRequest.of(page,20));
+            return new Inbox(rows.stream().map(c->view(c,user.getUserId())).toList(),rows.hasNext(),messages.unread(user.getUserId()));
+        }
+        String needle=normalizeVietnameseSearch(clean);
+        var allOwned=conversations.inbox(user.getUserId(),"%",PageRequest.of(0,200));
+        List<Conversation> matched=allOwned.stream()
+                .map(c->view(c,user.getUserId()))
+                .filter(v->{
+                    String hay=normalizeVietnameseSearch(
+                            (v.peer()!=null&&v.peer().name()!=null?v.peer().name():"")+" "+
+                            (v.inquiryRoomLabel()!=null?v.inquiryRoomLabel():"")+" "+
+                            (v.lastMessage()!=null?v.lastMessage():"")
+                    );
+                    return hay.contains(needle);
+                })
+                .toList();
+        int from=page*20;
+        if(from>=matched.size()){
+            return new Inbox(List.of(),false,messages.unread(user.getUserId()));
+        }
+        int to=Math.min(matched.size(),from+20);
+        return new Inbox(matched.subList(from,to),to<matched.size(),messages.unread(user.getUserId()));
     }
     /*
      * Thao tác chính đi qua «viewer», «owned», «user.getUserId», «messages.history», «PageRequest.of».
@@ -241,8 +361,9 @@ public class MessagingService {
             throw new BadRequestException("Mã gửi tin không hợp lệ.");
         clientKey=clientKey.toLowerCase(Locale.ROOT);
         String content=text==null?"":text.strip();
+        boolean isRoomCard=context!=null&&roomInquiryHelper.isInquiryKind(context.kind());
         var uploads=media.validate(files);
-        if(content.isEmpty()&&uploads.isEmpty()||content.length()>2000||content.chars().anyMatch(ch->ch<32&&ch!='\n'&&ch!='\t'))
+        if((content.isEmpty()&&uploads.isEmpty()&&!isRoomCard)||content.length()>2000||content.chars().anyMatch(ch->ch<32&&ch!='\n'&&ch!='\t'))
             throw new BadRequestException("Tin nhắn cần từ 1–2.000 ký tự.");
         var previous=messages.findByConversation_IdAndSender_UserIdAndClientMessageId(id,user.getUserId(),clientKey);
         if(previous.isPresent()) {
@@ -255,16 +376,60 @@ public class MessagingService {
         }
         User other=peer(c,user.getUserId());
         if(other.getStatus()!=UserStatus.ACTIVE)throw new AppException("Tài khoản này hiện không nhận tin nhắn.",HttpStatus.FORBIDDEN);
-        reference(context,user.getUserId(),other.getUserId(),true);
+        RoomInquirySnapshotHelper.ResolvedTarget roomTarget=null;
+        String roomCardJson=null;
+        if(isRoomCard){
+            roomTarget=roomInquiryHelper.resolveForSend(context.kind(),context.referenceId(),user.getUserId(),other.getUserId());
+            roomCardJson=roomInquiryHelper.serializeSnapshot(roomTarget.snapshot());
+        }else{
+            reference(context,user.getUserId(),other.getUserId(),true);
+        }
         DirectMessage replyTo=replyToId==null?null:messages.findById(replyToId)
                 .filter(m->m.getConversation().getId().equals(id))
                 .orElseThrow(()->new BadRequestException("Tin nhắn trả lời không thuộc hội thoại này."));
         c.setLastSequence(c.getLastSequence()+1);c.setUpdatedAt(LocalDateTime.now());
         var m=messages.save(DirectMessage.builder().conversation(c).sender(user).sequenceNumber(c.getLastSequence())
                 .clientMessageId(clientKey).content(content).contextKind(context==null?null:context.kind())
-                .contextReferenceId(context==null?null:context.referenceId()).replyTo(replyTo).createdAt(c.getUpdatedAt()).build());
+                .contextReferenceId(context==null?null:context.referenceId()).roomCardJson(roomCardJson)
+                .replyTo(replyTo).createdAt(c.getUpdatedAt()).build());
         media.save(m,uploads);
+        notifyDirectMessage(c,user,other,content,roomTarget);
         changed(c);return message(m,user.getUserId(),other.getUserId());
+    }
+
+    /**
+     * Gửi duy nhất 1 thông báo phân tách đúng route theo vai trò người nhận:
+     * - Chủ trọ nhận tin hỏi phòng -> /host/messages?conversation={id}
+     * - Người thuê nhận phản hồi -> /messages?conversation={id}
+     */
+    private void notifyDirectMessage(DirectConversation c,User sender,User recipient,String content,RoomInquirySnapshotHelper.ResolvedTarget roomTarget){
+        String senderName=(sender.getFullName()==null||sender.getFullName().isBlank())?"Người dùng NestHub":sender.getFullName().strip();
+        boolean recipientIsRoomOwner=roomTarget!=null&&Objects.equals(roomTarget.owner().getUserId(),recipient.getUserId());
+        boolean recipientIsHost=recipient.getRole()==UserRole.ROOM_HOST;
+        String target=(recipientIsRoomOwner||recipientIsHost)
+                ?("/host/messages?conversation="+c.getId())
+                :("/messages?conversation="+c.getId());
+        String kind;
+        String title;
+        String body;
+        if(recipientIsRoomOwner){
+            kind="ROOM_INQUIRY";
+            var snap=roomTarget.snapshot();
+            title=RoomInquirySnapshotHelper.KIND_ROOM_CARD.equals(roomTarget.kind())&&snap.roomTypeName()!=null
+                    ?(senderName+" đã nhắn tin về "+snap.roomTypeName())
+                    :(senderName+" quan tâm đến "+snap.propertyName());
+            body=!content.isEmpty()?content:("Đã đính kèm thông tin "+(snap.roomTypeName()!=null?snap.roomTypeName():snap.propertyName()));
+        }else if(recipientIsHost){
+            kind="DIRECT_MESSAGE";
+            title=senderName+" đã gửi tin nhắn mới";
+            body=!content.isEmpty()?content:"Đã gửi tệp đính kèm.";
+        }else{
+            kind="DIRECT_MESSAGE";
+            title=senderName+" đã trả lời tin nhắn của bạn.";
+            body=!content.isEmpty()?content:"Đã gửi tệp đính kèm.";
+        }
+        String preview=body.length()>220?body.substring(0,220)+"…":body;
+        notices.send(recipient,"MESSAGING",kind,title,preview,null,target,c.getId().intValue(),null,null);
     }
     /*
      * Thao tác chính đi qua «viewer», «owned», «user.getUserId», «media.content».

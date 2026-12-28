@@ -36,6 +36,13 @@ test('/host/messages route is guarded strictly for host portal (ROOM_HOST/ADMIN)
   assert.ok(screens.length > 0);
 });
 
+test('host chat initializes its mode before quick actions and keeps the room listener stable', () => {
+  const page = read('src/pages/host/messages/HostMessagesPage.jsx');
+  assert.match(page, /const activeMode = [^;]+;[\s\S]*?const hostRoomQuickActions = useMemo/);
+  assert.match(page, /const handleRoomCardsLoaded = useCallback\(/);
+  assert.match(page, /onRoomCardsLoaded=\{handleRoomCardsLoaded\}/);
+});
+
 test('Host Portal sidebar and PortalScreens wire /host/messages inside Host layout with full-height route class', () => {
   const layout = read('src/layouts/PortalLayout.jsx');
   const hostNav = read('src/routing/host-navigation.js');
@@ -60,22 +67,23 @@ test('HostMessagesPage V2 eliminates duplicate H1, uses compact statistics bar, 
   const annModal = read('src/components/messaging/AnnouncementModal.jsx');
   const css = read('src/styles/host-messages.css');
 
-  // No duplicated <h1> in HostMessagesPage (Host Topbar already renders it)
+  // No duplicated <h1> in HostMessagesPage (Host Topbar already renders it); removed bulky stats bar
   assert.doesNotMatch(page, /<h1>\s*Tin nhắn/);
-  assert.match(page, /Kết nối và hỗ trợ người thuê của bạn/);
-  assert.match(page, /hmsg-stats-bar/);
-  assert.match(page, /Hội thoại/);
-  assert.match(page, /Chưa đọc/);
-  assert.match(page, /Nhóm nhà trọ/);
-  assert.match(page, /Sự cố chờ xử lý/);
+  assert.doesNotMatch(page, /hmsg-stats-bar/);
   assert.match(page, /Quản lý sự cố/);
   assert.match(page, /handleMessageMember/);
+  assert.match(page, /hostRoomQuickActions/);
+  assert.match(page, /Gợi ý giờ xem/);
+  assert.match(page, /Gửi vị trí/);
 
-  // Sidebar has new-chat popover, property filter, 4 tabs, and circular vs 12px avatars
+  // Sidebar has new-chat popover (SquarePen), property filter, non-truncating pills + advanced filter, and 3 clear sections
   assert.match(sidebar, /Bắt đầu hội thoại với người thuê/);
   assert.match(sidebar, /Lọc theo nhà trọ/);
+  assert.match(sidebar, /KHÁCH HỎI PHÒNG/);
   assert.match(sidebar, /NHÓM NHÀ TRỌ/);
   assert.match(sidebar, /NGƯỜI THUÊ/);
+  assert.match(sidebar, /Bộ lọc nâng cao/);
+  assert.match(sidebar, /Tìm người, phòng hoặc nhóm/);
 
   // Dedicated AnnouncementModal (removed inline announcement toggle & pin checkbox from composer)
   assert.match(annModal, /Đăng thông báo nhà trọ/);
@@ -91,8 +99,12 @@ test('HostMessagesPage V2 eliminates duplicate H1, uses compact statistics bar, 
   assert.doesNotMatch(groupThread, /msg-composer-toolbar/);
   assert.doesNotMatch(groupThread, /msg-pin-check/);
 
-  // Accordion Details Panel & 3-dot Member Menu with Confirmation Dialog (no 1-click delete)
+  // Accordion Details Panel, "Phòng đang hỏi" Room Context Panel, & 3-dot Member Menu with Confirmation Dialog
   assert.match(info, /AccordionSection/);
+  assert.match(info, /Phòng đang hỏi/);
+  assert.match(info, /Phòng đã trao đổi/);
+  assert.match(info, /Xem chi tiết phòng/);
+  assert.match(info, /Hẹn xem phòng/);
   assert.match(info, /Thông tin nhóm/);
   assert.match(info, /Thông báo được ghim/);
   assert.match(info, /Báo cáo sự cố/);

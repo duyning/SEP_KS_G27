@@ -908,25 +908,6 @@
 }
 
 /* ---------- Breadcrumb & 2-Column Settings Page (Reference Bottom-Left) ---------- */
-.ut-breadcrumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--ut-text-sub);
-}
-.ut-breadcrumb a {
-  color: var(--ut-text-sub);
-  font-weight: 500;
-}
-.ut-breadcrumb a:hover {
-  color: var(--ut-primary-dark);
-}
-.ut-breadcrumb span[aria-current="page"] {
-  color: var(--ut-text);
-  font-weight: 600;
-}
-
 .ut-ref-settings-card {
   background: var(--ut-surface);
   border: 1px solid var(--ut-border);

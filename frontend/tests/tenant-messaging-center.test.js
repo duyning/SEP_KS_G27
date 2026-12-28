@@ -18,6 +18,15 @@ const root = path.resolve(__dirname, '..');
  */
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
+test('room inquiry navigation runs once per entry and does not restart on chat updates', () => {
+  const page = read('src/pages/MessagesPage.jsx');
+  assert.match(page, /const applyPreparedRoomInquiry = useEffectEvent\(/);
+  assert.match(page, /if \(consumedInquiryRef\.current === location\.key\) return/);
+  const resume = page.match(/\.prepareRoomInquiry\([\s\S]*?return \(\) => c\.abort\(\);\s*}, \[([^\]]*)\]/);
+  assert.ok(resume, 'leaving the page cancels the pending room inquiry');
+  assert.doesNotMatch(resume[1], /\b(chat|applyPreparedRoomInquiry)\b/);
+});
+
 // Extract pure deduplication function logic by reading and evaluating or importing a dedicated helper;
 // since MessagesPage.jsx has JSX/CSS imports, verify its exact deduplication semantics directly via unit fixture
 // mirrored from buildTenantConversationLists and structural contract checks.

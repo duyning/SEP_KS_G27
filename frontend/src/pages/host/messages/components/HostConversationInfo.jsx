@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Building2,
+  Calendar,
   Check,
   ChevronDown,
   ChevronRight,
@@ -39,6 +40,10 @@ import {
   messagingApi,
   messagingHubApi,
 } from '../../../../services/messaging.js';
+import {
+  formatRoomCardPrice,
+  formatShortLocation,
+} from '../../../../components/messaging/room-inquiry-helpers.js';
 
 const CONTRACT_STATUS_META = {
   ACTIVE: { label: 'Đang hiệu lực', tone: 'ok' },
@@ -90,6 +95,9 @@ export default function HostConversationInfo({
   groupDetail = null,
   directConversation = null,
   tenantContact = null,
+  activeRoomCard = null,
+  discussedRooms = [],
+  onSelectRoomCard,
   directAttachments = [],
   incidents = [],
   onOpenIncident,
@@ -97,9 +105,12 @@ export default function HostConversationInfo({
   onGroupMutated,
   onClose,
 }) {
-  // Accordion state: Members open by default, others collapsed (per V2 §13)
+  // Accordion state: Members & Room context open by default, others collapsed
   /* Trạng thái «openSections» được cập nhật qua «setOpenSections». K02826 · Nơi đặt lại gồm toggleSection. */
   const [openSections, setOpenSections] = useState({
+    roomContext: true,
+    discussedRooms: false,
+    userInfo: false,
     members: true,
     pinned: false,
     incidents: false,
@@ -281,7 +292,13 @@ export default function HostConversationInfo({
   return (
     <aside className="hmsg-info-panel" ref={panelRef} aria-label="Thông tin hội thoại">
       <header className="hmsg-info-header">
-        <h3>{mode === 'GROUP' ? 'Thông tin nhóm' : 'Thông tin người thuê'}</h3>
+        <h3>
+          {mode === 'GROUP'
+            ? 'Thông tin nhóm'
+            : activeRoomCard
+            ? 'Phòng đang hỏi'
+            : 'Thông tin người thuê'}
+        </h3>
         <button type="button" className="msg-icon-btn sm" aria-label="Đóng bảng thông tin" /* «Đóng bảng thông tin» · điểm xử lý onClose. E03096. Tra nơi truyền E03092. */ onClick={onClose}>
           <X size={17} />
         </button>
@@ -614,17 +631,108 @@ export default function HostConversationInfo({
         {/* ===== DIRECT CONVERSATION DETAILS ===== */}
         {mode === 'DIRECT' && directConversation && (
           <>
-            <section className="hmsg-info-hero">
-              <span className="hmsg-avatar lg is-user" aria-hidden="true">
-                {directConversation.peer?.name?.charAt(0).toUpperCase() || '?'}
-              </span>
-              <h4>{directConversation.peer?.name || 'Người thuê'}</h4>
-              <p className="hmsg-info-sub">
-                {tenantContact
-                  ? `${tenantContact.roomNumber ? `Phòng ${tenantContact.roomNumber}` : 'Phòng'} · ${tenantContact.propertyName}`
-                  : 'Hội thoại cá nhân'}
-              </p>
-            </section>
+            {/* Panel "Phòng đang hỏi" (hiển thị nổi bật khi có thẻ phòng trong hội thoại) */}
+            {activeRoomCard && (
+              <section className="hmsg-room-ctx-card" aria-label="Phòng đang hỏi">
+                <button
+                  type="button"
+                  className="hmsg-room-ctx-toggle"
+                  aria-expanded={openSections.roomContext}
+                  onClick={() => toggleSection('roomContext')}
+                >
+                  <span>
+                    <Home size={14} aria-hidden="true" />
+                    <strong>Phòng đang hỏi</strong>
+                  </span>
+                  {openSections.roomContext ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                </button>
+
+                {openSections.roomContext && (
+                  <div className="hmsg-room-ctx-body">
+                    <div className="hmsg-room-ctx-media">
+                      {activeRoomCard.thumbnailUrl ? (
+                        <img
+                          src={activeRoomCard.thumbnailUrl}
+                          alt={activeRoomCard.roomTypeName || activeRoomCard.propertyName || 'Ảnh phòng'}
+                        />
+                      ) : (
+                        <div className="hmsg-room-ctx-fallback" aria-hidden="true">
+                          <Building2 size={26} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="hmsg-room-ctx-heading">
+                      <h4>{activeRoomCard.roomTypeName || activeRoomCard.propertyName}</h4>
+                      {activeRoomCard.propertyName &&
+                        activeRoomCard.propertyName !== activeRoomCard.roomTypeName && (
+                          <p>{activeRoomCard.propertyName}</p>
+                        )}
+                    </div>
+
+                    <dl className="hmsg-room-ctx-dl">
+                      <div>
+                        <dt>Giá thuê</dt>
+                        <dd className="is-price">
+                          {formatRoomCardPrice(activeRoomCard.price, activeRoomCard.priceUnit)}
+                        </dd>
+                      </div>
+                      {Number.isFinite(Number(activeRoomCard.areaSqm)) && Number(activeRoomCard.areaSqm) > 0 && (
+                        <div>
+                          <dt>Diện tích</dt>
+                          <dd>{activeRoomCard.areaSqm} m²</dd>
+                        </div>
+                      )}
+                      {activeRoomCard.location && (
+                        <div>
+                          <dt>Khu vực</dt>
+                          <dd title={activeRoomCard.location}>
+                            {formatShortLocation(activeRoomCard.location)}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {!activeRoomCard.available ? (
+                      <p className="hmsg-room-ctx-unavail">Phòng không còn khả dụng</p>
+                    ) : (
+                      <div className="hmsg-room-ctx-actions">
+                        {(activeRoomCard.targetUrl || activeRoomCard.publicDetailUrl) && (
+                          <Link
+                            to={activeRoomCard.targetUrl || activeRoomCard.publicDetailUrl}
+                            className="hmsg-room-ctx-btn is-outline"
+                          >
+                            <ExternalLink size={14} aria-hidden="true" />
+                            <span>Xem chi tiết phòng</span>
+                          </Link>
+                        )}
+                        <Link
+                          to={`/host/viewings${activeRoomCard.propertyId ? `?propertyId=${activeRoomCard.propertyId}` : ''}`}
+                          className="hmsg-room-ctx-btn is-primary"
+                        >
+                          <Calendar size={14} aria-hidden="true" />
+                          <span>Hẹn xem phòng</span>
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {!activeRoomCard && (
+              <section className="hmsg-info-hero">
+                <span className="hmsg-avatar lg is-user" aria-hidden="true">
+                  {directConversation.peer?.name?.charAt(0).toUpperCase() || '?'}
+                </span>
+                <h4>{directConversation.peer?.name || 'Người thuê'}</h4>
+                <p className="hmsg-info-sub">
+                  {tenantContact
+                    ? `${tenantContact.roomNumber ? `Phòng ${tenantContact.roomNumber}` : 'Phòng'} · ${tenantContact.propertyName}`
+                    : 'Hội thoại cá nhân'}
+                </p>
+              </section>
+            )}
 
             {tenantContact && (
               <section className="hmsg-direct-contract-box">
@@ -660,6 +768,88 @@ export default function HostConversationInfo({
             )}
 
             <AccordionSection
+              id="direct-files"
+              icon={FileText}
+              title="Ảnh và tài liệu"
+              count={sharedFiles.length}
+              open={openSections.files}
+              /* «Ảnh và tệp chia sẻ» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03121 → H02334. */ onToggle={() => toggleSection('files')}
+            >
+              {sharedFiles.length === 0 ? (
+                <p className="hmsg-empty-line">Chưa có ảnh hoặc tài liệu chia sẻ.</p>
+              ) : (
+                <ul className="msg-shared-file-list">
+                  {sharedFiles.slice(0, 10).map(file => (
+                    <li key={file.id}>
+                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setTimeout, setError. E03122 → H02338. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
+                        <FileText size={14} aria-hidden="true" />
+                        <span>{file.fileName}</span>
+                        <Download size={13} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AccordionSection>
+
+            {discussedRooms.length > 0 && (
+              <AccordionSection
+                id="discussed-rooms"
+                icon={Home}
+                title="Phòng đã trao đổi"
+                count={discussedRooms.length}
+                open={openSections.discussedRooms}
+                onToggle={() => toggleSection('discussedRooms')}
+              >
+                <ul className="hmsg-discussed-rooms">
+                  {discussedRooms.map(room => {
+                    const key = `${room.propertyId || 0}:${room.roomTypeId || 0}`;
+                    const isSelected =
+                      activeRoomCard &&
+                      `${activeRoomCard.propertyId || 0}:${activeRoomCard.roomTypeId || 0}` === key;
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          className={`hmsg-discussed-room-item${isSelected ? ' is-selected' : ''}`}
+                          onClick={() => {
+                            onSelectRoomCard?.(room);
+                            setOpenSections(prev => ({ ...prev, roomContext: true }));
+                          }}
+                        >
+                          <strong>{room.roomTypeName || room.propertyName}</strong>
+                          <span>
+                            {room.propertyName} · {formatRoomCardPrice(room.price, room.priceUnit)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </AccordionSection>
+            )}
+
+            {activeRoomCard && (
+              <AccordionSection
+                id="direct-user-info"
+                icon={UserRound}
+                title="Thông tin người dùng"
+                open={openSections.userInfo}
+                onToggle={() => toggleSection('userInfo')}
+              >
+                <div className="hmsg-user-brief">
+                  <span className="hmsg-avatar sm is-user" aria-hidden="true">
+                    {directConversation.peer?.name?.charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <div>
+                    <strong>{directConversation.peer?.name || 'Người dùng'}</strong>
+                    <span>{tenantContact ? 'Người thuê đang có hợp đồng' : 'Khách hỏi phòng'}</span>
+                  </div>
+                </div>
+              </AccordionSection>
+            )}
+
+            <AccordionSection
               id="direct-incidents"
               icon={ShieldAlert}
               title="Báo cáo sự cố liên quan"
@@ -685,31 +875,6 @@ export default function HostConversationInfo({
                       </li>
                     );
                   })}
-                </ul>
-              )}
-            </AccordionSection>
-
-            <AccordionSection
-              id="direct-files"
-              icon={FileText}
-              title="Ảnh và tệp chia sẻ"
-              count={sharedFiles.length}
-              open={openSections.files}
-              /* «Ảnh và tệp chia sẻ» · hiển thị phụ thuộc mode === 'DIRECT' && directConversation · cập nhật qua setOpenSections. E03121 → H02334. */ onToggle={() => toggleSection('files')}
-            >
-              {sharedFiles.length === 0 ? (
-                <p className="hmsg-empty-line">Chưa có ảnh hoặc tệp chia sẻ.</p>
-              ) : (
-                <ul className="msg-shared-file-list">
-                  {sharedFiles.slice(0, 10).map(file => (
-                    <li key={file.id}>
-                      <button type="button" /* hiển thị phụ thuộc nhánh của sharedFiles.length === 0 · xét mode === 'GROUP' · có thể gọi GET /api/messaging/groups/{}/attachments/{}, GET /api/messaging/conversations/{}/attachments/{} · cập nhật qua setTimeout, setError. E03122 → H02338. Đích có thể có A00242, A00226. */ onClick={() => handleDownloadFile(file)}>
-                        <FileText size={14} aria-hidden="true" />
-                        <span>{file.fileName}</span>
-                        <Download size={13} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
                 </ul>
               )}
             </AccordionSection>

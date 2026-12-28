@@ -71,8 +71,32 @@ public class PropertyGroupService {
             long pinnedCount,
             String lastMessage,
             String lastMessageType,
-            Instant updatedAt
-    ) {}
+            Instant updatedAt,
+            Integer lastMessageSenderId,
+            String lastMessageSenderName
+    ) {
+        public GroupSummaryView(
+                Long id,
+                Integer propertyId,
+                String propertyName,
+                String propertyAddress,
+                String title,
+                String myRole,
+                String myRoomNumber,
+                long memberCount,
+                long unreadCount,
+                long lastSequence,
+                long readSequence,
+                long pinnedCount,
+                String lastMessage,
+                String lastMessageType,
+                Instant updatedAt
+        ) {
+            this(id, propertyId, propertyName, propertyAddress, title, myRole, myRoomNumber,
+                    memberCount, unreadCount, lastSequence, readSequence, pinnedCount,
+                    lastMessage, lastMessageType, updatedAt, null, null);
+        }
+    }
 
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «MemberView». */
     public record MemberView(
@@ -721,6 +745,14 @@ public class PropertyGroupService {
         long unread = messages.unreadIn(g.getId(), me.getUserId(), me.getLastReadSequence());
         long pinnedCount = messages.findByGroup_IdAndPinnedTrueOrderByPinnedAtDescIdDesc(g.getId()).size();
         var latestOpt = messages.findFirstByGroup_IdOrderBySequenceNumberDesc(g.getId());
+        Integer lastSenderId = latestOpt.map(PropertyGroupMessage::getSenderId).orElse(null);
+        String lastSenderName = null;
+        if (lastSenderId != null) {
+            lastSenderName = users.findById(lastSenderId)
+                    .map(User::getFullName)
+                    .filter(n -> n != null && !n.isBlank())
+                    .orElse("Thành viên");
+        }
         String lastText = latestOpt.map(m -> {
                     if (m.getMessageType() == MessageType.ANNOUNCEMENT) {
                         ParsedAnnouncement parsed = parseAnnouncementContent(m.getContent());
@@ -729,7 +761,18 @@ public class PropertyGroupService {
                         }
                         return parsed.body().isBlank() ? "Thông báo mới" : parsed.body();
                     }
-                    return m.getContent().isBlank() ? "Đã gửi tệp đính kèm" : m.getContent();
+                    if (m.getContent() != null && !m.getContent().isBlank()) {
+                        return m.getContent();
+                    }
+                    var atts = attachments.metadata(m.getId());
+                    if (!atts.isEmpty()) {
+                        long imgCount = atts.stream().filter(a -> "IMAGE".equalsIgnoreCase(a.getType())).count();
+                        if (imgCount == atts.size()) {
+                            return imgCount == 1 ? "Đã gửi một hình ảnh" : "Đã gửi " + imgCount + " hình ảnh";
+                        }
+                        return atts.size() == 1 ? "Đã gửi một tệp đính kèm" : "Đã gửi " + atts.size() + " tệp đính kèm";
+                    }
+                    return "Đã gửi một tệp đính kèm";
                 })
                 .orElse("Chưa có tin nhắn");
         String lastType = latestOpt.map(m -> m.getMessageType().name()).orElse("TEXT");
@@ -748,7 +791,9 @@ public class PropertyGroupService {
                 pinnedCount,
                 lastText,
                 lastType,
-                g.getUpdatedAt()
+                g.getUpdatedAt(),
+                lastSenderId,
+                lastSenderName
         );
     }
 

@@ -1,0 +1,998 @@
+/*
+ * Module Quản lý Quảng cáo Nhà trọ · Stylesheet cho Modal "Chi tiết chiến dịch quảng cáo" (.nh-cdm-*).
+ * Modern SaaS Campaign Detail Modal: width min(1100px, 94vw), max-height 90dvh, 2 cột 40% / 60%.
+ */
+
+.nh-cdm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10022;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: nhCdmFadeIn 150ms ease-out;
+}
+
+.nh-cdm-modal {
+  width: min(1100px, 94vw);
+  max-height: 90dvh;
+  background: #ffffff;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.2);
+  color: #0f172a;
+  animation: nhCdmPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ===== 1. HEADER CỐ ĐỊNH ===== */
+.nh-cdm-header {
+  flex-shrink: 0;
+  min-height: 74px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nh-cdm-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+}
+
+.nh-cdm-header-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e6f7f3;
+  color: #0f766e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nh-cdm-title {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 23px);
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* Badge trạng thái chiến dịch (chỉ hiển thị duy nhất 1 lần tại Header) */
+.nh-cdm-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.nh-cdm-status-badge.is-active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.nh-cdm-status-badge.is-expiring {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.nh-cdm-status-badge.is-paused {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.nh-cdm-status-badge.is-scheduled {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.nh-cdm-status-badge.is-expired {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.nh-cdm-status-badge.is-cancelled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.nh-cdm-close-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.nh-cdm-close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.nh-cdm-close-btn:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+/* ===== 2. BODY CHIA 2 CỘT (40% / 60%) ===== */
+.nh-cdm-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.nh-cdm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* Cột trái */
+.nh-cdm-col-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nh-cdm-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 268px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f1f5f9;
+}
+
+.nh-cdm-thumb-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+  display: block;
+}
+
+.nh-cdm-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform 220ms ease;
+}
+
+.nh-cdm-thumb-btn:hover .nh-cdm-thumb-img {
+  transform: scale(1.025);
+}
+
+.nh-cdm-thumb-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f0fdfa 0%, #e2e8f0 100%);
+  color: #0f766e;
+}
+
+/* Huy hiệu cấp độ gói góc trên trái ảnh */
+.nh-cdm-tier-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.nh-cdm-tier-badge.is-premium {
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #fbbf24;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+}
+
+.nh-cdm-tier-badge.is-premium svg {
+  color: #fbbf24;
+}
+
+.nh-cdm-tier-badge.is-featured {
+  background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(147, 51, 234, 0.28);
+}
+
+.nh-cdm-tier-badge.is-basic {
+  background: #ccfbf1;
+  color: #115e59;
+  border: 1px solid #5eead4;
+}
+
+.nh-cdm-tier-badge.is-basic svg {
+  color: #0f766e;
+}
+
+.nh-cdm-prop-info {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nh-cdm-prop-name {
+  margin: 0;
+  font-size: clamp(21px, 2vw, 24px);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.nh-cdm-prop-parent {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.nh-cdm-prop-address {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.nh-cdm-prop-address svg {
+  color: #64748b;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+/* Card quyền lợi gói theo cấp độ */
+.nh-cdm-benefits-card {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nh-cdm-benefits-card.is-tier-premium {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.nh-cdm-benefits-card.is-tier-featured {
+  background: #faf5ff;
+  border-color: #ddd6fe;
+}
+
+.nh-cdm-benefits-card.is-tier-basic {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+
+.nh-cdm-benefits-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.nh-cdm-benefits-head h4 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.nh-cdm-benefits-card.is-tier-premium .nh-cdm-benefits-head svg,
+.nh-cdm-benefits-card.is-tier-premium .nh-cdm-benefits-list svg {
+  color: #d97706;
+}
+
+.nh-cdm-benefits-card.is-tier-featured .nh-cdm-benefits-head svg,
+.nh-cdm-benefits-card.is-tier-featured .nh-cdm-benefits-list svg {
+  color: #9333ea;
+}
+
+.nh-cdm-benefits-card.is-tier-basic .nh-cdm-benefits-head svg,
+.nh-cdm-benefits-card.is-tier-basic .nh-cdm-benefits-list svg {
+  color: #0f766e;
+}
+
+.nh-cdm-benefits-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.nh-cdm-benefits-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.nh-cdm-benefits-list svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Cột phải (60%, có đường phân cách dọc mảnh bên trái trên desktop) */
+.nh-cdm-col-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 28px;
+  border-left: 1px solid #e2e8f0;
+}
+
+.nh-cdm-ineligible-note {
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13.5px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.nh-cdm-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.nh-cdm-section + .nh-cdm-section {
+  margin-top: 22px;
+}
+
+.nh-cdm-section-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+/* 3 Card thống kê hiệu quả */
+.nh-cdm-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.nh-cdm-metric-card {
+  border-radius: 14px;
+  padding: 16px 18px;
+  min-height: 98px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nh-cdm-metric-card.is-impressions {
+  background: #ecfdf5;
+}
+.nh-cdm-metric-card.is-impressions .nh-cdm-metric-head svg {
+  color: #047857;
+}
+
+.nh-cdm-metric-card.is-clicks {
+  background: #f3f0ff;
+}
+.nh-cdm-metric-card.is-clicks .nh-cdm-metric-head svg {
+  color: #4f46e5;
+}
+
+.nh-cdm-metric-card.is-ctr {
+  background: #eaf3ff;
+}
+.nh-cdm-metric-card.is-ctr .nh-cdm-metric-head svg {
+  color: #2563eb;
+}
+
+.nh-cdm-metric-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.nh-cdm-metric-val {
+  font-size: clamp(25px, 2.2vw, 30px);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thời gian chạy */
+.nh-cdm-duration-section {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.nh-cdm-duration-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.nh-cdm-duration-head .nh-cdm-section-title {
+  margin-bottom: 0;
+}
+
+.nh-cdm-remaining-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e6f7f3;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nh-cdm-remaining-tag.is-warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.nh-cdm-duration-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.nh-cdm-duration-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nh-cdm-duration-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.nh-cdm-duration-val {
+  font-size: clamp(16px, 1.5vw, 19px);
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-cdm-duration-val.is-warn {
+  color: #b45309;
+}
+
+.nh-cdm-duration-divider {
+  width: 1px;
+  height: 48px;
+  background: #e2e8f0;
+}
+
+/* Card thanh toán */
+.nh-cdm-payment-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nh-cdm-payment-empty {
+  font-size: 14px;
+  color: #64748b;
+}
+
+.nh-cdm-tx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nh-cdm-tx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nh-cdm-tx-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.nh-cdm-tx-icon {
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.nh-cdm-tx-desc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: #334155;
+}
+
+.nh-cdm-tx-desc strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.nh-cdm-tx-dot {
+  color: #94a3b8;
+}
+
+.nh-cdm-tx-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nh-cdm-tx-amt {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-cdm-tx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nh-cdm-tx-badge.is-paid {
+  background: #ddf7ec;
+  color: #047857;
+}
+
+.nh-cdm-tx-badge.is-pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.nh-cdm-tx-badge.is-failed {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.nh-cdm-tx-badge.is-refunded {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.nh-cdm-tx-badge.is-muted {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.nh-cdm-tx-toggle-btn {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: #0f766e;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nh-cdm-payment-divider {
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.nh-cdm-payment-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nh-cdm-payment-total-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.nh-cdm-payment-total-val {
+  font-size: clamp(22px, 2vw, 26px);
+  font-weight: 700;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Accordion Chính sách dừng và hoàn tiền (đóng mặc định) */
+.nh-cdm-policy-accordion {
+  margin-top: 14px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 150ms ease;
+}
+
+.nh-cdm-policy-accordion.is-open {
+  border-color: #94a3b8;
+}
+
+.nh-cdm-policy-trigger {
+  width: 100%;
+  padding: 14px 18px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 14.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nh-cdm-policy-trigger:hover {
+  background: #f1f5f9;
+}
+
+.nh-cdm-policy-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.nh-cdm-policy-label svg {
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.nh-cdm-policy-content {
+  padding: 4px 18px 16px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.nh-cdm-policy-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.nh-cdm-policy-item strong {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.nh-cdm-policy-item p {
+  margin: 0;
+}
+
+/* ===== 3. FOOTER CỐ ĐỊNH ===== */
+.nh-cdm-footer {
+  flex-shrink: 0;
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.nh-cdm-btn-close,
+.nh-cdm-btn-primary {
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.nh-cdm-btn-close {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.nh-cdm-btn-close:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.nh-cdm-btn-primary {
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  color: #ffffff;
+}
+
+.nh-cdm-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #115e59;
+}
+
+.nh-cdm-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Error & Skeleton */
+.nh-cdm-error-state {
+  padding: 48px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.nh-cdm-error-state h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.nh-cdm-error-state p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #64748b;
+  max-width: 420px;
+}
+
+.nh-cdm-skel {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: nhCdmShimmer 1.3s ease-in-out infinite;
+}
+
+/* Lightbox ảnh lớn */
+.nh-cdm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10035;
+  background: rgba(15, 23, 42, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.nh-cdm-lightbox img {
+  max-width: 92vw;
+  max-height: 88dvh;
+  border-radius: 14px;
+  object-fit: contain;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+
+.nh-cdm-lightbox-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+@keyframes nhCdmShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes nhCdmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nhCdmPopIn {
+  from { opacity: 0; transform: scale(0.985) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nh-cdm-backdrop,
+  .nh-cdm-modal,
+  .nh-cdm-skel,
+  .nh-cdm-thumb-img {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ===== 4. RESPONSIVE (1199 / 900 / 767) ===== */
+@media (max-width: 1199px) {
+  .nh-cdm-body {
+    padding: 20px;
+  }
+
+  .nh-cdm-grid {
+    gap: 20px;
+  }
+
+  .nh-cdm-col-right {
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .nh-cdm-grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .nh-cdm-col-right {
+    padding-left: 0;
+    border-left: none;
+    padding-top: 18px;
+    border-top: 1px solid #e2e8f0;
+  }
+}
+
+@media (max-width: 767px) {
+  .nh-cdm-backdrop {
+    padding: 0;
+  }
+
+  .nh-cdm-modal {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .nh-cdm-header {
+    padding: 14px 16px;
+    min-height: 64px;
+  }
+
+  .nh-cdm-header-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .nh-cdm-title {
+    font-size: 18px;
+  }
+
+  .nh-cdm-body {
+    padding: 16px;
+  }
+
+  .nh-cdm-metrics-grid {
+    gap: 8px;
+  }
+
+  .nh-cdm-metric-card {
+    padding: 12px;
+    min-height: 86px;
+  }
+
+  .nh-cdm-metric-head {
+    font-size: 12.5px;
+  }
+
+  .nh-cdm-duration-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .nh-cdm-duration-divider {
+    display: none;
+  }
+
+  .nh-cdm-footer {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: 35fr 65fr;
+  }
+
+  .nh-cdm-footer:has(:only-child) {
+    grid-template-columns: 1fr;
+  }
+
+  .nh-cdm-btn-close,
+  .nh-cdm-btn-primary {
+    width: 100%;
+    padding: 0 14px;
+  }
+}

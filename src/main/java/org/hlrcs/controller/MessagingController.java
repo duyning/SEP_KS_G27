@@ -10,18 +10,24 @@ package org.hlrcs.controller;
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.response.ApiResponse;
 import org.hlrcs.service.MessagingService;
+import org.hlrcs.service.RoomInquiryMessagingService;
 import org.springframework.web.bind.annotation.*;
 
 /* Tiếp nhận HTTP cho nhắn tin và chuyển dữ liệu sang lớp nghiệp vụ. */
 @RestController @RequestMapping("/api/messaging") @RequiredArgsConstructor
 public class MessagingController {
     private final MessagingService messaging;
+    private final RoomInquiryMessagingService roomInquiry;
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Open». */
     public record Open(Integer recipientId,MessagingService.Context context) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Send». */
     public record Send(String clientMessageId,String content,MessagingService.Context context,Long replyToId) {}
     /* Định nghĩa cấu trúc dữ liệu truyền giữa các thành phần xử lý «Read». */
     public record Read(long through) {}
+    /* Dữ liệu yêu cầu chuẩn bị hỏi phòng từ trang chi tiết nhà trọ/phòng (không nhận hostId từ client). */
+    public record RoomInquiryRequest(Integer propertyId,Integer roomTypeId) {}
+    /* Dữ liệu gửi tin nhắn đầu tiên từ trạng thái nháp hỏi phòng. */
+    public record RoomInquirySendRequest(Integer propertyId,Integer roomTypeId,String clientMessageId,String content,Boolean attachRoomCard) {}
     /*
      * Xử lý GET /api/messaging/conversations.
      * Quy tắc HTTP theo SecurityConfig — Đã xác thực. Đối chiếu thêm điều kiện nghiệp vụ trong docs/API_MAPPING.md.
@@ -108,4 +114,57 @@ public class MessagingController {
      */
     @PutMapping("/conversations/{id}/read")
     public ApiResponse<MessagingService.Conversation> read(@PathVariable Long id,@RequestBody Read body){return ApiResponse.success(messaging.markRead(id,body.through()));}
+
+    /**
+     * Kiểm tra quyền nhắn tin trên trang chi tiết nhà trọ (ẩn nút Nhắn tin nếu người xem là chủ trọ sở hữu).
+     */
+    @GetMapping("/room-inquiry/eligibility")
+    public ApiResponse<RoomInquiryMessagingService.InquiryEligibility> roomInquiryEligibility(
+            @RequestParam Integer propertyId,
+            @RequestParam(required = false) Integer roomTypeId) {
+        return ApiResponse.success(roomInquiry.checkEligibility(propertyId, roomTypeId));
+    }
+
+    /**
+     * Chuẩn bị ngữ cảnh hỏi phòng khi người thuê nhấn "Nhắn tin" tại trang chi tiết nhà trọ/loại phòng.
+     * Chỉ đọc/tìm hội thoại sẵn có — không tạo hội thoại rỗng, không tự động gửi tin nhắn.
+     */
+    @PostMapping("/room-inquiry")
+    public ApiResponse<RoomInquiryMessagingService.RoomInquiryPrepared> prepareRoomInquiry(
+            @RequestBody RoomInquiryRequest body) {
+        return ApiResponse.success(roomInquiry.prepareInquiry(
+                body != null ? body.propertyId() : null,
+                body != null ? body.roomTypeId() : null));
+    }
+
+    /**
+     * Gửi tin nhắn đầu tiên từ bản nháp hỏi phòng (khi chưa tồn tại hội thoại trực tiếp).
+     */
+    @PostMapping(value = "/room-inquiry/send", consumes = "application/json")
+    public ApiResponse<RoomInquiryMessagingService.RoomInquirySent> sendFirstRoomInquiry(
+            @RequestBody RoomInquirySendRequest body) {
+        return ApiResponse.success(roomInquiry.sendFirstInquiryMessage(
+                body != null ? body.propertyId() : null,
+                body != null ? body.roomTypeId() : null,
+                body != null ? body.clientMessageId() : null,
+                body != null ? body.content() : null,
+                body == null || !Boolean.FALSE.equals(body.attachRoomCard()),
+                java.util.List.of()));
+    }
+
+    /**
+     * Gửi tin nhắn đầu tiên kèm tệp đính kèm từ bản nháp hỏi phòng.
+     */
+    @PostMapping(value = "/room-inquiry/send", consumes = "multipart/form-data")
+    public ApiResponse<RoomInquiryMessagingService.RoomInquirySent> sendFirstRoomInquiryMultipart(
+            @RequestPart("details") RoomInquirySendRequest details,
+            @RequestPart(value = "files", required = false) java.util.List<org.springframework.web.multipart.MultipartFile> files) {
+        return ApiResponse.success(roomInquiry.sendFirstInquiryMessage(
+                details != null ? details.propertyId() : null,
+                details != null ? details.roomTypeId() : null,
+                details != null ? details.clientMessageId() : null,
+                details != null ? details.content() : null,
+                details == null || !Boolean.FALSE.equals(details.attachRoomCard()),
+                files == null ? java.util.List.of() : files));
+    }
 }
