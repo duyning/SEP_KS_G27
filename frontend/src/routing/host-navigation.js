@@ -85,6 +85,7 @@ export const HOST_NAV_GROUPS = [
       {
         id: 'viewings',
         label: 'Lịch xem phòng',
+        // Mục yêu cầu xem phòng dẫn tới lịch của các nhà trọ thuộc tài khoản chủ trọ.
         to: '/host/viewings',
         icon: CalendarDays,
         badgeKey: 'viewings',

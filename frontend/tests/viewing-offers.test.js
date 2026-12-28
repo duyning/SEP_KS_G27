@@ -10,6 +10,7 @@ test('only a pending, unexpired availability offer can be answered',()=>{
   assert.equal(canRespondViewingOffer({...current,offerExpiresAt:'2000-01-01T09:30:00'}),false);
 });
 
+// Kiểm tra thao tác trả lời gửi đúng phiên bản đề xuất đang hiển thị để tránh chấp nhận nhầm giờ.
 test('availability and accept/decline APIs preserve explicit snapshots and offer revisions',async()=>{
   const previous=globalThis.fetch, session=globalThis.sessionStorage, local=globalThis.localStorage, calls=[];
   globalThis.sessionStorage={getItem:()=>null};globalThis.localStorage={getItem:()=>null};

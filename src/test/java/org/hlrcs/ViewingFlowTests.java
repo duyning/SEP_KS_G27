@@ -114,6 +114,7 @@ class ViewingFlowTests {
     }
 
     @Test
+    // Theo cùng một mã lịch qua hai vai trò để kiểm tra thông báo, kết quả duyệt và số phòng trống.
     void viewingAndNotificationsPersistAcrossBothRolesAndDoNotReserveRooms() throws Exception {
         var room = rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
                 .roomNumber("101").floor("1").status("VACANT").build());
@@ -192,6 +193,7 @@ class ViewingFlowTests {
     }
 
     @Test
+    // Gửi đồng thời để kiểm tra yêu cầu lặp và quyết định trái nhau chỉ ghi nhận một lần.
     void concurrentRetriesAndConflictingDecisionsCreateExactlyOneEventEach() throws Exception {
         rooms.save(Room.builder().publicVisible(true).property(type.getProperty()).roomType(type)
                 .roomNumber("101").floor("1").status("VACANT").build());
@@ -346,6 +348,7 @@ class ViewingFlowTests {
     }
 
     @Test
+    // Kiểm tra cùng một khung giờ rảnh có thể duyệt lịch trong khung và gửi đề xuất cho lịch ngoài khung.
     void hostAvailabilityApprovesInsideOffersOutsideAndRenterAcceptsExactlyOnce() throws Exception {
         vacancy();
         var day = appointment.toLocalDate().atTime(10,0);
@@ -400,6 +403,7 @@ class ViewingFlowTests {
     }
 
     @Test
+    // Khi có đề xuất thì dùng hạn phản hồi mới. Khách sửa giờ gốc phải vô hiệu đề xuất trước đó.
     void proposalDeadlineOverridesOriginalExpiryAndUpdateInvalidatesOffer() throws Exception {
         vacancy(); var slot=appointment.toLocalDate().atTime(9,0);
         int id=data(create(renter,payload(slot)).andExpect(status().isOk())).path("bookingId").asInt();

@@ -7,6 +7,7 @@ export function availabilityPresentation(value) {
   const date = raw ? new Date(raw) : null;
   const validDate = date && Number.isFinite(date.getTime());
   const state = value?.availabilityConfirmationStatus;
+  // Thiếu mốc xác nhận hợp lệ thì hiển thị chưa xác nhận, kể cả khi dữ liệu còn số phòng trống.
   if (!validDate || !['CURRENT', 'STALE'].includes(state)) {
     return { state: 'UNCONFIRMED', text: 'Chưa xác nhận tình trạng phòng trống' };
   }

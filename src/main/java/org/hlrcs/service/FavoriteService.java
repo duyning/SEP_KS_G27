@@ -45,6 +45,7 @@ public class FavoriteService {
         var user = actor(true);
         var type = types.findOne(PublicAccommodationPolicy.visible().and((root, query, cb) -> cb.equal(root.get("roomTypeId"), roomTypeId)))
                 .orElseThrow(() -> new ResourceNotFoundException("Loại phòng không còn được công khai."));
+        // Nếu người này đã lưu loại phòng thì trả lại mục cũ, kể cả khi yêu cầu lưu được gửi lại.
         var favorite = favorites.findByUser_UserIdAndRoomType_RoomTypeId(user.getUserId(), roomTypeId)
                 .orElseGet(() -> favorites.saveAndFlush(Wishlist.builder().user(user).roomType(type).build()));
         return responses(List.of(favorite)).get(0);
@@ -84,6 +85,7 @@ public class FavoriteService {
 
     private List<FavoriteResponse> responses(List<Wishlist> entries) {
         var ids = entries.stream().map(f -> f.getRoomType().getRoomTypeId()).toList();
+        // Đọc lại thông tin công khai mỗi lần xem yêu thích để phòng đã ẩn không lộ dữ liệu qua danh sách cũ.
         var summaries = accommodations.publicSummaries(ids).stream().collect(Collectors.toMap(s -> s.roomTypeId(), Function.identity()));
         return entries.stream().map(f -> {
             int typeId = f.getRoomType().getRoomTypeId();

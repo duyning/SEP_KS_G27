@@ -138,6 +138,7 @@ export default function ComparisonBar({ ids = [], items = [], onRemove, onClear,
     };
   });
 
+  // Bật nút so sánh khi đã chọn ít nhất hai mục yêu thích.
   const canCompare = ids.length >= MIN_COMPARE_ROOMS;
   const barMotion = reduceMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }

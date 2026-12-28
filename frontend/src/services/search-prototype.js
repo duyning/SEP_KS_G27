@@ -126,6 +126,7 @@ export function readSearchFilters(params) {
   };
 }
 
+// Giữ các tiêu chí trên URL để tải lại trang hoặc quay lại từ chi tiết vẫn khôi phục được bộ lọc.
 export function updateSearchFilters(params, updates) {
   const next = new URLSearchParams(params);
   next.delete('keyword');

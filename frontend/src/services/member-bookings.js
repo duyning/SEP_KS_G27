@@ -5,6 +5,7 @@ import { accommodationApi } from './accommodations.js';
 // Counts must cover the complete account history, never just the visible page.
 export async function fetchMemberBookings(page, status, signal, { q = '', sort = 'newest' } = {}) {
   let data = await viewingApi.list(page, status, signal, { q, sort });
+  // Nếu API cũ thiếu thống kê, đọc các trang lịch còn lại để tính tổng theo trạng thái.
   if (!data.summary?.counts) {
     let batch = page === 0 && !status && !q && sort === 'newest' ? data : await viewingApi.list(0, '', signal);
     const all = new Map();

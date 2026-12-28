@@ -10,6 +10,7 @@ export default function ViewingOffer({item, host=false, onResult, onBusy}) {
   useEffect(()=>{const timer=subscribeUiClock(()=>tick(value=>value+1),1000);return()=>stopUiClock(timer);},[]);
   if(!hasViewingOffer(item))return null;
   const available=canRespondViewingOffer(item);
+  // Gửi lựa chọn cùng phiên bản đề xuất, chỉ cho trả lời khi đề xuất còn hạn.
   async function respond(accept) {
     if(inFlight.current||!available)return;
     inFlight.current=true;setBusy(true);onBusy?.(true);setError('');

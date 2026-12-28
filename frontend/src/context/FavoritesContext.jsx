@@ -31,6 +31,7 @@ function FavoritesSession({user, children}) {
   }, [eligible]);
   useEffect(() => { const c = new AbortController();load([],c.signal).catch(()=>{});return()=>c.abort(); }, [load,revision]);
   const mutate = async (roomTypeId, favoriteId) => {
+    // Ghi lại trang hiện tại trước khi chuyển khách đến đăng nhập để họ quay về đúng chỗ đang xem.
     if (!user) { navigate('/login', {state:{from:`${location.pathname}${location.search}${location.hash}`}}); return false; }
     if (!eligible) {setActionError('Chỉ người thuê và chủ trọ được sử dụng danh sách yêu thích.');return false;}
     if (store.current.pending.has(roomTypeId)) return false;
@@ -39,6 +40,7 @@ function FavoritesSession({user, children}) {
     // Invalidate earlier status reads before this mutation starts and again when it settles.
     version.current++;
     try {
+      // Tra trạng thái đã lưu khi chưa biết mã mục yêu thích, rồi mới quyết định thêm hay bỏ.
       if (!favoriteId && !store.current.known.has(roomTypeId)) {
         const result = await favoritesApi.state([roomTypeId], c.signal);
         favoriteId = result.items[0]?.favoriteId;

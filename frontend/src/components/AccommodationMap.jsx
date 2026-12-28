@@ -85,6 +85,7 @@ function MapTools({points,expanded,onExpand}) {
   </div>;
 }
 
+// Chọn nền Google, VietMap hoặc OSM theo cấu hình và chế độ bản đồ của màn hình hiện tại.
 export function MapCanvas(props) {
   if(googleMapsEnabled && !props.osmOnly)return <GoogleMapCanvas {...props} fallback={<LeafletMapCanvas {...props}/>}/>;
   return <LeafletMapCanvas {...props} useVietmap={MAP_PROVIDER==='vietmap'&&!props.osmOnly}/>;

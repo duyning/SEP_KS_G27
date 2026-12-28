@@ -32,6 +32,7 @@ public class FavoriteController {
     }
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<FavoriteResponse>> get(@PathVariable Integer id) { return response(service.get(id)); }
+    // Nút trái tim gửi mã loại phòng; danh tính người lưu được lấy từ phiên đăng nhập.
     @PostMapping
     public ResponseEntity<ApiResponse<FavoriteResponse>> save(@Valid @RequestBody SaveRequest request) { return response(service.save(request.roomTypeId())); }
     @DeleteMapping("/{id}")

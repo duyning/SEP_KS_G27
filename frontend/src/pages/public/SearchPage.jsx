@@ -138,6 +138,7 @@ export default function SearchPage({ mapView = false }) {
     : filters.sort;
   const pageSize = mapView ? MAP_PAGE_SIZE : LIST_PAGE_SIZE;
 
+  // Gộp bộ lọc trên URL, phân trang và điểm gốc thành một truy vấn chung cho danh sách và bản đồ.
   const query = accommodationQuery({
     ...filters,
     ...(activeOrigin || {}),
@@ -265,6 +266,7 @@ export default function SearchPage({ mapView = false }) {
     const source = predefined
       ? LOCATION_SOURCES.PREDEFINED_PLACE
       : loc.source || LOCATION_SOURCES.SEARCHED_PLACE;
+    // Lần đầu chọn mốc sẽ dùng bán kính mặc định và xếp gần nhất. Khi đổi mốc, giữ bán kính và thứ tự người dùng đang chọn.
     const nextRadius = activeOrigin ? activeRadiusKm : DEFAULT_LOCATION_RADIUS_KM;
     const nextSort = activeOrigin ? activeSort : 'nearest';
     change({
@@ -412,6 +414,7 @@ export default function SearchPage({ mapView = false }) {
     });
   }
 
+  // Khi người dùng ghim trực tiếp trên bản đồ, dùng tọa độ ghim làm mốc tìm phòng.
   function handleMapPickLocation(rawLat, rawLng) {
     const parsed = parseSearchOrigin(rawLat.toFixed(6), rawLng.toFixed(6));
     if (!parsed) return;

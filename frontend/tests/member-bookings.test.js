@@ -9,6 +9,7 @@ after(() => { viewingApi.list = original.list; accommodationApi.detail = origina
 const item = (id, status, type = 'Studio') => ({ bookingId: id, status, propertyId: 1, roomTypeId: id === 2 ? 2 : 1,
   propertyName: 'Green house', roomType: type, scheduledDate: '2100-01-01T10:00:00' });
 
+// Nếu API đã trả đủ thống kê lịch thì trang lịch sử dùng số liệu đó, tránh tải thêm các trang.
 test('modern response keeps server totals and needs no extra requests', async () => {
   const data = { items: [item(1, 'PENDING')], summary: { counts: { PENDING: 35 }, upcoming: 3, ended: 8 }, rooms: { 1: { price: 2000000 } } };
   let calls = 0;

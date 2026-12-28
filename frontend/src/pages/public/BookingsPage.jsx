@@ -53,6 +53,7 @@ function BookingDetail({ id, close, onSaved, initialCancel = false, initialResch
     setBusy(true);
     setCancelError(null);
     try {
+      // Gửi lý do rút lịch lên backend trước khi cập nhật danh sách lịch của người thuê.
       await viewingApi.cancel(id, { reason });
       setConfirming(false);
       reload();

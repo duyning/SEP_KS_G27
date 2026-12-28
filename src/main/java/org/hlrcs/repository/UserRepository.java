@@ -20,6 +20,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u from User u where u.userId = :id")
+    // Khi tạo lịch hoặc lưu yêu thích, khóa tài khoản để tuần tự hóa các lượt gửi đồng thời của cùng một người.
     Optional<User> findForRegistrationUpdate(@org.springframework.data.repository.query.Param("id") Integer id);
 
     Optional<User> findByGoogleSubject(String googleSubject);

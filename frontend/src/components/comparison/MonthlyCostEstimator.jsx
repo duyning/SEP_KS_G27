@@ -13,6 +13,7 @@ import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/
 import { detailMoney } from '../../services/detail-prototype.js';
 import { estimateMonthlyCost } from '../../services/room-comparison.js';
 
+// Dùng cùng giả định tiêu thụ cho các cột để người thuê có thể so sánh chi phí trên cùng cơ sở.
 export default function MonthlyCostEstimator({ columns = [], inputs, onChangeInputs }) {
   const peopleId = useId();
   const kwhId = useId();

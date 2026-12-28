@@ -33,6 +33,7 @@ public interface BookingRepository extends JpaRepository<Booking, Integer> {
             "order by b.scheduledDate, b.bookingId")
     List<Integer> findDueIds(BookingStatus status, LocalDateTime cutoff, LocalDateTime now, Pageable page);
 
+    // Khóa bản ghi khi sửa hoặc duyệt để hai thao tác đồng thời không cùng xử lý một lịch chờ.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.bookingId = :id")
     Optional<Booking> findForDecision(Integer id);

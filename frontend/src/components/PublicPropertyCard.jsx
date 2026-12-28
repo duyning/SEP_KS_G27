@@ -24,6 +24,7 @@ export function PublicPropertyDetail({ property, onClose, contactNotice = false 
     <footer><MotionButton className="hl-btn" onClick={onClose}>Đóng chi tiết</MotionButton></footer>
   </Modal>;
 }
+// Thẻ nhà trọ chuyển thao tác xem chi tiết và lưu yêu thích về màn hình chứa danh sách.
 export default function PublicPropertyCard({ property, saved, onSave, onDetail }) {
   const tags = [...new Set([...property.roomTypes.flatMap(t => t.amenities), ...property.amenities])];
   const type = property.roomTypes.find(t => t.vacantRooms > 0) || property.roomTypes[0];

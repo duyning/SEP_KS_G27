@@ -62,6 +62,7 @@ export function bindMobileSearchMap(map, { center, zoom, send, setLayer }) {
     });
   }
 
+  // Vẽ lại các ghim kết quả trên bản đồ nhúng khi dữ liệu hoặc mức thu phóng thay đổi.
   function renderMarkers() {
     markerLayer.clearLayers();
     var zoom = map.getZoom();

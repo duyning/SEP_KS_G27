@@ -4,6 +4,7 @@ import { roomCoordinates } from './map-location.js';
  * Group rooms sharing the exact same coordinate key so markers never overlap
  * when a single property has multiple room types or properties share a location.
  */
+// Gom các loại phòng chung tọa độ vào một ghim để người dùng xem được tất cả lựa chọn tại vị trí đó.
 export function groupRoomsByCoordinate(rooms = []) {
   const map = new Map();
   for (const room of rooms) {
@@ -109,6 +110,7 @@ export function formatPinPriceLabel(rooms) {
   return `${rooms.length > 1 ? 'Từ ' : ''}${formatShortPrice(minPrice)}`;
 }
 
+// Chỉ lấy các phòng có tọa độ nằm trong khung bản đồ người dùng đang nhìn thấy.
 export function filterRoomsInBounds(rooms, bounds) {
   if (!bounds) return rooms;
   return rooms.filter(room => {

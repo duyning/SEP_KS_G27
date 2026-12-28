@@ -30,6 +30,7 @@ test('auth rejection blocks reuse of the SDK namespace left behind by Google',as
  assert.equal(scripts.length,1,'Do not reconstruct a map from the rejected SDK on the next step');
 });
 
+// Các bản đồ dùng chung lượt tải thư viện và có thể thử lại sau lỗi tạm thời.
 test('temporary script load failure permits retry and shares a pending load',async()=>{
  const {scripts}=browser();const {loadGoogleMaps}=await loader();
  const first=loadGoogleMaps();assert.equal(first,loadGoogleMaps());

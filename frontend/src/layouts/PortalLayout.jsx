@@ -63,6 +63,7 @@ export function Brand({ portal = 'public', onClick }) {
     </Link>
   );
 }
+// Các màn hình công khai dùng chung thanh điều hướng để đi từ tìm phòng sang yêu thích và lịch xem.
 function PublicLayout({ screen, children }) {
   useEffect(() => { document.title = formatDocumentTitle(screen.title); }, [screen.title]);
   const framedPage = screen.kind === 'communityReports' || screen.kind === 'contractSigning';

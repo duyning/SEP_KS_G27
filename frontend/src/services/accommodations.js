@@ -2,6 +2,7 @@ import { ApiError, request } from './auth.js';
 import { detailPhone } from './accommodation-detail.js';
 import { withSearchOrigin } from './search-origin.js';
 
+// Chuyển tiêu chí người thuê chọn thành chuỗi tham số dùng cho GET /api/properties/search.
 export function accommodationQuery(values = {}) {
   const query = new URLSearchParams();
   for (const key of ['page', 'size', 'q', 'location', 'price', 'sort', 'type', 'amenities', 'availableOnly', 'originLat', 'originLng', 'radiusKm']) {
@@ -41,6 +42,7 @@ function validRecommendation(item, criteria) {
 }
 export const accommodationApi = {
   async list(query, signal) {
+    // Gửi bộ lọc và trang cần lấy tới API tìm phòng công khai.
     const data = await publicRequest(`/search?${query}`, signal);
     if (!data || !Array.isArray(data.items) || !data.items.every(validAccommodation)
         || !Number.isInteger(data.page) || data.page < 0 || !Number.isInteger(data.size) || data.size < 1 || data.size > 50
@@ -53,6 +55,7 @@ export const accommodationApi = {
     if (![propertyId, roomTypeId].every(id => /^[1-9]\d*$/.test(String(id)))) {
       throw new ApiError('Mã nhà trọ hoặc loại phòng không hợp lệ.', 400);
     }
+    // Cần cả mã nhà trọ và mã loại phòng để mở đúng chi tiết từ kết quả tìm kiếm hoặc bảng so sánh.
     const data = await publicRequest(withSearchOrigin(`/${propertyId}/room-types/${roomTypeId}/details`, origin), signal);
     if (!validAccommodation(data?.summary) || !['gallery', 'amenities', 'propertyAmenities', 'selectedRules', 'similar'].every(key => Array.isArray(data[key]))
         || !data.gallery.every(photo => photo && typeof photo.url === 'string') || !data.similar.every(validAccommodation)

@@ -7,6 +7,7 @@ globalThis.sessionStorage = { getItem: () => 'member-token' };
 globalThis.localStorage = { getItem: () => null };
 after(() => Object.assign(globalThis, original));
 
+// Kiểm tra từ khóa và thứ tự sắp xếp được gửi tới API phân trang lịch của người thuê.
 test('member search and ordering are sent to the paged server query', async () => {
   const controller = new AbortController();
   globalThis.fetch = async (url, options) => {

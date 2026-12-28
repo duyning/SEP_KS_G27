@@ -25,6 +25,7 @@ export default function ProfilePage() {
  const {user,updateProfile,logout,endPasswordSession}=useAuth();
  const [passwordRecoveryOpen,setPasswordRecoveryOpen]=useState(false);
  const passwordTask=useRef(false);
+ // Tải lịch sắp tới của chính người dùng để hiển thị trong hồ sơ.
  const appointments=useUpcomingViewings();
  const [phoneChallenge,setPhoneChallenge]=useState(null);
  const notify=useToast(), navigate=useNavigate();

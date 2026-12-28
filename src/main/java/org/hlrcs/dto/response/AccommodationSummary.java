@@ -10,5 +10,6 @@ public record AccommodationSummary(
         String verificationStatus, long availableRooms, Integer capacity, java.util.List<String> amenities,
         BigDecimal electricityPrice, BigDecimal waterPrice, BigDecimal latitude, BigDecimal longitude,
         java.time.Instant availabilityConfirmedAt, String availabilityConfirmationStatus, boolean availabilityStale,
+        // Khoảng cách từ điểm gốc có thể trống khi thiếu tọa độ của một trong hai vị trí.
         Double distanceKm, WaterCalculationMethod waterCalculationMethod) {
 }

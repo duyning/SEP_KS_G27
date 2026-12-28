@@ -33,6 +33,7 @@ test('profile reads all pages of both active statuses even when the first page h
   assert.ok(calls.every(call => ['PENDING', 'APPROVED'].includes(call.status) && call.sort === 'appointment'));
 });
 
+// Giờ cũ đã qua nhưng đề xuất mới còn hạn vẫn phải xuất hiện trong lịch sắp tới.
 test('profile retains a live proposed appointment after the original time has passed',()=>{
   const offered={...item(11,'PENDING','2026-11-25T09:00:00'),offerFrom:'2026-11-25T12:00:00',offerExpiresAt:'2026-11-25T11:30:00'};
   assert.deepEqual(upcomingViewings([offered,item(12,'APPROVED','2026-11-25T11:00:00')],now).map(row=>row.bookingId),[12,11]);

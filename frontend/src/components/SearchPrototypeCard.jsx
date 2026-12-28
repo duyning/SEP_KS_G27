@@ -29,6 +29,7 @@ export default function SearchPrototypeCard({
   const predefined = predefinedLocationForOrigin(origin);
   const campus = searchCampusForOrigin(origin);
   const originLabel = selectedLocation?.label || predefined?.name || campus?.name || '';
+  // Mang theo tọa độ gốc trong liên kết để khoảng cách trên trang chi tiết khớp với kết quả tìm kiếm.
   const url = withSearchOrigin(accommodationDetailUrl(item), origin);
   const amenities = (item.amenities || []).map(
     key => ROOM_AMENITIES.find(([id]) => id === key)?.[1] || key

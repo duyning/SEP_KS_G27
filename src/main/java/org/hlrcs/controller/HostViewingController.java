@@ -27,6 +27,7 @@ public class HostViewingController {
     @GetMapping("/{id}") @PreAuthorize("hasAnyRole('ROOM_HOST','ADMIN')")
     public ApiResponse<Viewing> detail(@PathVariable Integer id){return ApiResponse.success(service.detail(id));}
 
+    // Chủ trọ gửi một khoảng giờ rảnh cùng danh sách lịch đã chọn để duyệt hoặc đề xuất đổi giờ.
     @PostMapping("/availability")
     @PreAuthorize("hasRole('ROOM_HOST')")
     public ApiResponse<List<Viewing>> availability(@Valid @RequestBody org.hlrcs.dto.request.ViewingRequests.Availability request) {
@@ -45,6 +46,7 @@ public class HostViewingController {
         return ApiResponse.success(service.availableRooms(id));
     }
 
+    // Nhận quyết định xác nhận hoặc từ chối từ màn hình chủ trọ cho đúng mã lịch trên URL.
     @PostMapping("/{id}/decision")
     @PreAuthorize("hasRole('ROOM_HOST')")
     public ApiResponse<Viewing> decide(@PathVariable Integer id, @Valid @RequestBody Decision request) {

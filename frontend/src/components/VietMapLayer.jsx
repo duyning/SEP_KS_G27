@@ -16,6 +16,7 @@ function loadSdk() {
 export default function VietMapLayer({ view, revision, onLoading, onReady, onFailure }) {
   const map = useMap(), callbacks = useRef();
   callbacks.current = { onLoading, onReady, onFailure };
+  // Quản lý lớp bản đồ VietMap theo chế độ xem và báo lỗi tải để màn hình có thể chuyển lớp dự phòng.
   useEffect(() => {
     let active = true, layer, gl, timer, loaded = false, failed = false;
     const credit = '&copy; <a href="https://vietmap.vn/" target="_blank" rel="noopener noreferrer">VIETMAP</a>';

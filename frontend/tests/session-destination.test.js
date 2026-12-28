@@ -8,6 +8,7 @@ test('new actor never resumes another role portal after authentication',()=>{
  assert.equal(sessionDestination({role:'ADMIN'}),'/admin');
  assert.equal(sessionDestination({role:'STAFF'},'/admin?view=accounts'),'/staff');
 });
+// Sau đăng nhập, đường dẫn hợp lệ phải giữ nguyên bộ lọc tìm kiếm và vị trí biểu mẫu.
 test('authorized deep links preserve query/hash, while unsafe and auth targets return home',()=>{
  assert.equal(sessionDestination({role:'STAFF'},'/staff/verifications/detail?id=3#docs'),'/staff/verifications/detail?id=3#docs');
  assert.equal(sessionDestination({role:'ADMIN'},'/staff/verifications/detail?id=3'),'/staff/verifications/detail?id=3');

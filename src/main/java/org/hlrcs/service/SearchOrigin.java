@@ -19,6 +19,7 @@ public record SearchOrigin(double latitude, double longitude) {
                 || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new IllegalArgumentException();
     }
 
+    // Bán kính chỉ có nghĩa khi đã chọn điểm gốc và phải nằm trong khoảng trên 0 đến 50 km.
     public static Double radius(String value, SearchOrigin origin) {
         if (value == null) return null;
         if (origin == null) throw new BadRequestException("Cần chọn điểm gốc để lọc theo bán kính.");
@@ -38,6 +39,7 @@ public record SearchOrigin(double latitude, double longitude) {
         return number;
     }
 
+    // Tính khoảng cách đường chim bay bằng công thức Haversine để lọc và xếp hạng nhà trọ.
     public double distanceKm(double targetLat, double targetLng) {
         double lat = Math.toRadians(targetLat - latitude);
         double lng = Math.toRadians(targetLng - longitude);

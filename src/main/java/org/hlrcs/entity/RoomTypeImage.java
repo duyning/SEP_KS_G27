@@ -19,6 +19,7 @@ public class RoomTypeImage {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_type_id", nullable = false)
+    // Ảnh gắn với loại phòng cụ thể để trang chi tiết lấy đúng bộ ảnh khi chuyển giữa các loại.
     private RoomType roomType;
 
     @Column(name = "image_url", nullable = false)

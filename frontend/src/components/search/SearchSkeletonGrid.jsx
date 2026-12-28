@@ -1,3 +1,4 @@
+// Trong khi chờ kết quả tìm phòng, hiển thị các thẻ chờ có cùng bố cục với danh sách.
 export function RoomCardSkeletonGrid({ count = 6 }) {
   return (
     <div className="listing-grid-container" role="status" aria-label="Đang tải danh sách phòng trọ">

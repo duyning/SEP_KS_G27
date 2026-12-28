@@ -21,6 +21,7 @@ public final class ViewingResponses {
             var property = type.getProperty();
             return new Viewing(booking.getBookingId(), property.getPropertyId(), property.getName(),
                     type.getRoomTypeId(), type.getRoomType(),
+                    // Ưu tiên tên và số liên hệ đã nhập cho lịch này; lịch cũ thiếu thông tin mới dùng dữ liệu tài khoản.
                     booking.getContactName() == null ? booking.getRenter().getFullName() : booking.getContactName(),
                     booking.getContactPhone() == null ? booking.getRenter().getPhoneNumber() : booking.getContactPhone(),
                     booking.getScheduledDate(), booking.getStatus(), booking.getNote(), booking.getCreatedAt(),

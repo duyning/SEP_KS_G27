@@ -34,6 +34,7 @@ class VietmapLocationServiceTests {
         var result=service.place(values.get(0).refId());assertEquals("Tân Xã",result.commune());assertEquals(21.0196169,result.latitude());assertEquals("VIETMAP",result.attribution());
         assertEquals(2,calls.get());assertEquals(0,service.autocomplete("nh",null,null).size());
     }
+    // Tra địa chỉ từ ghim phải giữ tọa độ chính xác mà người thuê đã chọn.
     @Test void reverseKeepsExactChosenPinAndGoogleLinkResolverUsesSameAdapter(){
         var service=service(120);var result=service.reverse(21.0196169,105.5517238);
         assertEquals(21.0196169,result.latitude());assertEquals(105.5517238,result.longitude());assertEquals("Tân Xã",result.commune());

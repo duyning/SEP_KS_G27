@@ -117,6 +117,7 @@ test('registration status distinguishes no pending record from errors and invali
   await assert.rejects(hostApi.submitRegistration({ photos: [], documents: {} }), error => error.status === 500);
 });
 
+// Màn hình chủ trọ phải lấy yêu cầu từ API của tài khoản hiện tại ngay cả khi danh sách rỗng.
 test('viewings loads the authenticated owner endpoint without sample fallback', async () => {
   const empty = { properties: [], viewings: [], pendingRegistrationCount: 0 };
   globalThis.fetch = async (url, options) => {

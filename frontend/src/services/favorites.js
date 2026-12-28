@@ -11,6 +11,7 @@ function check(value, valid) {
   if (!valid) throw new ApiError('Dữ liệu danh sách yêu thích không hợp lệ. Vui lòng thử lại.',502);
   return value;
 }
+// Lưu theo mã loại phòng, còn đọc hoặc xóa một mục đã lưu thì dùng mã mục yêu thích của tài khoản.
 export const favoritesApi = {
   async get(favoriteId, signal) {
     if (!id(favoriteId)) throw new ApiError('Mã mục yêu thích không hợp lệ.',400);

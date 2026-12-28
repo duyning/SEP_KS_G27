@@ -22,6 +22,7 @@ public class ViewingOfferSchema {
                         replacement |= rows.getString(1).equals("uk_viewing_notification_occurrence");
                     }
                 }
+                // Chỉ bỏ khóa duy nhất cũ sau khi có khóa mới cho phép ghi nhận nhiều lần đề xuất trên cùng một lịch.
                 if (oldIndex && replacement) try (var statement = connection.createStatement()) {
                     statement.executeUpdate("ALTER TABLE viewing_notifications DROP INDEX uk_viewing_notification_event");
                 }

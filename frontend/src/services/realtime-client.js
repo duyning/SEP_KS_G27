@@ -10,6 +10,7 @@ export class RealtimeClient {
   this.scheduleSession();return()=>this.stop();
  }
  stop(){this.active=false;this.generation++;this.source?.close();this.source=null;this.controller?.abort();this.controller=null;}
+ // Mỗi màn hình đăng ký loại sự kiện và phạm vi tài khoản cần theo dõi trên kết nối dùng chung.
  subscribe({types=[],scopes=null,foreground=true}={},listener){
   const registration={types,scopes,foreground,listener,versions:new Map(),seen:new Set()};this.listeners.add(registration);
   return()=>this.listeners.delete(registration);

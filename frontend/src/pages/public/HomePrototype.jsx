@@ -159,6 +159,7 @@ export default function HomePrototype({listings,more,filters,onClick,onSubmit,on
               <span>🏠 420+ Phòng trọ</span>
               <span>💵 Từ 1.8tr - 3.2tr/tháng</span>
             </div>
+            {/* Liên kết khu vực chuyển sang trang tìm phòng với bộ lọc vị trí đã điền trên URL. */}
             <Link className="location-link" to="/search?location=tan-xa">Khám phá phòng tại Tân Xã →</Link>
           </div>
         </article>

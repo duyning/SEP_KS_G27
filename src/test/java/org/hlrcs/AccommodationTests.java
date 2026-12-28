@@ -148,6 +148,7 @@ class AccommodationTests {
         assertEquals(404, get(link, null).statusCode());
     }
 
+    // Kiểm tra lọc bán kính và sắp xếp gần nhất trước khi đếm tổng và cắt trang.
     @Test void radiusAndNearestUseApprovedCoordinatesBeforeCountingAndPaging() throws Exception {
         var outside = located("21.04354");
         var edge = located("21.022533216059187");

@@ -29,6 +29,7 @@ test('groupRoomsByCoordinate merges multiple room types sharing the same propert
   assert.equal(formatPinPriceLabel(anKhang.rooms), 'Từ 2,4 tr');
 });
 
+// Kiểm tra cụm ghim tách ra khi phóng to để người dùng chọn được từng vị trí.
 test('clusterCoordinateGroups clusters nearby pins at low zoom and expands at zoom >= 16', () => {
   const rooms = [
     { propertyId: 1, roomTypeId: 101, propertyName: 'A', roomTypeName: 'R1', price: 2100000, latitude: 21.0140, longitude: 105.5250 },

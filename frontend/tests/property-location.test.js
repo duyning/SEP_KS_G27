@@ -50,6 +50,7 @@ test('host lookup uses the authenticated existing API client; nearby reads are p
   assert.deepEqual(await nearbyPlaces(21,105,controller.signal),{places:[]});
 });
 
+// Hai bản đồ đang dùng chung kết quả lân cận vẫn hoạt động khi một bản đồ hủy lượt tải.
 test('automatic maps share nearby requests and one cancelled consumer cannot cancel another map',async()=>{
   let calls=0;
   globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({success:true,data:{places:[]}}));};

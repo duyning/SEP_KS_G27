@@ -8,6 +8,7 @@ test('map uses persisted coordinates including zero and boundary values', () => 
   assert.deepEqual(roomCoordinates({latitude: 0.0000001, longitude: -0.0000001}), [0.0000001, -0.0000001]);
   assert.deepEqual(roomCoordinates({latitude: -90, longitude: 180}), [-90, 180]);
 });
+// Vị trí thiếu hoặc sai giới hạn không được tạo ghim và đường dẫn chỉ đường.
 test('legacy, partial, malformed and out-of-range locations have no pin or directions', () => {
   for (const room of [null, {}, {latitude: null, longitude: null}, {latitude: '', longitude: ''},
     {latitude: 21}, {latitude: 91, longitude: 105}, {latitude: 21, longitude: 181},

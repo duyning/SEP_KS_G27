@@ -51,6 +51,7 @@ public interface RoomRepository extends JpaRepository<Room,Integer> {
             org.hlrcs.entity.RoomType roomType, org.hlrcs.entity.Property property, String status);
 
     interface VacancyCount { Integer getRoomTypeId(); Long getAvailableRooms(); }
+    // Chỉ đếm phòng vật lý VACANT đã bật hiển thị công khai và thuộc cùng nhà trọ với loại phòng.
     @Query("select r.roomType.roomTypeId as roomTypeId, count(r) as availableRooms from Room r " +
             "where r.roomType.roomTypeId in :ids and r.property = r.roomType.property and r.publicVisible = true and r.status = 'VACANT' group by r.roomType.roomTypeId")
     List<VacancyCount> countPublicVacancies(@org.springframework.data.repository.query.Param("ids") List<Integer> ids);

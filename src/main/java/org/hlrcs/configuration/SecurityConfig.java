@@ -138,6 +138,7 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 
                         .requestMatchers("/api/auth/profile/phone/**", "/api/auth/profile/password-reset/**").authenticated()
+                        // Cho phép khách tìm phòng và sử dụng các API vị trí trước khi đăng nhập.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/properties/search",
                                 "/api/properties/location/nearby", "/api/properties/location/search",
                                 "/api/properties/location/place", "/api/properties/location/reverse",

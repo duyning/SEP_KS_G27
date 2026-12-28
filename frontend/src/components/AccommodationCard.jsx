@@ -11,6 +11,7 @@ export function AccommodationPhoto({ item }) {
     ? <img src={item.imageUrl} alt={`${item.propertyName} - ${item.roomTypeName}`} loading="lazy" onError={() => setFailedUrl(item.imageUrl)} />
     : <div className="acc-no-photo"><ImageOff size={32} /><span>Chưa có ảnh phòng</span></div>;
 }
+// Hiển thị thông tin công khai của loại phòng trong kết quả để người thuê mở đúng chi tiết.
 export default function AccommodationCard({ item }) {
   const detailUrl = `/properties/detail?propertyId=${item.propertyId}&roomTypeId=${item.roomTypeId}`;
   return <article className="acc-card">

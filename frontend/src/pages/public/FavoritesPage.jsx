@@ -74,6 +74,7 @@ function FavoritesSkeletonGrid({ count = 6 }) {
   );
 }
 
+// Tải các trang yêu thích để bộ lọc và thống kê trên màn hình dùng toàn bộ danh sách đã lưu.
 async function fetchAllFavorites(signal) {
   const first = await favoritesApi.list(0, BATCH_SIZE, signal);
   if (first.totalPages <= 1) return first.items;
@@ -162,6 +163,7 @@ export default function FavoritesPage() {
     });
   }
 
+  // Chọn mã mục yêu thích cho bảng so sánh để mỗi cột trỏ về đúng lựa chọn của người dùng.
   function handleToggleCompare(favorite) {
     const favId = favorite.favoriteId;
     if (selected.includes(favId)) {

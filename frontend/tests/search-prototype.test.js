@@ -6,6 +6,7 @@ test('search supports prototype keyword links and rejects unknown filters withou
  const value=readSearchFilters(new URLSearchParams('keyword=Tân+Xã&page=-4&location=invalid&sort=rating-desc&amenities=balcony,invalid,balcony&availableOnly=true'));
  assert.equal(value.q,'Tân Xã');assert.equal(value.page,1);assert.equal(value.location,'all');assert.equal(value.sort,'rating-desc');assert.deepEqual(value.amenities,['balcony']);assert.equal(value.availableOnly,true);
 });
+// Khi đổi điều kiện tìm, chỉ đặt lại trang kết quả và giữ các tham số URL còn liên quan.
 test('changing filters resets pagination and keeps unrelated URL state; page navigation preserves filters',()=>{
  const original=new URLSearchParams('keyword=Studio&page=3&location=tan-xa&sort=area-desc');
  const changed=updateSearchFilters(original,{amenities:['balcony','airConditioner'],availableOnly:true});

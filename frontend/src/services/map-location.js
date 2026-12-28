@@ -1,5 +1,6 @@
 import { parsePropertyCoordinates } from './property-registration.js';
 
+// Chỉ đặt ghim khi nhà trọ có đủ cặp tọa độ hợp lệ, kể cả tọa độ bằng 0.
 export const roomCoordinates = room => {
   const { latitude, longitude } = room || {};
   if (typeof latitude === 'number' && typeof longitude === 'number')

@@ -208,6 +208,7 @@ export function resolveGeolocationError(err, { supported = true, isSecureContext
   }
 }
 
+// Gắn điểm gốc vào liên kết để đi từ tìm kiếm qua yêu thích, so sánh và chi tiết mà vẫn tính cùng khoảng cách.
 export function withSearchOrigin(url, origin) {
   if (!origin) return url;
   const [path, hash] = url.split('#');

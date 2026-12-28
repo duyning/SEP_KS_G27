@@ -39,6 +39,7 @@ export default function SearchFilterDrawer({
   const origin = parseSearchOrigin(draft.originLat, draft.originLng);
   const predefined = predefinedLocationForOrigin(origin);
   const originLabel = predefined?.name || draft.originName || 'Vị trí đã chọn';
+  // Chạy thử bộ lọc đang chỉnh với một kết quả để đọc tổng số loại phòng khớp trước khi bấm áp dụng.
   const { data, loading, error } = useAccommodations(accommodationQuery({
     ...draft, page: 0, size: 1, amenities: draft.amenities.join(','),
   }));

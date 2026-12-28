@@ -112,6 +112,7 @@ export default function AuthPage({ registerMode = false }) {
 
   // Already logged in redirect
   if (user) {
+    // Khôi phục trang người dùng đang xem trước khi phải đăng nhập để lưu phòng hoặc đặt lịch.
     const destination = sessionDestination(user, location.state?.from);
     return <Navigate to={destination} replace />;
   }

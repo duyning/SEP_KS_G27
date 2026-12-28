@@ -29,6 +29,7 @@ function ViewingDecision({ item, availableRooms, onDecision, onRefresh, onBusy }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const withinReviewWindow = hasViewingOffer(item) ? canRespondViewingOffer(item) : canReviewViewing(item.scheduledDate);
+  // Chỉ bật xác nhận trực tiếp khi còn thời hạn duyệt, còn phòng trống và chưa chờ khách trả lời giờ mới.
   const canApprove = withinReviewWindow && availableRooms > 0 && !hasViewingOffer(item);
 
   async function decide(status) {
@@ -166,6 +167,7 @@ function ViewingSchedule({ data, property, selected, canDecide, onRefresh, onDec
       && (!status || (status === 'processed' ? item.status !== 'PENDING' : item.status === status))
       && [item.renterName, item.renterPhone, item.roomType].some(value => (value || '').toLocaleLowerCase('vi').includes(query));
   }).sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate) || a.bookingId - b.bookingId);
+  // Tách các yêu cầu còn chờ và còn hạn để chủ trọ chọn xử lý theo khoảng giờ rảnh.
   const eligible = filtered.filter(item => item.status === 'PENDING' && !hasViewingOffer(item) && canReviewViewing(item.scheduledDate));
   const chosen = eligible.filter(item => checked.includes(item.bookingId));
   const outside = validWindow ? daily.filter(item => item.status === 'PENDING'
@@ -207,6 +209,7 @@ function ViewingSchedule({ data, property, selected, canDecide, onRefresh, onDec
     setBusy(true);
     setBatchError('');
     try {
+      // Gửi phiên bản đề xuất và giờ hẹn đã xem trước để backend phát hiện lịch bị sửa trong lúc chủ trọ thao tác.
       const snapshot=item=>({bookingId:item.bookingId,expectedScheduledDate:item.scheduledDate,expectedOfferRevision:item.offerRevision||0});
       const updated = await viewingApi.applyAvailability({
         from: review.day + 'T' + review.from, to: review.day + 'T' + review.to,

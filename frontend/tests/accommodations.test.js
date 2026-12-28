@@ -5,6 +5,7 @@ import { paginationRange } from '../src/services/pagination.js';
 const originalFetch = globalThis.fetch;
 after(() => { globalThis.fetch = originalFetch; });
 
+// Kiểm tra khách chưa đăng nhập vẫn gửi đúng bộ lọc và chỉ số trang đến API công khai.
 test('public listing preserves zero-based page and encodes filters without requiring a session', async () => {
   const controller = new AbortController();
   const query = accommodationQuery({page:0,size:6,q:'Tân Xã & Studio',location:'tan-xa',sort:'price-asc'});

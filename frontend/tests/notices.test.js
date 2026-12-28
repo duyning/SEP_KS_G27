@@ -17,6 +17,7 @@ test('read and read-all are persisted by PUT, not local-only flags',async()=>{
  const calls=[];globalThis.fetch=async(url,options)=>{calls.push([url,options.method]);return new Response(JSON.stringify({success:true,data:null}));};
  await noticesApi.read('v12');await noticesApi.readAll();assert.deepEqual(calls,[['/api/notifications/v12/read','PUT'],['/api/notifications/read-all','PUT']]);
 });
+// Khi người dùng thiếu quyền mở lịch từ thông báo, giao diện phải nhận được lỗi của API.
 test('unauthorized viewing detail is surfaced instead of a fake dialog',async()=>{
  globalThis.fetch=async()=>new Response(JSON.stringify({success:false,message:'Không tìm thấy thông báo'}),{status:404});
  await assert.rejects(noticesApi.viewing('v999'),error=>error.status===404);

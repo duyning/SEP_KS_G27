@@ -67,6 +67,7 @@ function SearchMapLayers({ send }) {
     : <VietMapLayer view="street" revision={0} onLoading={() => {}} onReady={ready} onFailure={fail} />;
 }
 
+// Khởi tạo bản đồ tìm phòng nhúng trong ứng dụng di động và trả trạng thái về màn hình đang mở.
 export function mountSearchMap(root, send) {
   if (!VIETMAP_KEY) {
     send({ type: 'map-error', reason: 'missing-vietmap-config' });

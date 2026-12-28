@@ -1,4 +1,5 @@
 // Explicit provider selection must never accidentally call another paid provider.
+// Chế độ tự động ưu tiên VietMap rồi đến Google khi có khóa tương ứng, sau cùng dùng OSM.
 export function selectMapProvider(env = {}) {
   const requested = (env.VITE_MAP_PROVIDER || 'auto').trim().toLowerCase();
   const vietmap = Boolean(env.VITE_VIETMAP_API_KEY?.trim());

@@ -33,6 +33,7 @@ public class ViewingSmsReminders {
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    // Tạo lời nhắc theo mã lịch. Tiến trình gửi SMS sẽ kiểm tra lại điều kiện trước khi gửi cho chủ trọ.
     public void enqueue(Booking booking) {
         var reminder = new ViewingSmsReminder(); reminder.setBooking(booking);
         reminder.setState(State.QUEUED); reminder.setCreatedAt(Instant.now()); repository.save(reminder);

@@ -14,10 +14,12 @@ public final class PublicAccommodationPolicy {
             var property = root.join("property");
             var registration = property.join("registration");
             var owner = property.join("owner");
+            // Loại phòng chỉ được công khai khi có ít nhất một phòng vật lý thuộc đúng nhà trọ đã bật publicVisible.
             var selected = query.subquery(Integer.class);
             var room = selected.from(org.hlrcs.entity.Room.class);
             selected.select(cb.literal(1)).where(cb.equal(room.get("roomType"), root),
                     cb.equal(room.get("property"), property), cb.isTrue(room.get("publicVisible")));
+            // Kiểm tra thêm nhà trọ, hồ sơ đã duyệt, chủ sở hữu còn hoạt động, giá và diện tích hợp lệ.
             return cb.and(cb.exists(selected),
                     cb.equal(property.get("status"), "ACTIVE"),
                     cb.isFalse(property.get("reverificationRequired")),

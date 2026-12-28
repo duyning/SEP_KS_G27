@@ -64,6 +64,7 @@ public class AccommodationService {
             filter = filter.and((root, query, cb) -> included.isEmpty() ? cb.disjunction()
                     : root.get("property").get("propertyId").in(included));
         }
+        // Xếp toàn bộ kết quả theo khoảng cách trước khi cắt trang. Nhà trọ thiếu tọa độ được xếp cuối.
         if ("nearest".equals(sort)) {
             if (origin == null) throw new BadRequestException("Cần chọn điểm gốc để sắp xếp gần nhất.");
             var distances = new HashMap<Integer, Double>();
@@ -196,6 +197,7 @@ public class AccommodationService {
     private Specification<RoomType> searchFilters(String q, String location, String price, String type,
                                                    String amenities, boolean availableOnly) {
         if (q.length() > 200) throw new BadRequestException("Từ khóa tối đa 200 ký tự.");
+        // Bắt đầu từ các loại phòng đủ điều kiện công khai rồi mới thêm tiêu chí người thuê chọn.
         Specification<RoomType> filter = PublicAccommodationPolicy.visible();
         if (!q.isBlank()) filter = filter.and((root, query, cb) -> {
             var property = root.get("property");
@@ -327,6 +329,7 @@ public class AccommodationService {
                 profile == null || profile.selectedRules() == null ? List.of() : profile.selectedRules(), profile == null ? null : profile.rules(),
                 registration.getReviewedAt(), mapUrl, profile == null ? null : profile.nearby(),
                 reviews(propertyId), summaries(similar.getContent()), publicContact(profile),
+                // Tách ảnh nhà trọ từ hồ sơ đã duyệt ra khỏi bộ ảnh riêng của loại phòng.
                 documents.findByRegistration_RegistrationIdOrderByDocumentIdAsc(registration.getRegistrationId()).stream()
                         .filter(file -> Objects.toString(file.getDocumentType(), "").matches("PHOTO_\\d+")
                                 && IMAGE_TYPES.contains(Objects.toString(file.getContentType(), "")))
@@ -367,6 +370,7 @@ public class AccommodationService {
     }
 
     /** Only the property registration's contact fields are approved for public use; never fall back to User.phoneNumber. */
+    // Chỉ lấy tên và liên hệ từ hồ sơ nhà trọ được duyệt để trả về trang chi tiết.
     private AccommodationDetail.PublicContact publicContact(PropertyRegistrationRequest profile) {
         if (profile == null) return null;
         String phone = publicPhone(profile.contactPhone());
@@ -425,6 +429,7 @@ public class AccommodationService {
     private Map<Integer, Long> publicVacancies(List<RoomType> types) {
         if (types.isEmpty()) return Map.of();
         var ids = types.stream().map(RoomType::getRoomTypeId).toList();
+        // Đếm phòng trống công khai theo từng loại trong một lượt cho các kết quả đang hiển thị.
         return rooms.countPublicVacancies(ids).stream().collect(Collectors.toMap(
                 RoomRepository.VacancyCount::getRoomTypeId, RoomRepository.VacancyCount::getAvailableRooms));
     }

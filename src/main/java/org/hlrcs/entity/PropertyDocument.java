@@ -54,5 +54,6 @@ public class PropertyDocument {
     @Lob
     @Basic(fetch = FetchType.LAZY)
     @Column(name = "file_content", columnDefinition = "LONGBLOB")
+    // Ảnh nhà trọ có thể lưu dưới dạng dữ liệu tệp; API ảnh công khai kiểm tra hồ sơ và loại tệp trước khi trả về.
     private byte[] fileContent;
 }

@@ -5,6 +5,7 @@ import { AMENITIES, formatRuleLabel } from './property-registration.js';
 
 export const detailMoney = value => Number.isFinite(value) ? `${new Intl.NumberFormat('vi-VN').format(value)} đ` : 'Chưa cập nhật';
 const labels = (keys, options) => keys.map(key => options.find(([id]) => id === key)?.[1] || key);
+// Chuyển dữ liệu chi tiết công khai thành giá, chi phí và thông tin chủ trọ dùng trên màn hình.
 export function toDetailPrototype(item) {
   const amenities = labels(item.amenities, ROOM_AMENITIES), common = labels(item.propertyAmenities, AMENITIES);
   const rating = item.reviews.totalReviews > 0 && Number.isFinite(item.reviews.averageRating) ? item.reviews.averageRating.toFixed(1) : '—';

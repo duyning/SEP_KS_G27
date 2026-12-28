@@ -18,6 +18,7 @@ const links = [
 
 export default function PublicNavbar() {
   const { user, logout } = useAuth();
+  // Số mục yêu thích trên thanh điều hướng lấy từ danh sách của tài khoản hiện tại.
   const savedCount = useFavorites()?.total ?? 0;
   const notify = useToast();
   const navigate = useNavigate();

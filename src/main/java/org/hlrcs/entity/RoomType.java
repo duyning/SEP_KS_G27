@@ -44,6 +44,7 @@ public class RoomType {
     private Integer capacity;
 
     // Null for legacy/unconfirmed inventory. Never inferred from updatedAt.
+    // Mốc chủ trọ xác nhận dùng để tính độ mới của số phòng trống trên trang công khai.
     private java.time.Instant availabilityConfirmedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)

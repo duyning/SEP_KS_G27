@@ -49,6 +49,7 @@ public class NoticeService {
  @Transactional(readOnly=true) public Map<String,Long> counts(){return reads.counts(auth.getCurrentUser().getUserId());}
  @Transactional(readOnly=true) public org.hlrcs.dto.response.ViewingResponses.Viewing viewing(String key){
   if(!key.matches("v[0-9]+"))throw new BadRequestException("Không phải thông báo lịch hẹn.");
+  // Chỉ mở lịch từ thông báo có cả mã và người nhận khớp với tài khoản đang đăng nhập.
   var n=viewings.findByNotificationIdAndRecipient_UserId(Integer.parseInt(key.substring(1)),auth.getCurrentUser().getUserId()).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy thông báo."));
   return org.hlrcs.dto.response.ViewingResponses.Viewing.from(n.getBooking());
  }

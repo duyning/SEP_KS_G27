@@ -26,6 +26,7 @@ public class Wishlist {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_type_id", nullable = false)
+    // Đối tượng được lưu là một loại phòng, nên một người có thể so sánh nhiều loại trong cùng nhà trọ.
     private RoomType roomType;
 
     @CreationTimestamp

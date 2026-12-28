@@ -7,6 +7,7 @@ globalThis.localStorage=storage();globalThis.sessionStorage=storage();globalThis
 after(()=>{globalThis.fetch=original;});
 const favorite={favoriteId:8,roomTypeId:34,createdAt:'2026-11-05T10:00:00',available:false,accommodation:null};
 const ok=data=>new Response(JSON.stringify({success:true,data}));
+// Phân biệt mã loại phòng dùng lúc lưu với mã mục yêu thích dùng lúc mở hoặc xóa.
 test('favorites use authenticated room type references and owned favorite IDs',async()=>{
  sessionStorage.setItem('hlrcs_access_token','test-member');const signal=new AbortController().signal;
  globalThis.fetch=async(url,options)=>{assert.equal(url,'/api/favorites');assert.equal(options.method,'POST');assert.equal(options.headers.Authorization,'Bearer test-member');assert.deepEqual(JSON.parse(options.body),{roomTypeId:34});assert.equal(options.signal,signal);return ok(favorite)};

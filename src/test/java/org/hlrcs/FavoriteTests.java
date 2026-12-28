@@ -107,6 +107,7 @@ class FavoriteTests {
         assertEquals(404,call("DELETE","/api/favorites/"+id,member,null).statusCode());
     }
 
+    // Sau khi nhà trọ mất quyền hiển thị, mục đã lưu vẫn phải che thông tin riêng của phòng.
     @Test void hiddenOrUnapprovedOrInactiveHostNeverLeaksPrivateContent() throws Exception {
         int id=save(member,type).path("favoriteId").asInt();
         property.setStatus("HIDDEN");properties.save(property);

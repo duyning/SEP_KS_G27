@@ -24,6 +24,7 @@ public class ViewingNotification {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "recipient_id", nullable = false)
+    // Người nhận là chủ trọ khi có lịch mới, hoặc người thuê khi chủ trọ phản hồi.
     private User recipient;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

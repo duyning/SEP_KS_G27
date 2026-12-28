@@ -198,6 +198,7 @@ export default function RoomComparisonPage() {
   }, []);
 
   useEffect(() => {
+    // Chỉ tải các cột so sánh sau khi danh sách mã hợp lệ và có ít nhất hai mục.
     if (error || ids.length < MIN_COMPARE_ROOMS) return undefined;
     const controller = new AbortController();
     setState(prev => ({
@@ -1007,6 +1008,7 @@ export default function RoomComparisonPage() {
         )}
 
         {/* Reuse existing ViewingRequestForm modal when booking from comparison header */}
+        {/* Khi đặt lịch từ một cột so sánh, dùng chính loại phòng của cột đó để mở biểu mẫu. */}
         <AnimatePresence>
           {bookingRoom && eligibleForViewing && (
             <ViewingRequestForm

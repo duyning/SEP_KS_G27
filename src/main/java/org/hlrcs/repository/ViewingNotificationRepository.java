@@ -14,5 +14,6 @@ public interface ViewingNotificationRepository extends JpaRepository<ViewingNoti
     Slice<ViewingNotification> findByRecipient_UserId(Integer userId, Pageable page);
     Slice<ViewingNotification> findByRecipient_UserIdAndReadFalse(Integer userId, Pageable page);
     long countByRecipient_UserIdAndReadFalse(Integer userId);
+    // Đánh dấu đã đọc theo cả mã thông báo và người nhận để cập nhật đúng hộp thư.
     Optional<ViewingNotification> findByNotificationIdAndRecipient_UserId(Integer id, Integer userId);
 }

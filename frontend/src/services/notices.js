@@ -8,5 +8,6 @@ export const noticesApi={
  feed:(filters={},signal)=>request('?'+new URLSearchParams(filters),{basePath,signal}),
  read:id=>request(`/${id}/read`,{basePath,method:'PUT'}).then(changed),
  readAll:()=>request('/read-all',{basePath,method:'PUT'}).then(changed),
+ // Dùng mã thông báo để mở đúng lịch xem và đề xuất giờ cần trả lời.
  viewing:(id,signal)=>request(`/${id}/viewing`,{basePath,signal}),
 };

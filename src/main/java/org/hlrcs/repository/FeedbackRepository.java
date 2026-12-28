@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface FeedbackRepository extends JpaRepository<Feedback, Integer> {
     interface RatingCount { Integer getRating(); Long getTotal(); }
+    // Nhóm đánh giá theo số sao để tạo bảng phân bố đánh giá của nhà trọ trên trang chi tiết.
     @Query("select f.rating as rating, count(f) as total from Feedback f where f.property.propertyId = :propertyId " +
             "and f.user.status = org.hlrcs.entity.enums.UserStatus.ACTIVE and f.rating between 1 and 5 group by f.rating")
     List<RatingCount> publicRatingCounts(@Param("propertyId") Integer propertyId);

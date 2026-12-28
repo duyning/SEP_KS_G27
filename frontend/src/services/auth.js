@@ -15,6 +15,7 @@ export function saveToken(token, remember) {
 export class ApiError extends Error {
   constructor(message, status, fields) { super(message); this.status = status; this.fields = fields || {}; }
 }
+// API tìm phòng cho phép truy cập công khai; các thao tác cá nhân dùng token của phiên đăng nhập.
 export async function request(path, { method = 'GET', body, signal, basePath = '/api/auth', responseType = 'json', authenticated = true } = {}) {
   const token = authenticated ? getToken() : null;
   if(authenticated&&readIdentity!==token){readCache.clear();readIdentity=token;}

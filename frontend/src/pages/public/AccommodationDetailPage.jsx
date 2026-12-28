@@ -56,6 +56,7 @@ function DetailContent({item,origin}){
    setPendingRevision(value=>value+1);
    return;
   }
+  // Giữ đường dẫn và vị trí biểu mẫu để mở lại phần đặt lịch sau khi đăng nhập.
   if(!user){
    navigate('/login',{state:{from:location.pathname+location.search+'#dat-lich-xem'}});
   }else if(canRequestViewing(user)){

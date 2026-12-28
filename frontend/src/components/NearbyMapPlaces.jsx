@@ -26,6 +26,7 @@ export default function NearbyMapPlaces({point}){
   const key=point?.join(',')||'';
   const [visible,setVisible]=useState(false),[state,setState]=useState({key:'',data:null,loading:false,error:''});
   const request=useRef();
+  // Hủy lượt tra cũ khi đổi ghim để các địa điểm lân cận luôn thuộc tọa độ đang xem.
   useEffect(()=>{request.current?.abort();setVisible(false);setState({key,data:null,loading:false,error:''});const timer=point?setTimeout(()=>void load(false),650):null;return()=>{clearTimeout(timer);request.current?.abort();};},[key]);
   async function load(open=true){
     if(!point)return;

@@ -50,6 +50,7 @@ export default function useAccommodations(query, { debounceMs = 200 } = {}) {
     error: '',
   }));
 
+  // Mỗi lần đổi bộ lọc bắt đầu lượt tải mới. Khi rời bộ lọc cũ, hủy yêu cầu để kết quả cũ không ghi đè.
   useEffect(() => {
     // Cache is only a warm snapshot. Every screen opening revalidates visibility,
     // including when realtime is disabled or a network outage hid source events.

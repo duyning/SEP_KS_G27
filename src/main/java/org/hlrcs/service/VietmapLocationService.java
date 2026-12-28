@@ -68,6 +68,7 @@ public class VietmapLocationService {
         }
         return names;
     }
+    // Gửi từ khóa và tâm tìm kiếm đến dịch vụ gợi ý của VietMap.
     public List<Suggestion> autocomplete(String input,Double latitude,Double longitude) {
         requireConfigured();String query=input==null?"":input.trim();
         if(query.length()<3)return List.of();if(query.length()>200)throw new BadRequestException("Từ khóa địa chỉ tối đa 200 ký tự.");

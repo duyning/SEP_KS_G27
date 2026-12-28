@@ -29,6 +29,7 @@ export function formatViewingSlot(value) {
   const date = asInstant(value);
   return Number.isNaN(date.getTime()) ? 'Chưa cập nhật' : `${slotDate.format(date)} • ${slotTime.format(date)}`;
 }
+// Người thuê cần đặt trước ít nhất 30 phút. Chủ trọ chỉ duyệt giờ ban đầu khi còn hơn 15 phút.
 export const canScheduleViewing = value => asInstant(value).getTime() - Date.now() >= 30 * 60_000;
 export const canReviewViewing = value => asInstant(value).getTime() - Date.now() > 15 * 60_000;
 export const hasViewingOffer = item => item?.status === 'PENDING' && Boolean(item.offerFrom && item.offerExpiresAt);
@@ -41,6 +42,7 @@ export const accommodationViewingLink = item => '/properties/detail?' + new URLS
 });
 
 export const viewingApi = {
+  // Gửi dữ liệu biểu mẫu lên POST /api/viewings để tạo lịch chờ chủ trọ phản hồi.
   create: body => call('', { method: 'POST', body }),
   pending: (propertyId, roomTypeId, signal) => call('/pending?' + new URLSearchParams({ propertyId, roomTypeId }), { signal }),
   update: (id, body) => call('/' + encodeURIComponent(id), { method: 'PUT', body }),

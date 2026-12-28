@@ -29,6 +29,7 @@ async function loadMapSdk(pickingLocation) {
   return { maps, Circle: mapLibrary.Circle, AdvancedMarkerElement: markers?.AdvancedMarkerElement };
 }
 
+// Chuyển thao tác chọn vị trí trên bản đồ Google thành tọa độ cho màn hình đang mở.
 function useGoogleLocationPicker({ api, ready, AdvancedMarkerElement, position, onSelect, onError }) {
   const marker = useRef(null);
   const current = useRef(null);

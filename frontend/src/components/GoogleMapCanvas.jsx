@@ -17,6 +17,7 @@ class MapErrorBoundary extends Component {
   static getDerivedStateFromError(){return {failed:true};}
   render(){return this.state.failed?<MapFallback>{this.props.fallback}</MapFallback>:this.props.children;}
 }
+// Chuyển sang bản đồ dự phòng nếu thành phần Google Maps gặp lỗi khi hiển thị.
 export default function GoogleMapCanvas(props){
   return <MapErrorBoundary fallback={props.fallback}>
     {props.browse || props.onSelect

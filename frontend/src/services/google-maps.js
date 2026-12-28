@@ -11,6 +11,7 @@ export function loadGoogleMaps() {
     globalThis.gm_authFailure=()=>{authorizationFailed=true;globalThis.dispatchEvent(new Event('hlrcs:google-maps-auth-error'));};
     return Promise.resolve(globalThis.google.maps);
   }
+  // Các màn hình mở bản đồ cùng lúc dùng chung một lần tải thư viện.
   if (loading) return loading;
   loading = new Promise((resolve,reject) => {
     const script=document.createElement('script');const callback='__hlrcsGoogleMapsReady';let timer;

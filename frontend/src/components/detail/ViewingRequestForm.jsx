@@ -24,6 +24,7 @@ export default function ViewingRequestForm({ item, user, pending, onClose, onSav
     const scheduledDate = fields.get('date') + 'T' + fields.get('time');
     const name = fields.get('name').trim();
     const contactPhone = detailPhone(fields.get('phone'));
+    // Chỉ gửi lịch có tên, số di động hợp lệ và giờ hẹn cách hiện tại ít nhất 30 phút, trong giới hạn 30 ngày.
     if (!name || !contactPhone || !canScheduleViewing(scheduledDate) || fields.get('date') > viewingDateRange().max) {
       setError('Nhập tên, số điện thoại di động Việt Nam và chọn giờ hẹn cách hiện tại ít nhất 30 phút, trong 30 ngày tới.');
       return;
@@ -36,6 +37,7 @@ export default function ViewingRequestForm({ item, user, pending, onClose, onSav
         propertyId: item.propertyId, roomTypeId: item.roomTypeId, scheduledDate,
         contactName: name, contactPhone, note: fields.get('note').trim(),
       };
+      // Đã có lịch chờ thì gửi PUT để sửa đúng lịch đó. Lần đầu gửi POST để tạo yêu cầu.
       const saved = await (pending ? viewingApi.update(pending.bookingId, payload) : viewingApi.create(payload));
       setResult(saved);
       onSaved?.(saved);

@@ -72,6 +72,7 @@ export default function PortalScreens({ screen }) {
     // Public & Member Routes
     case '/':
       return <HomePage />;
+    // Trang tìm phòng và bản đồ có hai đường dẫn riêng để người dùng chia sẻ đúng chế độ đang xem.
     case '/search':
       return <SearchPage />;
     case '/map':

@@ -16,6 +16,7 @@ export default function NotificationBell({to='/notifications',className='btn-wis
 
 function MemberBell({user,to,className}){
  const member=['USER','ROOM_HOST'].includes(user.role);
+ // Tải số thông báo chưa đọc cho tài khoản đang mở chuông.
  const load=useCallback(signal=>notificationSummary(member,signal),[member]);
  const {data,error,reload}=useViewingData(load,`notification-badge:${user.userId}`,{liveTypes:['notification.*']});
  const refresh=useRef(reload);refresh.current=reload;

@@ -37,6 +37,7 @@ public class HostViewingService {
         Integer ownerId = authService.getCurrentUser().getUserId();
         var owned = properties.findByOwner_UserIdOrderByPropertyIdAsc(ownerId).stream()
                 .map(property -> new PropertySummary(property.getPropertyId(), property.getName())).toList();
+        // Lọc lịch theo tài khoản sở hữu nhà trọ trước khi trả về màn hình chủ trọ.
         var requests = bookings.findByRoomType_Property_Owner_UserIdOrderByCreatedAtDesc(ownerId).stream()
                 .map(Viewing::from).toList();
         return new HostViewingsResponse(owned,

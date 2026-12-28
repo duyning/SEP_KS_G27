@@ -9,6 +9,7 @@ function GalleryPhoto({ photo, alt, eager = false }) {
     : <span className="rd-photo-empty"><ImageOff size={36} /><span>Chưa có ảnh</span></span>;
 }
 
+// Bộ ảnh hiển thị theo danh sách ảnh được cấp cho phòng đang xem.
 export default function AccommodationGallery({ photos, title }) {
   const [active, setActive] = useState(null);
   const count = photos.length;

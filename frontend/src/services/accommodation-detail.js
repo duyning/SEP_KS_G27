@@ -2,6 +2,7 @@ export const detailPhone = value => {
   const phone = String(value || '').replace(/[\s.()-]/g, '');
   return /^(?:0|\+84)[35789]\d{8}$/.test(phone) ? phone : null;
 };
+// Chỉ tạo liên kết Zalo khi số điện thoại công khai của chủ trọ hợp lệ.
 export const zaloLink = value => {
   const phone = detailPhone(value);
   return phone ? `https://zalo.me/${phone.startsWith('0') ? `84${phone.slice(1)}` : phone.replace('+', '')}` : null;

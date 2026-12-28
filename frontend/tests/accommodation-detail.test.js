@@ -7,6 +7,7 @@ test('cost estimate counts only known rent and deposit, including an explicit ze
   assert.equal(moveInEstimate(2200000,0),2200000);
   for (const value of [null,undefined,-1,NaN]) assert.equal(moveInEstimate(2200000,value),null);
 });
+// Liên hệ công khai chỉ tạo được liên kết khi dữ liệu là số điện thoại hợp lệ.
 test('contact links accept Vietnamese phone numbers and reject arbitrary URL/content injection', () => {
   assert.equal(detailPhone('0987 654 321'),'0987654321');
   assert.equal(zaloLink('0987654321'),'https://zalo.me/84987654321');

@@ -548,6 +548,7 @@ export default function SearchMapWorkspace({
   );
 
   const groups = useMemo(() => groupRoomsByCoordinate(visibleRooms), [visibleRooms]);
+  // Gom các ghim theo mức thu phóng để các nhà trọ nằm gần nhau vẫn dễ chọn trên bản đồ.
   const clusters = useMemo(() => clusterCoordinateGroups(groups, mapZoom), [groups, mapZoom]);
 
   const roomToGroupKey = useMemo(() => {

@@ -7,6 +7,7 @@ import { accommodationDetailUrl } from '../../services/map-location.js';
 import { withSearchOrigin } from '../../services/search-origin.js';
 
 export default function PropertyRoomTypes({ item, origin }) {
+  // Chỉ liệt kê các loại phòng cùng nhà trọ và giữ loại đang xem trong danh sách chuyển đổi.
   const listedTypes = (item.roomTypes ?? []).filter(type => type.propertyId === item.propertyId);
   const types = listedTypes.some(type => type.roomTypeId === item.roomTypeId) ? listedTypes : [item, ...listedTypes];
 

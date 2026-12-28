@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
     }).finally(() => { if (current()) setLoading(false); });
     return () => controller.abort();
   }, [reload]);
+  // Lưu phiên vừa đăng nhập để yêu thích và lịch xem phòng sử dụng đúng tài khoản.
   const acceptSession = (data, remember) => { cancelLogout();logoutTask.current = null;sessionVersion.current++; saveToken(data.accessToken, remember); setUser(data); setSessionError(''); setLoading(false); setExplicitLogout(false); setPasswordChanged(false); };
   const login = async (values, remember) => { const version=++sessionVersion.current; const data = await authApi.login(values); if(version===sessionVersion.current)acceptSession(data, remember); };
   const loginWithGoogle = async (idToken, remember) => { const version=++sessionVersion.current; const data=await authApi.googleLogin(idToken); if(version===sessionVersion.current)acceptSession(data, remember); };

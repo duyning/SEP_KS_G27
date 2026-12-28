@@ -218,6 +218,7 @@ public class PropertyLocationService {
         }catch(InterruptedException e){Thread.currentThread().interrupt();throw new AppException("Đã dừng tra vị trí.",HttpStatus.SERVICE_UNAVAILABLE);}
         catch(IOException e){throw new AppException("Không mở được liên kết bản đồ. Thử lại hoặc dùng link đầy đủ.",HttpStatus.BAD_GATEWAY);}
     }
+    // Tra các địa điểm lân cận quanh cặp tọa độ người dùng đang xem trên bản đồ.
     public synchronized Nearby nearby(double lat,double lng){
         validate(lat,lng);String cacheKey="nearby:"+key(lat,lng);var known=cached(cacheKey);if(known instanceof Nearby result)return result;
         if(System.currentTimeMillis()-lastNearby<1500)throw new AppException("Vui lòng chờ một lát trước khi tìm khu vực khác.",HttpStatus.TOO_MANY_REQUESTS);
@@ -260,6 +261,7 @@ public class PropertyLocationService {
         return Math.round(6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a))));
     }
 
+    // Nhận từ khóa của khách và tọa độ tham chiếu nếu có để tìm các gợi ý địa điểm công khai.
     public synchronized List<SearchSuggestion> searchPublic(String rawQuery, Double focusLat, Double focusLng) {
         String query = rawQuery == null ? "" : rawQuery.trim();
         if (query.length() > 200) throw new BadRequestException("Từ khóa địa điểm tối đa 200 ký tự.");
@@ -334,6 +336,7 @@ public class PropertyLocationService {
         return new ResolvedPlace(loc.latitude(), loc.longitude(), loc.addressDetail(), loc.commune(), loc.attribution());
     }
 
+    // Tra tên địa điểm cho cặp tọa độ mà người thuê vừa ghim trên bản đồ.
     public synchronized ResolvedPlace reversePublic(double latitude, double longitude) {
         validate(latitude, longitude);
         if (vietmap != null && vietmap.enabled()) {

@@ -32,6 +32,7 @@ public class ViewingUpdates {
     }
 
     @TransactionalEventListener
+    // Chỉ báo cho người đang theo dõi sau khi giao dịch thay đổi lịch đã hoàn tất.
     public void afterCommit(Changed event) {
         for (var emitter : subscribers.getOrDefault(event.userId(), Set.of())) {
             send(event.userId(), emitter);

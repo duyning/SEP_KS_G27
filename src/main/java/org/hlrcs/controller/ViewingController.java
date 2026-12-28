@@ -23,6 +23,7 @@ public class ViewingController {
     private final ViewingUpdates updates;
     private final AuthService auth;
 
+    // Nhận phản hồi của người thuê cho đúng phiên bản đề xuất giờ mới của chủ trọ.
     @PostMapping("/{id}/offer-response")
     @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
     public ApiResponse<Viewing> respondOffer(@PathVariable Integer id,
@@ -37,6 +38,7 @@ public class ViewingController {
         return updates.subscribe(auth.getCurrentUser().getUserId());
     }
 
+    // Nhận POST từ biểu mẫu đặt lịch. Spring đọc và kiểm tra dữ liệu trước khi chuyển sang nghiệp vụ tạo lịch.
     @PostMapping
     @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
     public ApiResponse<Viewing> create(@Valid @RequestBody Create request) {
@@ -52,18 +54,21 @@ public class ViewingController {
         return ApiResponse.success(service.list(status, page, q, sort));
     }
 
+    // Trang chi tiết tra lịch chờ của chính người thuê để chọn giữa gửi mới và chỉnh sửa.
     @GetMapping("/pending")
     @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
     public ApiResponse<Viewing> pending(@RequestParam Integer propertyId, @RequestParam Integer roomTypeId) {
         return ApiResponse.success(service.pending(propertyId, roomTypeId));
     }
 
+    // PUT mang mã lịch đang sửa, giúp cập nhật đúng yêu cầu chờ xác nhận.
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
     public ApiResponse<Viewing> update(@PathVariable Integer id, @Valid @RequestBody Create request) {
         return ApiResponse.success(service.update(id, request));
     }
 
+    // Nhận yêu cầu rút lịch theo mã lịch rồi chuyển sang service kiểm tra người gửi và trạng thái.
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('USER', 'ROOM_HOST')")
     public ApiResponse<Viewing> cancel(@PathVariable Integer id, @Valid @RequestBody Cancel request) {
@@ -76,6 +81,7 @@ public class ViewingController {
         return ApiResponse.success(service.detail(id));
     }
 
+    // Hộp thông báo của tài khoản hiện tại cho phép xem tất cả hoặc chỉ các mục chưa đọc.
     @GetMapping("/notifications")
     public ApiResponse<Inbox> inbox(@RequestParam(defaultValue = "false") boolean unread,
                                     @RequestParam(defaultValue = "0") int page) {

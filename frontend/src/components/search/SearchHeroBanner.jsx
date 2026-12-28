@@ -60,6 +60,7 @@ function HoaLacIllustration() {
   );
 }
 
+// Hiện tổng số loại phòng do API trả về sau khi trang tìm kiếm tải xong.
 export default function SearchHeroBanner({ totalCount, loading }) {
   return (
     <div className="nh-search-hero">

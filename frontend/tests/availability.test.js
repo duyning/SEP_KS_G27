@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { availabilityPresentation, roomAvailability } from '../src/services/availability.js';
 import { hostApi } from '../src/services/host.js';
 
+// Phân biệt trạng thái mới, cũ và chưa xác nhận khi hiển thị thông tin phòng trống.
 test('availability labels distinguish missing, fresh, expired and invalid dates without inventing counts', () => {
   assert.equal(availabilityPresentation({}).state, 'UNCONFIRMED');
   assert.equal(availabilityPresentation({availabilityConfirmedAt:'invalid',availabilityConfirmationStatus:'CURRENT'}).state, 'UNCONFIRMED');

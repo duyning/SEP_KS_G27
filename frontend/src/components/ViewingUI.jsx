@@ -14,6 +14,7 @@ export function useViewingData(load, key, {liveTypes}={}) {
   const [state, setState] = useState(null);
   const reload = () => setRevision(value => value + 1);
   useRealtime(reload,{types:liveTypes||['booking.*'],scopes:[`user:${user?.userId}`],enabled:!!user});
+  // Mã lịch hoặc bộ lọc thay đổi sẽ hủy lượt tải trước để tránh hiện phản hồi của lịch cũ.
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal).then(data => {

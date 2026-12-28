@@ -5,6 +5,7 @@ function tick(){
   for(const entry of listeners)if(now-entry.last>=entry.period){entry.last=now;entry.callback();}
   if(listeners.size)frame=requestAnimationFrame(tick);
 }
+// Chia sẻ nhịp cập nhật thời gian để các nút phản hồi đề xuất đổi trạng thái khi đến hạn.
 export function subscribeUiClock(callback,period=1000){
   const entry={callback,period,last:Date.now()};listeners.add(entry);
   if(frame===null)frame=requestAnimationFrame(tick);

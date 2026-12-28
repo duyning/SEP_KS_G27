@@ -35,6 +35,7 @@ class NoticeTests {
     .andExpect(jsonPath("$.data.items[0].target").value("/become-host"));
   org.junit.jupiter.api.Assertions.assertEquals(UserRole.USER,users.findById(user.getUserId()).orElseThrow().getRole());
  }
+ // Kiểm tra thao tác đánh dấu đã đọc và thống kê thông báo chỉ áp dụng trong tài khoản hiện tại.
  @Test void ownershipReadAllAndCategoryCountsAreEnforced()throws Exception{
   var a=notice(user,"COMMENT");var b=notice(other,"REPLY");
   mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());

@@ -18,4 +18,5 @@ export function startRealtime(identity){
  document.addEventListener('visibilitychange',visible);window.addEventListener('online',online);
  return()=>{stop();document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',online);};
 }
+// Màn hình lịch xem đăng ký qua cùng kết nối thời gian thực với các màn hình khác.
 export const subscribeRealtime=(options,listener)=>realtime.subscribe(options,listener);

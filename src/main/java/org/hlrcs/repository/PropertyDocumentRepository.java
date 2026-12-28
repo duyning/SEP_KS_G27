@@ -13,6 +13,7 @@ public interface PropertyDocumentRepository extends JpaRepository<PropertyDocume
         Long getFileSize();
         java.time.LocalDateTime getUploadedAt();
     }
+    // Đọc thông tin mô tả tệp để chọn ảnh cho trang chi tiết mà không tải nội dung của từng tệp.
     @org.springframework.data.jpa.repository.Query("select d.documentId as documentId, d.documentType as documentType, d.fileName as fileName, d.contentType as contentType, d.verificationStatus as verificationStatus, d.fileSize as fileSize, d.uploadedAt as uploadedAt from PropertyDocument d where d.registration.registrationId=:registrationId and d.archivedAt is null order by d.documentId")
     java.util.List<Metadata> findByRegistration_RegistrationIdOrderByDocumentIdAsc(@org.springframework.data.repository.query.Param("registrationId") Integer registrationId);
     @org.springframework.data.jpa.repository.Query("select (count(d)>0) from PropertyDocument d where d.registration.registrationId=:registrationId and d.documentType=:documentType and d.fileContent is not null and d.archivedAt is null")

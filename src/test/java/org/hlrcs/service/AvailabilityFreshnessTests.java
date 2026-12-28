@@ -17,6 +17,7 @@ class AvailabilityFreshnessTests {
         room.setConfirmedAt(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(1));
         assertEquals("CURRENT",mapping.summary(room).confirmationStatus());assertFalse(mapping.summary(room).confirmationStale());
     }
+    // Kiểm tra đúng mốc 30 ngày vẫn còn hiệu lực và dữ liệu xác nhận ở tương lai bị xem là bất hợp lệ.
     @Test void handlesThirtyDayBoundaryAndFutureData() {
         var now = Instant.parse("2026-11-11T13:00:00Z");
         assertEquals("UNCONFIRMED", AvailabilityFreshness.status(null, now));

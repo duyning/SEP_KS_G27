@@ -49,6 +49,7 @@ public class Property {
 
     @Builder.Default
     @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
+    // Nhà trọ đang tái xác minh sẽ bị loại khỏi kết quả công khai dù trạng thái vẫn là ACTIVE.
     private boolean reverificationRequired = false;
 
     @Column(columnDefinition = "TEXT")

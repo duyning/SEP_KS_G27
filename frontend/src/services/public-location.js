@@ -32,6 +32,7 @@ export function clearPublicLocationCache() {
 const publicLocationRequest = (path, signal) =>
   request(path, { basePath: '/api/properties/location', authenticated: false, signal });
 
+// Tìm tên chỉ trả về gợi ý. Chọn gợi ý hoặc bấm bản đồ mới xác định điểm gốc cụ thể.
 export const publicLocationApi = {
   async search(query, focusPoint, signal) {
     const text = String(query ?? '').trim();

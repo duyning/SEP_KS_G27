@@ -37,6 +37,7 @@ export default function RoomFavoriteCard({
   const item = favorite.accommodation;
   const reduceMotion = useShouldReduceMotion();
   const { transition } = useMotionTokens();
+  // Giữ mốc khoảng cách trong liên kết khi mở chi tiết từ một thẻ yêu thích.
   const detailUrl = withSearchOrigin(accommodationDetailUrl(item), origin);
   const hasVacant = item.availableRooms > 0;
   const availability = availabilityPresentation(item);

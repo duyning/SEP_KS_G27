@@ -26,6 +26,7 @@ public class Booking {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_type_id", nullable = false)
+    // Mỗi lịch hẹn gắn với loại phòng mà khách muốn xem; việc duyệt lịch chưa phân một phòng vật lý.
     private RoomType roomType;
 
     @Column(name = "scheduled_date", nullable = false)
@@ -60,6 +61,7 @@ public class Booking {
     private LocalDateTime offerTo;
     @Column(name = "offer_expires_at")
     private LocalDateTime offerExpiresAt;
+    // Mỗi lần đổi đề xuất sẽ tăng phiên bản để phát hiện phản hồi dựa trên giờ cũ.
     @Column(name = "offer_revision", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
     private long offerRevision;
 

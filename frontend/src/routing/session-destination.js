@@ -8,6 +8,7 @@ export function sessionDestination(user, from) {
   if (url.origin !== 'https://hlrcs.local') return landingFor(user);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const screen = screens.find(item => item.path === path || item.source && `/${item.source}` === path);
+  // Chỉ quay về màn hình đã lưu khi tài khoản vừa đăng nhập có quyền mở màn hình đó.
   if (!screen || screen.kind === 'auth' || !canAccess(screen.portal, user)) return landingFor(user);
   // Retain an authorized deep link, including the canonical source for legacy HTML routes.
   return `${screen.path}${url.search}${url.hash}`;

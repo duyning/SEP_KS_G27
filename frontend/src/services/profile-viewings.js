@@ -5,6 +5,7 @@ export function viewingInstant(value) {
   return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}+07:00`);
 }
 
+// Lọc lịch còn hiệu lực, tính cả đề xuất giờ mới còn hạn, rồi xếp lịch gần nhất lên trước.
 export function upcomingViewings(items, now = Date.now()) {
   const scheduled=item=>item.status==='PENDING'&&item.offerFrom?item.offerFrom:item.scheduledDate;
   return items.filter(item => ['PENDING', 'APPROVED'].includes(item.status) && viewingInstant(scheduled(item)) > now

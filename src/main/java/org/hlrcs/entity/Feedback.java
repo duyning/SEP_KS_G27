@@ -26,6 +26,7 @@ public class Feedback {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "property_id", nullable = false)
+    // Các loại phòng cùng nhà trọ dùng chung đánh giá tổng hợp theo nhà trọ.
     private Property property;
 
     @Column(name = "rating", nullable = false)

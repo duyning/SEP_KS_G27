@@ -73,6 +73,7 @@ class PropertyLocationServiceTests {
         assertThrows(BadRequestException.class, () -> service.lookupMobile("https://www.google.com/?q=Eco+Hostel"));
         assertThrows(BadRequestException.class, () -> service.lookupMobile("https://www.google.com/maps/@21,105,15z"));
     }
+    // Nếu tra địa chỉ thất bại thì giữ tọa độ người dùng đã chọn và để trống địa chỉ chưa xác định.
     @Test void providerFailureDoesNotLoseTheSelectedCoordinatesOrInventAddress(){
         var service=new PropertyLocationService(new ObjectMapper(),base+"/missing",base+"/missing","NestHub-tests/1.0","nominatim");
         var result=service.lookup("21.0188,105.5215");assertEquals(21.0188,result.latitude());assertEquals(105.5215,result.longitude());

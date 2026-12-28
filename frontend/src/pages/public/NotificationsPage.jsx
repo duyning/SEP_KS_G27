@@ -27,6 +27,7 @@ const dayKey=value=>value.slice(0,10);
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
 function NoticeViewing({item,onContactChange,onBusy}) {
  const navigate=useNavigate();
+ // Tra chi tiết lịch bằng mã thông báo của người nhận để hiển thị đúng đề xuất cần phản hồi.
  const load=useCallback(signal=>noticesApi.viewing(item.id,signal),[item.id]);
  const {data,error,reload}=useViewingData(load,item.id);
  const host=item.target?.startsWith('/host');

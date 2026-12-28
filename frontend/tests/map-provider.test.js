@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectMapProvider, vietmapStyleUrl, vietmapSatelliteUrl, vietmapFailureMessage } from '../src/services/map-provider.js';
 
+// Chọn nhà cung cấp tường minh chỉ dùng khóa tương ứng cho lớp bản đồ.
 test('explicit providers cannot accidentally consume a different provider key', () => {
   const keys = { VITE_GOOGLE_MAPS_API_KEY: 'google-test', VITE_VIETMAP_API_KEY: 'vietmap-test' };
   assert.equal(selectMapProvider(keys), 'vietmap');

@@ -34,5 +34,6 @@ public final class ViewingRequests {
                                @NotNull @Size(max = 50) List<@NotNull @Valid ScheduleItem> approvals,
                                @NotNull @Size(max = 100) List<@NotNull @Valid ScheduleItem> offers,
                                @NotNull Boolean vacanciesConfirmed) {}
+    // Kèm phiên bản đề xuất khi chấp nhận hoặc từ chối để tránh trả lời nhầm một giờ đã được thay thế.
     public record OfferResponse(@Min(1) long revision, @NotNull Boolean accept) {}
 }

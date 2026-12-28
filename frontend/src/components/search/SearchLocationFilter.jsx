@@ -244,6 +244,7 @@ export default function SearchLocationFilter({
     if (item.refId) {
       setResolvingId(item.key);
       try {
+        // Gợi ý có mã refId. Khi người dùng chọn, tra tọa độ chính xác để làm mốc tính khoảng cách.
         const resolved = await publicLocationApi.place(item.refId);
         onSelectLocation({
           id: null,

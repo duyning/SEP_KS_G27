@@ -20,5 +20,6 @@ public class ViewingSmsReminder {
     private Instant attemptedAt;
     @Column(length = 40) private String providerId;
     @Column(length = 40) private String outcome;
+    // Theo dõi riêng kết quả gửi SMS để lỗi gửi nhắc không làm mất lịch xem đã tạo.
     public enum State { QUEUED, SENDING, SENT, FAILED, SKIPPED }
 }

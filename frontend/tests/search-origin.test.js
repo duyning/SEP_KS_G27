@@ -43,6 +43,7 @@ test('a change of origin resets paging and preserves filters across routes', () 
   assert.equal(cleared.radiusKm, undefined);
 });
 
+// Thiếu tọa độ phải cho kết quả chưa biết khoảng cách, tránh hiển thị nhầm thành 0 km.
 test('invalid and missing coordinates never become zero-distance results', () => {
   for (const [lat, lng] of [[null, 0], ['', 0], ['NaN', 0], [90.01, 0], [0, -181], ['0x12', 0]]) {
     assert.equal(parseSearchOrigin(lat, lng), null);

@@ -30,6 +30,7 @@ function ScreenRoute({ screen }) {
   const { user, explicitLogout } = useAuth();
   const location = useLocation();
   if (!canAccess(screen.portal, user)) {
+    // Giữ cả truy vấn và vị trí biểu mẫu trong URL khi chuyển khách sang trang đăng nhập.
     if (!user) return <Navigate to="/login" replace state={explicitLogout ? null : { from: `${location.pathname}${location.search}${location.hash}` }} />;
     return <Navigate to={landingFor(user)} replace />;
   }

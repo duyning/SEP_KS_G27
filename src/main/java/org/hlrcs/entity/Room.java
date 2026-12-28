@@ -22,6 +22,7 @@ public class Room {
     @Column(nullable=false,length=50)
     private String floor;
     @Column(nullable=false,length=20)
+    // Trạng thái của từng phòng vật lý quyết định số phòng trống của loại và khả năng duyệt lịch.
     private String status;
     @Column(precision=12,scale=2)
     private BigDecimal customPrice;

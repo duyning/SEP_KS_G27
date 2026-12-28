@@ -74,6 +74,7 @@ public class PropertyRegistration {
     private String reasonNote;
 
     @Column(name = "registration_details", columnDefinition = "TEXT")
+    // Trang chi tiết đọc tọa độ và liên hệ từ nội dung hồ sơ được nhà trọ công khai sau duyệt.
     private String registrationDetails;
 
     @Column(name = "reviewed_at")

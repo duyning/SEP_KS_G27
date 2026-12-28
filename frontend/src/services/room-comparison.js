@@ -37,6 +37,7 @@ export function comparisonPageUrl(ids, origin) {
   return withSearchOrigin(`/favorites/compare?ids=${ids.join(',')}`, origin);
 }
 
+// Tra mục yêu thích thuộc tài khoản hiện tại trước khi tải chi tiết công khai cho cột so sánh.
 export async function loadComparison(favoriteId, signal, origin) {
   try {
     const favorite = await favoritesApi.get(favoriteId, signal);
@@ -183,6 +184,7 @@ export function comparisonRows(columns) {
  * Computes estimated monthly cost per room respecting each property's actual utility billing method.
  * Never defaults missing (null/undefined) fees to 0; separates deposit from monthly cost.
  */
+// Ước tính tiền thuê và chi phí hàng tháng theo số người, lượng điện và lượng nước đã nhập.
 export function estimateMonthlyCost(roomData, { people = 1, kwh = 100, waterCubicMeters = 5 } = {}) {
   if (!roomData) return null;
   const safePeople = Number.isFinite(people) && people >= 1 ? Math.min(20, Math.round(people)) : 1;

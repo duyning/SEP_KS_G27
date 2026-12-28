@@ -7,6 +7,7 @@ globalThis.localStorage={getItem:()=>null};
 after(()=>Object.assign(globalThis,original));
 const reply=data=>new Response(JSON.stringify({success:true,data}));
 
+// Thông báo lịch và các thông báo hệ thống vẫn được tính khi hộp thư cộng đồng rỗng.
 test('member bell counts general notices even when the community inbox is empty',async()=>{
  const paths=[];globalThis.fetch=async(url,options)=>{
   paths.push(url);assert.equal(options.headers.Authorization,'Bearer notification-token');

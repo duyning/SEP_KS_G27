@@ -169,6 +169,7 @@ export const hostApi = {
     return pendingRegistration(await request('/property-registrations', { basePath: '/api/host', method: 'POST', body, signal }));
   },
   async viewings(signal) {
+    // Tải các nhà trọ và lịch xem gắn với tài khoản chủ trọ đang đăng nhập.
     const data = await request('/viewings', { basePath: '/api/host', signal });
     if (!data || !Array.isArray(data.properties) || !Array.isArray(data.viewings)
         || !Number.isInteger(data.pendingRegistrationCount) || data.pendingRegistrationCount < 0) {

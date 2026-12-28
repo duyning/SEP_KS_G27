@@ -4,6 +4,7 @@ import { ViewingStatus } from './ViewingUI.jsx';
 import { formatViewingSlot, viewingLink, viewingOfferLink } from '../services/viewings.js';
 import '../styles/profile-appointments.css';
 
+// Hiển thị lịch sắp tới và cho mở lại lịch hoặc thông báo có đề xuất đổi giờ.
 export default function ProfileUpcomingViewings({ items, error, reload }) {
   if (error) return <div className="profile-appointments-state" role="alert"><p>{error}</p><button type="button" className="btn-secondary" onClick={reload}><RefreshCw size={16} aria-hidden="true" />Thử lại</button></div>;
   if (items === undefined) return <p className="profile-appointments-state" role="status">Đang tải lịch hẹn sắp tới…</p>;

@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 import { detailDate, ratingPercent } from '../services/accommodation-detail.js';
 
+// Hiển thị đánh giá của nhà trọ trong phần thông tin giúp người thuê đối chiếu các lựa chọn.
 export default function AccommodationReviews({ reviews }) {
   const { averageRating, totalReviews, ratingCounts, latest } = reviews;
   return <section className="rd-section rd-reviews" id="room-reviews">

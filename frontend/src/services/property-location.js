@@ -11,6 +11,7 @@ const nearbyCache=new Map();
 let nearbyQueue=Promise.resolve(),lastNearby=0;
 export function nearbyPlaces(latitude,longitude,signal){
   const key=[Number(latitude).toFixed(5),Number(longitude).toFixed(5)].join(',');
+  // Các bản đồ tra cùng tọa độ dùng chung kết quả lân cận đang tải hoặc còn hạn.
   let entry=nearbyCache.get(key);
   if(!entry||entry.expires<Date.now()){
     const query=new URLSearchParams({latitude,longitude});

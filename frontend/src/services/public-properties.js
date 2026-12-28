@@ -6,6 +6,7 @@ export async function fetchPublicProperties(signal){
 }
 export const normalizeLocation=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
 // A property card must link to a real, displayable room type, never a made-up ID.
+// Chọn loại phòng đại diện để thao tác yêu thích và liên kết chi tiết từ thẻ nhà trọ.
 export function homeRoomType(property){
  const types=(property.roomTypes||[]).filter(type=>Number.isSafeInteger(type.roomTypeId)&&type.roomTypeId>0&&Number.isFinite(type.price)&&type.price>0&&Number.isFinite(type.area)&&type.area>0);
  const available=types.filter(type=>type.vacantRooms>0);

@@ -9,6 +9,7 @@ public final class AvailabilityFreshness {
 
     private AvailabilityFreshness() { }
     public static String status(Instant confirmedAt, Instant now) {
+        // Thiếu mốc hoặc mốc ở tương lai là chưa xác nhận. Đúng 30 ngày vẫn còn hiệu lực, quá mốc đó mới chuyển sang STALE.
         if (confirmedAt == null || confirmedAt.isAfter(now)) return "UNCONFIRMED";
         return confirmedAt.plus(CONFIRMATION_WINDOW).isBefore(now) ? "STALE" : "CURRENT";
     }

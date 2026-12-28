@@ -8,6 +8,7 @@ import {subscribeUiClock} from '../services/ui-clock.js';
 export function useUpcomingViewings() {
   const { user } = useAuth();
   const allowed = canRequestViewing(user);
+  // Chỉ lấy lịch cá nhân khi tài khoản được phép gửi yêu cầu xem phòng.
   const load = useCallback(signal => allowed ? fetchProfileViewings(signal) : Promise.resolve([]), [allowed]);
   const { data, error, reload } = useViewingData(load, `profile-upcoming:${user?.userId}:${allowed}`);
   const [, setTick] = useState(0);

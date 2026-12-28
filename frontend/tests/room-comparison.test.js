@@ -25,6 +25,7 @@ test('comparison accepts at most four unique positive safe IDs and rejects craft
  assert.deepEqual(parseComparisonIds('1,1,2').ids,[1,2]);
  for(const value of ['1,2,3,4,5','0,2','-1,2','abc,2','1.2,2','9007199254740992,2'])assert.ok(parseComparisonIds(value).error);
 });
+// Kiểm tra quyền trên mục yêu thích trước khi tải chi tiết công khai để so sánh.
 test('reads the owned favorite before fetching current public detail, with authorization only on private API',async()=>{
  const calls=[];
  globalThis.fetch=async(url,options)=>{calls.push(url);if(url==='/api/favorites/8'){assert.equal(options.headers.Authorization,'Bearer comparison-test-token');return ok(favorite);}assert.equal(options.headers.Authorization,undefined);return ok(detail);};

@@ -93,6 +93,7 @@ public class PublicPropertyService {
     public Image photo(Integer id) {
         var file=documents.findById(id).orElseThrow(this::missing);
         // Never expose ownership, ID cards, fire-safety documents, or unapproved uploads.
+        // Ảnh đã lưu trữ hoặc giấy tờ xác minh không được trả qua đường dẫn ảnh nhà trọ.
         if(file.getArchivedAt()!=null||!Objects.toString(file.getDocumentType(),"").matches("PHOTO_\\d+"))throw missing();
         var registrationId=file.getRegistration().getRegistrationId();
         if(properties.findByStatusOrderByPropertyIdDesc("ACTIVE").stream().noneMatch(p->published(p)&&p.getRegistration().getRegistrationId().equals(registrationId)))throw missing();
