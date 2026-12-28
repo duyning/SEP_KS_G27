@@ -306,7 +306,7 @@ export function RoomCurrentTenancyPanel({
 
         {current.contractId ? (
           <>
-            <View style={s.sigMiniRow}>
+            {!current.externalSignedConfirmed && <View style={s.sigMiniRow}>
               <View style={s.sigMiniCell}>
                 <Feather
                   name={current.landlordSigned ? 'check-circle' : 'clock'}
@@ -333,7 +333,7 @@ export function RoomCurrentTenancyPanel({
                   </Text>
                 </Text>
               </View>
-            </View>
+            </View>}
 
             <View style={s.contractActionsRow}>
               <AnimatedPressable
@@ -344,7 +344,7 @@ export function RoomCurrentTenancyPanel({
                 <Feather name="eye" size={15} color={c.primary} />
                 <Text style={s.secondaryActionText}>Xem hợp đồng</Text>
               </AnimatedPressable>
-              {(!current.landlordSigned || !current.tenantSigned) && (
+              {!current.externalSignedConfirmed && (!current.landlordSigned || !current.tenantSigned) && (
                 <AnimatedPressable
                   scaleTo={0.98}
                   style={s.primaryActionBtnFlex}
@@ -465,7 +465,7 @@ export function RoomTenancyHistoryPanel({
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.handoverTitle}>Hoàn tất kết thúc đợt thuê</Text>
             <Text style={s.handoverSub}>
-              Chốt chỉ số điện nước bàn giao cho tháng {handoverMonth} nếu cần.
+              Đã lưu chỉ số bàn giao tháng {handoverMonth}.
             </Text>
           </View>
           <AnimatedPressable
@@ -473,7 +473,7 @@ export function RoomTenancyHistoryPanel({
             style={s.handoverBtn}
             onPress={() => onOpenUtilities(handoverMonth)}
           >
-            <Text style={s.handoverBtnText}>Chốt điện nước</Text>
+            <Text style={s.handoverBtnText}>Xem điện nước</Text>
           </AnimatedPressable>
         </View>
       ) : null}

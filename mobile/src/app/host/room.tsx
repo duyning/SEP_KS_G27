@@ -50,6 +50,8 @@ import {
   roomRentalStatusMeta,
   selectDisplayContract,
   updateHostRoomStatuses,
+  type RoomHandover,
+  type BulkRoomStatusPayload,
   type RentalContractView,
 } from '@/services/host-rooms';
 import {
@@ -272,11 +274,7 @@ function RoomDetailView({
     [contracts]
   );
 
-  const handleStatusSubmit = async (next: {
-    status: 'VACANT' | 'OCCUPIED';
-    leaseStartDate: string | null;
-    leaseEndDate: string | null;
-  }) => {
+  const handleStatusSubmit = async (next: Omit<BulkRoomStatusPayload, 'propertyId' | 'roomIds'>) => {
     if (!room || statusLock.current) return;
     statusLock.current = true;
     setStatusBusy(true);
@@ -284,16 +282,14 @@ function RoomDetailView({
 
     try {
       if (
-        next.status === 'OCCUPIED' &&
-        activeContract &&
-        (!next.leaseStartDate || !next.leaseEndDate)
+        next.status === room.status && (next.status === 'VACANT' || activeContract)
       ) {
-        // Re-confirm legacy occupied room via PUT /host/rooms/{id}
+        // Reconfirm without creating a lease or checking out a tenant.
         const body = {
           roomTypeId: room.roomTypeId,
           roomNumber: room.roomNumber,
           floor: room.floor,
-          status: 'OCCUPIED',
+          status: room.status,
           customPrice: room.customPrice,
           leaseStartDate: room.leaseStartDate || null,
           leaseEndDate: room.leaseEndDate || null,
@@ -304,6 +300,7 @@ function RoomDetailView({
           propertyId: room.propertyId,
           roomIds: [room.roomId],
           status: next.status,
+          handovers: next.handovers,
           leaseStartDate: next.status === 'OCCUPIED' ? next.leaseStartDate : null,
           leaseEndDate: next.status === 'OCCUPIED' ? next.leaseEndDate : null,
         };
@@ -322,9 +319,9 @@ function RoomDetailView({
       setStatusSheetOpen(false);
       setStatusNotice(
         next.status !== room.status
-          ? `Đã chuyển phòng ${room.roomNumber} sang "${
-              next.status === 'VACANT' ? 'Còn trống' : 'Đang thuê'
-            }".`
+          ? next.status === 'VACANT'
+            ? `Đã lưu chỉ số và kết thúc đợt thuê phòng ${room.roomNumber}.`
+            : `Đã chuyển phòng ${room.roomNumber} sang Đang thuê.`
           : `Đã xác nhận tình trạng phòng ${room.roomNumber}.`
       );
     } catch (err) {
@@ -485,8 +482,10 @@ function RoomDetailView({
     }
   };
 
-  const handleCloseTenancy = async (date: string) => {
+  const handleCloseTenancy = async (date: string, handover: RoomHandover) => {
     if (!room || !tenancyProfile?.current || tenancyLock.current) return;
+    const { roomId, ...readings } = handover;
+    if (roomId !== room.roomId) return;
     tenancyLock.current = true;
     setTenancyBusy(true);
     setTenancyActionError(null);
@@ -494,12 +493,13 @@ function RoomDetailView({
       let nextProfile: RoomTenancyProfile | null = null;
       await host.store.mutate(
         `/host/rooms/${room.roomId}/tenancies/${tenancyProfile.current.key}/close`,
-        { date },
+        { ...readings, date },
         'POST',
         undefined,
         async (token, signal) => {
           const res = await closeRoomTenancy(
             room.roomId,
+            readings,
             tenancyProfile.current!.key,
             date,
             token,
@@ -517,7 +517,7 @@ function RoomDetailView({
       setHandoverMonth(date.slice(0, 7));
       setActiveTab('history');
       triggerHaptic('success');
-      setStatusNotice('Đã kết thúc đợt thuê và chuyển phòng về Còn trống.');
+      setStatusNotice('Đã kết thúc đợt thuê và lưu chỉ số bàn giao.');
     } catch (err) {
       if (mountedRef.current) {
         triggerHaptic('medium');
@@ -702,8 +702,8 @@ function RoomDetailView({
             void handleMarkOccupantLeft(date);
           }}
           onCloseEndTenancy={() => setCloseSheetOpen(false)}
-          onSubmitCloseTenancy={date => {
-            void handleCloseTenancy(date);
+          onSubmitCloseTenancy={(date, readings) => {
+            void handleCloseTenancy(date, readings);
           }}
           amenitiesOpen={amenitiesOpen}
           onToggleAmenities={() => setAmenitiesOpen(v => !v)}
@@ -886,7 +886,7 @@ function RoomDetailBody({
   onCloseLeaveOccupant: () => void;
   onSubmitLeaveOccupant: (date: string) => void;
   onCloseEndTenancy: () => void;
-  onSubmitCloseTenancy: (date: string) => void;
+  onSubmitCloseTenancy: (date: string, readings: RoomHandover) => void;
   amenitiesOpen: boolean;
   onToggleAmenities: () => void;
   statusNotice: string | null;
@@ -906,11 +906,7 @@ function RoomDetailBody({
   statusBusy: boolean;
   statusError: string | null;
   onCloseStatusSheet: () => void;
-  onSubmitStatus: (next: {
-    status: 'VACANT' | 'OCCUPIED';
-    leaseStartDate: string | null;
-    leaseEndDate: string | null;
-  }) => void;
+  onSubmitStatus: (next: Omit<BulkRoomStatusPayload, 'propertyId' | 'roomIds'>) => void;
   contractReaderOpen: boolean;
   onCloseContractReader: () => void;
 }) {

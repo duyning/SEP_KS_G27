@@ -198,6 +198,96 @@ class MultiMonthPrepaidBillingE2ETests {
         return utilityReadings.save(r);
     }
 
+    @Test
+    void deferredCheckoutAndSameDayHandoverRevalidateApproval() throws Exception {
+        var owner = createUser(UserRole.ROOM_HOST, "Chủ trọ tất toán", "0904442233", UUID.randomUUID() + "@test.vn");
+        var token = tokens.generateTokenFromUser(owner);
+        var property = properties.save(Property.builder().owner(owner).name("Nhà tất toán").status("ACTIVE").build());
+        var id = property.getPropertyId();
+        var type = roomTypes.save(RoomType.builder().property(property).roomType("Studio").price(BigDecimal.valueOf(3100000)).build());
+        var start = LocalDate.of(2026, 11, 26);
+        var end = LocalDate.of(2027, 6, 30);
+        var room = rooms.save(Room.builder().property(property).roomType(type).roomNumber("501").floor("5")
+                .status("OCCUPIED").leaseStartDate(start).leaseEndDate(end).build());
+        var tenant = createTenancy(owner, property, room, start, end, type.getPrice(), 1, 5, start,
+                "Khách cũ", "0911111111", "old@test.vn", List.of(
+                        new RentalContractRequest.ContractServiceItem("NET", "Internet", BigDecimal.valueOf(310000), "FIXED", 1, null)));
+        var config = new PropertyUtilityConfig();
+        config.setPropertyId(id);
+        config.setOwnerId(owner.getUserId());
+        config.setEffectiveFrom(start.withDayOfMonth(1));
+        config.setElectricityUnitPrice(BigDecimal.valueOf(3000));
+        config.setWaterCalculationMethod(PropertyUtilityConfig.WaterCalculationMethod.FIXED_PER_ROOM);
+        config.setWaterUnitPrice(BigDecimal.valueOf(310000));
+        utilityConfigs.save(config);
+        String url = "/api/host/room-billing?propertyId=" + id + "&month=";
+        var nov = findCandidate(data(callJson(token, "GET", url + "2026-11", null)), "501");
+        assertEquals("0", nov.path("rentServiceEstimatedTotal").asText());
+        assertTrue(nov.path("deferredToNextMonth").asBoolean());
+        var dec = findCandidate(data(callJson(token, "GET", url + "2026-12", null)), "501");
+        assertEquals("3616667", dec.path("rent").path("amount").asText());
+        assertEquals("361667", dec.path("serviceFeeTotal").asText());
+        var prepayment = new RoomBill();
+        prepayment.setOwnerId(owner.getUserId());
+        prepayment.setPropertyId(id);
+        prepayment.setRoomId(room.getRoomId());
+        prepayment.setTenancyId(tenant.getId());
+        prepayment.setRoomNumber("501");
+        prepayment.setTenantName("Khách cũ");
+        prepayment.setKind(RoomBill.Kind.MAIN);
+        prepayment.setInvoiceType(RoomBill.InvoiceType.RENT_AND_SERVICE);
+        prepayment.setBillingMonth(LocalDate.of(2026,12,1));
+        prepayment.setRentFrom(start);
+        prepayment.setRentThrough(LocalDate.of(2026,12,31));
+        prepayment.setDueDate(LocalDate.of(2026,12,5));
+        prepayment.setRentAmount(BigDecimal.valueOf(3616667));
+        prepayment.setPaidAmount(prepayment.getRentAmount());
+        prepayment.setTotalAmount(prepayment.getRentAmount());
+        prepayment.setElectricityAmount(BigDecimal.ZERO);
+        prepayment.setWaterAmount(BigDecimal.ZERO);
+        prepayment.setChargesJson("[]");
+        prepayment.setIssuedAt(Instant.now());
+        // An invoice issued before the carry-forward rule already accounts for November.
+        var previous = new RoomBill();
+        org.springframework.beans.BeanUtils.copyProperties(prepayment, previous);
+        previous.setBillingMonth(start.withDayOfMonth(1));
+        previous.setRentThrough(LocalDate.of(2026, 11, 30));
+        previous.setRentAmount(BigDecimal.valueOf(516667));
+        previous.setPaidAmount(previous.getRentAmount());
+        previous.setTotalAmount(previous.getRentAmount());
+        previous = bills.saveAndFlush(previous);
+        var remainder = findCandidate(data(callJson(token, "GET", url + "2026-12", null)), "501");
+        assertEquals("2026-12-01", remainder.path("rent").path("from").asText());
+        assertEquals("3100000", remainder.path("rent").path("amount").asText());
+        previous.setCancelledAt(Instant.now());
+        bills.saveAndFlush(previous);
+        bills.saveAndFlush(prepayment);
+        var date = LocalDate.of(2026,12,10);
+        var close = callJson(token, "POST", "/api/host/rooms/" + room.getRoomId() + "/tenancies/t-" + tenant.getId() + "/close",
+                Map.of("date", date.toString(), "previousElectricityReading", 0, "finalElectricityReading", 10));
+        assertEquals(200, close.statusCode(), close.body());
+        var checkout = data(callJson(token, "GET", url + "2026-12", null)).path("settlements").get(0);
+        assertNotNull(checkout);
+        var totals = checkout.path("totals");
+        assertEquals("1516667", totals.path("rent").asText());
+        assertEquals("151667", totals.path("water").asText());
+        assertEquals("30000", totals.path("electricity").asText());
+        assertEquals("1766666", totals.path("refund").asText());
+        String approve = "/api/host/room-billing/settlements/" + tenant.getId() + "/approve?propertyId=" + id;
+        var ok = callJson(token, "POST", approve, totals);
+        assertEquals(200, ok.statusCode(), ok.body());
+        createTenancy(owner, property, room, date, end, type.getPrice(), 1, 5, date,
+                "Khách mới", "0911111112", "new@test.vn", List.of());
+        var revised = data(callJson(token, "GET", url + "2026-12", null)).path("settlements").get(0);
+        assertTrue(revised.path("changed").asBoolean());
+        assertTrue(revised.path("approvedAt").isNull());
+        assertEquals("2026-12-09", revised.path("totals").path("chargedThrough").asText());
+        assertEquals("1886666", revised.path("totals").path("refund").asText());
+        assertEquals(409, callJson(token, "POST", approve, totals).statusCode());
+        assertEquals(200, callJson(token, "POST", approve, revised.path("totals")).statusCode());
+        assertEquals("3616667", bills.findById(prepayment.getId()).orElseThrow().getTotalAmount().toPlainString());
+    }
+
     private JsonNode findCandidate(JsonNode ledger, String roomNumber) {
         for (JsonNode c : ledger.path("candidates")) {
             if (roomNumber.equals(c.path("roomNumber").asText())) return c;
@@ -509,13 +599,14 @@ class MultiMonthPrepaidBillingE2ETests {
         createTenancy(owner, prop, r12m, LocalDate.of(2026, 11, 1), LocalDate.of(2028, 10, 31),
                 new BigDecimal("2000000"), 12, 5, LocalDate.of(2026, 11, 5), "Khách 12m", "0910000212", "k212@test.vn", List.of());
 
-        // 2. Mid-month start (2026-11-15, cycle 3m -> 2026-11-15..2027-02-14, then 2027-02-15..2027-05-14)
+        // 2. Mid-month start, three calendar months per invoice.
         var rMid = rooms.save(Room.builder().property(prop).roomType(rt).roomNumber("301").floor("T3").status("OCCUPIED")
                 .leaseStartDate(LocalDate.of(2026, 11, 15)).leaseEndDate(LocalDate.of(2027, 11, 14)).build());
         var tMid = createTenancy(owner, prop, rMid, LocalDate.of(2026, 11, 15), LocalDate.of(2027, 11, 14),
-                new BigDecimal("2000000"), 3, 15, LocalDate.of(2026, 11, 15), "Khách Giữa Tháng", "0910000301", "k301@test.vn", List.of());
+                new BigDecimal("2000000"), 3, 15, LocalDate.of(2026, 11, 15), "Khách Giữa Tháng", "0910000301", "k301@test.vn",
+                List.of(new RentalContractRequest.ContractServiceItem("SVC", "Phí dịch vụ", new BigDecimal("150000"), "FIXED", 3, null)));
 
-        // 3. Month-end & Leap-year start (2028-01-31, cycle 1m -> 2028-01-31..2028-02-28, then 2028-02-29..2028-03-30!)
+        // 3. Month-end & leap-year start (January 31 only, then all of February).
         var rLeap = rooms.save(Room.builder().property(prop).roomType(rt).roomNumber("302").floor("T3").status("OCCUPIED")
                 .leaseStartDate(LocalDate.of(2028, 1, 31)).leaseEndDate(LocalDate.of(2028, 12, 31)).build());
         createTenancy(owner, prop, rLeap, LocalDate.of(2028, 1, 31), LocalDate.of(2028, 12, 31),
@@ -547,14 +638,15 @@ class MultiMonthPrepaidBillingE2ETests {
         assertEquals("24000000", findCandidate(nov, "212").path("rentServiceEstimatedTotal").asText());
         assertEquals("2027-10-31", findCandidate(nov, "212").path("billingPeriodEnd").asText());
 
-        // Mid-month 301: 2026-11-15 .. 2027-02-14 = 6,000,000, nextBillingDate = 2027-02-15!
+        // Partial November (16/30), then full December and January.
         JsonNode cMidNov = findCandidate(nov, "301");
         assertEquals("2026-11-15", cMidNov.path("billingPeriodStart").asText());
-        assertEquals("2027-02-14", cMidNov.path("billingPeriodEnd").asText());
-        assertEquals("2027-02-15", cMidNov.path("nextBillingDate").asText());
-        assertEquals("6000000", cMidNov.path("rentServiceEstimatedTotal").asText());
+        assertEquals("2027-01-31", cMidNov.path("billingPeriodEnd").asText());
+        assertEquals("2027-02-01", cMidNov.path("nextBillingDate").asText());
+        assertEquals("5066667", cMidNov.path("rent").path("amount").asText());
+        assertEquals("5446667", cMidNov.path("rentServiceEstimatedTotal").asText());
 
-        // Issue & pay Mid-month Cycle 1 -> verify 2027-02 starts NEW cycle 2027-02-15..2027-05-14 cleanly!
+        // The next three calendar months start on February 1.
         var midBulk = callJson(ownerJwt, "POST", "/api/host/room-billing/bulk-create", Map.of(
                 "propertyId", prop.getPropertyId(), "month", "2026-11",
                 "tenancyKeys", List.of("t-" + tMid.getId()),
@@ -564,21 +656,21 @@ class MultiMonthPrepaidBillingE2ETests {
         var feb = data(callJson(ownerJwt, "GET", "/api/host/room-billing?propertyId=" + prop.getPropertyId() + "&month=2027-02", null));
         JsonNode cMidFeb = findCandidate(feb, "301");
         assertEquals("READY_TO_BILL", cMidFeb.path("monthlyBillingStatus").asText());
-        assertEquals("2027-02-15", cMidFeb.path("billingPeriodStart").asText());
-        assertEquals("2027-05-14", cMidFeb.path("billingPeriodEnd").asText());
+        assertEquals("2027-02-01", cMidFeb.path("billingPeriodStart").asText());
+        assertEquals("2027-04-30", cMidFeb.path("billingPeriodEnd").asText());
 
-        // Month-end & Leap-year 302 (2028-01-31 -> 2028-02-28, next 2028-02-29 -> 2028-03-30)
+        // January 31 rolls into February, including leap day.
         var jan28 = data(callJson(ownerJwt, "GET", "/api/host/room-billing?propertyId=" + prop.getPropertyId() + "&month=2028-01", null));
         JsonNode cLeapJan = findCandidate(jan28, "302");
-        assertEquals("2028-01-31", cLeapJan.path("billingPeriodStart").asText());
-        assertEquals("2028-02-28", cLeapJan.path("billingPeriodEnd").asText());
-        assertEquals("2028-02-29", cLeapJan.path("nextBillingDate").asText());
-
+        assertTrue(cLeapJan.path("rent").isNull());
+        assertEquals("2028-02-01", cLeapJan.path("nextBillingDate").asText());
+        assertEquals("0", cLeapJan.path("rentServiceEstimatedTotal").asText());
         var feb28 = data(callJson(ownerJwt, "GET", "/api/host/room-billing?propertyId=" + prop.getPropertyId() + "&month=2028-02", null));
         JsonNode cLeapFeb = findCandidate(feb28, "302");
-        assertEquals("2028-02-29", cLeapFeb.path("billingPeriodStart").asText());
-        assertEquals("2028-03-30", cLeapFeb.path("billingPeriodEnd").asText());
-        assertEquals("2028-03-31", cLeapFeb.path("nextBillingDate").asText());
+        assertEquals("2064516", cLeapFeb.path("rentServiceEstimatedTotal").asText());
+        assertEquals("2028-01-31", cLeapFeb.path("billingPeriodStart").asText());
+        assertEquals("2028-02-29", cLeapFeb.path("billingPeriodEnd").asText());
+        assertEquals("2028-03-01", cLeapFeb.path("nextBillingDate").asText());
 
         // Mid-cycle contract expiry 303: 3,100,000/month for 2026-11-01..2026-12-15 -> 1 full month (3.1M) + 15/31 of Dec (1.5M) = 4,600,000!
         JsonNode cExpNov = findCandidate(nov, "303");

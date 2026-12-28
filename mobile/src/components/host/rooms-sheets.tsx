@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRoomHandover } from './room-handover';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -496,6 +497,8 @@ function BulkRoomStatusSheetContent({
     (rooms.length === 1 && rooms[0].leaseEndDate) || addMonthsIso(defaultStart, 6);
 
   const [targetStatus, setTargetStatus] = useState<'VACANT' | 'OCCUPIED'>(initialTarget);
+  const checkout = useRoomHandover(targetStatus === 'VACANT' ? rooms : [], busy);
+  const noCheckout = targetStatus === 'VACANT' && checkout.count === 0;
   const [leaseStartDate, setLeaseStartDate] = useState(defaultStart);
   const [leaseEndDate, setLeaseEndDate] = useState(defaultEnd);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -516,9 +519,12 @@ function BulkRoomStatusSheetContent({
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const handovers = targetStatus === 'VACANT' ? checkout.validate() : undefined;
+    if (handovers === null) return;
     onSubmit({
       propertyId,
-      roomIds: rooms.map(r => r.roomId),
+      roomIds: (handovers ?? rooms).map(r => r.roomId),
+      handovers,
       status: targetStatus,
       leaseStartDate: targetStatus === 'OCCUPIED' ? leaseStartDate.trim() : null,
       leaseEndDate: targetStatus === 'OCCUPIED' ? leaseEndDate.trim() : null,
@@ -670,13 +676,7 @@ function BulkRoomStatusSheetContent({
                 </Text>
               </View>
             ) : (
-              <View style={s.infoBanner}>
-                <Feather name="info" size={15} color={c.primary} style={{ marginTop: 2 }} />
-                <Text style={s.infoBannerText}>
-                  {rooms.length} phòng sẽ chuyển sang Còn trống và xóa khoảng ngày thuê hiện tại.
-                  Chế độ Công khai / Riêng tư được giữ nguyên.
-                </Text>
-              </View>
+              checkout.content
             )}
 
             <InlineError message={error} />
@@ -693,9 +693,9 @@ function BulkRoomStatusSheetContent({
             </AnimatedPressable>
             <AnimatedPressable
               scaleTo={0.98}
-              disabled={busy}
-              style={[s.primaryBtn, busy && { opacity: 0.85 }]}
-              accessibilityState={{ busy, disabled: busy }}
+              disabled={busy || noCheckout}
+              style={[s.primaryBtn, (busy || noCheckout) && { opacity: 0.5 }]}
+              accessibilityState={{ busy, disabled: busy || noCheckout }}
               onPress={handlePressSubmit}
             >
               {busy ? (
@@ -706,7 +706,7 @@ function BulkRoomStatusSheetContent({
               <Text style={s.primaryBtnText}>
                 {busy
                   ? 'Đang cập nhật…'
-                  : `Cập nhật ${rooms.length} phòng`}
+                  : targetStatus === 'VACANT' ? `Trả ${checkout.count} phòng` : `Cập nhật ${rooms.length} phòng`}
               </Text>
             </AnimatedPressable>
           </View>

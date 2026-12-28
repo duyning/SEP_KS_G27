@@ -50,10 +50,12 @@ import {
   type BillingCandidate,
   type BillingDraftPayload,
   type BillingLedger,
+  type CheckoutStatement,
   type BillingSchedulePayload,
 } from '@/services/room-billing';
 import {
   fetchBillingLedger,
+  approveSettlement,
   issueBillingBill,
   saveBillingDraft,
   saveBillingSchedule,
@@ -163,7 +165,7 @@ export default function HostBillingScreen() {
     },
     [host.allowed, propertyId, month]
   );
-  useRealtimeResource(['invoice.*','payment.*'],()=>{void loadLedger(true);},host.allowed&&Boolean(propertyId));
+  useRealtimeResource(['invoice.*','payment.*','utility.*','contract.signed','room.availability.changed'],()=>{void loadLedger(true);},host.allowed&&Boolean(propertyId));
 
   useFocusEffect(
     useCallback(() => {
@@ -227,6 +229,26 @@ export default function HostBillingScreen() {
     if (invoiceTypeScope === 'UTILITIES') return ledger?.utilityStats ?? null;
     return null;
   }, [ledger, invoiceTypeScope, filters, search]);
+
+  const [expandedStatement, setExpandedStatement] = useState<number | null>(null);
+  const handleSettlement = async (item: CheckoutStatement) => {
+    if (!propertyId || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setSheetBusy(true);
+    try {
+      const token = await tokenStore.get();
+      if (!token) throw new Error('Phiên đăng nhập đã hết hạn.');
+      await approveSettlement(propertyId, item, token, new AbortController().signal);
+      setNotice('Đã duyệt phiếu tất toán.');
+      setExpandedStatement(null);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Chưa thể duyệt tất toán.');
+    } finally {
+      actionLockRef.current = false;
+      setSheetBusy(false);
+      void loadLedger(true);
+    }
+  };
 
   const handleSaveDraft = async (payload: BillingDraftPayload) => {
     if (actionLockRef.current) return;
@@ -369,6 +391,34 @@ export default function HostBillingScreen() {
         value={invoiceTypeScope}
         onChange={next => setInvoiceTypeScope(next as 'RENT_AND_SERVICE' | 'UTILITIES' | 'ALL')}
       />
+
+      {ledger?.month === month && ledger.settlements?.map(item => {
+        const t = item.totals;
+        const expanded = expandedStatement === item.tenancyId;
+        const refund = vndValue(t.refund) > 0n;
+        return (
+          <View key={item.tenancyId} style={s.billCard}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+              onPress={() => setExpandedStatement(expanded ? null : item.tenancyId)}>
+              <Text style={s.cardRoomTitle}>Tất toán phòng {item.roomNumber} · {item.tenantName}</Text>
+              <Text style={s.metaText}>{item.approvedAt ? 'Đã duyệt' : item.changed ? 'Cần kiểm tra lại' : 'Chờ duyệt'} · {expanded ? 'Thu gọn' : 'Xem chi tiết'}</Text>
+              <Text style={s.moneyVal}>{refund ? 'Cần hoàn' : vndValue(t.collect) > 0n ? 'Cần thu' : 'Đã đủ'} {formatBillMoney(refund ? t.refund : t.collect)}</Text>
+            </Pressable>
+            {expanded && <>
+              <Text style={s.metaText}>Nhận {formatIsoDateShort(t.start)} · Trả {formatIsoDateShort(t.checkout)}</Text>
+              {t.chargedThrough < t.checkout && <Text style={s.metaText}>Ngày bàn giao tính cho khách mới.</Text>}
+              <Text style={s.metaText}>Phòng {formatBillMoney(t.rent)} · Dịch vụ {formatBillMoney(t.services)}</Text>
+              <Text style={s.metaText}>Điện {formatBillMoney(t.electricity)} · Nước {formatBillMoney(t.water)}</Text>
+              <Text style={s.metaText}>Khoản khác {formatBillMoney(t.other)} · Đã phát hành {formatBillMoney(t.issued)}</Text>
+              <Text style={s.moneyVal}>Đã thu {formatBillMoney(t.paid)}</Text>
+              <Text style={s.metaText}>Đối chiếu cả đợt thuê trên NestHub, chưa trừ cọc. Duyệt phiếu không tự thu, hoàn tiền hay sửa hóa đơn.</Text>
+              {t.warning && <InlineError message={t.warning} />}
+              {!item.approvedAt && <PrimaryButton title="Duyệt tất toán" disabled={sheetBusy || !!t.warning}
+                onPress={() => void handleSettlement(item)} />}
+            </>}
+          </View>
+        );
+      })}
 
       {/* Financial Overview Hero Card */}
       <View style={s.financeCard}>
@@ -615,6 +665,8 @@ export default function HostBillingScreen() {
                 <Text style={s.candMetricBold}>
                   {item.rent
                     ? formatBillMoney(item.rent.amount)
+                    : item.deferredToNextMonth
+                      ? 'Gộp sang tháng sau cùng dịch vụ và nước tính theo người hoặc phòng'
                     : isServiceOnlyPrepaid
                       ? `Đã đóng trước đến ${formatIsoDateShort(item.paidThroughDate)} (có dịch vụ đến hạn)`
                       : 'Chưa đến kỳ thu'}
@@ -680,7 +732,7 @@ export default function HostBillingScreen() {
               >
                 <Text style={s.candGhostText}>Xem hóa đơn gốc</Text>
               </AnimatedPressable>
-            ) : (
+            ) : item.deferredToNextMonth ? null : (
               <AnimatedPressable
                 scaleTo={0.97}
                 style={s.candPrimaryBtn}

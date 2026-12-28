@@ -26,6 +26,7 @@ import { MotionButton } from './motion/MotionUI.jsx';
 import { hostApi } from '../services/host.js';
 import { ROOM_AMENITIES, money } from '../services/room-types.js';
 import { editRoom, roomPayload, leaseDateLabel } from '../services/rooms.js';
+import { roomQuickStatus } from '../services/room-quick-status.js';
 import { formatFloorHeading, getRoomVisualState } from '../services/host-management.js';
 import { WATER_METHOD_META, formatUtilityMonth, utilitiesApi, utilitiesPath } from '../services/utilities-v2.js';
 
@@ -68,6 +69,8 @@ export default function RoomDetailModal({
   const visual = getRoomVisualState(room);
   const confirmation = roomAvailability(room);
   const confirmedCurrent = confirmation.availabilityConfirmationStatus === 'CURRENT';
+  const quickStatus = roomQuickStatus(room);
+  const canConfirmAvailability = quickStatus.actions.some(action=>action.id==='confirm');
   const floorLabel = formatFloorHeading(room.floor);
 
   const quickUpdateStatus = async (nextStatus, actionKey) => {
@@ -119,7 +122,7 @@ export default function RoomDetailModal({
               <MotionButton
                 type="button"
                 className="hm-btn hm-btn-danger-outline"
-                disabled={!canManage || ['OCCUPIED','DEPOSITED'].includes(room.status) || room.depositPaid || Boolean(quickBusy)}
+                disabled={!canManage || ['OCCUPIED','DEPOSITED'].includes(room.status) || quickStatus.showOrders || Boolean(quickBusy)}
                 title={
                   room.status === 'OCCUPIED'
                     ? 'Phòng đang thuê. Hãy chuyển sang Còn trống trước khi xóa.'
@@ -206,39 +209,46 @@ export default function RoomDetailModal({
           <section className="hm-drawer-section hm-quick-status-box" aria-label="Cập nhật nhanh tình trạng">
             <header className="hm-drawer-section-head">
               <h3>Cập nhật nhanh tình trạng</h3>
-              {!room.confirmedAt && <span className="hm-badge tone-warning">Chưa xác nhận</span>}
-              {confirmation.availabilityConfirmationStatus === 'STALE' && <span className="hm-badge tone-warning">{AVAILABILITY_STALE_LABEL}</span>}
+              {canConfirmAvailability&&!room.confirmedAt && <span className="hm-badge tone-warning">Chưa xác nhận tình trạng</span>}
+              {canConfirmAvailability&&confirmation.availabilityConfirmationStatus === 'STALE' && <span className="hm-badge tone-warning">{AVAILABILITY_STALE_LABEL}</span>}
             </header>
-            <div className="hm-quick-status-grid">
-              {[
-                ['VACANT', 'Còn trống', 'Sẵn sàng đón khách thuê'],
-                ['OCCUPIED', 'Đang thuê', 'Đang có khách lưu trú'],
-              ].map(([value, label, hint]) => {
-                const isCurrent = room.status === value;
-                const actionKey = `status-${value}`;
+            <div className={`hm-quick-status-summary is-${quickStatus.tone}`}>
+              <strong><span className="hm-status-dot" aria-hidden="true" />{quickStatus.label}</strong>
+              <p>{quickStatus.note}</p>
+            </div>
+            {quickStatus.actions.length>0&&<div className="hm-quick-status-grid">
+              {quickStatus.actions.map(action => {
+                const isCurrent = action.id==='confirm';
+                const actionKey = `status-${action.id}`;
                 return (
                   <MotionButton
-                    key={value}
+                    key={action.id}
                     type="button"
-                    aria-pressed={isCurrent}
-                    disabled={Boolean(quickBusy) || (isCurrent && confirmedCurrent) || (room.status==='DEPOSITED'&&value==='VACANT')}
-                    className={`hm-quick-choice is-${value.toLowerCase()} ${isCurrent ? 'is-selected' : ''}`}
-                    onClick={() => quickUpdateStatus(value, actionKey)}
+                    disabled={Boolean(quickBusy) || (isCurrent && confirmedCurrent) || (action.id==='receive'&&!onChangeStatus)}
+                    className={`hm-quick-choice is-${action.status?.toLowerCase()||'workflow'} ${isCurrent ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      if(action.id==='receive')onChangeStatus?.(room,'OCCUPIED',false);
+                      else if(action.id==='checkout')setSection('current');
+                      else quickUpdateStatus(action.status,actionKey);
+                    }}
                   >
                     <div className="hm-quick-choice-top">
                       <span className="hm-status-dot" aria-hidden="true" />
-                      <strong>{label}</strong>
+                      <strong>{action.label}</strong>
                       {quickBusy === actionKey ? (
                         <LoaderCircle size={14} className="spin" />
                       ) : isCurrent && room.confirmedAt ? (
                         <CheckCircle2 size={14} />
                       ) : null}
                     </div>
-                    <small>{isCurrent && !confirmedCurrent ? 'Nhấn để xác nhận lại trạng thái này' : hint}</small>
+                    <small>{isCurrent && confirmedCurrent?'Tình trạng đã được xác nhận':action.hint}</small>
                   </MotionButton>
                 );
               })}
-            </div>
+            </div>}
+            {quickStatus.showOrders&&<Link className="hm-btn hm-quick-orders-link" to={`/host/rooms?propertyId=${room.propertyId}&deposits=1`} onClick={onClose}>
+              <Wallet size={15} aria-hidden="true"/>Xem và xử lý đơn cọc
+            </Link>}
             {quickError && (
               <p className="hm-inline-error" role="alert">
                 {quickError}

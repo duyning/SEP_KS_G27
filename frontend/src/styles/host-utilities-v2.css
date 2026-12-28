@@ -255,6 +255,11 @@
 .ut-banner-month-trigger svg {
   color: var(--ut-text-sub);
 }
+.ut-banner-month-trigger:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
 .ut-banner-month-trigger input[type="month"] {
   position: absolute;
   inset: 0;
@@ -387,7 +392,7 @@
   color: var(--ut-text);
 }
 .ut-search-field input::placeholder {
-  color: var(--ut-text-muted);
+  color: var(--ui-muted);
 }
 
 .ut-compact-select {
@@ -1662,6 +1667,19 @@
   }
   .ut-table-footer-right > button {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 540px) {
+  .ut-compact-filter-left {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .ut-search-field,
+  .ut-compact-select {
+    max-width: 100%;
+    min-height: 44px !important;
   }
 }
 

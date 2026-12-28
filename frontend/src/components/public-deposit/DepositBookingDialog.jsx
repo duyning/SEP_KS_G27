@@ -8,11 +8,13 @@ import {
   Maximize,
   QrCode,
   Users,
+  Wallet,
 } from 'lucide-react';
 import Modal from '../common/Modal.jsx';
 import { validateDepositContact } from '../DepositContactFields.jsx';
 import {
   depositMoney,
+  depositMethodAvailable,
   depositRoomName,
   normalizePhoneInput,
   validateBookingForm,
@@ -38,7 +40,7 @@ export default function DepositBookingDialog({
   const [email, setEmail] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
-  const selectedTransferUnavailable = method === 'SEPAY_TRANSFER' && !transferEnabled;
+  const selectedTransferUnavailable = !depositMethodAvailable(method, transferEnabled, room.deposit);
   const thumbUrl = roomDetail?.photos?.[0] || null;
   const ctaLabel = busy
     ? 'Đang tạo đơn…'
@@ -200,7 +202,7 @@ export default function DepositBookingDialog({
                 if (formError) onClearError();
               }}
             />
-            <small id={formId + '-email-help'}>Dùng để nhận thông báo nếu chủ trọ hủy đơn cọc tiền mặt.</small>
+            <small id={formId + '-email-help'}>Dùng để nhận thông báo về đơn đặt cọc.</small>
             {fieldErrors.email && <p className="pbd-field-error" role="alert">{fieldErrors.email}</p>}
           </div>
         </section>
@@ -209,7 +211,17 @@ export default function DepositBookingDialog({
         <section className="pbd-form-card" aria-label="Phương thức thanh toán">
           <h4>Phương thức thanh toán</h4>
 
-          <div className="pbd-method-list" role="radiogroup" aria-label="Chọn phương thức thanh toán">
+          <div className="pbd-method-list" role="radiogroup" aria-label="Chọn phương thức thanh toán"
+            onKeyDown={event => {
+              const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+              if (!step) return;
+              event.preventDefault();
+              const choices = [...event.currentTarget.querySelectorAll('button:enabled')];
+              const next = choices[(choices.indexOf(event.target) + step + choices.length) % choices.length];
+              next?.focus();
+              next?.click();
+            }}
+          >
             <button
               type="button"
               role="radio"
@@ -256,6 +268,27 @@ export default function DepositBookingDialog({
               <span className="pbd-method-copy">
                 <strong>Tiền mặt – chờ chủ trọ xác nhận</strong>
                 <span>Giao tiền trực tiếp cho chủ trọ và chờ chủ trọ xác nhận trên hệ thống.</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={method === 'MIXED'}
+              disabled={busy || !depositMethodAvailable('MIXED', transferEnabled, room.deposit)}
+              className={method === 'MIXED' ? 'pbd-method-card is-selected' : 'pbd-method-card'}
+              onClick={() => {
+                onChangeMethod('MIXED');
+                onClearError();
+              }}
+            >
+              <span className="pbd-radio-dot" aria-hidden="true" />
+              <span className="pbd-method-icon" aria-hidden="true"><Wallet size={19} /></span>
+              <span className="pbd-method-copy">
+                <strong>Kết hợp tiền mặt và chuyển khoản</strong>
+                <span>{transferEnabled
+                  ? 'Chủ trọ xác nhận số tiền mặt đã nhận. Bạn quét mã QR để chuyển phần còn lại.'
+                  : 'Tạm dừng vì chủ trọ chưa bật chuyển khoản tự động.'}</span>
               </span>
             </button>
           </div>

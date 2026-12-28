@@ -68,6 +68,7 @@ export interface RentalContractRecord {
   closedAt?: string | null;
   details: RentalContractFullDetails;
   documentHash?: string | null;
+  externalSignedConfirmed?: boolean;
   ownerSignature?: ContractSignatureView | null;
   tenantSignature?: ContractSignatureView | null;
   signingInvitation?: ActiveSigningInvitation | null;
@@ -250,9 +251,23 @@ export function contractManagementMeta(status: RentalContractRecord['status']): 
 export function evaluateSignatureProgress(
   contract: Pick<
     RentalContractRecord,
-    'status' | 'ownerSignature' | 'tenantSignature' | 'documentHash' | 'details'
+    'status' | 'externalSignedConfirmed' | 'ownerSignature' | 'tenantSignature' | 'documentHash' | 'details'
   >
 ): ContractSignatureProgress {
+  if (contract.externalSignedConfirmed === true) {
+    const detailLabel = 'Đã ký theo thông tin chủ trọ cung cấp';
+    return {
+      signedCount: 2,
+      ownerSigned: true,
+      tenantSigned: true,
+      summaryLabel: 'Đã ký bên ngoài',
+      detailLabel,
+      canInviteTenant: false,
+      inviteDisabledReason: detailLabel,
+      canOwnerSign: false,
+      ownerSignDisabledReason: detailLabel,
+    };
+  }
   const ownerSigned = Boolean(contract.ownerSignature);
   const tenantSigned = Boolean(contract.tenantSignature);
   const signedCount = ((ownerSigned ? 1 : 0) + (tenantSigned ? 1 : 0)) as 0 | 1 | 2;
@@ -565,6 +580,7 @@ export interface BuiltContractModel {
     paymentCycle: string | null;
   };
   scanFullDocument: boolean;
+  externalSignedConfirmed: boolean;
   ownerSignature: ContractSignatureView | null;
   tenantSignature: ContractSignatureView | null;
 }
@@ -674,6 +690,7 @@ export function buildContractModel(record: RentalContractRecord): BuiltContractM
     },
     scanFullDocument:
       details.template === 'OWNER_SCAN' && Boolean(details.scanFullDocument),
+    externalSignedConfirmed: record.externalSignedConfirmed === true,
     ownerSignature: record.ownerSignature ?? null,
     tenantSignature: record.tenantSignature ?? null,
   };
@@ -863,6 +880,9 @@ function renderSignatureBlockHtml(
   tenantLabel: string,
   ownerLabel: string
 ): string {
+  if (model.externalSignedConfirmed) {
+    return '<section id="sec-signatures"><p>Đã ký theo thông tin chủ trọ cung cấp</p></section>';
+  }
   const renderSide = (
     label: string,
     fallbackName: string | null,

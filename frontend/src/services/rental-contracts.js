@@ -148,6 +148,8 @@ export function contractToday(now=new Date()){
   return `${year}-${month}-${day}`;
 }
 
+const equipmentLabels=keys=>keys.map(key=>ROOM_AMENITIES.find(([value])=>value===key)?.[1]||key).join(', ');
+
 export const newContract=(room,user={},roomType=null)=>({
   roomId:room.roomId,
   template:'BASIC',
@@ -185,7 +187,7 @@ export const newContract=(room,user={},roomType=null)=>({
   scanFullDocument:false,
   blankValues:{},
   rentalScope:(room.areaSqm??roomType?.areaSqm)==null?'':`${new Intl.NumberFormat('vi-VN').format(room.areaSqm??roomType.areaSqm)} m²`,
-  includedEquipment:(room.amenities??roomType?.amenities??[]).map(key=>ROOM_AMENITIES.find(([value])=>value===key)?.[1]||key).join(', '),
+  includedEquipment:equipmentLabels(room.amenities??roomType?.amenities??[]),
   includeOccupants:false,
   additionalOccupants:[],
   firstPaymentDate:'',
@@ -431,6 +433,9 @@ export const CONTRACT_STATUS_LABELS={
   SCHEDULED:'Đặt lịch hiệu lực',
   CLOSED:'Đã kết thúc',
 };
+
+export const ROSTER_SIGNED_LABEL='Đã ký theo thông tin chủ trọ cung cấp';
+export const isRosterSigned=record=>record?.sourceType===CONTRACT_SOURCE.SYSTEM_CREATED&&record.externalSignedConfirmed===true;
 
 export function contractSourceLabel(sourceType){
   return CONTRACT_SOURCE_LABELS[sourceType]||CONTRACT_SOURCE_LABELS.SYSTEM_CREATED;
@@ -759,6 +764,8 @@ function resolveUtilities(details,utilities){
 }
 
 export function buildContractModel({
+  sourceType,
+  externalSignedConfirmed,
   details={},
   initialElectricityReading=undefined,
   initialWaterReading=undefined,
@@ -802,6 +809,9 @@ export function buildContractModel({
   ].filter(Boolean).join(' – ')||null;
 
   const isHouse=details.template===HOUSE_RENTAL_TEMPLATE;
+  const declaredSigned=isRosterSigned({sourceType,externalSignedConfirmed});
+  const fromRoster=isHouse&&details.sourceName==='Nhập danh sách người thuê từ Excel';
+  const equipment=clean(details.includedEquipment);
   const contractDate=isHouse
     ?createdAt?(details.contractDate||createdAt.slice(0,10)):contractToday()
     :details.contractDate;
@@ -821,7 +831,8 @@ export function buildContractModel({
     nationalMotto:'Độc lập – Tự do – Hạnh phúc',
     title:isHouse?'HỢP ĐỒNG THUÊ NHÀ TRỌ':'HỢP ĐỒNG THUÊ PHÒNG TRỌ',
     contractCode:contractCode?String(contractCode):null,
-    contractStatus:'Chưa ký',
+    declaredSigned,
+    contractStatus:declaredSigned?ROSTER_SIGNED_LABEL:'Chưa ký',
     contractDate:formatContractDate(contractDate),
     contractDateLong:formatVietnameseDateLong(contractDate),
     propertyName:cleanProperty,
@@ -884,7 +895,8 @@ export function buildContractModel({
     })),
     houseRental:{
       rentalScope:clean(details.rentalScope),
-      equipment:clean(details.includedEquipment),
+      fromRoster,
+      equipment:fromRoster&&equipment?equipmentLabels(equipment.split(', ')):equipment,
       occupants:typeof details.includeOccupants==='boolean'?String(contractOccupants(details).length+1):
         details.occupantCount?String(details.occupantCount):null,
       firstPayment:formatContractDate(details.firstPaymentDate),
@@ -900,13 +912,19 @@ export function buildContractModel({
 
 export function houseRentalSections(model){
   const placeholder='……………………';
-  const partyFields=party=>[
-    ['Ông/bà',party.name],['CMND/CCCD số',party.identity],['Nơi đăng ký thường trú',party.address],
+  const {fromRoster}=model.houseRental;
+  const partyFields=(party,currentAddress)=>[
+    ['Ông/bà',party.name],
+    ...(fromRoster&&party.birthDate?[['Ngày sinh',party.birthDate]]:[]),
+    ['CMND/CCCD số',party.identity],
+    ...(fromRoster&&party.identityDate?[['Ngày cấp',party.identityDate]]:[]),
+    ...(fromRoster&&party.identityPlace?[['Nơi cấp',party.identityPlace]]:[]),
+    ['Nơi đăng ký thường trú',party.address],
+    ...(currentAddress?[['Chỗ ở hiện tại',currentAddress]]:[]),
     ['Điện thoại liên hệ',party.phone],
   ];
-  const tenantFields=partyFields(model.tenant);
+  const tenantFields=partyFields(model.tenant,model.houseRental.currentAddress);
   if(model.tenant.email)tenantFields.push(['Email liên hệ',model.tenant.email]);
-  if(model.houseRental.currentAddress)tenantFields.splice(3,0,['Chỗ ở hiện tại',model.houseRental.currentAddress]);
   const groups=[
     {title:'1.1 Nhà cho thuê',fields:[
       ['Địa chỉ và phòng cho thuê',model.rentalLocation],
@@ -919,10 +937,10 @@ export function houseRentalSections(model){
       ['Tiền đặt cọc',model.finance.deposit],
       ...model.utilities.filter(item=>item.display).map(item=>[item.label,item.display]),
       ...(model.initialElectricityReading||!model.isSavedContract
-        ?[['Chỉ số điện khi bàn giao',model.initialElectricityReading||'Chưa điền']]
+        ?[[fromRoster?'Chỉ số điện ban đầu':'Chỉ số điện khi bàn giao',model.initialElectricityReading||'Chưa điền']]
         :[]),
       ...(model.showInitialWaterReading
-        ?[['Chỉ số nước khi bàn giao',model.initialWaterReading||'Chưa điền']]
+        ?[[fromRoster?'Chỉ số nước ban đầu':'Chỉ số nước khi bàn giao',model.initialWaterReading||'Chưa điền']]
         :[]),
     ]},
     {title:'1.4 Thời hạn cho thuê',fields:[
@@ -977,7 +995,7 @@ export function contractText(params){
       ]),
       ...occupants,
       '','BÊN THUÊ NHÀ                              BÊN CHO THUÊ NHÀ',
-      '(Ký, ghi rõ họ tên)                       (Ký, ghi rõ họ tên)',
+      m.declaredSigned?m.contractStatus:'(Ký, ghi rõ họ tên)                       (Ký, ghi rõ họ tên)',
     ].join('\n');
   }
   const missing='Chưa điền';

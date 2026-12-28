@@ -26,6 +26,16 @@ public class DepositLog {
  @Column(length=160) private String notificationEmailKey;
  @Column(length=20) private String notificationEmailStatus;
  @Column(nullable=false,precision=14,scale=0) private BigDecimal amount;
+ @Column(precision=14,scale=0) private BigDecimal cashAmount;
+ private Instant cashConfirmedAt;
+
+ public BigDecimal transferAmount() {
+  return switch (paymentMethod) {
+   case "SEPAY_TRANSFER" -> amount;
+   case "MIXED" -> cashAmount == null ? null : amount.subtract(cashAmount);
+   default -> null;
+  };
+ }
  @Column(nullable=false,length=30) private String paymentMethod;
  @Column(nullable=false,length=30) private String status;
  @Column(unique=true,length=100) private String bankRefCode;

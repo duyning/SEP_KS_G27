@@ -144,39 +144,11 @@ export const FEATURE_GATE_CONFIGS = {
       },
     ],
   },
-  roomSheet: {
-    screenKey: 'roomSheet',
-    featureKey: 'SHEET_SYNC',
-    returnPath: '/host/room-sheet',
-    menuLabel: 'Đồng bộ Google Sheets',
-    iconName: 'FileSpreadsheet',
-    title: 'Mở khóa đồng bộ Google Sheets',
-    description:
-      'Kết nối bảng tính Google Sheets để đồng bộ danh sách phòng và trạng thái thuê nhanh chóng.',
-    benefits: [
-      {
-        iconName: 'FileSpreadsheet',
-        title: 'Kết nối bảng tính trực tiếp',
-        description: 'Liên kết bảng tính quản lý phòng hiện có của nhà trọ với NestHub.',
-      },
-      {
-        iconName: 'Settings',
-        title: 'Ánh xạ cột linh hoạt',
-        description: 'Tự chọn cột số phòng, trạng thái và xem trước trước khi đồng bộ.',
-      },
-      {
-        iconName: 'History',
-        title: 'Đồng bộ định kỳ',
-        description: 'Giữ trạng thái phòng trống và đang thuê luôn nhất quán.',
-      },
-    ],
-  },
 };
 
 const FEATURE_FALLBACK_SCREEN = {
   UTILITY_BILLING: 'utilities',
   E_INVOICE: 'billing',
-  SHEET_SYNC: 'roomSheet',
 };
 
 export function resolveFeatureGateConfig({ path = '', feature = null } = {}) {
@@ -196,9 +168,6 @@ export function resolveFeatureGateConfig({ path = '', feature = null } = {}) {
   }
   if (normalized === '/host/billing' || normalized.startsWith('/host/billing/')) {
     return FEATURE_GATE_CONFIGS.billing;
-  }
-  if (normalized === '/host/room-sheet' || normalized.startsWith('/host/room-sheet/')) {
-    return FEATURE_GATE_CONFIGS.roomSheet;
   }
 
   const fallbackKey = feature ? FEATURE_FALLBACK_SCREEN[feature] : null;

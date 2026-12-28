@@ -164,6 +164,16 @@ test('house rental template keeps its four articles and uses the current contrac
   assert.match(text,/Người ở cùng kiểm thử · CMND\/CCCD: 000000000002/);
   assert.ok(!text.includes('Chỗ ở hiện tại'));
   assert.match(text,/1\.4 Thời hạn cho thuê\nThời hạn: .*\nThỏa thuận gia hạn\./);
+  const imported=contractText({sourceType:'SYSTEM_CREATED',externalSignedConfirmed:true,createdAt:'2026-11-21T00:00:00',details:{
+    ...details,sourceName:'Nhập danh sách người thuê từ Excel',includedEquipment:'refrigerator, bed',
+    tenantBirthDate:'2000-04-05',initialElectricityReading:125.625,initialWaterReading:0,waterUnit:'phòng',
+    terms:terms.replace('1.4 Thời hạn','1.3 Giá cho thuê\nNgày ghi chỉ số ban đầu: 21/11/2026.\n\n1.4 Thời hạn'),
+  }});
+  assert.match(imported,/Đã ký theo thông tin chủ trọ cung cấp/);
+  assert.doesNotMatch(imported,/Ký, ghi rõ họ tên/);
+  assert.doesNotMatch(text,/Đã ký theo thông tin chủ trọ cung cấp/);
+  for(const fragment of ['Ngày sinh: 05/04/2000','Chỉ số điện ban đầu: 125,625 kWh','Chỉ số nước ban đầu: 0 m³',
+    'Ngày ghi chỉ số ban đầu: 21/11/2026.','Tủ lạnh riêng, Giường & Đệm','ĐIỀU 4: CAM KẾT'])assert.ok(imported.includes(fragment),fragment);
   assert.ok(!text.includes('Chưa ký'));
 });
 

@@ -50,7 +50,6 @@ export const screens = [
   screen(null, '/host/billing/settings', 'host', 'Thiết lập thanh toán', 'hostBillingSettings', { integration: 'connected' }),
   screen(null, '/host/billing/accounts', 'host', 'Thiết lập thanh toán', 'hostInvoiceAccounts', { integration: 'merged', to: '/host/billing/settings' }),
   screen('host-room-availability.html', '/host/availability', 'host', 'Tình trạng phòng', 'redirect', { to: '/host/rooms', integration: 'merged' }),
-  screen(null, '/host/room-sheet', 'host', 'Đồng bộ Google Sheets', 'roomSheet', { integration: 'connected' }),
   screen('host-viewing-requests.html', '/host/viewings', 'host', 'Yêu cầu xem phòng', 'list', { columns: ['Người thuê', 'Phòng quan tâm', 'Ngày xem', 'Số điện thoại', 'Trạng thái'], filters: ['Tất cả yêu cầu', 'Chờ xác nhận', 'Đã xác nhận', 'Đã hoàn thành', 'Đã hủy'] }),
   screen('host-support.html', '/host/support', 'host', 'Yêu cầu hỗ trợ', 'list', { columns: ['Mã yêu cầu', 'Nội dung', 'Nhà trọ', 'Ngày gửi', 'Trạng thái'], actions: ['Tạo yêu cầu hỗ trợ'] }),
   screen(null, '/host/messages', 'host', 'Tin nhắn & hỗ trợ', 'hostMessages', { integration: 'connected' }),

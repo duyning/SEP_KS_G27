@@ -377,10 +377,11 @@ export default function GroupChatThread({
 
       {/* Inline Search Bar */}
       {searchOpen && (
-        <div className="msg-inline-search">
+        <div className="msg-inline-search ui-focus-field">
           <Search size={15} aria-hidden="true" />
           <input
             type="search"
+            aria-label="Tìm tin nhắn trong nhóm"
             placeholder="Tìm tin nhắn trong nhóm..."
             value={searchQ}
             onChange={e => setSearchQ(e.target.value)}

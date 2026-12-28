@@ -11,6 +11,13 @@ import java.util.Optional;
 import java.util.Collection;
 
 public interface RentalContractRepository extends JpaRepository<RentalContract,Long> {
+    interface RosterImportRef {Long getId();String getRosterImportKey();}
+    @Query("select c.id as id,c.rosterImportKey as rosterImportKey from RentalContract c where c.ownerId=:owner and c.rosterImportKey in :keys")
+    List<RosterImportRef> rosterImports(Integer owner,Collection<String> keys);
+    @Query("select distinct c.roomId from RentalContract c where c.ownerId=:owner and c.roomId in :rooms and c.status in ('ACTIVE','SCHEDULED')")
+    List<Integer> openRosterRooms(Integer owner,Collection<Integer> rooms);
+    @Query("select c.id from RentalContract c where c.id>:after and c.status='ACTIVE' and c.endDate>=:today order by c.id")
+    List<Long> renewalCandidates(long after,LocalDate today,Pageable page);
     interface RoomSummary {
         Long getId(); Integer getRoomId(); String getStatus(); LocalDate getStartDate();
         org.hlrcs.entity.enums.ContractSource getSourceType();
@@ -33,7 +40,7 @@ public interface RentalContractRepository extends JpaRepository<RentalContract,L
             left join p.registration registration
             join RoomTenancy t on t.activeRoomId = r.roomId and t.ownerId = c.ownerId and t.contractId = c.id
             where c.status = 'SCHEDULED' and c.startDate <= :today and c.endDate >= :today
-              and r.status = 'VACANT' and p.owner.userId = c.ownerId and p.status = 'ACTIVE'
+              and r.status in ('VACANT','DEPOSITED') and p.owner.userId = c.ownerId and p.status = 'ACTIVE'
               and (registration is null or registration.status = org.hlrcs.entity.enums.RegistrationStatus.APPROVED)
               and t.closedDate is null
             order by c.startDate, c.id

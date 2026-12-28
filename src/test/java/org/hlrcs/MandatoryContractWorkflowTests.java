@@ -365,7 +365,8 @@ class MandatoryContractWorkflowTests {
         var vacate = callJson(f.token(), "PATCH", "/api/host/rooms/status", Map.of(
                 "propertyId", f.property().getPropertyId(),
                 "roomIds", List.of(room.getRoomId()),
-                "status", "VACANT"
+                "status", "VACANT",
+                "handovers", List.of(Map.of("roomId",room.getRoomId(),"previousElectricityReading",0,"previousWaterReading",0,"finalElectricityReading",300,"finalWaterReading",50))
         ));
         assertEquals(200, vacate.statusCode(), vacate.body());
         var history = callJson(f.token(), "GET", "/api/host/rental-contracts/rooms/" + room.getRoomId(), null);

@@ -22,6 +22,11 @@ public class HostRoomsController {
     @GetMapping public org.springframework.http.ResponseEntity<?> list(@RequestParam(required=false) String propertyId,@RequestParam(required=false) String roomTypeId,@RequestParam(defaultValue="false") boolean compact,org.springframework.web.context.request.WebRequest request){return conditional.respond(service.list(id(propertyId),id(roomTypeId),compact),request);}
     @PostMapping public ApiResponse<HostRoomsResponse.RoomSummary> create(@Valid @RequestBody RoomRequest request){return ApiResponse.success(service.save(null,request));}
     @PutMapping("/{id}") public ApiResponse<HostRoomsResponse.RoomSummary> update(@PathVariable Integer id,@Valid @RequestBody RoomRequest request){return ApiResponse.success(service.save(id,request));}
+    @GetMapping("/checkout-readings")
+    public ApiResponse<?> checkoutReadings(@RequestParam Integer propertyId, @RequestParam(required=false) java.time.LocalDate date) {
+        return ApiResponse.success(service.checkoutReadings(propertyId, date));
+    }
+
     @GetMapping("/{id}/tenancies")
     public ApiResponse<?> tenancyProfile(@PathVariable Integer id) {
         return ApiResponse.success(service.tenancyProfile(id));
@@ -62,4 +67,5 @@ public class HostRoomsController {
         return ApiResponse.success(service.updateVisibility(request));
     }
     @DeleteMapping("/{id}") public ApiResponse<Void> delete(@PathVariable Integer id){service.delete(id);return ApiResponse.success(null);}
+    @DeleteMapping("/property/{propertyId}/all") public ApiResponse<?> resetInventory(@PathVariable Integer propertyId,@Valid @RequestBody HostRoomsService.ResetInventory confirmation){return ApiResponse.success(java.util.Map.of("deleted",service.resetInventory(propertyId,confirmation)));}
 }

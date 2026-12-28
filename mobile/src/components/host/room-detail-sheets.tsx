@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRoomHandover } from './room-handover';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -28,6 +29,7 @@ import {
   selectDisplayContract,
   todayIsoVietnam,
   validateBulkLeaseDates,
+  type BulkRoomStatusPayload,
   type RentalContractView,
 } from '@/services/host-rooms';
 
@@ -273,11 +275,7 @@ export function RoomStatusUpdateSheet({
   error: string | null;
   onClose: () => void;
   onOpenContract: () => void;
-  onSubmit: (next: {
-    status: 'VACANT' | 'OCCUPIED';
-    leaseStartDate: string | null;
-    leaseEndDate: string | null;
-  }) => void;
+  onSubmit: (next: Omit<BulkRoomStatusPayload, 'propertyId' | 'roomIds'>) => void;
 }) {
   if (!visible) return null;
   return (
@@ -308,11 +306,7 @@ function RoomStatusUpdateSheetContent({
   error: string | null;
   onClose: () => void;
   onOpenContract: () => void;
-  onSubmit: (next: {
-    status: 'VACANT' | 'OCCUPIED';
-    leaseStartDate: string | null;
-    leaseEndDate: string | null;
-  }) => void;
+  onSubmit: (next: Omit<BulkRoomStatusPayload, 'propertyId' | 'roomIds'>) => void;
 }) {
   const reduced = useReducedMotionPreference();
   const currentMeta = roomRentalStatusMeta(room.status);
@@ -325,6 +319,7 @@ function RoomStatusUpdateSheetContent({
   const defaultEnd = room.leaseEndDate || addMonthsIso(defaultStart, 6);
 
   const [targetStatus, setTargetStatus] = useState<'VACANT' | 'OCCUPIED'>(initialTarget);
+  const checkout = useRoomHandover(targetStatus === 'VACANT' ? [room] : [], busy);
   const [leaseStartDate, setLeaseStartDate] = useState(defaultStart);
   const [leaseEndDate, setLeaseEndDate] = useState(defaultEnd);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -353,8 +348,11 @@ function RoomStatusUpdateSheetContent({
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const handovers = targetStatus === 'VACANT' && room.status === 'OCCUPIED' ? checkout.validate() : undefined;
+    if (handovers === null) return;
     onSubmit({
       status: targetStatus,
+      handovers,
       leaseStartDate: targetStatus === 'OCCUPIED' ? leaseStartDate.trim() : null,
       leaseEndDate: targetStatus === 'OCCUPIED' ? leaseEndDate.trim() : null,
     });
@@ -539,7 +537,7 @@ function RoomStatusUpdateSheetContent({
                       ))}
                     </View>
                   </View>
-                ) : (
+                ) : room.status === 'OCCUPIED' ? checkout.content : (
                   <View style={s.infoBanner}>
                     <Feather name="info" size={15} color={c.primary} style={{ marginTop: 2 }} />
                     <Text style={s.infoBannerText}>

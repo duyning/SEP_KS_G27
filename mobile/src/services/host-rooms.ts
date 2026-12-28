@@ -20,12 +20,21 @@ export interface FloorRoomGroup {
   other: number;
 }
 
+export interface RoomHandover {
+  roomId: number;
+  finalElectricityReading: number;
+  previousElectricityReading: number;
+  previousWaterReading?: number;
+  finalWaterReading?: number;
+}
+
 export interface BulkRoomStatusPayload {
   propertyId: number;
   roomIds: number[];
   status: 'VACANT' | 'OCCUPIED';
   leaseStartDate: string | null;
   leaseEndDate: string | null;
+  handovers?: RoomHandover[];
 }
 
 export interface RoomPublicationPayload {
@@ -251,7 +260,8 @@ export function validateBulkStatusResponse(
         Number.isSafeInteger(room.roomId) &&
         expected.has(room.roomId) &&
         room.propertyId === payload.propertyId &&
-        room.status === payload.status &&
+        (room.status === payload.status ||
+          (payload.status === 'VACANT' && room.status === 'DEPOSITED' && 'depositPaid' in room && room.depositPaid === true)) &&
         (payload.status !== 'OCCUPIED' ||
           (room.leaseStartDate === payload.leaseStartDate &&
             room.leaseEndDate === payload.leaseEndDate))

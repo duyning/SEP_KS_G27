@@ -241,6 +241,61 @@
   font-weight: 400;
 }
 
+.ht-lease-form.is-checkout {
+  gap: 16px;
+  padding: clamp(16px, 3vw, 20px);
+}
+
+.ht-lease-form.is-checkout > p {
+  line-height: 1.65;
+}
+
+.ht-lease-form.is-checkout .ht-lease-fields {
+  gap: 16px;
+  align-items: start;
+}
+
+.ht-checkout-date {
+  grid-column: 1 / -1;
+}
+
+.ht-lease-form.is-checkout .ht-lease-fields label {
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.ht-lease-form.is-checkout .ht-lease-fields input {
+  box-sizing: border-box;
+  min-height: 46px;
+}
+
+.ht-lease-form.is-checkout .ht-lease-fields small {
+  color: var(--ht-muted);
+  font-size: .8125rem;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.ht-checkout-unit {
+  color: var(--ht-muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.ht-lease-form.is-checkout > .ht-lease-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ht-line);
+}
+
+.ht-lease-form.is-checkout > .ht-lease-actions .hm-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
 .ht-lease-empty {
   justify-items: start;
 }

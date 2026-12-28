@@ -21,6 +21,16 @@ body{color:var(--ui-text)}
 .portal-app footer a,.portal-app footer a:visited{color:var(--ui-primary);text-decoration:none}
 .portal-app footer a:hover{color:var(--ui-primary-hover);text-decoration:underline;text-underline-offset:3px}
 :root :is(a,button,input,select,textarea,summary,[tabindex],[role=button],[role=tab]):focus-visible{outline:2px solid var(--ui-primary) !important;outline-offset:2px !important}
+/* The wrapper draws the field boundary. Keep separate focus rings on action buttons. */
+@supports selector(:has(*)) {
+  :root .ui-focus-field:has(> :is(input, select):focus) {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: -2px;
+  }
+  :root .ui-focus-field > :is(input, select):focus-visible {
+    outline: none !important;
+  }
+}
 :root :is(.ui-button,.p-button,.svc-btn,.submit-button){border-radius:var(--ui-radius);font:inherit}
 :where(.ui-button){border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:var(--space-2) var(--space-4);min-height:40px;background:var(--ui-surface);color:var(--ui-primary);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer}
 .ui-button:disabled{cursor:not-allowed}

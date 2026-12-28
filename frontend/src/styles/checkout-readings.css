@@ -1,0 +1,34 @@
+.checkout-fields {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+div.checkout-fields {
+  container: checkout / inline-size;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.checkout-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+/* Keep validation space below editable readings, including before submission. */
+.checkout-field small {
+  font-size: .75rem;
+  line-height: 1.45;
+  min-block-size: 2lh;
+  overflow-wrap: anywhere;
+}
+.checkout-fields input[readonly] {background:#f1f5f9;color:#475569}
+.checkout-fields input[aria-invalid="true"] {border-color:#b91c1c}
+.checkout-fields small[role="alert"],.ht-lease-form.is-checkout .checkout-fields small[role="alert"] {color:#b91c1c}
+@container checkout (max-width: 29rem) {
+  .checkout-field { grid-column: 1 / -1; }
+}
+@container checkout (max-width: 14rem) {
+  .checkout-field small { min-block-size: 3lh; }
+}

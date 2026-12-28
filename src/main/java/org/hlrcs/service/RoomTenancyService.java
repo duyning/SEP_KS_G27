@@ -106,45 +106,6 @@ public class RoomTenancyService {
         }
     }
 
-    enum SheetHistory { CLEAR, NEEDS_CONFIRMATION, PROTECTED }
-
-    SheetHistory checkSheetHistory(Room room, LocalDate start, LocalDate end) {
-        var oldContracts = contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(room.getRoomId(), ownerId(room))
-                .stream().collect(Collectors.toMap(RentalContract::getId, Function.identity()));
-        var result = SheetHistory.CLEAR;
-        for (var lease : tenancies.findByRoomIdAndOwnerIdOrderByIdDesc(room.getRoomId(), ownerId(room))) {
-            var contract = lease.getContractId() == null ? null : oldContracts.remove(lease.getContractId());
-            if (lease.getClosedDate() == null || !start.isBefore(lease.getClosedDate()) || end.isBefore(lease.getStartDate())) continue;
-            if (!canReviewSheetHistory(lease, contract)) return SheetHistory.PROTECTED;
-            // An unused management record may have been closed after its planned term.
-            if (!start.isAfter(lease.getEndDate())) result = SheetHistory.NEEDS_CONFIRMATION;
-        }
-        for (var contract : oldContracts.values()) {
-            if (contract.getClosedAt() != null && start.isBefore(contract.getClosedAt().toLocalDate())
-                    && !end.isBefore(contract.getStartDate())) return SheetHistory.PROTECTED;
-        }
-        return result;
-    }
-
-    private boolean canReviewSheetHistory(RoomTenancy lease, RentalContract contract) {
-        return contract != null && contract.getSheetLeaseKey() != null && "CLOSED".equals(contract.getStatus())
-                && contract.getOwnerSignatureJson() == null && contract.getTenantSignatureJson() == null
-                && lease.getFinalElectricityReading() == null && lease.getFinalWaterReading() == null
-                && !bills.existsByTenancyId(lease.getId()) && !utilityReadings.existsByTenancyId(lease.getId());
-    }
-
-    void attachSheetManagement(Room room, RentalContract contract, RoomSheetManagementData.Draft draft) {
-        requireNoCurrentTenancy(room);
-        var lease = newTenancy(room);
-        lease.setContractId(contract.getId());
-        var primary = draft.primary();
-        lease.addOccupant(primary.name(), primary.phone(), draft.start(), true);
-        for (var person : draft.companions()) {
-            lease.addOccupant(person.name(), person.phone(), person.arrival(), false);
-        }
-        tenancies.saveAndFlush(lease);
-    }
-
     private void requireNoCurrentTenancy(Room room) {
         if (current(room) != null) throw new AppException("Phòng đã có hồ sơ đợt thuê.", HttpStatus.CONFLICT);
     }
@@ -367,6 +328,13 @@ public class RoomTenancyService {
 
     RentalContractRequest details(RentalContract contract) {
         return json.readValue(contract.getDetailsJson(), RentalContractRequest.class);
+    }
+
+    LocalDate importedReadingDate(RentalContract contract, boolean electricity) {
+        if (contract == null || contract.getRosterImportKey() == null) return null;
+        var metadata = RentalContractService.importMetadata(contract, json);
+        if (metadata == null || (electricity ? metadata.electricityReading() : metadata.waterReading()) == null) return null;
+        return metadata.meterReadOn();
     }
 
     private Tenancy view(RoomTenancy lease, RentalContract contract) {

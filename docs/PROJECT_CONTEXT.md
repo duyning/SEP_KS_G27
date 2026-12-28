@@ -1,5 +1,14 @@
 # HL-RCS — context và kiến trúc hiện tại
 
+Cập nhật: [nhập người thuê qua Excel](ROOM_ROSTER_IMPORT.md) thay thế Google Sheets;
+gỡ kết nối/webhook/job/API đồng bộ và quyền Sheets trong gói. Có kiểm tra file,
+lưu hợp đồng đang thuê theo xác nhận đã ký của chủ trọ và xóa cấu hình phòng có
+xác nhận, chặn mọi lịch sử liên quan. Giữ snapshot cũ để đọc lịch sử.
+
+22/12/2026: [nhắc gia hạn một tháng trước hạn](CONTRACT_RENEWALS.md), email phản hồi
+một lần trong 7 ngày; chỉ mở nhận cọc lượt thuê tiếp theo sau khi từ chối/hết hạn,
+chủ trọ chủ động công khai. Đồng hồ đến hạn phía server, không polling client.
+
 14/12/2026: [email mọi kết quả cọc và trạng thái Đã đặt cọc](ROOM_DEPOSITS.md),
 queue riêng chống trùng/thử lại; phòng trống nhận cọc thành `DEPOSITED`, tách khỏi
 tenancy/hóa đơn. Giữ nguyên người thuê cũ khi đặt cọc phòng sắp trống.

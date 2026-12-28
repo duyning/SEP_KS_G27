@@ -1,0 +1,213 @@
+{
+  "environment": "H2, profile test, HEAD 6c2fd289 + local changes",
+  "invoices": [
+    "bill0 draft=200 rent=\"3100000\" total=\"3720000\" reason=",
+    "duplicate issue=200 total=\"3720000\" reason=",
+    "bill1 draft=200 rent=\"3100000\" total=\"3410000\" reason=",
+    "cancel=200 replace=409 reason=\"Hóa đơn kỳ này đã bị hủy trước đó.\"",
+    "split draft=200 issue=200 water=409 reason=\"Hóa đơn đã phát hành.\""
+  ],
+  "checkout": [
+    {
+      "ids": [
+        "NU-02"
+      ],
+      "close": 200,
+      "approve": 200,
+      "totals": {
+        "start": "2026-11-01",
+        "checkout": "2026-12-10",
+        "chargedThrough": "2026-12-10",
+        "rent": "4100000",
+        "services": "410000",
+        "other": "0",
+        "electricity": "30000",
+        "water": "100000",
+        "issued": "0",
+        "paid": "0",
+        "collect": "4640000",
+        "refund": "0",
+        "warning": null
+      },
+      "utilities": {
+        "readOn": "2026-12-10",
+        "electricityAmount": "30000",
+        "waterAmount": "100000",
+        "electricityStart": 0,
+        "electricityEnd": 10,
+        "electricityRate": 3000,
+        "waterMode": "FIXED",
+        "waterStart": null,
+        "waterEnd": null,
+        "waterRate": 310000,
+        "occupantCount": null,
+        "electricityFinalized": true,
+        "waterFinalized": true,
+        "electricityReadOn": "2026-12-10",
+        "waterReadOn": "2026-12-10"
+      }
+    },
+    {
+      "ids": [
+        "NU-01",
+        "DI-01"
+      ],
+      "close": 200,
+      "approve": 200,
+      "totals": {
+        "start": "2026-12-01",
+        "checkout": "2026-12-10",
+        "chargedThrough": "2026-12-10",
+        "rent": "1000000",
+        "services": "100000",
+        "other": "0",
+        "electricity": "30000",
+        "water": "60000",
+        "issued": "0",
+        "paid": "0",
+        "collect": "1190000",
+        "refund": "0",
+        "warning": null
+      },
+      "utilities": {
+        "readOn": "2026-12-07",
+        "electricityAmount": "18000",
+        "waterAmount": "50000",
+        "electricityStart": 0,
+        "electricityEnd": 6,
+        "electricityRate": 3000,
+        "waterMode": "METER",
+        "waterStart": 0,
+        "waterEnd": 2,
+        "waterRate": 10000,
+        "occupantCount": 1,
+        "electricityFinalized": true,
+        "waterFinalized": true,
+        "electricityReadOn": "2026-12-07",
+        "waterReadOn": "2026-12-07"
+      }
+    },
+    {
+      "ids": [
+        "NU-01",
+        "DI-01"
+      ],
+      "close": 200,
+      "approve": 200,
+      "totals": {
+        "start": "2026-12-01",
+        "checkout": "2026-12-10",
+        "chargedThrough": "2026-12-10",
+        "rent": "1000000",
+        "services": "100000",
+        "other": "0",
+        "electricity": "30000",
+        "water": "100000",
+        "issued": "0",
+        "paid": "0",
+        "collect": "1230000",
+        "refund": "0",
+        "warning": null
+      },
+      "utilities": {
+        "readOn": "2026-12-07",
+        "electricityAmount": "18000",
+        "waterAmount": "50000",
+        "electricityStart": 0,
+        "electricityEnd": 6,
+        "electricityRate": 3000,
+        "waterMode": "METER",
+        "waterStart": 0,
+        "waterEnd": 2,
+        "waterRate": 10000,
+        "occupantCount": 1,
+        "electricityFinalized": true,
+        "waterFinalized": true,
+        "electricityReadOn": "2026-12-07",
+        "waterReadOn": "2026-12-07"
+      }
+    },
+    {
+      "ids": [
+        "NU-03"
+      ],
+      "close": 200,
+      "approve": 200,
+      "totals": {
+        "start": "2026-12-01",
+        "checkout": "2026-12-10",
+        "chargedThrough": "2026-12-10",
+        "rent": "1000000",
+        "services": "100000",
+        "other": "0",
+        "electricity": "30000",
+        "water": "200000",
+        "issued": "0",
+        "paid": "0",
+        "collect": "1330000",
+        "refund": "0",
+        "warning": null
+      },
+      "utilities": {
+        "readOn": "2026-12-10",
+        "electricityAmount": "30000",
+        "waterAmount": "200000",
+        "electricityStart": 0,
+        "electricityEnd": 10,
+        "electricityRate": 3000,
+        "waterMode": "PER_PERSON",
+        "waterStart": null,
+        "waterEnd": null,
+        "waterRate": 310000,
+        "occupantCount": 2,
+        "electricityFinalized": true,
+        "waterFinalized": true,
+        "electricityReadOn": "2026-12-10",
+        "waterReadOn": "2026-12-10"
+      }
+    },
+    {
+      "ids": [
+        "PH-01"
+      ],
+      "close": 200,
+      "approve": 200,
+      "totals": {
+        "start": "2026-12-01",
+        "checkout": "2026-12-10",
+        "chargedThrough": "2026-12-10",
+        "rent": "1000000",
+        "services": "100000",
+        "other": "0",
+        "electricity": "30000",
+        "water": "70000",
+        "issued": "0",
+        "paid": "0",
+        "collect": "1200000",
+        "refund": "0",
+        "warning": null
+      },
+      "utilities": {
+        "readOn": "2026-12-07",
+        "electricityAmount": "18000",
+        "waterAmount": "20000",
+        "electricityStart": 0,
+        "electricityEnd": 6,
+        "electricityRate": 3000,
+        "waterMode": "METER",
+        "waterStart": 0,
+        "waterEnd": 2,
+        "waterRate": 10000,
+        "occupantCount": 1,
+        "electricityFinalized": true,
+        "waterFinalized": true,
+        "electricityReadOn": "2026-12-07",
+        "waterReadOn": "2026-12-12"
+      }
+    }
+  ],
+  "hold": [
+    "hold=REQUIRES_REVIEW lock=1 room=VACANT",
+    "new order Phòng đang có đơn cọc khác. Vui lòng chọn phòng khác."
+  ]
+}

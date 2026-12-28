@@ -333,9 +333,9 @@ function RoomsContent({
       setBulkSheetOpen(false);
       exitSelectionMode();
       setSuccessBanner(
-        `Đã cập nhật ${payload.roomIds.length} phòng sang trạng thái ${
-          payload.status === 'VACANT' ? 'Còn trống' : 'Đang thuê'
-        }.`
+        payload.status === 'VACANT'
+          ? `Đã lưu chỉ số và kết thúc đợt thuê cho ${payload.roomIds.length} phòng.`
+          : `Đã chuyển ${payload.roomIds.length} phòng sang Đang thuê.`
       );
     } catch (err) {
       if (!mountedRef.current || activePropertyRef.current !== requestedPropertyId) return;

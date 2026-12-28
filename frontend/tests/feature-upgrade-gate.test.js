@@ -66,7 +66,7 @@ test('resolveFeatureGateConfig returns distinct icon, title, description, benefi
   assert.equal(hostFeatureForPath('/host/billing'), 'E_INVOICE');
   assert.equal(hostFeatureForPath('/host/billing/accounts'), 'E_INVOICE');
   assert.equal(hostFeatureForPath('/host/billing/settings'), undefined);
-  assert.equal(hostFeatureForPath('/host/room-sheet'), 'SHEET_SYNC');
+  assert.equal(hostFeatureForPath('/host/room-sheet'), undefined);
   assert.equal(hostFeatureForPath('/host/rooms'), undefined);
 });
 
@@ -129,7 +129,7 @@ test('buildUpgradePlanUrl and findPlansSupportingFeature dynamically highlight o
 
   assert.deepEqual(findPlansSupportingFeature(catalog, 'UTILITY_BILLING').map(p => p.id), [3, 4]);
   assert.deepEqual(findPlansSupportingFeature(catalog, 'E_INVOICE').map(p => p.id), [3, 4]);
-  assert.deepEqual(findPlansSupportingFeature(catalog, 'SHEET_SYNC').map(p => p.id), [4]);
+  assert.deepEqual(findPlansSupportingFeature(catalog, 'SHEET_SYNC').map(p => p.id), []);
   assert.deepEqual(findPlansSupportingFeature([catalog[0]], 'E_INVOICE'), []);
   assert.deepEqual(findPlansSupportingFeature(catalog, 'UNKNOWN'), []);
 });

@@ -19,6 +19,17 @@ import {
 const root = path.resolve(import.meta.dirname, '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
+test('mixed deposits accept whole VND and leave a positive transfer', async () => {
+  const { splitDeposit } = await import('../src/components/public-deposit/public-deposit-helpers.js');
+  for (const input of ['200000', '200.000']) {
+    assert.deepEqual(splitDeposit(500000, input), { cash: 200000, transfer: 300000 });
+  }
+  assert.equal(splitDeposit(500000, '499999').transfer, 1);
+  for (const input of ['', '0', '-1', '1.5', '2e3', '1,2', '500000', '600000']) {
+    assert.equal(splitDeposit(500000, input), null);
+  }
+});
+
 test('depositMoney keeps amount and currency unit unbreakable, and status mapping covers all backend enums', () => {
   const formatted = depositMoney(3500000);
   assert.ok(formatted.includes('\u00A0đ'), 'must use non-breaking space before currency unit');

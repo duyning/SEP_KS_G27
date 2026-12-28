@@ -8,6 +8,9 @@ import java.util.Collection;
 import java.util.List;
 
 public interface RoomUtilityMeterBaselineRepository extends JpaRepository<RoomUtilityMeterBaseline, Long> {
+    List<RoomUtilityMeterBaseline> findByOwnerIdAndRoomIdInOrderByEffectiveDateDescIdDesc(
+            Integer ownerId, Collection<Integer> roomIds);
+
     List<RoomUtilityMeterBaseline> findByOwnerIdAndRoomIdInAndUtilityTypeOrderByEffectiveDateDescIdDesc(
             Integer ownerId, Collection<Integer> roomIds, UtilityType utilityType);
 

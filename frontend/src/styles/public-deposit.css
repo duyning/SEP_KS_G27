@@ -1473,6 +1473,17 @@ button.pbd-step:focus-visible {
   background: var(--pbd-surface);
 }
 
+.pbd-split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--pbd-text-secondary);
+}
+
+.pbd-split strong { color: var(--pbd-text); }
+
 .pbd-pay-overview-top {
   display: flex;
   align-items: center;

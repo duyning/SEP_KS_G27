@@ -119,7 +119,7 @@ class HostPlanPayOsTests {
         assertTrue(subscriptions.findTop50ByHostIdOrderByIdDesc(host.getUserId()).isEmpty());
 
         plan.setPrice(BigDecimal.valueOf(499_000));
-        plan.setSheetSync(false);
+        plan.setUtilityBilling(false);
         catalog.saveAndFlush(plan);
         providerOrders.put(code, new PayOsClient.Link(code, link.id(), 299_000, 299_000, 0, "PAID"));
         var first = http.sendAsync(request(null, "POST", WEBHOOK, event(code, "signed")), HttpResponse.BodyHandlers.ofString());
@@ -130,13 +130,13 @@ class HostPlanPayOsTests {
         var rows = subscriptions.findTop50ByHostIdOrderByIdDesc(host.getUserId());
         assertEquals(1, rows.size());
         assertEquals(299_000, rows.get(0).getPrice().longValueExact());
-        assertTrue(rows.get(0).isSheetSync());
+        assertTrue(rows.get(0).isUtilityBilling());
         var paid = data(call(host, "GET", ORDERS + "/" + code, null));
         assertEquals("PAID", paid.path("status").asText());
         assertTrue(paid.path("bankTransfer").isNull());
         var access = data(call(host, "GET", "/api/host/plan", null));
         assertEquals("PAID", access.path("type").asText());
-        assertEquals(json.readTree("[\"SHEET_SYNC\"]"), access.path("features"));
+        assertEquals(json.readTree("[\"UTILITY_BILLING\"]"), access.path("features"));
         assertEquals(403, call(host, "GET", "/api/host/sepay/accounts", null).statusCode());
         assertEquals(403, call(host, "GET", "/api/host/sepay/setup", null).statusCode());
         assertEquals(200, call(host, "GET", "/api/host/deposits", null).statusCode());
@@ -189,7 +189,7 @@ class HostPlanPayOsTests {
         plan.setPrice(BigDecimal.valueOf(amount));
         plan.setDurationDays(30);
         plan.setActive(true);
-        plan.setSheetSync(true);
+        plan.setUtilityBilling(true);
         return catalog.saveAndFlush(plan);
     }
 

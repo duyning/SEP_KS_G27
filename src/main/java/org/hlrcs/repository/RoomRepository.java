@@ -21,17 +21,21 @@ public interface RoomRepository extends JpaRepository<Room,Integer> {
         left join DepositLog d on d.activeRoomId=r.roomId
         left join RoomTenancy tenancy on tenancy.activeRoomId=r.roomId and tenancy.ownerId=u.userId
         left join RentalContract c on c.id=tenancy.contractId and c.roomId=r.roomId and c.ownerId=u.userId and c.status='ACTIVE'
+        left join ContractRenewal renewal on renewal.contractId=c.id and renewal.tenancyId=tenancy.id
+            and renewal.ownerId=u.userId and renewal.roomId=r.roomId and renewal.contractEnd=c.endDate
         where p.propertyId=:house and t.property=p and r.publicVisible=true
           and p.status='ACTIVE' and p.reverificationRequired=false
           and registration.status=org.hlrcs.entity.enums.RegistrationStatus.APPROVED
           and u.status=org.hlrcs.entity.enums.UserStatus.ACTIVE
-          and (r.status='VACANT' or (r.status='OCCUPIED' and c.endDate between :today and :until))
+          and (r.status='VACANT' or (r.status='OCCUPIED' and c.endDate>=:today and renewal.reminderOn<=:today
+            and tenancy.closedDate is null
+            and renewal.status in ('DECLINED','NO_RESPONSE')
+            and (tenancy.billingEmail is null or trim(tenancy.billingEmail)='' or lower(trim(tenancy.billingEmail))=renewal.tenantEmail)))
           and not exists(select scheduled.id from RentalContract scheduled where scheduled.roomId=r.roomId and scheduled.ownerId=u.userId and scheduled.status='SCHEDULED')
         order by r.roomNumber, r.roomId
         """)
     List<ViewingRow> publicViewingRows(@org.springframework.data.repository.query.Param("house") Integer house,
-            @org.springframework.data.repository.query.Param("today") java.time.LocalDate today,
-            @org.springframework.data.repository.query.Param("until") java.time.LocalDate until);
+            @org.springframework.data.repository.query.Param("today") java.time.LocalDate today);
     @EntityGraph(attributePaths={"property","roomType"})
     @Query("select r from Room r where r.property.owner.userId=:owner and (:property is null or r.property.propertyId=:property) order by r.roomNumber, r.roomId")
     List<Room> findManagedRooms(@org.springframework.data.repository.query.Param("owner") Integer owner,

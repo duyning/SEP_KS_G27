@@ -241,12 +241,12 @@ const UtilityRoomCard = memo(function UtilityRoomCard({
             <span className="hu-handover-tag">Kỳ bàn giao trả phòng</span>
           )}
 
-          {(row.previousReadOn || carried || row.sheetMeterReadOn) && (
+          {(row.previousReadOn || carried || row.importMeterReadOn) && (
             <small className="hu-anchor-note">
               {carried
                 ? `Mốc đầu nối tiếp từ bàn giao ${leaseDateLabel(carried)}`
-                : row.sheetMeterReadOn
-                  ? `Mốc gợi ý từ Google Sheets ngày ${leaseDateLabel(row.sheetMeterReadOn)}`
+                : row.importMeterReadOn
+                  ? `Mốc chỉ số đã nhập ngày ${leaseDateLabel(row.importMeterReadOn)}`
                   : `Mốc đầu từ chỉ số chốt ${leaseDateLabel(row.previousReadOn)}`}
             </small>
           )}

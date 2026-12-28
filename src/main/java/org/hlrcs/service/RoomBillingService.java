@@ -40,11 +40,13 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class RoomBillingService {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher renewalEvents;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
     private void billChanged(RoomBill bill,String type){if(realtime==null)return;var audience=new java.util.HashSet<String>();audience.add("user:"+bill.getOwnerId());if(bill.getIssuedAt()!=null&&bill.getTenantUserId()!=null)audience.add("user:"+bill.getTenantUserId());realtime.record(type,bill.getId(),audience);}
 
     private static final Pattern CYCLE = Pattern.compile(
             "(?:mỗi\\s+)?([1-9]|1[0-9]|2[0-4])(?:\\s*tháng(?:\\s*(?:/\\s*lần|một lần|1 lần|lần))?\\.?)?");
+    private final CheckoutSettlements settlements;
     private final AuthService auth;
     private final UserRepository users;
     private final PropertyRepository properties;
@@ -118,10 +120,10 @@ public class RoomBillingService {
                             Integer billingCycleMonths, LocalDate billingPeriodStart, LocalDate billingPeriodEnd,
                             LocalDate paidThroughDate, LocalDate nextBillingDate,
                             String monthlyBillingStatus, boolean rentPrepaid, boolean canCreateServiceOnlyBill,
-                            CoveringBillSummary coveringBill) {}
+                            CoveringBillSummary coveringBill, boolean deferredToNextMonth) {}
     public record Ledger(String month, LocalDate today, PropertyBillingConfigService.ConfigSummary billingConfig,
                          List<Candidate> candidates, List<Bill> bills, List<Bill> earlierDebt,
-                         DashboardStats rentServiceStats, DashboardStats utilityStats) {}
+                         DashboardStats rentServiceStats, DashboardStats utilityStats, List<CheckoutSettlements.Statement> settlements) {}
     public record Bill(Long id, Long revision, Integer propertyId, String propertyName, Integer roomId, String tenancyKey,
                        Long contractId, String paymentCode, String roomNumber, String tenantName, String month,
                        Kind kind, InvoiceType invoiceType, LocalDate dueDate,
@@ -174,6 +176,22 @@ public class RoomBillingService {
     public record BulkCreateResult(int requestedCount, int createdCount, int issuedCount, int skippedCount,
                                    int failedCount, List<BulkCreateItem> items) {}
     private record Rent(LocalDate from, LocalDate through, BigDecimal amount) {}
+
+    private Map<Long, List<RoomBillItemRepository.PriorPeriod>> priorPeriods(Collection<Long> ids, YearMonth month) {
+        if (ids.isEmpty()) return Map.of();
+        return billItems.priorPeriods(ids, month.atDay(1)).stream()
+                .collect(Collectors.groupingBy(RoomBillItemRepository.PriorPeriod::getTenancyId));
+    }
+
+    private LocalDate uncoveredStart(LocalDate start, List<RoomBillItemRepository.PriorPeriod> prior, String service) {
+        LocalDate result = start;
+        for (var item : prior) {
+            if (service != null && !service.trim().equalsIgnoreCase(item.getLabel())) continue;
+            LocalDate through = service == null ? item.getRentThrough() : item.getServiceThrough();
+            if (through != null && !through.isBefore(result)) result = through.plusDays(1);
+        }
+        return result;
+    }
 
     public static UtilitySnapshot snapshotFromReading(RoomUtilityReading reading, boolean takeElec, boolean takeWater) {
         if (reading == null || (!takeElec && !takeWater)) return null;
@@ -255,7 +273,10 @@ public class RoomBillingService {
 
         var terms = terms(source);
         var plan = schedule(tenancy, terms, source.lease().startDate());
-        var rent = invoiceType == InvoiceType.RENT_AND_SERVICE ? rent(source, tenancy, plan, month) : null;
+        var prior = invoiceType == InvoiceType.RENT_AND_SERVICE
+                ? billItems.priorPeriods(List.of(tenancy.getId()), month.atDay(1))
+                : List.<RoomBillItemRepository.PriorPeriod>of();
+        var rent = invoiceType == InvoiceType.RENT_AND_SERVICE ? rent(source, tenancy, plan, month, prior) : null;
 
         var bill = bills.findByTenancyIdAndBillingMonthAndKind(tenancy.getId(), month.atDay(1), effectiveKind).orElse(null);
         if (bill != null && bill.isCancelled()) {
@@ -363,7 +384,7 @@ public class RoomBillingService {
 
         // Resolve contract service obligations to attach accurate source keys & metadata to CONTRACT_SERVICE items
         var obligations = invoiceType == InvoiceType.RENT_AND_SERVICE
-                ? resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null)
+                ? resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null, prior)
                 : List.<ContractServiceObligation>of();
         Map<String, ContractServiceObligation> obligationByName = obligations.stream()
                 .collect(Collectors.toMap(o -> o.name().trim().toLowerCase(Locale.ROOT), Function.identity(), (a, b) -> a));
@@ -383,7 +404,7 @@ public class RoomBillingService {
 
         RoomBill saved = bills.saveAndFlush(bill);
         billChanged(saved,"invoice.updated");
-        syncBillItems(saved, tenancy, plan, rent, charges, obligationByName, reading, takeElec, takeWater, month);
+        syncBillItems(saved, tenancy, plan, rent, charges, obligationByName, reading, takeElec, takeWater, month, source.term());
         return view(saved, RoomTenancyService.today());
     }
 
@@ -391,7 +412,7 @@ public class RoomBillingService {
                                List<RoomBillingRequest.Charge> charges,
                                Map<String, ContractServiceObligation> obligationByName,
                                RoomUtilityReading reading, boolean takeElec, boolean takeWater,
-                               YearMonth month) {
+                               YearMonth month, CalendarCharges.Term term) {
         billItems.deleteByBillId(bill.getId());
         var rows = new ArrayList<RoomBillItem>();
 
@@ -459,8 +480,10 @@ public class RoomBillingService {
                 item.setLabel("Tiền nước");
                 item.setBillingMethod(reading.getWaterMode() != null ? reading.getWaterMode().name() : "METER");
                 item.setCycleMonths(1);
-                item.setPeriodFrom(reading.getPeriodStart());
-                item.setPeriodThrough(reading.effectiveWaterReadOn());
+                item.setPeriodFrom(reading.getWaterMode() == RoomUtilityReading.WaterMode.METER
+                        ? reading.getPeriodStart() : term.waterFrom(month));
+                item.setPeriodThrough(reading.getWaterMode() == RoomUtilityReading.WaterMode.METER
+                        ? reading.effectiveWaterReadOn() : term.through(month));
                 BigDecimal wQty = reading.getWaterMode() == RoomUtilityReading.WaterMode.METER
                         ? reading.effectiveWaterConsumption()
                         : (reading.getWaterMode() == RoomUtilityReading.WaterMode.PER_PERSON && reading.getOccupantCount() != null
@@ -500,7 +523,7 @@ public class RoomBillingService {
             throw new BadRequestException("Thiết lập chu kỳ tiền phòng cho đợt thuê trước khi phát hành hóa đơn tiền phòng.");
         }
         if (bill.getRentAmount().signum() > 0) {
-            var rent = rent(source, tenancy, plan, month);
+            var rent = rent(source, tenancy, plan, month, billItems.priorPeriods(List.of(tenancy.getId()), month.atDay(1)));
             if (rent == null || !rent.from().equals(bill.getRentFrom()) || !rent.through().equals(bill.getRentThrough())) {
                 throw conflict("Kỳ tiền phòng đã thay đổi. Hãy kiểm tra và lưu lại bản nháp.");
             }
@@ -594,6 +617,7 @@ public class RoomBillingService {
         String cleanEmail = rawEmail.trim();
         tenancy.setBillingEmail(cleanEmail);
         tenancies.saveAndFlush(tenancy);
+        if(tenancy.getContractId()!=null)renewalEvents.publishEvent(new ContractRenewals.Changed(tenancy.getContractId()));
         paymentAudit.record(owner, owner, "TENANCY_BILLING_EMAIL_UPDATED", "TENANCY", String.valueOf(tenancy.getId()),
                 "Cập nhật email nhận hóa đơn cho đợt thuê #" + tenancy.getId());
         return Map.of("tenancyId", tenancy.getId(), "email", cleanEmail);
@@ -614,6 +638,8 @@ public class RoomBillingService {
         var periods = utilities.billingPeriods(request.propertyId(), month, owner).stream()
                 .collect(Collectors.toMap(p -> p.lease().key(), Function.identity(), (a, b) -> a));
         var items = new ArrayList<BulkCreateItem>();
+        var priorByTenancy = priorPeriods(periods.values().stream().map(RoomUtilityService.BillingPeriod::tenancyId)
+                .filter(Objects::nonNull).toList(), month);
         int created = 0, issued = 0, skipped = 0, failed = 0;
 
         var propUtilCfg = propertyUtilityConfigs
@@ -655,14 +681,15 @@ public class RoomBillingService {
                             "Chưa thiết lập chu kỳ thu tiền phòng."));
                     continue;
                 }
-                var rent = rent(source, tenancy, plan, month);
+                var prior = priorByTenancy.getOrDefault(tenancy.getId(), List.of());
+                var rent = rent(source, tenancy, plan, month, prior);
                 boolean rentAlreadyBilled = rent != null && (
                         billItems.existsActiveBySourceKey(rentSourceKey(tenancy.getId(), rent.from(), rent.through()), null)
                                 || bills.existsByTenancyIdAndIssuedAtIsNotNullAndRentAmountGreaterThanAndRentFromLessThanEqualAndRentThroughGreaterThanEqual(
                                 tenancy.getId(), BigDecimal.ZERO, rent.through(), rent.from()));
                 BigDecimal rentAmount = (rent != null && !rentAlreadyBilled) ? rent.amount() : BigDecimal.ZERO;
 
-                var obligations = resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null);
+                var obligations = resolveContractServiceObligations(source, terms, tenancy, month, Set.of(), null, null, prior);
                 var dueServices = new ArrayList<RoomBillingRequest.Charge>();
                 for (var svc : obligations) {
                     if (!svc.alreadyBilled() && !billItems.existsActiveBySourceKey(svc.sourceKey(), null)) {
@@ -1106,6 +1133,7 @@ public class RoomBillingService {
 
         var allIssuedRentBills = byTenancy.isEmpty() ? List.<RoomBill>of()
                 : bills.findAllActiveIssuedRentBillsByTenancyIds(byTenancy.keySet());
+        var priorByTenancy = priorPeriods(byTenancy.keySet(), month);
         var issuedRentByTenancy = allIssuedRentBills.stream()
                 .collect(Collectors.groupingBy(RoomBill::getTenancyId));
 
@@ -1150,7 +1178,9 @@ public class RoomBillingService {
                     .max(LocalDate::compareTo)
                     .orElse(null);
 
-            var rawRent = rent(period, tenancy, plan, month);
+            var prior = period.tenancyId() == null ? List.<RoomBillItemRepository.PriorPeriod>of()
+                    : priorByTenancy.getOrDefault(period.tenancyId(), List.of());
+            var rawRent = rent(period, tenancy, plan, month, prior);
             var matches = period.tenancyId() == null ? Map.<Kind, RoomBill>of() : activeByPeriod.getOrDefault(period.tenancyId(), Map.of());
             var main = matches.get(Kind.MAIN);
             var utilBill = matches.get(Kind.UTILITIES);
@@ -1206,7 +1236,7 @@ public class RoomBillingService {
                     elecFinal ? reading.effectiveElectricityReadOn() : null,
                     waterFinal ? reading.effectiveWaterReadOn() : null) : null;
 
-            var contractServices = resolveContractServiceObligations(period, terms, tenancy, month, activeSourceKeys, main, legacyCombined);
+            var contractServices = resolveContractServiceObligations(period, terms, tenancy, month, activeSourceKeys, main, legacyCombined, prior);
             var unbilledServiceCharges = contractServices.stream()
                     .filter(s -> !s.alreadyBilled())
                     .map(s -> new RoomBillingRequest.Charge(s.name(), new BigDecimal(s.amount())))
@@ -1254,8 +1284,8 @@ public class RoomBillingService {
             }
 
             // Cycle metadata (billingPeriodStart, billingPeriodEnd, nextBillingDate)
-            LocalDate lastLeaseDate = lastLeaseDate(lease);
-            var activeWindow = cycleWindow(lease, tenancy, plan, month);
+            LocalDate lastLeaseDate = period.term().end();
+            var activeWindow = cycleWindow(period, tenancy, plan, month, prior);
             LocalDate billingPeriodStart = main != null && main.getRentFrom() != null ? main.getRentFrom()
                     : coveringRentBill != null ? coveringRentBill.getRentFrom()
                     : rent != null ? rent.from()
@@ -1271,6 +1301,8 @@ public class RoomBillingService {
                 if (lastLeaseDate == null || !candidateNext.isAfter(lastLeaseDate)) {
                     nextBillingDate = candidateNext;
                 }
+            } else if (month.isBefore(period.term().firstMonth())) {
+                nextBillingDate = period.term().firstMonth().atDay(1);
             } else if (futureLease && lease.startDate() != null) {
                 nextBillingDate = lease.startDate();
             }
@@ -1420,7 +1452,7 @@ public class RoomBillingService {
                     billingPeriodStart, billingPeriodEnd,
                     paidThroughDate, nextBillingDate,
                     monthlyBillingStatus, rentPrepaid, canCreateServiceOnlyBill,
-                    coveringSummary);
+                    coveringSummary, main == null && legacyCombined == null && month.isBefore(period.term().firstMonth()));
         }).toList();
 
         String propName = properties.findById(propertyId).map(Property::getName).orElse("Nhà trọ");
@@ -1445,17 +1477,18 @@ public class RoomBillingService {
         // Accurate monthly Dashboard Statistics — ZERO double-counting across multi-month cycles!
         var paymentsInMonth = payments.findPaymentsWithBillInRange(owner, propertyId, month.atDay(1), month.atEndOfMonth());
         DashboardStats rentServiceStats = computeDashboardStats(
-                false, month, stored, earlier, allIssuedRentBills, candidates, paymentsInMonth, today);
+                false, month, stored, earlier, allIssuedRentBills, itemsByBillId, candidates, paymentsInMonth, today);
         DashboardStats utilityStats = computeDashboardStats(
-                true, month, stored, earlier, List.of(), candidates, paymentsInMonth, today);
+                true, month, stored, earlier, List.of(), Map.of(), candidates, paymentsInMonth, today);
 
         return new Ledger(month.toString(), today, cfgSummary, candidates, billViews, earlierViews,
-                rentServiceStats, utilityStats);
+                rentServiceStats, utilityStats, settlements.list(owner, month, periods, byTenancy));
     }
 
     private DashboardStats computeDashboardStats(boolean utilitiesScope, YearMonth month,
                                                  List<RoomBill> storedInMonth, List<RoomBill> earlierDebtBills,
                                                  List<RoomBill> allIssuedRentBills,
+                                                 Map<Long, List<RoomBillItem>> itemsByBillId,
                                                  List<Candidate> candidates,
                                                  List<Object[]> paymentsInMonth,
                                                  LocalDate today) {
@@ -1548,6 +1581,15 @@ public class RoomBillingService {
                 if (totalDays <= 0) continue;
                 LocalDate ovStart = rb.getRentFrom().isAfter(mStart) ? rb.getRentFrom() : mStart;
                 LocalDate ovEnd = rb.getRentThrough().isBefore(mEnd) ? rb.getRentThrough() : mEnd;
+                var unitPrice = itemsByBillId.getOrDefault(rb.getId(), List.of()).stream()
+                        .filter(i -> i.getItemType() == ItemType.RENT && i.getUnitPrice() != null)
+                        .map(RoomBillItem::getUnitPrice).findFirst().orElse(null);
+                if (unitPrice != null && CalendarCharges.amount(unitPrice, rb.getRentFrom(), rb.getRentThrough())
+                        .compareTo(rb.getRentAmount()) == 0) {
+                    accrualTotal = accrualTotal.add(CalendarCharges.amount(unitPrice, ovStart, ovEnd));
+                    continue;
+                }
+                // Preserve the original allocation for legacy and manually adjusted totals.
                 long overlapDays = ChronoUnit.DAYS.between(ovStart, ovEnd) + 1;
                 if (overlapDays > 0) {
                     accrualTotal = accrualTotal.add(
@@ -1586,39 +1628,7 @@ public class RoomBillingService {
         return source.contract() == null ? null : json.readValue(source.contract().getDetailsJson(), RentalContractRequest.class);
     }
 
-    private List<ContractServiceObligation> resolveContractServiceObligations(
-            RoomUtilityService.BillingPeriod source,
-            RentalContractRequest terms,
-            RoomTenancy tenancy,
-            YearMonth month,
-            Set<String> activeSourceKeys,
-            RoomBill activeMainBill,
-            RoomBill legacyCombined) {
-        var lease = source.lease();
-        long offset = ChronoUnit.MONTHS.between(YearMonth.from(lease.startDate()), month);
-        if (offset < 0) return List.of();
-        LocalDate lastDate = lease.closedDate() == null || lease.closedDate().isAfter(lease.endDate())
-                ? lease.endDate() : lease.closedDate();
-        if (lastDate.isBefore(month.atDay(1))) return List.of();
-
-        int occupantCount = Math.max(1, (int) lease.occupants().stream()
-                .filter(o -> o.leftOn() == null || !o.leftOn().isBefore(month.atDay(1)))
-                .count());
-        String tenancyRef = tenancy != null ? String.valueOf(tenancy.getId()) : lease.key();
-
-        // Collect already billed service names from active/legacy main bill if room_bill_items weren't backfilled
-        Set<String> billedLabels = new HashSet<>();
-        RoomBill checkBill = activeMainBill != null ? activeMainBill : legacyCombined;
-        if (checkBill != null && !checkBill.isCancelled() && checkBill.getChargesJson() != null) {
-            try {
-                for (var c : json.readValue(checkBill.getChargesJson(), RoomBillingRequest.Charge[].class)) {
-                    if (c.label() != null) billedLabels.add(c.label().trim().toLowerCase(Locale.ROOT));
-                }
-            } catch (Exception ignored) {
-                // ignore malformed legacy json
-            }
-        }
-
+    static List<RentalContractRequest.ContractServiceItem> serviceDefinitions(RoomUtilityService.BillingPeriod source, RentalContractRequest terms) {
         // Dynamic contract service definitions: never hardcoded!
         // Uses terms.contractServices() if defined; otherwise falls back to internetPrice/servicePrice from contract or RoomType.
         var defs = new ArrayList<RentalContractRequest.ContractServiceItem>();
@@ -1638,6 +1648,36 @@ public class RoomBillingService {
             }
         }
 
+        return defs;
+    }
+
+    private List<ContractServiceObligation> resolveContractServiceObligations(
+            RoomUtilityService.BillingPeriod source,
+            RentalContractRequest terms,
+            RoomTenancy tenancy,
+            YearMonth month,
+            Set<String> activeSourceKeys,
+            RoomBill activeMainBill,
+            RoomBill legacyCombined, List<RoomBillItemRepository.PriorPeriod> prior) {
+        var lease = source.lease();
+        long offset = ChronoUnit.MONTHS.between(source.term().firstMonth(), month);
+        if (offset < 0) return List.of();
+        String tenancyRef = tenancy != null ? String.valueOf(tenancy.getId()) : lease.key();
+
+        // Collect already billed service names from active/legacy main bill if room_bill_items weren't backfilled
+        Set<String> billedLabels = new HashSet<>();
+        RoomBill checkBill = activeMainBill != null ? activeMainBill : legacyCombined;
+        if (checkBill != null && !checkBill.isCancelled() && checkBill.getChargesJson() != null) {
+            try {
+                for (var c : json.readValue(checkBill.getChargesJson(), RoomBillingRequest.Charge[].class)) {
+                    if (c.label() != null) billedLabels.add(c.label().trim().toLowerCase(Locale.ROOT));
+                }
+            } catch (Exception ignored) {
+                // ignore malformed legacy json
+            }
+        }
+
+        var defs = serviceDefinitions(source, terms);
         var result = new ArrayList<ContractServiceObligation>();
         for (var def : defs) {
             BigDecimal unitPrice = currency(def.unitPrice());
@@ -1645,15 +1685,11 @@ public class RoomBillingService {
             int cycle = def.effectiveCycleMonths();
             if (offset % cycle != 0) continue; // Service not due this month under its independent cycle!
 
-            LocalDate from = lease.startDate().plusMonths(offset);
-            if (lastDate.isBefore(from)) continue;
-            LocalDate limit = lease.startDate().plusMonths(offset + cycle).minusDays(1);
-            LocalDate through = limit.isAfter(lastDate) ? lastDate : limit;
+            LocalDate from = uncoveredStart(offset == 0 ? lease.startDate() : month.atDay(1), prior, def.name());
+            LocalDate through = source.term().through(month.plusMonths(cycle - 1L));
+            if (from.isAfter(through)) continue;
             String method = def.effectiveMethod();
-            BigDecimal effectiveMonthlyUnit = "PER_PERSON".equals(method)
-                    ? unitPrice.multiply(BigDecimal.valueOf(occupantCount))
-                    : unitPrice;
-            BigDecimal total = proratedCycleAmount(lease.startDate(), offset, cycle, through, effectiveMonthlyUnit);
+            BigDecimal total = CalendarCharges.service(lease, method, unitPrice, from, through);
             if (total.signum() <= 0) continue;
 
             BigDecimal qty = unitPrice.signum() > 0
@@ -1767,13 +1803,6 @@ public class RoomBillingService {
         tenancy.setFirstRentDueDate(plan.firstDueDate());
     }
 
-    private LocalDate lastLeaseDate(RoomTenancyService.Tenancy lease) {
-        if (lease == null) return null;
-        if (lease.closedDate() == null) return lease.endDate();
-        if (lease.endDate() == null) return lease.closedDate();
-        return lease.closedDate().isAfter(lease.endDate()) ? lease.endDate() : lease.closedDate();
-    }
-
     private LocalDate effectiveAnchor(LocalDate leaseStart, RoomTenancy tenancy, YearMonth month) {
         if (tenancy != null && tenancy.getRentCycleEffectiveFrom() != null
                 && !month.isBefore(YearMonth.from(tenancy.getRentCycleEffectiveFrom()))) {
@@ -1782,52 +1811,33 @@ public class RoomBillingService {
         return leaseStart;
     }
 
-    private Rent cycleWindow(RoomTenancyService.Tenancy lease, RoomTenancy tenancy, Schedule plan, YearMonth month) {
+    private Rent cycleWindow(RoomUtilityService.BillingPeriod period, RoomTenancy tenancy, Schedule plan, YearMonth month,
+                             List<RoomBillItemRepository.PriorPeriod> prior) {
+        var lease = period.lease();
         if (plan == null || lease == null || lease.startDate() == null) return null;
         LocalDate anchor = effectiveAnchor(lease.startDate(), tenancy, month);
-        long offset = ChronoUnit.MONTHS.between(YearMonth.from(anchor), month);
+        YearMonth base = anchor.equals(lease.startDate()) ? period.term().firstMonth() : YearMonth.from(anchor);
+        long offset = ChronoUnit.MONTHS.between(base, month);
         if (offset < 0) return null;
         int cycle = plan.cycleMonths();
         long cycleIndex = offset / cycle;
-        LocalDate from = anchor.plusMonths(cycleIndex * cycle);
-        LocalDate last = lastLeaseDate(lease);
-        if (last != null && last.isBefore(from)) return null;
-        LocalDate nominalEnd = anchor.plusMonths((cycleIndex + 1) * cycle).minusDays(1);
-        LocalDate through = (last != null && nominalEnd.isAfter(last)) ? last : nominalEnd;
-        BigDecimal price = currency(lease.monthlyRent());
-        BigDecimal total = proratedCycleAmount(anchor, cycleIndex * cycle, cycle, through, price);
-        return new Rent(from, through, total);
+        YearMonth first = base.plusMonths(cycleIndex * cycle);
+        LocalDate from = cycleIndex == 0 ? anchor : first.atDay(1);
+        if (first.equals(month)) from = uncoveredStart(from, prior, null);
+        LocalDate through = period.term().through(first.plusMonths(cycle - 1L));
+        if (through.isBefore(from)) return null;
+        return new Rent(from, through, CalendarCharges.amount(currency(lease.monthlyRent()), from, through));
     }
 
-    private BigDecimal proratedCycleAmount(LocalDate anchor, long startSlotOffset, int cycleMonths,
-                                           LocalDate through, BigDecimal monthlyPrice) {
-        if (monthlyPrice == null || monthlyPrice.signum() <= 0) return BigDecimal.ZERO;
-        BigDecimal total = BigDecimal.ZERO;
-        for (int i = 0; i < cycleMonths; i++) {
-            LocalDate segStart = anchor.plusMonths(startSlotOffset + i);
-            if (segStart.isAfter(through)) break;
-            LocalDate segNominalEnd = anchor.plusMonths(startSlotOffset + i + 1).minusDays(1);
-            if (!through.isBefore(segNominalEnd)) {
-                total = total.add(monthlyPrice);
-            } else {
-                long totalDays = ChronoUnit.DAYS.between(segStart, segNominalEnd) + 1;
-                long actualDays = ChronoUnit.DAYS.between(segStart, through) + 1;
-                if (totalDays > 0 && actualDays > 0) {
-                    total = total.add(monthlyPrice.multiply(BigDecimal.valueOf(actualDays))
-                            .divide(BigDecimal.valueOf(totalDays), 0, RoundingMode.HALF_UP));
-                }
-            }
-        }
-        return total;
-    }
-
-    private Rent rent(RoomUtilityService.BillingPeriod period, RoomTenancy tenancy, Schedule plan, YearMonth month) {
+    private Rent rent(RoomUtilityService.BillingPeriod period, RoomTenancy tenancy, Schedule plan, YearMonth month,
+                             List<RoomBillItemRepository.PriorPeriod> prior) {
         if (plan == null) return null;
         var lease = period.lease();
         LocalDate anchor = effectiveAnchor(lease.startDate(), tenancy, month);
-        long offset = ChronoUnit.MONTHS.between(YearMonth.from(anchor), month);
+        YearMonth base = anchor.equals(lease.startDate()) ? period.term().firstMonth() : YearMonth.from(anchor);
+        long offset = ChronoUnit.MONTHS.between(base, month);
         if (offset < 0 || offset % plan.cycleMonths() != 0) return null;
-        return cycleWindow(lease, tenancy, plan, month);
+        return cycleWindow(period, tenancy, plan, month, prior);
     }
 
     private LocalDate defaultDue(YearMonth month, Schedule plan, LocalDate anchor, boolean rentDue) {
@@ -2013,6 +2023,6 @@ public class RoomBillingService {
 
     private AppException conflict(String message) { return new AppException(message, HttpStatus.CONFLICT); }
     private BigDecimal outstanding(RoomBill bill) { return bill.getTotalAmount().subtract(bill.getPaidAmount()); }
-    private BigDecimal currency(BigDecimal value) { return value == null ? BigDecimal.ZERO : value.setScale(0, RoundingMode.HALF_UP); }
+    private static BigDecimal currency(BigDecimal value) { return value == null ? BigDecimal.ZERO : value.setScale(0, RoundingMode.HALF_UP); }
     private String amount(BigDecimal value) { return value.toPlainString(); }
 }

@@ -38,6 +38,7 @@ import { hostApi } from '../../services/host.js';
 import { Modal, StateView, useToast } from '../../components/PortalUI.jsx';
 import RoomDetailModal from '../../components/RoomDetailModal.jsx';
 import RoomDepositTools from '../../components/RoomDepositTools.jsx';
+import RoomRosterTools from '../../components/RoomRosterTools.jsx';
 import { useHostPlan } from '../../components/HostPlans.jsx';
 import {useViewingUpdates} from '../../hooks/useViewingUpdates.js';
 import RoomEditorModal from '../../components/RoomEditorModal.jsx';
@@ -193,7 +194,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
   const hostPlan = useHostPlan();
   const roomQuotaReached = hostPlan?.remaining('rooms') === 0;
   const roomQuotaMessage = roomQuotaReached ? `Đã đủ ${hostPlan.access.maxRooms} phòng` : '';
-  const sheetLocked = hostPlan?.access && !hostPlan.has('SHEET_SYNC');
+
   const { user } = useAuth();
   const notify = useToast();
   const memory = getHostWorkspaceMemory(user?.userId);
@@ -415,10 +416,8 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
 
   const headerActions = (
     <>
-      <Link className="hm-btn" to={`/host/room-sheet?propertyId=${property.propertyId}`}>
-        {sheetLocked ? <Lock size={16} aria-hidden="true" /> : <FileSpreadsheet size={16} aria-hidden="true" />}
-        Đồng bộ Google Sheets{sheetLocked && ' · Đã khóa'}
-      </Link>
+      <RoomRosterTools property={property} rooms={rows} canManage={canManage} onChanged={()=>{setSelectedIds(new Set());onRefresh?.();void hostPlan?.reload();}}/>
+
       <Link className="hm-btn hm-btn-primary" to={`/host/rooms?propertyId=${property.propertyId}&publication=1`}>
         <Eye size={16} aria-hidden="true" /> Chọn phòng công khai
       </Link>
@@ -509,7 +508,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
         label: 'Xóa phòng',
         icon: Trash2,
         tone: 'danger',
-        disabled: !canManage || busy || ['OCCUPIED','DEPOSITED'].includes(room.status) || room.depositPaid,
+        disabled: !canManage || busy || ['OCCUPIED','DEPOSITED'].includes(room.status) || room.depositPaid || Boolean(room.depositStatus),
         hint:
           room.status === 'OCCUPIED'
             ? 'Cần chuyển phòng về Còn trống trước khi xóa'
@@ -551,7 +550,7 @@ export function RoomsContent({ data, propertyId, roomTypeId, initialDetailRoomId
             selectedPropertyId={property.propertyId}
           />
 
-          <UIField className="hm-search-box">
+          <UIField className="hm-search-box ui-focus-field">
             <Search size={15} aria-hidden="true" />
             <input
               aria-label="Tìm phòng"
@@ -998,7 +997,7 @@ export default function HostRoomsPage() {
   const initialDetailRoomId = Number(params.get('detailRoomId')) || null;
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   const [revision, setRevision] = useState(0);
-  useViewingUpdates(user?.userId,()=>setRevision(value=>value+1),['room.*','contract.*','deposit.*','sheet.*','host.plan.*']);
+  useViewingUpdates(user?.userId,()=>setRevision(value=>value+1),['room.*','contract.*','deposit.*','host.plan.*']);
 
   useEffect(() => {
     const controller = new AbortController();

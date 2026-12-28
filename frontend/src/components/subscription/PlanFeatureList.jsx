@@ -12,7 +12,7 @@ export default function PlanFeatureList({ enabledFeatures = [] }) {
           <Check size={14} strokeWidth={2.5} />
         </span>
         <span className="hs-feature-text">{CORE_INCLUDED_FEATURE}</span>
-        <span className="hs-sr-only"> — Được hỗ trợ</span>
+        <span className="hs-feature-status-label">Có hỗ trợ</span>
       </li>
 
       {Object.entries(SUBSCRIPTION_FEATURE_META).map(([key, meta]) => {

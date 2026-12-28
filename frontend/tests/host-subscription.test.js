@@ -124,7 +124,7 @@ test('distinguishes LEGACY transition access, FREE default plan, PAID active pla
 });
 
 test('advanced host routes match only their feature and its subroutes', () => {
-  assert.equal(hostFeatureForPath('/host/room-sheet'), 'SHEET_SYNC');
+  assert.equal(hostFeatureForPath('/host/room-sheet'), undefined);
   assert.equal(hostFeatureForPath('/host/utilities/water/settings'), 'UTILITY_BILLING');
   assert.equal(hostFeatureForPath('/host/billing/accounts'), 'E_INVOICE');
   assert.equal(hostFeatureForPath('/host/billing/settings'), undefined);
@@ -134,7 +134,7 @@ test('advanced host routes match only their feature and its subroutes', () => {
 
 test('extractPlanFeatures handles both einvoice and eInvoice fields, quotas, and vi-VN pricing', () => {
   assert.deepEqual(extractPlanFeatures(freePlan), []);
-  assert.deepEqual(extractPlanFeatures(paidPlan), ['SHEET_SYNC', 'UTILITY_BILLING', 'E_INVOICE']);
+  assert.deepEqual(extractPlanFeatures(paidPlan), ['UTILITY_BILLING', 'E_INVOICE']);
   assert.deepEqual(extractPlanFeatures({ ...freePlan, eInvoice: true, roomDeposit: true }), ['E_INVOICE', 'ROOM_DEPOSIT']);
 
   assert.equal(formatVndPrice(0), '0');

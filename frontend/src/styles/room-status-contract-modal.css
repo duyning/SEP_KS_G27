@@ -33,6 +33,41 @@
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
+.rsc-handover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.rsc-handover fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--rsc-line);
+  border-radius: 12px;
+  background: var(--rsc-surface);
+}
+.rsc-handover legend {
+  padding: 0 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--rsc-primary-hover);
+}
+.rsc-handover input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--rsc-ink);
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: white;
+}
+.rsc-handover input[aria-invalid="true"] { border-color: var(--rsc-err); }
+.rsc-handover input:focus-visible { outline: 2px solid var(--rsc-primary); outline-offset: 2px; }
+
 .portal-modal.rsc-status-modal.is-multi-queue {
   width: min(780px, calc(100vw - 32px));
   max-width: 780px;

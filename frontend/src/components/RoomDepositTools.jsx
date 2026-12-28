@@ -7,7 +7,65 @@ import { useHostPlan } from './HostPlans.jsx';
 import RoomListingQRModal from './deposit/RoomListingQRModal.jsx';
 import { depositApi, publicViewingUrl } from '../services/room-deposits.js';
 import { subscribeRealtime } from '../services/realtime.js';
+import { subscribeUiClock } from '../services/ui-clock.js';
+import { depositMoney, splitDeposit } from './public-deposit/public-deposit-helpers.js';
 import '../styles/room-deposits.css';
+
+function MixedDeposit({ row, busy, onConfirm }) {
+  const [input, setInput] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const [qrFailed, setQrFailed] = useState(false);
+  const pending = row.status === 'PENDING_CASH_CONFIRM' || row.status === 'WAITING_TRANSFER';
+  const expired = Date.parse(row.expiresAt) <= now;
+  useEffect(() => {
+    if (pending && !expired) return subscribeUiClock(() => setNow(Date.now()));
+  }, [pending, expired]);
+
+  const split = splitDeposit(Number(row.amount), input);
+  const error = input !== '' && !split;
+  const hintId = 'cash-hint-' + row.id;
+  return (
+    <div className="deposit-mixed">
+      <strong>Kết hợp tiền mặt và chuyển khoản</strong>
+      {row.cashAmount != null && (
+        <div role="status">
+          <p>Đã nhận tiền mặt <strong>{depositMoney(row.cashAmount)}</strong></p>
+          <p>Phần chuyển khoản <strong>{depositMoney(row.transferAmount)}</strong></p>
+        </div>
+      )}
+      {pending && expired && <p role="status">Đã hết thời gian giữ phòng. Đang chờ cập nhật đơn.</p>}
+      {row.status === 'EXPIRED' && row.cashAmount != null && <p>Liên hệ khách để đối soát số tiền đã nhận.</p>}
+      {row.status === 'PENDING_CASH_CONFIRM' && !expired && (
+        <>
+          <label>
+            Tiền mặt đã nhận (đ)
+            <input inputMode="numeric" placeholder="Ví dụ 200.000" value={input}
+              aria-invalid={error} aria-describedby={hintId} disabled={busy}
+              onChange={event => setInput(event.target.value)} />
+          </label>
+          <p id={hintId} role={error ? 'alert' : 'status'}>
+            {error ? 'Nhập số đồng nguyên lớn hơn 0 và nhỏ hơn ' + depositMoney(row.amount) + '.'
+              : split ? 'Còn cần chuyển khoản ' + depositMoney(split.transfer)
+              : 'Nhập phần tiền mặt để tính số tiền chuyển khoản.'}
+          </p>
+          <button type="button" disabled={busy || !split} onClick={() => {
+            if (window.confirm('Xác nhận đã nhận ' + depositMoney(split.cash) + ' tiền mặt từ ' + row.tenantName
+              + '? Mã QR sẽ yêu cầu chuyển ' + depositMoney(split.transfer) + '. Không thể sửa số tiền sau khi xác nhận.')) {
+              onConfirm(split.cash);
+            }
+          }}>Xác nhận tiền mặt và tạo QR</button>
+        </>
+      )}
+      {row.status === 'WAITING_TRANSFER' && !expired && row.qrUrl && (
+        <>
+          {qrFailed ? <button type="button" onClick={() => setQrFailed(false)}>Tải lại mã QR</button>
+            : <img src={row.qrUrl} alt={'Mã QR chuyển ' + depositMoney(row.transferAmount)} onError={() => setQrFailed(true)} />}
+          <p>Khách quét mã này hoặc mở biên nhận để chuyển phần còn lại.</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function RoomDepositTools({ houseId }) {
   const plan = useHostPlan();
@@ -223,6 +281,13 @@ export default function RoomDepositTools({ houseId }) {
                 <p>
                   {Number(row.amount).toLocaleString('vi-VN')}đ · {statuses[row.status] || row.status}
                 </p>
+                {row.paymentMethod === 'MIXED' && (
+                  <MixedDeposit row={row} busy={busy} onConfirm={cashAmount => run(async () => {
+                    const updated = await depositApi.cash(row.id, true, cashAmount);
+                    setRows(current => current.map(item => item.id === row.id && item.status === 'PENDING_CASH_CONFIRM'
+                      ? { ...item, ...updated } : item));
+                  })} />
+                )}
                 {row.cancellationReason === 'CASH_NOT_RECEIVED' && (
                   <p className="deposit-muted">Chủ trọ ghi nhận chưa nhận tiền mặt. {!row.emailStatus&&emailStatuses[row.cashRejectionEmailStatus]}</p>
                 )}
@@ -240,8 +305,7 @@ export default function RoomDepositTools({ houseId }) {
                     Hoàn tất sau khi bàn giao / lập hợp đồng
                   </button>
                 )}
-                {row.status === 'PENDING_CASH_CONFIRM' && (
-                  <>
+                {row.status === 'PENDING_CASH_CONFIRM' && row.paymentMethod === 'CASH' && (
                     <button
                       disabled={busy}
                       onClick={() => {
@@ -259,6 +323,8 @@ export default function RoomDepositTools({ houseId }) {
                     >
                       Xác nhận đã nhận tiền
                     </button>
+                )}
+                {row.status === 'PENDING_CASH_CONFIRM' && (
                     <button
                       type="button"
                       className="deposit-secondary"
@@ -279,7 +345,6 @@ export default function RoomDepositTools({ houseId }) {
                     >
                       Chưa nhận tiền / hủy đơn
                     </button>
-                  </>
                 )}
               </article>
             ))}

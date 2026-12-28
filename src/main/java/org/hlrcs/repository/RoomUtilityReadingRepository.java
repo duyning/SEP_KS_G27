@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 public interface RoomUtilityReadingRepository extends JpaRepository<RoomUtilityReading, Long> {
+    List<RoomUtilityReading> findByOwnerIdAndTenancyIdIn(Integer ownerId, Collection<Long> tenancyIds);
     List<RoomUtilityReading> findByOwnerIdAndRoomIdInAndBillingMonthBetween(
             Integer ownerId, Collection<Integer> roomIds, LocalDate first, LocalDate last);
     List<RoomUtilityReading> findByOwnerIdAndRoomIdInOrderByBillingMonthDescIdDesc(

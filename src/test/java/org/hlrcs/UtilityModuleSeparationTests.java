@@ -6,6 +6,8 @@ import org.hlrcs.entity.enums.UserStatus;
 import org.hlrcs.repository.*;
 import org.hlrcs.security.JwtTokenProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
@@ -148,13 +150,15 @@ class UtilityModuleSeparationTests {
         assertEquals(5000, finalRows.get(2).path("unitPrice").asInt());
     }
 
-    @Test
-    void waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void waterUsesEachContractWithoutPropertySettingsAndKeepsFinalizedAmounts(boolean partial) throws Exception {
         var owner = host();
         String token = tokens.generateTokenFromUser(owner);
-        var month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-        var start = month.atDay(1);
-        var end = start.plusMonths(6);
+        var current = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var month = partial ? YearMonth.of(2026, 11) : current;
+        var start = month.atDay(partial ? 15 : 1);
+        var end = partial ? month.atDay(26) : start.plusMonths(6);
         var property = properties.save(Property.builder().owner(owner).name("Nhà trọ theo hợp đồng").status("ACTIVE").build());
         var type = types.save(RoomType.builder().property(property).roomType("Studio").price(BigDecimal.valueOf(2400000)).build());
         var units = List.of("m³", "người", "phòng");
@@ -205,11 +209,12 @@ class UtilityModuleSeparationTests {
         assertEquals("CONTRACT_HANDOVER", rows.get(0).path("previousSource").asText());
         assertEquals("CONTRACT", rows.get(0).path("pricingSource").asText());
         assertEquals("PER_PERSON", rows.get(1).path("calculationMethod").asText());
-        assertEquals("160000", rows.get(1).path("amount").asText());
-        assertEquals("90000", rows.get(2).path("amount").asText());
+        // 12 of 30 rental days. Metered water remains 2 m³ at the full unit price.
+        assertEquals(partial ? "64000" : "160000", rows.get(1).path("amount").asText());
+        assertEquals(partial ? "36000" : "90000", rows.get(2).path("amount").asText());
 
         var conflictRate = call(token, "PUT", "/api/host/utilities/config", Map.of("propertyId", property.getPropertyId(),
-                "effectiveFromMonth", month.toString(), "waterCalculationMethod", "METER_BASED",
+                "effectiveFromMonth", current.toString(), "waterCalculationMethod", "METER_BASED",
                 "waterUnitPrice", 50000, "waterMinimumCubicMeters", 5));
         assertEquals(200, conflictRate.statusCode(), conflictRate.body());
         var saved = call(token, "POST", "/api/host/utilities/water/save", Map.of("propertyId", property.getPropertyId(),
@@ -218,8 +223,8 @@ class UtilityModuleSeparationTests {
         var finalized = json.readTree(saved.body()).path("data").path("rows");
         assertEquals("FINALIZED", finalized.get(0).path("status").asText());
         assertEquals("24000", finalized.get(0).path("amount").asText());
-        assertEquals("160000", finalized.get(1).path("amount").asText());
-        assertEquals("90000", finalized.get(2).path("amount").asText());
+        assertEquals(partial ? "64000" : "160000", finalized.get(1).path("amount").asText());
+        assertEquals(partial ? "36000" : "90000", finalized.get(2).path("amount").asText());
 
         meterContract.setDetailsJson(json.writeValueAsString(Map.of(
                 "reviewed", true, "waterUnit", "phòng", "waterPrice", 120000)));

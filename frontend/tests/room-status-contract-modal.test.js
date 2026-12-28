@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {prepareCheckout} from '../src/services/room-handover.js';
 import {
   CONTRACT_SOURCE,
   contractSourceLabel,
@@ -12,6 +13,24 @@ import {
 
 const root = path.resolve(import.meta.dirname, '..');
 const readSrc = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test('checkout requires readings per applicable meter and leaves vacant and reserved rooms alone', () => {
+  const rooms = ['OCCUPIED','VACANT','DEPOSITED','OCCUPIED'].map((status,roomId)=>({status,roomId}));
+  const hints = {0:{waterMetered:true,previousElectricityReading:0,previousWaterReading:2},3:{waterMetered:false}};
+  const readings = {0:{finalElectricityReading:'0',finalWaterReading:'24,125'}};
+  for (const value of ['', ' ', '-1', '12.3456', '1e3']) {
+    const invalid=prepareCheckout(rooms,{...readings,3:{finalElectricityReading:value,finalWaterReading:'4'}},hints);
+    assert.ok(invalid.errors['3-finalElectricityReading']);
+    assert.deepEqual(invalid.handovers,[]);
+  }
+  assert.ok(prepareCheckout(rooms,readings,hints).errors['3-previousElectricityReading']);
+  assert.ok(prepareCheckout(rooms,{...readings,3:{previousElectricityReading:100,finalElectricityReading:99}},hints).errors['3-finalElectricityReading']);
+  readings[3]={previousElectricityReading:'70',finalElectricityReading:'100'};
+  assert.deepEqual(prepareCheckout(rooms,readings,hints).handovers,[
+    {roomId:0,previousElectricityReading:0,previousWaterReading:2,finalElectricityReading:0,finalWaterReading:24.125},
+    {roomId:3,previousElectricityReading:70,finalElectricityReading:100},
+  ]);
+});
 
 test('RoomStatusModal completely removes old lease dates, guidance text, optional checkbox, and bypass escape hatch', () => {
   const modalSource = readSrc('src/components/RoomStatusModal.jsx');
@@ -83,7 +102,7 @@ test('RoomContractsPanel displays digitized archive-only contract and scan PDF t
 test('RoomEditorModal no longer allows direct VACANT to OCCUPIED bypass with RoomLeaseFields', () => {
   const editorSource = readSrc('src/components/RoomEditorModal.jsx');
   assert.doesNotMatch(editorSource, /RoomLeaseFields/);
-  assert.match(editorSource, /Cập nhật trạng thái phòng/);
+  assert.doesNotMatch(editorSource, /Tình trạng thực tế|name="room-status"|update\('status'/);
 });
 
 test('HostRoomsPage, RoomDetailModal, and RoomTenancyPanel surface missing contract warnings for legacy occupied rooms', () => {

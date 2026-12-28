@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.*;
 
 /** Private snapshot shared with the owner and the verified renter. */
-@Entity @Table(name="rental_contracts",indexes={@Index(name="ix_rental_contract_room_owner",columnList="room_id,owner_id"),@Index(name="ix_contract_activation_due",columnList="status,startDate,id")})
+@Entity @Table(name="rental_contracts",indexes={@Index(name="ix_rental_contract_room_owner",columnList="room_id,owner_id"),@Index(name="ix_contract_activation_due",columnList="status,startDate,id"),@Index(name="ix_contract_renewal_candidates",columnList="status,endDate,id")},uniqueConstraints=@UniqueConstraint(name="ux_contract_roster_import",columnNames="roster_import_key"))
 @Getter @Setter @NoArgsConstructor
 public class RentalContract {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
@@ -44,6 +44,7 @@ public class RentalContract {
     @Column(columnDefinition="MEDIUMTEXT") private String tenantSignatureJson;
     @Column(name="sheet_lease_key", length=40, unique=true) private String sheetLeaseKey;
     @Column(name="sheet_metadata_json", columnDefinition="TEXT") private String sheetMetadataJson;
+    @Column(name="roster_import_key",length=64) private String rosterImportKey;
 
     public ContractSource effectiveSourceType() {
         return sourceType == null ? ContractSource.SYSTEM_CREATED : sourceType;

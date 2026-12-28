@@ -56,7 +56,7 @@ export default function TenantConversationSidebar({
           <h2>Hội thoại</h2>
         </div>
 
-        <label className="tm-search">
+        <label className="tm-search ui-focus-field">
           <Search size={15} aria-hidden="true" />
           <input
             type="search"

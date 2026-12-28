@@ -1,8 +1,13 @@
+import { ROSTER_SIGNED_LABEL } from '../services/rental-contracts.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, FileText, History, LoaderCircle, LogOut, UserPlus, Users } from 'lucide-react';
 import { MotionButton } from './motion/MotionUI.jsx';
 import RoomContractsPanel from './RoomContractsPanel.jsx';
+import ContractRenewalStatus from './ContractRenewalStatus.jsx';
+import { checkoutStatusMessage } from '../services/room-quick-status.js';
+import { CheckoutInputs, useCheckoutReadings } from './CheckoutInputs.jsx';
+import { prepareCheckout } from '../services/room-handover.js';
 import { roomTenanciesApi } from '../services/room-tenancies.js';
 import { roomUtilitiesPath } from '../services/room-utilities.js';
 import { roomBillingPath } from '../services/room-billing.js';
@@ -17,6 +22,7 @@ const signatureLabel = lease => {
   if (lease.contractSource === 'EXTERNAL_UPLOADED') {
     return lease.externalSignedConfirmed ? 'Hợp đồng bên ngoài · Đã xác nhận ký' : 'Hợp đồng bên ngoài';
   }
+  if (lease.externalSignedConfirmed) return ROSTER_SIGNED_LABEL;
   return lease.landlordSigned && lease.tenantSigned ? 'Tạo trên NestHub · Hai bên đã ký'
     : lease.landlordSigned ? 'Tạo trên NestHub · Chủ trọ đã ký'
     : lease.tenantSigned ? 'Tạo trên NestHub · Người thuê đã ký'
@@ -80,16 +86,22 @@ function TenancyHistory({ profile, room }) {
 }
 
 function TenancyForm({ action, room, profile, busy, error, onCancel, onSubmit }) {
+
   const lease = profile.current;
   const starting = action.kind === 'start';
   const adding = action.kind === 'add';
   const leaving = action.kind === 'leave';
   const closing = action.kind === 'close';
+  const [date, setDate] = useState(profile.today);
+  const [values, setValues] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const source = useCheckoutReadings(closing && date && date <= profile.today ? room.propertyId : null, date);
+  const checkout = prepareCheckout([room], {[room.roomId]: values}, source.hints || {});
   const occupied = room.status === 'OCCUPIED';
   const title = starting ? occupied ? 'Bổ sung hồ sơ đợt thuê' : 'Tạo đợt thuê'
     : adding ? 'Thêm người ở cùng' : leaving ? 'Ghi nhận rời phòng' : 'Xác nhận trả phòng';
   const submitLabel = starting ? 'Lưu hồ sơ thuê' : adding ? 'Lưu người ở cùng' : leaving ? 'Xác nhận rời phòng' : 'Xác nhận kết thúc';
-  const dateHint = closing || leaving ? 'Ngày thực tế' : 'Ngày vào ở';
+  const dateHint = closing ? 'Ngày trả phòng thực tế' : leaving ? 'Ngày thực tế' : 'Ngày vào ở';
   const defaultJoined = profile.today < lease?.startDate ? lease.startDate : profile.today > lease?.endDate ? lease.endDate : profile.today;
   const minimum = closing ? lease.startDate <= profile.today ? lease.startDate : profile.today : action.person?.joinedOn;
   const firstInput = useRef(null);
@@ -100,12 +112,21 @@ function TenancyForm({ action, room, profile, busy, error, onCancel, onSubmit })
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     if ('phone' in fields) fields.phone = fields.phone.trim() || null;
     if ('name' in fields) fields.name = fields.name.trim();
+    if (closing) {
+      setSubmitted(true);
+      if (!source.hints || !checkout.handovers.length) {
+        requestAnimationFrame(() => firstInput.current?.form?.querySelector('[aria-invalid="true"]')?.focus());
+        return;
+      }
+      onSubmit({date, ...checkout.handovers[0]});
+      return;
+    }
     onSubmit(fields);
   }
-  return <form className="ht-lease-card ht-lease-form" onSubmit={submit} aria-label={title} aria-busy={busy}>
+  return <form className={`ht-lease-card ht-lease-form${closing?' is-checkout':''}`} onSubmit={submit} aria-label={title} aria-busy={busy}>
     <h3>{title}</h3>
     {starting && occupied && room.leaseStartDate && room.leaseEndDate && <p>Ngày thuê được điền sẵn từ thông tin phòng.</p>}
-    {closing && <p>Hồ sơ được lưu trong lịch sử. Phòng chuyển sang <strong>Còn trống</strong>. Bạn có thể chốt chỉ số bàn giao ở bước tiếp theo.</p>}
+    {closing && <p>Hồ sơ được lưu trong lịch sử. Phòng chuyển sang <strong>{room.depositPaid?'Đã đặt cọc cho khách tiếp theo':'Còn trống'}</strong>. Bổ sung chỉ số tháng trước nếu còn thiếu. Chỉ ghi nước khi thu theo m³.</p>}
     {leaving && <p>Lưu ngày rời phòng của <strong>{action.person.name}</strong> trong hồ sơ đợt thuê.</p>}
     <fieldset disabled={busy} className="ht-lease-fields">
       {(starting || adding) && <>
@@ -121,36 +142,16 @@ function TenancyForm({ action, room, profile, busy, error, onCancel, onSubmit })
         <label>Dự kiến kết thúc<input type="date" name="endDate" defaultValue={room.leaseEndDate || ''} min="0001-01-01" max="9999-12-31" required /></label>
       </>}
       {adding && <label>{dateHint}<input type="date" name="joinedOn" defaultValue={defaultJoined} min={lease.startDate} max={lease.endDate} required /></label>}
-      {(closing || leaving) && <label>{dateHint}<input ref={firstInput} type="date" name="date" defaultValue={profile.today} min={minimum} max={profile.today} required /></label>}
-      {closing && (
-        <>
-          <label>
-            Chỉ số điện cuối khi trả phòng (kWh — tùy chọn)
-            <input
-              type="text"
-              inputMode="decimal"
-              name="finalElectricityReading"
-              placeholder="Ví dụ: 1450 (có thể chốt ngay hoặc chốt sau tại Quản lý điện)"
-              maxLength={13}
-            />
-          </label>
-          <label>
-            Chỉ số nước cuối khi trả phòng (m³ — tùy chọn)
-            <input
-              type="text"
-              inputMode="decimal"
-              name="finalWaterReading"
-              placeholder="Ví dụ: 25 (chỉ cần nhập nếu nhà trọ tính nước theo khối m³)"
-              maxLength={13}
-            />
-          </label>
-        </>
-      )}
+      {(closing || leaving) && <label className={closing?'ht-checkout-date':undefined}>{dateHint}<input ref={firstInput} type="date" name="date" defaultValue={profile.today} onChange={e=>{setDate(e.target.value);setValues({});setSubmitted(false);}} min={minimum} max={profile.today} required /></label>}
+      {closing && (source.hints ? (
+        <CheckoutInputs room={room} hint={source.hints[room.roomId]} values={values} errors={submitted ? checkout.errors : null}
+          onChange={(key, value) => setValues(prev => ({...prev, [key]: value}))}/>
+      ) : <p role={source.error ? 'alert' : 'status'}>{source.error || 'Đang tải chỉ số đầu kỳ…'}</p>)}
     </fieldset>
     {error && <p className="ht-lease-error" role="alert">{error}</p>}
     <div className="ht-lease-actions">
       <MotionButton type="button" className="hm-btn" onClick={onCancel} disabled={busy}>Hủy</MotionButton>
-      <MotionButton type="submit" className={`hm-btn ${closing ? 'hm-btn-danger-outline' : 'hm-btn-primary'}`} disabled={busy}>
+      <MotionButton type="submit" className={`hm-btn ${closing ? 'hm-btn-danger-outline' : 'hm-btn-primary'}`} disabled={busy || (closing && !source.hints)}>
         {busy && <LoaderCircle size={16} className="spin" aria-hidden="true" />}
         {busy ? 'Đang lưu…' : submitLabel}
       </MotionButton>
@@ -217,10 +218,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
           roomId,
           key,
           payload.date,
-          {
-            finalElectricityReading: payload.finalElectricityReading,
-            finalWaterReading: payload.finalWaterReading,
-          },
+          payload,
           controller.signal
         ),
       };
@@ -231,7 +229,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
         start: 'Đã lưu hồ sơ đợt thuê.',
         add: 'Đã thêm người ở cùng.',
         leave: 'Đã lưu ngày rời phòng.',
-        close: 'Đã kết thúc đợt thuê. Phòng hiện còn trống.',
+        close: checkoutStatusMessage(data.room),
       }[action.kind]);
       if (data.room) onRoomSaved?.(data.room);
       if (action.kind === 'close') {
@@ -254,7 +252,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
   return <div className="ht-lease-panel" ref={panel} tabIndex={-1} aria-label="Hồ sơ thuê phòng">
     {notice && <p className="ht-lease-notice" role="status">{notice}</p>}
     {handoverDate && section === 'history' && <div className="ht-lease-actions">
-      <Link className="hm-btn hm-btn-primary" to={roomUtilitiesPath(room.propertyId, room.roomId, handoverDate.slice(0, 7))}>Chốt điện nước bàn giao</Link>
+      <Link className="hm-btn hm-btn-primary" to={roomUtilitiesPath(room.propertyId, room.roomId, handoverDate.slice(0, 7))}>Xem điện nước bàn giao</Link>
     </div>}
     {!profile ? error ? <section className="ht-lease-card ht-lease-empty">
       <p className="ht-lease-error" role="alert">{error}</p><button type="button" className="hm-btn" onClick={reload}>Thử lại</button>
@@ -284,7 +282,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
             <section className="ht-lease-card ht-lease-line">
               <div>
                 <h3><FileText size={18} aria-hidden="true" /> Hợp đồng thuê phòng</h3>
-                <span className="ht-lease-tag" data-pending={!current.managementOnly && (!current.contractId || (current.contractSource !== 'EXTERNAL_UPLOADED' && (!current.landlordSigned || !current.tenantSigned)))}>
+                <span className="ht-lease-tag" data-pending={!current.managementOnly && !current.externalSignedConfirmed && (!current.contractId || (current.contractSource !== 'EXTERNAL_UPLOADED' && (!current.landlordSigned || !current.tenantSigned)))}>
                   {current.contractId ? signatureLabel(current) : 'Thiếu hợp đồng'}
                 </span>
               </div>
@@ -293,6 +291,7 @@ export default function RoomTenancyPanel({ room, canManage, section, onSectionCh
                   Bổ sung hợp đồng
                 </MotionButton>}
             </section>
+            {current.contractId && <ContractRenewalStatus roomId={room.roomId} contractId={current.contractId} />}
             {canManage && <div className="ht-lease-actions">
               <MotionButton type="button" className="hm-btn" data-lease-action="close" onClick={event => open('close', event.currentTarget)}>
                 <LogOut size={16} aria-hidden="true" /> Kết thúc đợt thuê

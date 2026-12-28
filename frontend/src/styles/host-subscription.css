@@ -278,15 +278,6 @@
   box-shadow: 0 0 0 1px var(--hs-primary), var(--hs-shadow-sm);
 }
 
-.hs-plan-card.is-current::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  border-radius: var(--hs-radius-lg) var(--hs-radius-lg) 0 0;
-  background: var(--hs-primary);
-}
-
 .hs-plan-card.is-inactive {
   opacity: 0.92;
   background: #fcfdfe;

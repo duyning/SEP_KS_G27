@@ -20,6 +20,7 @@ import { canAccess, landingFor, screens } from './routing/screens.js';
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const LegalPolicyPage = lazy(() => import('./pages/LegalPolicyPage.jsx'));
 const RoomDepositPage = lazy(() => import('./pages/public/RoomDepositPage.jsx'));
+const ContractRenewalPage = lazy(() => import('./pages/ContractRenewalPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const BecomeHostPage = lazy(() => import('./pages/HostOnboardingPage.jsx'));
 const ContractSigningPage = lazy(() => import('./pages/ContractSigningPage.jsx'));
@@ -92,13 +93,14 @@ export default function App() {
     if (!hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, hash]);
 
-  // Legal notices must remain readable even when the session API is unavailable.
+  // Email invitations are authorized by their one-time token, independent of account session recovery.
   const legalRoute = screens.some(screen => screen.kind === 'legal' && screen.path === pathname);
-  if (loading && !legalRoute) {
+  const renewalRoute = pathname === '/contracts/renewal';
+  if (loading && !legalRoute && !renewalRoute) {
     return <GlobalLoading message={DEFAULT_SESSION_LOADING_MESSAGE} />;
   }
 
-  if (sessionError && !legalRoute) {
+  if (sessionError && !legalRoute && !renewalRoute) {
     return (
       <GlobalLoading
         error={sessionError}
@@ -109,7 +111,7 @@ export default function App() {
     );
   }
 
-  if (user?.passwordChangeRequired) {
+  if (user?.passwordChangeRequired && !renewalRoute) {
     return <Suspense fallback={<GlobalLoading message={DEFAULT_PAGE_LOADING_MESSAGE} />}>
       <InitialPasswordPage key={user.userId} />
     </Suspense>;
@@ -120,6 +122,7 @@ export default function App() {
       <Suspense fallback={<GlobalLoading message={DEFAULT_GLOBAL_LOADING_MESSAGE} />}>
         <Routes>
           <Route path="/viewing/:houseId" element={<Suspense fallback={<PageLoading/>}><RoomDepositPage/></Suspense>}/>
+          <Route path="/contracts/renewal" element={<Suspense fallback={<PageLoading/>}><ContractRenewalPage/></Suspense>}/>
           {screens.map(screen => (
             <Route key={screen.path} path={screen.path} element={<ScreenRoute screen={screen} />} />
           ))}

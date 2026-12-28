@@ -47,7 +47,7 @@ public class RoomUtilityService {
                       LocalDate periodStart, LocalDate periodEnd, LocalDate latestReadOn, boolean handover, String issue,
                       LocalDate previousReadOn, BigDecimal suggestedElectricityStart, BigDecimal suggestedWaterStart,
                       int suggestedOccupants, List<Stay> stays, BigDecimal defaultElectricityRate, BigDecimal defaultWaterRate,
-                      WaterMode defaultWaterMode, Saved saved, LocalDate sheetMeterReadOn) {}
+                      WaterMode defaultWaterMode, Saved saved, LocalDate importMeterReadOn, LocalDate fixedWaterThrough, LocalDate fixedWaterFrom) {}
     public record Stay(LocalDate joinedOn, LocalDate leftOn) {}
     public record Saved(Long revision, LocalDate readOn, BigDecimal electricityStart, BigDecimal electricityEnd,
                         BigDecimal electricityRate, String electricityAmount, WaterMode waterMode,
@@ -55,7 +55,7 @@ public class RoomUtilityService {
                         Integer occupantCount, String waterAmount) {}
 
     private record Target(Room room, RoomTenancyService.Tenancy lease, Long tenancyId, LocalDate from,
-                          LocalDate until, LocalDate limit, boolean handover, String issue) {}
+                          LocalDate until, LocalDate limit, boolean handover, String issue, CalendarCharges.Term term) {}
     private record Scope(Property property, YearMonth month, LocalDate today, List<Target> targets,
                          Map<Long, RentalContract> contractById, Map<Long, LocalDate> closedDates,
                          List<RoomUtilityReading> readings) {}
@@ -63,14 +63,25 @@ public class RoomUtilityService {
                             BigDecimal waterStart, BigDecimal waterEnd) {}
 
     record BillingPeriod(Room room, RoomTenancyService.Tenancy lease, Long tenancyId, RentalContract contract,
-                         String issue, RoomUtilityReading finalReading) {}
+                         String issue, RoomUtilityReading finalReading, CalendarCharges.Term term) {}
 
     List<BillingPeriod> billingPeriods(Integer propertyId, YearMonth period, Integer ownerId) {
         var scope = scope(propertyId, period, ownerId);
         return scope.targets().stream().filter(target -> target.lease() != null).map(target -> {
             var lease = target.lease();
+            var reading = stored(scope, target);
+            if (reading != null && reading.getWaterMode() != WaterMode.METER && reading.getWaterRate() != null
+                    && reading.effectiveWaterStatus() != RoomUtilityReading.ReadingStatus.UNRECORDED) {
+                // A new same-day move-in may shorten the previous stay after checkout.
+                // Quote on a copy, never rewrite the underlying reading or an issued invoice.
+                var quote = new RoomUtilityReading();
+                org.springframework.beans.BeanUtils.copyProperties(reading, quote);
+                quote.setWaterAmount(target.term().fixedWater(period, reading.getWaterRate(),
+                        Objects.requireNonNullElse(reading.getOccupantCount(), 1)));
+                reading = quote;
+            }
             return new BillingPeriod(target.room(), lease, target.tenancyId(),
-                    scope.contractById().get(lease.contractId()), target.issue(), stored(scope, target));
+                    scope.contractById().get(lease.contractId()), target.issue(), reading, target.term());
         }).toList();
     }
 
@@ -168,6 +179,7 @@ public class RoomUtilityService {
         var stored = new ArrayList<>(readings.findByOwnerIdAndRoomIdInAndBillingMonthBetween(ownerId, ids, first, last));
         var closedDates = new HashMap<Long, LocalDate>();
         var targets = new ArrayList<Target>();
+        var finalizedWater = CalendarCharges.finalizedWater(stored);
         for (var room : inventory) {
             var saved = savedByRoom.getOrDefault(room.getRoomId(), List.of());
             saved.stream().filter(value -> value.getClosedDate() != null)
@@ -177,14 +189,15 @@ public class RoomUtilityService {
                     .sorted(Comparator.comparing(RoomTenancyService.Tenancy::startDate)
                             .thenComparing(lease -> lease.closedDate() == null ? LocalDate.MAX : lease.closedDate()))
                     .toList();
-            targets.addAll(targets(room, leases, month, today));
+            targets.addAll(targets(room, leases, month, today, finalizedWater));
         }
         var tenancyIds = targets.stream().map(Target::tenancyId).filter(Objects::nonNull).distinct().toList();
         if (!tenancyIds.isEmpty()) stored.addAll(readings.findOutsideWindow(tenancyIds, first, last));
         return new Scope(property, month, today, targets, contractById, closedDates, stored);
     }
 
-    private List<Target> targets(Room room, List<RoomTenancyService.Tenancy> leases, YearMonth month, LocalDate today) {
+    private List<Target> targets(Room room, List<RoomTenancyService.Tenancy> leases, YearMonth month, LocalDate today,
+                                 java.util.Set<CalendarCharges.WaterPeriod> finalizedWater) {
         var result = new ArrayList<Target>();
         var first = month.atDay(1);
         var last = month.atEndOfMonth();
@@ -200,11 +213,11 @@ public class RoomUtilityService {
             String issue = overlapping ? "Các đợt thuê bị chồng ngày. Kiểm tra lại hồ sơ phòng."
                     : limit.isBefore(from) ? "Đợt thuê chưa bắt đầu." : null;
             Long tenancyId = lease.key().startsWith("t-") ? Long.valueOf(lease.key().substring(2)) : null;
-            result.add(new Target(room, lease, tenancyId, from, until, limit, closed != null && closed.equals(until), issue));
+            result.add(new Target(room, lease, tenancyId, from, until, limit, closed != null && closed.equals(until), issue, CalendarCharges.term(lease, leases, tenancyId, finalizedWater)));
         }
         if ("OCCUPIED".equals(room.getStatus()) && leases.stream().noneMatch(lease -> lease.closedDate() == null)
                 && (room.getLeaseStartDate() == null ? YearMonth.from(today).equals(month) : !room.getLeaseStartDate().isAfter(last))) {
-            result.add(new Target(room, null, null, null, null, null, false, "Bổ sung hồ sơ đợt thuê để ghi chỉ số."));
+            result.add(new Target(room, null, null, null, null, null, false, "Bổ sung hồ sơ đợt thuê để ghi chỉ số.", null));
         }
         return result;
     }
@@ -227,12 +240,12 @@ public class RoomUtilityService {
         var room = target.room();
         var lease = target.lease();
         if (lease == null) return new Row(room.getRoomId(), room.getRoomNumber(), room.getFloor(), null, null,
-                null, null, null, false, target.issue(), null, null, null, 0, List.of(), null, null, null, null, null);
+                null, null, null, false, target.issue(), null, null, null, 0, List.of(), null, null, null, null, null, null, null);
         var stored = stored(scope, target);
         var prior = previous(scope, room.getRoomId(), target.tenancyId(), target.from(), stored);
         var contract = scope.contractById().get(lease.contractId());
         var config = contract == null ? null : json.readValue(contract.getDetailsJson(), RentalContractRequest.class);
-        var sheet = prior == null && stored == null ? RentalContractService.sheetMetadata(contract, json) : null;
+        var sheet = prior == null && stored == null ? RentalContractService.importMetadata(contract, json) : null;
         if (sheet != null && (sheet.meterReadOn() == null || sheet.meterReadOn().isAfter(target.limit())
                 || target.handover() && sheet.meterReadOn().isAfter(target.until()))) sheet = null;
         var name = lease.occupants().stream().filter(RoomTenancyService.Occupant::primaryTenant)
@@ -250,7 +263,7 @@ public class RoomUtilityService {
                         stored.getElectricityEnd(), stored.getElectricityRate(), stored.getElectricityAmount().toPlainString(),
                         stored.getWaterMode(), stored.getWaterStart(), stored.getWaterEnd(),
                         stored.getWaterRate(), stored.getOccupantCount(), stored.getWaterAmount().toPlainString()),
-                sheet == null ? null : sheet.meterReadOn());
+                sheet == null ? null : sheet.meterReadOn(), target.term().through(scope.month()), target.term().waterFrom(scope.month()));
     }
 
     private RoomUtilityReading stored(Scope scope, Target target) {
@@ -327,7 +340,8 @@ public class RoomUtilityService {
             case FIXED -> BigDecimal.ONE;
         };
         row.setWaterConsumption(meter ? waterQuantity : null);
-        row.setWaterAmount(amount(waterQuantity, entry.waterRate()));
+        row.setWaterAmount(meter ? amount(waterQuantity, entry.waterRate())
+                : target.term().fixedWater(YearMonth.from(target.from()), entry.waterRate(), waterQuantity.intValueExact()));
         row.setWaterStatus(RoomUtilityReading.ReadingStatus.FINALIZED);
         row.setWaterFinalizedAt(java.time.Instant.now());
     }

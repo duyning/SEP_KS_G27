@@ -17,14 +17,14 @@ function ContractSignatures({ model, tenantLabel = 'ĐẠI DIỆN BÊN B', owner
       ].map(([label, name, signature]) => (
         <div key={label}>
           <strong>{label}</strong>
-          <span>{signature?.method === 'OTP' ? 'Đã ký online bằng OTP' : signature ? 'Đã ký trên hệ thống' : '(Ký, ghi rõ họ tên)'}</span>
+          <span>{model.declaredSigned ? model.contractStatus : signature?.method === 'OTP' ? 'Đã ký online bằng OTP' : signature ? 'Đã ký trên hệ thống' : '(Ký, ghi rõ họ tên)'}</span>
           {signature?.method === 'DRAWN' ? (
             <svg className="rc-sig-image" xmlns="http://www.w3.org/2000/svg" width="600" height="200" viewBox="0 0 600 200" role="img" aria-label={`Nét ký của ${signature.name}`}>
               <SignatureStrokes strokes={signature.strokes} />
             </svg>
           ) : signature ? (
             <div className="rc-sig-typed">{signature.name}</div>
-          ) : <div className="rc-sig-space" />}
+          ) : !model.declaredSigned && <div className="rc-sig-space" />}
           <span className="rc-sig-name">{signature?.name || name}</span>
           {signature && <time className="rc-sig-date" dateTime={signature.signedAt}>{formatSigningDate(signature.signedAt)}</time>}
         </div>

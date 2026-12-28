@@ -1,3 +1,4 @@
+import type { RoomHandover } from './host-rooms';
 import { HostError, hostRequest, type HostRoom } from './host';
 import type { BillingLedger } from './room-billing';
 
@@ -18,6 +19,7 @@ export interface RoomTenancy {
   monthlyRent: number | null;
   deposit: number | null;
   contractId: number | null;
+  externalSignedConfirmed?: boolean;
   landlordSigned: boolean;
   tenantSigned: boolean;
   occupants: RoomOccupant[];
@@ -72,7 +74,7 @@ export function occupantInitials(name?: string | null): string {
 
 export function tenancyContractStatusMeta(tenancy: Pick<
   RoomTenancy,
-  'contractId' | 'landlordSigned' | 'tenantSigned'
+  'contractId' | 'externalSignedConfirmed' | 'landlordSigned' | 'tenantSigned'
 >): {
   hasContract: boolean;
   label: string;
@@ -80,6 +82,9 @@ export function tenancyContractStatusMeta(tenancy: Pick<
 } {
   if (!tenancy.contractId) {
     return { hasContract: false, label: 'Chưa có hợp đồng', tone: 'neutral' };
+  }
+  if (tenancy.externalSignedConfirmed) {
+    return { hasContract: true, label: 'Đã ký theo thông tin chủ trọ cung cấp', tone: 'success' };
   }
   if (tenancy.landlordSigned && tenancy.tenantSigned) {
     return { hasContract: true, label: 'Hai bên đã ký (2/2)', tone: 'success' };
@@ -334,6 +339,7 @@ export async function markRoomOccupantLeft(
 
 export async function closeRoomTenancy(
   roomId: number,
+  readings: Omit<RoomHandover, 'roomId'>,
   tenancyKey: string,
   date: string,
   token: string,
@@ -343,7 +349,7 @@ export async function closeRoomTenancy(
     `/host/rooms/${roomId}/tenancies/${encodeURIComponent(tenancyKey)}/close`,
     token,
     signal,
-    { date },
+    { ...readings, date },
     'POST'
   );
   const profile = validateTenancyProfile(data?.profile ?? data);

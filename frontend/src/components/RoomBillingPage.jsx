@@ -14,6 +14,7 @@ import { useToast } from './PortalUI.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useViewingUpdates } from '../hooks/useViewingUpdates.js';
 import BillingPageHeader from './billing/BillingPageHeader.jsx';
+import CheckoutStatements from './billing/CheckoutStatements.jsx';
 import BillingPeriodBanner from './billing/BillingPeriodBanner.jsx';
 import BillingKpiCards from './billing/BillingKpiCards.jsx';
 import BillingUtilityProgressBar from './billing/BillingUtilityProgressBar.jsx';
@@ -195,7 +196,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   useViewingUpdates(user?.userId, () => {
     setRevision(value => value + 1);
-  },['invoice.*','utility.*','payment.*']);
+  },['invoice.*','utility.*','payment.*','contract.signed','room.availability.changed']);
 
   useEffect(
     () => () => {
@@ -379,6 +380,7 @@ export default function RoomBillingPage({ property, properties, standalone = fal
 
   const selectedMonth = ledger?.month === month ? ledger : null;
   const candidates = selectedMonth?.candidates || [];
+  const deferredRooms = candidates.filter(item => item.deferredToNextMonth).map(item => item.roomNumber);
   const bills = selectedMonth?.bills || [];
   const earlierDebt = selectedMonth?.earlierDebt || [];
   const billingConfig = selectedMonth?.billingConfig || null;
@@ -678,6 +680,22 @@ export default function RoomBillingPage({ property, properties, standalone = fal
         billingConfig={billingConfig}
         onPropertyChange={nextPropId => updateScope(buildScopeParams(nextPropId, month))}
         onMonthChange={nextMonth => updateScope(buildScopeParams(propertyId, nextMonth))}
+      />
+
+      {deferredRooms.length > 0 && (
+        <p className="hb-checkout">
+          <strong>Gộp sang tháng sau · Phòng {deferredRooms.join(', ')}</strong><br />
+          Khách nhận phòng trong 5 ngày cuối tháng. Tiền phòng, dịch vụ và nước tính theo người hoặc theo phòng
+          được cộng vào kỳ sau. Điện và nước theo đồng hồ vẫn tính theo chỉ số.
+        </p>
+      )}
+      <CheckoutStatements
+        statements={selectedMonth?.settlements}
+        busy={working}
+        onApprove={statement => runMutation(
+          signal => roomBillingApi.approveSettlement(propertyId, statement, signal),
+          () => refreshWithToast('Đã duyệt phiếu tất toán.')
+        ).catch(() => setRevision(value => value + 1))}
       />
 
       {/* 3. INVOICE CATEGORY TABS */}

@@ -42,11 +42,17 @@ public class RentalContractService {
     @org.springframework.beans.factory.annotation.Autowired private RoomRealtime realtimeRooms;
     @org.springframework.beans.factory.annotation.Autowired private RoomDepositReservations reservations;
     @org.springframework.beans.factory.annotation.Autowired private RealtimeOutbox realtime;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher renewalEvents;
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
     private PropertyGroupLifecycleService propertyGroupLifecycle;
     private void contractChanged(RentalContract contract) {
+        contractChanged(contract,true);
+    }
+    private void contractChanged(RentalContract contract,boolean syncGroup) {
+        renewalEvents.publishEvent(new ContractRenewals.Changed(contract.getId()));
         realtime.record("contract.updated",contract.getId(),java.util.List.of("user:"+contract.getOwnerId()));
+        if(!syncGroup)return;
         try {
             propertyGroupLifecycle.syncContract(contract);
         } catch (Exception ex) {
@@ -99,7 +105,7 @@ public class RentalContractService {
                        ContractSource sourceType, Boolean externalSignedConfirmed, String contractNumber,
                        LocalDateTime uploadedAt, String ocrRawTranscript, List<DocumentSummary> documents,
                        SigningLink signingInvitation, ContractSigningOtp.LinkMode signingLinkMode,
-                       boolean managementOnly, RoomSheetManagementData.Metadata sheetMetadata) { }
+                       boolean managementOnly, RentalImportMetadata importMetadata) { }
 
     public record SignatureView(String name, Instant signedAt, String method,
                                 List<List<RentalContractSignatureRequest.SignaturePoint>> strokes) { }
@@ -310,6 +316,7 @@ public class RentalContractService {
         }
         room = lockedRooms.get(0);
         requireActiveProperty(room.getProperty());
+        reservations.checkEdit(room,"OCCUPIED");
 
         if (!roomId.equals(request.roomId())) {
             throw new BadRequestException("Hợp đồng không khớp phòng đang cập nhật.");
@@ -542,13 +549,22 @@ public class RentalContractService {
     }
 
     public RentalContract record(Room room, RentalContractRequest request, LocalDate startDate, LocalDate endDate) {
+        return recordInternal(room,request,startDate,endDate,false);
+    }
+    RentalContract recordRoster(Room room,RentalContractRequest request,LocalDate startDate,LocalDate endDate){
+        return recordInternal(room,request,startDate,endDate,true);
+    }
+    private RentalContract recordInternal(Room room,RentalContractRequest request,LocalDate startDate,LocalDate endDate,boolean roster){
+        reservations.checkEdit(room,"OCCUPIED");
         if (!request.reviewed()) {
             throw new BadRequestException("Vui lòng kiểm tra và xác nhận nội dung hợp đồng.");
         }
         validateAdditionalOccupants(request);
         validateLeaseRange(startDate, endDate);
-        requireInitialElectricityIfMetered(room, startDate, request.initialElectricityReading());
-        requireInitialWaterIfMetered(room, startDate, request.waterUnit(), request.initialWaterReading());
+        if(!roster){
+            requireInitialElectricityIfMetered(room, startDate, request.initialElectricityReading());
+            requireInitialWaterIfMetered(room, startDate, request.waterUnit(), request.initialWaterReading());
+        }
         var owner = room.getProperty().getOwner().getUserId();
         if (!contracts.findByRoomIdAndOwnerIdAndStatusIn(room.getRoomId(), owner, OPEN_STATUSES).isEmpty()) {
             throw new AppException("Phòng " + room.getRoomNumber() + " đã có hợp đồng đang quản lý. Tải lại để xem hợp đồng đã lưu.", HttpStatus.CONFLICT);
@@ -562,7 +578,8 @@ public class RentalContractService {
         c.setOwnerId(owner);
         c.setStatus(scheduled ? "SCHEDULED" : "ACTIVE");
         c.setSourceType(ContractSource.SYSTEM_CREATED);
-        c.setExternalSignedConfirmed(false);
+        // Roster imports attest an existing agreement without creating NestHub signatures.
+        c.setExternalSignedConfirmed(roster);
         c.setContractNumber(trimOrNull(request.contractNumber()));
         c.setPropertyName(room.getProperty().getName());
         c.setPropertyAddress(room.getProperty().getAddress());
@@ -577,7 +594,9 @@ public class RentalContractService {
         c.setInitialWaterReading(request.initialWaterReading());
         c.setDetailsJson(json.writeValueAsString(details));
         var saved = contracts.saveAndFlush(c);
-        contractChanged(saved);
+        // Bulk import must not send group emails before the entire workbook commits.
+        // Existing signing and messaging actions synchronize group access afterward.
+        contractChanged(saved,!roster);
         tenancies.attach(room, saved, request);
         if(reservations!=null)reservations.completeWhenOccupied(room);
         return saved;
@@ -663,89 +682,9 @@ public class RentalContractService {
         return email.charAt(0) + "•••" + email.substring(email.indexOf('@'));
     }
 
-    static String sheetLeaseKey(Room room, LocalDate start) {
-        return room.getRoomId() + ":" + start;
-    }
-
-    boolean alreadyImported(Room room, LocalDate start) {
-        return contracts.existsBySheetLeaseKey(sheetLeaseKey(room, start));
-    }
-
-    RoomSheetManagementData.Export exportToSheet(Room room) {
-        var active = contracts.findByRoomIdAndOwnerIdAndStatus(room.getRoomId(), room.getProperty().getOwner().getUserId(), "ACTIVE");
-        if (active.size() != 1) return null;
-        var contract = active.get(0);
-        if (contract.getSheetLeaseKey() != null || !Objects.equals(room.getLeaseStartDate(), contract.getStartDate())
-                || !Objects.equals(room.getLeaseEndDate(), contract.getEndDate())) return null;
-        var details = tenantDetails(contract);
-        if (details.tenantName() == null || details.tenantName().isBlank()) return null;
-        var electricity = contract.getInitialElectricityReading() != null ? contract.getInitialElectricityReading() : details.initialElectricityReading();
-        var water = contract.getInitialWaterReading() != null ? contract.getInitialWaterReading() : details.initialWaterReading();
-        return new RoomSheetManagementData.Export(contract.getId(), details, contract.getStartDate(), contract.getEndDate(), electricity, water);
-    }
-
-    void fillMissingSheetIdentity(Room room, RoomSheetManagementData.Draft draft) {
-        var primary = draft.primary();
-        if (primary.identity() == null) return;
-        var contract = contracts.findBySheetLeaseKeyAndOwnerIdAndStatus(sheetLeaseKey(room, draft.start()),
-                room.getProperty().getOwner().getUserId(), "ACTIVE").orElse(null);
-        if (contract == null) return;
-
-        var details = (ObjectNode) json.readTree(contract.getDetailsJson());
-        if (!details.path("tenantIdentity").asString("").isBlank()
-                || !primary.name().equalsIgnoreCase(details.path("tenantName").asString(""))) return;
-        var savedPhone = RoomTenancyService.phoneDigits(details.path("tenantPhone").asString(""));
-        if (!savedPhone.isEmpty() && !savedPhone.equals(RoomTenancyService.phoneDigits(primary.phone()))) return;
-
-        details.put("tenantIdentity", primary.identity());
-        contract.setDetailsJson(json.writeValueAsString(details));
-    }
-
-    void recordSheetManagement(Room room, RoomSheetManagementData.Draft draft) {
-        var property = room.getProperty();
-        var owner = property.getOwner();
-        var type = room.getRoomType();
-        var primary = draft.primary();
-        var details = json.createObjectNode();
-        details.put("roomId", room.getRoomId());
-        details.put("template", "SHEET_MANAGEMENT");
-        details.put("reviewed", false);
-        details.put("landlordName", owner.getFullName());
-        details.put("landlordPhone", owner.getPhoneNumber());
-        details.put("tenantName", primary.name());
-        details.put("tenantPhone", primary.phone());
-        details.put("tenantIdentity", primary.identity());
-        details.put("tenantAddress", primary.address());
-        details.put("tenantBirthDate", Objects.toString(primary.birthDate(), null));
-        details.put("occupantCount", draft.companions().size() + 1);
-        details.put("rent", room.getCustomPrice() == null ? type.getPrice() : room.getCustomPrice());
-        details.put("deposit", type.getDeposit());
-        details.put("electricityPrice", type.getElectricityPrice());
-        details.put("waterPrice", type.getWaterPrice());
-        details.put("internetPrice", type.getInternetPrice());
-        details.put("servicePrice", type.getServicePrice());
-        details.put("terms", RoomSheetManagementData.NOTICE);
-
-        var contract = new RentalContract();
-        contract.setRoomId(room.getRoomId());
-        contract.setOwnerId(owner.getUserId());
-        contract.setStatus("ACTIVE");
-        contract.setPropertyName(property.getName());
-        contract.setPropertyAddress(property.getAddress());
-        contract.setRoomNumber(room.getRoomNumber());
-        contract.setStartDate(draft.start());
-        contract.setEndDate(draft.end());
-        contract.setSheetLeaseKey(sheetLeaseKey(room, draft.start()));
-        contract.setDetailsJson(json.writeValueAsString(details));
-        contract.setSheetMetadataJson(json.writeValueAsString(new RoomSheetManagementData.Metadata(
-                primary.email(), primary.emergencyPhone(), draft.electricity(), draft.water(), draft.meterDate())));
-        tenancies.attachSheetManagement(room, contracts.saveAndFlush(contract), draft);
-        contractChanged(contract);
-    }
-
-    static RoomSheetManagementData.Metadata sheetMetadata(RentalContract contract, ObjectMapper json) {
+    static RentalImportMetadata importMetadata(RentalContract contract, ObjectMapper json) {
         return contract == null || contract.getSheetMetadataJson() == null ? null
-                : json.readValue(contract.getSheetMetadataJson(), RoomSheetManagementData.Metadata.class);
+                : json.readValue(contract.getSheetMetadataJson(), RentalImportMetadata.class);
     }
     @Transactional
     public LocalSigningLink createLocalSigningLink(Long id, String origin, String remoteAddress) {
@@ -913,7 +852,8 @@ public class RentalContractService {
     }
 
     private Integer authorizeTenantLink(RentalContract contract, RentalContractRequest details, boolean local) {
-        if (contract.effectiveSourceType() == ContractSource.EXTERNAL_UPLOADED) throw unavailableSigningLink();
+        if (contract.effectiveSourceType() == ContractSource.EXTERNAL_UPLOADED
+                || Boolean.TRUE.equals(contract.getExternalSignedConfirmed())) throw unavailableSigningLink();
         if (!local && signingLinkIssuedAt(contract) == null) return requireTenant(contract, details);
         if (contract.getOwnerSignatureJson() == null || contract.getSigningLinkExpiresAt() == null
                 || !contract.getSigningLinkExpiresAt().isAfter(Instant.now())
@@ -960,6 +900,9 @@ public class RentalContractService {
     }
 
     private void requireSystemContract(RentalContract contract) {
+        if (contract.effectiveSourceType() == ContractSource.SYSTEM_CREATED && Boolean.TRUE.equals(contract.getExternalSignedConfirmed())) {
+            throw new AppException("Chủ trọ đã xác nhận hai bên ký hợp đồng trước khi nhập danh sách người thuê.", HttpStatus.CONFLICT);
+        }
         if (contract.effectiveSourceType() == ContractSource.EXTERNAL_UPLOADED) {
             throw new AppException("Hợp đồng tải lên từ bên ngoài không sử dụng chữ ký điện tử của NestHub.", HttpStatus.CONFLICT);
         }
@@ -973,7 +916,7 @@ public class RentalContractService {
 
     private void requireActive(RentalContract contract) {
         if (contract.getSheetLeaseKey() != null) {
-            throw new AppException("Hợp đồng tạm từ Google Sheets chỉ dùng để quản lý.", HttpStatus.CONFLICT);
+            throw new AppException("Hợp đồng quản lý đã nhập trước đây chỉ dùng để quản lý.", HttpStatus.CONFLICT);
         }
         if (!OPEN_STATUSES.contains(contract.getStatus())) {
             throw new AppException("Hợp đồng đã kết thúc và không thể ký thêm.", HttpStatus.CONFLICT);
@@ -1082,9 +1025,10 @@ public class RentalContractService {
                         ? new SigningLink(maskEmail(contract.getSigningLinkEmail()), contract.getSigningLinkExpiresAt(),
                                 signingLinkIssuedAt(contract).plusSeconds(60))
                         : null,
-                includeOwnerPrivateFields ? signingOtp.linkMode() : null,
+                !includeOwnerPrivateFields ? null : Boolean.TRUE.equals(contract.getExternalSignedConfirmed())
+                        ? ContractSigningOtp.LinkMode.UNAVAILABLE : signingOtp.linkMode(),
                 contract.getSheetLeaseKey() != null,
-                includeOwnerPrivateFields ? sheetMetadata(contract, json) : null
+                includeOwnerPrivateFields ? importMetadata(contract, json) : null
         );
     }
 }

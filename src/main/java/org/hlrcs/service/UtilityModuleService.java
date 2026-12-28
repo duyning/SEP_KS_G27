@@ -2,6 +2,7 @@ package org.hlrcs.service;
 
 import lombok.RequiredArgsConstructor;
 import org.hlrcs.dto.request.RentalContractRequest;
+import org.hlrcs.dto.request.RoomStatusRequest;
 import org.hlrcs.dto.request.UtilityModuleRequest;
 import org.hlrcs.entity.*;
 import org.hlrcs.entity.PropertyUtilityConfig.WaterCalculationMethod;
@@ -203,7 +204,8 @@ public class UtilityModuleService {
             LocalDate limit,
             boolean handover,
             String roomState,
-            String issue
+            String issue,
+            CalendarCharges.Term term
     ) {}
 
     private record Scope(
@@ -296,6 +298,9 @@ public class UtilityModuleService {
             ResolvedPrevious prev = resolvePreviousReading(scope, target, row, UtilityType.ELECTRICITY);
             if (prev.reading() == null) {
                 throw invalid(roomNo, "Thiếu chỉ số điện ban đầu. Hãy thiết lập chỉ số ban đầu trước khi ghi.");
+            }
+            if (prev.date() != null && readOn.isBefore(prev.date())) {
+                throw invalid(roomNo, "Ngày ghi điện không được trước ngày ghi chỉ số đầu kỳ.");
             }
             if (entry.currentReading().compareTo(prev.reading()) < 0) {
                 throw invalid(roomNo, "Chỉ số điện mới (" + entry.currentReading().stripTrailingZeros().toPlainString()
@@ -403,6 +408,9 @@ public class UtilityModuleService {
                 if (prev.reading() == null) {
                     throw invalid(roomNo, "Thiếu chỉ số nước ban đầu. Hãy thiết lập chỉ số ban đầu trước khi ghi.");
                 }
+                if (prev.date() != null && readOn.isBefore(prev.date())) {
+                    throw invalid(roomNo, "Ngày ghi nước không được trước ngày ghi chỉ số đầu kỳ.");
+                }
                 if (entry.currentReading().compareTo(prev.reading()) < 0) {
                     throw invalid(roomNo, "Chỉ số nước mới (" + entry.currentReading().stripTrailingZeros().toPlainString()
                             + ") không được nhỏ hơn chỉ số cũ (" + prev.reading().stripTrailingZeros().toPlainString() + ").");
@@ -413,9 +421,9 @@ public class UtilityModuleService {
                 amount = waterConsumption.max(terms.minimum()).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
             } else if (method == WaterCalculationMethod.PER_PERSON) {
                 occupantSnapshot = countActiveOccupants(target, readOn);
-                amount = BigDecimal.valueOf(occupantSnapshot).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
+                amount = target.term().fixedWater(scope.month(), unitPrice, occupantSnapshot);
             } else {
-                amount = unitPrice.setScale(0, RoundingMode.HALF_UP);
+                amount = target.term().fixedWater(scope.month(), unitPrice, 1);
             }
 
             if (row == null) {
@@ -536,88 +544,164 @@ public class UtilityModuleService {
         );
     }
 
-    /**
-     * Records & finalizes the outgoing tenant's final electricity reading upon room checkout when provided.
-     * Ensures checkout consumption belongs strictly to the outgoing tenancy and never leaks to the next tenant.
-     */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void finalizeCheckoutElectricityIfPossible(Room room, RoomTenancy closedLease, LocalDate checkoutDate, BigDecimal finalReading) {
-        if (closedLease == null || finalReading == null || checkoutDate == null) return;
-        Integer ownerId = room.getProperty().getOwner().getUserId();
-        Integer propertyId = room.getProperty().getPropertyId();
-        YearMonth month = YearMonth.from(checkoutDate);
-        Scope scope = loadScope(propertyId, month, ownerId, UtilityType.ELECTRICITY);
-        Target target = scope.targets().stream()
-                .filter(t -> closedLease.getId().equals(t.tenancyId()))
-                .findFirst().orElse(null);
-        if (target == null) return;
+    public record CheckoutReadings(Integer roomId, BigDecimal previousElectricityReading,
+                                   boolean waterMetered, BigDecimal previousWaterReading) {}
 
+    List<CheckoutReadings> checkoutReadings(Integer propertyId, Integer ownerId, LocalDate date) {
+        if (date.isAfter(RoomTenancyService.today())) throw new BadRequestException("Ngày trả phòng không được sau hôm nay.");
+        Scope scope = loadScope(propertyId, YearMonth.from(date), ownerId, null, date);
+        return scope.targets().stream()
+                .filter(t -> t.lease() != null && t.lease().closedDate() == null && !t.from().isAfter(date))
+                .map(t -> checkoutReadings(scope, t)).toList();
+    }
+
+    private CheckoutReadings checkoutReadings(Scope scope, Target target) {
+        var details = contractDetails(scope, target);
+        var unit = details == null ? null : WaterCalculationMethod.fromContractUnit(details.waterUnit());
+        if (unit == null && (details == null || details.waterUnit() == null || details.waterUnit().isBlank())) {
+            unit = scope.activeConfig() == null ? null : scope.activeConfig().getWaterCalculationMethod();
+            if (unit == null) unit = target.room().getRoomType().getWaterCalculationMethod();
+        }
+        boolean metered = unit == WaterCalculationMethod.METER_BASED;
+        return new CheckoutReadings(target.room().getRoomId(), checkoutStart(scope, target, UtilityType.ELECTRICITY),
+                metered, metered ? checkoutStart(scope, target, UtilityType.WATER) : null);
+    }
+
+    private BigDecimal checkoutStart(Scope scope, Target target, UtilityType type) {
+        boolean power = type == UtilityType.ELECTRICITY;
+        var current = findStored(scope, target);
+        if (current != null && (power ? current.effectiveElectricityStatus() == ReadingStatus.FINALIZED
+                : current.effectiveWaterStatus() == ReadingStatus.FINALIZED && current.getWaterMode() == WaterMode.METER)) {
+            return power ? current.getElectricityStart() : current.getWaterStart();
+        }
+        // A fresh handover or replacement takes precedence over a different meter's end reading.
+        var resolved = resolvePreviousReading(scope, target, current, type);
+        if (resolved.date() != null && !resolved.date().isBefore(scope.month().atDay(1))
+                && !resolved.date().isAfter(target.limit())) return resolved.reading();
+        var previousMonth = scope.month().minusMonths(1).atDay(1);
+        if (target.tenancyId() != null) {
+            for (var row : scope.readings()) {
+                if (!target.tenancyId().equals(row.getTenancyId()) || !previousMonth.equals(row.getBillingMonth())) continue;
+                if (power && row.effectiveElectricityStatus() != ReadingStatus.UNRECORDED) return row.getElectricityEnd();
+                if (!power && row.effectiveWaterStatus() != ReadingStatus.UNRECORDED && row.getWaterMode() == WaterMode.METER)
+                    return row.getWaterEnd();
+            }
+        }
+        // An explicitly dated baseline from last month is valid. Older readings must not span a missing month.
+        return resolved.date() != null && !resolved.date().isBefore(previousMonth)
+                && !resolved.date().isAfter(target.limit()) ? resolved.reading() : null;
+    }
+
+    private BigDecimal confirmedStart(String utility, BigDecimal known, BigDecimal supplied, BigDecimal end) {
+        if (end == null) throw new BadRequestException("Hãy nhập chỉ số " + utility + " khi trả phòng.");
+        if (known != null && supplied != null && known.compareTo(supplied) != 0)
+            throw new BadRequestException("Chỉ số " + utility + " đã thay đổi. Hãy mở lại màn hình trả phòng để kiểm tra.");
+        var start = known != null ? known : supplied;
+        if (start == null || start.signum() < 0)
+            throw new BadRequestException("Hãy nhập chỉ số " + utility + " tháng trước.");
+        if (end.compareTo(start) < 0)
+            throw new BadRequestException("Chỉ số " + utility + " khi trả phòng không được nhỏ hơn chỉ số đầu kỳ.");
+        return start;
+    }
+
+    void finalizeCheckouts(Integer propertyId, Integer ownerId, LocalDate date, List<RoomTenancy> leases,
+                           Map<Integer, RoomStatusRequest.Handover> handovers) {
+        var pending = leases.stream().collect(Collectors.toMap(RoomTenancy::getId, Function.identity()));
+        var scope = loadScope(propertyId, YearMonth.from(date), ownerId, null, date);
+        var billedWater = bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(
+                        ownerId, propertyId, date.withDayOfMonth(1)).stream()
+                .filter(b -> b.getIssuedAt() != null && !b.isCancelled() && b.effectiveIncludesWater())
+                .map(RoomBill::getTenancyId).collect(Collectors.toSet());
+        for (var target : scope.targets()) {
+            var lease = pending.remove(target.tenancyId());
+            if (lease == null) continue;
+            var values = handovers.get(lease.getRoomId());
+            try {
+                var known = checkoutReadings(scope, target);
+                var electricity = confirmedStart("điện", known.previousElectricityReading(),
+                        values.previousElectricityReading(), lease.getFinalElectricityReading());
+                finalizeElectricity(scope, target, date, lease.getFinalElectricityReading(), electricity);
+                if (known.waterMetered()) {
+                    var water = confirmedStart("nước", known.previousWaterReading(),
+                            values.previousWaterReading(), lease.getFinalWaterReading());
+                    finalizeWater(scope, target, date, lease.getFinalWaterReading(), water);
+                } else {
+                    lease.setFinalWaterReading(null);
+                    // An early checkout shortens even a previously recorded flat fee. Keep issued amounts intact.
+                    var row = findStored(scope, target);
+                    if (!billedWater.contains(lease.getId()) && row != null) {
+                        if (row.effectiveWaterStatus() == ReadingStatus.UNRECORDED) {
+                            var terms = waterTerms(scope, target);
+                            if (terms == null || terms.method() == WaterCalculationMethod.METER_BASED) continue;
+                            row.setWaterMode(terms.method().toLegacyMode());
+                            row.setWaterRate(terms.unitPrice());
+                            row.setOccupantCount(terms.method() == WaterCalculationMethod.PER_PERSON
+                                    ? countActiveOccupants(target, date) : null);
+                        }
+                        if (row.getWaterMode() == WaterMode.METER) continue;
+                        int units = row.getWaterMode() == WaterMode.PER_PERSON
+                                ? Objects.requireNonNullElse(row.getOccupantCount(), 0) : 1;
+                        row.setWaterAmount(target.term().fixedWater(scope.month(), row.getWaterRate(), units));
+                        row.setWaterReadOn(date);
+                        row.setWaterStatus(ReadingStatus.FINALIZED);
+                        row.setWaterFinalizedAt(Instant.now());
+                        readings.saveAndFlush(row);
+                        readingChanged(row);
+                    }
+                }
+            } catch (BadRequestException error) {
+                throw new BadRequestException("Phòng " + target.room().getRoomNumber() + " · " + error.getMessage());
+            }
+        }
+        if (!pending.isEmpty()) throw new BadRequestException("Không tìm thấy đợt thuê tại ngày trả phòng. Hãy kiểm tra lại ngày.");
+    }
+
+    private void finalizeElectricity(Scope scope, Target target, LocalDate checkoutDate, BigDecimal finalReading, BigDecimal startReading) {
         RoomUtilityReading row = findStored(scope, target);
+        if (row != null && row.effectiveElectricityStatus() != ReadingStatus.UNRECORDED
+                && row.getElectricityEnd() != null && finalReading.compareTo(row.getElectricityEnd()) < 0) {
+            throw new BadRequestException("Chỉ số điện bàn giao thấp hơn chỉ số đã ghi trong kỳ.");
+        }
         if (row != null && row.effectiveElectricityStatus() == ReadingStatus.FINALIZED) {
             return;
         }
-        ResolvedPrevious prev = resolvePreviousReading(scope, target, row, UtilityType.ELECTRICITY);
-        if (prev.reading() == null) {
-            return;
-        }
-        if (finalReading.compareTo(prev.reading()) < 0) {
-            throw new BadRequestException("Chỉ số điện cuối khi trả phòng (" + finalReading.stripTrailingZeros().toPlainString()
-                    + " kWh) không được nhỏ hơn chỉ số đầu kỳ (" + prev.reading().stripTrailingZeros().toPlainString() + " kWh).");
-        }
         ElectricityTerms terms = electricityTerms(scope, target);
-        if (terms == null) return;
-        BigDecimal unitPrice = terms.unitPrice();
+        BigDecimal unitPrice = terms == null ? BigDecimal.ZERO : terms.unitPrice();
         if (row == null) {
-            row = materializeReading(scope, target, ownerId, month, checkoutDate);
+            row = materializeReading(scope, target, target.room().getProperty().getOwner().getUserId(), scope.month(), checkoutDate);
         }
-        BigDecimal consumption = finalReading.subtract(prev.reading());
+        BigDecimal consumption = finalReading.subtract(startReading);
         BigDecimal amount = consumption.multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
         row.setPeriodStart(target.from());
         row.setReadOn(checkoutDate);
         row.setElectricityReadOn(checkoutDate);
-        row.setElectricityStart(prev.reading());
+        row.setElectricityStart(startReading);
         row.setElectricityEnd(finalReading);
         row.setElectricityRate(unitPrice);
         row.setElectricityConsumption(consumption);
         row.setElectricityAmount(amount);
-        row.setElectricityStatus(ReadingStatus.FINALIZED);
-        row.setElectricityFinalizedAt(Instant.now());
+        row.setElectricityStatus(terms == null ? ReadingStatus.SAVED : ReadingStatus.FINALIZED);
+        row.setElectricityFinalizedAt(terms == null ? null : Instant.now());
         readings.saveAndFlush(row);
         readingChanged(row);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void finalizeCheckoutWaterIfPossible(Room room, RoomTenancy closedLease, LocalDate checkoutDate, BigDecimal finalReading) {
-        if (closedLease == null || finalReading == null || checkoutDate == null) return;
-        Integer ownerId = room.getProperty().getOwner().getUserId();
-        Integer propertyId = room.getProperty().getPropertyId();
-        YearMonth month = YearMonth.from(checkoutDate);
-        Scope scope = loadScope(propertyId, month, ownerId, UtilityType.WATER);
-        Target target = scope.targets().stream()
-                .filter(t -> closedLease.getId().equals(t.tenancyId()))
-                .findFirst().orElse(null);
-        if (target == null) return;
+    private void finalizeWater(Scope scope, Target target, LocalDate checkoutDate, BigDecimal finalReading, BigDecimal startReading) {
         WaterTerms terms = waterTerms(scope, target);
-        if (terms == null || terms.method() != WaterCalculationMethod.METER_BASED) return;
-
         RoomUtilityReading row = findStored(scope, target);
+        if (row != null && row.effectiveWaterStatus() != ReadingStatus.UNRECORDED
+                && row.getWaterEnd() != null && finalReading.compareTo(row.getWaterEnd()) < 0) {
+            throw new BadRequestException("Chỉ số nước bàn giao thấp hơn chỉ số đã ghi trong kỳ.");
+        }
         if (row != null && row.effectiveWaterStatus() == ReadingStatus.FINALIZED) {
             return;
         }
-        ResolvedPrevious prev = resolvePreviousReading(scope, target, row, UtilityType.WATER);
-        if (prev.reading() == null) {
-            return;
-        }
-        if (finalReading.compareTo(prev.reading()) < 0) {
-            throw new BadRequestException("Chỉ số nước cuối khi trả phòng (" + finalReading.stripTrailingZeros().toPlainString()
-                    + " m³) không được nhỏ hơn chỉ số đầu kỳ (" + prev.reading().stripTrailingZeros().toPlainString() + " m³).");
-        }
-        BigDecimal unitPrice = terms.unitPrice();
+        BigDecimal unitPrice = terms == null ? BigDecimal.ZERO : terms.unitPrice();
         if (row == null) {
-            row = materializeReading(scope, target, ownerId, month, checkoutDate);
+            row = materializeReading(scope, target, target.room().getProperty().getOwner().getUserId(), scope.month(), checkoutDate);
         }
-        BigDecimal consumption = finalReading.subtract(prev.reading());
-        BigDecimal amount = consumption.max(terms.minimum()).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal consumption = finalReading.subtract(startReading);
+        BigDecimal amount = consumption.max(terms == null ? BigDecimal.ZERO : terms.minimum()).multiply(unitPrice).setScale(0, RoundingMode.HALF_UP);
 
         row.setPeriodStart(target.from());
         if (row.effectiveElectricityStatus() == ReadingStatus.UNRECORDED) {
@@ -625,13 +709,13 @@ public class UtilityModuleService {
         }
         row.setWaterReadOn(checkoutDate);
         row.setWaterMode(WaterMode.METER);
-        row.setWaterStart(prev.reading());
+        row.setWaterStart(startReading);
         row.setWaterEnd(finalReading);
         row.setWaterConsumption(consumption);
         row.setWaterRate(unitPrice);
         row.setWaterAmount(amount);
-        row.setWaterStatus(ReadingStatus.FINALIZED);
-        row.setWaterFinalizedAt(Instant.now());
+        row.setWaterStatus(terms == null ? ReadingStatus.SAVED : ReadingStatus.FINALIZED);
+        row.setWaterFinalizedAt(terms == null ? null : Instant.now());
         readings.saveAndFlush(row);
         readingChanged(row);
     }
@@ -694,10 +778,14 @@ public class UtilityModuleService {
     // ===================== INTERNAL BUILDERS =====================
 
     private Scope loadScope(Integer propertyId, YearMonth month, Integer ownerId, UtilityType utilityType) {
+        return loadScope(propertyId, month, ownerId, utilityType, RoomTenancyService.today());
+    }
+
+    // A checkout shares one inventory and both meter histories, limited to the actual checkout date.
+    private Scope loadScope(Integer propertyId, YearMonth month, Integer ownerId, UtilityType utilityType, LocalDate today) {
         Property property = properties.findById(propertyId)
                 .filter(p -> p.getOwner().getUserId().equals(ownerId))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà trọ của bạn."));
-        LocalDate today = RoomTenancyService.today();
         List<Room> inventory = rooms.findByProperty_PropertyIdAndProperty_Owner_UserIdOrderByRoomNumberAsc(propertyId, ownerId);
         PropertyUtilityConfig activeConfig = configService.resolveForMonth(propertyId, ownerId, month).orElse(null);
 
@@ -722,6 +810,7 @@ public class UtilityModuleService {
         LocalDate last = month.plusMonths(1).atDay(1);
         List<RoomUtilityReading> stored = new ArrayList<>(
                 readings.findByOwnerIdAndRoomIdInAndBillingMonthBetween(ownerId, ids, first, last));
+        var finalizedWater = CalendarCharges.finalizedWater(stored);
         Map<Long, LocalDate> closedDates = new HashMap<>();
         List<Target> targets = new ArrayList<>();
 
@@ -735,7 +824,7 @@ public class UtilityModuleService {
                     .sorted(Comparator.comparing(RoomTenancyService.Tenancy::startDate)
                             .thenComparing(lease -> lease.closedDate() == null ? LocalDate.MAX : lease.closedDate()))
                     .toList();
-            targets.addAll(buildTargets(room, leases, month, today));
+            targets.addAll(buildTargets(room, leases, month, today, finalizedWater));
         }
 
         List<Long> tenancyIds = targets.stream().map(Target::tenancyId).filter(Objects::nonNull).distinct().toList();
@@ -747,13 +836,14 @@ public class UtilityModuleService {
             }
         }
 
-        Map<Integer, List<RoomUtilityMeterBaseline>> baselinesByRoom = baselines
-                .findByOwnerIdAndRoomIdInAndUtilityTypeOrderByEffectiveDateDescIdDesc(ownerId, ids, utilityType)
+        Map<Integer, List<RoomUtilityMeterBaseline>> baselinesByRoom = (utilityType == null
+                ? baselines.findByOwnerIdAndRoomIdInOrderByEffectiveDateDescIdDesc(ownerId, ids)
+                : baselines.findByOwnerIdAndRoomIdInAndUtilityTypeOrderByEffectiveDateDescIdDesc(ownerId, ids, utilityType))
                 .stream()
                 .collect(Collectors.groupingBy(RoomUtilityMeterBaseline::getRoomId));
 
         Map<Long, RoomBill> billsByTenancy = new HashMap<>();
-        for (RoomBill b : bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(ownerId, propertyId, month.atDay(1))) {
+        if (utilityType != null) for (RoomBill b : bills.findByOwnerIdAndPropertyIdAndBillingMonthOrderByRoomNumberAscIdDesc(ownerId, propertyId, month.atDay(1))) {
             boolean usesThisUtility = utilityType == UtilityType.ELECTRICITY
                     ? b.effectiveIncludesElectricity()
                     : b.effectiveIncludesWater();
@@ -765,7 +855,8 @@ public class UtilityModuleService {
         return new Scope(property, month, today, targets, contractById, tenancyById, savedByRoom, closedDates, stored, baselinesByRoom, billsByTenancy, activeConfig);
     }
 
-    private List<Target> buildTargets(Room room, List<RoomTenancyService.Tenancy> leases, YearMonth month, LocalDate today) {
+    private List<Target> buildTargets(Room room, List<RoomTenancyService.Tenancy> leases, YearMonth month, LocalDate today,
+                                 java.util.Set<CalendarCharges.WaterPeriod> finalizedWater) {
         List<Target> result = new ArrayList<>();
         LocalDate first = month.atDay(1);
         LocalDate last = month.atEndOfMonth();
@@ -795,14 +886,14 @@ public class UtilityModuleService {
                 issue = null;
             }
             Long tenancyId = lease.key().startsWith("t-") ? Long.valueOf(lease.key().substring(2)) : null;
-            result.add(new Target(room, lease, tenancyId, from, until, limit, closed != null && closed.equals(until), roomState, issue));
+            result.add(new Target(room, lease, tenancyId, from, until, limit, closed != null && closed.equals(until), roomState, issue, CalendarCharges.term(lease, leases, tenancyId, finalizedWater)));
         }
 
         if ("OCCUPIED".equals(room.getStatus())
                 && leases.stream().noneMatch(lease -> lease.closedDate() == null)
                 && (room.getLeaseStartDate() == null ? YearMonth.from(today).equals(month) : !room.getLeaseStartDate().isAfter(last))) {
             result.add(new Target(room, null, null, null, null, null, false, "MISSING_TENANCY",
-                    "Bổ sung hồ sơ đợt thuê và hợp đồng để ghi chỉ số."));
+                    "Bổ sung hồ sơ đợt thuê và hợp đồng để ghi chỉ số.", null));
         }
         return result;
     }
@@ -1038,11 +1129,14 @@ public class UtilityModuleService {
         BigDecimal amount = null;
         if (finalized) {
             amount = stored.getWaterAmount();
+            if (!metered && !scope.billsByTenancy().containsKey(target.tenancyId())) {
+                amount = target.term().fixedWater(scope.month(), stored.getWaterRate(), occupants == null ? 1 : occupants);
+            }
         } else if (active && terms != null) {
             amount = switch (method) {
                 case METER_BASED -> usage == null ? null : usage.max(terms.minimum()).multiply(terms.unitPrice());
-                case PER_PERSON -> BigDecimal.valueOf(activeOccupants).multiply(terms.unitPrice());
-                case FIXED_PER_ROOM -> terms.unitPrice();
+                case PER_PERSON -> target.term().fixedWater(scope.month(), terms.unitPrice(), activeOccupants);
+                case FIXED_PER_ROOM -> target.term().fixedWater(scope.month(), terms.unitPrice(), 1);
             };
             if (amount != null) amount = amount.setScale(0, RoundingMode.HALF_UP);
         }
@@ -1060,7 +1154,8 @@ public class UtilityModuleService {
         else status = "UNRECORDED";
         RoomBill billed = target.tenancyId() == null ? null : scope.billsByTenancy().get(target.tenancyId());
         return new WaterRow(room.getRoomId(), room.getRoomNumber(), room.getFloor(), lease.key(), primaryTenantName(lease),
-                target.from(), target.until(), target.limit(), target.handover(), target.roomState(), issue, status,
+                metered ? target.from() : target.term().waterFrom(scope.month()), metered ? target.until() : target.term().through(scope.month()),
+                target.limit(), target.handover(), target.roomState(), issue, status,
                 method, start, previous.source(), previous.sourceDetail(), previous.date(), contractCode,
                 previous.gapWarning(), previous.vacancyConsumption(), previous.previousTenantFinalReading(),
                 end, usage, occupants, activeOccupants, hasMidPeriodOccupantChange(target), activeOccupantNames(target, target.limit()),
@@ -1071,10 +1166,32 @@ public class UtilityModuleService {
     }
 
     private ResolvedPrevious resolvePreviousReading(Scope scope, Target target, RoomUtilityReading current, UtilityType utilityType) {
+        // Keep the opening reading confirmed at checkout even if the rate was missing at that time.
+        if (current != null && target.handover()) {
+            boolean power = utilityType == UtilityType.ELECTRICITY;
+            boolean recorded = power ? current.effectiveElectricityStatus() != ReadingStatus.UNRECORDED
+                    : current.effectiveWaterStatus() != ReadingStatus.UNRECORDED && current.getWaterMode() == WaterMode.METER;
+            var finalValue = power ? target.lease().finalElectricityReading() : target.lease().finalWaterReading();
+            var start = power ? current.getElectricityStart() : current.getWaterStart();
+            var end = power ? current.getElectricityEnd() : current.getWaterEnd();
+            if (recorded && start != null && end != null && finalValue != null && end.compareTo(finalValue) == 0) {
+                return new ResolvedPrevious(start, "HANDOVER", "Chỉ số đầu kỳ đã xác nhận khi trả phòng",
+                        null, formatContractCode(scope.contractById().get(target.lease().contractId())), null, null, null);
+            }
+        }
         if (utilityType == UtilityType.ELECTRICITY) {
             return resolvePreviousElectricity(scope, target, current);
         }
         return resolvePreviousWater(scope, target, current);
+    }
+
+    private ResolvedPrevious importedBaseline(BigDecimal reading, LocalDate recordedOn, LocalDate limit, String contractCode) {
+        String source = "Nguồn: Chỉ số ban đầu từ file người thuê";
+        if (recordedOn.isAfter(limit)) {
+            return new ResolvedPrevious(null, "NONE", source, recordedOn, contractCode,
+                    "Kỳ này kết thúc trước ngày ghi chỉ số trong file người thuê.", null, null);
+        }
+        return new ResolvedPrevious(reading, "CONTRACT_HANDOVER", source, recordedOn, contractCode, null, null, null);
     }
 
     private ResolvedPrevious resolvePreviousElectricity(Scope scope, Target target, RoomUtilityReading current) {
@@ -1102,6 +1219,7 @@ public class UtilityModuleService {
 
         // 2. Check meter replacement / adjustment scoped to this tenancy (never from an older tenancy)
         RoomUtilityMeterBaseline latestReplacement = scope.baselinesByRoom().getOrDefault(roomId, List.of()).stream()
+                .filter(b -> b.getUtilityType() == UtilityType.ELECTRICITY)
                 .filter(b -> b.getKind() != RoomUtilityMeterBaseline.Kind.INITIAL)
                 .filter(b -> b.getTenancyId() == null || Objects.equals(b.getTenancyId(), tenancyId))
                 .filter(b -> !b.getEffectiveDate().isBefore(leaseStart) && !b.getEffectiveDate().isAfter(limit))
@@ -1175,6 +1293,10 @@ public class UtilityModuleService {
         }
 
         if (handoverReading != null) {
+            LocalDate recordedOn = tenancyService.importedReadingDate(contract, true);
+            if (recordedOn != null && recordedOn.isAfter(leaseStart)) {
+                return importedBaseline(handoverReading, recordedOn, limit, contractCode);
+            }
             // Detect vacant-period consumption vs previous closed tenancy without charging it to the new tenant
             BigDecimal prevTenantFinal = findPreviousTenantFinalElectricity(scope, roomId, tenancyId, leaseStart);
             BigDecimal vacancyDelta = (prevTenantFinal != null && handoverReading.compareTo(prevTenantFinal) > 0)
@@ -1194,6 +1316,7 @@ public class UtilityModuleService {
 
         // 5. Fallback to tenancy-scoped INITIAL baseline (for legacy contracts supplemented via "Bổ sung chỉ số bàn giao")
         RoomUtilityMeterBaseline initialBaseline = scope.baselinesByRoom().getOrDefault(roomId, List.of()).stream()
+                .filter(b -> b.getUtilityType() == UtilityType.ELECTRICITY)
                 .filter(b -> b.getKind() == RoomUtilityMeterBaseline.Kind.INITIAL)
                 .filter(b -> {
                     if (b.getTenancyId() != null) {
@@ -1283,6 +1406,7 @@ public class UtilityModuleService {
 
         // 2. Check water meter replacement / adjustment scoped to this tenancy
         RoomUtilityMeterBaseline latestReplacement = scope.baselinesByRoom().getOrDefault(roomId, List.of()).stream()
+                .filter(b -> b.getUtilityType() == UtilityType.WATER)
                 .filter(b -> b.getKind() != RoomUtilityMeterBaseline.Kind.INITIAL)
                 .filter(b -> b.getTenancyId() == null || Objects.equals(b.getTenancyId(), tenancyId))
                 .filter(b -> !b.getEffectiveDate().isBefore(leaseStart) && !b.getEffectiveDate().isAfter(limit))
@@ -1348,6 +1472,10 @@ public class UtilityModuleService {
         }
 
         if (handoverReading != null) {
+            LocalDate recordedOn = tenancyService.importedReadingDate(contract, false);
+            if (recordedOn != null && recordedOn.isAfter(leaseStart)) {
+                return importedBaseline(handoverReading, recordedOn, limit, contractCode);
+            }
             BigDecimal prevTenantFinal = findPreviousTenantFinalWater(scope, roomId, tenancyId, leaseStart);
             BigDecimal vacancyDelta = (prevTenantFinal != null && handoverReading.compareTo(prevTenantFinal) > 0)
                     ? handoverReading.subtract(prevTenantFinal)
@@ -1366,6 +1494,7 @@ public class UtilityModuleService {
 
         // 5. Fallback to tenancy-scoped INITIAL baseline for water
         RoomUtilityMeterBaseline initialBaseline = scope.baselinesByRoom().getOrDefault(roomId, List.of()).stream()
+                .filter(b -> b.getUtilityType() == UtilityType.WATER)
                 .filter(b -> b.getKind() == RoomUtilityMeterBaseline.Kind.INITIAL)
                 .filter(b -> {
                     if (b.getTenancyId() != null) {

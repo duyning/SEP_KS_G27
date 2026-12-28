@@ -22,6 +22,7 @@ import {
 import { RoomStatusBadge } from '../../components/public-deposit/PublicDepositPrimitives.jsx';
 import {
   computePropertyOverview,
+  depositMethodAvailable,
   getRoomStatusMeta,
   groupRoomsByFloor,
   resolveDefaultOpenFloorKey,
@@ -256,7 +257,7 @@ function RoomDepositContent({ houseId }) {
       void load();
       return;
     }
-    if (chosenMethod === 'SEPAY_TRANSFER' && !transferEnabled) {
+    if (!depositMethodAvailable(chosenMethod, transferEnabled, currentSelected.deposit)) {
       setFormError('Chuyển khoản đang tạm dừng. Vui lòng chọn thanh toán tiền mặt.');
       return;
     }

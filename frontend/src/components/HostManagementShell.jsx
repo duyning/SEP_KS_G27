@@ -251,10 +251,15 @@ export function HostInlinePropertySelect({ properties = [], selectedPropertyId, 
   };
 
   return (
-    <label className="hm-prop-select" aria-label={`Chọn ${label.toLocaleLowerCase('vi')}`}>
+    <label className="hm-prop-select ui-focus-field">
       <Building2 size={15} className="hm-prop-select-icon" aria-hidden="true" />
       <span className="hm-prop-select-prefix">{label}:</span>
-      <select value={String(selected?.propertyId ?? '')} onChange={handleChange}>
+      <select
+        aria-label={`Chọn ${label.toLocaleLowerCase('vi')}`}
+        title={selected.name}
+        value={String(selected.propertyId)}
+        onChange={handleChange}
+      >
         {properties.map(item => (
           <option key={item.propertyId} value={String(item.propertyId)}>
             {item.name}

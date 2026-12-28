@@ -213,3 +213,12 @@ test('validates contract list envelope strictly and masks phone preview cleanly'
   assert.equal(contracts.maskPhoneForPreview('0987654321'), '098****321');
   assert.equal(contracts.maskPhoneForPreview(''), 'Chưa có SĐT');
 });
+
+test('confirmed prior agreements require no signing or invitations', () => {
+  const record = { ...baseRecord, externalSignedConfirmed: true };
+  const state = contracts.evaluateSignatureProgress(record);
+  assert.equal(state.canInviteTenant, false);
+  assert.equal(state.canOwnerSign, false);
+  assert.equal(state.signedCount, 2);
+  assert.match(contracts.buildContractHtmlDocument(record), /Đã ký theo thông tin chủ trọ cung cấp/);
+});

@@ -62,6 +62,18 @@ export function depositMoney(value) {
   return `${Number(value).toLocaleString('vi-VN')}\u00A0đ`;
 }
 
+export function depositMethodAvailable(method, transferEnabled, total) {
+  return method === 'CASH' || (transferEnabled && (method === 'SEPAY_TRANSFER' || (method === 'MIXED' && Number(total) > 1)));
+}
+
+export function splitDeposit(total, input) {
+  const value = input.trim();
+  if (!/^(?:[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)$/.test(value)) return null;
+  const cash = Number(value.replaceAll('.', ''));
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(cash) || cash <= 0 || cash >= total) return null;
+  return { cash, transfer: total - cash };
+}
+
 export function depositRoomName(number) {
   const raw = String(number ?? '').trim();
   if (!raw) return 'Phòng —';

@@ -6,6 +6,7 @@ import org.hlrcs.dto.request.RoomBillingRequest;
 import org.hlrcs.dto.response.ApiResponse;
 import org.hlrcs.service.BillingNotificationService;
 import org.hlrcs.service.RoomBillingService;
+import org.hlrcs.service.CheckoutSettlements;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,7 +20,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RoomBillingController {
     private final RoomBillingService billing;
+    private final CheckoutSettlements settlements;
     private final BillingNotificationService notifications;
+
+    @PostMapping("/settlements/{tenancyId}/approve")
+    public ApiResponse<CheckoutSettlements.Statement> approveSettlement(@PathVariable Long tenancyId,
+            @RequestParam Integer propertyId, @RequestBody CheckoutSettlements.Totals totals) {
+        return ApiResponse.success(settlements.approve(propertyId, tenancyId, totals));
+    }
 
     @GetMapping
     public ApiResponse<RoomBillingService.Ledger> list(@RequestParam Integer propertyId, @RequestParam String month) {

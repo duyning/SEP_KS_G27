@@ -14,6 +14,11 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
  await page.route('https://**/*',r=>r.abort());
  await page.route(base+'/api/**',r=>{const p=new URL(r.request().url()).pathname,ok=data=>r.fulfill({json:{success:true,data}});
   if(p==='/api/auth/me')return ok({userId:8,role:'ROOM_HOST',fullName:'Chủ trọ kiểm thử'});
+  if(p==='/api/live/session')return ok({enabled:false});
+  if(p==='/api/host/rooms/checkout-readings')return ok([
+   {roomId:1,previousElectricityReading:191,waterMetered:false},
+   {roomId:2,previousElectricityReading:20,previousWaterReading:12,waterMetered:true},
+  ]);
   if(p==='/api/host/rooms/publication'){
    const method=r.request().method(),body=r.request().postDataJSON();assert.equal(body.propertyId,4);
    if(method==='PATCH'){
@@ -26,22 +31,40 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
    if(fail){fail=false;return r.fulfill({status:500,json:{success:false,message:'Chưa lưu được, vui lòng thử lại.'}});}
    rooms=rooms.map(room=>({...room,publicVisible:body.roomIds.includes(room.roomId)}));return ok(rooms);
   }
-  assert.equal(r.request().method(),'GET','No unrelated writes');
+  assert.equal(r.request().method(),'GET','No unrelated writes to '+p);
   if(p==='/api/host/rooms')return ok({properties:[{propertyId:4,name:'Nhà trọ kiểm thử',status:active?'ACTIVE':'INACTIVE'}],pendingRegistrationCount:0,roomTypes,rooms:empty?[]:rooms});
   return ok({canRegister:true,items:[],total:0});
  });
+ const success=page.getByRole('dialog',{name:'Lưu thành công'});
+ const saveButton=page.getByRole('button',{name:'Lưu phòng công khai',exact:true});
+ const checkZoom=async dialog=>{
+  await page.evaluate(()=>document.documentElement.style.zoom='2');
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Dialog fits at 200%');
+  await page.evaluate(()=>document.documentElement.style.zoom='');
+ };
  for(const width of [375,768,1024,1440]){
   rooms=rooms.map(r=>({...r,publicVisible:false}));await page.setViewportSize({width,height:1000});
   await page.goto(base+'/host/rooms?propertyId=4&publication=1');await page.getByRole('heading',{name:'Chọn phòng công khai',exact:true}).waitFor();
   const first=page.getByRole('checkbox',{name:'Công khai phòng P.101',exact:true});await first.focus();await page.keyboard.press('Space');
-  fail=true;await page.getByRole('button',{name:'Lưu phòng công khai',exact:true}).click();await page.getByRole('alert').filter({hasText:'Chưa lưu được'}).waitFor();assert.ok(await first.isChecked());
-  await page.getByRole('button',{name:'Lưu phòng công khai',exact:true}).click();await page.getByRole('status').filter({hasText:'Đã lưu'}).waitFor();assert.deepEqual(rooms.map(r=>r.publicVisible),[true,false,false]);
+  fail=true;await saveButton.click();await page.getByRole('alert').filter({hasText:'Chưa lưu được'}).waitFor();assert.ok(await first.isChecked());
+  assert.equal(await success.count(),0);
+  await saveButton.click();await success.getByRole('status').filter({hasText:'Đã lưu 1 phòng công khai'}).waitFor();assert.deepEqual(rooms.map(r=>r.publicVisible),[true,false,false]);
+  assert.ok(await success.evaluate(el=>el.contains(document.activeElement)&&el.scrollWidth<=el.clientWidth+1));
+  await success.screenshot({path:path.join(output,'saved-'+width+'.png')});
+  if(width===1440)await checkZoom(success);
+  if(width===375)await success.getByRole('button',{name:'Tiếp tục chỉnh sửa'}).click();
+  else await page.keyboard.press('Escape');
+  await success.waitFor({state:'hidden'});
+  await page.waitForFunction(button=>document.activeElement===button,await saveButton.elementHandle());
   await page.reload();await first.waitFor();assert.ok(await first.isChecked());assert.equal(await page.getByRole('checkbox',{name:'Công khai phòng P.102',exact:true}).isChecked(),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.locator('.rp-page').screenshot({path:path.join(output,'publication-'+width+'.png')});
   if(width===1440){await page.evaluate(()=>document.documentElement.style.zoom='2');assert.ok(await page.locator('.rp-page').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'publication content fits at 200%');await page.evaluate(()=>document.documentElement.style.zoom='');}
-  await first.uncheck();await page.getByRole('button',{name:'Lưu phòng công khai',exact:true}).click();await page.getByRole('status').filter({hasText:'Đã ẩn tất cả'}).waitFor();assert.ok(rooms.every(r=>!r.publicVisible));
+  await first.uncheck();await saveButton.click();await success.getByRole('status').filter({hasText:'Đã ẩn tất cả'}).waitFor();assert.ok(rooms.every(r=>!r.publicVisible));
+  await success.getByRole('link',{name:'Xem danh sách phòng'}).click();
+  await page.waitForURL(base+'/host/rooms?propertyId=4');
+  await page.getByRole('checkbox',{name:'Chọn phòng P.101',exact:true}).waitFor();
  }
- empty=true;await page.reload();await page.getByRole('heading',{name:'Chưa có phòng để công khai'}).waitFor();assert.ok(await page.getByRole('button',{name:'Lưu phòng công khai',exact:true}).isDisabled());
+ empty=true;await page.goto(base+'/host/rooms?propertyId=4&publication=1');await page.getByRole('heading',{name:'Chưa có phòng để công khai'}).waitFor();assert.ok(await page.getByRole('button',{name:'Lưu phòng công khai',exact:true}).isDisabled());
  empty=false;active=false;await page.reload();await page.getByRole('heading',{name:'Chọn phòng công khai',exact:true}).waitFor();assert.ok(await page.getByRole('checkbox',{name:'Công khai phòng P.101',exact:true}).isDisabled());
 
  active=true;
@@ -90,6 +113,37 @@ const base=process.env.FRONTEND_URL||'http://127.0.0.1:5198';
   await tile(3).getByText('Công khai',{exact:true}).waitFor();
  }
  assert.equal(visibilityWrites.length,6);
+ rooms=[{...vacant,status:'OCCUPIED'},occupied];
+ for(const width of [375,768,1024,1440]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(base+'/host/rooms?propertyId=4');
+  await page.getByRole('checkbox',{name:'Chọn phòng P.101',exact:true}).check();
+  await page.getByRole('checkbox',{name:'Chọn phòng P.102',exact:true}).check();
+  await page.getByRole('button',{name:'Đổi trạng thái (2)'}).click();
+  const dialog=page.getByRole('dialog',{name:'Cập nhật trạng thái phòng'});
+  await dialog.getByLabel('Trạng thái mới').selectOption('VACANT');
+  const readings=dialog.getByRole('region',{name:'Chỉ số bàn giao'});
+  const electricity=readings.getByLabel('Điện khi trả (kWh)',{exact:true});
+  const water=readings.getByLabel('Nước khi trả (m³)',{exact:true});
+  await electricity.first().fill('1,23');await electricity.last().fill('25');await water.fill('abc');
+  // Measure within the scrolling form so focusing the first error can scroll it into view.
+  const positions=()=>readings.evaluate(node=>{
+   const top=node.getBoundingClientRect().top;
+   return [...node.querySelectorAll('input'),node].map(el=>Math.round(el.getBoundingClientRect().bottom-top));
+  });
+  const before=await positions();
+  if(width>=768)assert.equal(before[0],before[1]);
+  await dialog.getByRole('button',{name:'Xác nhận trả phòng (2)'}).click();
+  await readings.getByRole('alert').filter({hasText:'Chỉ số khi trả'}).waitFor();
+  assert.equal(await readings.getByRole('alert').count(),2);
+  assert.deepEqual(await positions(),before,'Checkout fields must stay in place after validation');
+  await dialog.screenshot({path:path.join(output,'checkout-errors-'+width+'.png')});
+  if(width===1440)await checkZoom(dialog);
+  await electricity.first().fill('192');await water.fill('15');
+  assert.equal(await readings.getByRole('alert').count(),0);
+  assert.deepEqual(await positions(),before,'Clearing errors must preserve the layout');
+  await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS publication page at four widths, bulk visibility and retry at mobile and desktop widths, with no unrelated writes. Mock API only.');
+ console.log('PASS publication dialog, retry, navigation, bulk visibility and stable checkout fields. Mock API only.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

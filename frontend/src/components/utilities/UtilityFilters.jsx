@@ -28,7 +28,7 @@ export default function UtilityFilters({
   return (
     <section className="ut-compact-filter-bar" aria-label="Tìm kiếm và lọc phòng">
       <div className="ut-compact-filter-left">
-        <div className="ut-search-field">
+        <label className="ut-search-field ui-focus-field">
           <Search size={15} aria-hidden="true" />
           <input
             type="search"
@@ -37,7 +37,7 @@ export default function UtilityFilters({
             value={search}
             onChange={e => onSearchChange(e.target.value)}
           />
-        </div>
+        </label>
 
         <select
           className="ut-compact-select"

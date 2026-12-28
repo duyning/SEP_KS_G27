@@ -4,6 +4,7 @@ import type {
   BillingDetail,
   BillingDraftPayload,
   BillingLedger,
+  CheckoutStatement,
   BillingPaymentPayload,
   BillingSchedulePayload,
 } from './room-billing';
@@ -20,6 +21,13 @@ function validateLedger(data: unknown): BillingLedger {
     throw new HostError('Dữ liệu phiếu thu và công nợ từ máy chủ không hợp lệ.');
   }
   return c as BillingLedger;
+}
+
+export function approveSettlement(propertyId: number, item: CheckoutStatement, token: string, signal: AbortSignal) {
+  return hostRequest<CheckoutStatement>(
+    `/host/room-billing/settlements/${item.tenancyId}/approve?propertyId=${propertyId}`,
+    token, signal, item.totals, 'POST'
+  );
 }
 
 export async function fetchBillingLedger(

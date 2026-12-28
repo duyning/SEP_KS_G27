@@ -1276,7 +1276,12 @@ class HostDashboardTests {
         var reloaded=json.readTree(hostGet(auth,"/rooms?propertyId="+property.getPropertyId()).body()).path("data").path("rooms");
         assertEquals("2027-11-14",reloaded.get(0).path("leaseEndDate").asString());
         payload.remove("contracts");
-        payload.put("status","VACANT");assertEquals(200,bulkRooms(auth,payload).statusCode());
+        payload.put("status","VACANT");
+        assertEquals(400,bulkRooms(auth,payload).statusCode());
+        payload.put("handovers",java.util.List.of(
+                Map.of("roomId",first,"previousElectricityReading",0,"previousWaterReading",0,"finalElectricityReading",100,"finalWaterReading",15),
+                Map.of("roomId",second,"previousElectricityReading",0,"previousWaterReading",0,"finalElectricityReading",110,"finalWaterReading",20)));
+        assertEquals(200,bulkRooms(auth,payload).statusCode());
         assertEquals(2,physicalRooms.countByProperty_PropertyIdAndStatus(property.getPropertyId(),"VACANT"));
         for(var id:java.util.List.of(first,second)){var room=physicalRooms.findById(id).orElseThrow();assertNull(room.getLeaseStartDate());assertNull(room.getLeaseEndDate());}
     }
@@ -1385,7 +1390,11 @@ class HostDashboardTests {
         var other=token(account(UserRole.ROOM_HOST));assertEquals(404,roomWrite(other,"PUT",id,values).statusCode());assertEquals(404,roomWrite(other,"DELETE",id,null).statusCode());
         bookings.save(Booking.builder().renter(account(UserRole.USER)).roomType(roomTypes.findById(typeId).orElseThrow()).status(BookingStatus.PENDING).scheduledDate(LocalDateTime.now().plusDays(1)).build());
         assertEquals("OCCUPIED",physicalRooms.findById(id).orElseThrow().getStatus());
-        values.put("status","VACANT");assertEquals(200,roomWrite(auth,"PUT",id,values).statusCode());assertEquals(200,roomWrite(auth,"DELETE",id,null).statusCode());assertFalse(physicalRooms.existsById(id));
+        values.put("status","VACANT");assertEquals(400,roomWrite(auth,"PUT",id,values).statusCode());
+        assertEquals("OCCUPIED",physicalRooms.findById(id).orElseThrow().getStatus());
+        assertEquals(200,bulkRooms(auth,Map.of("propertyId",property.getPropertyId(),"roomIds",java.util.List.of(id),"status","VACANT",
+                "handovers",java.util.List.of(Map.of("roomId",id,"previousElectricityReading",0,"previousWaterReading",0,"finalElectricityReading",150,"finalWaterReading",27)))).statusCode());
+        assertEquals(200,roomWrite(auth,"DELETE",id,null).statusCode());assertFalse(physicalRooms.existsById(id));
         assertEquals(0,json.readTree(hostGet(auth,"/room-types/"+typeId).body()).path("data").path("totalRooms").asInt());
     }
     private HttpResponse<String> roomTypeList(String token, String query) throws Exception {

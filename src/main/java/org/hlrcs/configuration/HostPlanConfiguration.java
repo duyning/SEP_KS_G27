@@ -16,7 +16,6 @@ public class HostPlanConfiguration implements WebMvcConfigurer {
    if(!(handler instanceof HandlerMethod method))return true;
    String controller=org.springframework.util.ClassUtils.getUserClass(method.getBeanType()).getSimpleName(),action=method.getMethod().getName();
    Feature feature=null;
-   if(controller.equals("HostRoomSheetController")&&!Set.of("disconnect","state").contains(action))feature=Feature.SHEET_SYNC;
    if(controller.equals("RoomDepositController")&&Set.of("inspect","select","setup","accounts","sync").contains(action))feature=Feature.ROOM_DEPOSIT;
    if(!Set.of("GET","HEAD","OPTIONS").contains(request.getMethod())){
     if(Set.of("UtilityModuleController","RoomUtilityController").contains(controller))feature=Feature.UTILITY_BILLING;

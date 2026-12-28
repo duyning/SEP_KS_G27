@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, MotionButton, MotionDialog } from './motion/MotionUI.jsx';
 import { hostApi } from '../services/host.js';
+import { CheckoutInputs, useCheckoutReadings } from './CheckoutInputs.jsx';
+import { prepareCheckout } from '../services/room-handover.js';
 import RentalContractEditor from './RentalContractEditor.jsx';
 import RentalContractPreview from './RentalContractPreview.jsx';
 import ExternalContractWizard from './ExternalContractWizard.jsx';
@@ -87,6 +89,8 @@ export default function RoomStatusModal({
 
   const isMulti = rooms.length > 1;
   const [status, setStatus] = useState(initialStatus || 'OCCUPIED');
+  const [readings, setReadings] = useState({});
+  const [showReadingErrors, setShowReadingErrors] = useState(false);
   const isVisibilityUpdate = status === 'PUBLIC' || status === 'PRIVATE';
   const makePublic = status === 'PUBLIC';
   const [method, setMethod] = useState(
@@ -417,10 +421,17 @@ export default function RoomStatusModal({
     });
   };
 
-  // Handle VACANT status update directly (no contract required)
+  const source = useCheckoutReadings(status === 'VACANT' ? propertyId : null);
+  const checkout = prepareCheckout(rooms.map(room => roomQueueState[room.roomId]?.updatedRoom || room), readings, source.hints || {});
+  const noCheckout = status === 'VACANT' && checkout.targets.length === 0;
   const submitUpdate = async event => {
     event.preventDefault();
-    if (request.current || busy) return;
+    if (request.current || busy || noCheckout || (status === 'VACANT' && !source.hints)) return;
+    if (status === 'VACANT' && Object.keys(checkout.errors).length) {
+      setShowReadingErrors(true);
+      requestAnimationFrame(() => form.current?.querySelector('.rsc-handover [aria-invalid="true"]')?.focus());
+      return;
+    }
 
     if (status === 'OCCUPIED') {
       if (!isMulti) {
@@ -451,16 +462,18 @@ export default function RoomStatusModal({
       const saved = await hostApi.updateRoomStatuses(
         {
           propertyId,
-          roomIds,
+          roomIds: checkout.targets.map(room => room.roomId),
           status: 'VACANT',
-          leaseStartDate: null,
-          leaseEndDate: null,
+          handovers: checkout.handovers,
         },
         controller.signal
       );
-      if (!controller.signal.aborted) onSaved(saved);
+      if (!controller.signal.aborted) onSaved(saved, `Đã lưu chỉ số bàn giao và kết thúc đợt thuê cho ${saved.length} phòng.`);
     } catch (error) {
-      if (!controller.signal.aborted) setFailure(error.message);
+      if (!controller.signal.aborted) {
+        setFailure(error.message);
+        requestAnimationFrame(() => form.current?.querySelector('.hr-error')?.scrollIntoView({block:'nearest'}));
+      }
     } finally {
       if (request.current === controller) request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -936,7 +949,7 @@ export default function RoomStatusModal({
     isVisibilityUpdate
       ? (makePublic ? 'Công khai phòng' : 'Đặt ở chế độ riêng tư')
       : status !== 'OCCUPIED'
-      ? 'Cập nhật trạng thái'
+      ? `Xác nhận trả phòng (${checkout.targets.length})`
       : selectedMethodObj
         ? selectedMethodObj.ctaLabel
         : 'Chọn hình thức hợp đồng';
@@ -967,7 +980,7 @@ export default function RoomStatusModal({
                   ? 'Mọi phòng chuyển sang Đang thuê bắt buộc phải liên kết hợp đồng hợp lệ trên NestHub.'
                   : isVisibilityUpdate
                     ? 'Cập nhật mức hiển thị cho các phòng đã chọn.'
-                    : 'Cập nhật tình trạng khai thác thực tế cho phòng đã chọn.'}
+                    : 'Ghi chỉ số bàn giao để kết thúc đợt thuê hôm nay.'}
               </p>
             </div>
           </div>
@@ -1002,7 +1015,7 @@ export default function RoomStatusModal({
                 </span>
                 {!isMulti && (
                   <span className={`rsc-status-chip ${rooms[0].status === 'OCCUPIED' ? 'is-occupied' : 'is-vacant'}`}>
-                    {rooms[0].status === 'OCCUPIED' ? 'Hiện tại: Đang thuê' : 'Hiện tại: Còn trống'}
+                    {rooms[0].status === 'OCCUPIED' ? 'Hiện tại: Đang thuê' : rooms[0].status === 'DEPOSITED' ? 'Hiện tại: Đã đặt cọc' : 'Hiện tại: Còn trống'}
                   </span>
                 )}
                 {!isMulti && rooms[0].missingContract && (
@@ -1049,6 +1062,7 @@ export default function RoomStatusModal({
                 disabled={busy}
                 onChange={e => {
                   setStatus(e.target.value);
+                  setShowReadingErrors(false);
                   setFailure('');
                 }}
               >
@@ -1241,24 +1255,40 @@ export default function RoomStatusModal({
                   </>
                 )}
               </motion.section>
+            ) : status === 'VACANT' ? (
+              <section className="rsc-handover" key="handover" aria-label="Chỉ số bàn giao">
+                <div className="rsc-info-banner">
+                  <Info size={16} aria-hidden="true"/>
+                  {noCheckout ? <span>Không có phòng đang thuê để trả. Các phòng đã chọn được giữ nguyên.</span> :
+                    <span>Nhập chỉ số bàn giao cho <strong>{checkout.targets.length} phòng đang thuê</strong>. Bổ sung chỉ số tháng trước nếu còn thiếu. Chỉ ghi nước khi thu theo m³.
+                      {rooms.length > checkout.targets.length && ` Giữ nguyên ${rooms.length-checkout.targets.length} phòng còn lại.`}
+                      {' '}Phòng đã có khách tiếp theo đặt cọc sẽ giữ trạng thái Đã đặt cọc sau khi trả.</span>}
+                </div>
+                {!noCheckout && !source.hints && <p role={source.error ? 'alert' : 'status'}>{source.error || 'Đang tải chỉ số đầu kỳ…'}</p>}
+                {source.hints && checkout.targets.map(room => (
+                  <fieldset key={room.roomId} disabled={busy}>
+                    <legend>Phòng {room.roomNumber} · {room.floor}</legend>
+                    <CheckoutInputs room={room} hint={source.hints[room.roomId]} values={readings[room.roomId]}
+                      errors={showReadingErrors ? checkout.errors : null}
+                      onChange={(key, value) => {
+                        setReadings(prev => ({...prev, [room.roomId]: {...prev[room.roomId], [key]:value}}));
+                        setFailure('');
+                      }}/>
+                  </fieldset>
+                ))}
+              </section>
             ) : (
               <motion.div
-                key={isVisibilityUpdate ? 'visibility-info' : 'vacant-info'}
+                key="visibility-info"
                 className="rsc-info-banner"
                 initial={{ opacity: 0, y: reduce ? 0 : 6 }}
                 animate={{ opacity: 1, y: 0, transition: reduce ? { duration: 0 } : transition.disclosure }}
                 exit={{ opacity: 0, transition: reduce ? { duration: 0 } : transition.dismiss }}
               >
                 <Info size={16} aria-hidden="true" />
-                {isVisibilityUpdate ? (
                   <span>{makePublic
                     ? 'Các phòng còn trống được công khai có thể xuất hiện trên trang tìm phòng.'
                     : 'Các phòng đã chọn sẽ được ẩn khỏi trang tìm phòng.'}</span>
-                ) : (
-                  <span>
-                    Phòng sẽ chuyển sang <strong>Còn trống</strong> và sẵn sàng đón khách thuê mới. Hợp đồng, hồ sơ đợt thuê và lịch sử công nợ/điện nước hiện tại sẽ được lưu giữ nguyên vẹn trong lịch sử.
-                  </span>
-                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -1291,7 +1321,7 @@ export default function RoomStatusModal({
             <MotionButton
               type="submit"
               className="p-button primary"
-              disabled={busy || checkingLandlordScan || (status === 'OCCUPIED' && !method)}
+              disabled={busy || noCheckout || (status === 'VACANT' && !source.hints) || checkingLandlordScan || (status === 'OCCUPIED' && !method)}
               aria-describedby={startsSystemContract && canScanLandlord && !manualLandlordEntry ? scanNoticeId : undefined}
             >
               {busy ? (

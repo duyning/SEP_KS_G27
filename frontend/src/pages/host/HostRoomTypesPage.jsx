@@ -429,7 +429,7 @@ export function RoomTypesContent({ data, propertyId, onRefresh, onCreated, onDel
             selectedPropertyId={property.propertyId}
           />
 
-          <label className="hm-search-box">
+          <label className="hm-search-box ui-focus-field">
             <Search size={15} aria-hidden="true" />
             <input
               aria-label="Tìm loại phòng"

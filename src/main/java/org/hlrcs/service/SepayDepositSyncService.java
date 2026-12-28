@@ -29,7 +29,7 @@ public class SepayDepositSyncService {
         }
     }
     public Object sync(int owner) {
-        if(!hostPlans.has(owner,HostPlanService.Feature.ROOM_DEPOSIT)&&!hostPlans.has(owner,HostPlanService.Feature.E_INVOICE)&&!bills.hasOutstandingInvoices(owner)&&!orders.existsByOwnerIdAndPaymentMethodAndCreatedAtAfter(owner,"SEPAY_TRANSFER",java.time.Instant.now().minusSeconds(86400))){connections.defer(owner,java.time.Instant.now().plusSeconds(3600));return sepay.summary(owner);}
+        if(!hostPlans.has(owner,HostPlanService.Feature.ROOM_DEPOSIT)&&!hostPlans.has(owner,HostPlanService.Feature.E_INVOICE)&&!bills.hasOutstandingInvoices(owner)&&!orders.existsByOwnerIdAndPaymentMethodInAndCreatedAtAfter(owner,java.util.List.of("SEPAY_TRANSFER","MIXED"),java.time.Instant.now().minusSeconds(86400))){connections.defer(owner,java.time.Instant.now().plusSeconds(3600));return sepay.summary(owner);}
         if(!running.add(owner))return sepay.summary(owner);
         String fingerprint = null;
         try {

@@ -15,11 +15,9 @@ export const roomTenanciesApi = {
     const readings = finalReadings && typeof finalReadings === 'object'
       ? finalReadings
       : { finalElectricityReading: finalReadings };
-    if (readings.finalElectricityReading !== undefined && readings.finalElectricityReading !== null && String(readings.finalElectricityReading).trim() !== '') {
-      body.finalElectricityReading = Number(String(readings.finalElectricityReading).trim().replace(',', '.'));
-    }
-    if (readings.finalWaterReading !== undefined && readings.finalWaterReading !== null && String(readings.finalWaterReading).trim() !== '') {
-      body.finalWaterReading = Number(String(readings.finalWaterReading).trim().replace(',', '.'));
+    for (const key of ['previousElectricityReading', 'previousWaterReading', 'finalElectricityReading', 'finalWaterReading']) {
+      const value = String(readings[key] ?? '').trim();
+      if (value) body[key] = Number(value.replace(',', '.'));
     }
     return request(`${path(roomId, key)}/close`, { basePath, method: 'POST', body, signal });
   },

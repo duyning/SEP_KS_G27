@@ -1,5 +1,14 @@
 # HL-RCS — Entity catalog
 
+`RoomSheetConnection` đã ngừng sử dụng cùng module Google Sheets. `RentalContract`
+thêm `rosterImportKey` unique để chống nhập Excel trùng; cột metadata cũ giữ để đọc
+lịch sử và dữ liệu nhập. Xem [ROOM_ROSTER_IMPORT.md](ROOM_ROSTER_IMPORT.md).
+
+22/12/2026: `ContractRenewal` / `contract_renewals`, snapshot riêng tư một dòng mỗi
+hợp đồng, trạng thái PLANNED/SENDING/WAITING/RENEW_REQUESTED/DECLINED/NO_RESPONSE/
+MISSING_EMAIL/CANCELLED; claim gửi, hash token và `next_due_at` có index.
+Chi tiết [CONTRACT_RENEWALS.md](CONTRACT_RENEWALS.md).
+
 14/12/2026: thêm `DepositEmailDelivery` (`deposit_email_deliveries`), snapshot email
 riêng theo kết quả cọc, eventKey unique, recipient/subject/body riêng tư, trạng thái,
 attempts/nextAttemptAt/claimToken và thời gian gửi. `DepositLog` thêm

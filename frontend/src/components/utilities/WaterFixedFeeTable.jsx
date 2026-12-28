@@ -77,7 +77,7 @@ export default function WaterFixedFeeTable({
                   <td>
                     <div className="ut-room-compact">
                       <span>{row.tenantName || 'Chưa có hồ sơ'}</span>
-                      {row.periodStart && <small>{leaseDateLabel(row.periodStart)} – {leaseDateLabel(row.periodEnd)}</small>}
+                      {row.periodStart && <small>{row.periodStart > row.periodEnd ? 'Không thu riêng kỳ này' : leaseDateLabel(row.periodStart) + ' – ' + leaseDateLabel(row.periodEnd)}</small>}
                     </div>
                   </td>
                   <td><span className="ut-method-pill">Thu cố định</span></td>
@@ -141,7 +141,11 @@ export default function WaterFixedFeeTable({
                 <small className="ut-muted-text">Chưa đến ngày thuê ({leaseDateLabel(row.periodStart)})</small>
               ) : (
                 <div className="ut-mobile-card-foot">
-                  <span>Thu cố định</span>
+                  <span>
+                    {money(row.unitPrice)}/phòng/tháng
+                    <br />
+                    <small>{row.periodStart > row.periodEnd ? 'Không thu riêng kỳ này' : leaseDateLabel(row.periodStart) + ' – ' + leaseDateLabel(row.periodEnd)}</small>
+                  </span>
                   <strong className="ut-money-cell">{row.amount != null ? money(row.amount) : '—'}</strong>
                 </div>
               )}

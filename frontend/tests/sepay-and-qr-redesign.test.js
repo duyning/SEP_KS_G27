@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { depositMethodAvailable } from '../src/components/public-deposit/public-deposit-helpers.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +31,13 @@ test('room booking explains unavailable SePay transfers and blocks an unavailabl
   assert.match(dialog, /disabled=\{busy \|\| !transferEnabled\}/);
   assert.match(dialog, /id=\{!transferEnabled \? 'deposit-transfer-status' : undefined\}/);
   assert.match(dialog, /disabled=\{busy \|\| !canReserve \|\| selectedTransferUnavailable\}/);
-  assert.match(page, /if \(chosenMethod === 'SEPAY_TRANSFER' && !transferEnabled\)/);
+  assert.match(page, /!depositMethodAvailable\(chosenMethod, transferEnabled/);
+  for (const method of ['SEPAY_TRANSFER', 'MIXED']) {
+    assert.equal(depositMethodAvailable(method, false, 500000), false);
+    assert.equal(depositMethodAvailable(method, true, 500000), true);
+  }
+  assert.equal(depositMethodAvailable('CASH', false, 500000), true);
+  assert.equal(depositMethodAvailable('MIXED', true, 1), false);
 });
 
 test('sepay-helpers masks account numbers, formats dates safely, and resolves unified multi-account SePay statuses', () => {

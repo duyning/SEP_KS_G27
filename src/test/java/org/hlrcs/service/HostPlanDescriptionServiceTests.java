@@ -23,7 +23,7 @@ class HostPlanDescriptionServiceTests {
     private final AuthService auth = mock(AuthService.class);
     private final HostPlanDescriptionService service = new HostPlanDescriptionService(gateway, json, auth);
     private final HostPlanDescriptionService.Facts facts = new HostPlanDescriptionService.Facts(
-            "Plus", new BigDecimal("199000"), 30, Set.of(HostPlanService.Feature.SHEET_SYNC), null, 200, null);
+            "Plus", new BigDecimal("199000"), 30, Set.of(HostPlanService.Feature.UTILITY_BILLING), null, 200, null);
 
     @BeforeEach
     void activeAccount() {
@@ -46,7 +46,7 @@ class HostPlanDescriptionServiceTests {
         verify(gateway).describePlan(anyString(), input.capture(), any());
         var sent = json.readTree(input.getValue());
         assertEquals(199000, sent.path("price").asInt());
-        assertEquals("SHEET_SYNC", sent.path("features").path(0).asText());
+        assertEquals("UTILITY_BILLING", sent.path("features").path(0).asText());
         assertFalse(sent.has("description"));
     }
 

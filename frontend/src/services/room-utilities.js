@@ -145,6 +145,20 @@ export function hasRealUtilityEdit(row, changes, preceding = null) {
 
 export function validateUtilityRow(row, draft) {
   const base = assessUtilityDraft(draft);
+  // Fixed water covers the rental period, even when the meter is read before month-end.
+  if (draft.waterMode !== 'METER' && base.waterAmount !== null && row.periodStart && row.fixedWaterThrough) {
+    const from = row.fixedWaterFrom || row.periodStart;
+    const [year, month, first] = from.split('-').map(Number);
+    const [endYear, endMonth, last] = row.fixedWaterThrough.split('-').map(Number);
+    const firstDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const lastDays = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+    const monthly = base.waterAmount;
+    const part = (days, length) =>
+      (monthly * BigInt(days) + BigInt(length) / 2n) / BigInt(length);
+    base.waterAmount = from > row.fixedWaterThrough ? 0n
+      : month === endMonth && year === endYear ? part(last - first + 1, firstDays)
+      : part(firstDays - first + 1, firstDays) + part(last, lastDays);
+  }
   const errors = { ...base.errors };
   if (!errors.readOn && row.periodStart && row.latestReadOn) {
     if (draft.readOn < row.periodStart || draft.readOn > row.latestReadOn) {

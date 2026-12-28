@@ -103,6 +103,7 @@ export interface BillingCandidate {
   billingPeriodEnd?: string | null;
   paidThroughDate?: string | null;
   nextBillingDate?: string | null;
+  deferredToNextMonth?: boolean;
   monthlyBillingStatus?: string | null;
   rentPrepaid?: boolean;
   canCreateServiceOnlyBill?: boolean;
@@ -155,7 +156,31 @@ export interface BillingDetail {
   payments: BillingPayment[];
 }
 
+export interface CheckoutStatement {
+  tenancyId: number;
+  roomNumber: string;
+  tenantName: string;
+  approvedAt: string | null;
+  changed: boolean;
+  totals: {
+    start: string;
+    checkout: string;
+    chargedThrough: string;
+    rent: string;
+    services: string;
+    other: string;
+    electricity: string;
+    water: string;
+    issued: string;
+    paid: string;
+    collect: string;
+    refund: string;
+    warning: string | null;
+  };
+}
+
 export interface BillingLedger {
+  settlements?: CheckoutStatement[];
   month: string;
   today: string;
   candidates: BillingCandidate[];
@@ -361,7 +386,7 @@ export function candidateNeedsBilling(candidate: BillingCandidate | null | undef
   if (!candidate) return false;
   if (candidate.issue) return true;
   if (!candidate.mainBillId) {
-    if (candidate.monthlyBillingStatus === 'PREPAID') {
+    if (candidate.deferredToNextMonth || candidate.monthlyBillingStatus === 'PREPAID') {
       return candidateNeedsSupplementalUtilities(candidate);
     }
     if (candidate.coveringBill && !candidate.canCreateServiceOnlyBill) {

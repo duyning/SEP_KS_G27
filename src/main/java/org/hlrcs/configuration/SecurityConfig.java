@@ -130,10 +130,10 @@ public class SecurityConfig {
                                 "/api/public/houses/*/deposits", "/api/webhook/sepay/*").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.PATCH,
                                 "/api/public/deposits/*/contact").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/contract-renewals/open", "/api/contract-renewals/respond").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/rental-contract-signing/open",
                                 "/api/rental-contract-signing/signature/otp", "/api/rental-contract-signing/signature",
                                 "/api/webhooks/bank-reconciliation/*").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, org.hlrcs.service.RoomSheetSyncService.WEBHOOK_PATH).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/webhooks/payos/host-plans").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/public/collected-posts").permitAll()
 

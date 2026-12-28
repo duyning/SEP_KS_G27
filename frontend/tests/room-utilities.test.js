@@ -10,6 +10,7 @@ import {
   summarizeUtilityStats,
   utilityOccupantCount,
   utilityPayload,
+  validateUtilityRow,
 } from '../src/services/room-utilities.js';
 
 test('saving any measured date closes the period and the next draft fills both meter baselines', () => {
@@ -37,6 +38,12 @@ test('meter, per-person and fixed charges are calculated with integer VND roundi
   assert.deepEqual(assessUtilityDraft(draft), { errors: {}, electricityAmount: 262500n, waterAmount: 40000n });
   assert.equal(assessUtilityDraft({ ...draft, waterMode: 'PER_PERSON' }).waterAmount, 20000n);
   assert.equal(assessUtilityDraft({ ...draft, waterMode: 'FIXED' }).waterAmount, 10000n);
+  const partial = { periodStart: '2026-11-15', fixedWaterThrough: '2026-11-30' };
+  assert.equal(validateUtilityRow(partial, { ...draft, waterMode: 'PER_PERSON' }).waterAmount, 10667n);
+  assert.equal(validateUtilityRow(partial, { ...draft, waterMode: 'FIXED' }).waterAmount, 5333n);
+  assert.equal(validateUtilityRow(partial, draft).waterAmount, 40000n);
+  const carry = { periodStart: '2026-12-01', fixedWaterFrom: '2026-11-26', fixedWaterThrough: '2026-12-10' };
+  assert.equal(validateUtilityRow(carry, { ...draft, waterMode: 'FIXED', waterRate: '310000' }).waterAmount, 151667n);
   assert.equal(assessUtilityDraft({ ...draft, electricityEnd: '120.001' }).electricityAmount, 4n);
   assert.equal(assessUtilityDraft({ ...draft, electricityStart: '0', electricityEnd: '999999999.999', electricityRate: '999999999' }).electricityAmount,
     999999998999000000n);

@@ -34,7 +34,6 @@ import '../styles/host-plans.css';
 import '../styles/host-subscription.css';
 
 export const featureNames = {
-  SHEET_SYNC: 'Đồng bộ Google Sheets',
   UTILITY_BILLING: 'Quản lý điện nước',
   E_INVOICE: 'Lập và gửi hóa đơn',
   ROOM_DEPOSIT: 'Đặt cọc phòng trực tuyến',

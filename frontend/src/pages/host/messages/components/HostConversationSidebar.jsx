@@ -141,7 +141,7 @@ export default function HostConversationSidebar({
           )}
         </div>
 
-        <label className="hmsg-search">
+        <label className="hmsg-search ui-focus-field">
           <Search size={15} aria-hidden="true" />
           <input
             type="search"
@@ -158,7 +158,7 @@ export default function HostConversationSidebar({
         </label>
 
         {hostProperties.length > 0 && (
-          <label className="hmsg-property-filter">
+          <label className="hmsg-property-filter ui-focus-field">
             <Building2 size={14} aria-hidden="true" />
             <select
               aria-label="Lọc theo nhà trọ"

@@ -74,7 +74,7 @@ export default function WaterPerPersonTable({
                   <td>
                     <div className="ut-room-compact">
                       <span>{row.tenantName || 'Chưa có hồ sơ'}</span>
-                      {row.periodStart && <small>{leaseDateLabel(row.periodStart)} – {leaseDateLabel(row.periodEnd)}</small>}
+                      {row.periodStart && <small>{row.periodStart > row.periodEnd ? 'Không thu riêng kỳ này' : leaseDateLabel(row.periodStart) + ' – ' + leaseDateLabel(row.periodEnd)}</small>}
                     </div>
                   </td>
                   <td className="is-center">
@@ -150,7 +150,11 @@ export default function WaterPerPersonTable({
                 <small className="ut-muted-text">Chưa đến ngày thuê ({leaseDateLabel(row.periodStart)})</small>
               ) : (
                 <div className="ut-mobile-card-foot">
-                  <span><strong>{count} người</strong> × {money(row.unitPrice)}</span>
+                  <span>
+                    <strong>{count} người</strong> · {money(row.unitPrice)}/người/tháng
+                    <br />
+                    <small>{row.periodStart > row.periodEnd ? 'Không thu riêng kỳ này' : leaseDateLabel(row.periodStart) + ' – ' + leaseDateLabel(row.periodEnd)}</small>
+                  </span>
                   <strong className="ut-money-cell">{row.amount != null ? money(row.amount) : '—'}</strong>
                 </div>
               )}

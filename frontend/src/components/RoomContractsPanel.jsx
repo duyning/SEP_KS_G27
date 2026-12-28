@@ -6,6 +6,8 @@ import { RentalContractDocument } from './RentalContractPreview.jsx';
 import ContractSigningForm, { ContractSigningStatus, formatSigningDate } from './ContractSigningForm.jsx';
 import {
   CONTRACT_SOURCE,
+  ROSTER_SIGNED_LABEL,
+  isRosterSigned,
   CONTRACT_STATUS_LABELS,
   buildContractModel,
   contractSourceLabel,
@@ -16,6 +18,7 @@ import { formatFileSize } from '../services/rental-contract-scan.js';
 import { downloadContractPdf } from '../services/rental-contract-pdf.js';
 import { documentIntelligenceApi } from '../services/document-intelligence.js';
 import ContractGroupStatusCard from './messaging/ContractGroupStatusCard.jsx';
+import ContractRenewalStatus from './ContractRenewalStatus.jsx';
 import '../styles/rental-contracts.css';
 import '../styles/room-status-contract-modal.css';
 
@@ -23,8 +26,9 @@ const statusLabel = record => CONTRACT_STATUS_LABELS[record.status] || (record.s
 const leaseLabel = record => [record.startDate, record.endDate].map(formatContractDate).filter(Boolean).join(' – ');
 const meterFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
 
-function SheetSupplement({ record }) {
-  const { details, sheetMetadata: sheet } = record;
+function ImportSupplement({ record }) {
+  const { details, importMetadata: sheet } = record;
+  if(!sheet)return null;
   const fields = [
     ['Ngày sinh', formatContractDate(details.tenantBirthDate)],
     ['Email', sheet?.tenantEmail],
@@ -32,11 +36,15 @@ function SheetSupplement({ record }) {
     ['Ngày ghi chỉ số', formatContractDate(sheet?.meterReadOn)],
     ['Số điện lúc nhập', sheet?.electricityReading == null ? '' : `${meterFormat.format(sheet.electricityReading)} kWh`],
     ['Số nước lúc nhập', sheet?.waterReading == null ? '' : `${meterFormat.format(sheet.waterReading)} m³`],
+    ...(sheet.additionalContacts || []).map(contact => [
+      `Liên hệ của ${contact.name}`,
+      [contact.email, contact.emergencyPhone && `SĐT người nhà: ${contact.emergencyPhone}`].filter(Boolean).join(' · '),
+    ]),
   ].filter(([, value]) => value);
   if (!fields.length) return null;
   return (
     <details className="rc-sheet-supplement">
-      <summary>Thông tin bổ sung từ Google Sheets</summary>
+      <summary>Thông tin bổ sung khi nhập danh sách</summary>
       <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </details>
   );
@@ -519,7 +527,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
               }}>
                 {records.map(record => (
                   <option key={record.id} value={record.id}>
-                    {[record.details.tenantName, record.managementOnly ? 'Hợp đồng tạm' : contractSourceLabel(record.sourceType), formatContractDate(record.startDate)].filter(Boolean).join(' · ')}
+                    {[record.details.tenantName, record.managementOnly ? 'Hợp đồng tạm' : isRosterSigned(record) ? 'Nhập từ danh sách người thuê' : contractSourceLabel(record.sourceType), formatContractDate(record.startDate)].filter(Boolean).join(' · ')}
                   </option>
                 ))}
               </select>
@@ -531,7 +539,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
                 {selected.managementOnly ? 'Chỉ dùng để quản lý' : statusLabel(selected)}
               </span>
               <span className={`rsc-source-pill ${isExternal ? 'is-external' : 'is-system'}`}>
-                {contractSourceLabel(selected.sourceType)}
+                {isRosterSigned(selected) ? ROSTER_SIGNED_LABEL : contractSourceLabel(selected.sourceType)}
               </span>
               {isExternal && <span className="rsc-source-pill is-archive-only">Chỉ dùng để lưu trữ</span>}
               {period && <span>{period}</span>}
@@ -552,6 +560,8 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
       )}
 
       <div className="rc-reader-scroll" ref={scrollArea} role="region" aria-label="Nội dung hợp đồng" tabIndex={0}>
+        {selected&&!selected.managementOnly&&<ImportSupplement key={`import-${selected.id}`} record={selected}/>}
+        {selected?.status==='ACTIVE'&&<ContractRenewalStatus roomId={room.roomId} contractId={selected.id}/>}
         {selected && !selected.managementOnly && (
           <ContractGroupStatusCard key={`group-${selected.id}`} contractId={selected.id} />
         )}
@@ -559,7 +569,7 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
           selected.managementOnly ? (
             <>
               <RentalContractDocument model={buildContractModel(selected)} />
-              <SheetSupplement key={selected.id} record={selected} />
+              <ImportSupplement key={selected.id} record={selected} />
             </>
           ) : isExternal ? (
             <>
@@ -600,9 +610,9 @@ export function RoomContractReader({ room, contractId, onClose, onCreate }) {
             </>
           ) : (
             <>
-              <OwnerSigningControls key={selected.id} contract={selected} onSigned={updated => {
+              {!isRosterSigned(selected) && <OwnerSigningControls key={selected.id} contract={selected} onSigned={updated => {
                 setRecords(previous => previous.map(record => record.id === updated.id ? updated : record));
-              }} />
+              }} />}
               <RentalContractDocument model={buildContractModel(selected)} />
             </>
           )

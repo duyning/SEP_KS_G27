@@ -37,10 +37,6 @@ export const HOST_CORE_FEATURES = [
 ];
 
 export const SUBSCRIPTION_FEATURE_META = {
-  SHEET_SYNC: {
-    label: 'Đồng bộ Google Sheets',
-    benefit: 'Đồng bộ tự động danh sách phòng và trạng thái thuê với bảng tính.',
-  },
   UTILITY_BILLING: {
     label: 'Quản lý điện nước',
     benefit: 'Chốt chỉ số định kỳ, cấu hình đơn giá và tính tự động chi phí điện, nước cho từng phòng.',
@@ -58,7 +54,6 @@ export const SUBSCRIPTION_FEATURE_META = {
 export const CORE_INCLUDED_FEATURE = 'Đăng ký nhà trọ, quản lý phòng';
 
 const HOST_FEATURE_ROUTES = {
-  '/host/room-sheet': 'SHEET_SYNC',
   '/host/utilities': 'UTILITY_BILLING',
   '/host/billing': 'E_INVOICE',
 };
@@ -74,7 +69,6 @@ export function hasHostPlanFeature(access, feature, nowMs = Date.now()) {
 }
 
 const PLAN_FEATURE_FIELD_MAP = {
-  SHEET_SYNC: 'sheetSync',
   UTILITY_BILLING: 'utilityBilling',
   E_INVOICE: 'einvoice',
   ROOM_DEPOSIT: 'roomDeposit',

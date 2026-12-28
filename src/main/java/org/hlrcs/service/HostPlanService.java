@@ -17,7 +17,7 @@ public class HostPlanService {
  @org.springframework.beans.factory.annotation.Autowired private RealtimeDeadlines deadlines;
  @org.springframework.beans.factory.annotation.Autowired private RoomRealtime roomRealtime;
  private void planChanged(int owner){if(realtime!=null)realtime.record("host.plan.changed",owner,List.of("user:"+owner,"admin"));if(roomRealtime!=null)roomRealtime.entitlement(owner);}
- public enum Feature { SHEET_SYNC,UTILITY_BILLING,E_INVOICE,ROOM_DEPOSIT }
+ public enum Feature { UTILITY_BILLING,E_INVOICE,ROOM_DEPOSIT }
  private final HostPlanRepository plans;
  private final HostSubscriptionRepository subscriptions;
  private final UserRepository users;
@@ -29,7 +29,7 @@ public class HostPlanService {
  private final PropertyRepository properties;
  private static final int FREE_MAX_PROPERTIES = 1;
  private static final int FREE_MAX_ROOMS = 20;
- private static final Set<Feature> LEGACY_FEATURES = Set.of(Feature.SHEET_SYNC, Feature.UTILITY_BILLING, Feature.E_INVOICE);
+ private static final Set<Feature> LEGACY_FEATURES = Set.of(Feature.UTILITY_BILLING, Feature.E_INVOICE);
  private LocalDateTime legacyHostCutoff;
  private Instant legacyAccessUntil;
 
@@ -52,13 +52,13 @@ public class HostPlanService {
  @Transactional(readOnly=true) public Access access(int host){
   var user=users.findById(host).orElse(null);
   if(user==null||user.getStatus()!=UserStatus.ACTIVE)return freeAccess();
-  if(user.getRole()==UserRole.ADMIN)return new Access(null,"Quản trị hệ thống","ADMIN",null,null,Set.of(Feature.values()),null,null,null,null);
+  if(user.getRole()==UserRole.ADMIN)return new Access(null,"Quản trị hệ thống","ADMIN",null,null,Set.of(Feature.UTILITY_BILLING,Feature.E_INVOICE,Feature.ROOM_DEPOSIT),null,null,null,null);
   if(user.getRole()!=UserRole.ROOM_HOST)return freeAccess();
   var now = Instant.now();
   var s=subscriptions.effective(host,now,org.springframework.data.domain.PageRequest.of(0,1)).stream().findFirst().orElse(null);
   if (s == null) return legacyAccess(user, now);
   if ("FREE".equals(s.getPlanType())) return freeAccess();
-  var flags=EnumSet.noneOf(Feature.class);if(s.isSheetSync())flags.add(Feature.SHEET_SYNC);if(s.isUtilityBilling())flags.add(Feature.UTILITY_BILLING);if(s.isEInvoice())flags.add(Feature.E_INVOICE);if(s.isRoomDeposit())flags.add(Feature.ROOM_DEPOSIT);
+  var flags=EnumSet.noneOf(Feature.class);if(s.isUtilityBilling())flags.add(Feature.UTILITY_BILLING);if(s.isEInvoice())flags.add(Feature.E_INVOICE);if(s.isRoomDeposit())flags.add(Feature.ROOM_DEPOSIT);
   return new Access(s.getPlanId(),s.getPlanName(),s.getPlanType(),s.getStartsAt(),s.getExpiresAt(),flags,null,s.getMaxProperties(),s.getMaxRooms(),s.getMaxImages());
  }
  private Access legacyAccess(User host, Instant now) {
@@ -70,7 +70,7 @@ public class HostPlanService {
   if (hostSince == null || !hostSince.isBefore(legacyHostCutoff)
           || subscriptions.existsByHostIdAndStartsAtLessThanEqual(host.getUserId(), now)) return freeAccess();
   return new Access(null, "Quyền chuyển tiếp", "LEGACY", null, legacyAccessUntil, LEGACY_FEATURES,
-          "Giữ quyền hóa đơn, điện nước và đồng bộ Google Sheets cho chủ trọ hiện tại.", null, null, null);
+          "Giữ quyền hóa đơn và điện nước cho chủ trọ hiện tại.", null, null, null);
  }
  public boolean has(int host,Feature feature){return access(host).features().contains(feature);}
  public void require(int host,Feature feature){if(!has(host,feature))throw new AppException("Gói hiện tại chưa hỗ trợ tính năng này ("+feature+"). Vui lòng liên hệ quản trị viên để được cấp gói phù hợp.",HttpStatus.FORBIDDEN);}
@@ -86,7 +86,7 @@ public class HostPlanService {
   if(id==null&&"FREE".equals(input.type()))throw bad("Chỉ có một gói Free mặc định.");
   if("FREE_DEFAULT".equals(p.getCode())&&(!"Free".equals(input.name())||!"FREE".equals(input.type())||!input.active()||input.durationDays()!=0))throw bad("Free là gói mặc định bị khóa; chỉ sửa mô tả và hạn mức.");
   if(id!=null&&!Objects.equals(p.getRevision(),input.revision()))throw new AppException("Gói đã được sửa. Vui lòng tải lại.",HttpStatus.CONFLICT);
-  p.setMaxProperties(input.maxProperties());p.setMaxRooms(input.maxRooms());p.setMaxImages(input.maxImages());p.setName(input.name().strip());p.setType(input.type());p.setPrice(input.price());p.setDurationDays(input.durationDays());p.setDescription(input.description());p.setActive(input.active());p.setSheetSync(flags.contains(Feature.SHEET_SYNC));p.setUtilityBilling(flags.contains(Feature.UTILITY_BILLING));p.setEInvoice(flags.contains(Feature.E_INVOICE));p.setRoomDeposit(flags.contains(Feature.ROOM_DEPOSIT));
+  p.setMaxProperties(input.maxProperties());p.setMaxRooms(input.maxRooms());p.setMaxImages(input.maxImages());p.setName(input.name().strip());p.setType(input.type());p.setPrice(input.price());p.setDurationDays(input.durationDays());p.setDescription(input.description());p.setActive(input.active());p.setSheetSync(false);p.setUtilityBilling(flags.contains(Feature.UTILITY_BILLING));p.setEInvoice(flags.contains(Feature.E_INVOICE));p.setRoomDeposit(flags.contains(Feature.ROOM_DEPOSIT));
   if ("FREE_DEFAULT".equals(p.getCode())) applyFreeQuotaDefaults(p);
   var saved=plans.saveAndFlush(p);if(realtime!=null)realtime.record("host.plan.catalog.changed",saved.getId(),List.of("public","admin"));return saved;
  }

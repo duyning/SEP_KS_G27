@@ -1,6 +1,6 @@
 import {Check,Lock,Minus} from 'lucide-react';
 import {featureNames} from './HostPlans.jsx';
-export const planFeatures=p=>Object.keys(featureNames).filter(key=>p[({SHEET_SYNC:'sheetSync',UTILITY_BILLING:'utilityBilling',E_INVOICE:'einvoice',ROOM_DEPOSIT:'roomDeposit'})[key]]||(key==='E_INVOICE'&&p.eInvoice));
+export const planFeatures=p=>Object.keys(featureNames).filter(key=>p[({UTILITY_BILLING:'utilityBilling',E_INVOICE:'einvoice',ROOM_DEPOSIT:'roomDeposit'})[key]]||(key==='E_INVOICE'&&p.eInvoice));
 export const planLimits=p=>[['maxProperties','nhà trọ'],['maxRooms','phòng'],['maxImages','ảnh / loại phòng']].map(([key,label])=>p[key]==null?`Không giới hạn ${label}`:`${p[key]} ${label}`).join(' · ');
 export default function HostPlanCard({plan,current,admin,onEdit,onToggle,busy}){
  const free=plan.code==='FREE_DEFAULT'||plan.type==='FREE',features=planFeatures(plan);

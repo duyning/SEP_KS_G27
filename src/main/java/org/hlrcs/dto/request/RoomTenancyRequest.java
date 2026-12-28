@@ -23,8 +23,14 @@ public record RoomTenancyRequest(
             BigDecimal finalElectricityReading,
             @PositiveOrZero(message = "Chỉ số nước cuối kỳ phải lớn hơn hoặc bằng 0.")
             @Digits(integer = 9, fraction = 3, message = "Chỉ số nước tối đa 3 chữ số thập phân.")
-            BigDecimal finalWaterReading
+            BigDecimal finalWaterReading,
+            @PositiveOrZero @Digits(integer=9,fraction=3) BigDecimal previousElectricityReading,
+            @PositiveOrZero @Digits(integer=9,fraction=3) BigDecimal previousWaterReading
     ) {
+        public Dated(LocalDate date, BigDecimal electricity, BigDecimal water) {
+            this(date, electricity, water, null, null);
+        }
+
         public Dated(LocalDate date) {
             this(date, null, null);
         }

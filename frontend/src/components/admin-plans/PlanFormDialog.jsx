@@ -39,7 +39,6 @@ const CORE_FEATURE_ICONS = {
 };
 
 const FEATURE_ICONS = {
-  SHEET_SYNC: FileSpreadsheet,
   UTILITY_BILLING: Zap,
   E_INVOICE: ReceiptText,
   ROOM_DEPOSIT: Wallet,

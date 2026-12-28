@@ -787,7 +787,7 @@ function RoomContractDetailContent({
                     </View>
                   ) : (
                     <Text style={s.unsignedMetaText}>
-                      Chưa ghi nhận chữ ký bên cho thuê trên hệ thống.
+                      {contract.externalSignedConfirmed ? sigProgress.detailLabel : 'Chưa ghi nhận chữ ký bên cho thuê trên hệ thống.'}
                     </Text>
                   )}
 

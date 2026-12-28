@@ -12,7 +12,7 @@ public class RoomDepositController {
  public record Create(@Positive int roomId,@NotBlank @Size(max=120) String name,@NotBlank @Size(max=30) String phone,@NotBlank @Email @Size(max=254) String email,@NotBlank String method){}
  public record Token(@NotBlank @Size(max=2000) String apiToken){ @Override public String toString(){return "SePay API Token [redacted]";} }
  public record Select(@NotBlank @Size(max=36) String id,@Size(max=2000) String apiToken){ @Override public String toString(){return "SePay account selection [redacted]";} }
- public record Cash(@NotNull Boolean confirm){}
+ public record Cash(@NotNull Boolean confirm, @Positive @Digits(integer=14,fraction=0) java.math.BigDecimal cashAmount){}
  public record Contact(@NotBlank @Size(min=2,max=120) String name,@NotBlank @Size(max=30) String phone,@NotBlank @Email @Size(max=254) String email){}
  @GetMapping("/api/public/houses/{id}/viewing-rooms") public Object list(@PathVariable int id,org.springframework.web.context.request.WebRequest request){return conditional.respond(service.list(id),request);}
  @GetMapping("/api/public/houses/{id}/viewing-rooms/{roomId}") public Object detail(@PathVariable int id,@PathVariable int roomId){return ApiResponse.success(service.detail(id,roomId));}
@@ -23,7 +23,7 @@ public class RoomDepositController {
  @GetMapping(value="/api/rooms/stream",produces="text/event-stream") public Object stream(@RequestParam int houseId){service.list(houseId);return streams.subscribe(houseId);}
  @GetMapping("/api/host/deposits") @PreAuthorize("hasRole('ROOM_HOST')") public Object pending(){return ApiResponse.success(service.pending());}
  @PostMapping("/api/host/deposits/{id}/handover") @PreAuthorize("hasRole('ROOM_HOST')") public Object handover(@PathVariable long id){return ApiResponse.success(service.handover(id));}
- @PostMapping("/api/host/deposits/{id}/cash") @PreAuthorize("hasRole('ROOM_HOST')") public Object cash(@PathVariable long id,@Valid @RequestBody Cash r){return ApiResponse.success(service.cash(id,r.confirm()));}
+ @PostMapping("/api/host/deposits/{id}/cash") @PreAuthorize("hasRole('ROOM_HOST')") public Object cash(@PathVariable long id,@Valid @RequestBody Cash r){return ApiResponse.success(service.cash(id,r.confirm(),r.cashAmount()));}
  @GetMapping("/api/host/sepay") @PreAuthorize("hasRole('ROOM_HOST')") public Object summary(){return ApiResponse.success(sepay.summary(auth.getCurrentUser().getUserId()));}
  @GetMapping("/api/host/sepay/accounts") @PreAuthorize("hasRole('ROOM_HOST')") public Object accounts(){return ApiResponse.success(sepay.accounts(auth.getCurrentUser().getUserId()));}
  @PostMapping("/api/host/sepay/connect") @PreAuthorize("hasRole('ROOM_HOST')") public Object connect(@Valid @RequestBody Token r){return ApiResponse.success(sepay.connectToken(auth.getCurrentUser().getUserId(),r.apiToken()));}

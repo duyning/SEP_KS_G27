@@ -89,7 +89,9 @@ export default function PaymentCheckoutDialog({
 
   const holdSeconds = (Date.parse(order.expiresAt) - Date.parse(order.createdAt)) / 1000;
   const countdown = computeCountdownState(order.expiresAt, nowMs, holdSeconds);
-  const canEditContact = isPending && !countdown.timedOut && Boolean(receipt.receiptToken && onOrderUpdate);
+  const mixed = order.paymentMethod === 'MIXED';
+  const transferAmount = mixed ? order.transferAmount : order.amount;
+  const canEditContact = order.cashAmount == null && isPending && !countdown.timedOut && Boolean(receipt.receiptToken && onOrderUpdate);
   const showContactForm = editingContact && canEditContact;
   const isWaitingTransfer = order.status === 'WAITING_TRANSFER' && !countdown.timedOut;
   const isWaitingCash = order.status === 'PENDING_CASH_CONFIRM' && !countdown.timedOut;
@@ -327,11 +329,17 @@ export default function PaymentCheckoutDialog({
             <div className="pbd-pay-overview-top">
               <PaymentStatusPill meta={statusMeta} />
               <div className="pbd-pay-deposit">
-                <span>Tiền cọc</span>
-                <strong className="pbd-pay-amount">{depositMoney(order.amount)}</strong>
+                <span>{mixed && isWaitingTransfer ? 'Còn cần chuyển khoản' : 'Tiền cọc'}</span>
+                <strong className="pbd-pay-amount">{depositMoney(mixed && isWaitingTransfer ? transferAmount : order.amount)}</strong>
               </div>
             </div>
 
+            {mixed && isWaitingTransfer && (
+              <div className="pbd-split" role="status">
+                <span>Tổng cọc <strong>{depositMoney(order.amount)}</strong></span>
+                <span>Đã nhận tiền mặt <strong>{depositMoney(order.cashAmount)}</strong></span>
+              </div>
+            )}
             <div className="pbd-pay-context">
               <span className="pbd-pay-context-chip">
                 <DoorOpen size={14} aria-hidden="true" />
@@ -363,6 +371,14 @@ export default function PaymentCheckoutDialog({
               </div>
             )}
           </section>
+        )}
+
+        {mixed && !isWaitingTransfer && order.cashAmount != null && (
+          <dl className="pbd-summary-dl" aria-live="polite">
+            <div><dt>Tổng tiền cọc</dt><dd>{depositMoney(order.amount)}</dd></div>
+            <div><dt>Đã nhận tiền mặt</dt><dd>{depositMoney(order.cashAmount)}</dd></div>
+            <div><dt>Phần chuyển khoản</dt><dd>{depositMoney(transferAmount)}</dd></div>
+          </dl>
         )}
 
         {/* STATE 1: WAITING_TRANSFER (Active VietQR + Bank Transfer Info) */}
@@ -465,12 +481,12 @@ export default function PaymentCheckoutDialog({
               <div className="pbd-copy-row">
                 <div className="pbd-copy-row-text">
                   <span>Số tiền chuyển khoản</span>
-                  <strong>{depositMoney(order.amount)}</strong>
+                  <strong>{depositMoney(transferAmount)}</strong>
                 </div>
                 <button
                   type="button"
                   className="pbd-copy-btn"
-                  onClick={() => handleCopy('amount', 'số tiền', String(order.amount))}
+                  onClick={() => handleCopy('amount', 'số tiền', String(transferAmount))}
                   aria-label="Sao chép số tiền chuyển khoản"
                 >
                   {copiedKey === 'amount' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
@@ -513,9 +529,11 @@ export default function PaymentCheckoutDialog({
               <Banknote size={30} />
             </span>
             <h4>Chờ chủ trọ xác nhận tiền mặt</h4>
-            <p>
-              Vui lòng giao đủ <strong>{depositMoney(order.amount)}</strong> tiền mặt trực tiếp cho chủ trọ. Đơn sẽ tự động hoàn tất ngay khi chủ trọ xác nhận đã nhận tiền trên hệ thống.
-            </p>
+            {mixed ? (
+              <p>Giao phần tiền mặt đã thỏa thuận cho chủ trọ. Sau khi chủ trọ nhập số tiền đã nhận, mã QR cho phần còn lại sẽ hiện ở đây.</p>
+            ) : (
+              <p>Vui lòng giao đủ <strong>{depositMoney(order.amount)}</strong> tiền mặt trực tiếp cho chủ trọ. Đơn sẽ tự động hoàn tất ngay khi chủ trọ xác nhận đã nhận tiền trên hệ thống.</p>
+            )}
             <div className="pbd-bank-card" style={{ width: '100%', textAlign: 'left', marginTop: 6 }}>
               <div className="pbd-copy-row is-highlight">
                 <div className="pbd-copy-row-text">
@@ -631,7 +649,7 @@ export default function PaymentCheckoutDialog({
             </span>
             <h4>Đơn đặt cọc đã hết hạn</h4>
             <p>
-              Đơn <strong>{order.orderCode}</strong> đã quá thời hạn giữ phòng và hướng dẫn thanh toán cũ không còn hiệu lực. Vui lòng quay lại danh sách phòng để tạo đơn mới nếu phòng vẫn còn trống.
+              Đơn <strong>{order.orderCode}</strong> đã quá thời hạn giữ phòng và hướng dẫn thanh toán cũ không còn hiệu lực. {mixed ? 'Hãy liên hệ chủ trọ để đối soát tiền đã giao trước khi thanh toán lại.' : 'Vui lòng quay lại danh sách phòng để tạo đơn mới nếu phòng vẫn còn trống.'}
             </p>
           </section>
         )}

@@ -38,8 +38,12 @@ function buildPlainContractSummaryForAndroidShare(record: RentalContractRecord):
       : null,
     model.finance.rent ? `Giá thuê: ${model.finance.rent}/tháng` : null,
     model.finance.deposit ? `Tiền đặt cọc: ${model.finance.deposit}` : null,
-    `Bên cho thuê: ${model.ownerSignature ? 'Đã ký trên hệ thống' : 'Chưa ký'}`,
-    `Bên thuê: ${model.tenantSignature ? 'Đã ký trên hệ thống' : 'Chưa ký'}`,
+    ...(model.externalSignedConfirmed
+      ? ['Đã ký theo thông tin chủ trọ cung cấp']
+      : [
+          `Bên cho thuê: ${model.ownerSignature ? 'Đã ký trên hệ thống' : 'Chưa ký'}`,
+          `Bên thuê: ${model.tenantSignature ? 'Đã ký trên hệ thống' : 'Chưa ký'}`,
+        ]),
     '',
     'Mở ứng dụng NestHub hoặc cổng web để in / lưu bản PDF đầy đủ theo đúng định dạng A4.',
   ].filter(Boolean);

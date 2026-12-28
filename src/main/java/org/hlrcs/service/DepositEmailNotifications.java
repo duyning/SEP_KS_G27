@@ -89,11 +89,18 @@ public class DepositEmailNotifications {
         };
         String time=Instant.now().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"));
         entry.setSubject("[NestHub] "+title+" - "+row.getOrderCode());
+        var money=java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
+        String method=switch(row.getPaymentMethod()){
+            case "CASH" -> "Tiền mặt";
+            case "MIXED" -> row.getCashAmount()==null ? "Tiền mặt và chuyển khoản"
+                    : "Tiền mặt đã nhận "+money.format(row.getCashAmount())+" đ, phần chuyển khoản "+money.format(row.transferAmount())+" đ";
+            default -> "Chuyển khoản ngân hàng";
+        };
         entry.setBody("Chào "+row.getTenantName()+",\n\n"+detail+"\n\nMã đơn: "+row.getOrderCode()
                 +"\nNhà trọ: "+(room==null?"#"+row.getHouseId():room.getProperty().getName())
                 +"\nPhòng: "+(room==null?"#"+row.getRoomId():room.getRoomNumber())
-                +"\nTiền cọc: "+java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(row.getAmount())+" đ"
-                +"\nPhương thức: "+("CASH".equals(row.getPaymentMethod())?"Tiền mặt":"Chuyển khoản ngân hàng")
+                +"\nTiền cọc: "+money.format(row.getAmount())+" đ"
+                +"\nPhương thức: "+method
                 +"\nThời gian cập nhật: "+time+" (giờ Việt Nam)\n\nNestHub\n");
         deliveries.save(entry);row.setNotificationEmailKey(key);row.setNotificationEmailStatus(entry.getStatus());
         if("CASH_REJECTED".equals(kind)){row.setCashRejectionEmailStatus(entry.getStatus());row.setCashRejectionEmailAttempts(0);row.setNextEmailAttemptAt(null);}

@@ -31,6 +31,10 @@ public class RoomTenancy {
     @Column(nullable = false)
     private LocalDate endDate;
     private LocalDate closedDate;
+    @Column(columnDefinition = "TEXT")
+    private String checkoutStatement;
+    private LocalDateTime checkoutApprovedAt;
+    private Integer checkoutApprovedBy;
     @Column(precision = 12, scale = 2)
     private BigDecimal monthlyRent;
     @Column(precision = 12, scale = 2)

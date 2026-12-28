@@ -20,6 +20,11 @@ public class RoomDepositReservations {
             throw new AppException("Trạng thái Đã đặt cọc chỉ được tạo từ đơn cọc đã xác nhận.",HttpStatus.CONFLICT);
         if("DEPOSITED".equals(room.getStatus())&&"VACANT".equals(next))
             throw new AppException("Phòng đã nhận cọc. Cần xử lý đơn cọc/bàn giao trước khi mở lại phòng.",HttpStatus.CONFLICT);
+        if("OCCUPIED".equals(next)&&!"OCCUPIED".equals(room.getStatus())){
+            var reservation=deposits.findByActiveRoomId(room.getRoomId()).orElse(null);
+            if(reservation!=null&&!"PAID".equals(reservation.getStatus()))
+                throw new AppException("Phòng đang có đơn cọc chưa hoàn tất hoặc cần đối soát. Hãy xử lý đơn cọc trước khi làm thủ tục nhận phòng.",HttpStatus.CONFLICT);
+        }
     }
     public void completeWhenOccupied(Room room){
         if(!"OCCUPIED".equals(room.getStatus()))return;

@@ -57,6 +57,12 @@ class RentalContractTests {
     @Autowired ObjectMapper json;@Autowired Environment env;
     @MockitoBean PhoneOtpProvider sms;
     @MockitoBean JavaMailSender mailSender;
+    // This suite verifies signing mail; house-group invitations have their own messaging workflow.
+    @MockitoBean org.hlrcs.service.PropertyGroupInvitationEmail groupInvitations;
+    @org.junit.jupiter.api.BeforeEach void isolateGroupInvitationMail() {
+        when(groupInvitations.sendInvitation(anyString(),anyString(),anyString(),anyString()))
+                .thenReturn(new org.hlrcs.service.PropertyGroupInvitationEmail.DeliveryOutcome(true,null));
+    }
     final HttpClient http=HttpClient.newHttpClient();
     User user(UserRole role){return users.save(User.builder().email("contract-"+UUID.randomUUID()+"@test.invalid").fullName("Contract fixture").passwordHash("unused-test-only").role(role).status(UserStatus.ACTIVE).build());}
     record Fixture(User owner,Property property,List<Room> rooms,String token){}
@@ -68,6 +74,9 @@ class RentalContractTests {
     }
     Map<String,Object> draft(Room r,String name){var d=new HashMap<String,Object>();d.putAll(Map.of("roomId",r.getRoomId(),"template","BASIC","landlordName","Chủ nhà","landlordPhone","0901234567","tenantName",name,"tenantPhone","0912345678","tenantIdentity","012345678901","tenantAddress","Hà Nội","rent",2200000,"deposit",2200000));d.putAll(Map.of("paymentDay",5,"terms","Nội dung thỏa thuận đã được hai bên kiểm tra.","reviewed",true));return d;}
     Map<String,Object> payload(Fixture f){var p=new HashMap<String,Object>();p.putAll(Map.of("propertyId",f.property.getPropertyId(),"roomIds",f.rooms.stream().map(Room::getRoomId).toList(),"status","OCCUPIED","leaseStartDate","2026-11-18","leaseEndDate","2027-11-18"));return p;}
+    private Map<String,Object> handover(Room room, Number electricity, Number water) {
+        return Map.of("roomId",room.getRoomId(),"previousElectricityReading",0,"previousWaterReading",0,"finalElectricityReading",electricity,"finalWaterReading",water);
+    }
 
     @Test void readsLandlordQrOnlyFromTheApprovedApplicationOfTheRoomOwner() throws Exception {
         var f = fixture();
@@ -354,7 +363,7 @@ class RentalContractTests {
         assertEquals(404, call(otherOwner, "POST", billPath + "/payments", entry).statusCode());
 
         String close = "/api/host/rooms/" + room.getRoomId() + "/tenancies/" + key + "/close";
-        assertEquals(200, call(f.token(), "POST", close, Map.of("date", today)).statusCode());
+        assertEquals(200, call(f.token(), "POST", close, Map.of("date", today,"previousElectricityReading",90,"finalElectricityReading",110)).statusCode());
         var older = json.readTree(call(f.token(), "GET", api + query + month.plusMonths(1), null).body()).path("data").path("earlierDebt");
         assertEquals("Người thuê ba tháng", older.path(0).path("tenantName").asText());
         assertEquals("4630000", older.path(0).path("outstanding").asText());
@@ -477,9 +486,17 @@ class RentalContractTests {
         assertEquals(120, ledger.path(0).path("suggestedElectricityStart").asInt());
         assertEquals(8, ledger.path(0).path("suggestedWaterStart").asInt());
         assertEquals(previous.atDay(21).toString(), ledger.path(0).path("previousReadOn").asText());
-        var closed = call(owner, "POST", roomPath + "/" + oldKey + "/close", Map.of("date", handover));
+        var hints = call(owner,"GET","/api/host/rooms/checkout-readings?propertyId="+propertyId+"&date="+handover,null);
+        assertEquals(200,hints.statusCode(),hints.body());
+        assertTrue(json.readTree(hints.body()).path("data").path(0).path("previousElectricityReading").isNull());
+        assertEquals(400,call(owner,"POST",roomPath+"/"+oldKey+"/close",Map.of("date",handover,"finalElectricityReading",195)).statusCode());
+        var closed = call(owner, "POST", roomPath + "/" + oldKey + "/close", Map.of("date", handover,
+                "previousElectricityReading",120,"finalElectricityReading",195));
         assertEquals(200, closed.statusCode(), closed.body());
         var finalReading = utilityEntry(roomId, oldKey, handover, 120, 195, "METER");
+        var checkout = json.readTree(call(owner, "GET", listPath, null).body()).path("data").path("rows").path(0).path("saved");
+        assertEquals(120,checkout.path("electricityStart").asInt());
+        finalReading.put("revision",checkout.path("revision").asLong());
         var stored = call(owner, "POST", utilityPath, Map.of("propertyId", propertyId, "month", month, "entries", List.of(finalReading)));
         assertEquals(200, stored.statusCode(), stored.body());
         var old = json.readTree(stored.body()).path("data").path("rows").path(0);
@@ -600,7 +617,7 @@ class RentalContractTests {
         assertEquals(key, withContract.path("key").asText());
         assertEquals(contractId, withContract.path("contractId").asLong());
 
-        var closed = call(f.token(), "POST", base + "/" + key + "/close", Map.of("date", today));
+        var closed = call(f.token(), "POST", base + "/" + key + "/close", Map.of("date", today,"previousElectricityReading",0,"finalElectricityReading",120));
         assertEquals(200, closed.statusCode(), closed.body());
         var result = json.readTree(closed.body()).path("data");
         assertEquals("VACANT", result.path("room").path("status").asText());
@@ -647,6 +664,7 @@ class RentalContractTests {
         assertEquals(200, patched.statusCode(), patched.body());
         assertEquals(2, json.readTree(patched.body()).path("data").path("current").path("occupants").size());
         period.put("status", "VACANT");
+        period.put("handovers", List.of(handover(room, 120, 22)));
         assertEquals(200, call(f.token(), "PATCH", "/api/host/rooms/status", period).statusCode());
         var history = json.readTree(call(f.token(), "GET", base, null).body()).path("data").path("history");
         assertEquals(1, history.size());
@@ -755,6 +773,7 @@ class RentalContractTests {
 
         payload.remove("contracts");
         payload.put("status", "VACANT");
+        payload.put("handovers", List.of(handover(room, 100, 10)));
         assertEquals(200, call(f.token(), "PATCH", "/api/host/rooms/status", payload).statusCode());
         var archived = json.readTree(call(null, "POST", tenantPath + "/open", link).body()).path("data");
         assertEquals("CLOSED", archived.path("status").asText());
@@ -768,8 +787,23 @@ class RentalContractTests {
         var first=json.readTree(list.body()).path("data").path(0);assertEquals("Người thuê A",first.path("details").path("tenantName").asText());assertEquals("2026-11-18",first.path("startDate").asText());assertEquals("ACTIVE",first.path("status").asText());
         var changed=new HashMap<>(p);changed.put("leaseEndDate","2028-11-18");assertEquals(409,call(f.token,"PATCH","/api/host/rooms/status",changed).statusCode());
         assertEquals(409,call(f.token,"PATCH","/api/host/rooms/status",p).statusCode());assertEquals(1,contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(id,f.owner.getUserId()).size());
-        changed.remove("contracts");changed.put("status","VACANT");assertEquals(200,call(f.token,"PATCH","/api/host/rooms/status",changed).statusCode());
+        changed.remove("contracts");changed.put("status","VACANT");
+        String endpoint="/api/host/rooms/status";
+        assertEquals(400,call(f.token,"PATCH",endpoint,changed).statusCode());
+        var a=handover(f.rooms.get(0),125.625,0);
+        var b=handover(f.rooms.get(1),222,33);
+        for(var invalid:List.of(List.of(a),List.of(a,a),List.of(a,handover(f.rooms.get(1),-1,33)),
+                List.of(a,Map.of("roomId",f.rooms.get(1).getRoomId(),"finalElectricityReading",222)))) {
+            changed.put("handovers",invalid);
+            assertEquals(400,call(f.token,"PATCH",endpoint,changed).statusCode());
+        }
+        for(var room:f.rooms)assertEquals("OCCUPIED",rooms.findById(room.getRoomId()).orElseThrow().getStatus());
+        changed.put("handovers",List.of(b,a));
+        assertEquals(200,call(f.token,"PATCH",endpoint,changed).statusCode());
         var archived=contracts.findByRoomIdAndOwnerIdOrderByCreatedAtDescIdDesc(id,f.owner.getUserId()).get(0);assertEquals("CLOSED",archived.getStatus());assertNotNull(archived.getClosedAt());assertNull(rooms.findById(id).orElseThrow().getLeaseStartDate());
+        var closed=billingTenancies.findByContractId(archived.getId()).orElseThrow();
+        assertEquals(0,closed.getFinalElectricityReading().compareTo(new java.math.BigDecimal("125.625")));
+        assertNull(closed.getFinalWaterReading(), "No water meter applies to this lease");
         p.put("leaseStartDate","2028-01-01");p.put("leaseEndDate","2029-01-01");assertEquals(200,call(f.token,"PATCH","/api/host/rooms/status",p).statusCode());
         var history=json.readTree(call(f.token,"GET","/api/host/rental-contracts/rooms/"+id,null).body()).path("data");assertEquals(2,history.size());assertEquals("2028-01-01",history.path(0).path("startDate").asText());assertEquals("CLOSED",history.path(1).path("status").asText());
     }

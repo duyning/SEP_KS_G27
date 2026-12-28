@@ -23,7 +23,7 @@ import java.util.Set;
 
 import static org.hlrcs.service.HostPlanService.Feature.E_INVOICE;
 import static org.hlrcs.service.HostPlanService.Feature.ROOM_DEPOSIT;
-import static org.hlrcs.service.HostPlanService.Feature.SHEET_SYNC;
+
 import static org.hlrcs.service.HostPlanService.Feature.UTILITY_BILLING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,7 +52,7 @@ class HostPlanTransitionTests {
     void existingHostKeepsExactlyTheThreePreviousFeatures() {
         var access = service.access(42);
         assertEquals("LEGACY", access.type());
-        assertEquals(Set.of(SHEET_SYNC, UTILITY_BILLING, E_INVOICE), access.features());
+        assertEquals(Set.of(UTILITY_BILLING, E_INVOICE), access.features());
     }
 
     @Test

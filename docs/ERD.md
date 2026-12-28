@@ -1,5 +1,13 @@
 # HL-RCS — ERD theo JPA hiện tại
 
+Module Google Sheets đã gỡ entity `RoomSheetConnection`; bảng cũ không bị xóa để
+bảo toàn lịch sử. `rental_contracts.roster_import_key` là khóa unique nullable của
+lần nhập Excel theo phòng. Xem [ROOM_ROSTER_IMPORT.md](ROOM_ROSTER_IMPORT.md).
+
+22/12/2026: `contract_renewals.contract_id` là PK scalar tham chiếu rental_contracts;
+room_id/owner_id/tenancy_id cũng là tham chiếu scalar, không thêm JPA association/FK.
+Xem [CONTRACT_RENEWALS.md](CONTRACT_RENEWALS.md).
+
 14/12/2026: `deposit_email_deliveries.deposit_id` là tham chiếu scalar tới
 `deposit_logs.id`, không thêm FK/JPA association. Snapshot thư và queue retry độc
 lập cho từng kết quả/giao dịch; `event_key` unique. Xem [ROOM_DEPOSITS.md](ROOM_DEPOSITS.md).

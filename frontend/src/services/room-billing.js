@@ -22,6 +22,8 @@ export function billingSettingsPath(propertyId) {
 }
 
 export const roomBillingApi = {
+  approveSettlement: (propertyId, statement, signal) =>
+    write(`/settlements/${statement.tenancyId}/approve?propertyId=${propertyId}`, 'POST', statement.totals, signal),
   list: (propertyId, month, signal) => request(`?${new URLSearchParams({ propertyId, month })}`, { basePath, signal }),
   detail: (id, signal) => request(`/${id}`, { basePath, signal }),
   schedule: (body, signal) => write('/schedule', 'PUT', body, signal),
@@ -672,6 +674,7 @@ export function filterUnifiedRoomRows(
 export function candidateNeedsBilling(candidate) {
   if (!candidate) return false;
   if (candidate.issue) return true;
+  if (candidate.deferredToNextMonth) return candidateNeedsSupplementalUtilities(candidate);
   if (!candidate.mainBillId) return true;
   if (
     candidate.mainIssued &&
@@ -689,7 +692,7 @@ export function candidateNeedsSupplementalUtilities(candidate) {
   return Boolean(
     candidate &&
       !candidate.issue &&
-      candidate.mainIssued &&
+      (candidate.mainIssued || candidate.deferredToNextMonth) &&
       candidate.utilities &&
       !candidate.utilitiesAlreadyBilled &&
       !candidate.utilityBillId &&

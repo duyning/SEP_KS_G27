@@ -33,8 +33,8 @@ public class RoomMapping {
             return buildSummary(room, List.of());
         }
         var open = contracts.summariesForRooms(room.getProperty().getOwner().getUserId(), List.of(room.getRoomId()));
-        boolean paid=deposits!=null&&!deposits.paidReservationRooms(room.getProperty().getOwner().getUserId(),List.of(room.getRoomId())).isEmpty();
-        return buildSummary(room, open,paid);
+        var reservation=deposits==null?null:deposits.roomReservations(room.getProperty().getOwner().getUserId(),List.of(room.getRoomId())).stream().findFirst().orElse(null);
+        return buildSummary(room, open,reservation);
     }
 
     public List<RoomSummary> summaries(Integer ownerId, List<Room> roomList) {
@@ -46,16 +46,17 @@ public class RoomMapping {
                 byRoom.computeIfAbsent(c.getRoomId(), ignored -> new ArrayList<>()).add(c);
             }
         }
-        var reserved=deposits==null||ids.isEmpty()?Set.<Integer>of():new HashSet<>(deposits.paidReservationRooms(ownerId,ids));
+        var reserved=new HashMap<Integer,org.hlrcs.repository.DepositLogRepository.RoomReservation>();
+        if(deposits!=null&&!ids.isEmpty())for(var reservation:deposits.roomReservations(ownerId,ids))reserved.put(reservation.getRoomId(),reservation);
         return roomList.stream()
-                .map(room -> buildSummary(room, byRoom.getOrDefault(room.getRoomId(), List.of()),reserved.contains(room.getRoomId())))
+                .map(room -> buildSummary(room, byRoom.getOrDefault(room.getRoomId(), List.of()),reserved.get(room.getRoomId())))
                 .toList();
     }
 
     private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts) {
-        return buildSummary(room,openContracts,false);
+        return buildSummary(room,openContracts,null);
     }
-    private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts,boolean depositPaid) {
+    private RoomSummary buildSummary(Room room, List<RentalContractRepository.RoomSummary> openContracts,org.hlrcs.repository.DepositLogRepository.RoomReservation reservation) {
         var type = room.getRoomType();
         List<String> amenities = List.of();
         var confirmed = room.getConfirmedAt() == null ? null : room.getConfirmedAt().atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
@@ -104,7 +105,8 @@ public class RoomMapping {
                 effectiveContract == null ? null : effectiveContract.getId(),
                 effectiveContract == null ? null : (effectiveContract.getSourceType() == null ? org.hlrcs.entity.enums.ContractSource.SYSTEM_CREATED : effectiveContract.getSourceType()).name(),
                 missingContract,
-                scheduledStartDate,depositPaid||"DEPOSITED".equals(room.getStatus())
+                scheduledStartDate,(reservation!=null&&"PAID".equals(reservation.getStatus()))||"DEPOSITED".equals(room.getStatus()),
+                reservation==null?null:reservation.getStatus(),reservation==null?null:reservation.getExpiresAt()
         );
     }
 }

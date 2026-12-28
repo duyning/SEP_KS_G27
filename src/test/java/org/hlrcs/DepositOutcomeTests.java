@@ -40,6 +40,8 @@ class DepositOutcomeTests {
     @Autowired SepayConnectionRepository links;
     @Autowired RoomTenancyRepository tenancies;
     @Autowired RentalContractRepository contracts;
+    @Autowired ContractRenewals renewals;
+    @Autowired ContractRenewalRepository invitations;
     @Autowired RoomMapping mapping;
     @Autowired HostDashboardService dashboard;
     @Autowired RoomDepositReservations reservations;
@@ -82,6 +84,63 @@ class DepositOutcomeTests {
     private DepositEmailNotifications worker(){return new DepositEmailNotifications(deposits,deliveries,rooms,mailProvider,emailSettings,event->{},manager,validator,realtime,true);}
     private void transfer(Fixture f,DepositLog order,String event,String account,int amount){
         service.webhook(f.owner.getUserId(),"Apikey test",json.valueToTree(Map.of("id",event,"transferType","in","transferAmount",amount,"accountNumber",account,"content",order.getOrderCode(),"referenceCode",event)));
+    }
+
+    @Test void mixedCashUnlocksOnlyTheRemainderAndRequiresASeparateTransfer(){
+        var f=fixture();var result=create(f,"MIXED");var d=order(result);
+        var token=(String)result.get("receiptToken");
+        assertEquals("PENDING_CASH_CONFIRM",d.getStatus());
+        assertFalse(((Map<?,?>)result.get("order")).containsKey("qrUrl"));
+        transfer(f,d,"early","123456789",500000);
+        assertEquals("PENDING_CASH_CONFIRM",order(result).getStatus());
+        var cash=BigDecimal.valueOf(200000);
+        service.cash(d.getId(),true,cash);
+        service.cash(d.getId(),true,cash);
+        var receipt=(Map<?,?>)service.receipt(d.getOrderCode(),token);
+        assertEquals("WAITING_TRANSFER",receipt.get("status"));
+        assertEquals(d.getExpiresAt(),receipt.get("expiresAt"));
+        assertEquals(BigDecimal.valueOf(500000),receipt.get("amount"));
+        assertEquals(cash,receipt.get("cashAmount"));
+        assertEquals(BigDecimal.valueOf(300000),receipt.get("transferAmount"));
+        assertTrue(receipt.get("qrUrl").toString().contains("&amount=300000&des="+d.getOrderCode()));
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(d.getId(),true,BigDecimal.TEN));
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(d.getId(),false));
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.updateContact(d.getOrderCode(),token,"Test","0912345678","other@test.invalid"));
+        transfer(f,d,"under","123456789",299999);
+        assertEquals("WAITING_TRANSFER",order(result).getStatus());
+        assertEquals("VACANT",rooms.findById(d.getRoomId()).orElseThrow().getStatus());
+        transfer(f,d,"rest","123456789",300000);
+        transfer(f,d,"rest","123456789",300000);
+        assertEquals("PAID",order(result).getStatus());
+        assertFalse(((Map<?,?>)service.receipt(d.getOrderCode(),token)).containsKey("qrUrl"));
+        assertEquals("DEPOSITED",rooms.findById(d.getRoomId()).orElseThrow().getStatus());
+        assertEquals(1,mail(d).stream().filter(m->"PAID".equals(m.getKind())).count());
+    }
+
+    @Test void mixedCashIsOwnerOnlyAndMustLeavePositiveWholeDongForQr(){
+        var f=fixture();var result=create(f,"MIXED");var d=order(result);
+        for(String value:List.of("-1","0","1.5","500000","500001"))
+            assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(d.getId(),true,new BigDecimal(value)));
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(d.getId(),true));
+        fixture();
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(d.getId(),true,BigDecimal.TEN));
+        assertNull(order(result).getCashAmount());
+        when(auth.getCurrentUser()).thenReturn(f.owner);
+        service.cash(d.getId(),false);
+        assertEquals("CANCELLED",order(result).getStatus());
+        var full=order(create(f,"CASH"));
+        assertThrows(org.hlrcs.exception.AppException.class,()->service.cash(full.getId(),true,BigDecimal.TEN));
+    }
+
+    @Test void mixedExpiryKeepsCashRecordAndDoesNotAcceptLateTransfer(){
+        var f=fixture();var result=create(f,"MIXED");var d=order(result);
+        service.cash(d.getId(),true,BigDecimal.valueOf(100000));
+        tx().executeWithoutResult(s->deposits.findById(d.getId()).orElseThrow().setExpiresAt(Instant.now().minusSeconds(1)));
+        transfer(f,d,"late","123456789",400000);
+        assertEquals("EXPIRED",order(result).getStatus());
+        assertEquals(BigDecimal.valueOf(100000),order(result).getCashAmount());
+        assertNull(order(result).getActiveRoomId());
+        assertFalse(((Map<?,?>)service.receipt(d.getOrderCode(),(String)result.get("receiptToken"))).containsKey("qrUrl"));
     }
 
     @Test void cashSuccessReservesInsteadOfRentingAndDuplicateConfirmDoesNotDuplicateMail(){
@@ -138,6 +197,13 @@ class DepositOutcomeTests {
         var contract=new RentalContract();contract.setRoomId(f.room.getRoomId());contract.setOwnerId(f.owner.getUserId());contract.setStatus("ACTIVE");contract.setPropertyName("Fixture");contract.setRoomNumber("101");contract.setStartDate(today.minusMonths(1));contract.setEndDate(today.plusDays(3));contract.setDetailsJson("{}");contracts.saveAndFlush(contract);
         var lease=new RoomTenancy();lease.setRoomId(f.room.getRoomId());lease.setOwnerId(f.owner.getUserId());lease.setActiveRoomId(f.room.getRoomId());lease.setStartDate(contract.getStartDate());lease.setEndDate(contract.getEndDate());lease.setContractId(contract.getId());tenancies.saveAndFlush(lease);
         tx().executeWithoutResult(s->rooms.findById(f.room.getRoomId()).orElseThrow().setStatus("OCCUPIED"));
+        // The current tenant has declined renewal and the host has republished the room.
+        renewals.sync(contract.getId());
+        tx().executeWithoutResult(s->{
+            var invitation=invitations.findById(contract.getId()).orElseThrow();
+            invitation.setStatus("DECLINED");invitation.setNextDueAt(null);
+            rooms.findById(f.room.getRoomId()).orElseThrow().setPublicVisible(true);
+        });
         var order=order(create(f,"CASH"));service.cash(order.getId(),true);
         assertEquals("PAID",deposits.findById(order.getId()).orElseThrow().getStatus());assertEquals("OCCUPIED",rooms.findById(f.room.getRoomId()).orElseThrow().getStatus());
         assertEquals(lease.getId(),tenancies.findByActiveRoomIdAndOwnerId(f.room.getRoomId(),f.owner.getUserId()).orElseThrow().getId());

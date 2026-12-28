@@ -1,3 +1,5 @@
+import type { RoomHandover } from '@/services/host-rooms';
+import { useRoomHandover } from './room-handover';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -623,7 +625,7 @@ export function TenancyCloseSheet({
   error: string | null;
   onClose: () => void;
   onOpenBilling: () => void;
-  onConfirm: (date: string) => void;
+  onConfirm: (date: string, readings: RoomHandover) => void;
 }) {
   if (!visible || !lease) return null;
   return (
@@ -657,12 +659,13 @@ function TenancyCloseContent({
   error: string | null;
   onClose: () => void;
   onOpenBilling: () => void;
-  onConfirm: (date: string) => void;
+  onConfirm: (date: string, readings: RoomHandover) => void;
 }) {
   const reduced = useReducedMotionPreference();
   const earliest = earliestTenancyCloseDate(today, lease);
   const [date, setDate] = useState(today);
   const [dateError, setDateError] = useState<string | null>(null);
+  const checkout = useRoomHandover([room], busy, date);
   const [confirmed, setConfirmed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -701,7 +704,8 @@ function TenancyCloseContent({
     const err = validateCloseTenancyDate(date, lease, today);
     setDateError(err);
     if (err || !confirmed) return;
-    onConfirm(date);
+    const readings = checkout.validate();
+    if (readings) onConfirm(date, readings[0]);
   };
 
   return (
@@ -790,14 +794,7 @@ function TenancyCloseContent({
               onPress={() => setPickerOpen(true)}
             />
 
-            <View style={s.infoNotice}>
-              <Feather name="shield" size={14} color={c.primary} style={{ marginTop: 2 }} />
-              <Text style={s.infoNoticeText}>
-                Sau khi máy chủ xác nhận kết thúc, đợt thuê và hợp đồng liên kết sẽ chuyển sang
-                Lịch sử đợt thuê (không bị xóa) và phòng trở về trạng thái Còn trống. Bạn có thể
-                chốt chỉ số điện nước bàn giao ngay bước sau.
-              </Text>
-            </View>
+            {checkout.content}
 
             <AnimatedPressable
               scaleTo={0.99}
@@ -856,6 +853,7 @@ function TenancyCloseContent({
         maxDate={today}
         onClose={() => setPickerOpen(false)}
         onSelect={iso => {
+          setConfirmed(false);
           setDate(iso);
           setDateError(null);
         }}

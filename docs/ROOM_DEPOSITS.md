@@ -3,6 +3,27 @@
 Triển khai 02/12/2026. Frontend React/Vite, backend Spring Boot; không giữ tiền
 trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân của chủ trọ.
 
+## Cọc kết hợp tiền mặt và chuyển khoản (22/12/2026)
+
+- Khi SePay sẵn sàng, khách chọn **Kết hợp tiền mặt và chuyển khoản**. Đơn
+  `MIXED` bắt đầu ở `PENDING_CASH_CONFIRM`. Khách chưa thấy tài khoản hay mã QR.
+- Chủ trọ mở **Đơn cọc chờ xác nhận**, nhập tiền mặt đã nhận và kiểm tra phần
+  còn lại trước khi bấm **Xác nhận tiền mặt và tạo QR**. Ví dụ, cọc 500.000 đ,
+  nhận 200.000 đ tiền mặt thì mã QR yêu cầu chuyển 300.000 đ.
+- Chỉ chủ trọ sở hữu đơn được xác nhận qua `POST /api/host/deposits/{id}/cash`
+  với `{"confirm":true,"cashAmount":200000}`. Tiền mặt phải là số đồng nguyên
+  dương nhỏ hơn tổng cọc. Trước khi nhận tiền có thể hủy như đơn tiền mặt.
+- Backend lưu `cash_amount`, `cash_confirmed_at`, khóa số tiền và thông tin
+  liên hệ, chuyển sang `WAITING_TRANSFER` và cập nhật biên nhận. Mã QR trên
+  hai màn hình dùng `transferAmount = amount - cashAmount`. Thời hạn 10 phút
+  tính từ lúc tạo đơn. Chỉ giao dịch đúng mã, đúng tài khoản và đủ phần còn
+  lại mới có thể hoàn tất cọc theo quy trình SePay hiện có.
+- Nếu hết hạn sau khi nhận tiền mặt, mã QR bị ẩn, phòng hết giữ và số tiền
+  đã nhận vẫn lưu để đối soát trực tiếp. Hệ thống không tự hoàn tiền.
+- Nếu tắt Hibernate tự cập nhật schema, chạy một lần
+  [migration cọc kết hợp](../sql/migrations/20261222_mixed_room_deposits.sql)
+  trước khi khởi động backend mới.
+
 ## Sử dụng
 
 - Chủ trọ: Danh sách phòng → chọn nhà trọ → Mã QR danh sách phòng. Có tải PNG,
@@ -51,6 +72,33 @@ trung gian. Tiền chuyển trực tiếp vào tài khoản SePay cá nhân củ
   mới sẽ hoàn tất lượt giữ cọc; không xóa lịch sử giao dịch.
 
 ## Email kết quả cọc (14/12/2026)
+
+### Cập nhật nhanh tình trạng phòng (22/12/2026)
+
+- Phòng đã nhận cọc hiển thị **Đã nhận cọc · Chưa nhận phòng**, chỉ mở thao tác
+  **Làm thủ tục nhận phòng** qua quy trình lập/tải hợp đồng. Không có nút đổi cọc
+  thủ công hoặc chuyển thẳng về Còn trống.
+- Đơn chờ tiền mặt/chuyển khoản hoặc cần đối soát hiển thị trạng thái riêng và
+  **Xem và xử lý đơn cọc**; chặn nhận phòng khi đơn chưa hoàn tất, kể cả gọi API
+  tạo hợp đồng trực tiếp. Việc hết hạn do server xử lý, không tự mở khóa theo giờ
+  của trình duyệt. Backend dùng cùng kiểm tra trong cập nhật phòng, nhận phòng,
+  tạo hợp đồng hệ thống và upload hợp đồng bên ngoài.
+- Khi phòng đang thuê có cọc cho lượt tiếp theo, giữ nguyên trạng thái đang thuê;
+  **Làm thủ tục trả phòng** mở hồ sơ để chốt đợt thuê cũ và chỉ số điện nước.
+  Thông báo sau trả phòng dùng trạng thái backend trả về, phân biệt Còn trống và
+  Đã đặt cọc cho khách tiếp theo. Trạng thái cọc không được hiểu là đã nhận phòng.
+- Nếu đã có hợp đồng đặt lịch, không mở thêm luồng nhận phòng trùng. Job kích
+  hoạt hợp đồng nhận cả phòng VACANT và DEPOSITED khi tới ngày hiệu lực.
+- DTO quản lý phòng thêm `depositStatus`/`depositExpiresAt`, không chứa thông tin
+  liên hệ người cọc. Mapping gom trạng thái đơn theo danh sách phòng bằng một
+  projection, thay truy vấn gom PAID cũ; không truy vấn đơn riêng cho từng phòng.
+
+Kiểm tra local: 8 kiểm tra policy trạng thái cọc và 14 kiểm tra H2 luồng gia hạn/
+cọc đều đạt; 595 kiểm tra frontend đạt, build thành công. Đã kiểm tra DTO pending,
+hủy đơn, PAID và kích hoạt hợp đồng trên phòng DEPOSITED. Chưa kiểm tra trực quan
+trên trình duyệt hoặc chạy giao dịch/SMTP thật.
+
+### Gửi email
 
 Mỗi đơn hợp lệ tạo email ghi nhận yêu cầu; cả tiền mặt và chuyển khoản có email
 thành công/hết hạn. Tiền mặt bị chủ trọ hủy có email giải thích. Chuyển khoản thiếu
@@ -192,7 +240,7 @@ token cho cùng tài khoản để khôi phục kết nối mà vẫn giữ curs
 - GET `/api/public/houses/{id}/viewing-rooms`
 - GET `/api/public/houses/{id}/viewing-rooms/{roomId}` (chỉ thông tin công khai
   của loại phòng thuộc đúng nhà và đang đủ điều kiện; không trả dữ liệu người thuê)
-- POST `/api/public/houses/{id}/deposits` (`roomId,name,phone,method`)
+- POST `/api/public/houses/{id}/deposits` (`roomId,name,phone,email,method`)
 - GET `/api/public/deposits/{code}` với `X-Receipt-Token`
 - POST `/api/webhook/sepay/{ownerId}` với `Authorization: Apikey ...`
 - GET `/api/host/deposits`; POST `/{id}/cash` (`confirm`); POST `/{id}/handover`

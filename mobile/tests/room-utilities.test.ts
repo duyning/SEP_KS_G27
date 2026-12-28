@@ -133,6 +133,12 @@ test('electricity and water calculations match Java BigDecimal HALF_UP rules acr
   const fixedVal = api.validateUtilityRow(sampleRow, fixedDraft);
   assert.equal(fixedVal.valid, true);
   assert.equal(fixedVal.waterAmount, 80000n);
+  const partial = { ...sampleRow, periodStart: '2026-11-15', fixedWaterThrough: '2026-11-30' };
+  assert.equal(api.validateUtilityRow(partial, fixedDraft).waterAmount, 42667n);
+  assert.equal(api.validateUtilityRow(partial, halfUpDraft).totalAmount, 58585n);
+  assert.equal(api.validateUtilityRow(partial, meterDraft).totalAmount, 850000n);
+  const carry = { ...sampleRow, periodStart: '2026-12-01', fixedWaterFrom: '2026-11-26', fixedWaterThrough: '2026-12-10' };
+  assert.equal(api.validateUtilityRow(carry, { ...fixedDraft, waterRate: '310000' }).waterAmount, 151667n);
 });
 
 test('validation rejects negative values, end < start, missing start meter (never fakes 0), and out-of-period dates', () => {
